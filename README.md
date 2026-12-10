@@ -1,8 +1,8 @@
 # PVZ · Soluna Lua 版
 
 基于 [cloudwu/soluna](https://github.com/cloudwu/soluna)（Sokol + ltask）的植物大战僵尸复刻。
-独立工程：引擎以 submodule 固定在 `3rd/soluna`（pin `eaf1577`），一处必需的本地补丁
-放在 `patches/soluna/`（`make engine` 自动应用）。素材、配表与骨骼（554 套骨架 +
+独立工程：引擎以 submodule 固定在 `3rd/soluna`（pin `aad3079`），不再需要本地补丁（#127 的
+spritemgr 修复已进上游，见 `patches/soluna/README.md`）。素材、配表与骨骼（554 套骨架 +
 6068 张被引用的部件贴图）都已随仓库提交，干净克隆不需要工程外任何目录。
 
 ## 快速开始
@@ -15,6 +15,22 @@ make lsocket          # 通用网络模块（调试通道 / 后续联网需要�
 make tls              # TLS 传输（mbedTLS，https / wss 需要）
 ./run.sh              # 主菜单 →「冒险模式」进入关卡
 ```
+
+## Web 版（Docker）
+
+浏览器端是 soluna 的 wasm 构建，整条链（emcc → 配表/图集 → vite → nginx）都在镜像里，
+不需要本机装 emcc / node / Pillow：
+
+```sh
+git submodule update --init --recursive   # 镜像不联网 clone 子模块，构建上下文要带 3rd/
+docker build -t pvz-web .
+docker run --rm -p 8080:8080 pvz-web      # → http://localhost:8080
+```
+
+需要支持 WebGPU 的浏览器，且页面要处于 crossOriginIsolated（`-pthread` 运行时依赖
+SharedArrayBuffer）；`docker/nginx.conf` 已带上 COOP/COEP。当前镜像里 `main.game`
+摘掉了 `extlua_preload`（wasm 侧还没有 pvzmat side module），骨骼镜像退化为不翻转，
+其余玩法与 native 一致。细节见 [`website/README.md`](website/README.md)。
 
 ## 已实现
 
@@ -120,7 +136,7 @@ make perf            # 帧时间基准，读 [STATE] 的 cpu/avg/max（需沙箱
 
 引擎没有图集卸载 API，且每次 `load_sprites` 都会把最后一页整体重排、整页重传（不新开页，装不下才溢出，
 [docs/issue-atlas-page-waste.md](docs/issue-atlas-page-waste.md)）。上游 #128（同帧多次 `load_sprites` 只保留一个
-上传槽位、前面的页静默丢失）已由 `f5b0ece` 修好，pin 的 `eaf1577` 已包含
+上传槽位、前面的页静默丢失）已由 `f5b0ece` 修好，当前 pin 已包含
 （[docs/issue-image-upload-slot.md](docs/issue-image-upload-slot.md)），所以资源在构建期分成 **3 个包**、
 启动时一次载入完（约 1.2s），不再按帧串行：
 
@@ -163,11 +179,11 @@ src/net      socket 适配（lsocket）、WebSocket / HTTP 客户端、调试客
 clibs        我们自己的 C 模块与包装：tls（TLS transport）、lsocket（extlua 包装）、netjs（wasm 网络桥）
 assets/tls   内置 Mozilla CA bundle（certifi，MPL 2.0）
 src/scenes   主菜单、战斗
-3rd/soluna   引擎（submodule，pin eaf1577；本地补丁见 patches/soluna）
+3rd/soluna   引擎（submodule，pin aad3079；不含本地补丁）
 3rd/lsocket  TCP 库（submodule，cloudwu/lsocket，MIT）
 3rd/mbedtls  TLS 库（submodule，Mbed-TLS/mbedtls v3.6.8，Apache-2.0）
 3rd/jsonlua  JSON 库（submodule，actboy168/json.lua，MIT，RFC 8259）
-patches      对上游的本地补丁（soluna: spritemgr 同页重排的 UV 坐标）
+patches      对上游的本地补丁（当前为空，见 patches/soluna/README.md）
 website      wasm 站点壳（加载预构建运行时 + 游戏文件，不参与编译）
 tools        gen_data / pack_atlas / pack_audio / export_rig / autotest / debug_hub / ws_echo_server
 gen          构建期生成（配表 Lua、骨骼 Lua），不入库

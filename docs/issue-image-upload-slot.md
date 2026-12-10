@@ -2,7 +2,7 @@
 
 > 状态：**上游已修复**（cloudwu 在 `f5b0ece try to fix #128` 把单闭包换成按 texid 合并的待上传表，
 > 同一张贴图后到覆盖先到，`__call` 里一次 `tex:update` 完；issue 已 closed as completed）。
-> 本项目 pin 的 `eaf1577` 已包含该提交，原先的「一帧一包」规避已删除（见文末）。
+> 本项目 pin 的版本已包含该提交（现为 `aad3079`），原先的「一帧一包」规避已删除（见文末）。
 
 ## 一句话
 
@@ -94,9 +94,9 @@ pending = {}
 总计约 1.2s 一次性启动），`pump`/`ready`/帧号状态机全部删除。
 
 回退条件：只有退回 `cf34d9f` 及更早的 pin 才需要恢复旧的规避写法。
-**注意** `eaf1577` 上的多包仍然依赖
-[patches/soluna/0001-spritemgr-repack-coords.patch](../patches/soluna/README.md)——那是另一个
-bug（`gen_rect_uv` 坐标污染，第二个包起同步抛 `is out of dst`），与 #128 无关、上游尚未修。
+**注意** 多包还依赖另一个 bug 的修复（`gen_rect_uv` 坐标污染，第二个包起同步抛
+`is out of dst`）——与 #128 无关：它靠本地补丁撑过 `eaf1577`，现已随上游 `aad3079` 收口
+而删掉补丁（见 [patches/soluna/README.md](../patches/soluna/README.md)）。
 
 ## 验证
 

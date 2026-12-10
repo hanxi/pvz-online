@@ -119,8 +119,8 @@ net 独立；view / ui 依赖 core 与 soluna
 
 - 分支 `main`；提交信息 `type(scope): 中文摘要`，type 取 `feat|fix|refactor|test|docs|chore`。
 - 生成物与本地产物不入库：`gen/`、`build/`、`.shots/`、`website/public/{game,runtime}`。
-- submodule **只改指针，不改内容**。需要改上游行为 → 写进 `patches/<module>/`，由
-  `make engine` 幂等应用；上游合入后删除补丁。
+- submodule **只改指针，不改内容**。需要改上游行为 → 写进 `patches/<module>/`，并在
+  构建入口加一步幂等打补丁；上游合入后删补丁（当前 `patches/` 为空：引擎 pin 已含 #127 修复）。
 - 大二进制素材（`assets/`）单独提交，便于回滚与 diff 隔离。
 - 不提交私钥、token、`.env`；只提交公开的 CA bundle。
 

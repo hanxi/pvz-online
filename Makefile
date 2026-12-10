@@ -39,7 +39,7 @@ else
   TLS_LIBS :=
 endif
 
-.PHONY: setup deps engine engine-patches lsocket lsocket-test tls tls-test data assets rigs atlas-report atlas-projection audit-atlas test test-match verify verify-levels parity test-ws test-http test-web test-hub test-tls hub autotest run all clean status audit-rigs audit-visuals audit-content units perf anim-review seam-scan seam-verify
+.PHONY: setup deps engine lsocket lsocket-test tls tls-test data assets rigs atlas-report atlas-projection audit-atlas test test-match verify verify-levels parity test-ws test-http test-web test-hub test-tls hub autotest run all clean status audit-rigs audit-visuals audit-content units perf anim-review seam-scan seam-verify
 
 all: data assets rigs
 
@@ -49,22 +49,9 @@ setup:
 deps:
 	@$(PYTHON) -c "import PIL; print('Pillow', PIL.__version__)"
 
-# 上游 eaf1577 尚未合入的引擎补丁（来源见 patches/soluna/README.md）：
-#   0001 spritemgr：同页重排时 UV 坐标被旧值 OR 污染、solid 标记丢失（加载第三个 .dl 即崩）。
-# 幂等：已应用（reverse check 通过）就跳过；新克隆由 make engine 自动打上。
-engine-patches:
-	@cd 3rd/soluna && for p in ../../patches/soluna/*.patch; do \
-		[ -e "$$p" ] || continue; \
-		if git apply --reverse --check "$$p" >/dev/null 2>&1; then \
-			echo "patch already applied: $$p"; \
-		elif git apply "$$p"; then \
-			echo "applied: $$p"; \
-		else \
-			echo "failed to apply: $$p" >&2; exit 1; \
-		fi; \
-	done
-
-engine: engine-patches
+# 不再有本地引擎补丁：#127 的 spritemgr 坐标污染/solid 标记丢失已由上游 aad3079 修好，
+# pin 直接落在该提交上。若今后要重新加补丁，见 patches/soluna/README.md 的约定。
+engine:
 	cd 3rd/soluna && chmod +x $(LUAMAKE) bin/sokol-tools-bin/bin/*/sokol-shdc 2>/dev/null || true
 	cd 3rd/soluna && ./$(LUAMAKE) -mode release soluna
 	$(MAKE) pvzmat

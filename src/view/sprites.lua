@@ -5,13 +5,13 @@
 -- 启动时一次装满；这里只做「加载 + 查表」，不做释放。
 --
 -- 上游 issue #128（同帧多次 load_sprites 只保留一个上传槽位、前面的页静默丢失）
--- 已由 f5b0ece 修好（改成按 texid 合并待上传页），本项目 pin 的 eaf1577 已包含；
+-- 已由 f5b0ece 修好（改成按 texid 合并待上传页），当前 pin（aad3079）已包含；
 -- 实测同一帧连续 load 三个包正常（3rd/soluna/test/load_sprites_multicall.game），
 -- 因此不再需要「一帧一包」的串行化。详见 docs/issue-image-upload-slot.md。
 --
--- 注意：多包仍然依赖 patches/soluna/0001-spritemgr-repack-coords.patch
--- （上游 76ebe61 的 gen_rect_uv 会把旧 x 留在高 16 位，第二个包起坐标越界），
--- `make engine` 会自动打上。
+-- 多包加载曾依赖 patches/soluna/0001-spritemgr-repack-coords.patch
+-- （上游 76ebe61 的 gen_rect_uv 会把旧 x 留在高 16 位，第二个包起坐标越界）；
+-- 该 bug 已由上游 aad3079 修好，补丁已删，pin 不要再降回 eaf1577 及以下。
 --
 -- gen/data/atlas.lua 由 tools/atlas_plan.py 生成：name -> { bundle, w, h }。
 local soluna = require "soluna"

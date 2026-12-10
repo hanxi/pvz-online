@@ -13,7 +13,7 @@
 
 ```sh
 GIT_CONFIG_GLOBAL=/dev/null git submodule update --init --recursive   # 本机全局 git 会把 https 改写成 ssh
-make engine            # 先打 patches/soluna/*.patch，再编引擎 + extlua sample
+make engine            # 编引擎 + extlua sample（已无本地补丁）
 make data assets rigs  # 配表/图集/音频/骨骼，产物在 gen/ 与 build/（不入库）
 make lsocket tls       # 网络 C 模块 → build/lib/
 ```
@@ -55,7 +55,7 @@ make lsocket tls       # 网络 C 模块 → build/lib/
 src/       Lua 运行时（唯一会被 require 的源码根）
 clibs/     自有 C 模块：tls / lsocket / netjs（wasm 桥）
 3rd/       vendored submodule（soluna / lsocket / mbedtls / jsonlua）
-patches/   对上游的本地补丁，由 make engine 幂等应用
+patches/   对上游的本地补丁（当前为空：pin 已含 #127 的 spritemgr 修复）
 website/   wasm 站点壳（只加载预构建运行时）
 assets/ data/  源素材与配表快照（含 554 套骨架与 6068 张部件贴图闭包）
 gen/ build/    管线生成物
@@ -66,9 +66,9 @@ gen/ build/    管线生成物
 - 不要手改 `gen/`、`build/`、`website/public/{game,runtime}`——都是生成物且被 gitignore。
 - 不要改 `3rd/` 下的 submodule 内容；需要修上游 → 进 `patches/<module>/` 并更新
   `patches/*/README.md`，保持 `make engine` 可重放。
-- 不要 `git submodule update --force` / `git checkout` 清掉 `3rd/soluna` 的
-  `modified content`：那是 `patches/soluna/0001-spritemgr-repack-coords.patch`，清掉后
-  加载第三个图集包会崩。
+- 不要 `git submodule update --force`：`3rd/soluna` 工作区现在应当干净（本地补丁已随
+  `aad3079` 上游化并删除）。若 `git status` 显示它 `modified content`，说明有人在 submodule
+  里手改了引擎——先查清再说，不要当成预期状态。
 - 不要提交 `.shots/`、`gen/`、`build/`、私钥、token。
 - 不要改动 `tests/` 里的断言来「让测试过」；先确认是实现错了还是语义变了。
 
@@ -90,9 +90,9 @@ gen/ build/    管线生成物
 | `ModuleNotFoundError: PIL` | `make assets` 需 Pillow；Makefile 自动挑有 PIL 的解释器，都不行就 `PYTHON=/usr/bin/python3 make assets` |
 | `make engine` 卡在 submodule / host key | 用 `GIT_CONFIG_GLOBAL=/dev/null` 初始化 submodule |
 | macOS 上 sokol-shdc 被 kill | 未签名二进制被 AMFI 杀；临时 `cp bin/sokol-tools-bin/bin/osx/sokol-shdc bin/.../osx_arm64/` |
-| 图集 sprite 出现贴边的 1px 暗线/直角（只在植物身上，空草坪同 y 没有） | 内容贴着 sprite 矩形边，最外圈片元越界取到空白。保持 `tools/atlas_plan.py` 的 `PAD = 0`（引擎 eaf1577 给每个 sprite 顶/左留 1px）且 `PAD_COPY = False`；**不要开 `PAD_COPY`**，复制边缘会把描边沿矩形拉直成可见的框 |
-| 画面卡在某一帧、无 ERROR 日志 | 上游 #128 的味道（同帧多次 `load_sprites` 丢掉前一批页）：pin `eaf1577` 已含修复 `f5b0ece`，本项目已改为启动时一次载入三包；若回退到 `cf34d9f` 及更早版本，需恢复“一帧一包、下一帧才用”（[docs/issue-image-upload-slot.md](docs/issue-image-upload-slot.md)） |
-| 第二个包起 `load_sprites` 抛 `is out of dst` | 上游 `76ebe61` 的 `gen_rect_uv` 坐标污染（与 #128 无关）；`make engine` 会打上 `patches/soluna/0001-spritemgr-repack-coords.patch`，漏打就会复现 |
+| 图集 sprite 出现贴边的 1px 暗线/直角（只在植物身上，空草坪同 y 没有） | 内容贴着 sprite 矩形边，最外圈片元越界取到空白。保持 `tools/atlas_plan.py` 的 `PAD = 0`（引擎给每个 sprite 顶/左留 1px 的行为随 pin 一起来）且 `PAD_COPY = False`；**不要开 `PAD_COPY`**，复制边缘会把描边沿矩形拉直成可见的框 |
+| 画面卡在某一帧、无 ERROR 日志 | 上游 #128 的味道（同帧多次 `load_sprites` 丢掉前一批页）：pin 已含修复 `f5b0ece`，本项目已改为启动时一次载入三包；若回退到 `cf34d9f` 及更早版本，需恢复“一帧一包、下一帧才用”（[docs/issue-image-upload-slot.md](docs/issue-image-upload-slot.md)） |
+| 第二个包起 `load_sprites` 抛 `is out of dst` | 上游 `76ebe61` 的 `gen_rect_uv` 坐标污染（与 #128 无关），已由上游 `aad3079` 修好；pin 低于 `aad3079` 就会复现（历史上靠本地补丁绕，现已删除） |
 | 显存暴涨 | 图集总量在构建期定死，看 `build/atlas/budget.json` 与 `make atlas-report`；不要恢复“每实体一个 .dl” |
 | `make rigs` 报 `anim-rigs/Xxx.json` 不存在 | 清单里的文件名要和 `assets/anim-rigs/*.json` 对齐（全量清单用 `<Key>.json` 命名）；从网页版工作区刷新快照走 `make assets-full ASSET_SRC=../public/assets` |
 | 实体在关卡里隐形 | 骨架清单里没有 rig 的纯数据融合体（当前 49 个，`make test` 会打印覆盖率与名单）；补 `tools/manifest/aliases.json` 或等美术 |
@@ -102,7 +102,7 @@ gen/ build/    管线生成物
 | 卡牌「冷却中」导致自动打法种不下第二棵同类植物 | 冷却按 kind 共享（与客户端一致）；写测试/脚本要换植物种类或等 CD |
 | 关卡实体数对不上 312/114 | 实体闭包含 `prePlant`/`izPlants`，实际是 482 植物 / 121 僵尸；只按卡池做会漏约 170 个植物 |
 | 骨骼镜像缺缩放 | `clibs/pvzmat` 没编或 `main.game` 缺 `extlua_preload : pvzmat`（`make pvzmat`） |
-| `git status` 显示 `3rd/soluna (modified content)` | 正常（补丁已应用），不要强制还原 |
+| `git status` 显示 `3rd/soluna (modified content)` | **不应出现**：本地补丁已上游化删除，出现即说明 submodule 工作区被手改过，先查清再动 |
 | Web 端 `soluna.netjs` 缺失 | wasm 构建没接 `clibs/netjs/*.js`，见 `website/README.md` |
 | GUI 截图/启动异常 | 沙箱内 Metal 会偶发白屏；GUI 相关操作要在沙箱外跑 |
 

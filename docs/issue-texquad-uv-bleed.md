@@ -252,6 +252,7 @@ traceback 在 `render.lua:333` 的 `blit_border`。三个原因：
 
 修法只有三处，不动 `+1`/`+2` 偏移、不动 `texture_size - 1`：`struct sprite_rect` 加独立
 `solid` 字段；`gen_rect_uv` 用低 16 位干净重建坐标；`pack_sprite` 里长宽同样取低 16 位。
+（这份补丁已随上游 `aad3079` 收口而删除，对照见文末「上游 aad3079 收口」。）
 
 验证（`eaf1577` + 本补丁，`PAD = 0`）：`ui 180 / battle 6221 / cards 527` 三个包全部 `ok=true`，
 整局 0 条 warning，第 4 波 8 株植物 + 5 僵尸画面正常，`make test` HOST OK。
@@ -321,3 +322,21 @@ index 4dfc4e0..acdf64f 100644
 ```
 
 仍未修：`image.blit_border` 的四个角。本项目不用 `solid` 标记，所以不受影响。
+
+## 上游 aad3079 收口：本地补丁已删
+
+我们把上面这份分析贴进 #127 后，cloudwu 当天晚上给了等价改法，pin 随之从 `eaf1577`
+升到 `aad3079 bugfix`，`patches/soluna/0001-spritemgr-repack-coords.patch` 删除：
+
+- 坐标污染：`gen_rect_uv` 开头先 `rect->u &= 0xffff; rect->v &= 0xffff;` 再 `|= (sr->x+1) << 16`，
+  旧 x 不再被 OR 进来（与我们「低 16 位干净重建」等价）；
+- solid 标记：`struct sprite_rect` 改成 `uint16_t texid; uint16_t flags;`，`SOLID_MASK`
+  由 `0x80000000` 变 `1`，`pack_sprite` 判 `rect->flags & SOLID_MASK` 决定 `+2`。
+
+两个后续提交没有跟：
+
+- `899cca4 add solid/noalpha pipeline`（当前 master HEAD）：`drawmgr` 按 `flags` 分批、
+  默认材质见到 `SOLID` 就关 alpha 混合。我们不传 `solid`，拿不到收益，而它改了默认材质
+  的绘制路径（用 `prim->sprite` 反查 rect），故 pin 停在 `aad3079`。
+- `blit_border` 四角**上游仍未修**。同上，不开 `solid` 就无影响。
+

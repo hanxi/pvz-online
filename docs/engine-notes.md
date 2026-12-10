@@ -1,6 +1,6 @@
 # Soluna 引擎约束与我们的取舍
 
-soluna（pin `eaf1577`，2026-12-10）的渲染变换是「定点 + 相似变换」，接入 APK 骨骼动画时有三条硬约束。
+soluna（pin `aad3079`，2026-12-10 上游 tip）的渲染变换是「定点 + 相似变换」，接入 APK 骨骼动画时有三条硬约束。
 结论：**不提 issue 要求改设计、不打本地 patch**，全部在工程内消化；水平镜像已由上游的 extlua
 `perspective_quad` 材质解决，不再走构建期镜像（参见第 3 节与 docs/issue-sprite-flip.md）。
 

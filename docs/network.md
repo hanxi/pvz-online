@@ -93,8 +93,8 @@ dylib，`nm -u build/lib/lsocket.dylib | grep lua` 为空，不依赖宿主导�
 3. 宿主 lua（`make test-ws`）：直接 `require "lsocket"`，用 `build/lib/test/` 里的普通 C 模块；
 4. 找不到时降级（Web 端接 JS 桥）。
 
-引擎保持上游 pin `eaf1577`；唯一的上游补丁是 `patches/soluna/0001-spritemgr-repack-coords.patch`
-（同页重排的 UV 坐标与 solid 标记），由 `make engine` 幂等应用；`perspective_quad` 的
+引擎保持上游 pin `aad3079`，已无本地补丁（#127 的 spritemgr 修复已进上游，见
+[patches/soluna/README.md](../patches/soluna/README.md)）；`perspective_quad` 的
 `scale_x/scale_y` 不再 patch 上游，而是派生到 `clibs/pvzmat/`。上游答复与排查结论见
 [upstream-extlua-symbols.md](upstream-extlua-symbols.md)。
 
