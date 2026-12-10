@@ -1,0 +1,1808 @@
+{
+ "source": "content/pvzrh/4.1/zombies.json speed 文本 + IL2CPP 继承链",
+ "note": "speed 单位=格/秒；客户端 prefab 的 theOriginSpeed 全为默认 1.0，无法直接取用",
+ "count": 254,
+ "wiki": 124,
+ "inherited": 19,
+ "missing": 111,
+ "zombies": [
+  {
+   "id": "ArmedGargantuar",
+   "speed": 0.11,
+   "source": "parent:Gargantuar",
+   "chain": [
+    "Gargantuar"
+   ]
+  },
+  {
+   "id": "ArmoredImpZombie",
+   "speed": 0.22,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "BalloonZombie",
+   "speed": 0.31,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "BedRockSnowZombie",
+   "speed": 0.32,
+   "source": "wiki",
+   "chain": [
+    "SnowZombie"
+   ]
+  },
+  {
+   "id": "BlackElephantZombie",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "ElephantZombie"
+   ]
+  },
+  {
+   "id": "BlackFlagFootball",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": [
+    "FlagFootball",
+    "ZombieFootball",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "BlackFootball",
+   "speed": 0.53,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "BlackFootball_a",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "BlackFootball_b",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "BlackFootball_c",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "BlackFootball_c2",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "BlackHorse",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "SuperHorse"
+   ]
+  },
+  {
+   "id": "BlackJackBoxZombie",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "BlackTrain",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "BlueGargantuar",
+   "speed": 0.24,
+   "source": "wiki",
+   "chain": [
+    "Gargantuar"
+   ]
+  },
+  {
+   "id": "BoatImp",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "BossJacksonDriver",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "BossSnowZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "BucketNutZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "BucketPaper",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "PaperZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "BucketZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "BucketZombieDuck",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": [
+    "BucketZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "BungiZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "CatapultZombie",
+   "speed": 0.59,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "CherryCatapultZombie",
+   "speed": 0.59,
+   "source": "wiki",
+   "chain": [
+    "CatapultZombie"
+   ]
+  },
+  {
+   "id": "CherryNutZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "CherryPaperZ95",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "CherryPaperZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "CherryShooterZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "CherrySubmarine",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "ChickenImp",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "CoachPaper",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "PaperZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "ConeZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "ConeZombieDuck",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": [
+    "NormalZombie"
+   ]
+  },
+  {
+   "id": "DancePolZombie2",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "DancerPolZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "DiamondRandomZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "RandomZombie",
+    "NormalZombie"
+   ]
+  },
+  {
+   "id": "DollDiamond",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "DollGold",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "DollSilver",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "DolphinGatlingZombie",
+   "speed": 0.96,
+   "source": "wiki",
+   "chain": [
+    "PeaDolphinriderZombie",
+    "SnowDolphinrider",
+    "DolphinriderZ"
+   ]
+  },
+  {
+   "id": "DolphinPaper",
+   "speed": 0.13,
+   "source": "parent:PaperZombie",
+   "chain": [
+    "PaperZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "DolphinPeaZombie",
+   "speed": 0.96,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "Dolphinrider",
+   "speed": 0.96,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "DoomPaper",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "ElitePaperZombie",
+    "PaperZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "DoomZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "DoorZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "DriverZombie",
+   "speed": 0.52,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "Driver_a",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "Driver_b",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Driver_a"
+   ]
+  },
+  {
+   "id": "Driver_c",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Driver_b",
+    "Driver_a"
+   ]
+  },
+  {
+   "id": "DrownGargantuar",
+   "speed": 0.11,
+   "source": "parent:Gargantuar",
+   "chain": [
+    "Gargantuar"
+   ]
+  },
+  {
+   "id": "DrownZombie",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "Drown_a",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "Drown_b",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Drown_a"
+   ]
+  },
+  {
+   "id": "Drown_c",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Drown_b",
+    "Drown_a"
+   ]
+  },
+  {
+   "id": "DrownpultZombie",
+   "speed": 0.56,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "Drownpult_a",
+   "speed": 0.59,
+   "source": "parent:CatapultZombie",
+   "chain": [
+    "DrownCatapultZombie",
+    "CatapultZombie"
+   ]
+  },
+  {
+   "id": "Drownpult_b",
+   "speed": 0.59,
+   "source": "parent:CatapultZombie",
+   "chain": [
+    "DrownCatapultZombie",
+    "CatapultZombie"
+   ]
+  },
+  {
+   "id": "Drownpult_c",
+   "speed": 0.59,
+   "source": "parent:CatapultZombie",
+   "chain": [
+    "Drownpult_b",
+    "DrownCatapultZombie",
+    "CatapultZombie"
+   ]
+  },
+  {
+   "id": "ElephantZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "ElephantZombie_a",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "ElephantZombie"
+   ]
+  },
+  {
+   "id": "ElephantZombie_b",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "ElephantZombie_a",
+    "ElephantZombie"
+   ]
+  },
+  {
+   "id": "ElephantZombie_c",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "ElephantZombie_a",
+    "ElephantZombie"
+   ]
+  },
+  {
+   "id": "ElitePaperZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "PaperZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "EternalZombie_a",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "EternalZombie_b",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "EternalZombie_a"
+   ]
+  },
+  {
+   "id": "EternalZombie_c",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "EternalZombie_a"
+   ]
+  },
+  {
+   "id": "FlagFootball",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": [
+    "ZombieFootball",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "FlagZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "FootballBoss",
+   "speed": 0.53,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "FootballDolphin",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "FootballDrown",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": [
+    "DrownZombie"
+   ]
+  },
+  {
+   "id": "FootballZombie",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "Gargantuar",
+   "speed": 0.11,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "GatlingBlackFootball",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": [
+    "GatlingFootballZombie"
+   ]
+  },
+  {
+   "id": "GatlingFootballZombie",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "GatlingPaper_a",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "GatlingPaper_b",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "GatlingPaper_c",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "GatlingPeaZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "GoldBungiZombie",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "BungiZombie"
+   ]
+  },
+  {
+   "id": "GoldZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "GreenGargantuar",
+   "speed": 0.11,
+   "source": "wiki",
+   "chain": [
+    "Gargantuar"
+   ]
+  },
+  {
+   "id": "HorseBoss",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "HorseZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "HypnoJalapenoPickaxeZombie",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Pickaxe_b",
+    "Pickaxe_a"
+   ]
+  },
+  {
+   "id": "HypnoJalapenoZombie",
+   "speed": 0.13,
+   "source": "parent:JalapenoZombie",
+   "chain": [
+    "JalapenoZombie"
+   ]
+  },
+  {
+   "id": "HypnoPeaZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "IceClawZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "IceZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "ImpKing",
+   "speed": 0.22,
+   "source": "parent:ImpZombie",
+   "chain": [
+    "ImpZombie"
+   ]
+  },
+  {
+   "id": "ImpZombie",
+   "speed": 0.22,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "IronBalloonZombie",
+   "speed": 0.31,
+   "source": "wiki",
+   "chain": [
+    "BalloonZombie"
+   ]
+  },
+  {
+   "id": "IronBalloonZombie2",
+   "speed": 0.31,
+   "source": "parent:IronBalloonZombie",
+   "chain": [
+    "IronBalloonZombie",
+    "BalloonZombie"
+   ]
+  },
+  {
+   "id": "IronConeZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "IronGargantuar",
+   "speed": 0.08,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "IronPeaDoorZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "IronPeaZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "IronRedGargantuar",
+   "speed": 0.08,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "JackboxJumpZombie",
+   "speed": 0.59,
+   "source": "wiki",
+   "chain": [
+    "SuperPogoZombie",
+    "PogoZombie"
+   ]
+  },
+  {
+   "id": "JackboxZombie",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "Jackbox_a",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "Jackbox_b",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Jackbox_a"
+   ]
+  },
+  {
+   "id": "Jackbox_c",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Jackbox_b",
+    "Jackbox_a"
+   ]
+  },
+  {
+   "id": "JacksonDriver",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": [
+    "SuperDriverZombie",
+    "DriverZombie"
+   ]
+  },
+  {
+   "id": "JacksonZombie",
+   "speed": 0.74,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "Jackson_a",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "Jackson_b",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Jackson_a"
+   ]
+  },
+  {
+   "id": "Jackson_c",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Jackson_b",
+    "Jackson_a"
+   ]
+  },
+  {
+   "id": "JalaSquashZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "JalapenoZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "KirovZombie",
+   "speed": 0.07,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "Kirov_a",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "Kirov_b",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Kirov_a"
+   ]
+  },
+  {
+   "id": "Kirov_c",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Kirov_b",
+    "Kirov_a"
+   ]
+  },
+  {
+   "id": "LadderZombie",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": [
+    "DoorZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "LandSubmarine",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "LegionSniperZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "LegionZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "LevatationZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "LostMachine",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "LostMachineII",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "LostMachine"
+   ]
+  },
+  {
+   "id": "LostMachineIII",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "LostMachine"
+   ]
+  },
+  {
+   "id": "LostMachineIV",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "LostMachine"
+   ]
+  },
+  {
+   "id": "LostPenguin",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "LostSnowMonster",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "MachineLevatation",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "MachineNutZombie",
+   "speed": 0.56,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "MinerZombie",
+   "speed": 0.74,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "MiniSandMonster",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "MiniSnowMonster",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "NewYearZombie",
+   "speed": 0.32,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "NormalZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "ObsidianClawZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "ObsidianImpZombie",
+   "speed": 1.48,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "ObsidianTallNutZombie",
+   "speed": 0.16,
+   "source": "parent:WallNutZombie",
+   "chain": [
+    "WallNutZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "PaperZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "PeaShooterZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "PenguinZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "PetDrown",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "MiniPet"
+   ]
+  },
+  {
+   "id": "PetFootball",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "MiniPet"
+   ]
+  },
+  {
+   "id": "PetGargantuar",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "MiniPet"
+   ]
+  },
+  {
+   "id": "PetHorse",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "MiniPet"
+   ]
+  },
+  {
+   "id": "PetImp",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "MiniPet"
+   ]
+  },
+  {
+   "id": "PetJackbox",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "MiniPet"
+   ]
+  },
+  {
+   "id": "PetKirov",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "MiniPet"
+   ]
+  },
+  {
+   "id": "PetPaper",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "MiniPet"
+   ]
+  },
+  {
+   "id": "PetSnowBoss",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "MiniPet"
+   ]
+  },
+  {
+   "id": "PickaxeZombie",
+   "speed": 0.13,
+   "source": "parent:ConeZombie",
+   "chain": [
+    "ConeZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "Pickaxe_a",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "Pickaxe_b",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Pickaxe_a"
+   ]
+  },
+  {
+   "id": "Pickaxe_c",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Pickaxe_b",
+    "Pickaxe_a"
+   ]
+  },
+  {
+   "id": "PogoZombie",
+   "speed": 0.59,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "PolFootballZombie",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": [
+    "PolevaulterZombie"
+   ]
+  },
+  {
+   "id": "PolevaulterZombie",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "PortalBalloonZombie",
+   "speed": 0.31,
+   "source": "wiki",
+   "chain": [
+    "IronBalloonZombie",
+    "BalloonZombie"
+   ]
+  },
+  {
+   "id": "PortalPolevaulter",
+   "speed": 0.3,
+   "source": "parent:PolevaulterZombie",
+   "chain": [
+    "PolevaulterZombie"
+   ]
+  },
+  {
+   "id": "ProjectileZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "ProtalZombie",
+   "speed": 0.13,
+   "source": "parent:DoorZombie",
+   "chain": [
+    "DoorZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "QingZombie",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "QuickJacksonZombie",
+   "speed": 6.0,
+   "source": "wiki",
+   "chain": [
+    "ZombieJackson"
+   ]
+  },
+  {
+   "id": "RandomGargantuar",
+   "speed": 0.11,
+   "source": "wiki",
+   "chain": [
+    "Gargantuar"
+   ]
+  },
+  {
+   "id": "RandomPlusZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "RandomZombie",
+    "NormalZombie"
+   ]
+  },
+  {
+   "id": "RandomZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "NormalZombie"
+   ]
+  },
+  {
+   "id": "RedGargantuar",
+   "speed": 0.11,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "RedZombieLoonNut",
+   "speed": 0.56,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SandJackson",
+   "speed": 0.74,
+   "source": "wiki",
+   "chain": [
+    "ZombieJackson"
+   ]
+  },
+  {
+   "id": "SilverZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "SnorkleZombie",
+   "speed": 0.15,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SnowBirdZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "SnowBucketZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "SnowNormalZombie",
+    "ConeZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "SnowCrab",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "SnowDolphinrider",
+   "speed": 0.96,
+   "source": "wiki",
+   "chain": [
+    "DolphinriderZ"
+   ]
+  },
+  {
+   "id": "SnowDrownZombie",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SnowFootballDrown",
+   "speed": 0.3,
+   "source": "parent:FootballDrown",
+   "chain": [
+    "FootballDrown",
+    "DrownZombie"
+   ]
+  },
+  {
+   "id": "SnowGatlingPeaZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SnowGunZombie",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SnowMonsterRider",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SnowMonsterZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "SnowNormalZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": [
+    "ConeZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "SnowShieldZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "SnowZombie",
+   "speed": 0.32,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SqualourZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "SquashZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "StoneDancer",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "MoneyZombie"
+   ]
+  },
+  {
+   "id": "SubmarineZombie",
+   "speed": 0.31,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "Submarine_a",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "Submarine_b",
+   "speed": 0.74,
+   "source": "wiki",
+   "chain": [
+    "Submarine_a"
+   ]
+  },
+  {
+   "id": "Submarine_b2",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Submarine_a"
+   ]
+  },
+  {
+   "id": "Submarine_c",
+   "speed": 0.74,
+   "source": "wiki",
+   "chain": [
+    "Submarine_b",
+    "Submarine_a"
+   ]
+  },
+  {
+   "id": "Submarine_c2",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "Submarine_b2",
+    "Submarine_a"
+   ]
+  },
+  {
+   "id": "SummonedHorse",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "SunNutZombie",
+   "speed": 0.16,
+   "source": "parent:WallNutZombie",
+   "chain": [
+    "WallNutZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "SuperBlackFootball",
+   "speed": 0.37,
+   "source": "parent:BlackFlagFootball",
+   "chain": [
+    "BlackFlagFootball",
+    "FlagFootball",
+    "ZombieFootball",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "SuperBlackHorse",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "SuperHorse"
+   ]
+  },
+  {
+   "id": "SuperBombThrower",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SuperCherryZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SuperDancePolZombie",
+   "speed": 0.08,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SuperDriver",
+   "speed": 0.15,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SuperGargantuar",
+   "speed": 0.08,
+   "source": "wiki",
+   "chain": [
+    "Gargantuar"
+   ]
+  },
+  {
+   "id": "SuperHorse",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "SuperJackboxZombie",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": [
+    "JackboxZombie"
+   ]
+  },
+  {
+   "id": "SuperKirov",
+   "speed": 0.07,
+   "source": "wiki",
+   "chain": [
+    "KirovAirship"
+   ]
+  },
+  {
+   "id": "SuperLadderZombie",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": [
+    "LadderZombie",
+    "DoorZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "SuperLevatation",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "SuperMachineNutZombie",
+   "speed": 1.11,
+   "source": "wiki",
+   "chain": [
+    "MachineNutZombie"
+   ]
+  },
+  {
+   "id": "SuperPenguinZombie",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "PenguinZombie"
+   ]
+  },
+  {
+   "id": "SuperPogoZombie",
+   "speed": 0.59,
+   "source": "wiki",
+   "chain": [
+    "PogoZombie"
+   ]
+  },
+  {
+   "id": "SuperPolevault",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "SuperSnowMonsterZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "SuperSubmarine",
+   "speed": 0.74,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "SuperSunNutZombie",
+   "speed": 0.16,
+   "source": "parent:WallNutZombie",
+   "chain": [
+    "SunNutZombie",
+    "WallNutZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "TallFireNutZombie",
+   "speed": 0.16,
+   "source": "parent:WallNutZombie",
+   "chain": [
+    "WallNutZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "TallIceNutZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "TallNutFootballDolphin",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "TallNutFootballZombie",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "UltiWaterGargantuar",
+   "speed": 0.11,
+   "source": "parent:Gargantuar",
+   "chain": [
+    "DrownGargantuar",
+    "Gargantuar"
+   ]
+  },
+  {
+   "id": "UltimateChomperZombie",
+   "speed": 0.13,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "UltimateDolphin",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "UltimateEndoflameZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "UltimateFootballDrown",
+   "speed": 0.65,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "UltimateFootballDrownBoss",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "UltimateFootballZombie",
+   "speed": 0.53,
+   "source": "wiki",
+   "chain": [
+    "BlackFootballZombie",
+    "TallNutFootballZ",
+    "BucketNutZ",
+    "WallNutZombie",
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "UltimateGargantuar",
+   "speed": 0.08,
+   "source": "wiki",
+   "chain": [
+    "SuperGargantuar",
+    "Gargantuar"
+   ]
+  },
+  {
+   "id": "UltimateGoldGargantuar",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "UltimateHorse",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "UltimateImpKing",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "BoatImp"
+   ]
+  },
+  {
+   "id": "UltimateJackboxZombie",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "UltimateJacksonDriver",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": [
+    "JacksonDriver",
+    "SuperDriverZombie",
+    "DriverZombie"
+   ]
+  },
+  {
+   "id": "UltimateKirovZombie",
+   "speed": 0.9,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "UltimateLegionZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "UltimateMachineNut",
+   "speed": 1.78,
+   "source": "wiki",
+   "chain": [
+    "WallNut"
+   ]
+  },
+  {
+   "id": "UltimatePaperZombie",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "UltimateSnowZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "UltimateSwordZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "WallNutZombie",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": [
+    "ArmorZombie"
+   ]
+  },
+  {
+   "id": "WaterJackboxJumpZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "WhiteFootball",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "WondenZombie",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "YellowFootbal",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "YellowGargantuar",
+   "speed": 0.11,
+   "source": "wiki",
+   "chain": [
+    "Gargantuar"
+   ]
+  },
+  {
+   "id": "Zombie9527",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "ZombieBoss",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "ZombieBoss2",
+   "speed": null,
+   "source": null,
+   "chain": [
+    "ZombieBoss"
+   ]
+  },
+  {
+   "id": "ZombieDuck",
+   "speed": 0.16,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "ZombieEndoFlame",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "ZombieLoonNut",
+   "speed": 0.56,
+   "source": "wiki",
+   "chain": [
+    "MachineNutZombie"
+   ]
+  },
+  {
+   "id": "zombie-136",
+   "speed": 0.3,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "zombie-230",
+   "speed": 0.37,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "zombie-247",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "zombie-340",
+   "speed": null,
+   "source": null,
+   "chain": []
+  },
+  {
+   "id": "zombie-400",
+   "speed": 0.11,
+   "source": "wiki",
+   "chain": []
+  },
+  {
+   "id": "zombie-401",
+   "speed": null,
+   "source": null,
+   "chain": []
+  }
+ ]
+}

@@ -1,0 +1,43 @@
+{
+  "meta": {
+    "source": "https://wiki.biligame.com/pvzrh",
+    "version": "4.1",
+    "generatedAt": "2026-11-24T01:36:44.731Z",
+    "generator": "tools/wiki-sync/build-registry.mjs"
+  },
+  "count": 4,
+  "maps": [
+    {
+      "id": "Map Day",
+      "name": "Map Day",
+      "file": "assets/backgrounds/wiki/MapDay.png",
+      "width": 1400,
+      "height": 600,
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    {
+      "id": "Map Night",
+      "name": "Map Night",
+      "file": "assets/backgrounds/wiki/MapNight.png",
+      "width": 1400,
+      "height": 600,
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    {
+      "id": "Map Pool",
+      "name": "Map Pool",
+      "file": "assets/backgrounds/wiki/MapPool.png",
+      "width": 1400,
+      "height": 600,
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    {
+      "id": "Map Roof",
+      "name": "Map Roof",
+      "file": "assets/backgrounds/wiki/MapRoof.png",
+      "width": 1400,
+      "height": 600,
+      "source": "https://wiki.biligame.com/pvzrh"
+    }
+  ]
+}

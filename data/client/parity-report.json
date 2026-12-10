@@ -1,0 +1,386 @@
+{
+ "source": "wiki content/pvzrh/4.1 vs client content/client（PlantDataAsset / ZombieDataAsset）",
+ "matchRule": "wiki.id == client PlantType/ZombieType",
+ "plants": {
+  "wiki": 792,
+  "client": 764,
+  "matched": 702,
+  "wikiOnly": 90,
+  "clientOnly": 62,
+  "wikiOnlyIds": [
+   "AncientSunNut",
+   "BigJalaNut",
+   "CursePeashooter",
+   "CursePumpkin",
+   "CurseSunflower",
+   "CustomPeashooter",
+   "DoomTorch-2",
+   "EnderPumpiner",
+   "ExtraPot",
+   "FireKelp",
+   "FireSunshroom",
+   "FumeShroom-2",
+   "GarlicDoubleShooter",
+   "GoldCaltrop",
+   "Hamburger1",
+   "Hamburger2",
+   "Hamburger3",
+   "HugeRedZombieLoonNut",
+   "HypnoCattailGirl-2",
+   "IceSeaShroom",
+   "JalaSpike",
+   "KelpSeed",
+   "LaternMagnet",
+   "Lily_DoomShroom",
+   "Lily_Fume",
+   "Lily_Jalapeno",
+   "Lily_Squash",
+   "Lily_Sun",
+   "Lily_Three",
+   "Lily_TorchWood",
+   "Lily_Wallnut",
+   "Machine",
+   "MachineNut-2",
+   "MachineNut-3",
+   "MagicSnow",
+   "PeaShooter",
+   "PeaSunflower",
+   "PortalSniper",
+   "ScaredyShroom-2",
+   "SeaScaedyshroom",
+   "SilverCaltrop",
+   "SnowBirdZombie",
+   "SquashCabbage",
+   "SquashPot",
+   "SqusahPumpkin",
+   "SunSeaShroom",
+   "ThreeGoldPlantern",
+   "ThreeNut1",
+   "ThreeNut2",
+   "ThreeNut3",
+   "ThronsFurnace",
+   "ThronsShulk",
+   "UlimateWinterMelon",
+   "UltimateBigJalaNut",
+   "UltimateBigSunNut",
+   "UltimateDoomScared",
+   "UltimateLegionZombie",
+   "UltimateSeaShroom-2",
+   "UltimateSeaShroom-3",
+   "UltimateSeaShroom-4",
+   "UltimateTallNut-2",
+   "plant-0219",
+   "plant-0222",
+   "plant-1426",
+   "plant-1504",
+   "plant-1506",
+   "plant-1507",
+   "plant-1510",
+   "plant-1511",
+   "plant-1512",
+   "plant-1513",
+   "plant-1514",
+   "plant-1515",
+   "plant-1516",
+   "plant-1hce1gs",
+   "plant-1nu71aq",
+   "plant-2c6c17",
+   "plant-3000",
+   "plant-5001",
+   "plant-5009",
+   "plant-S0245",
+   "plant-S0254",
+   "plant-S0901",
+   "plant-S0903",
+   "plant-S0904",
+   "plant-S0909",
+   "plant-S0910",
+   "plant-S0914",
+   "plantshadow",
+   "yudansuipian"
+  ],
+  "clientOnlyNames": [
+   "AcientSunNut",
+   "BloverMine",
+   "CabbageSquash",
+   "Curse_Peashooter",
+   "Curse_Pumpkin",
+   "Curse_Sunflower",
+   "EndPumpiner",
+   "Extract_single",
+   "Extract_ten",
+   "Firecracker",
+   "Firekelp",
+   "GarlicRepeater",
+   "GoldScaryPot",
+   "GoldThreePlantern",
+   "HolographicPlant",
+   "HypnoCattailGirl_land",
+   "IceSeashroom",
+   "JalaCaltrop",
+   "LanternMagnet",
+   "Legion",
+   "MachineShardPlant",
+   "MagicSnowPea",
+   "MagicSnowPea2",
+   "MagnetBox",
+   "MagnetInterface",
+   "MixAnim",
+   "Nothing",
+   "PeaSunFlower",
+   "Peashooter",
+   "Pit",
+   "Refrash",
+   "SeaScaredyshroom",
+   "SeaSunShroom",
+   "SnowBird",
+   "SpreadFume",
+   "SpreadScaredyShroom",
+   "SquashPumpkin",
+   "SuperMachineShardPlant",
+   "SwordLichen",
+   "Synergy_业火",
+   "Synergy_召唤师",
+   "Synergy_后院守卫",
+   "Synergy_天罚",
+   "Synergy_寰宇",
+   "Synergy_持续伤害",
+   "Synergy_月光反应器",
+   "Synergy_机械飞船",
+   "Synergy_爆破王",
+   "Synergy_磁力科技",
+   "Synergy_蘑菇岛",
+   "Synergy_迷你领袖",
+   "Synergy_锤子",
+   "Synergy_阳光反应器",
+   "Synergy_魅惑僵尸",
+   "ThornsFurnace",
+   "ThornsShulk",
+   "ThreeNut",
+   "Ulti_cherryGatling",
+   "UltimateDoomScaredy",
+   "UltimatePortalSniper",
+   "UltimateWinterMelon",
+   "VectorPlant"
+  ],
+  "diffs": {
+   "cost": 56,
+   "hp": 9,
+   "cooldown": 46,
+   "attack": 73,
+   "attackInterval": 82
+  },
+  "filledFromClient": {
+   "cost": 6,
+   "hp": 0,
+   "cooldown": 19,
+   "attack": 210,
+   "attackInterval": 340
+  },
+  "samples": {
+   "cost": [
+    {
+     "id": "HugeWallNut",
+     "wiki": 200,
+     "client": 325
+    },
+    {
+     "id": "SuperGatlingGloom",
+     "wiki": 725,
+     "client": 600
+    },
+    {
+     "id": "MagnetCactus",
+     "wiki": 200,
+     "client": 225
+    },
+    {
+     "id": "MagnetCabbage",
+     "wiki": 200,
+     "client": 100
+    },
+    {
+     "id": "ScaredyPot",
+     "wiki": 50,
+     "client": 25
+    }
+   ],
+   "hp": [
+    {
+     "id": "SuperGatlingGloom",
+     "wiki": 2000,
+     "client": 300
+    },
+    {
+     "id": "Caltrop",
+     "wiki": 50,
+     "client": 300
+    },
+    {
+     "id": "IceCaltrop",
+     "wiki": 50,
+     "client": 300
+    },
+    {
+     "id": "Hamburger",
+     "wiki": 4000,
+     "client": 1000
+    },
+    {
+     "id": "BigSunNut",
+     "wiki": 2000,
+     "client": 4000
+    }
+   ],
+   "cooldown": [
+    {
+     "id": "UmbrellaSquash",
+     "wiki": 30,
+     "client": 7.5
+    },
+    {
+     "id": "SuperGatlingFume",
+     "wiki": 50,
+     "client": 7.5
+    },
+    {
+     "id": "SuperGatlingGloom",
+     "wiki": 50,
+     "client": 7.5
+    },
+    {
+     "id": "SuperMachineNut",
+     "wiki": 90,
+     "client": 30.0
+    },
+    {
+     "id": "MagnetSquashNut",
+     "wiki": 90,
+     "client": 50.0
+    }
+   ],
+   "attack": [
+    {
+     "id": "UmbrellaSquash",
+     "wiki": 600,
+     "client": 1800
+    },
+    {
+     "id": "SuperUmbrella",
+     "wiki": 40,
+     "client": 0
+    },
+    {
+     "id": "SuperGatlingFume",
+     "wiki": 35,
+     "client": 20
+    },
+    {
+     "id": "SuperPumpkin",
+     "wiki": 30,
+     "client": 0
+    },
+    {
+     "id": "SuperFurnace",
+     "wiki": 500,
+     "client": 0
+    }
+   ],
+   "attackInterval": [
+    {
+     "id": "PassionFruit",
+     "wiki": 1.5,
+     "client": 3.0
+    },
+    {
+     "id": "UmbrellaFume",
+     "wiki": 1.5,
+     "client": 0.0
+    },
+    {
+     "id": "SuperChomper",
+     "wiki": 1.75,
+     "client": 0.0
+    },
+    {
+     "id": "SuperTorch",
+     "wiki": 1.5,
+     "client": 0.0
+    },
+    {
+     "id": "SuperGatlingPumpkin",
+     "wiki": 1.5,
+     "client": 3.0
+    }
+   ]
+  }
+ },
+ "zombies": {
+  "wiki": 254,
+  "client": 240,
+  "matched": 226,
+  "wikiOnly": 28,
+  "clientOnly": 14,
+  "wikiOnlyIds": [
+   "BlackJackBoxZombie",
+   "BlackTrain",
+   "BossJacksonDriver",
+   "BossSnowZombie",
+   "DancerPolZombie",
+   "HypnoPeaZombie",
+   "IceZombie",
+   "PetDrown",
+   "PetFootball",
+   "PetGargantuar",
+   "PetHorse",
+   "PetImp",
+   "PetJackbox",
+   "PetKirov",
+   "PetPaper",
+   "PetSnowBoss",
+   "SuperCherryZombie",
+   "SuperPolevault",
+   "UltimateMachineNut",
+   "WondenZombie",
+   "YellowFootbal",
+   "ZombieEndoFlame",
+   "zombie-136",
+   "zombie-230",
+   "zombie-247",
+   "zombie-340",
+   "zombie-400",
+   "zombie-401"
+  ],
+  "clientOnlyNames": [
+   "BlackJackboxZombie",
+   "BlackTrainZombie",
+   "DancePolZombie",
+   "EndoFlameZombie",
+   "JacksonDriverBoss",
+   "Nothing",
+   "SnowConeZombie",
+   "SuperCherryShooterZombie",
+   "SuperPolevaulter",
+   "TrainingDummy",
+   "UltimateHorse2",
+   "UltimateMachineNutZombie",
+   "VoodooDollZombie",
+   "YellowFootball"
+  ],
+  "diffs": {
+   "hp": 1
+  },
+  "filledFromClient": {
+   "hp": 1
+  },
+  "samples": {
+   "hp": [
+    {
+     "id": "DoomZombie",
+     "wiki": 1350,
+     "client": 1500
+    }
+   ]
+  }
+ }
+}

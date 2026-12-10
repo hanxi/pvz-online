@@ -1,0 +1,54 @@
+{
+  "meta": {
+    "source": "https://wiki.biligame.com/pvzrh",
+    "version": "4.1",
+    "generatedAt": "2026-11-23T09:04:23.916Z",
+    "generator": "tools/wiki-sync",
+    "license": "非商业同人研究用途，数据版权归 wiki 作者与游戏方"
+  },
+  "summary": {
+    "plants": 792,
+    "zombies": 254,
+    "recipes": 1233,
+    "levels": 200,
+    "mechanisms": 63,
+    "plantWithCost": 779,
+    "plantWithHp": 790,
+    "recipesResolved": 1233,
+    "rarity": {
+      "稀有品质": 539,
+      "弱究极品质": 89,
+      "强究极品质": 63,
+      "普通品质": 55,
+      "超级品质": 30,
+      "奇异品质": 15
+    },
+    "fusionTier": {
+      "二级植物": 481,
+      "究极植物": 108,
+      "一级植物": 84,
+      "衍生植物": 64,
+      "塔防植物": 19,
+      "奇异植物": 14,
+      "超级植物": 12,
+      "巨型植物": 9
+    },
+    "levelFamilies": {
+      "special": 92,
+      "super": 21,
+      "travel": 18,
+      "flag": 18,
+      "shooter": 15,
+      "tower": 10,
+      "scarypot": 7,
+      "garden": 6,
+      "boss": 4,
+      "pvp": 3,
+      "adventure": 2,
+      "custom": 2,
+      "maliang": 2
+    },
+    "stubs": 6,
+    "recipesFuzzy": 5
+  }
+}

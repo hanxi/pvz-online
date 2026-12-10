@@ -1,0 +1,354 @@
+{
+  "meta": {
+    "source": "https://wiki.biligame.com/pvzrh",
+    "version": "4.1",
+    "generatedAt": "2026-11-24T01:36:44.731Z",
+    "generator": "tools/wiki-sync/build-registry.mjs"
+  },
+  "count": 13,
+  "modes": [
+    {
+      "id": "travel",
+      "plugin": "src/modes/travel.ts",
+      "families": [
+        "旅行"
+      ],
+      "levels": 18,
+      "playable": 18,
+      "codes": [
+        "Travel1",
+        "Travel2",
+        "Travel3",
+        "Travel4",
+        "Travel5",
+        "Travel6",
+        "Travel7",
+        "Travel8",
+        "Travel9",
+        "Travel10",
+        "Travel11",
+        "Travel12",
+        "Travel13",
+        "Travel14",
+        "Travel15",
+        "TravelAll",
+        "Travel16",
+        "TravelSandBox"
+      ]
+    },
+    {
+      "id": "super",
+      "plugin": "src/modes/super.ts",
+      "families": [
+        "超级植物挑战"
+      ],
+      "levels": 21,
+      "playable": 21,
+      "codes": [
+        "SuperCherryShooter",
+        "SuperCherryShooter2",
+        "SuperCherryShooter3",
+        "SuperChomper",
+        "SuperChomper2",
+        "SuperChomper3",
+        "SuperHypno",
+        "SuperHypno2",
+        "SuperHypno3",
+        "SuperFume",
+        "SuperFume2",
+        "SuperFume3",
+        "SuperTorch",
+        "SuperKelp",
+        "SuperPresent",
+        "SuperStar",
+        "SuperPumpkin",
+        "SuperMelon",
+        "SuperUmbrella",
+        "SuperSpruce",
+        "SuperIZ"
+      ]
+    },
+    {
+      "id": "flag",
+      "plugin": "src/modes/flag.ts",
+      "families": [
+        "挑战/十旗"
+      ],
+      "levels": 18,
+      "playable": 18,
+      "codes": [
+        "FlagDay",
+        "FlagPlantZombie",
+        "FlagRandomPlant",
+        "FlagRandomZombie",
+        "FlagRandomAll",
+        "FlagNight",
+        "FlagDream",
+        "FlagElite",
+        "FlagPool",
+        "FlagShooting",
+        "FlagFog",
+        "FlagExchange",
+        "FlagExchange2",
+        "FlagShooting2",
+        "FlagConvey",
+        "FlagShooting3",
+        "FlagRoof",
+        "FlagGame"
+      ]
+    },
+    {
+      "id": "special",
+      "plugin": "src/modes/special.ts",
+      "families": [
+        "特殊玩法"
+      ],
+      "levels": 92,
+      "playable": 92,
+      "codes": [
+        "ScaredDream",
+        "PolDance",
+        "PuffTime",
+        "PaperBattle",
+        "DriverBattle",
+        "Doll",
+        "Column",
+        "SeedRain",
+        "Indestructible",
+        "AirBattle",
+        "UltimatePresent",
+        "Explosion",
+        "PogoParty",
+        "Gargantuar",
+        "ZumaGame",
+        "WheatProtection",
+        "Squalour",
+        "Mirror",
+        "HypnoNut",
+        "Loon",
+        "GoldMagnet",
+        "PuffTime2",
+        "ObsidianImp",
+        "ImitaterRandom",
+        "ImitaterRandom2",
+        "DisMix",
+        "Single",
+        "BungiBattle",
+        "Bejeweled",
+        "UltimateBattle",
+        "LookStar",
+        "RandomMix",
+        "RandomMix2",
+        "GloveZombie",
+        "UltimateRandom",
+        "HappyRandom",
+        "BilliardBall",
+        "BilliardBall2",
+        "BilliardBall3",
+        "OppositeRandom",
+        "UltimateRandom2",
+        "HammerZombie",
+        "HammerZombie2",
+        "FastZombie",
+        "HugeGravity",
+        "Snake",
+        "Chess",
+        "SeriousSquash2",
+        "Game2048",
+        "DrawCards",
+        "River",
+        "FruitNinjia",
+        "LightShadow",
+        "LoonGame",
+        "FruitNinjia2",
+        "BambooCrash",
+        "CharredZombie",
+        "Gargantuar2",
+        "TreasureMiner",
+        "TreasureLevel1",
+        "TreasureLevel2",
+        "TreasureLevel3",
+        "TreasureLevel4",
+        "BrickBall",
+        "BrickEndless",
+        "BrickBall2",
+        "LavaBeach",
+        "LookNut",
+        "MixBomb",
+        "IZ_ai",
+        "Bejeweled2",
+        "BubbleGame",
+        "DiamondRandom",
+        "ElementRandom",
+        "PetBattleRandom",
+        "LavaPool",
+        "Minesweeper",
+        "RandomMix3",
+        "RandomMix4",
+        "UltimateRandom4",
+        "Treasure_fate",
+        "NumBattleMecLevel",
+        "NumBattleMecLevel2",
+        "VectorVsZombie",
+        "RhythmGame",
+        "AutoChess",
+        "WheelChallenge",
+        "ChestChallenge",
+        "EvolutionWar",
+        "TimeTrack",
+        "ScratchOff",
+        "AskFightZombie"
+      ]
+    },
+    {
+      "id": "tower",
+      "plugin": "src/modes/tower.ts",
+      "families": [
+        "塔防"
+      ],
+      "levels": 10,
+      "playable": 10,
+      "codes": [
+        "TowerDefense",
+        "TowerDefense2",
+        "TowerDefense3",
+        "RandomTower",
+        "TowerDefense4",
+        "TowerDefense5",
+        "TowerDefense6",
+        "NewTower",
+        "ClassicTower",
+        "ClassicTower2"
+      ]
+    },
+    {
+      "id": "shooter",
+      "plugin": "src/modes/shooter.ts",
+      "families": [
+        "射击"
+      ],
+      "levels": 15,
+      "playable": 15,
+      "codes": [
+        "Shooting",
+        "Shooting2",
+        "Shooting3",
+        "ShootingAll",
+        "Shooting4",
+        "Shooting5",
+        "Shooting6",
+        "RogueShooting",
+        "PlayerShooting",
+        "EndlessShooting",
+        "Shooting7",
+        "Shooting8",
+        "GodShooting",
+        "GodShooting2",
+        "RogueShooting_hellMode"
+      ]
+    },
+    {
+      "id": "adventure",
+      "plugin": "src/modes/adventure.ts",
+      "families": [
+        "冒险主线"
+      ],
+      "levels": 2,
+      "playable": 2,
+      "codes": [
+        "BigMapDay",
+        "BigMapPool"
+      ]
+    },
+    {
+      "id": "custom",
+      "plugin": "src/modes/custom.ts",
+      "families": [
+        "自定义"
+      ],
+      "levels": 2,
+      "playable": 2,
+      "codes": [
+        "CustomMapEditor",
+        "CustomMap"
+      ]
+    },
+    {
+      "id": "garden",
+      "plugin": "src/modes/garden.ts",
+      "families": [
+        "花园保卫战"
+      ],
+      "levels": 6,
+      "playable": 6,
+      "codes": [
+        "Garden1",
+        "Garden2",
+        "Garden3",
+        "Garden4",
+        "Garden5",
+        "NewGarden"
+      ]
+    },
+    {
+      "id": "boss",
+      "plugin": "src/modes/boss.ts",
+      "families": [
+        "BOSS"
+      ],
+      "levels": 4,
+      "playable": 4,
+      "codes": [
+        "Boss",
+        "SnowBoss",
+        "HorseBoss",
+        "IamZombieBoss"
+      ]
+    },
+    {
+      "id": "scarypot",
+      "plugin": "src/modes/scarypot.ts",
+      "families": [
+        "砸罐子"
+      ],
+      "levels": 7,
+      "playable": 7,
+      "codes": [
+        "ScaryPot",
+        "ScaryPot2",
+        "ScaryPot3",
+        "PVPScaryPot",
+        "ScaryPot4",
+        "ScaryPot5",
+        "ScaryPot6"
+      ]
+    },
+    {
+      "id": "pvp",
+      "plugin": "src/modes/pvp.ts",
+      "families": [
+        "PVP 对战"
+      ],
+      "levels": 3,
+      "playable": 3,
+      "codes": [
+        "ZombieBattle",
+        "ZombieBattle2",
+        "PVPRandom"
+      ]
+    },
+    {
+      "id": "maliang",
+      "plugin": "src/modes/maliang.ts",
+      "families": [
+        "神笔马良"
+      ],
+      "levels": 2,
+      "playable": 2,
+      "codes": [
+        "MaLiang",
+        "MaLiang2"
+      ]
+    }
+  ]
+}

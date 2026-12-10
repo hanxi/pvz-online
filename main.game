@@ -1,0 +1,14 @@
+entry : src/main.lua
+project : pvz
+width : 1280
+height : 720
+background : 0x0a1a0a
+texture_size : 2048
+sprite_max : 0x20000
+# 外部材质（soluna 官方 extlua 机制）：perspective_quad 用来做骨骼部件的水平镜像与非均匀缩放。
+# pvzmat 是工程自己的模块（clibs/pvzmat，`make engine` 一并编出），不依赖上游 sample；
+# 它的查找路径走 cpath，而 main.game 的键不进 args，所以 cpath 由 run.sh 在命令行传入。
+extlua_preload : pvzmat
+extlua_entry : extlua_init
+extlua_material : perspective_quad
+extlua_material_path : src/material/?.lua

@@ -1,0 +1,10443 @@
+{
+ "roots": [
+  "AdvantureMenu",
+  "AdvantureMenu2",
+  "Advanture2",
+  "RightMenu_selection"
+ ],
+ "items": [
+  {
+   "node": "Background",
+   "sprite": "StarBackground",
+   "pathId": 16351,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    0.0,
+    -2.0,
+    1920.0,
+    1080.0
+   ]
+  },
+  {
+   "node": "Background",
+   "sprite": "StarBackground",
+   "pathId": 16351,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    0.0,
+    -2.0,
+    1920.0,
+    1080.0
+   ]
+  },
+  {
+   "node": "Background",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    0.0,
+    -2.0,
+    1920.0,
+    1080.0
+   ]
+  },
+  {
+   "node": "Star",
+   "sprite": "星光点点",
+   "pathId": 16615,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1092.0
+   ],
+   "rect": [
+    0.0,
+    -2.0,
+    1920.0,
+    1080.0
+   ]
+  },
+  {
+   "node": "Star",
+   "sprite": "星光点点",
+   "pathId": 16615,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1092.0
+   ],
+   "rect": [
+    0.0,
+    -2.0,
+    1920.0,
+    1080.0
+   ]
+  },
+  {
+   "node": "Grave",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    704.0,
+    277.0,
+    740.0,
+    586.0
+   ]
+  },
+  {
+   "node": "Grave",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    704.0,
+    277.0,
+    740.0,
+    586.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "JackboxZombie",
+   "pathId": 16062,
+   "offset": 88,
+   "pixel": [
+    328.0,
+    408.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "CatapultZombie",
+   "pathId": 15298,
+   "offset": 88,
+   "pixel": [
+    860.0,
+    680.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "SunFlower",
+   "pathId": 14816,
+   "offset": 88,
+   "pixel": [
+    336.0,
+    368.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "WaterAloes",
+   "pathId": 15603,
+   "offset": 88,
+   "pixel": [
+    708.0,
+    628.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "UltimateGatling",
+   "pathId": 16512,
+   "offset": 88,
+   "pixel": [
+    664.0,
+    584.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Present",
+   "pathId": 16787,
+   "offset": 88,
+   "pixel": [
+    80.0,
+    80.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "SuperPolevaulter",
+   "pathId": 15196,
+   "offset": 88,
+   "pixel": [
+    664.0,
+    420.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "SnowGunZombie",
+   "pathId": 15521,
+   "offset": 88,
+   "pixel": [
+    544.0,
+    496.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "PenguinZombie",
+   "pathId": 16036,
+   "offset": 88,
+   "pixel": [
+    304.0,
+    360.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "PeaShooterZombie",
+   "pathId": 16674,
+   "offset": 88,
+   "pixel": [
+    252.0,
+    380.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Cabbagepult",
+   "pathId": 15905,
+   "offset": 88,
+   "pixel": [
+    441.0,
+    373.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "DoomShroom",
+   "pathId": 14706,
+   "offset": 88,
+   "pixel": [
+    424.0,
+    404.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Blover",
+   "pathId": 16810,
+   "offset": 88,
+   "pixel": [
+    440.0,
+    442.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "ZombieNoteSmall",
+   "pathId": 14754,
+   "offset": 88,
+   "pixel": [
+    78.0,
+    52.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "PeaShooter",
+   "pathId": 16238,
+   "offset": 88,
+   "pixel": [
+    344.0,
+    368.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Present",
+   "pathId": 16787,
+   "offset": 88,
+   "pixel": [
+    80.0,
+    80.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Pot",
+   "pathId": 16722,
+   "offset": 88,
+   "pixel": [
+    348.0,
+    320.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "PotatoMine",
+   "pathId": 14732,
+   "offset": 88,
+   "pixel": [
+    500.0,
+    432.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "SnowDolphinrider",
+   "pathId": 15271,
+   "offset": 88,
+   "pixel": [
+    172.0,
+    188.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "DriverZombie",
+   "pathId": 16278,
+   "offset": 88,
+   "pixel": [
+    1200.0,
+    1148.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "ZombieNoteSmall",
+   "pathId": 14754,
+   "offset": 88,
+   "pixel": [
+    78.0,
+    52.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "JacksonZombie",
+   "pathId": 15070,
+   "offset": 88,
+   "pixel": [
+    316.0,
+    428.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Plantern",
+   "pathId": 15787,
+   "offset": 88,
+   "pixel": [
+    432.0,
+    468.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "WallNut",
+   "pathId": 15497,
+   "offset": 88,
+   "pixel": [
+    360.0,
+    420.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Bamboo",
+   "pathId": 15426,
+   "offset": 88,
+   "pixel": [
+    376.0,
+    524.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Present",
+   "pathId": 16787,
+   "offset": 88,
+   "pixel": [
+    80.0,
+    80.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "BungiZombie",
+   "pathId": 15694,
+   "offset": 88,
+   "pixel": [
+    520.0,
+    368.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "ScaredyShroom",
+   "pathId": 16227,
+   "offset": 88,
+   "pixel": [
+    296.0,
+    404.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "LilyPad_body",
+   "pathId": 15164,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "SmallPuff",
+   "pathId": 15525,
+   "offset": 88,
+   "pixel": [
+    512.0,
+    512.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Melonpult",
+   "pathId": 16652,
+   "offset": 88,
+   "pixel": [
+    460.0,
+    420.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "SeaLantern",
+   "pathId": 15478,
+   "offset": 88,
+   "pixel": [
+    408.0,
+    328.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Tanglekelp",
+   "pathId": 15054,
+   "offset": 88,
+   "pixel": [
+    452.0,
+    360.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Caltrop",
+   "pathId": 15045,
+   "offset": 88,
+   "pixel": [
+    512.0,
+    512.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "UltimateMelon",
+   "pathId": 15612,
+   "offset": 88,
+   "pixel": [
+    604.0,
+    460.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "ZombieNoteSmall",
+   "pathId": 14754,
+   "offset": 88,
+   "pixel": [
+    78.0,
+    52.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "UltimateChomper",
+   "pathId": 16724,
+   "offset": 88,
+   "pixel": [
+    612.0,
+    576.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "SunFlower",
+   "pathId": 14816,
+   "offset": 88,
+   "pixel": [
+    336.0,
+    368.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Hammer",
+   "pathId": 15061,
+   "offset": 88,
+   "pixel": [
+    272.0,
+    364.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "HypnoShroom",
+   "pathId": 16696,
+   "offset": 88,
+   "pixel": [
+    288.0,
+    400.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "FinalFume",
+   "pathId": 15731,
+   "offset": 88,
+   "pixel": [
+    608.0,
+    496.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "IceLotus",
+   "pathId": 14761,
+   "offset": 88,
+   "pixel": [
+    176.0,
+    136.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Cornpult",
+   "pathId": 16814,
+   "offset": 88,
+   "pixel": [
+    600.0,
+    400.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "IceShroom",
+   "pathId": 15355,
+   "offset": 88,
+   "pixel": [
+    430.0,
+    397.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Chomper",
+   "pathId": 15518,
+   "offset": 88,
+   "pixel": [
+    372.0,
+    404.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "SuperJackboxZombie",
+   "pathId": 14808,
+   "offset": 88,
+   "pixel": [
+    328.0,
+    468.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Marigold",
+   "pathId": 15953,
+   "offset": 88,
+   "pixel": [
+    248.0,
+    340.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "CherryPaperZombie",
+   "pathId": 15410,
+   "offset": 88,
+   "pixel": [
+    292.0,
+    400.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "UltimateStar",
+   "pathId": 15370,
+   "offset": 88,
+   "pixel": [
+    448.0,
+    456.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "UltimateSnowZombie",
+   "pathId": 16561,
+   "offset": 88,
+   "pixel": [
+    636.0,
+    612.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "seashroom",
+   "pathId": 15400,
+   "offset": 88,
+   "pixel": [
+    272.0,
+    280.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "PresentZ",
+   "pathId": 15437,
+   "offset": 88,
+   "pixel": [
+    152.0,
+    152.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "LilyPad_body",
+   "pathId": 15164,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "DancePolZombie",
+   "pathId": 16661,
+   "offset": 88,
+   "pixel": [
+    612.0,
+    432.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Garlic",
+   "pathId": 15343,
+   "offset": 88,
+   "pixel": [
+    312.0,
+    312.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "DollDiamond",
+   "pathId": 16232,
+   "offset": 88,
+   "pixel": [
+    228.0,
+    400.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "FootballZombie",
+   "pathId": 16770,
+   "offset": 88,
+   "pixel": [
+    384.0,
+    424.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Dolphinrider",
+   "pathId": 14566,
+   "offset": 88,
+   "pixel": [
+    340.0,
+    392.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "ElitePaperZombie",
+   "pathId": 15969,
+   "offset": 88,
+   "pixel": [
+    292.0,
+    408.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "ThreePeater",
+   "pathId": 15056,
+   "offset": 88,
+   "pixel": [
+    452.0,
+    488.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Gravebuster",
+   "pathId": 15464,
+   "offset": 88,
+   "pixel": [
+    412.0,
+    308.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "CherryBomb",
+   "pathId": 16420,
+   "offset": 88,
+   "pixel": [
+    480.0,
+    480.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Umbrellaleaf",
+   "pathId": 16384,
+   "offset": 88,
+   "pixel": [
+    512.0,
+    428.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Cactus",
+   "pathId": 14624,
+   "offset": 88,
+   "pixel": [
+    433.0,
+    407.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Present",
+   "pathId": 16787,
+   "offset": 88,
+   "pixel": [
+    80.0,
+    80.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "IceDoomGloom",
+   "pathId": 16167,
+   "offset": 88,
+   "pixel": [
+    524.0,
+    448.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "RedGargantuar",
+   "pathId": 16268,
+   "offset": 88,
+   "pixel": [
+    576.0,
+    668.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Pumpkin",
+   "pathId": 15723,
+   "offset": 88,
+   "pixel": [
+    484.0,
+    324.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "SpruceShooter",
+   "pathId": 15447,
+   "offset": 88,
+   "pixel": [
+    576.0,
+    576.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "ZombieNoteSmall",
+   "pathId": 14754,
+   "offset": 88,
+   "pixel": [
+    78.0,
+    52.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "FumeShroom",
+   "pathId": 15046,
+   "offset": 88,
+   "pixel": [
+    424.0,
+    426.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Gargantuar",
+   "pathId": 15772,
+   "offset": 88,
+   "pixel": [
+    576.0,
+    668.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "ZombieNoteSmall",
+   "pathId": 14754,
+   "offset": 88,
+   "pixel": [
+    78.0,
+    52.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Starfruit",
+   "pathId": 14827,
+   "offset": 88,
+   "pixel": [
+    436.0,
+    400.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Squash",
+   "pathId": 15312,
+   "offset": 88,
+   "pixel": [
+    360.0,
+    436.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Jalapeno",
+   "pathId": 15596,
+   "offset": 88,
+   "pixel": [
+    240.0,
+    400.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "PineFurnace",
+   "pathId": 16846,
+   "offset": 88,
+   "pixel": [
+    656.0,
+    584.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Shulkflower",
+   "pathId": 15221,
+   "offset": 88,
+   "pixel": [
+    300.0,
+    336.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "TorchWood",
+   "pathId": 15845,
+   "offset": 88,
+   "pixel": [
+    420.0,
+    504.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "seashroom",
+   "pathId": 15400,
+   "offset": 88,
+   "pixel": [
+    272.0,
+    280.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "SunFlower",
+   "pathId": 14816,
+   "offset": 88,
+   "pixel": [
+    336.0,
+    368.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "Magnetshroom",
+   "pathId": 16583,
+   "offset": 88,
+   "pixel": [
+    516.0,
+    560.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "BalloonZombie",
+   "pathId": 14719,
+   "offset": 88,
+   "pixel": [
+    260.0,
+    420.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "WallNut",
+   "pathId": 15497,
+   "offset": 88,
+   "pixel": [
+    360.0,
+    420.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "RedGargantuar",
+   "pathId": 16268,
+   "offset": 88,
+   "pixel": [
+    576.0,
+    668.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "Image",
+   "sprite": "SpruceShooter",
+   "pathId": 15447,
+   "offset": 88,
+   "pixel": [
+    576.0,
+    576.0
+   ],
+   "rect": [
+    428.0,
+    265.8,
+    424.0,
+    426.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "StarFrame",
+   "sprite": "StarFrame_highLight",
+   "pathId": 16643,
+   "offset": 88,
+   "pixel": [
+    400.0,
+    400.0
+   ],
+   "rect": [
+    440.0,
+    306.0,
+    400.0,
+    400.0
+   ]
+  },
+  {
+   "node": "Frame",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1413.0,
+    332.0,
+    324.0,
+    484.0
+   ]
+  },
+  {
+   "node": "StarGame",
+   "sprite": "StarButton",
+   "pathId": 16443,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    721.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "StarGame",
+   "sprite": "86dbf7a93812523663e21fd8f660ac3a",
+   "pathId": 12917,
+   "offset": 168,
+   "pixel": [
+    71.8,
+    71.8
+   ],
+   "rect": [
+    721.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "StarGame",
+   "sprite": "StarButton_highLight",
+   "pathId": 15060,
+   "offset": 188,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    721.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "Goback",
+   "sprite": "StarButton",
+   "pathId": 16443,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    -29.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "Goback",
+   "sprite": "StarButton_highLight",
+   "pathId": 15060,
+   "offset": 168,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    -29.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "MissionAward",
+   "sprite": "StarButton",
+   "pathId": 16443,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    221.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "MissionAward",
+   "sprite": "StarButton_highLight",
+   "pathId": 15060,
+   "offset": 192,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    221.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "Goback",
+   "sprite": "StarButton",
+   "pathId": 16443,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    -29.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "Goback",
+   "sprite": "StarButton_highLight",
+   "pathId": 15060,
+   "offset": 168,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    -29.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "ChangeDifficulty",
+   "sprite": "StarButton",
+   "pathId": 16443,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    1327.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "ChangeDifficulty",
+   "sprite": "StarButton_highLight",
+   "pathId": 15060,
+   "offset": 200,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    1327.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "StarAward",
+   "sprite": "StarButton",
+   "pathId": 16443,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    471.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "StarAward",
+   "sprite": "StarButton_highLight",
+   "pathId": 15060,
+   "offset": 192,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    471.0,
+    943.0,
+    384.0,
+    216.0
+   ]
+  },
+  {
+   "node": "Icon",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1528.0,
+    528.0,
+    192.0,
+    108.0
+   ]
+  },
+  {
+   "node": "Icon",
+   "sprite": "Arrow",
+   "pathId": 15153,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    1528.0,
+    528.0,
+    192.0,
+    108.0
+   ]
+  },
+  {
+   "node": "NextScene",
+   "sprite": "Arrow",
+   "pathId": 15153,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    1714.0,
+    528.0,
+    192.0,
+    108.0
+   ]
+  },
+  {
+   "node": "NextScene",
+   "sprite": "Arrow",
+   "pathId": 15153,
+   "offset": 176,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    1714.0,
+    528.0,
+    192.0,
+    108.0
+   ]
+  },
+  {
+   "node": "Icon",
+   "sprite": "DoomPeashooter",
+   "pathId": 14796,
+   "offset": 88,
+   "pixel": [
+    468.0,
+    460.0
+   ],
+   "rect": [
+    1528.0,
+    528.0,
+    192.0,
+    108.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 15685,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Almanac_GroundRoof",
+   "pathId": 15924,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Almanac_GroundNightPool",
+   "pathId": 16624,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 15685,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Advanture2",
+   "sprite": "NormalAdvanture",
+   "pathId": 16834,
+   "offset": 88,
+   "pixel": [
+    660.0,
+    660.0
+   ],
+   "rect": [
+    740.0,
+    388.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Advanture2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 188,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    388.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Almanac_GroundPool",
+   "pathId": 14805,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 15685,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 15685,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 15685,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 15685,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Almanac_GroundNightPool",
+   "pathId": 16624,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 15685,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "LastScene",
+   "sprite": "Arrow",
+   "pathId": 15153,
+   "offset": 176,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": [
+    1574.0,
+    532.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv2",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Almanac_GroundPool",
+   "pathId": 14805,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv5",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1040.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 15685,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv3",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    740.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Lv6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    439.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 15685,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Trophy",
+   "sprite": "MiniGame_trophy",
+   "pathId": 16757,
+   "offset": 88,
+   "pixel": [
+    72.0,
+    72.0
+   ],
+   "rect": [
+    571.0,
+    436.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub4",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    890.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Almanac_GroundSnow",
+   "pathId": 14788,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub1",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    440.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 15685,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Sub6",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    1190.0,
+    634.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "Window",
+   "sprite": "Challenge_Window",
+   "pathId": 14885,
+   "offset": 88,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": [
+    590.0,
+    455.0,
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_4",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1300.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_4",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1300.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_4",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1300.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_4",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1300.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_4",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1300.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_4",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1300.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    470.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_1",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    920.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_2",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    960.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "star_3",
+   "sprite": "xingxing",
+   "pathId": 16004,
+   "offset": 88,
+   "pixel": [
+    100.0,
+    100.0
+   ],
+   "rect": [
+    1260.0,
+    771.2,
+    40.0,
+    40.0
+   ]
+  },
+  {
+   "node": "UltimateGloom",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "UltimateGloom",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "HordeZombie",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "HordeZombie",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "lock",
+   "sprite": "lock",
+   "pathId": 16763,
+   "offset": 88,
+   "pixel": [
+    124.0,
+    124.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "UlitmateGatling",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "UlitmateGatling",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "Add",
+   "sprite": "StarButton",
+   "pathId": 16443,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "Add",
+   "sprite": "StarButton_highLight",
+   "pathId": 15060,
+   "offset": 180,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "RandomChallenge",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "RandomChallenge",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "Redline",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15987,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "Redline",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "UltimateStar",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "UltimateStar",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "Random",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "Random",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "Develop",
+   "sprite": "StarButton",
+   "pathId": 16443,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "Develop",
+   "sprite": "StarButton_highLight",
+   "pathId": 15060,
+   "offset": 196,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "UltimateMelon",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "UltimateMelon",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "UltimateFume",
+   "sprite": "Almanac_GroundNight",
+   "pathId": 16504,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "UltimateFume",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "PoolEndless",
+   "sprite": "Almanac_GroundPool",
+   "pathId": 14805,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "PoolEndless",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "SuperRandom",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "SuperRandom",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "UltimateChomper",
+   "sprite": "Almanac_GroundDay",
+   "pathId": 15621,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "UltimateChomper",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "Sub",
+   "sprite": "StarButton",
+   "pathId": 16443,
+   "offset": 88,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "Sub",
+   "sprite": "StarButton_highLight",
+   "pathId": 15060,
+   "offset": 180,
+   "pixel": [
+    2048.0,
+    1152.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "PitChallenge",
+   "sprite": "Almanac_GroundNightPool",
+   "pathId": 16624,
+   "offset": 88,
+   "pixel": [
+    200.0,
+    200.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "PitChallenge",
+   "sprite": "Challenge_Window_Highlight",
+   "pathId": 16805,
+   "offset": 40,
+   "pixel": [
+    120.0,
+    120.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "RightMenu_selection",
+   "sprite": "SeedChooser_Button_Disabled",
+   "pathId": 16501,
+   "offset": 88,
+   "pixel": [
+    156.0,
+    44.0
+   ],
+   "rect": null
+  },
+  {
+   "node": "RightMenu_selection",
+   "sprite": "SeedChooser_Button",
+   "pathId": 16713,
+   "offset": 52,
+   "pixel": [
+    156.0,
+    44.0
+   ],
+   "rect": null
+  }
+ ]
+}

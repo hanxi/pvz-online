@@ -1,0 +1,144 @@
+{
+  "meta": {
+    "source": "https://wiki.biligame.com/pvzrh",
+    "version": "4.1",
+    "generatedAt": "2026-11-23T09:04:23.916Z",
+    "generator": "tools/wiki-sync",
+    "license": "非商业同人研究用途，数据版权归 wiki 作者与游戏方"
+  },
+  "count": 22,
+  "items": [
+    {
+      "id": "item:fertilizer",
+      "name": "肥料",
+      "kind": "tool",
+      "desc": "每 70 秒自然生成，可恢复植物血量、升级部分植物。"
+    },
+    {
+      "id": "item:zombie-fertilizer",
+      "name": "僵尸肥料",
+      "kind": "tool",
+      "desc": "作用于僵尸的肥料。"
+    },
+    {
+      "id": "item:gold-bean",
+      "name": "金咖啡豆",
+      "kind": "fusion",
+      "desc": "超级植物融合所需材料。"
+    },
+    {
+      "id": "item:fusion-potato",
+      "name": "融合洋芋",
+      "kind": "fusion",
+      "desc": "可定向指定融合结果，不占草坪格。"
+    },
+    {
+      "id": "item:shovel",
+      "name": "铲子",
+      "kind": "tool",
+      "desc": "移除场上植物。"
+    },
+    {
+      "id": "item:glove",
+      "name": "手套",
+      "kind": "tool",
+      "desc": "移动场上植物。"
+    },
+    {
+      "id": "item:hammer",
+      "name": "锤子",
+      "kind": "tool",
+      "desc": "砸掉僵尸或植物。"
+    },
+    {
+      "id": "item:time-stop",
+      "name": "时停",
+      "kind": "tool",
+      "desc": "暂停战场时间。"
+    },
+    {
+      "id": "item:pot",
+      "name": "花盆",
+      "kind": "base",
+      "desc": "屋顶必需底座。"
+    },
+    {
+      "id": "item:lily-pad",
+      "name": "睡莲",
+      "kind": "base",
+      "desc": "水路必需底座。"
+    },
+    {
+      "id": "item:grave",
+      "name": "墓碑",
+      "kind": "base",
+      "desc": "可种植墓碑的植物所需底座。"
+    },
+    {
+      "id": "item:iron-bucket",
+      "name": "铁桶",
+      "kind": "armor",
+      "desc": "防具类材料（铁器融合）。"
+    },
+    {
+      "id": "item:iron-door",
+      "name": "铁门",
+      "kind": "armor",
+      "desc": "防具类材料（铁器融合）。"
+    },
+    {
+      "id": "item:iron-ladder",
+      "name": "梯子",
+      "kind": "armor",
+      "desc": "防具类材料（铁器融合）。"
+    },
+    {
+      "id": "item:jack-in-box",
+      "name": "玩偶匣",
+      "kind": "weapon",
+      "desc": "玩偶匣爆炸类材料。"
+    },
+    {
+      "id": "item:pickaxe",
+      "name": "矿工镐",
+      "kind": "weapon",
+      "desc": "矿工类僵尸的道具材料。"
+    },
+    {
+      "id": "item:magnet-drone",
+      "name": "磁爆无人机",
+      "kind": "weapon",
+      "desc": "磁力体系的无人机单位。"
+    },
+    {
+      "id": "item:light",
+      "name": "光照",
+      "kind": "system",
+      "desc": "光照等级机制资源。"
+    },
+    {
+      "id": "item:coin",
+      "name": "Lv金币",
+      "kind": "currency",
+      "desc": "关卡内货币。"
+    },
+    {
+      "id": "item:obsidian-nut",
+      "name": "玄钢坚果",
+      "kind": "material",
+      "desc": "wiki 融合配方引用的材料，无独立植物条目，按道具材料处理。"
+    },
+    {
+      "id": "item:fire-cherry",
+      "name": "飞火樱桃",
+      "kind": "material",
+      "desc": "wiki 融合配方引用的材料，无独立植物条目，按道具材料处理。"
+    },
+    {
+      "id": "item:blade-lichen",
+      "name": "刃霜衣",
+      "kind": "material",
+      "desc": "wiki 融合配方引用的材料，无独立植物条目，按道具材料处理。"
+    }
+  ]
+}

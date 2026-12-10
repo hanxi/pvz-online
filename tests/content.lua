@@ -1,0 +1,108 @@
+-- 内容真值层测试：297 关 / 482 植物 / 121 僵尸 / 19 场景的一致性。
+-- 纯 Lua，无引擎依赖；`make test` 与 `make audit-content` 都会跑。
+package.path = "./?.lua;" .. package.path
+
+local Validate = require "src.data.validate"
+local Catalog = require "src.data.catalog"
+
+local failures = 0
+local function check(name, ok, detail)
+	if ok then
+		print(("  ok    %s"):format(name))
+	else
+		failures = failures + 1
+		print(("  FAIL  %s  %s"):format(name, detail or ""))
+	end
+end
+
+local report = Validate.run()
+local stats = report.stats or {}
+
+print(("content: stages=%d level=%d iz=%d convay=%d plants=%d zombies=%d scenes=%d missing_art=%d"):format(
+	stats.stages or 0, stats.level or 0, stats.customIZ or 0, stats.convay or 0,
+	stats.plants or 0, stats.zombies or 0, stats.scenes or 0, stats.missing_art or 0))
+
+for i, err in ipairs(report.errors or {}) do
+	print(("  FAIL  [%02d] %s"):format(i, err))
+end
+check("内容校验无错误", report.ok, ("%d errors"):format(#(report.errors or {})))
+
+local warnings = report.warnings or {}
+if #warnings > 0 then
+	print(("  warn  %d 条警告（缺资源/字段，不阻塞）："):format(#warnings))
+	for i = 1, math.min(10, #warnings) do
+		print(("        - %s"):format(warnings[i]))
+	end
+end
+
+-- 关键真值抽查：这些数字来自 APK 数据，改坏了应该立刻发现。
+check("关卡数 = 297", stats.stages == 297, tostring(stats.stages))
+check("植物挑战 = 205", stats.level == 205, tostring(stats.level))
+check("IZ = 92", stats.customIZ == 92, tostring(stats.customIZ))
+check("传送带关卡 = 42", stats.convay == 42, tostring(stats.convay))
+check("植物闭包 = 482", stats.plants == 482, tostring(stats.plants))
+check("僵尸闭包 = 121", stats.zombies == 121, tostring(stats.zombies))
+check("场景 >= 19", (stats.scenes or 0) >= 19, tostring(stats.scenes))
+
+do
+	local stage = Catalog.stage(101)
+	check("关卡 101 可查", stage ~= nil and stage.kind == "customIZ", stage and stage.kind or "nil")
+	check("关卡 101 场景 = IZDay", stage ~= nil and stage.sceneKey == "IZDay", stage and stage.sceneKey or "nil")
+	local detail = Catalog.stage_detail(101)
+	check("关卡 101 有预置植物", detail ~= nil and #(detail.izPlants or {}) > 0, tostring(detail and #(detail.izPlants or {})))
+end
+
+do
+	local plant = Catalog.plant "SunFlower"
+	check("向日葵数值", plant ~= nil and plant.cost == 50 and plant.cd == 7.5, plant and ("%s/%s"):format(tostring(plant.cost), tostring(plant.cd)))
+	check("向日葵有骨架", plant ~= nil and plant.art and plant.art.rig ~= nil, plant and tostring(plant.art and plant.art.rig))
+
+	local zombie = Catalog.zombie "NormalZombie"
+	check("普僵血量 270", zombie ~= nil and zombie.hp == 270, zombie and tostring(zombie.hp))
+	check("普僵有速度格值", zombie ~= nil and type(zombie.speedCells) == "number", zombie and tostring(zombie.speedCells))
+end
+
+do
+	local day = Catalog.scene "Day"
+	check("Day 场景几何", day ~= nil and day.rows == 5 and day.grid.cw == 153, day and tostring(day.grid and day.grid.cw))
+	local pool = Catalog.scene "Pool"
+	check("Pool 是 6 行", pool ~= nil and pool.rows == 6, pool and tostring(pool.rows))
+	local river = Catalog.scene "River"
+	check("River 水面逐格且 1-based", river ~= nil and river.waterCells and river.waterCells[1].row == 2,
+		river and river.waterCells and tostring(river.waterCells[1].row))
+end
+
+-- 图集清单（gen/data/atlas.lua）：包名固定 ui/battle/cards，部件名必须是 p<sid> 且在 battle 包
+do
+	local ok, atlas = pcall(require, "gen.data.atlas")
+	check("atlas.lua 可加载", ok and type(atlas) == "table")
+	local allowed = { ui = true, battle = true, cards = true }
+	local bundles, parts, bad = {}, 0, nil
+	for name, info in pairs(atlas or {}) do
+		bundles[info.bundle] = (bundles[info.bundle] or 0) + 1
+		if name:match("^p%d+$") then
+			parts = parts + 1
+			if info.bundle ~= "battle" then
+				bad = bad or name
+			end
+		elseif not allowed[info.bundle] then
+			bad = bad or name
+		end
+	end
+	check("atlas 包名只有 ui/battle/cards", bad == nil, tostring(bad))
+	check("atlas 含三个包", bundles.ui and bundles.battle and bundles.cards,
+		("%s/%s/%s"):format(tostring(bundles.ui), tostring(bundles.battle), tostring(bundles.cards)))
+	check("atlas 有骨骼部件", parts > 0, tostring(parts))
+	for _, name in ipairs { "sun", "packet", "menu_bg", "levelselect_bg", "bg_Day" } do
+		local info = atlas and atlas[name]
+		check("atlas 含 " .. name, info ~= nil and info.w > 0,
+			info and ("%s %dx%d"):format(info.bundle, info.w, info.h) or "nil")
+	end
+end
+
+print("")
+if failures > 0 then
+	print(("FAILED: %d"):format(failures))
+	os.exit(1)
+end
+print "CONTENT OK"

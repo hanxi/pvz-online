@@ -1,0 +1,9 @@
+{
+  "source": "../content (PVZ 网页版工作区快照)",
+  "syncedAt": "2026-12-08",
+  "tables": [
+    "data/pvzrh/4.1/*.json (wiki 配表: plants/zombies/levels/client-levels/...)",
+    "data/client/*.json (客户端数值/297 关 stages/UI 布局)"
+  ],
+  "notes": "由 tools/gen_data.py 编译成 gen/data/*.lua；关卡口径以 data/client/stages.json 为主并与 client-levels 合并"
+}

@@ -1,0 +1,81 @@
+{
+  "meta": {
+    "source": "https://wiki.biligame.com/pvzrh",
+    "version": "4.1",
+    "generatedAt": "2026-11-24T01:36:44.731Z",
+    "generator": "tools/wiki-sync/build-registry.mjs"
+  },
+  "count": 10,
+  "entries": [
+    {
+      "id": "about",
+      "section": "科普",
+      "title": "这是什么项目",
+      "body": "非商业同人复刻项目，目标是在浏览器中还原《植物大战僵尸·融合版》4.1 的植物、僵尸、融合、词条与 200 个关卡代码。逻辑使用纯 TypeScript 固定 60Hz 步进，渲染使用 PixiJS，数据由 wiki 管线自动生成。",
+      "source": "项目 README / 方案文档"
+    },
+    {
+      "id": "data-source",
+      "section": "科普",
+      "title": "数据来源与校对",
+      "body": "主数据源为 wiki.biligame.com/pvzrh（4.1），客户端 4.1 APK 仅做静态校对：关卡波次、名称映射、进化数值。当前入库植物 792、僵尸 254、配方 1235、词条 620、武器防具 83、关卡代码 200、机制 63。",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    {
+      "id": "fusion-rules",
+      "section": "科普",
+      "title": "融合判定规则",
+      "body": "融合支持 2~4 个材料，按相邻植物与材料集合判定；有序配方要求材料顺序一致，无序配方只比较集合。融合洋芋可指定目标，融合后消耗材料并在原格生成产物。",
+      "source": "src/engine/fusion.ts"
+    },
+    {
+      "id": "affix-rules",
+      "section": "科普",
+      "title": "词条如何生效",
+      "body": "词条不写死在植物上：开局按模式与预算抽取词条，构建 ModifierStack，战斗时统一查询乘区与加区，并叠加状态（减速/冻结/中毒/燃烧/眩晕/魅惑）。当前入库 620 条，其中带数值效果的词条会转成 Modifier。",
+      "source": "src/engine/affix.ts + src/engine/modifiers.ts"
+    },
+    {
+      "id": "level-codes",
+      "section": "公告",
+      "title": "200 个关卡代码全部可玩",
+      "body": "关卡注册表共 200 条，状态均为 playable；按模式分为 13 个插件族。缺失插件会在启动时抛错，避免静默降级。",
+      "source": "content/pvzrh/4.1/registry/levels.json"
+    },
+    {
+      "id": "client-diff",
+      "section": "公告",
+      "title": "4.1 客户端校对结论",
+      "body": "客户端 205 个关卡 JSON 与 742 条植物名、238 条僵尸名已与 wiki 对齐；进化数据 14 条基础植物、27 条路线、100 个阶段。植物/僵尸基础数值表位于 IL2CPP 序列化对象，未纳入主数据源。",
+      "source": "content/client-report.json"
+    },
+    {
+      "id": "copyright",
+      "section": "二创",
+      "title": "版权与素材说明",
+      "body": "游戏与原始美术版权归宝开/蓝飘飘 fly 及 wiki 上传者所有。仓库只提交程序化绘制与 wiki 缩略图链接；客户端解包资源仅本地运行，不随仓库分发，项目不用于商业用途。",
+      "source": "LICENSE / README"
+    },
+    {
+      "id": "timeline",
+      "section": "更新日志",
+      "title": "实现进度",
+      "body": "P0 数据管线与图鉴 → P1 冒险 45 关 → P2 融合全量 → P3 词条与旅行 → P4 挑战族 → P4.5 特殊玩法 → P5 小游戏 → P6 深渊/生存 → P7 内容站 → P8 神笔马良。当前全部模式可开局，单测与逐模式冒烟均通过。",
+      "source": "方案文档 Phase 0-8"
+    },
+    {
+      "id": "timeline-41",
+      "section": "时间线",
+      "title": "4.1 版本数据节点",
+      "body": "wiki 4.1 页面与客户端 4.1 APK 对齐：关卡代码 200 条、融合页 803 条、词条 620 条、武器防具 83 条。客户端 205 个关卡 JSON 的 maxWave 分布在 10~40。",
+      "source": "content/client-report.json"
+    },
+    {
+      "id": "cuts",
+      "section": "废稿",
+      "title": "未采用的方案",
+      "body": "未采用直接搬运客户端立绘/动画的方案：解包资源只做本地校对，仓库保留程序化绘制与 wiki 缩略图。也未采用服务端识别：神笔马良默认走离线形状特征，ONNX 模型仅作为可选增强。",
+      "source": "方案文档 / tools/maliang-train"
+    }
+  ]
+}

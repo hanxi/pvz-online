@@ -1,0 +1,163 @@
+{
+  "generatedAt": "2026-11-25T08:10:57.864132+00:00",
+  "source": "pvz4.1.apk extracted/sprites",
+  "scenes": {
+    "Day": {
+      "file": "assets/backgrounds/client/scenes/Day.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "Day"
+      ]
+    },
+    "Night": {
+      "file": "assets/backgrounds/client/scenes/Night.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "Night"
+      ]
+    },
+    "Pool": {
+      "file": "assets/backgrounds/client/scenes/Pool.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "Pool"
+      ]
+    },
+    "NightPool": {
+      "file": "assets/backgrounds/client/scenes/NightPool.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "NightPool"
+      ]
+    },
+    "Roof": {
+      "file": "assets/backgrounds/client/scenes/Roof.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "Roof"
+      ]
+    },
+    "Day_6": {
+      "file": "assets/backgrounds/client/scenes/Day_6.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "Day"
+      ]
+    },
+    "Night_6": {
+      "file": "assets/backgrounds/client/scenes/Night_6.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "Night"
+      ]
+    },
+    "Travel_roof": {
+      "file": "assets/backgrounds/client/scenes/Travel_roof.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "Roof_6"
+      ]
+    },
+    "Travel_roof_dusk": {
+      "file": "assets/backgrounds/client/scenes/Travel_roof_dusk.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "DuskRoof_6"
+      ]
+    },
+    "Travel_roof_night": {
+      "file": "assets/backgrounds/client/scenes/Travel_roof_night.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "NightRoof_6"
+      ]
+    },
+    "ReversalPool": {
+      "file": "assets/backgrounds/client/scenes/ReversalPool.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "ReversalPool_0000_land",
+        "ReversalPool_0001_water"
+      ]
+    },
+    "BigPool": {
+      "file": "assets/backgrounds/client/scenes/BigPool.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "BigPool_land",
+        "BigPool_water"
+      ]
+    },
+    "River": {
+      "file": "assets/backgrounds/client/scenes/River.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "浅水地图_0001_land",
+        "浅水地图_0002_water"
+      ]
+    },
+    "IZDay": {
+      "file": "assets/backgrounds/client/scenes/IZDay.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "IZMap"
+      ]
+    },
+    "TreasureBeach": {
+      "file": "assets/backgrounds/client/scenes/TreasureBeach.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "seaside winter"
+      ]
+    },
+    "MidMap": {
+      "file": "assets/backgrounds/client/scenes/MidMap.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "midbg"
+      ]
+    },
+    "LavaBeach": {
+      "file": "assets/backgrounds/client/scenes/LavaBeach.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "@sprites/land/land_2.png",
+        "@sprites/lava/lava_2.png"
+      ]
+    },
+    "NormalBeach": {
+      "file": "assets/backgrounds/client/scenes/NormalBeach.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "seaside winter"
+      ]
+    },
+    "RoofPool_night": {
+      "file": "assets/backgrounds/client/scenes/RoofPool_night.webp",
+      "width": 1400,
+      "height": 600,
+      "layers": [
+        "RoofPool_land",
+        "RoofPool_water"
+      ]
+    }
+  }
+}

@@ -1,0 +1,211 @@
+{
+  "_note": "19 个已用场景的网格几何（1920×1080 画布坐标）。来源：网页版已实机校准的 src/game/sceneCatalog.ts + geometry.ts。row/waterRows/waterCells 一律用 Lua 的 1-based 行号（网页版是 0-based，搬运时已 +1）。",
+  "cols": 10,
+  "scenes": {
+    "Day": {
+      "label": "白天草坪",
+      "rows": 5,
+      "grid": { "x": 294, "y": 155, "cw": 153, "ch": 180 },
+      "waterRows": [],
+      "slope": 0,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "day"
+    },
+    "Day_6": {
+      "label": "白天草坪·六行",
+      "rows": 6,
+      "grid": { "x": 294, "y": 172, "cw": 153, "ch": 156 },
+      "waterRows": [],
+      "slope": 0,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "day"
+    },
+    "Night": {
+      "label": "夜晚草坪",
+      "rows": 5,
+      "grid": { "x": 294, "y": 155, "cw": 153, "ch": 180 },
+      "waterRows": [],
+      "slope": 0,
+      "nightTint": true,
+      "fog": false,
+      "geometry": "night"
+    },
+    "Night_6": {
+      "label": "夜晚草坪·六行",
+      "rows": 6,
+      "grid": { "x": 294, "y": 172, "cw": 153, "ch": 156 },
+      "waterRows": [],
+      "slope": 0,
+      "nightTint": true,
+      "fog": false,
+      "geometry": "night"
+    },
+    "NightRoof": {
+      "label": "夜晚屋顶",
+      "rows": 5,
+      "grid": { "x": 294, "y": 60, "cw": 153, "ch": 180 },
+      "waterRows": [],
+      "slope": -8,
+      "nightTint": true,
+      "fog": false,
+      "geometry": "roof"
+    },
+    "Pool": {
+      "label": "泳池",
+      "rows": 6,
+      "grid": { "x": 294, "y": 172, "cw": 153, "ch": 156 },
+      "waterRows": [3, 4],
+      "slope": 0,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "pool"
+    },
+    "NightPool": {
+      "label": "夜晚泳池",
+      "rows": 6,
+      "grid": { "x": 294, "y": 172, "cw": 153, "ch": 156 },
+      "waterRows": [3, 4],
+      "slope": 0,
+      "nightTint": true,
+      "fog": false,
+      "geometry": "pool"
+    },
+    "ReversalPool": {
+      "label": "反向泳池",
+      "rows": 6,
+      "grid": { "x": 294, "y": 172, "cw": 153, "ch": 156 },
+      "waterRows": [1, 2, 5, 6],
+      "slope": 0,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "pool"
+    },
+    "BigPool": {
+      "label": "大泳池",
+      "rows": 6,
+      "grid": { "x": 294, "y": 99, "cw": 153, "ch": 150 },
+      "waterRows": [1, 2, 3, 4, 5],
+      "slope": 0,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "pool"
+    },
+    "RoofPool_night": {
+      "label": "屋顶水池·夜",
+      "rows": 6,
+      "grid": { "x": 310, "y": 172, "cw": 145, "ch": 156 },
+      "waterRows": [3, 4],
+      "slope": 0,
+      "nightTint": true,
+      "fog": false,
+      "geometry": "pool"
+    },
+    "River": {
+      "label": "浅水河",
+      "rows": 5,
+      "grid": { "x": 294, "y": 155, "cw": 153, "ch": 180 },
+      "waterRows": [],
+      "waterCells": [
+        { "col": 3, "row": 2 },
+        { "col": 3, "row": 3 },
+        { "col": 3, "row": 4 }
+      ],
+      "slope": 0,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "day"
+    },
+    "Roof": {
+      "label": "屋顶",
+      "rows": 5,
+      "grid": { "x": 294, "y": 180, "cw": 147.5, "ch": 160 },
+      "waterRows": [],
+      "slope": -8,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "roof"
+    },
+    "Travel_roof": {
+      "label": "旅行屋顶",
+      "rows": 6,
+      "grid": { "x": 294, "y": 160, "cw": 153, "ch": 180 },
+      "waterRows": [],
+      "slope": -8,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "roof"
+    },
+    "Travel_roof_dusk": {
+      "label": "旅行屋顶·黄昏",
+      "rows": 6,
+      "grid": { "x": 294, "y": 160, "cw": 153, "ch": 180 },
+      "waterRows": [],
+      "slope": -8,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "roof"
+    },
+    "Travel_roof_night": {
+      "label": "旅行屋顶·夜",
+      "rows": 6,
+      "grid": { "x": 294, "y": 160, "cw": 153, "ch": 180 },
+      "waterRows": [],
+      "slope": -8,
+      "nightTint": true,
+      "fog": false,
+      "geometry": "roof"
+    },
+    "IZDay": {
+      "label": "白天·IZ",
+      "rows": 5,
+      "grid": { "x": 363, "y": 100, "cw": 130, "ch": 180 },
+      "waterRows": [],
+      "slope": 0,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "day"
+    },
+    "TreasureBeach": {
+      "label": "寻宝海滩",
+      "rows": 5,
+      "grid": { "x": 317.5, "y": 164, "cw": 145.8, "ch": 180.4 },
+      "waterRows": [],
+      "slope": 0,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "day"
+    },
+    "NormalBeach": {
+      "label": "普通海滩",
+      "rows": 5,
+      "grid": { "x": 317.5, "y": 164, "cw": 145.8, "ch": 180.4 },
+      "waterRows": [],
+      "slope": 0,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "day"
+    },
+    "MidMap": {
+      "label": "中段地图",
+      "rows": 7,
+      "grid": { "x": 310, "y": 176, "cw": 174.6, "ch": 129.1 },
+      "waterRows": [],
+      "slope": 0,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "day"
+    },
+    "LavaBeach": {
+      "label": "熔岩海滩",
+      "rows": 5,
+      "grid": { "x": 317.5, "y": 164, "cw": 145, "ch": 180.4 },
+      "waterRows": [],
+      "slope": 0,
+      "nightTint": false,
+      "fog": false,
+      "geometry": "day"
+    }
+  }
+}

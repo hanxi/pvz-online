@@ -1,0 +1,1866 @@
+{
+ "source": "pvz4.1.apk assets/bin/Data/data.unity3d（RectTransform 原值）",
+ "note": "pos/size/anchor 均为客户端参考画布坐标；网页换算见 src/ui/hudLayout.ts",
+ "canvases": [
+  {
+   "name": "NodeCanvasContainer",
+   "size": [
+    1854.0,
+    854.0
+   ],
+   "parents": [
+    "CanvasBackground",
+    "NodeEditorPanel",
+    "Page_event",
+    "Pages",
+    "CustomMenu"
+   ],
+   "instances": 1
+  }
+ ],
+ "elements": {
+  "Options_4": [
+   {
+    "name": "Options_4",
+    "pos": [
+     175.0,
+     -750.0
+    ],
+    "size": [
+     350.0,
+     500.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 192362,
+    "parents": [
+     "Buffs",
+     "TravelLookMenu"
+    ]
+   },
+   {
+    "name": "Options_4",
+    "pos": [
+     760.0,
+     0.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 181062,
+    "parents": [
+     "EveBuffMenu"
+    ]
+   },
+   {
+    "name": "Options_4",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     0.0,
+     0.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 182971,
+    "parents": [
+     "Buffs",
+     "TravelStore"
+    ]
+   }
+  ],
+  "LookAlmanac": [
+   {
+    "name": "LookAlmanac",
+    "pos": [
+     131.0,
+     -380.0
+    ],
+    "size": [
+     262.0,
+     60.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 183103,
+    "parents": [
+     "Buttons",
+     "Page_shooting",
+     "Pages",
+     "CustomMenu"
+    ]
+   },
+   {
+    "name": "LookAlmanac",
+    "pos": [
+     0.0,
+     -15.0
+    ],
+    "size": [
+     213.0,
+     50.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 181170,
+    "parents": [
+     "PauseMenu"
+    ]
+   },
+   {
+    "name": "LookAlmanac",
+    "pos": [
+     -150.0,
+     -210.0
+    ],
+    "size": [
+     111.0,
+     26.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 192892,
+    "parents": [
+     "SeedLibrary",
+     "Bottom",
+     "InGameUI"
+    ]
+   }
+  ],
+  "Options_3": [
+   {
+    "name": "Options_3",
+    "pos": [
+     1225.0,
+     -250.0
+    ],
+    "size": [
+     350.0,
+     500.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 185352,
+    "parents": [
+     "Buffs",
+     "TravelLookMenu"
+    ]
+   },
+   {
+    "name": "Options_3",
+    "pos": [
+     380.0,
+     0.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 181247,
+    "parents": [
+     "EveBuffMenu"
+    ]
+   },
+   {
+    "name": "Options_3",
+    "pos": [
+     600.0,
+     0.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 187858,
+    "parents": [
+     "TravelBuffMenu"
+    ]
+   },
+   {
+    "name": "Options_3",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     0.0,
+     0.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 185486,
+    "parents": [
+     "Buffs",
+     "TravelStore"
+    ]
+   }
+  ],
+  "MoreOptionsButton": [
+   {
+    "name": "MoreOptionsButton",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     35.0,
+     0.0
+    ],
+    "anchorMin": [
+     1.0,
+     0.0
+    ],
+    "anchorMax": [
+     1.0,
+     1.0
+    ],
+    "pivot": [
+     1.0,
+     0.5
+    ],
+    "pathId": 181554,
+    "parents": [
+     "TopView",
+     "SimpleFileBrowserWindow",
+     "SimpleFileBrowserCanvas"
+    ]
+   }
+  ],
+  "MoreOptionsContextMenuPosition": [
+   {
+    "name": "MoreOptionsContextMenuPosition",
+    "pos": [
+     0.0,
+     -8.0
+    ],
+    "size": [
+     10.0,
+     10.0
+    ],
+    "anchorMin": [
+     1.0,
+     0.0
+    ],
+    "anchorMax": [
+     1.0,
+     0.0
+    ],
+    "pivot": [
+     1.0,
+     1.0
+    ],
+    "pathId": 181622,
+    "parents": [
+     "TopView",
+     "SimpleFileBrowserWindow",
+     "SimpleFileBrowserCanvas"
+    ]
+   }
+  ],
+  "Options_7": [
+   {
+    "name": "Options_7",
+    "pos": [
+     1225.0,
+     -750.0
+    ],
+    "size": [
+     350.0,
+     500.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 189552,
+    "parents": [
+     "Buffs",
+     "TravelLookMenu"
+    ]
+   },
+   {
+    "name": "Options_7",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     0.0,
+     0.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 182067,
+    "parents": [
+     "Buffs",
+     "TravelStore"
+    ]
+   }
+  ],
+  "ShootingAlmanacButton": [
+   {
+    "name": "ShootingAlmanacButton",
+    "pos": [
+     -165.0,
+     -499.0
+    ],
+    "size": [
+     262.0,
+     60.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 182304,
+    "parents": [
+     "AlmanacMenu"
+    ]
+   }
+  ],
+  "GodAlmanac": [
+   {
+    "name": "GodAlmanac",
+    "pos": [
+     -436.0,
+     -499.0
+    ],
+    "size": [
+     262.0,
+     60.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 183291,
+    "parents": [
+     "GodShootingMenu"
+    ]
+   }
+  ],
+  "Options_6": [
+   {
+    "name": "Options_6",
+    "pos": [
+     875.0,
+     -750.0
+    ],
+    "size": [
+     350.0,
+     500.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 183374,
+    "parents": [
+     "Buffs",
+     "TravelLookMenu"
+    ]
+   },
+   {
+    "name": "Options_6",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     0.0,
+     0.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 189018,
+    "parents": [
+     "Buffs",
+     "TravelStore"
+    ]
+   }
+  ],
+  "AlmanacMenu": [
+   {
+    "name": "AlmanacMenu",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     1.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 183683,
+    "parents": []
+   }
+  ],
+  "AlmanacZombieMenu": [
+   {
+    "name": "AlmanacZombieMenu",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     1.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 183684,
+    "parents": []
+   }
+  ],
+  "AlmanacSelectMenu": [
+   {
+    "name": "AlmanacSelectMenu",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     1.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 183686,
+    "parents": []
+   }
+  ],
+  "AlmanacZombieWindow": [
+   {
+    "name": "AlmanacZombieWindow",
+    "pos": [
+     615.0,
+     -34.0
+    ],
+    "size": [
+     322.0,
+     484.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 183703,
+    "parents": []
+   }
+  ],
+  "EveOptions": [
+   {
+    "name": "EveOptions",
+    "pos": [
+     479.3,
+     167.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.5
+    ],
+    "anchorMax": [
+     0.0,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 183963,
+    "parents": [
+     "IZBottomMenu"
+    ]
+   }
+  ],
+  "Options_2": [
+   {
+    "name": "Options_2",
+    "pos": [
+     875.0,
+     -250.0
+    ],
+    "size": [
+     350.0,
+     500.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 186911,
+    "parents": [
+     "Buffs",
+     "TravelLookMenu"
+    ]
+   },
+   {
+    "name": "Options_2",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 184400,
+    "parents": [
+     "EveBuffMenu"
+    ]
+   },
+   {
+    "name": "Options_2",
+    "pos": [
+     200.0,
+     0.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 190657,
+    "parents": [
+     "TravelBuffMenu"
+    ]
+   },
+   {
+    "name": "Options_2",
+    "pos": [
+     600.0,
+     84.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 190658,
+    "parents": [
+     "TravelInvestMenu"
+    ]
+   },
+   {
+    "name": "Options_2",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     0.0,
+     0.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 187055,
+    "parents": [
+     "Buffs",
+     "TravelStore"
+    ]
+   }
+  ],
+  "AlmanacPlantMenu": [
+   {
+    "name": "AlmanacPlantMenu",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     1.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 184604,
+    "parents": []
+   }
+  ],
+  "Almanac": [
+   {
+    "name": "Almanac",
+    "pos": [
+     52.0,
+     -219.0
+    ],
+    "size": [
+     99.0,
+     99.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 184660,
+    "parents": [
+     "LowerButtons",
+     "Grave",
+     "MainMenu_travel"
+    ]
+   },
+   {
+    "name": "Almanac",
+    "pos": [
+     52.0,
+     -219.0
+    ],
+    "size": [
+     99.0,
+     99.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 184661,
+    "parents": [
+     "LowerButtons",
+     "Grave",
+     "MainMenu"
+    ]
+   },
+   {
+    "name": "Almanac",
+    "pos": [
+     130.0,
+     -752.5
+    ],
+    "size": [
+     130.0,
+     55.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     1.0,
+     0.5
+    ],
+    "pathId": 192088,
+    "parents": [
+     "Buttons",
+     "OptionMenu"
+    ]
+   }
+  ],
+  "Options_5": [
+   {
+    "name": "Options_5",
+    "pos": [
+     525.0,
+     -750.0
+    ],
+    "size": [
+     350.0,
+     500.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 185023,
+    "parents": [
+     "Buffs",
+     "TravelLookMenu"
+    ]
+   },
+   {
+    "name": "Options_5",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     0.0,
+     0.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 190278,
+    "parents": [
+     "Buffs",
+     "TravelStore"
+    ]
+   }
+  ],
+  "AlmanacPlantWindow": [
+   {
+    "name": "AlmanacPlantWindow",
+    "pos": [
+     593.0,
+     -34.0
+    ],
+    "size": [
+     322.0,
+     484.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 185402,
+    "parents": []
+   }
+  ],
+  "SeedBank": [
+   {
+    "name": "SeedBank",
+    "pos": [
+     0.0,
+     152.0
+    ],
+    "size": [
+     810.0,
+     87.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     0.0,
+     1.0
+    ],
+    "pathId": 186542,
+    "parents": [
+     "InGameUI"
+    ]
+   },
+   {
+    "name": "SeedBank",
+    "pos": [
+     -37.0,
+     259.0
+    ],
+    "size": [
+     810.0,
+     87.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 190375,
+    "parents": [
+     "InGameUI_IZ"
+    ]
+   }
+  ],
+  "Options": [
+   {
+    "name": "Options",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     1600.0,
+     200.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 187314,
+    "parents": [
+     "FruitNinjaMenu"
+    ]
+   },
+   {
+    "name": "Options",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     1600.0,
+     200.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 191912,
+    "parents": [
+     "PlayerShootingMenu"
+    ]
+   },
+   {
+    "name": "Options",
+    "pos": [
+     175.0,
+     -250.0
+    ],
+    "size": [
+     350.0,
+     500.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 192921,
+    "parents": [
+     "Buffs",
+     "TravelLookMenu"
+    ]
+   },
+   {
+    "name": "Options",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 186918,
+    "parents": [
+     "TreasureMainMenu"
+    ]
+   },
+   {
+    "name": "Options",
+    "pos": [
+     -760.0,
+     0.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 188301,
+    "parents": [
+     "EveBuffMenu"
+    ]
+   },
+   {
+    "name": "Options",
+    "pos": [
+     -600.0,
+     0.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 188302,
+    "parents": [
+     "TravelBuffMenu"
+    ]
+   },
+   {
+    "name": "Options",
+    "pos": [
+     -600.0,
+     84.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 188303,
+    "parents": [
+     "TravelInvestMenu"
+    ]
+   },
+   {
+    "name": "Options",
+    "pos": [
+     479.3,
+     167.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.5
+    ],
+    "anchorMax": [
+     0.0,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 191788,
+    "parents": [
+     "IZBottomMenu"
+    ]
+   },
+   {
+    "name": "Options",
+    "pos": [
+     144.0,
+     -217.0
+    ],
+    "size": [
+     81.0,
+     31.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 187834,
+    "parents": [
+     "LowerButtons",
+     "Grave",
+     "MainMenu_travel"
+    ]
+   },
+   {
+    "name": "Options",
+    "pos": [
+     144.0,
+     -217.0
+    ],
+    "size": [
+     81.0,
+     31.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 187835,
+    "parents": [
+     "LowerButtons",
+     "Grave",
+     "MainMenu"
+    ]
+   },
+   {
+    "name": "Options",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     0.0,
+     0.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 192922,
+    "parents": [
+     "Buffs",
+     "TravelStore"
+    ]
+   }
+  ],
+  "RecipeOptions": [
+   {
+    "name": "RecipeOptions",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     1.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 187989,
+    "parents": [
+     "PlantInspector",
+     "HoverGardenPanel"
+    ]
+   }
+  ],
+  "AlmanacBuffMenu": [
+   {
+    "name": "AlmanacBuffMenu",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     1.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 188306,
+    "parents": []
+   }
+  ],
+  "AlmanacShootingMenu": [
+   {
+    "name": "AlmanacShootingMenu",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     1.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 188307,
+    "parents": []
+   }
+  ],
+  "Options_1": [
+   {
+    "name": "Options_1",
+    "pos": [
+     525.0,
+     -250.0
+    ],
+    "size": [
+     350.0,
+     500.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 192253,
+    "parents": [
+     "Buffs",
+     "TravelLookMenu"
+    ]
+   },
+   {
+    "name": "Options_1",
+    "pos": [
+     -200.0,
+     0.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 189415,
+    "parents": [
+     "TravelBuffMenu"
+    ]
+   },
+   {
+    "name": "Options_1",
+    "pos": [
+     0.0,
+     84.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 189416,
+    "parents": [
+     "TravelInvestMenu"
+    ]
+   },
+   {
+    "name": "Options_1",
+    "pos": [
+     -380.0,
+     0.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 190876,
+    "parents": [
+     "EveBuffMenu"
+    ]
+   },
+   {
+    "name": "Options_1",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     0.0,
+     0.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 188661,
+    "parents": [
+     "Buffs",
+     "TravelStore"
+    ]
+   }
+  ],
+  "NodeCanvasContainer": [
+   {
+    "name": "NodeCanvasContainer",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     1854.0,
+     854.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 189499,
+    "parents": [
+     "CanvasBackground",
+     "NodeEditorPanel",
+     "Page_event",
+     "Pages",
+     "CustomMenu"
+    ]
+   }
+  ],
+  "ShovelBank": [
+   {
+    "name": "ShovelBank",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     70.0,
+     72.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     0.0,
+     0.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 189842,
+    "parents": [
+     "Tools",
+     "InGameUI_IZ"
+    ]
+   },
+   {
+    "name": "ShovelBank",
+    "pos": [
+     35.0,
+     -50.0
+    ],
+    "size": [
+     70.0,
+     72.0
+    ],
+    "anchorMin": [
+     0.0,
+     1.0
+    ],
+    "anchorMax": [
+     0.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 194148,
+    "parents": [
+     "Tools",
+     "InGameUI"
+    ]
+   }
+  ],
+  "AlmanacCard": [
+   {
+    "name": "AlmanacCard",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     100.0,
+     140.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 191080,
+    "parents": []
+   }
+  ],
+  "AlmanacCardPrefab": [
+   {
+    "name": "AlmanacCardPrefab",
+    "pos": [
+     -324.0,
+     -143.0
+    ],
+    "size": [
+     100.0,
+     140.0
+    ],
+    "anchorMin": [
+     0.5,
+     0.5
+    ],
+    "anchorMax": [
+     0.5,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 191375,
+    "parents": []
+   }
+  ],
+  "SunBank": [
+   {
+    "name": "SunBank",
+    "pos": [
+     -2.0,
+     0.0
+    ],
+    "size": [
+     80.0,
+     88.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.5
+    ],
+    "anchorMax": [
+     0.0,
+     0.5
+    ],
+    "pivot": [
+     0.0,
+     0.5
+    ],
+    "pathId": 191770,
+    "parents": [
+     "SeedBank",
+     "InGameUI"
+    ]
+   }
+  ],
+  "NewEveOptions": [
+   {
+    "name": "NewEveOptions",
+    "pos": [
+     479.3,
+     167.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.5
+    ],
+    "anchorMax": [
+     0.0,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 192051,
+    "parents": [
+     "IZBottomMenu"
+    ]
+   }
+  ],
+  "GeneratedShootingAlmanac": [
+   {
+    "name": "GeneratedShootingAlmanac",
+    "pos": [
+     0.0,
+     0.0
+    ],
+    "size": [
+     0.0,
+     0.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     1.0,
+     1.0
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 192338,
+    "parents": [
+     "AlmanacShootingMenu"
+    ]
+   }
+  ],
+  "CustomOptions": [
+   {
+    "name": "CustomOptions",
+    "pos": [
+     479.3,
+     167.0
+    ],
+    "size": [
+     100.0,
+     100.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.5
+    ],
+    "anchorMax": [
+     0.0,
+     0.5
+    ],
+    "pivot": [
+     0.5,
+     0.5
+    ],
+    "pathId": 193625,
+    "parents": [
+     "IZBottomMenu"
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,452 @@
+{
+  "meta": {
+    "source": "https://wiki.biligame.com/pvzrh",
+    "version": "4.1",
+    "generatedAt": "2026-11-24T01:36:44.731Z",
+    "generator": "tools/wiki-sync/build-registry.mjs"
+  },
+  "count": 63,
+  "mechanisms": [
+    {
+      "name": "暴风雪",
+      "initial": "B",
+      "link": "机制/状态属性#暴风雪",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "边路补偿",
+      "initial": "B",
+      "link": "机制/底层机制#边路补偿",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "冰封",
+      "initial": "B",
+      "link": "机制/状态属性#暴风雪",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "磁性南瓜伤害",
+      "initial": "C",
+      "link": "机制/武器与防具#磁性南瓜",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "磁力系统",
+      "initial": "C",
+      "link": "机制/状态属性#磁力系统",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "磁性",
+      "initial": "C",
+      "link": "机制/状态属性#磁性",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "沉默（敌方）",
+      "initial": "C",
+      "link": "机制/状态属性#敌方冻结（沉默）",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "出怪",
+      "initial": "C",
+      "link": "机制/难度与出怪#进攻波次",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "潮湿",
+      "initial": "C",
+      "link": "机制/状态属性#潮湿",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "大招",
+      "initial": "D",
+      "link": "机制/技能与大招#大招",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "地图",
+      "initial": "D",
+      "link": "机制/地图特性",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "地图大小",
+      "initial": "D",
+      "link": "机制/底层机制#地图大小",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "冻结（我方）",
+      "initial": "D",
+      "link": "机制/状态属性#冰元素",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "冻结（敌方）",
+      "initial": "D",
+      "link": "机制/状态属性#敌方冻结（沉默）",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "冻结值",
+      "initial": "D",
+      "link": "机制/状态属性#冰元素",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "豆荚增生",
+      "initial": "D",
+      "link": "机制/底层机制#豆荚增生",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "毒蒜",
+      "initial": "D",
+      "link": "机制/状态属性#中毒状态",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "防寒等级",
+      "initial": "F",
+      "link": "机制/状态属性#冰元素",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "防具类型",
+      "initial": "F",
+      "link": "机制/武器与防具#防具类型",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "防具列表",
+      "initial": "F",
+      "link": "机制/武器与防具#防具列表",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "防具与不同攻击方式的互动",
+      "initial": "F",
+      "link": "机制/武器与防具#面对不同攻击方式受伤的目标",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "干扰值",
+      "initial": "G",
+      "link": "机制/状态属性#干扰值",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "攻击方式",
+      "initial": "G",
+      "link": "机制/攻击与伤害#攻击方式",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "光照等级",
+      "initial": "G",
+      "link": "机制/状态属性#光照等级",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "寒冷",
+      "initial": "H",
+      "link": "机制/状态属性#冰元素",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "寒冷能量",
+      "initial": "H",
+      "link": "机制/状态属性#寒冷能量",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "红温",
+      "initial": "H",
+      "link": "机制/状态属性#红温",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "灰烬伤害",
+      "initial": "H",
+      "link": "机制/攻击与伤害#灰烬伤害",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "火焰伤害",
+      "initial": "H",
+      "link": "机制/攻击与伤害#火焰伤害",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "火焰豌豆溅射",
+      "initial": "H",
+      "link": "机制/攻击与伤害#火焰子弹类",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "基础攻击力",
+      "initial": "J",
+      "link": "机制/旅行词条#特殊计算规则",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "基础伤害",
+      "initial": "J",
+      "link": "机制/旅行词条#特殊计算规则",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "坚果修补术",
+      "initial": "J",
+      "link": "机制/底层机制#坚果修补术",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "僵尸等级",
+      "initial": "J",
+      "link": "机制/难度与出怪#僵尸等级",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "僵尸权重",
+      "initial": "J",
+      "link": "机制/难度与出怪#僵尸权重",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "僵尸诅咒",
+      "initial": "J",
+      "link": "机制/状态属性#僵尸诅咒",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "金银体系",
+      "initial": "J",
+      "link": "机制/技能与大招#主动大招",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "流水浸染",
+      "initial": "L",
+      "link": "机制/状态属性#流水浸染",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "旅行词条",
+      "initial": "L",
+      "link": "机制/旅行词条",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "旅行词条计算规则",
+      "initial": "L",
+      "link": "机制/旅行词条#特殊计算规则",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "旅行羁绊",
+      "initial": "L",
+      "link": "机制/旅行羁绊",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "难度",
+      "initial": "N",
+      "link": "机制/难度与出怪#难度",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "南瓜修补术",
+      "initial": "N",
+      "link": "机制/底层机制#南瓜修补术",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "碰撞箱",
+      "initial": "P",
+      "link": "机制/底层机制#碰撞箱",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "融吼",
+      "initial": "R",
+      "link": "机制/技能与大招#融吼",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "衰减溅射",
+      "initial": "S",
+      "link": "机制/攻击与伤害#衰减溅射",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "伤害范围",
+      "initial": "S",
+      "link": "机制/攻击与伤害#伤害范围",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "蒜值",
+      "initial": "S",
+      "link": "机制/状态属性#蒜值",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "深渊词条",
+      "initial": "S",
+      "link": "机制/深渊词条",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "水草值",
+      "initial": "S",
+      "link": "机制/状态属性#水草值",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "替伤",
+      "initial": "T",
+      "link": "机制/底层机制#代替承伤",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "铁器植物",
+      "initial": "T",
+      "link": "机制/武器与防具#铁器植物",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "投资词条",
+      "initial": "T",
+      "link": "机制/旅行词条",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "亡语",
+      "initial": "W",
+      "link": "机制/技能与大招#亡语",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "无衰减溅射",
+      "initial": "W",
+      "link": "机制/攻击与伤害#伤害范围",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "西瓜溅射",
+      "initial": "X",
+      "link": "机制/攻击与伤害#西瓜类",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "阳光磁力菇生产铁器",
+      "initial": "Y",
+      "link": "机制/武器与防具#阳光磁力菇",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "游戏引擎",
+      "initial": "Y",
+      "link": "机制/底层机制#游戏引擎",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "余烬状态",
+      "initial": "Y",
+      "link": "机制/状态属性#余烬状态",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "余烬能量",
+      "initial": "Y",
+      "link": "机制/状态属性#余烬能力",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "战吼",
+      "initial": "Z",
+      "link": "机制/技能与大招#战吼",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "植物诅咒",
+      "initial": "Z",
+      "link": "机制/状态属性#植物诅咒",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    },
+    {
+      "name": "中毒状态",
+      "initial": "Z",
+      "link": "机制/状态属性#中毒状态",
+      "status": "implemented",
+      "implementation": "src/engine/traits.ts + src/game/world.ts"
+    }
+  ]
+}

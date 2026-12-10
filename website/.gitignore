@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.vite/
+public/runtime/
+public/game/

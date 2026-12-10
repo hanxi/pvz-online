@@ -1,0 +1,30 @@
+{
+ "source": "pvz4.1.apk TextAsset Goods.txt",
+ "note": "itemType 与客户端 GardenStoreMenu 的商品槽一一对应；cost 单位为金币",
+ "items": [
+  {
+   "itemType": 0,
+   "cost": 1,
+   "countPerBuy": 10,
+   "description": "高级肥料"
+  },
+  {
+   "itemType": 1,
+   "cost": 1,
+   "countPerBuy": 20,
+   "description": "高级除草剂"
+  },
+  {
+   "itemType": 2,
+   "cost": 1,
+   "countPerBuy": 20,
+   "description": "高级唱片机"
+  },
+  {
+   "itemType": 3,
+   "cost": 5,
+   "countPerBuy": 1,
+   "description": "超级肥料"
+  }
+ ]
+}

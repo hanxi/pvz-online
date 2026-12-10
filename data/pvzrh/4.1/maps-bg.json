@@ -1,0 +1,40 @@
+{
+  "generatedAt": "2026-11-23T10:39:04.425Z",
+  "source": "https://wiki.biligame.com/pvzrh",
+  "license": "原始美术版权归游戏方与 wiki 上传者，仅用于非商业同人研究",
+  "count": 4,
+  "maps": {
+    "Map Day": {
+      "id": "Map Day",
+      "file": "assets/backgrounds/wiki/MapDay.png",
+      "width": 1400,
+      "height": 600,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:Map_Day.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Map Night": {
+      "id": "Map Night",
+      "file": "assets/backgrounds/wiki/MapNight.png",
+      "width": 1400,
+      "height": 600,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:Map_Night.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Map Pool": {
+      "id": "Map Pool",
+      "file": "assets/backgrounds/wiki/MapPool.png",
+      "width": 1400,
+      "height": 600,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:Map_Pool.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Map Roof": {
+      "id": "Map Roof",
+      "file": "assets/backgrounds/wiki/MapRoof.png",
+      "width": 1400,
+      "height": 600,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:Map_Roof.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    }
+  }
+}

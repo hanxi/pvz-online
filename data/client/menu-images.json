@@ -1,0 +1,1501 @@
+{
+  "source": "MainMenu prefab 的 MonoBehaviour(UI.Image) 字节扫描 → m_Sprite",
+  "items": [
+    {
+      "node": "Background",
+      "sprite": "ocean",
+      "pathId": 8132,
+      "file": "sprites/ocean/ocean.png",
+      "offset": 88,
+      "pixel": [
+        979,
+        440
+      ],
+      "rect": [
+        -26.5,
+        56.0,
+        1957.0,
+        886.0
+      ]
+    },
+    {
+      "node": "Background",
+      "sprite": "ocean",
+      "pathId": 20423,
+      "file": "sprites/ocean/ocean_2.png",
+      "offset": 88,
+      "pixel": [
+        979,
+        440
+      ],
+      "rect": [
+        -26.5,
+        56.0,
+        1957.0,
+        886.0
+      ]
+    },
+    {
+      "node": "GraveBackground",
+      "sprite": "grave",
+      "pathId": 10335,
+      "file": "sprites/grave/grave.png",
+      "offset": 88,
+      "pixel": [
+        825,
+        507
+      ],
+      "rect": [
+        269.5,
+        48.5,
+        1649.0,
+        1013.0
+      ]
+    },
+    {
+      "node": "GraveBackground",
+      "sprite": "grave",
+      "pathId": 10545,
+      "file": "sprites/grave/grave_2.png",
+      "offset": 88,
+      "pixel": [
+        825,
+        507
+      ],
+      "rect": [
+        269.5,
+        48.5,
+        1649.0,
+        1013.0
+      ]
+    },
+    {
+      "node": "cloud",
+      "sprite": "cloud",
+      "pathId": 7791,
+      "file": "sprites/cloud/cloud.png",
+      "offset": 88,
+      "pixel": [
+        903,
+        144
+      ],
+      "rect": [
+        70.0,
+        106.5,
+        1807.0,
+        285.0
+      ]
+    },
+    {
+      "node": "cloud2",
+      "sprite": "cloud",
+      "pathId": 7791,
+      "file": "sprites/cloud/cloud.png",
+      "offset": 88,
+      "pixel": [
+        903,
+        144
+      ],
+      "rect": [
+        2070.0,
+        106.5,
+        1807.0,
+        285.0
+      ]
+    },
+    {
+      "node": "beach",
+      "sprite": "beach",
+      "pathId": 22493,
+      "file": "sprites/beach/beach_2.png",
+      "offset": 88,
+      "pixel": [
+        979,
+        126
+      ],
+      "rect": [
+        -26.5,
+        873.5,
+        1957.0,
+        251.0
+      ]
+    },
+    {
+      "node": "beach",
+      "sprite": "beach",
+      "pathId": 11998,
+      "file": "sprites/beach/beach.png",
+      "offset": 88,
+      "pixel": [
+        979,
+        126
+      ],
+      "rect": [
+        -26.5,
+        873.5,
+        1957.0,
+        251.0
+      ]
+    },
+    {
+      "node": "Enter",
+      "sprite": "peifang",
+      "pathId": 8826,
+      "file": "sprites/peifang/peifang.png",
+      "offset": 88,
+      "pixel": [
+        291,
+        316
+      ],
+      "rect": [
+        613.0,
+        312.5,
+        582.0,
+        631.0
+      ]
+    },
+    {
+      "node": "Enter",
+      "sprite": "peifang_H",
+      "pathId": 9782,
+      "file": "sprites/peifang_H/peifang_H.png",
+      "offset": 176,
+      "pixel": [
+        291,
+        316
+      ],
+      "rect": [
+        613.0,
+        312.5,
+        582.0,
+        631.0
+      ]
+    },
+    {
+      "node": "Squalour",
+      "sprite": "Squalour",
+      "pathId": 14983,
+      "file": "sprites/Squalour/Squalour.png",
+      "offset": 88,
+      "pixel": [
+        496,
+        436
+      ],
+      "rect": [
+        1577.2,
+        123.4,
+        496.0,
+        436.0
+      ]
+    },
+    {
+      "node": "Shadow",
+      "sprite": "plantshadow",
+      "pathId": 16210,
+      "file": "sprites/plantshadow/plantshadow.png",
+      "offset": 88,
+      "pixel": [
+        88,
+        36
+      ],
+      "rect": [
+        1577.2,
+        214.4,
+        496.0,
+        436.0
+      ]
+    },
+    {
+      "node": "Title",
+      "sprite": "1",
+      "pathId": 21943,
+      "file": "sprites/1/1_209.png",
+      "offset": 88,
+      "pixel": [
+        426,
+        446
+      ],
+      "rect": [
+        342.0,
+        401.0,
+        408.0,
+        410.0
+      ]
+    },
+    {
+      "node": "Water",
+      "sprite": "water",
+      "pathId": 21330,
+      "file": "sprites/water/water_8.png",
+      "offset": 88,
+      "pixel": [
+        200,
+        68
+      ],
+      "rect": [
+        159.0,
+        439.5,
+        400.0,
+        189.0
+      ]
+    },
+    {
+      "node": "Water",
+      "sprite": "water",
+      "pathId": 7430,
+      "file": "sprites/water/water.png",
+      "offset": 88,
+      "pixel": [
+        131,
+        46
+      ],
+      "rect": [
+        159.0,
+        439.5,
+        400.0,
+        189.0
+      ]
+    },
+    {
+      "node": "ClassicTravel",
+      "sprite": "1",
+      "pathId": 21555,
+      "file": "sprites/1/1_196.png",
+      "offset": 88,
+      "pixel": [
+        836,
+        363
+      ],
+      "rect": [
+        981.0,
+        286.5,
+        330.0,
+        143.0
+      ]
+    },
+    {
+      "node": "ClassicTravel",
+      "sprite": "11",
+      "pathId": 22331,
+      "file": "sprites/11/11_20.png",
+      "offset": 180,
+      "pixel": [
+        836,
+        363
+      ],
+      "rect": [
+        981.0,
+        286.5,
+        330.0,
+        143.0
+      ]
+    },
+    {
+      "node": "Nameboard",
+      "sprite": "SelectorScreen_WoodSign1",
+      "pathId": 15941,
+      "file": "sprites/SelectorScreen_WoodSign1/SelectorScreen_WoodSign1.png",
+      "offset": 88,
+      "pixel": [
+        290,
+        152
+      ],
+      "rect": [
+        462.5,
+        232.1,
+        293.0,
+        150.0
+      ]
+    },
+    {
+      "node": "Nameboard",
+      "sprite": "SelectorScreen_WoodSign1",
+      "pathId": 15941,
+      "file": "sprites/SelectorScreen_WoodSign1/SelectorScreen_WoodSign1.png",
+      "offset": 88,
+      "pixel": [
+        290,
+        152
+      ],
+      "rect": [
+        462.5,
+        232.1,
+        293.0,
+        150.0
+      ]
+    },
+    {
+      "node": "TravelAdvanture_shadow",
+      "sprite": "SelectorScreen_Shadow_Survival",
+      "pathId": 15231,
+      "file": "sprites/SelectorScreen_Shadow_Survival/SelectorScreen_Shadow_Survival.png",
+      "offset": 88,
+      "pixel": [
+        320,
+        136
+      ],
+      "rect": [
+        981.5,
+        403.9,
+        318.0,
+        136.0
+      ]
+    },
+    {
+      "node": "ShadowGames",
+      "sprite": "SelectorScreen_Shadow_Survival",
+      "pathId": 15231,
+      "file": "sprites/SelectorScreen_Shadow_Survival/SelectorScreen_Shadow_Survival.png",
+      "offset": 88,
+      "pixel": [
+        320,
+        136
+      ],
+      "rect": [
+        981.5,
+        403.9,
+        318.0,
+        136.0
+      ]
+    },
+    {
+      "node": "ShadowAdvanture",
+      "sprite": "SelectorScreen_Shadow_Adventure",
+      "pathId": 16577,
+      "file": "sprites/SelectorScreen_Shadow_Adventure/SelectorScreen_Shadow_Adventure.png",
+      "offset": 88,
+      "pixel": [
+        338,
+        125
+      ],
+      "rect": [
+        983.8,
+        300.1,
+        337.0,
+        126.0
+      ]
+    },
+    {
+      "node": "Endoflame",
+      "sprite": "c",
+      "pathId": 7833,
+      "file": "sprites/c/c.png",
+      "offset": 88,
+      "pixel": [
+        103,
+        104
+      ],
+      "rect": [
+        279.4,
+        432.0,
+        206.0,
+        206.0
+      ]
+    },
+    {
+      "node": "Endoflame",
+      "sprite": "c",
+      "pathId": 10387,
+      "file": "sprites/c/c_6.png",
+      "offset": 88,
+      "pixel": [
+        67,
+        68
+      ],
+      "rect": [
+        279.4,
+        432.0,
+        206.0,
+        206.0
+      ]
+    },
+    {
+      "node": "Update",
+      "sprite": "1",
+      "pathId": 22345,
+      "file": "sprites/1/1_218.png",
+      "offset": 88,
+      "pixel": [
+        286,
+        304
+      ],
+      "rect": [
+        373.0,
+        378.8,
+        206.0,
+        206.0
+      ]
+    },
+    {
+      "node": "Update",
+      "sprite": "2",
+      "pathId": 17770,
+      "file": "sprites/2/2_118.png",
+      "offset": 176,
+      "pixel": [
+        286,
+        305
+      ],
+      "rect": [
+        373.0,
+        378.8,
+        206.0,
+        206.0
+      ]
+    },
+    {
+      "node": "TravelAdvanture",
+      "sprite": "2",
+      "pathId": 22312,
+      "file": "sprites/2/2_205.png",
+      "offset": 88,
+      "pixel": [
+        793,
+        338
+      ],
+      "rect": [
+        982.1,
+        399.2,
+        313.0,
+        133.0
+      ]
+    },
+    {
+      "node": "TravelAdvanture",
+      "sprite": "22",
+      "pathId": 24041,
+      "file": "sprites/22/22_16.png",
+      "offset": 180,
+      "pixel": [
+        793,
+        338
+      ],
+      "rect": [
+        982.1,
+        399.2,
+        313.0,
+        133.0
+      ]
+    },
+    {
+      "node": "ChallengeLevels",
+      "sprite": "SelectorScreen_Challenge_button",
+      "pathId": 14620,
+      "file": "sprites/SelectorScreen_Challenge_button/SelectorScreen_Challenge_button.png",
+      "offset": 88,
+      "pixel": [
+        316,
+        136
+      ],
+      "rect": [
+        982.1,
+        399.2,
+        313.0,
+        133.0
+      ]
+    },
+    {
+      "node": "ChallengeLevels",
+      "sprite": "SelectorScreen_Challenge_highlight",
+      "pathId": 14767,
+      "file": "sprites/SelectorScreen_Challenge_highlight/SelectorScreen_Challenge_highlight.png",
+      "offset": 180,
+      "pixel": [
+        316,
+        136
+      ],
+      "rect": [
+        982.1,
+        399.2,
+        313.0,
+        133.0
+      ]
+    },
+    {
+      "node": "mysterious",
+      "sprite": "mysterious",
+      "pathId": 15444,
+      "file": "sprites/mysterious/mysterious.png",
+      "offset": 88,
+      "pixel": [
+        216,
+        192
+      ],
+      "rect": [
+        670.7,
+        673.3,
+        216.0,
+        192.0
+      ]
+    },
+    {
+      "node": "mysterious",
+      "sprite": "mysterious_highlight",
+      "pathId": 15581,
+      "file": "sprites/mysterious_highlight/mysterious_highlight.png",
+      "offset": 180,
+      "pixel": [
+        216,
+        192
+      ],
+      "rect": [
+        670.7,
+        673.3,
+        216.0,
+        192.0
+      ]
+    },
+    {
+      "node": "AdvantureLevels",
+      "sprite": "SelectorScreen_Adventure_button",
+      "pathId": 14771,
+      "file": "sprites/SelectorScreen_Adventure_button/SelectorScreen_Adventure_button.png",
+      "offset": 88,
+      "pixel": [
+        332,
+        120
+      ],
+      "rect": [
+        981.0,
+        298.0,
+        330.0,
+        120.0
+      ]
+    },
+    {
+      "node": "AdvantureLevels",
+      "sprite": "SelectorScreen_Adventure_highlight",
+      "pathId": 15098,
+      "file": "sprites/SelectorScreen_Adventure_highlight/SelectorScreen_Adventure_highlight.png",
+      "offset": 184,
+      "pixel": [
+        332,
+        120
+      ],
+      "rect": [
+        981.0,
+        298.0,
+        330.0,
+        120.0
+      ]
+    },
+    {
+      "node": "TravelGame_shadow",
+      "sprite": "SelectorScreen_Shadow_Challenge",
+      "pathId": 15582,
+      "file": "sprites/SelectorScreen_Shadow_Challenge/SelectorScreen_Shadow_Challenge.png",
+      "offset": 88,
+      "pixel": [
+        288,
+        128
+      ],
+      "rect": [
+        987.7,
+        491.2,
+        289.0,
+        127.0
+      ]
+    },
+    {
+      "node": "ShadowRiddle",
+      "sprite": "SelectorScreen_Shadow_Challenge",
+      "pathId": 15582,
+      "file": "sprites/SelectorScreen_Shadow_Challenge/SelectorScreen_Shadow_Challenge.png",
+      "offset": 88,
+      "pixel": [
+        288,
+        128
+      ],
+      "rect": [
+        987.7,
+        491.2,
+        289.0,
+        127.0
+      ]
+    },
+    {
+      "node": "TravelGame",
+      "sprite": "3",
+      "pathId": 12216,
+      "file": "sprites/3/3_77.png",
+      "offset": 88,
+      "pixel": [
+        725,
+        310
+      ],
+      "rect": [
+        986.0,
+        489.2,
+        286.0,
+        122.0
+      ]
+    },
+    {
+      "node": "TravelGame",
+      "sprite": "33",
+      "pathId": 21078,
+      "file": "sprites/33/33_5.png",
+      "offset": 176,
+      "pixel": [
+        725,
+        310
+      ],
+      "rect": [
+        986.0,
+        489.2,
+        286.0,
+        122.0
+      ]
+    },
+    {
+      "node": "IZLevels",
+      "sprite": "SelectorScreen_Challenges_button",
+      "pathId": 16603,
+      "file": "sprites/SelectorScreen_Challenges_button/SelectorScreen_Challenges_button.png",
+      "offset": 88,
+      "pixel": [
+        288,
+        124
+      ],
+      "rect": [
+        986.0,
+        489.2,
+        286.0,
+        122.0
+      ]
+    },
+    {
+      "node": "IZLevels",
+      "sprite": "SelectorScreen_Challenges_highlight",
+      "pathId": 16781,
+      "file": "sprites/SelectorScreen_Challenges_highlight/SelectorScreen_Challenges_highlight.png",
+      "offset": 172,
+      "pixel": [
+        288,
+        124
+      ],
+      "rect": [
+        986.0,
+        489.2,
+        286.0,
+        122.0
+      ]
+    },
+    {
+      "node": "TravelChallenge_shadow",
+      "sprite": "SelectorScreen_Shadow_ZenGarden",
+      "pathId": 15595,
+      "file": "sprites/SelectorScreen_Shadow_ZenGarden/SelectorScreen_Shadow_ZenGarden.png",
+      "offset": 88,
+      "pixel": [
+        272,
+        128
+      ],
+      "rect": [
+        985.9,
+        571.8,
+        269.0,
+        127.0
+      ]
+    },
+    {
+      "node": "ShadowSurvival",
+      "sprite": "SelectorScreen_Shadow_ZenGarden",
+      "pathId": 15595,
+      "file": "sprites/SelectorScreen_Shadow_ZenGarden/SelectorScreen_Shadow_ZenGarden.png",
+      "offset": 88,
+      "pixel": [
+        272,
+        128
+      ],
+      "rect": [
+        985.9,
+        571.8,
+        269.0,
+        127.0
+      ]
+    },
+    {
+      "node": "TravelChallenge",
+      "sprite": "4",
+      "pathId": 23909,
+      "file": "sprites/4/4_86.png",
+      "offset": 88,
+      "pixel": [
+        664,
+        312
+      ],
+      "rect": [
+        985.4,
+        564.7,
+        266.0,
+        123.0
+      ]
+    },
+    {
+      "node": "TravelChallenge",
+      "sprite": "44",
+      "pathId": 19964,
+      "file": "sprites/44/44_4.png",
+      "offset": 180,
+      "pixel": [
+        664,
+        312
+      ],
+      "rect": [
+        985.4,
+        564.7,
+        266.0,
+        123.0
+      ]
+    },
+    {
+      "node": "SurvivalLevels",
+      "sprite": "SelectorScreen_Vasebreaker_button",
+      "pathId": 16693,
+      "file": "sprites/SelectorScreen_Vasebreaker_button/SelectorScreen_Vasebreaker_button.png",
+      "offset": 88,
+      "pixel": [
+        265,
+        124
+      ],
+      "rect": [
+        985.4,
+        564.7,
+        266.0,
+        123.0
+      ]
+    },
+    {
+      "node": "SurvivalLevels",
+      "sprite": "SelectorScreen_vasebreaker_highlight",
+      "pathId": 16091,
+      "file": "sprites/SelectorScreen_vasebreaker_highlight/SelectorScreen_vasebreaker_highlight.png",
+      "offset": 180,
+      "pixel": [
+        265,
+        124
+      ],
+      "rect": [
+        985.4,
+        564.7,
+        266.0,
+        123.0
+      ]
+    },
+    {
+      "node": "Garden",
+      "sprite": "SelectorScreen_ZenGarden",
+      "pathId": 14659,
+      "file": "sprites/SelectorScreen_ZenGarden/SelectorScreen_ZenGarden.png",
+      "offset": 88,
+      "pixel": [
+        192,
+        164
+      ],
+      "rect": [
+        804.5,
+        655.5,
+        191.0,
+        163.0
+      ]
+    },
+    {
+      "node": "Garden",
+      "sprite": "SelectorScreen_ZenGardenHighlight",
+      "pathId": 16266,
+      "file": "sprites/SelectorScreen_ZenGardenHighlight/SelectorScreen_ZenGardenHighlight.png",
+      "offset": 172,
+      "pixel": [
+        192,
+        164
+      ],
+      "rect": [
+        804.5,
+        655.5,
+        191.0,
+        163.0
+      ]
+    },
+    {
+      "node": "Garden",
+      "sprite": "SelectorScreen_ZenGarden",
+      "pathId": 14659,
+      "file": "sprites/SelectorScreen_ZenGarden/SelectorScreen_ZenGarden.png",
+      "offset": 88,
+      "pixel": [
+        192,
+        164
+      ],
+      "rect": [
+        804.5,
+        655.5,
+        191.0,
+        163.0
+      ]
+    },
+    {
+      "node": "Garden",
+      "sprite": "SelectorScreen_ZenGardenHighlight",
+      "pathId": 16266,
+      "file": "sprites/SelectorScreen_ZenGardenHighlight/SelectorScreen_ZenGardenHighlight.png",
+      "offset": 172,
+      "pixel": [
+        192,
+        164
+      ],
+      "rect": [
+        804.5,
+        655.5,
+        191.0,
+        163.0
+      ]
+    },
+    {
+      "node": "Setname",
+      "sprite": "SelectorScreen_WoodSign2",
+      "pathId": 16471,
+      "file": "sprites/SelectorScreen_WoodSign2/SelectorScreen_WoodSign2.png",
+      "offset": 88,
+      "pixel": [
+        292,
+        72
+      ],
+      "rect": [
+        469.0,
+        369.0,
+        291.0,
+        71.0
+      ]
+    },
+    {
+      "node": "Setname",
+      "sprite": "SelectorScreen_WoodSign2_press",
+      "pathId": 14698,
+      "file": "sprites/SelectorScreen_WoodSign2_press/SelectorScreen_WoodSign2_press.png",
+      "offset": 188,
+      "pixel": [
+        292,
+        72
+      ],
+      "rect": [
+        469.0,
+        369.0,
+        291.0,
+        71.0
+      ]
+    },
+    {
+      "node": "Setname",
+      "sprite": "SelectorScreen_WoodSign2",
+      "pathId": 16471,
+      "file": "sprites/SelectorScreen_WoodSign2/SelectorScreen_WoodSign2.png",
+      "offset": 88,
+      "pixel": [
+        292,
+        72
+      ],
+      "rect": [
+        469.0,
+        369.0,
+        291.0,
+        71.0
+      ]
+    },
+    {
+      "node": "Setname",
+      "sprite": "SelectorScreen_WoodSign2_press",
+      "pathId": 14698,
+      "file": "sprites/SelectorScreen_WoodSign2_press/SelectorScreen_WoodSign2_press.png",
+      "offset": 188,
+      "pixel": [
+        292,
+        72
+      ],
+      "rect": [
+        469.0,
+        369.0,
+        291.0,
+        71.0
+      ]
+    },
+    {
+      "node": "HotLevel",
+      "sprite": "shadow",
+      "pathId": 23546,
+      "file": "sprites/shadow/shadow_9.png",
+      "offset": 88,
+      "pixel": [
+        289,
+        61
+      ],
+      "rect": [
+        440.5,
+        762.5,
+        289.0,
+        61.0
+      ]
+    },
+    {
+      "node": "HotLevel",
+      "sprite": "2",
+      "pathId": 24149,
+      "file": "sprites/2/2_235.png",
+      "offset": 188,
+      "pixel": [
+        426,
+        446
+      ],
+      "rect": [
+        440.5,
+        762.5,
+        289.0,
+        61.0
+      ]
+    },
+    {
+      "node": "Shop",
+      "sprite": "1",
+      "pathId": 11660,
+      "file": "sprites/1/1_76.png",
+      "offset": 88,
+      "pixel": [
+        508,
+        361
+      ],
+      "rect": [
+        916.0,
+        710.5,
+        130.0,
+        89.0
+      ]
+    },
+    {
+      "node": "Shop",
+      "sprite": "2",
+      "pathId": 7185,
+      "file": "sprites/2/2_2.png",
+      "offset": 176,
+      "pixel": [
+        508,
+        361
+      ],
+      "rect": [
+        916.0,
+        710.5,
+        130.0,
+        89.0
+      ]
+    },
+    {
+      "node": "Travel",
+      "sprite": "3",
+      "pathId": 7500,
+      "file": "sprites/3/3_9.png",
+      "offset": 88,
+      "pixel": [
+        508,
+        361
+      ],
+      "rect": [
+        916.0,
+        710.5,
+        130.0,
+        89.0
+      ]
+    },
+    {
+      "node": "Travel",
+      "sprite": "2",
+      "pathId": 21707,
+      "file": "sprites/2/2_195.png",
+      "offset": 176,
+      "pixel": [
+        508,
+        361
+      ],
+      "rect": [
+        916.0,
+        710.5,
+        130.0,
+        89.0
+      ]
+    },
+    {
+      "node": "light",
+      "sprite": "peifang_2",
+      "pathId": 19432,
+      "file": "sprites/peifang_2/peifang_2_2.png",
+      "offset": 88,
+      "pixel": [
+        47,
+        60
+      ],
+      "rect": [
+        757.2,
+        456.6,
+        94.0,
+        117.0
+      ]
+    },
+    {
+      "node": "light2",
+      "sprite": "peifang_1",
+      "pathId": 8324,
+      "file": "sprites/peifang_1/peifang_1.png",
+      "offset": 88,
+      "pixel": [
+        30,
+        83
+      ],
+      "rect": [
+        700.2,
+        663.2,
+        94.0,
+        117.0
+      ]
+    },
+    {
+      "node": "Almanac",
+      "sprite": "SelectorScreen_Almanac",
+      "pathId": 14707,
+      "file": "sprites/SelectorScreen_Almanac/SelectorScreen_Almanac.png",
+      "offset": 88,
+      "pixel": [
+        99,
+        100
+      ],
+      "rect": [
+        1041.5,
+        709.5,
+        99.0,
+        99.0
+      ]
+    },
+    {
+      "node": "Almanac",
+      "sprite": "SelectorScreen_AlmanacHighlight",
+      "pathId": 15486,
+      "file": "sprites/SelectorScreen_AlmanacHighlight/SelectorScreen_AlmanacHighlight.png",
+      "offset": 184,
+      "pixel": [
+        99,
+        100
+      ],
+      "rect": [
+        1041.5,
+        709.5,
+        99.0,
+        99.0
+      ]
+    },
+    {
+      "node": "Almanac",
+      "sprite": "SelectorScreen_Almanac",
+      "pathId": 14707,
+      "file": "sprites/SelectorScreen_Almanac/SelectorScreen_Almanac.png",
+      "offset": 88,
+      "pixel": [
+        99,
+        100
+      ],
+      "rect": [
+        1041.5,
+        709.5,
+        99.0,
+        99.0
+      ]
+    },
+    {
+      "node": "Almanac",
+      "sprite": "SelectorScreen_AlmanacHighlight",
+      "pathId": 15486,
+      "file": "sprites/SelectorScreen_AlmanacHighlight/SelectorScreen_AlmanacHighlight.png",
+      "offset": 184,
+      "pixel": [
+        99,
+        100
+      ],
+      "rect": [
+        1041.5,
+        709.5,
+        99.0,
+        99.0
+      ]
+    },
+    {
+      "node": "UpdateInfoButton",
+      "sprite": "buttonsmall",
+      "pathId": 15433,
+      "file": "sprites/buttonsmall/buttonsmall.png",
+      "offset": 88,
+      "pixel": [
+        118,
+        48
+      ],
+      "rect": [
+        1366.9,
+        734.7,
+        125.0,
+        52.0
+      ]
+    },
+    {
+      "node": "OptionButton",
+      "sprite": "buttonsmall",
+      "pathId": 15433,
+      "file": "sprites/buttonsmall/buttonsmall.png",
+      "offset": 88,
+      "pixel": [
+        118,
+        48
+      ],
+      "rect": [
+        1366.7,
+        786.0,
+        125.0,
+        52.0
+      ]
+    },
+    {
+      "node": "Nameboard2",
+      "sprite": "SelectorScreen_WoodSign3",
+      "pathId": 15863,
+      "file": "sprites/SelectorScreen_WoodSign3/SelectorScreen_WoodSign3.png",
+      "offset": 88,
+      "pixel": [
+        92,
+        40
+      ],
+      "rect": [
+        469.4,
+        422.0,
+        92.0,
+        40.0
+      ]
+    },
+    {
+      "node": "Nameboard2",
+      "sprite": "SelectorScreen_WoodSign3",
+      "pathId": 15863,
+      "file": "sprites/SelectorScreen_WoodSign3/SelectorScreen_WoodSign3.png",
+      "offset": 88,
+      "pixel": [
+        92,
+        40
+      ],
+      "rect": [
+        469.4,
+        422.0,
+        92.0,
+        40.0
+      ]
+    },
+    {
+      "node": "Options",
+      "sprite": "SelectorScreen_Options1",
+      "pathId": 16537,
+      "file": "sprites/SelectorScreen_Options1/SelectorScreen_Options1.png",
+      "offset": 88,
+      "pixel": [
+        81,
+        31
+      ],
+      "rect": [
+        1142.5,
+        741.5,
+        81.0,
+        31.0
+      ]
+    },
+    {
+      "node": "Options",
+      "sprite": "SelectorScreen_Options2",
+      "pathId": 15398,
+      "file": "sprites/SelectorScreen_Options2/SelectorScreen_Options2.png",
+      "offset": 192,
+      "pixel": [
+        81,
+        31
+      ],
+      "rect": [
+        1142.5,
+        741.5,
+        81.0,
+        31.0
+      ]
+    },
+    {
+      "node": "Options",
+      "sprite": "SelectorScreen_Options1",
+      "pathId": 16537,
+      "file": "sprites/SelectorScreen_Options1/SelectorScreen_Options1.png",
+      "offset": 88,
+      "pixel": [
+        81,
+        31
+      ],
+      "rect": [
+        1142.5,
+        741.5,
+        81.0,
+        31.0
+      ]
+    },
+    {
+      "node": "Options",
+      "sprite": "SelectorScreen_Options2",
+      "pathId": 15398,
+      "file": "sprites/SelectorScreen_Options2/SelectorScreen_Options2.png",
+      "offset": 192,
+      "pixel": [
+        81,
+        31
+      ],
+      "rect": [
+        1142.5,
+        741.5,
+        81.0,
+        31.0
+      ]
+    },
+    {
+      "node": "Flower3",
+      "sprite": "SelectorScreen_Flower3",
+      "pathId": 14650,
+      "file": "sprites/SelectorScreen_Flower3/SelectorScreen_Flower3.png",
+      "offset": 88,
+      "pixel": [
+        48,
+        56
+      ],
+      "rect": [
+        1488.7,
+        825.0,
+        43.0,
+        43.0
+      ]
+    },
+    {
+      "node": "Flower3",
+      "sprite": "SelectorScreen_Flower3",
+      "pathId": 14650,
+      "file": "sprites/SelectorScreen_Flower3/SelectorScreen_Flower3.png",
+      "offset": 88,
+      "pixel": [
+        48,
+        56
+      ],
+      "rect": [
+        1488.7,
+        825.0,
+        43.0,
+        43.0
+      ]
+    },
+    {
+      "node": "Flower2",
+      "sprite": "SelectorScreen_Flower1",
+      "pathId": 14561,
+      "file": "sprites/SelectorScreen_Flower1/SelectorScreen_Flower1.png",
+      "offset": 88,
+      "pixel": [
+        36,
+        48
+      ],
+      "rect": [
+        1390.3,
+        763.3,
+        43.0,
+        43.0
+      ]
+    },
+    {
+      "node": "Flower2",
+      "sprite": "SelectorScreen_Flower1",
+      "pathId": 14561,
+      "file": "sprites/SelectorScreen_Flower1/SelectorScreen_Flower1.png",
+      "offset": 88,
+      "pixel": [
+        36,
+        48
+      ],
+      "rect": [
+        1390.3,
+        763.3,
+        43.0,
+        43.0
+      ]
+    },
+    {
+      "node": "Flower1",
+      "sprite": "SelectorScreen_Flower2",
+      "pathId": 16028,
+      "file": "sprites/SelectorScreen_Flower2/SelectorScreen_Flower2.png",
+      "offset": 88,
+      "pixel": [
+        44,
+        44
+      ],
+      "rect": [
+        1323.7,
+        795.0,
+        43.0,
+        43.0
+      ]
+    },
+    {
+      "node": "Flower1",
+      "sprite": "SelectorScreen_Flower2",
+      "pathId": 16028,
+      "file": "sprites/SelectorScreen_Flower2/SelectorScreen_Flower2.png",
+      "offset": 88,
+      "pixel": [
+        44,
+        44
+      ],
+      "rect": [
+        1323.7,
+        795.0,
+        43.0,
+        43.0
+      ]
+    },
+    {
+      "node": "Exit",
+      "sprite": "SelectorScreen_Quit1",
+      "pathId": 14634,
+      "file": "sprites/SelectorScreen_Quit1/SelectorScreen_Quit1.png",
+      "offset": 88,
+      "pixel": [
+        47,
+        27
+      ],
+      "rect": [
+        1308.5,
+        756.5,
+        47.0,
+        27.0
+      ]
+    },
+    {
+      "node": "Exit",
+      "sprite": "SelectorScreen_Quit2",
+      "pathId": 16683,
+      "file": "sprites/SelectorScreen_Quit2/SelectorScreen_Quit2.png",
+      "offset": 168,
+      "pixel": [
+        47,
+        27
+      ],
+      "rect": [
+        1308.5,
+        756.5,
+        47.0,
+        27.0
+      ]
+    },
+    {
+      "node": "Exit",
+      "sprite": "SelectorScreen_Quit1",
+      "pathId": 14634,
+      "file": "sprites/SelectorScreen_Quit1/SelectorScreen_Quit1.png",
+      "offset": 88,
+      "pixel": [
+        47,
+        27
+      ],
+      "rect": [
+        1308.5,
+        756.5,
+        47.0,
+        27.0
+      ]
+    },
+    {
+      "node": "Exit",
+      "sprite": "SelectorScreen_Quit2",
+      "pathId": 16683,
+      "file": "sprites/SelectorScreen_Quit2/SelectorScreen_Quit2.png",
+      "offset": 168,
+      "pixel": [
+        47,
+        27
+      ],
+      "rect": [
+        1308.5,
+        756.5,
+        47.0,
+        27.0
+      ]
+    },
+    {
+      "node": "Help",
+      "sprite": "SelectorScreen_Help1",
+      "pathId": 15357,
+      "file": "sprites/SelectorScreen_Help1/SelectorScreen_Help1.png",
+      "offset": 88,
+      "pixel": [
+        48,
+        24
+      ],
+      "rect": [
+        1233.0,
+        770.0,
+        48.0,
+        22.0
+      ]
+    },
+    {
+      "node": "Help",
+      "sprite": "SelectorScreen_Help2",
+      "pathId": 14669,
+      "file": "sprites/SelectorScreen_Help2/SelectorScreen_Help2.png",
+      "offset": 176,
+      "pixel": [
+        48,
+        24
+      ],
+      "rect": [
+        1233.0,
+        770.0,
+        48.0,
+        22.0
+      ]
+    },
+    {
+      "node": "Help",
+      "sprite": "SelectorScreen_Help1",
+      "pathId": 15357,
+      "file": "sprites/SelectorScreen_Help1/SelectorScreen_Help1.png",
+      "offset": 88,
+      "pixel": [
+        48,
+        24
+      ],
+      "rect": [
+        1233.0,
+        770.0,
+        48.0,
+        22.0
+      ]
+    },
+    {
+      "node": "Help",
+      "sprite": "SelectorScreen_Help2",
+      "pathId": 14669,
+      "file": "sprites/SelectorScreen_Help2/SelectorScreen_Help2.png",
+      "offset": 176,
+      "pixel": [
+        48,
+        24
+      ],
+      "rect": [
+        1233.0,
+        770.0,
+        48.0,
+        22.0
+      ]
+    }
+  ]
+}

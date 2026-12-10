@@ -1,0 +1,129 @@
+-- 棋盘几何实例：把「场景行列表」变成可换算的格子坐标系（纯 Lua）。
+--
+-- 为什么要有两层：
+--   * Grid（src/core/grid.lua）是 M1 遗留的模块级常量棋盘（10×5 / 140×120），
+--     Day.level_1_1 与旧测试依赖它，保持不变；
+--   * Board 是按场景数据化的实例，任意行列/格宽/水路，World 只用 Board 接口，
+--     所以同一个 World 既能跑旧关也能跑 297 关里的任意场景。
+local Scenes = require "src.core.scenes"
+
+local Board = {}
+Board.__index = Board
+
+local function finish(b)
+	b.left = b.x
+	b.right = b.x + b.cols * b.cw
+	b.top = b.y
+	b.bottom = b.y + b.rows * b.ch
+	return setmetatable(b, Board)
+end
+
+-- M1 遗留棋盘（与 src/config.lua 的 board 一致），供 Day.level_1_1 与旧测试使用
+function Board.legacy()
+	return finish({
+		key = "Day",
+		label = "白天草坪（M1 遗留）",
+		cols = 10,
+		rows = 5,
+		cw = 140,
+		ch = 120,
+		x = 260,
+		y = 240,
+		slope = 0,
+		nightTint = false,
+		fog = false,
+		waterRows = {},
+		waterCells = {},
+	})
+end
+
+local cache = {}
+
+-- 按场景 key 取棋盘（带缓存；几何是只读的，多处共享同一实例）
+function Board.of(key)
+	if not key then
+		return Board.legacy()
+	end
+	local got = cache[key]
+	if got then
+		return got
+	end
+	local scene, err = Scenes.get(key)
+	if not scene then
+		return Board.legacy(), err
+	end
+	local b = finish({
+		key = scene.key or key,
+		label = scene.label,
+		cols = scene.cols or 10,
+		rows = scene.rows or 5,
+		cw = (scene.grid and scene.grid.cw) or 153,
+		ch = (scene.grid and scene.grid.ch) or 180,
+		x = (scene.grid and scene.grid.x) or 294,
+		y = (scene.grid and scene.grid.y) or 155,
+		slope = scene.slope or 0,
+		nightTint = scene.nightTint and true or false,
+		fog = scene.fog and true or false,
+		waterRows = scene.waterRows or {},
+		waterCells = scene.waterCells or {},
+	})
+	cache[key] = b
+	return b
+end
+
+function Board:cell_rect(col, row)
+	return self.x + (col - 1) * self.cw, self.y + (row - 1) * self.ch, self.cw, self.ch
+end
+
+function Board:col_center(col)
+	return self.x + (col - 0.5) * self.cw
+end
+
+function Board:row_bottom(row)
+	return self.y + row * self.ch
+end
+
+function Board:cell_at(x, y)
+	local col = math.floor((x - self.x) / self.cw) + 1
+	local row = math.floor((y - self.y) / self.ch) + 1
+	if col >= 1 and col <= self.cols and row >= 1 and row <= self.rows then
+		return col, row
+	end
+	return nil
+end
+
+-- 水面判定：整行水（泳池）或逐格水（River 竖向河道）
+function Board:is_water(row, col)
+	for _, r in ipairs(self.waterRows) do
+		if r == row then
+			return true
+		end
+	end
+	for _, cell in ipairs(self.waterCells) do
+		if cell.row == row and cell.col == col then
+			return true
+		end
+	end
+	return false
+end
+
+-- 行是否整行可种（水面需要睡莲/花盆，普通关没有它们时这些格子不可种）
+function Board:row_is_water(row)
+	for _, r in ipairs(self.waterRows) do
+		if r == row then
+			return true
+		end
+	end
+	return false
+end
+
+function Board:describe()
+	return ("%s %d×%d %.0f×%.0f @ %d,%d"):format(
+		tostring(self.key), self.cols, self.rows, self.cw, self.ch, self.x, self.y)
+end
+
+function Board.reset()
+	cache = {}
+end
+
+return Board

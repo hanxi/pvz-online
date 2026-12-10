@@ -1,0 +1,621 @@
+{
+  "generatedAt": "2026-11-25T08:10:57.735601+00:00",
+  "source": "pvz4.1.apk global-metadata.dat (il2cpp v31) + TextAsset level*.json",
+  "enumCount": 62,
+  "usedCount": 19,
+  "usedSceneIds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    6,
+    7,
+    10,
+    12,
+    13,
+    21,
+    22,
+    24,
+    25,
+    28,
+    29,
+    30,
+    31,
+    34
+  ],
+  "sceneCounts": {
+    "0": 30,
+    "1": 35,
+    "2": 19,
+    "3": 47,
+    "4": 34,
+    "6": 3,
+    "7": 47,
+    "10": 7,
+    "12": 2,
+    "13": 8,
+    "21": 13,
+    "22": 13,
+    "24": 1,
+    "25": 22,
+    "28": 1,
+    "29": 1,
+    "30": 1,
+    "31": 2,
+    "34": 2,
+    "None": 7
+  },
+  "scenes": [
+    {
+      "id": 0,
+      "key": "Day",
+      "usedInClientLevels": 30,
+      "samples": [
+        "寒冰射手",
+        "辣椒土豆雷",
+        "寒冰地刺",
+        "阳光花盆"
+      ],
+      "clientBackground": {
+        "sprite": "Day",
+        "file": "sprites/Day/Day.png",
+        "width": 1400,
+        "height": 600
+      }
+    },
+    {
+      "id": 1,
+      "key": "Night",
+      "usedInClientLevels": 35,
+      "samples": [
+        "第2章：菇泛远影",
+        "菇泛远影 2-1",
+        "菇泛远影 2-2",
+        "菇泛远影 2-4"
+      ],
+      "clientBackground": {
+        "sprite": "night",
+        "file": "sprites/night/night.png",
+        "width": 1400,
+        "height": 600
+      }
+    },
+    {
+      "id": 2,
+      "key": "Pool",
+      "usedInClientLevels": 19,
+      "samples": [
+        "第3章：推波助澜",
+        "推波助澜 3-1",
+        "推波助澜 3-2",
+        "推波助澜 3-3"
+      ],
+      "clientBackground": {
+        "sprite": "Pool",
+        "file": "sprites/Pool/Pool.png",
+        "width": 1400,
+        "height": 600
+      }
+    },
+    {
+      "id": 3,
+      "key": "NightPool",
+      "usedInClientLevels": 47,
+      "samples": [
+        "第4章：磁荧流转",
+        "磁荧流转 4-1教程：光照体系",
+        "磁荧流转 4-1",
+        "磁荧流转 4-2"
+      ],
+      "clientBackground": {
+        "sprite": "NightPool",
+        "file": "sprites/NightPool/NightPool.png",
+        "width": 1400,
+        "height": 600
+      }
+    },
+    {
+      "id": 4,
+      "key": "Roof",
+      "usedInClientLevels": 34,
+      "samples": [
+        "第5章：殊途同归",
+        "殊途同归 5-1",
+        "殊途同归 5-2",
+        "殊途同归 5-3"
+      ],
+      "clientBackground": {
+        "sprite": "Roof",
+        "file": "sprites/Roof/Roof.png",
+        "width": 1400,
+        "height": 600
+      }
+    },
+    {
+      "id": 5,
+      "key": "NightRoof",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 6,
+      "key": "Day_6",
+      "usedInClientLevels": 3,
+      "samples": [
+        "推波助澜 3-5-1",
+        "土豆南瓜",
+        "豌豆大喷菇"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 7,
+      "key": "Night_6",
+      "usedInClientLevels": 47,
+      "samples": [
+        "菇泛远影 2-2教程：胆小菇",
+        "菇泛远影 2-3",
+        "菇泛远影 2-5-1",
+        "菇泛远影 2-5-2"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 8,
+      "key": "SuperDay",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": {
+        "sprite": "superday",
+        "file": "sprites/superday/superday.png",
+        "width": 2512,
+        "height": 1408
+      }
+    },
+    {
+      "id": 9,
+      "key": "SuperPool",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": {
+        "sprite": "superPool",
+        "file": "sprites/superPool/superPool.png",
+        "width": 2512,
+        "height": 1412
+      }
+    },
+    {
+      "id": 10,
+      "key": "Travel_roof",
+      "usedInClientLevels": 7,
+      "samples": [
+        "殊途同归 5-2教程：蒜换行",
+        "殊途同归 5-3教程：金咖啡豆&金银植物",
+        "殊途同归 5-4",
+        "殊途同归 5-6"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 11,
+      "key": "Test_green",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 12,
+      "key": "Travel_roof_dusk",
+      "usedInClientLevels": 2,
+      "samples": [
+        "殊途同归 5-10",
+        "火爆杨桃4.1"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 13,
+      "key": "Travel_roof_night",
+      "usedInClientLevels": 8,
+      "samples": [
+        "樱桃南瓜",
+        "流光花盆",
+        "樱桃花盆",
+        "胆小坚果"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 14,
+      "key": "MidDay",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 15,
+      "key": "BilliardBallDay",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 16,
+      "key": "BilliardBallMidDay",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 17,
+      "key": "PVPScaryPot",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 18,
+      "key": "Snow",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": {
+        "sprite": "Snow",
+        "file": "sprites/Snow/Snow.png",
+        "width": 1400,
+        "height": 600
+      }
+    },
+    {
+      "id": 19,
+      "key": "Chess",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 20,
+      "key": "Snow_6",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": {
+        "sprite": "Snow_6",
+        "file": "sprites/Snow_6/Snow_6.png",
+        "width": 1400,
+        "height": 600
+      }
+    },
+    {
+      "id": 21,
+      "key": "ReversalPool",
+      "usedInClientLevels": 13,
+      "samples": [
+        "推波助澜 3-4",
+        "推波助澜 3-8",
+        "推波助澜 3-9",
+        "樱桃火炬树桩"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 22,
+      "key": "BigPool",
+      "usedInClientLevels": 13,
+      "samples": [
+        "推波助澜 3-5-2",
+        "推波助澜 3-6",
+        "推波助澜 3-10",
+        "3-10  提示"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 23,
+      "key": "Roof_Pool",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 24,
+      "key": "River",
+      "usedInClientLevels": 1,
+      "samples": [
+        "大蒜南瓜4.1"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 25,
+      "key": "IZDay",
+      "usedInClientLevels": 22,
+      "samples": [
+        "第1章：光茵荏苒",
+        "光茵荏苒 1-1",
+        "光茵荏苒 1-2",
+        "光茵荏苒 1-3教程：阳光大喷菇"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 26,
+      "key": "SnowPool",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 27,
+      "key": "LongMap",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 28,
+      "key": "TreasureBeach",
+      "usedInClientLevels": 1,
+      "samples": [
+        "寻宝土豆雷"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 29,
+      "key": "MidMap",
+      "usedInClientLevels": 1,
+      "samples": [
+        "阳光杨桃"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 30,
+      "key": "LavaBeach",
+      "usedInClientLevels": 1,
+      "samples": [
+        "坚果花盆"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 31,
+      "key": "NormalBeach",
+      "usedInClientLevels": 2,
+      "samples": [
+        "毁灭大嘴花",
+        "磁性西瓜投手4.1"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 32,
+      "key": "SnowPool_night",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 33,
+      "key": "RoofPool_dusk",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 34,
+      "key": "RoofPool_night",
+      "usedInClientLevels": 2,
+      "samples": [
+        "玉米小投手",
+        "西瓜小投手4.1"
+      ],
+      "clientBackground": null
+    },
+    {
+      "id": 35,
+      "key": "Day_bubble",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 36,
+      "key": "AutoChess",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 37,
+      "key": "LavaPool",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 38,
+      "key": "PVPRandom",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 39,
+      "key": "LongMap_rhy",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 40,
+      "key": "NightSnow",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 41,
+      "key": "ShootingDay",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": {
+        "sprite": "ShootingDay",
+        "file": "sprites/ShootingDay/ShootingDay.png",
+        "width": 1400,
+        "height": 600
+      }
+    },
+    {
+      "id": 42,
+      "key": "NightWinter",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 43,
+      "key": "Desert",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": {
+        "sprite": "desert",
+        "file": "sprites/desert/desert.png",
+        "width": 1400,
+        "height": 600
+      }
+    },
+    {
+      "id": 44,
+      "key": "ClassicTowerLawn",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 45,
+      "key": "ClassicTowerLawn2",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 46,
+      "key": "Swamp",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": {
+        "sprite": "Swamp",
+        "file": "sprites/Swamp/Swamp.png",
+        "width": 1400,
+        "height": 600
+      }
+    },
+    {
+      "id": 47,
+      "key": "OnePeaDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 48,
+      "key": "ThreeTorchYellowFireDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 49,
+      "key": "FirePeaDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 50,
+      "key": "ThreeTorchOrangeFireDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 51,
+      "key": "OrangeFirePeaDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 52,
+      "key": "ThreeTorchRedFireDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 53,
+      "key": "RedFirePeaDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 54,
+      "key": "FireCherryDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 55,
+      "key": "ZombieSuperCherryDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 56,
+      "key": "SuperCherryDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 57,
+      "key": "RedIronPeaDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 58,
+      "key": "BigSunDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 59,
+      "key": "ThreeSpikeBulletDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 60,
+      "key": "AshDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    },
+    {
+      "id": 61,
+      "key": "BasketBallDamage",
+      "usedInClientLevels": 0,
+      "samples": [],
+      "clientBackground": null
+    }
+  ]
+}

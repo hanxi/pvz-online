@@ -1,0 +1,2322 @@
+{
+  "generatedAt": "2026-11-23T10:24:03.147Z",
+  "source": "https://wiki.biligame.com/pvzrh",
+  "license": "原始美术版权归游戏方与 wiki 上传者，仅用于非商业同人研究",
+  "thumbWidth": 256,
+  "counts": {
+    "plants": 177,
+    "zombies": 52
+  },
+  "plants": {
+    "ThreeNut3": {
+      "id": "ThreeNut3",
+      "name": "“不高”坚果射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/ThreeNut3.png",
+      "width": 256,
+      "height": 196,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E2%80%9C%E4%B8%8D%E9%AB%98%E2%80%9D%E5%9D%9A%E6%9E%9C%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "ThreeNut1": {
+      "id": "ThreeNut1",
+      "name": "“高”坚果射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/ThreeNut1.png",
+      "width": 256,
+      "height": 485,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E2%80%9C%E9%AB%98%E2%80%9D%E5%9D%9A%E6%9E%9C%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "ThreeNut2": {
+      "id": "ThreeNut2",
+      "name": "“较高”坚果射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/ThreeNut2.png",
+      "width": 256,
+      "height": 340,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E2%80%9C%E8%BE%83%E9%AB%98%E2%80%9D%E5%9D%9A%E6%9E%9C%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "HugeWallNut": {
+      "id": "HugeWallNut",
+      "name": "堡垒坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/HugeWallNut.png",
+      "width": 256,
+      "height": 223,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%A0%A1%E5%9E%92%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SnowPresent": {
+      "id": "SnowPresent",
+      "name": "冰块礼盒",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SnowPresent.png",
+      "width": 256,
+      "height": 262,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%86%B0%E5%9D%97%E7%A4%BC%E7%9B%92-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-2c6c17": {
+      "id": "plant-2c6c17",
+      "name": "不稳定的究极冰神毁灭菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-2c6c17.png",
+      "width": 256,
+      "height": 331,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%B8%8D%E7%A8%B3%E5%AE%9A%E7%9A%84%E7%A9%B6%E6%9E%81%E5%86%B0%E7%A5%9E%E6%AF%81%E7%81%AD%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tanglekelp": {
+      "id": "Tanglekelp",
+      "name": "缠绕水草",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Tanglekelp.png",
+      "width": 256,
+      "height": 190,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%BC%A0%E7%BB%95%E6%B0%B4%E8%8D%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SuperFume": {
+      "id": "SuperFume",
+      "name": "超级大喷菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SuperFume.png",
+      "width": 256,
+      "height": 245,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B6%85%E7%BA%A7%E5%A4%A7%E5%96%B7%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SuperMachineNut": {
+      "id": "SuperMachineNut",
+      "name": "超级机械坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SuperMachineNut.png",
+      "width": 256,
+      "height": 257,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B6%85%E7%BA%A7%E6%9C%BA%E6%A2%B0%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_cherryShooter": {
+      "id": "Tower_cherryShooter",
+      "name": "超级樱桃射手【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_cherryShooter.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B6%85%E7%BA%A7%E6%A8%B1%E6%A1%83%E5%B0%84%E6%89%8B%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PortalPea": {
+      "id": "PortalPea",
+      "name": "超时空豌豆射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/PortalPea.png",
+      "width": 256,
+      "height": 238,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B6%85%E6%97%B6%E7%A9%BA%E8%B1%8C%E8%B1%86%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Hamburger3": {
+      "id": "Hamburger3",
+      "name": "大汉堡",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Hamburger3.png",
+      "width": 200,
+      "height": 250,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%A4%A7%E6%B1%89%E5%A0%A1-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "FumeShroom": {
+      "id": "FumeShroom",
+      "name": "大喷菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/FumeShroom.png",
+      "width": 256,
+      "height": 257,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%A4%A7%E5%96%B7%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Garlic": {
+      "id": "Garlic",
+      "name": "大蒜",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Garlic.png",
+      "width": 254,
+      "height": 269,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%A4%A7%E8%92%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Chomper": {
+      "id": "Chomper",
+      "name": "大嘴花",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Chomper.png",
+      "width": 256,
+      "height": 280,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%A4%A7%E5%98%B4%E8%8A%B1-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_scaredyfume": {
+      "id": "Tower_scaredyfume",
+      "name": "胆大菇【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_scaredyfume.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%83%86%E5%A4%A7%E8%8F%87%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "ScaredyShroom": {
+      "id": "ScaredyShroom",
+      "name": "胆小菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/ScaredyShroom.png",
+      "width": 256,
+      "height": 353,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%83%86%E5%B0%8F%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Caltrop": {
+      "id": "Caltrop",
+      "name": "地刺",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Caltrop.png",
+      "width": 256,
+      "height": 95,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%9C%B0%E5%88%BA-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SpikeRock": {
+      "id": "SpikeRock",
+      "name": "地刺王",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SpikeRock.png",
+      "width": 256,
+      "height": 133,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%9C%B0%E5%88%BA%E7%8E%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Shieldshroom": {
+      "id": "Shieldshroom",
+      "name": "盾盾菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Shieldshroom.png",
+      "width": 256,
+      "height": 311,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%9B%BE%E7%9B%BE%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "TallNutFootball": {
+      "id": "TallNutFootball",
+      "name": "橄榄高坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/TallNutFootball.png",
+      "width": 256,
+      "height": 330,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%A9%84%E6%A6%84%E9%AB%98%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "HelmetPlant": {
+      "id": "HelmetPlant",
+      "name": "橄榄帽（植物）",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/HelmetPlant.png",
+      "width": 66,
+      "height": 73,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%A9%84%E6%A6%84%E5%B8%BD%EF%BC%88%E6%A4%8D%E7%89%A9%EF%BC%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "TallNut": {
+      "id": "TallNut",
+      "name": "高坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/TallNut.png",
+      "width": 99,
+      "height": 146,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%AB%98%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SeaShroom": {
+      "id": "SeaShroom",
+      "name": "海蘑菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SeaShroom.png",
+      "width": 256,
+      "height": 265,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%B5%B7%E8%98%91%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BigSeaShroom": {
+      "id": "BigSeaShroom",
+      "name": "海妖菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/BigSeaShroom.png",
+      "width": 256,
+      "height": 191,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%B5%B7%E5%A6%96%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "IceShroom": {
+      "id": "IceShroom",
+      "name": "寒冰菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/IceShroom.png",
+      "width": 256,
+      "height": 236,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%AF%92%E5%86%B0%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "MachineNut": {
+      "id": "MachineNut",
+      "name": "寒冰机械坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/MachineNut.png",
+      "width": 256,
+      "height": 246,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%AF%92%E5%86%B0%E6%9C%BA%E6%A2%B0%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "IceNut": {
+      "id": "IceNut",
+      "name": "寒冰坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/IceNut.png",
+      "width": 256,
+      "height": 242,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%AF%92%E5%86%B0%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_iceblover": {
+      "id": "Tower_iceblover",
+      "name": "寒冰三叶草【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_iceblover.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%AF%92%E5%86%B0%E4%B8%89%E5%8F%B6%E8%8D%89%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SnowPeaShooter": {
+      "id": "SnowPeaShooter",
+      "name": "寒冰射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SnowPeaShooter.png",
+      "width": 256,
+      "height": 252,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%AF%92%E5%86%B0%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_iceGloom": {
+      "id": "Tower_iceGloom",
+      "name": "寒冰忧郁菇【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_iceGloom.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%AF%92%E5%86%B0%E5%BF%A7%E9%83%81%E8%8F%87%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Hamburger": {
+      "id": "Hamburger",
+      "name": "汉堡王",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Hamburger.png",
+      "width": 256,
+      "height": 343,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%B1%89%E5%A0%A1%E7%8E%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Pot": {
+      "id": "Pot",
+      "name": "花盆",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Pot.png",
+      "width": 256,
+      "height": 237,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%8A%B1%E7%9B%86-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_doomFume": {
+      "id": "Tower_doomFume",
+      "name": "毁灭大喷菇【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_doomFume.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%AF%81%E7%81%AD%E5%A4%A7%E5%96%B7%E8%8F%87%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "DoomShroom": {
+      "id": "DoomShroom",
+      "name": "毁灭菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/DoomShroom.png",
+      "width": 256,
+      "height": 244,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%AF%81%E7%81%AD%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "DoomSeed": {
+      "id": "DoomSeed",
+      "name": "毁灭菇孢子",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/DoomSeed.png",
+      "width": 137,
+      "height": 136,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%AF%81%E7%81%AD%E8%8F%87%E5%AD%A2%E5%AD%90-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "GatlingDoomScaredy": {
+      "id": "GatlingDoomScaredy",
+      "name": "毁灭机枪胆小菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/GatlingDoomScaredy.png",
+      "width": 256,
+      "height": 324,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%AF%81%E7%81%AD%E6%9C%BA%E6%9E%AA%E8%83%86%E5%B0%8F%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_doomStar": {
+      "id": "Tower_doomStar",
+      "name": "毁灭杨桃【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_doomStar.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%AF%81%E7%81%AD%E6%9D%A8%E6%A1%83%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Jalapeno": {
+      "id": "Jalapeno",
+      "name": "火爆辣椒",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Jalapeno.png",
+      "width": 238,
+      "height": 399,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%81%AB%E7%88%86%E8%BE%A3%E6%A4%92-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Jalakelp": {
+      "id": "Jalakelp",
+      "name": "火爆水草",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Jalakelp.png",
+      "width": 256,
+      "height": 200,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%81%AB%E7%88%86%E6%B0%B4%E8%8D%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "TorchSpike": {
+      "id": "TorchSpike",
+      "name": "火炬地刺",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/TorchSpike.png",
+      "width": 256,
+      "height": 155,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%81%AB%E7%82%AC%E5%9C%B0%E5%88%BA-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "TorchWood": {
+      "id": "TorchWood",
+      "name": "火炬树桩",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/TorchWood.png",
+      "width": 256,
+      "height": 298,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%81%AB%E7%82%AC%E6%A0%91%E6%A1%A9-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Lily_TorchWood": {
+      "id": "Lily_TorchWood",
+      "name": "火炬睡莲",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Lily_TorchWood.png",
+      "width": 100,
+      "height": 74,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%81%AB%E7%82%AC%E7%9D%A1%E8%8E%B2-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "MachineNut-2": {
+      "id": "MachineNut-2",
+      "name": "火焰机械坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/MachineNut-2.png",
+      "width": 256,
+      "height": 246,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%81%AB%E7%84%B0%E6%9C%BA%E6%A2%B0%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "GatlingPea": {
+      "id": "GatlingPea",
+      "name": "机枪射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/GatlingPea.png",
+      "width": 256,
+      "height": 254,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%9C%BA%E6%9E%AA%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BigGatling": {
+      "id": "BigGatling",
+      "name": "机枪豌豆炮台",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/BigGatling.png",
+      "width": 256,
+      "height": 176,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%9C%BA%E6%9E%AA%E8%B1%8C%E8%B1%86%E7%82%AE%E5%8F%B0-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "MachineNut-3": {
+      "id": "MachineNut-3",
+      "name": "机械坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/MachineNut-3.png",
+      "width": 256,
+      "height": 246,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%9C%BA%E6%A2%B0%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "WallNut": {
+      "id": "WallNut",
+      "name": "坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/WallNut.png",
+      "width": 256,
+      "height": 298,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Lily_Wallnut": {
+      "id": "Lily_Wallnut",
+      "name": "坚果睡莲",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Lily_Wallnut.png",
+      "width": 100,
+      "height": 100,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%9D%9A%E6%9E%9C%E7%9D%A1%E8%8E%B2-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PresentZombie": {
+      "id": "PresentZombie",
+      "name": "僵尸盲盒",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/PresentZombie.png",
+      "width": 150,
+      "height": 152,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%83%B5%E5%B0%B8%E7%9B%B2%E7%9B%92-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "GoldNut": {
+      "id": "GoldNut",
+      "name": "金坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/GoldNut.png",
+      "width": 256,
+      "height": 309,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%87%91%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "CoinShroom": {
+      "id": "CoinShroom",
+      "name": "金盏菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/CoinShroom.png",
+      "width": 100,
+      "height": 108,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%87%91%E7%9B%8F%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Marigold": {
+      "id": "Marigold",
+      "name": "金盏花",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Marigold.png",
+      "width": 248,
+      "height": 340,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%87%91%E7%9B%8F%E8%8A%B1-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "ExtraPot": {
+      "id": "ExtraPot",
+      "name": "惊喜黄金罐子",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/ExtraPot.png",
+      "width": 81,
+      "height": 100,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%83%8A%E5%96%9C%E9%BB%84%E9%87%91%E7%BD%90%E5%AD%90-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Present": {
+      "id": "Present",
+      "name": "惊喜礼盒",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Present.png",
+      "width": 79,
+      "height": 80,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%83%8A%E5%96%9C%E7%A4%BC%E7%9B%92-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimateFume": {
+      "id": "UltimateFume",
+      "name": "究极大喷菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/UltimateFume.png",
+      "width": 256,
+      "height": 209,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E5%A4%A7%E5%96%B7%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimateTallNut": {
+      "id": "UltimateTallNut",
+      "name": "究极黑曜石高坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/UltimateTallNut.png",
+      "width": 256,
+      "height": 344,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E9%BB%91%E6%9B%9C%E7%9F%B3%E9%AB%98%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimatePotatoNut": {
+      "id": "UltimatePotatoNut",
+      "name": "究极黑曜石土豆坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/UltimatePotatoNut.png",
+      "width": 256,
+      "height": 258,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E9%BB%91%E6%9B%9C%E7%9F%B3%E5%9C%9F%E8%B1%86%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimateMachineNut": {
+      "id": "UltimateMachineNut",
+      "name": "究极机械坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/UltimateMachineNut.png",
+      "width": 256,
+      "height": 260,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E6%9C%BA%E6%A2%B0%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-5001": {
+      "id": "plant-5001",
+      "name": "究极魔法寒冰射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-5001.png",
+      "width": 256,
+      "height": 204,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E9%AD%94%E6%B3%95%E5%AF%92%E5%86%B0%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimateCabbage": {
+      "id": "UltimateCabbage",
+      "name": "究极太阳神卷心菜",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/UltimateCabbage.png",
+      "width": 256,
+      "height": 256,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E5%A4%AA%E9%98%B3%E7%A5%9E%E5%8D%B7%E5%BF%83%E8%8F%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimateMelonPuff": {
+      "id": "UltimateMelonPuff",
+      "name": "究极小投手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/UltimateMelonPuff.png",
+      "width": 256,
+      "height": 227,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E5%B0%8F%E6%8A%95%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimateRedLunar": {
+      "id": "UltimateRedLunar",
+      "name": "究极血月神卷心菜",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/UltimateRedLunar.png",
+      "width": 256,
+      "height": 238,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E8%A1%80%E6%9C%88%E7%A5%9E%E5%8D%B7%E5%BF%83%E8%8F%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimateLunarCabbage": {
+      "id": "UltimateLunarCabbage",
+      "name": "究极月亮神卷心菜",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/UltimateLunarCabbage.png",
+      "width": 256,
+      "height": 244,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E6%9C%88%E4%BA%AE%E7%A5%9E%E5%8D%B7%E5%BF%83%E8%8F%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SniperPea": {
+      "id": "SniperPea",
+      "name": "狙击射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SniperPea.png",
+      "width": 256,
+      "height": 163,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%8B%99%E5%87%BB%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimateBigJalaNut": {
+      "id": "UltimateBigJalaNut",
+      "name": "巨型火焰帝果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/UltimateBigJalaNut.png",
+      "width": 256,
+      "height": 312,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%B7%A8%E5%9E%8B%E7%81%AB%E7%84%B0%E5%B8%9D%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BigJalaNut": {
+      "id": "BigJalaNut",
+      "name": "巨型火焰坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/BigJalaNut.png",
+      "width": 237,
+      "height": 320,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%B7%A8%E5%9E%8B%E7%81%AB%E7%84%B0%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BigWallNut": {
+      "id": "BigWallNut",
+      "name": "巨型坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/BigWallNut.png",
+      "width": 256,
+      "height": 298,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%B7%A8%E5%9E%8B%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "HugeRedZombieLoonNut": {
+      "id": "HugeRedZombieLoonNut",
+      "name": "巨型僵尸坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/HugeRedZombieLoonNut.png",
+      "width": 256,
+      "height": 298,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%B7%A8%E5%9E%8B%E5%83%B5%E5%B0%B8%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimateBigSunNut": {
+      "id": "UltimateBigSunNut",
+      "name": "巨型阳光帝果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/UltimateBigSunNut.png",
+      "width": 256,
+      "height": 260,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%B7%A8%E5%9E%8B%E9%98%B3%E5%85%89%E5%B8%9D%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BigSunNut": {
+      "id": "BigSunNut",
+      "name": "巨型阳光坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/BigSunNut.png",
+      "width": 256,
+      "height": 223,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%B7%A8%E5%9E%8B%E9%98%B3%E5%85%89%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Cabbagepult": {
+      "id": "Cabbagepult",
+      "name": "卷心菜投手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Cabbagepult.png",
+      "width": 256,
+      "height": 217,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%8D%B7%E5%BF%83%E8%8F%9C%E6%8A%95%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PickaxePlant": {
+      "id": "PickaxePlant",
+      "name": "矿工镐（植物）",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/PickaxePlant.png",
+      "width": 48,
+      "height": 47,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%9F%BF%E5%B7%A5%E9%95%90%EF%BC%88%E6%A4%8D%E7%89%A9%EF%BC%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PickaxeStar": {
+      "id": "PickaxeStar",
+      "name": "矿工杨桃",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/PickaxeStar.png",
+      "width": 256,
+      "height": 227,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%9F%BF%E5%B7%A5%E6%9D%A8%E6%A1%83-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Lily_Jalapeno": {
+      "id": "Lily_Jalapeno",
+      "name": "辣椒睡莲",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Lily_Jalapeno.png",
+      "width": 96,
+      "height": 70,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%BE%A3%E6%A4%92%E7%9D%A1%E8%8E%B2-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-0222": {
+      "id": "plant-0222",
+      "name": "烈焰爆竹",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-0222.png",
+      "width": 256,
+      "height": 141,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%83%88%E7%84%B0%E7%88%86%E7%AB%B9-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "LaternMagnet": {
+      "id": "LaternMagnet",
+      "name": "流光磁力菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/LaternMagnet.png",
+      "width": 256,
+      "height": 358,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%B5%81%E5%85%89%E7%A3%81%E5%8A%9B%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Plantern": {
+      "id": "Plantern",
+      "name": "路灯花",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Plantern.png",
+      "width": 256,
+      "height": 279,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B7%AF%E7%81%AF%E8%8A%B1-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "CattailPlant": {
+      "id": "CattailPlant",
+      "name": "猫尾草",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/CattailPlant.png",
+      "width": 256,
+      "height": 228,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%8C%AB%E5%B0%BE%E8%8D%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "HypnoShroom": {
+      "id": "HypnoShroom",
+      "name": "魅惑菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/HypnoShroom.png",
+      "width": 256,
+      "height": 353,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%AD%85%E6%83%91%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "CattailGirl": {
+      "id": "CattailGirl",
+      "name": "魔法猫娘",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/CattailGirl.png",
+      "width": 194,
+      "height": 211,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%AD%94%E6%B3%95%E7%8C%AB%E5%A8%98-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_gravebuster": {
+      "id": "Tower_gravebuster",
+      "name": "墓碑吞噬者【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_gravebuster.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%A2%93%E7%A2%91%E5%90%9E%E5%99%AC%E8%80%85%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Pumpkin": {
+      "id": "Pumpkin",
+      "name": "南瓜",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Pumpkin.png",
+      "width": 256,
+      "height": 170,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%8D%97%E7%93%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-1hce1gs": {
+      "id": "plant-1hce1gs",
+      "name": "强究极魔法寒冰射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-1hce1gs.png",
+      "width": 256,
+      "height": 204,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%BC%BA%E7%A9%B6%E6%9E%81%E9%AD%94%E6%B3%95%E5%AF%92%E5%86%B0%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimateTallNut-2": {
+      "id": "UltimateTallNut-2",
+      "name": "全息黑曜石高坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/UltimateTallNut-2.png",
+      "width": 256,
+      "height": 344,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%85%A8%E6%81%AF%E9%BB%91%E6%9B%9C%E7%9F%B3%E9%AB%98%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plantshadow": {
+      "id": "plantshadow",
+      "name": "融合动画",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plantshadow.png",
+      "width": 88,
+      "height": 36,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%9E%8D%E5%90%88%E5%8A%A8%E7%94%BB-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "ThreePeater": {
+      "id": "ThreePeater",
+      "name": "三线射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/ThreePeater.png",
+      "width": 256,
+      "height": 294,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%B8%89%E7%BA%BF%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Lily_Three": {
+      "id": "Lily_Three",
+      "name": "三线睡莲",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Lily_Three.png",
+      "width": 100,
+      "height": 77,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%B8%89%E7%BA%BF%E7%9D%A1%E8%8E%B2-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_threeMine": {
+      "id": "Tower_threeMine",
+      "name": "三线土豆雷【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_threeMine.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%B8%89%E7%BA%BF%E5%9C%9F%E8%B1%86%E9%9B%B7%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Blover": {
+      "id": "Blover",
+      "name": "三叶草",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Blover.png",
+      "width": 256,
+      "height": 257,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%B8%89%E5%8F%B6%E8%8D%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BlowerPumpkin": {
+      "id": "BlowerPumpkin",
+      "name": "三叶南瓜",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/BlowerPumpkin.png",
+      "width": 256,
+      "height": 208,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%B8%89%E5%8F%B6%E5%8D%97%E7%93%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-1426": {
+      "id": "plant-1426",
+      "name": "三叶土豆",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-1426.png",
+      "width": 256,
+      "height": 247,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%B8%89%E5%8F%B6%E5%9C%9F%E8%B1%86-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_electricOnion": {
+      "id": "Tower_electricOnion",
+      "name": "闪电洋葱【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_electricOnion.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%97%AA%E7%94%B5%E6%B4%8B%E8%91%B1%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PortalPlant": {
+      "id": "PortalPlant",
+      "name": "时空碎片（植物）",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/PortalPlant.png",
+      "width": 256,
+      "height": 133,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%97%B6%E7%A9%BA%E7%A2%8E%E7%89%87%EF%BC%88%E6%A4%8D%E7%89%A9%EF%BC%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "DoubleShooter": {
+      "id": "DoubleShooter",
+      "name": "双发射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/DoubleShooter.png",
+      "width": 256,
+      "height": 243,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%8F%8C%E5%8F%91%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Twinshulk": {
+      "id": "Twinshulk",
+      "name": "双子钢叶草",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Twinshulk.png",
+      "width": 256,
+      "height": 238,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%8F%8C%E5%AD%90%E9%92%A2%E5%8F%B6%E8%8D%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "TwinFlower": {
+      "id": "TwinFlower",
+      "name": "双子向日葵",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/TwinFlower.png",
+      "width": 256,
+      "height": 254,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%8F%8C%E5%AD%90%E5%90%91%E6%97%A5%E8%91%B5-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "LilyPad": {
+      "id": "LilyPad",
+      "name": "睡莲",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/LilyPad.png",
+      "width": 100,
+      "height": 74,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%9D%A1%E8%8E%B2-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_lilyPad": {
+      "id": "Tower_lilyPad",
+      "name": "睡莲【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_lilyPad.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%9D%A1%E8%8E%B2%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "GarlicDoubleShooter": {
+      "id": "GarlicDoubleShooter",
+      "name": "蒜毒双发射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/GarlicDoubleShooter.png",
+      "width": 256,
+      "height": 252,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%92%9C%E6%AF%92%E5%8F%8C%E5%8F%91%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "KelpSeed": {
+      "id": "KelpSeed",
+      "name": "贪欲水草苗",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/KelpSeed.png",
+      "width": 256,
+      "height": 256,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B4%AA%E6%AC%B2%E6%B0%B4%E8%8D%89%E8%8B%97-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BucketPlant": {
+      "id": "BucketPlant",
+      "name": "铁桶（植物）",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/BucketPlant.png",
+      "width": 62,
+      "height": 67,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%93%81%E6%A1%B6%EF%BC%88%E6%A4%8D%E7%89%A9%EF%BC%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "IronFume": {
+      "id": "IronFume",
+      "name": "铁桶大喷菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/IronFume.png",
+      "width": 256,
+      "height": 224,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%93%81%E6%A1%B6%E5%A4%A7%E5%96%B7%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "IronPea": {
+      "id": "IronPea",
+      "name": "铁桶豌豆射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/IronPea.png",
+      "width": 256,
+      "height": 267,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%93%81%E6%A1%B6%E8%B1%8C%E8%B1%86%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PotatoNut": {
+      "id": "PotatoNut",
+      "name": "土豆坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/PotatoNut.png",
+      "width": 256,
+      "height": 193,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%9C%9F%E8%B1%86%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PotatoMine": {
+      "id": "PotatoMine",
+      "name": "土豆雷",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/PotatoMine.png",
+      "width": 256,
+      "height": 187,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%9C%9F%E8%B1%86%E9%9B%B7-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PeaChomper": {
+      "id": "PeaChomper",
+      "name": "豌豆大嘴花",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/PeaChomper.png",
+      "width": 256,
+      "height": 195,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B1%8C%E8%B1%86%E5%A4%A7%E5%98%B4%E8%8A%B1-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PeaShooter": {
+      "id": "PeaShooter",
+      "name": "豌豆射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/PeaShooter.png",
+      "width": 256,
+      "height": 245,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B1%8C%E8%B1%86%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PeaSunflower": {
+      "id": "PeaSunflower",
+      "name": "豌豆向日葵",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/PeaSunflower.png",
+      "width": 256,
+      "height": 254,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B1%8C%E8%B1%86%E5%90%91%E6%97%A5%E8%91%B5-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_peasunflower": {
+      "id": "Tower_peasunflower",
+      "name": "豌豆向日葵【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_peasunflower.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B1%8C%E8%B1%86%E5%90%91%E6%97%A5%E8%91%B5%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PeaPuff": {
+      "id": "PeaPuff",
+      "name": "豌豆小喷菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/PeaPuff.png",
+      "width": 256,
+      "height": 298,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B1%8C%E8%B1%86%E5%B0%8F%E5%96%B7%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_peaPuff": {
+      "id": "Tower_peaPuff",
+      "name": "豌豆小喷菇【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_peaPuff.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B1%8C%E8%B1%86%E5%B0%8F%E5%96%B7%E8%8F%87%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "JackboxPlant": {
+      "id": "JackboxPlant",
+      "name": "玩偶匣（植物）",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/JackboxPlant.png",
+      "width": 58,
+      "height": 57,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%8E%A9%E5%81%B6%E5%8C%A3%EF%BC%88%E6%A4%8D%E7%89%A9%EF%BC%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-1nu71aq": {
+      "id": "plant-1nu71aq",
+      "name": "稳定的究极冰神毁灭菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-1nu71aq.png",
+      "width": 256,
+      "height": 331,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A8%B3%E5%AE%9A%E7%9A%84%E7%A9%B6%E6%9E%81%E5%86%B0%E7%A5%9E%E6%AF%81%E7%81%AD%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Squash": {
+      "id": "Squash",
+      "name": "窝瓜",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Squash.png",
+      "width": 256,
+      "height": 310,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%AA%9D%E7%93%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_squashNut": {
+      "id": "Tower_squashNut",
+      "name": "窝瓜坚果【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_squashNut.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%AA%9D%E7%93%9C%E5%9D%9A%E6%9E%9C%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SqusahPumpkin": {
+      "id": "SqusahPumpkin",
+      "name": "窝瓜南瓜",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SqusahPumpkin.png",
+      "width": 256,
+      "height": 170,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%AA%9D%E7%93%9C%E5%8D%97%E7%93%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Lily_Squash": {
+      "id": "Lily_Squash",
+      "name": "窝瓜睡莲",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Lily_Squash.png",
+      "width": 100,
+      "height": 74,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%AA%9D%E7%93%9C%E7%9D%A1%E8%8E%B2-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Melonpult": {
+      "id": "Melonpult",
+      "name": "西瓜投手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Melonpult.png",
+      "width": 256,
+      "height": 233,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%A5%BF%E7%93%9C%E6%8A%95%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Cactus": {
+      "id": "Cactus",
+      "name": "仙人掌",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Cactus.png",
+      "width": 256,
+      "height": 241,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%BB%99%E4%BA%BA%E6%8E%8C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "CactusUmbrella": {
+      "id": "CactusUmbrella",
+      "name": "仙人掌保护伞",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/CactusUmbrella.png",
+      "width": 256,
+      "height": 214,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%BB%99%E4%BA%BA%E6%8E%8C%E4%BF%9D%E6%8A%A4%E4%BC%9E-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SeaCactus": {
+      "id": "SeaCactus",
+      "name": "仙人掌海蘑菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SeaCactus.png",
+      "width": 256,
+      "height": 334,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%BB%99%E4%BA%BA%E6%8E%8C%E6%B5%B7%E8%98%91%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "CacstusStar": {
+      "id": "CacstusStar",
+      "name": "仙人掌杨桃",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/CacstusStar.png",
+      "width": 256,
+      "height": 236,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%BB%99%E4%BA%BA%E6%8E%8C%E6%9D%A8%E6%A1%83-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SunFlower": {
+      "id": "SunFlower",
+      "name": "向日葵",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SunFlower.png",
+      "width": 256,
+      "height": 276,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%90%91%E6%97%A5%E8%91%B5-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Hamburger1": {
+      "id": "Hamburger1",
+      "name": "小汉堡",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Hamburger1.png",
+      "width": 200,
+      "height": 250,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%B0%8F%E6%B1%89%E5%A0%A1-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SmallPuff": {
+      "id": "SmallPuff",
+      "name": "小喷菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SmallPuff.png",
+      "width": 256,
+      "height": 253,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%B0%8F%E5%96%B7%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-S0904": {
+      "id": "plant-S0904",
+      "name": "星辉大喷菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-S0904.png",
+      "width": 256,
+      "height": 220,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%98%9F%E8%BE%89%E5%A4%A7%E5%96%B7%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-S0254": {
+      "id": "plant-S0254",
+      "name": "星辉火红莲",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-S0254.png",
+      "width": 256,
+      "height": 283,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%98%9F%E8%BE%89%E7%81%AB%E7%BA%A2%E8%8E%B2-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-S0914": {
+      "id": "plant-S0914",
+      "name": "星辉究极投手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-S0914.png",
+      "width": 256,
+      "height": 202,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%98%9F%E8%BE%89%E7%A9%B6%E6%9E%81%E6%8A%95%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-S0245": {
+      "id": "plant-S0245",
+      "name": "星辉模仿者",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-S0245.png",
+      "width": 256,
+      "height": 277,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%98%9F%E8%BE%89%E6%A8%A1%E4%BB%BF%E8%80%85-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-S0909": {
+      "id": "plant-S0909",
+      "name": "星辉杨桃大帝",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-S0909.png",
+      "width": 256,
+      "height": 248,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%98%9F%E8%BE%89%E6%9D%A8%E6%A1%83%E5%A4%A7%E5%B8%9D-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-S0901": {
+      "id": "plant-S0901",
+      "name": "星辉樱桃射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-S0901.png",
+      "width": 256,
+      "height": 245,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%98%9F%E8%BE%89%E6%A8%B1%E6%A1%83%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-S0903": {
+      "id": "plant-S0903",
+      "name": "星辉樱桃战神",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-S0903.png",
+      "width": 256,
+      "height": 257,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%98%9F%E8%BE%89%E6%A8%B1%E6%A1%83%E6%88%98%E7%A5%9E-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-S0910": {
+      "id": "plant-S0910",
+      "name": "星辉忧郁菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-S0910.png",
+      "width": 256,
+      "height": 240,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%98%9F%E8%BE%89%E5%BF%A7%E9%83%81%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "TumbleSnow": {
+      "id": "TumbleSnow",
+      "name": "雪滚草",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/TumbleSnow.png",
+      "width": 256,
+      "height": 242,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%9B%AA%E6%BB%9A%E8%8D%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "FireKelp": {
+      "id": "FireKelp",
+      "name": "焰光缠绕水草",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/FireKelp.png",
+      "width": 256,
+      "height": 188,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%84%B0%E5%85%89%E7%BC%A0%E7%BB%95%E6%B0%B4%E8%8D%89-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "FireMine": {
+      "id": "FireMine",
+      "name": "焰光土豆雷",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/FireMine.png",
+      "width": 256,
+      "height": 196,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%84%B0%E5%85%89%E5%9C%9F%E8%B1%86%E9%9B%B7-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_BigSunShroom": {
+      "id": "Tower_BigSunShroom",
+      "name": "阳光大蘑菇【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_BigSunShroom.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%98%B3%E5%85%89%E5%A4%A7%E8%98%91%E8%8F%87%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "ScaredSun": {
+      "id": "ScaredSun",
+      "name": "阳光胆小菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/ScaredSun.png",
+      "width": 256,
+      "height": 360,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%98%B3%E5%85%89%E8%83%86%E5%B0%8F%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SunShroom": {
+      "id": "SunShroom",
+      "name": "阳光菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SunShroom.png",
+      "width": 98,
+      "height": 108,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%98%B3%E5%85%89%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_sunShroom": {
+      "id": "Tower_sunShroom",
+      "name": "阳光菇【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_sunShroom.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%98%B3%E5%85%89%E8%8F%87%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Lily_Sun": {
+      "id": "Lily_Sun",
+      "name": "阳光睡莲",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Lily_Sun.png",
+      "width": 100,
+      "height": 74,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%98%B3%E5%85%89%E7%9D%A1%E8%8E%B2-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_sunmine": {
+      "id": "Tower_sunmine",
+      "name": "阳光土豆雷【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_sunmine.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%98%B3%E5%85%89%E5%9C%9F%E8%B1%86%E9%9B%B7%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "StarFruit": {
+      "id": "StarFruit",
+      "name": "杨桃",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/StarFruit.png",
+      "width": 256,
+      "height": 234,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%9D%A8%E6%A1%83-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SeaStarfruit": {
+      "id": "SeaStarfruit",
+      "name": "杨桃海蘑菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SeaStarfruit.png",
+      "width": 256,
+      "height": 234,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%9D%A8%E6%A1%83%E6%B5%B7%E8%98%91%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_starNut": {
+      "id": "Tower_starNut",
+      "name": "杨桃坚果【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_starNut.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%9D%A8%E6%A1%83%E5%9D%9A%E6%9E%9C%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Umbrellaleaf": {
+      "id": "Umbrellaleaf",
+      "name": "叶子保护伞",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Umbrellaleaf.png",
+      "width": 256,
+      "height": 214,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%8F%B6%E5%AD%90%E4%BF%9D%E6%8A%A4%E4%BC%9E-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SilverNut": {
+      "id": "SilverNut",
+      "name": "银坚果",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SilverNut.png",
+      "width": 256,
+      "height": 309,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%93%B6%E5%9D%9A%E6%9E%9C-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SuperCherryGatling": {
+      "id": "SuperCherryGatling",
+      "name": "樱桃超级机枪射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/SuperCherryGatling.png",
+      "width": 256,
+      "height": 240,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%A8%B1%E6%A1%83%E8%B6%85%E7%BA%A7%E6%9C%BA%E6%9E%AA%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_cherryChomper": {
+      "id": "Tower_cherryChomper",
+      "name": "樱桃大嘴花【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_cherryChomper.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%A8%B1%E6%A1%83%E5%A4%A7%E5%98%B4%E8%8A%B1%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Cherryshooter": {
+      "id": "Cherryshooter",
+      "name": "樱桃射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Cherryshooter.png",
+      "width": 256,
+      "height": 249,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%A8%B1%E6%A1%83%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "DoubleCherry": {
+      "id": "DoubleCherry",
+      "name": "樱桃双发射手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/DoubleCherry.png",
+      "width": 256,
+      "height": 249,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%A8%B1%E6%A1%83%E5%8F%8C%E5%8F%91%E5%B0%84%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "CherryPuff": {
+      "id": "CherryPuff",
+      "name": "樱桃小蘑菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/CherryPuff.png",
+      "width": 76,
+      "height": 92,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%A8%B1%E6%A1%83%E5%B0%8F%E8%98%91%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "CherryBomb": {
+      "id": "CherryBomb",
+      "name": "樱桃炸弹",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/CherryBomb.png",
+      "width": 256,
+      "height": 199,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%A8%B1%E6%A1%83%E7%82%B8%E5%BC%B9-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "FireSunshroom": {
+      "id": "FireSunshroom",
+      "name": "萤火阳光菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/FireSunshroom.png",
+      "width": 112,
+      "height": 108,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%90%A4%E7%81%AB%E9%98%B3%E5%85%89%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "FireSunshroom_c": {
+      "id": "FireSunshroom_c",
+      "name": "萤火阳光菇·流萤纷飞",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/FireSunshroom_c.png",
+      "width": 168,
+      "height": 156,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%90%A4%E7%81%AB%E9%98%B3%E5%85%89%E8%8F%87%C2%B7%E6%B5%81%E8%90%A4%E7%BA%B7%E9%A3%9E-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "FireSunshroom_a": {
+      "id": "FireSunshroom_a",
+      "name": "萤火阳光菇·萤光璀璨",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/FireSunshroom_a.png",
+      "width": 112,
+      "height": 108,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%90%A4%E7%81%AB%E9%98%B3%E5%85%89%E8%8F%87%C2%B7%E8%90%A4%E5%85%89%E7%92%80%E7%92%A8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "FireSunshroom_b": {
+      "id": "FireSunshroom_b",
+      "name": "萤火阳光菇·萤火飘随",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/FireSunshroom_b.png",
+      "width": 140,
+      "height": 136,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%90%A4%E7%81%AB%E9%98%B3%E5%85%89%E8%8F%87%C2%B7%E8%90%A4%E7%81%AB%E9%A3%98%E9%9A%8F-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "GloomShroom": {
+      "id": "GloomShroom",
+      "name": "忧郁菇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/GloomShroom.png",
+      "width": 256,
+      "height": 237,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%BF%A7%E9%83%81%E8%8F%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Cornpult": {
+      "id": "Cornpult",
+      "name": "玉米投手",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Cornpult.png",
+      "width": 256,
+      "height": 177,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%8E%89%E7%B1%B3%E6%8A%95%E6%89%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-3000": {
+      "id": "plant-3000",
+      "name": "占位符",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-3000.png",
+      "width": 256,
+      "height": 225,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%8D%A0%E4%BD%8D%E7%AC%A6-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-0219": {
+      "id": "plant-0219",
+      "name": "指向标",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/plant-0219.png",
+      "width": 60,
+      "height": 60,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%8C%87%E5%90%91%E6%A0%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Hamburger2": {
+      "id": "Hamburger2",
+      "name": "中汉堡",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/Hamburger2.png",
+      "width": 200,
+      "height": 250,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E4%B8%AD%E6%B1%89%E5%A0%A1-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Tower_waterCan": {
+      "id": "Tower_waterCan",
+      "name": "猪笼草迫击炮【塔防】",
+      "kind": "card",
+      "file": "assets/portraits/wiki/plants/Tower_waterCan.png",
+      "width": 100,
+      "height": 140,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%8C%AA%E7%AC%BC%E8%8D%89%E8%BF%AB%E5%87%BB%E7%82%AE%E3%80%90%E5%A1%94%E9%98%B2%E3%80%91-%E5%8D%A1%E7%89%8C.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "CustomPeashooter": {
+      "id": "CustomPeashooter",
+      "name": "自定义豌豆",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/plants/CustomPeashooter.png",
+      "width": 256,
+      "height": 270,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%87%AA%E5%AE%9A%E4%B9%89%E8%B1%8C%E8%B1%86-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "plant-1507": {
+      "id": "plant-1507",
+      "name": "地刺保护伞",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/plant-1507.png",
+      "width": 256,
+      "height": 239,
+      "page": "https://wiki.biligame.com/pvzrh/1507",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "plant-1506": {
+      "id": "plant-1506",
+      "name": "毁灭地刺",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/plant-1506.png",
+      "width": 256,
+      "height": 185,
+      "page": "https://wiki.biligame.com/pvzrh/1506",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "GoldCaltrop": {
+      "id": "GoldCaltrop",
+      "name": "金地刺",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/GoldCaltrop.png",
+      "width": 256,
+      "height": 98,
+      "page": "https://wiki.biligame.com/pvzrh/1509",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "SilverCaltrop": {
+      "id": "SilverCaltrop",
+      "name": "银地刺",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/SilverCaltrop.png",
+      "width": 256,
+      "height": 98,
+      "page": "https://wiki.biligame.com/pvzrh/1508",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "plant-1504": {
+      "id": "plant-1504",
+      "name": "魅惑地刺",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/plant-1504.png",
+      "width": 256,
+      "height": 98,
+      "page": "https://wiki.biligame.com/pvzrh/1504",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "plant-1514": {
+      "id": "plant-1514",
+      "name": "金三线射手",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/plant-1514.png",
+      "width": 256,
+      "height": 299,
+      "page": "https://wiki.biligame.com/pvzrh/1514",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "plant-1513": {
+      "id": "plant-1513",
+      "name": "银三线射手",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/plant-1513.png",
+      "width": 256,
+      "height": 299,
+      "page": "https://wiki.biligame.com/pvzrh/1513",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "plant-1510": {
+      "id": "plant-1510",
+      "name": "阳光三线射手",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/plant-1510.png",
+      "width": 256,
+      "height": 299,
+      "page": "https://wiki.biligame.com/pvzrh/1510",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "plant-1515": {
+      "id": "plant-1515",
+      "name": "三线魅惑菇",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/plant-1515.png",
+      "width": 256,
+      "height": 359,
+      "page": "https://wiki.biligame.com/pvzrh/1515",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "plant-1511": {
+      "id": "plant-1511",
+      "name": "三相磁力菇",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/plant-1511.png",
+      "width": 256,
+      "height": 362,
+      "page": "https://wiki.biligame.com/pvzrh/1511",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "SquashPot": {
+      "id": "SquashPot",
+      "name": "窝瓜花盆",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/SquashPot.png",
+      "width": 256,
+      "height": 334,
+      "page": "https://wiki.biligame.com/pvzrh/1505",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "plant-5009": {
+      "id": "plant-5009",
+      "name": "巨型毁灭坚果",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/plants/plant-5009.png",
+      "width": 256,
+      "height": 336,
+      "page": "https://wiki.biligame.com/pvzrh/5009",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    }
+  },
+  "zombies": {
+    "BungiZombie": {
+      "id": "BungiZombie",
+      "name": "蹦极僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/BungiZombie.png",
+      "width": 256,
+      "height": 181,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B9%A6%E6%9E%81%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "IceZombie": {
+      "id": "IceZombie",
+      "name": "冰块僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/IceZombie.png",
+      "width": 256,
+      "height": 424,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%86%B0%E5%9D%97%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PolevaulterZombie": {
+      "id": "PolevaulterZombie",
+      "name": "撑杆僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PolevaulterZombie.png",
+      "width": 256,
+      "height": 172,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%92%91%E6%9D%86%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PaperZombie": {
+      "id": "PaperZombie",
+      "name": "读报僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PaperZombie.png",
+      "width": 256,
+      "height": 344,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%AF%BB%E6%8A%A5%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "LadderZombie": {
+      "id": "LadderZombie",
+      "name": "扶梯僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/LadderZombie.png",
+      "width": 256,
+      "height": 317,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%89%B6%E6%A2%AF%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "FootballZombie": {
+      "id": "FootballZombie",
+      "name": "橄榄球僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/FootballZombie.png",
+      "width": 256,
+      "height": 283,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%A9%84%E6%A6%84%E7%90%83%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SuperPolevault": {
+      "id": "SuperPolevault",
+      "name": "冠军撑杆僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/SuperPolevault.png",
+      "width": 256,
+      "height": 162,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%86%A0%E5%86%9B%E6%92%91%E6%9D%86%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Dolphinrider": {
+      "id": "Dolphinrider",
+      "name": "海豚骑士",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/Dolphinrider.png",
+      "width": 256,
+      "height": 295,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%B5%B7%E8%B1%9A%E9%AA%91%E5%A3%AB-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BlackJackBoxZombie": {
+      "id": "BlackJackBoxZombie",
+      "name": "黑袍小丑王",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/BlackJackBoxZombie.png",
+      "width": 256,
+      "height": 358,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%BB%91%E8%A2%8D%E5%B0%8F%E4%B8%91%E7%8E%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "RedGargantuar": {
+      "id": "RedGargantuar",
+      "name": "红眼巨人僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/RedGargantuar.png",
+      "width": 256,
+      "height": 293,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%BA%A2%E7%9C%BC%E5%B7%A8%E4%BA%BA%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "YellowFootbal": {
+      "id": "YellowFootbal",
+      "name": "黄色橄榄球僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/YellowFootbal.png",
+      "width": 256,
+      "height": 288,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%BB%84%E8%89%B2%E6%A9%84%E6%A6%84%E7%90%83%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "DoomZombie": {
+      "id": "DoomZombie",
+      "name": "毁灭菇僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/DoomZombie.png",
+      "width": 256,
+      "height": 393,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%AF%81%E7%81%AD%E8%8F%87%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BlackTrain": {
+      "id": "BlackTrain",
+      "name": "机枪黑橄榄兵车",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/BlackTrain.png",
+      "width": 256,
+      "height": 94,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%9C%BA%E6%9E%AA%E9%BB%91%E6%A9%84%E6%A6%84%E5%85%B5%E8%BD%A6-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "zombie-230": {
+      "id": "zombie-230",
+      "name": "机枪黑橄榄大帅",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/zombie-230.png",
+      "width": 256,
+      "height": 319,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%9C%BA%E6%9E%AA%E9%BB%91%E6%A9%84%E6%A6%84%E5%A4%A7%E5%B8%85-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "WallNutZombie": {
+      "id": "WallNutZombie",
+      "name": "坚果僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/WallNutZombie.png",
+      "width": 240,
+      "height": 400,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%9D%9A%E6%9E%9C%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "UltimateMachineNut": {
+      "id": "UltimateMachineNut",
+      "name": "究极机械保龄球",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/UltimateMachineNut.png",
+      "width": 256,
+      "height": 260,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E6%9C%BA%E6%A2%B0%E4%BF%9D%E9%BE%84%E7%90%83-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "Gargantuar": {
+      "id": "Gargantuar",
+      "name": "巨人僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/Gargantuar.png",
+      "width": 256,
+      "height": 297,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%B7%A8%E4%BA%BA%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "MinerZombie": {
+      "id": "MinerZombie",
+      "name": "矿工僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/MinerZombie.png",
+      "width": 256,
+      "height": 338,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%9F%BF%E5%B7%A5%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "JalapenoZombie": {
+      "id": "JalapenoZombie",
+      "name": "辣椒僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/JalapenoZombie.png",
+      "width": 256,
+      "height": 382,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%BE%A3%E6%A4%92%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SnowBucketZombie": {
+      "id": "SnowBucketZombie",
+      "name": "蓝冰僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/SnowBucketZombie.png",
+      "width": 256,
+      "height": 408,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%93%9D%E5%86%B0%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "ConeZombie": {
+      "id": "ConeZombie",
+      "name": "路障僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/ConeZombie.png",
+      "width": 252,
+      "height": 468,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B7%AF%E9%9A%9C%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "HypnoPeaZombie": {
+      "id": "HypnoPeaZombie",
+      "name": "魅惑豌豆射手僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/HypnoPeaZombie.png",
+      "width": 256,
+      "height": 380,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%AD%85%E6%83%91%E8%B1%8C%E8%B1%86%E5%B0%84%E6%89%8B%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PetHorse": {
+      "id": "PetHorse",
+      "name": "迷你黑橄榄大帅",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PetHorse.png",
+      "width": 256,
+      "height": 195,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%BF%B7%E4%BD%A0%E9%BB%91%E6%A9%84%E6%A6%84%E5%A4%A7%E5%B8%85-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PetFootball": {
+      "id": "PetFootball",
+      "name": "迷你黑橄榄将军",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PetFootball.png",
+      "width": 256,
+      "height": 254,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%BF%B7%E4%BD%A0%E9%BB%91%E6%A9%84%E6%A6%84%E5%B0%86%E5%86%9B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PetJackbox": {
+      "id": "PetJackbox",
+      "name": "迷你玩偶匣皇后",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PetJackbox.png",
+      "width": 256,
+      "height": 241,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%BF%B7%E4%BD%A0%E7%8E%A9%E5%81%B6%E5%8C%A3%E7%9A%87%E5%90%8E-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PetImp": {
+      "id": "PetImp",
+      "name": "迷你小鬼国王",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PetImp.png",
+      "width": 256,
+      "height": 223,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%BF%B7%E4%BD%A0%E5%B0%8F%E9%AC%BC%E5%9B%BD%E7%8E%8B-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PetSnowBoss": {
+      "id": "PetSnowBoss",
+      "name": "迷你雪原女皇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PetSnowBoss.png",
+      "width": 256,
+      "height": 250,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%BF%B7%E4%BD%A0%E9%9B%AA%E5%8E%9F%E5%A5%B3%E7%9A%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PetKirov": {
+      "id": "PetKirov",
+      "name": "迷你鱼型裂空机甲",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PetKirov.png",
+      "width": 256,
+      "height": 206,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%BF%B7%E4%BD%A0%E9%B1%BC%E5%9E%8B%E8%A3%82%E7%A9%BA%E6%9C%BA%E7%94%B2-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PetDrown": {
+      "id": "PetDrown",
+      "name": "迷你渊海三叉戟",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PetDrown.png",
+      "width": 256,
+      "height": 487,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%BF%B7%E4%BD%A0%E6%B8%8A%E6%B5%B7%E4%B8%89%E5%8F%89%E6%88%9F-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PetPaper": {
+      "id": "PetPaper",
+      "name": "迷你Z教授",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PetPaper.png",
+      "width": 256,
+      "height": 291,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%BF%B7%E4%BD%A0Z%E6%95%99%E6%8E%88-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "WondenZombie": {
+      "id": "WondenZombie",
+      "name": "木桩僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/WondenZombie.png",
+      "width": 256,
+      "height": 389,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%9C%A8%E6%A1%A9%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "NormalZombie": {
+      "id": "NormalZombie",
+      "name": "普僵",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/NormalZombie.png",
+      "width": 252,
+      "height": 392,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%99%AE%E5%83%B5-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "FlagZombie": {
+      "id": "FlagZombie",
+      "name": "旗帜僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/FlagZombie.png",
+      "width": 256,
+      "height": 371,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%97%97%E5%B8%9C%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BalloonZombie": {
+      "id": "BalloonZombie",
+      "name": "气球僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/BalloonZombie.png",
+      "width": 256,
+      "height": 414,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%B0%94%E7%90%83%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SnorkleZombie": {
+      "id": "SnorkleZombie",
+      "name": "潜水僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/SnorkleZombie.png",
+      "width": 240,
+      "height": 448,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%BD%9C%E6%B0%B4%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PogoZombie": {
+      "id": "PogoZombie",
+      "name": "跳跳僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PogoZombie.png",
+      "width": 256,
+      "height": 446,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B7%B3%E8%B7%B3%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "DoorZombie": {
+      "id": "DoorZombie",
+      "name": "铁门僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/DoorZombie.png",
+      "width": 256,
+      "height": 382,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%93%81%E9%97%A8%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BucketZombie": {
+      "id": "BucketZombie",
+      "name": "铁桶僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/BucketZombie.png",
+      "width": 248,
+      "height": 424,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%93%81%E6%A1%B6%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "CatapultZombie": {
+      "id": "CatapultZombie",
+      "name": "投篮车僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/CatapultZombie.png",
+      "width": 256,
+      "height": 203,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E6%8A%95%E7%AF%AE%E8%BD%A6%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "PeaShooterZombie": {
+      "id": "PeaShooterZombie",
+      "name": "豌豆射手僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/PeaShooterZombie.png",
+      "width": 252,
+      "height": 380,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%B1%8C%E8%B1%86%E5%B0%84%E6%89%8B%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "JackboxZombie": {
+      "id": "JackboxZombie",
+      "name": "玩偶匣僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/JackboxZombie.png",
+      "width": 256,
+      "height": 318,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%8E%A9%E5%81%B6%E5%8C%A3%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "SquashZombie": {
+      "id": "SquashZombie",
+      "name": "窝瓜僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/SquashZombie.png",
+      "width": 244,
+      "height": 444,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%AA%9D%E7%93%9C%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "zombie-247": {
+      "id": "zombie-247",
+      "name": "巫毒虚影",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/zombie-247.png",
+      "width": 256,
+      "height": 422,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E5%B7%AB%E6%AF%92%E8%99%9A%E5%BD%B1-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "DancerPolZombie": {
+      "id": "DancerPolZombie",
+      "name": "舞王撑杆僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/DancerPolZombie.png",
+      "width": 256,
+      "height": 181,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E8%88%9E%E7%8E%8B%E6%92%91%E6%9D%86%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "ZombieDuck": {
+      "id": "ZombieDuck",
+      "name": "鸭子救生圈僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/ZombieDuck.png",
+      "width": 256,
+      "height": 392,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%B8%AD%E5%AD%90%E6%95%91%E7%94%9F%E5%9C%88%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BucketZombieDuck": {
+      "id": "BucketZombieDuck",
+      "name": "鸭子救生圈铁桶僵尸",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/BucketZombieDuck.png",
+      "width": 256,
+      "height": 429,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E9%B8%AD%E5%AD%90%E6%95%91%E7%94%9F%E5%9C%88%E9%93%81%E6%A1%B6%E5%83%B5%E5%B0%B8-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BossJacksonDriver": {
+      "id": "BossJacksonDriver",
+      "name": "BOSS舞台巡演车",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/BossJacksonDriver.png",
+      "width": 256,
+      "height": 211,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E8%88%9E%E5%8F%B0%E5%B7%A1%E6%BC%94%E8%BD%A6-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "BossSnowZombie": {
+      "id": "BossSnowZombie",
+      "name": "BOSS雪原女皇",
+      "kind": "portrait",
+      "file": "assets/portraits/wiki/zombies/BossSnowZombie.png",
+      "width": 256,
+      "height": 246,
+      "page": "https://wiki.biligame.com/pvzrh/%E6%96%87%E4%BB%B6:%E7%A9%B6%E6%9E%81%E9%9B%AA%E5%8E%9F%E5%A5%B3%E7%9A%87-%E7%AB%8B%E7%BB%98.png",
+      "source": "https://wiki.biligame.com/pvzrh"
+    },
+    "zombie-401": {
+      "id": "zombie-401",
+      "name": "插在地上的海豚",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/zombies/zombie-401.png",
+      "width": 256,
+      "height": 120,
+      "page": "https://wiki.biligame.com/pvzrh/401",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成",
+      "static": true
+    },
+    "zombie-400": {
+      "id": "zombie-400",
+      "name": "海豚巨人僵尸",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/zombies/zombie-400.png",
+      "width": 256,
+      "height": 287,
+      "page": "https://wiki.biligame.com/pvzrh/400",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "zombie-136": {
+      "id": "zombie-136",
+      "name": "铁桶撑杆僵尸",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/zombies/zombie-136.png",
+      "width": 256,
+      "height": 174,
+      "page": "https://wiki.biligame.com/pvzrh/136",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成"
+    },
+    "zombie-340": {
+      "id": "zombie-340",
+      "name": "巡演花车",
+      "kind": "composite",
+      "file": "assets/portraits/wiki/zombies/zombie-340.png",
+      "width": 256,
+      "height": 210,
+      "page": "https://wiki.biligame.com/pvzrh/340",
+      "source": "https://wiki.biligame.com/pvzrh",
+      "note": "按 wiki 融合配方用官方部件立绘合成",
+      "static": true
+    }
+  }
+}

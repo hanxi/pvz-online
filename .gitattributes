@@ -1,0 +1,15 @@
+* text=auto eol=lf
+
+*.png binary
+*.webp binary
+*.jpg binary
+*.jpeg binary
+*.ttf binary
+*.otf binary
+*.ogg binary
+*.wav binary
+*.dylib binary
+*.so binary
+*.dll binary
+*.wasm binary
+*.apk binary

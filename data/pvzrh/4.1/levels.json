@@ -1,0 +1,1412 @@
+{
+  "meta": {
+    "source": "https://wiki.biligame.com/pvzrh",
+    "version": "4.1",
+    "generatedAt": "2026-11-23T09:04:23.916Z",
+    "generator": "tools/wiki-sync",
+    "license": "非商业同人研究用途，数据版权归 wiki 作者与游戏方"
+  },
+  "count": 200,
+  "levels": [
+    {
+      "id": 1,
+      "code": "Travel1",
+      "displayName": "旅行体验1",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 2,
+      "code": "Travel2",
+      "displayName": "旅行体验2",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 3,
+      "code": "Travel3",
+      "displayName": "旅行体验3",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 4,
+      "code": "Travel4",
+      "displayName": "旅行体验4",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 5,
+      "code": "Travel5",
+      "displayName": "旅行体验5",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 6,
+      "code": "Travel6",
+      "displayName": "旅行体验6",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 7,
+      "code": "SuperCherryShooter",
+      "displayName": "超级樱桃射手 挑战关卡",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 8,
+      "code": "SuperCherryShooter2",
+      "displayName": "",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 9,
+      "code": "SuperCherryShooter3",
+      "displayName": "",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 10,
+      "code": "SuperChomper",
+      "displayName": "超级大嘴花 挑战关卡",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 11,
+      "code": "SuperChomper2",
+      "displayName": "",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 12,
+      "code": "SuperChomper3",
+      "displayName": "",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 13,
+      "code": "FlagDay",
+      "displayName": "十旗挑战 白天",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 14,
+      "code": "FlagPlantZombie",
+      "displayName": "十旗挑战 植物僵尸",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 15,
+      "code": "FlagRandomPlant",
+      "displayName": "十旗挑战 随机植物",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 16,
+      "code": "FlagRandomZombie",
+      "displayName": "十旗挑战 随机僵尸",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 17,
+      "code": "FlagRandomAll",
+      "displayName": "十旗挑战 全员随机",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 18,
+      "code": "FlagNight",
+      "displayName": "十旗挑战 黑夜",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 19,
+      "code": "SuperHypno",
+      "displayName": "超级魅惑菇 挑战关卡",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 20,
+      "code": "SuperHypno2",
+      "displayName": "",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 21,
+      "code": "SuperHypno3",
+      "displayName": "",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 22,
+      "code": "SuperFume",
+      "displayName": "超级大喷菇 挑战关卡",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 23,
+      "code": "SuperFume2",
+      "displayName": "",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 24,
+      "code": "SuperFume3",
+      "displayName": "",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 25,
+      "code": "ScaredDream",
+      "displayName": "胆小菇之梦",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 26,
+      "code": "FlagDream",
+      "displayName": "十旗挑战 胆小菇之梦",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 27,
+      "code": "FlagElite",
+      "displayName": "十旗挑战 黑夜舞会",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 28,
+      "code": "PolDance",
+      "displayName": "撑杆舞会",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 29,
+      "code": "PuffTime",
+      "displayName": "合理密植",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 30,
+      "code": "PaperBattle",
+      "displayName": "二爷战争",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 31,
+      "code": "SuperTorch",
+      "displayName": "超级火炬 挑战关卡",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 32,
+      "code": "SuperKelp",
+      "displayName": "超级水草 挑战关卡",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 33,
+      "code": "FlagPool",
+      "displayName": "十旗挑战 泳池",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 34,
+      "code": "DriverBattle",
+      "displayName": "泳池激斗",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 35,
+      "code": "TowerDefense",
+      "displayName": "经典塔防",
+      "family": "tower",
+      "familyLabel": "塔防"
+    },
+    {
+      "id": 36,
+      "code": "TowerDefense2",
+      "displayName": "经典塔防2",
+      "family": "tower",
+      "familyLabel": "塔防"
+    },
+    {
+      "id": 37,
+      "code": "Doll",
+      "displayName": "套娃",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 38,
+      "code": "Column",
+      "displayName": "迷你游戏 排山倒海",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 39,
+      "code": "SuperPresent",
+      "displayName": "十旗挑战 超级随机",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 40,
+      "code": "Shooting",
+      "displayName": "诸神",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 41,
+      "code": "FlagShooting",
+      "displayName": "十旗挑战 诸神",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 42,
+      "code": "SeedRain",
+      "displayName": "种子雨",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 43,
+      "code": "Indestructible",
+      "displayName": "谁能笑到最后",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 44,
+      "code": "AirBattle",
+      "displayName": "空袭",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 45,
+      "code": "Travel7",
+      "displayName": "旅行体验7",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 46,
+      "code": "Travel8",
+      "displayName": "旅行体验8",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 47,
+      "code": "BigMapDay",
+      "displayName": "10.0版本前瞻 超级预览版",
+      "family": "adventure",
+      "familyLabel": "冒险主线"
+    },
+    {
+      "id": 48,
+      "code": "UltimatePresent",
+      "displayName": "十旗挑战 究极随机",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 49,
+      "code": "BigMapPool",
+      "displayName": "10.1版本前瞻 超级预览版",
+      "family": "adventure",
+      "familyLabel": "冒险主线"
+    },
+    {
+      "id": 50,
+      "code": "TowerDefense3",
+      "displayName": "经典塔防3",
+      "family": "tower",
+      "familyLabel": "塔防"
+    },
+    {
+      "id": 51,
+      "code": "Travel9",
+      "displayName": "旅行体验9",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 52,
+      "code": "CustomMapEditor",
+      "displayName": "关卡编辑器",
+      "family": "custom",
+      "familyLabel": "自定义"
+    },
+    {
+      "id": 53,
+      "code": "CustomMap",
+      "displayName": "自定义关卡",
+      "family": "custom",
+      "familyLabel": "自定义"
+    },
+    {
+      "id": 54,
+      "code": "SuperStar",
+      "displayName": "超级杨桃 挑战关卡",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 55,
+      "code": "SuperPumpkin",
+      "displayName": "超级南瓜 挑战关卡",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 56,
+      "code": "RandomTower",
+      "displayName": "无尽塔防",
+      "family": "tower",
+      "familyLabel": "塔防"
+    },
+    {
+      "id": 57,
+      "code": "FlagFog",
+      "displayName": "十旗挑战 浓雾",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 58,
+      "code": "Explosion",
+      "displayName": "艺术就是爆炸",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 59,
+      "code": "PogoParty",
+      "displayName": "跳跳舞会",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 60,
+      "code": "Travel10",
+      "displayName": "旅行体验10",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 61,
+      "code": "Garden1",
+      "displayName": "花园保卫战1",
+      "family": "garden",
+      "familyLabel": "花园保卫战"
+    },
+    {
+      "id": 62,
+      "code": "Gargantuar",
+      "displayName": "巨人之怒",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 63,
+      "code": "ZumaGame",
+      "displayName": "祖玛保龄球",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 64,
+      "code": "WheatProtection",
+      "displayName": "大麦之战",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 65,
+      "code": "Squalour",
+      "displayName": "严肃窝瓜",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 66,
+      "code": "Mirror",
+      "displayName": "镜像",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 67,
+      "code": "HypnoNut",
+      "displayName": "魅惑坚果",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 68,
+      "code": "FlagExchange",
+      "displayName": "十旗挑战 等价交换",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 69,
+      "code": "FlagExchange2",
+      "displayName": "十旗挑战 等价交换2",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 70,
+      "code": "Travel11",
+      "displayName": "旅行体验11",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 71,
+      "code": "Travel12",
+      "displayName": "旅行体验12",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 72,
+      "code": "Shooting2",
+      "displayName": "诸神2",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 73,
+      "code": "FlagShooting2",
+      "displayName": "十旗挑战 诸神2",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 74,
+      "code": "SuperMelon",
+      "displayName": "超级投手 挑战关卡",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 75,
+      "code": "SuperUmbrella",
+      "displayName": "超级伞 挑战关卡",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 76,
+      "code": "Loon",
+      "displayName": "阳光保龄球",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 77,
+      "code": "Boss",
+      "displayName": "僵王博士的复仇",
+      "family": "boss",
+      "familyLabel": "BOSS"
+    },
+    {
+      "id": 78,
+      "code": "GoldMagnet",
+      "displayName": "保卫吸金磁",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 79,
+      "code": "Travel13",
+      "displayName": "旅行体验13",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 80,
+      "code": "FlagConvey",
+      "displayName": "十旗挑战 超级传送带",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 81,
+      "code": "TowerDefense4",
+      "displayName": "经典塔防4",
+      "family": "tower",
+      "familyLabel": "塔防"
+    },
+    {
+      "id": 82,
+      "code": "PuffTime2",
+      "displayName": "合理密植2",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 83,
+      "code": "TowerDefense5",
+      "displayName": "经典塔防5",
+      "family": "tower",
+      "familyLabel": "塔防"
+    },
+    {
+      "id": 84,
+      "code": "Shooting3",
+      "displayName": "诸神3",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 85,
+      "code": "FlagShooting3",
+      "displayName": "十旗挑战 诸神3",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 86,
+      "code": "ObsidianImp",
+      "displayName": "黑曜石巨人的复仇",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 87,
+      "code": "FlagRoof",
+      "displayName": "十旗挑战 屋顶",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 88,
+      "code": "ShootingAll",
+      "displayName": "诸神：全军出击",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 89,
+      "code": "Garden2",
+      "displayName": "花园保卫战2",
+      "family": "garden",
+      "familyLabel": "花园保卫战"
+    },
+    {
+      "id": 90,
+      "code": "Garden3",
+      "displayName": "花园保卫战3",
+      "family": "garden",
+      "familyLabel": "花园保卫战"
+    },
+    {
+      "id": 91,
+      "code": "Garden4",
+      "displayName": "花园保卫战4",
+      "family": "garden",
+      "familyLabel": "花园保卫战"
+    },
+    {
+      "id": 92,
+      "code": "Garden5",
+      "displayName": "花园保卫战5",
+      "family": "garden",
+      "familyLabel": "花园保卫战"
+    },
+    {
+      "id": 93,
+      "code": "ImitaterRandom",
+      "displayName": "超级随机：模仿",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 94,
+      "code": "Travel14",
+      "displayName": "旅行体验14",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 95,
+      "code": "ImitaterRandom2",
+      "displayName": "真正的超级随机",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 96,
+      "code": "DisMix",
+      "displayName": "随机：升级",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 97,
+      "code": "TowerDefense6",
+      "displayName": "花园保卫战：诸神",
+      "family": "tower",
+      "familyLabel": "塔防"
+    },
+    {
+      "id": 98,
+      "code": "Single",
+      "displayName": "单枪匹马",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 99,
+      "code": "BungiBattle",
+      "displayName": "蹦极闪电战",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 100,
+      "code": "Bejeweled",
+      "displayName": "宝石迷阵",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 101,
+      "code": "Travel15",
+      "displayName": "旅行体验15",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 102,
+      "code": "ScaryPot",
+      "displayName": "砸罐子",
+      "family": "scarypot",
+      "familyLabel": "砸罐子"
+    },
+    {
+      "id": 103,
+      "code": "ScaryPot2",
+      "displayName": "砸罐子2",
+      "family": "scarypot",
+      "familyLabel": "砸罐子"
+    },
+    {
+      "id": 104,
+      "code": "NewGarden",
+      "displayName": "",
+      "family": "garden",
+      "familyLabel": "花园保卫战"
+    },
+    {
+      "id": 105,
+      "code": "TravelAll",
+      "displayName": "群贤毕至",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 106,
+      "code": "UltimateBattle",
+      "displayName": "炼狱",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 107,
+      "code": "LookStar",
+      "displayName": "看星星",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 108,
+      "code": "Travel16",
+      "displayName": "旅行体验16",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 109,
+      "code": "RandomMix",
+      "displayName": "随机融合模式",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 110,
+      "code": "RandomMix2",
+      "displayName": "随机融合模式2",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 111,
+      "code": "GloveZombie",
+      "displayName": "僵尸对战",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 112,
+      "code": "UltimateRandom",
+      "displayName": "炼狱随机模式",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 113,
+      "code": "Shooting4",
+      "displayName": "诸神4",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 114,
+      "code": "HappyRandom",
+      "displayName": "随机：福祸相依",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 115,
+      "code": "ScaryPot3",
+      "displayName": "砸罐子 连锁反应",
+      "family": "scarypot",
+      "familyLabel": "砸罐子"
+    },
+    {
+      "id": 116,
+      "code": "BilliardBall",
+      "displayName": "坚果台球",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 117,
+      "code": "BilliardBall2",
+      "displayName": "坚果台球2",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 118,
+      "code": "BilliardBall3",
+      "displayName": "坚果台球3",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 119,
+      "code": "OppositeRandom",
+      "displayName": "无尽：超限",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 120,
+      "code": "UltimateRandom2",
+      "displayName": "炼狱随机2",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 121,
+      "code": "Shooting5",
+      "displayName": "诸神5",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 122,
+      "code": "PVPScaryPot",
+      "displayName": "PVP砸罐子",
+      "family": "scarypot",
+      "familyLabel": "砸罐子"
+    },
+    {
+      "id": 123,
+      "code": "HammerZombie",
+      "displayName": "锤僵尸",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 124,
+      "code": "HammerZombie2",
+      "displayName": "锤僵尸2",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 125,
+      "code": "FastZombie",
+      "displayName": "僵尸快跑",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 126,
+      "code": "HugeGravity",
+      "displayName": "超乎寻常的重力",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 127,
+      "code": "Snake",
+      "displayName": "贪吃蛇",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 128,
+      "code": "SuperSpruce",
+      "displayName": "超级云杉射手 挑战关卡",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 129,
+      "code": "TravelSandBox",
+      "displayName": "",
+      "family": "travel",
+      "familyLabel": "旅行"
+    },
+    {
+      "id": 130,
+      "code": "Shooting6",
+      "displayName": "诸神：卷土重来",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 131,
+      "code": "Chess",
+      "displayName": "中国象棋",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 132,
+      "code": "SeriousSquash2",
+      "displayName": "严肃窝瓜2",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 133,
+      "code": "ZombieBattle",
+      "displayName": "僵尸对战2",
+      "family": "pvp",
+      "familyLabel": "PVP 对战"
+    },
+    {
+      "id": 134,
+      "code": "ZombieBattle2",
+      "displayName": "僵尸对战3",
+      "family": "pvp",
+      "familyLabel": "PVP 对战"
+    },
+    {
+      "id": 135,
+      "code": "Game2048",
+      "displayName": "2048",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 136,
+      "code": "DrawCards",
+      "displayName": "超级随机：抽卡",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 137,
+      "code": "River",
+      "displayName": "大河奔流",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 138,
+      "code": "NewTower",
+      "displayName": "",
+      "family": "tower",
+      "familyLabel": "塔防"
+    },
+    {
+      "id": 139,
+      "code": "FruitNinjia",
+      "displayName": "水果忍者",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 140,
+      "code": "RogueShooting",
+      "displayName": "诸神：进化",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 141,
+      "code": "LightShadow",
+      "displayName": "光影交错",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 142,
+      "code": "LoonGame",
+      "displayName": "坚果保龄球",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 143,
+      "code": "FruitNinjia2",
+      "displayName": "水果忍者2：进化",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 144,
+      "code": "SnowBoss",
+      "displayName": "雪原女皇的复仇",
+      "family": "boss",
+      "familyLabel": "BOSS"
+    },
+    {
+      "id": 145,
+      "code": "PlayerShooting",
+      "displayName": "诸神进化：射击",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 146,
+      "code": "BambooCrash",
+      "displayName": "小僵尸大麻烦",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 147,
+      "code": "CharredZombie",
+      "displayName": "艺术就是爆炸2",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 148,
+      "code": "FlagGame",
+      "displayName": "旗帜争夺战",
+      "family": "flag",
+      "familyLabel": "挑战/十旗"
+    },
+    {
+      "id": 149,
+      "code": "EndlessShooting",
+      "displayName": "射击：无尽",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 150,
+      "code": "Gargantuar2",
+      "displayName": "巨人之怒2",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 151,
+      "code": "TreasureMiner",
+      "displayName": "超级随机：寻宝",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 152,
+      "code": "TreasureLevel1",
+      "displayName": "",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 153,
+      "code": "TreasureLevel2",
+      "displayName": "",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 154,
+      "code": "TreasureLevel3",
+      "displayName": "",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 155,
+      "code": "TreasureLevel4",
+      "displayName": "",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 156,
+      "code": "BrickBall",
+      "displayName": "打“砖块”",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 157,
+      "code": "BrickEndless",
+      "displayName": "打“砖块”无尽版",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 158,
+      "code": "BrickBall2",
+      "displayName": "打“砖块”2",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 159,
+      "code": "Shooting7",
+      "displayName": "诸神：致命一击",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 160,
+      "code": "LavaBeach",
+      "displayName": "熔岩之地",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 161,
+      "code": "LookNut",
+      "displayName": "坚果艺术家",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 162,
+      "code": "MixBomb",
+      "displayName": "",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 163,
+      "code": "IZ_ai",
+      "displayName": "我是僵尸",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 164,
+      "code": "HorseBoss",
+      "displayName": "黑橄榄尸骑士的复仇",
+      "family": "boss",
+      "familyLabel": "BOSS"
+    },
+    {
+      "id": 165,
+      "code": "Bejeweled2",
+      "displayName": "宝石迷阵2",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 166,
+      "code": "BubbleGame",
+      "displayName": "泡泡龙",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 167,
+      "code": "DiamondRandom",
+      "displayName": "超级随机：钻石模仿",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 168,
+      "code": "ElementRandom",
+      "displayName": "新超级传送带",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 169,
+      "code": "PetBattleRandom",
+      "displayName": "小小大作战",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 170,
+      "code": "Shooting8",
+      "displayName": "诸神8",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 171,
+      "code": "LavaPool",
+      "displayName": "火山",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 172,
+      "code": "PVPRandom",
+      "displayName": "盲盒对战",
+      "family": "pvp",
+      "familyLabel": "PVP 对战"
+    },
+    {
+      "id": 173,
+      "code": "GodShooting",
+      "displayName": "诸神：进化",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 174,
+      "code": "GodShooting2",
+      "displayName": "诸神进化：炼狱",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 175,
+      "code": "ScaryPot4",
+      "displayName": "砸罐子 不走寻常路",
+      "family": "scarypot",
+      "familyLabel": "砸罐子"
+    },
+    {
+      "id": 176,
+      "code": "ScaryPot5",
+      "displayName": "砸罐子 绝对火力",
+      "family": "scarypot",
+      "familyLabel": "砸罐子"
+    },
+    {
+      "id": 177,
+      "code": "ScaryPot6",
+      "displayName": "砸罐子 有内鬼",
+      "family": "scarypot",
+      "familyLabel": "砸罐子"
+    },
+    {
+      "id": 178,
+      "code": "Minesweeper",
+      "displayName": "扫雷",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 179,
+      "code": "RandomMix3",
+      "displayName": "随机融合：命运",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 180,
+      "code": "RandomMix4",
+      "displayName": "超级随机：命运",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 181,
+      "code": "UltimateRandom4",
+      "displayName": "炼狱随机：命运",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 182,
+      "code": "Treasure_fate",
+      "displayName": "超级随机：随机箱子",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 183,
+      "code": "NumBattleMecLevel",
+      "displayName": "数值大战机制",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 184,
+      "code": "NumBattleMecLevel2",
+      "displayName": "数值大战机制2",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 185,
+      "code": "IamZombieBoss",
+      "displayName": "我是僵？王",
+      "family": "boss",
+      "familyLabel": "BOSS"
+    },
+    {
+      "id": 186,
+      "code": "VectorVsZombie",
+      "displayName": "僵尸分拣大作战",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 187,
+      "code": "RhythmGame",
+      "displayName": "节奏大师",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 188,
+      "code": "AutoChess",
+      "displayName": "",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 189,
+      "code": "SuperIZ",
+      "displayName": "",
+      "family": "super",
+      "familyLabel": "超级植物挑战"
+    },
+    {
+      "id": 190,
+      "code": "WheelChallenge",
+      "displayName": "手推车挑战",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 191,
+      "code": "ChestChallenge",
+      "displayName": "",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 192,
+      "code": "EvolutionWar",
+      "displayName": "",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 193,
+      "code": "TimeTrack",
+      "displayName": "时间陷阱",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 194,
+      "code": "RogueShooting_hellMode",
+      "displayName": "",
+      "family": "shooter",
+      "familyLabel": "射击"
+    },
+    {
+      "id": 195,
+      "code": "ScratchOff",
+      "displayName": "超级随机：刮刮乐",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    },
+    {
+      "id": 196,
+      "code": "ClassicTower",
+      "displayName": "塔防模式",
+      "family": "tower",
+      "familyLabel": "塔防"
+    },
+    {
+      "id": 197,
+      "code": "MaLiang",
+      "displayName": "神笔马良",
+      "family": "maliang",
+      "familyLabel": "神笔马良"
+    },
+    {
+      "id": 198,
+      "code": "MaLiang2",
+      "displayName": "神笔马良2",
+      "family": "maliang",
+      "familyLabel": "神笔马良"
+    },
+    {
+      "id": 199,
+      "code": "ClassicTower2",
+      "displayName": "塔防模式2",
+      "family": "tower",
+      "familyLabel": "塔防"
+    },
+    {
+      "id": 200,
+      "code": "AskFightZombie",
+      "displayName": "",
+      "family": "special",
+      "familyLabel": "特殊玩法"
+    }
+  ]
+}

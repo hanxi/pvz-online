@@ -1,0 +1,238 @@
+-- 实体数值层：把 gen/data/units.lua（482 植物 / 121 僵尸）投影成运行时数值表。
+--
+-- 为什么从生成物投影而不是手写：
+--   客户端 plant-stats / zombie-stats 里已经有 cost/cd/hp/dmg/interval/produce/tags
+--   与 hp/armor/speedCells/summonLevel/summonWeight，手抄 603 条必然漂移。
+--   这里只补「数据里没有的语义」（archetype、子弹族、射速兜底），并把缺字段的
+--   情况显式兜底，绝不留 nil（nil 会让 World 静默跳过整棵植物）。
+--
+-- archetype（行为分派的唯一依据，禁止在 world 里按名字特判）：
+--   producer  produce>0                      产阳光
+--   instant   tags 含「爆发」且非输出        接触/落地即爆（樱桃、土豆雷、大嘴花…）
+--   shooter   tags 含「输出」且 interval>0   直线弹道
+--   wall      hp>=1000 或 tags 含「防御」    只挡不打
+--   platform  tags 含「载具」                睡莲/花盆
+--   support   其余                           静态阻挡（未知机制的最小可玩兜底）
+local M = {}
+
+M.plants = {}
+M.zombies = {}
+
+local DEFAULT = {
+	plant_cost = 100,
+	plant_cd = 7.5,
+	plant_hp = 300,
+	plant_interval = 1.5,
+	zombie_speed_cells = 0.13,
+	zombie_dmg = 50,
+}
+
+local SNOW_WORDS = { "snow", "ice", "frozen", "寒", "冰", "雪" }
+
+-- { 别名, 真值 id }：同一实体的历史叫法
+local ALIASES = {
+	{ "SnowPea", "SnowPeaShooter" },
+}
+
+local function lower(s)
+	return type(s) == "string" and string.lower(s) or ""
+end
+
+local function has_tag(tags, want)
+	for _, t in ipairs(tags or {}) do
+		if t == want then
+			return true
+		end
+	end
+	return false
+end
+
+-- 生成物里少数实体把数值写成了字符串（如 hp="300"），统一在这里收口
+local function num(v, default)
+	if type(v) == "number" then
+		return v
+	end
+	local n = tonumber(v)
+	if n then
+		return n
+	end
+	return default or 0
+end
+
+local function looks_snow(unit)
+	local hay = lower(unit.id) .. lower(unit.name) .. lower(unit.en)
+	for _, t in ipairs(unit.tags or {}) do
+		hay = hay .. lower(t)
+	end
+	for _, t in ipairs(unit.categories or {}) do
+		hay = hay .. lower(t)
+	end
+	for _, w in ipairs(SNOW_WORDS) do
+		if string.find(hay, w, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 单个植物的 archetype；输出顺序即优先级
+function M.archetype_of(p)
+	if num(p.produce, 0) > 0 then
+		return "producer"
+	end
+	if has_tag(p.tags, "载具") then
+		return "platform"
+	end
+	if (num(p.dmg, 0) > 0 and num(p.interval, 0) > 0) or has_tag(p.tags, "输出") then
+		return "shooter"
+	end
+	if has_tag(p.tags, "爆发") then
+		return "instant"
+	end
+	if num(p.hp, 0) >= 1000 or has_tag(p.tags, "防御") or has_tag(p.tags, "守护") then
+		return "wall"
+	end
+	return "support"
+end
+
+local function project_plant(id, p)
+	local arch = M.archetype_of(p)
+	local interval = num(p.interval, 0)
+	local cost = math.max(0, math.floor(num(p.cost, DEFAULT.plant_cost) + 0.5))
+	local cd = num(p.cd, DEFAULT.plant_cd)
+	if cd <= 0 then
+		cd = DEFAULT.plant_cd
+	end
+	local hp = math.max(1, math.floor(num(p.hp, DEFAULT.plant_hp) + 0.5))
+	local dmg = num(p.dmg, 0)
+
+	local def = {
+		id = id,
+		name = p.name or id,
+		archetype = arch,
+		tags = p.tags or {},
+		cost = cost,
+		cd = cd,
+		hp = hp,
+		max_hp = hp,
+		dmg = dmg,
+		produce = num(p.produce, 0),
+		interval = interval,
+		art = p.art,
+	}
+
+	if arch == "producer" then
+		def.sun = def.produce
+		def.interval = 24
+		def.first = 7
+	elseif arch == "instant" then
+		def.explode = dmg > 0 and dmg or 1800
+		def.fuse = 1.2
+	elseif arch == "shooter" then
+		def.interval = interval > 0 and interval or DEFAULT.plant_interval
+		def.first = math.min(0.8, def.interval)
+		def.bullet = looks_snow(p) and "snow" or "pea"
+		if def.bullet == "snow" then
+			def.slow = 3
+		end
+	elseif arch == "wall" or arch == "platform" or arch == "support" then
+		def.hp = math.max(hp, arch == "wall" and hp or 300)
+		def.max_hp = def.hp
+	end
+	return def
+end
+
+local function has_tag(tags, want)
+	for _, t in ipairs(tags or {}) do
+		if t == want then
+			return true
+		end
+	end
+	return false
+end
+
+local function project_zombie(id, z)
+	-- 装甲并入血量池：客户端是「先掉装甲再掉本体」，本版先按总量算，
+	-- 装甲破损的换图交给 P5 的 art 层（art.rig 里有 armor 部件曲线）。
+	local armor = num(z.armor1, 0) + num(z.armor2, 0)
+	local body = math.max(1, math.floor(num(z.hp, 270) + 0.5))
+	local dmg = num(z.dmg, DEFAULT.zombie_dmg)
+	local cells = num(z.speedCells, DEFAULT.zombie_speed_cells)
+	if cells <= 0 then
+		cells = DEFAULT.zombie_speed_cells
+	end
+	local tags = z.tags or {}
+	return {
+		id = id,
+		name = z.name or id,
+		hp = body + armor,
+		body = body,
+		armor = armor,
+		speedCells = cells,
+		dmg = dmg,
+		dps = dmg * 2,          -- 一次啃咬 0.5s
+		summonLevel = num(z.summonLevel, 1),
+		summonWeight = math.max(1, num(z.summonWeight, 1000)),
+		-- IZ 用：僵尸当卡买
+		cost = num(z.cost, 50),
+		cd = num(z.cd, 0),
+		tags = tags,
+		-- 「植物僵尸」会边走向左开火；「冲刺」遇到普通植物可以翻越一次
+		shooter = has_tag(tags, "植物僵尸"),
+		vault = has_tag(tags, "冲刺"),
+		art = z.art,
+	}
+end
+
+function M.rebuild()
+	local ok, data = pcall(require, "gen.data.units")
+	if not ok or type(data) ~= "table" then
+		return nil, "gen/data/units.lua 不可用（先 make data）"
+	end
+	M.plants = {}
+	for id, p in pairs(data.plants or {}) do
+		M.plants[id] = project_plant(id, p)
+	end
+	M.zombies = {}
+	for id, z in pairs(data.zombies or {}) do
+		M.zombies[id] = project_zombie(id, z)
+	end
+	-- 别名：M1 卡组/旧代码用 SnowPea，客户端真值是 SnowPeaShooter（同一实体）
+	for _, pair in ipairs(ALIASES) do
+		local from, to = pair[1], pair[2]
+		if M.plants[to] and not M.plants[from] then
+			M.plants[from] = M.plants[to]
+		end
+	end
+	return M.plants, M.zombies
+end
+
+function M.plant(id)
+	return M.plants[id]
+end
+
+function M.zombie(id)
+	return M.zombies[id]
+end
+
+-- 供 rules.lua 覆盖个别手工调过的实体（数值/嘴管偏移等）
+function M.override(plants, zombies)
+	for id, patch in pairs(plants or {}) do
+		local def = M.plants[id]
+		if def then
+			for k, v in pairs(patch) do
+				def[k] = v
+			end
+		end
+	end
+	for id, patch in pairs(zombies or {}) do
+		local def = M.zombies[id]
+		if def then
+			for k, v in pairs(patch) do
+				def[k] = v
+			end
+		end
+	end
+end
+
+return M

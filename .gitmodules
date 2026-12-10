@@ -1,0 +1,12 @@
+[submodule "3rd/soluna"]
+	path = 3rd/soluna
+	url = https://github.com/cloudwu/soluna.git
+[submodule "3rd/lsocket"]
+	path = 3rd/lsocket
+	url = https://github.com/cloudwu/lsocket.git
+[submodule "3rd/jsonlua"]
+	path = 3rd/jsonlua
+	url = https://github.com/actboy168/json.lua.git
+[submodule "3rd/mbedtls"]
+	path = 3rd/mbedtls
+	url = https://github.com/Mbed-TLS/mbedtls.git

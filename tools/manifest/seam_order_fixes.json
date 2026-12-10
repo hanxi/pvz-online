@@ -1,0 +1,175 @@
+{
+  "_note": "叶尖压到叶片之下（只改绘制顺序，不动贴图/骨骼）。键=rig JSON 文件名（与 rig_entities 里的 rig_file 一致）；值=部件名->{order,under}。under=它必须退让的部件，验收只查这一对；别的叠压描边属正常分层阴影。成因、候选、验收见 docs/anim-review.md「叶尖缝」。",
+  "rigs": {
+    "CherryGatling": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "CherrySplit": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "DoubleCherry": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "DoubleShooter": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "DoubleSnow": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "Marigold": {
+      "SunFlower_frontleaf_lefttip_1": {
+        "order": 5,
+        "under": "SunFlower_frontleaf_1"
+      },
+      "SunFlower_frontleaf_righttip_1": {
+        "order": 5,
+        "under": "SunFlower_frontleaf_1"
+      }
+    },
+    "PeaShooter": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "PeaSunflower": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 3,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 3,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "SnowGatling": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "SnowPeaShooter": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "SnowSplit": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "SplitPea": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "SunFlower": {
+      "SunFlower_frontleaf_lefttip_1": {
+        "order": 5,
+        "under": "SunFlower_frontleaf_1"
+      },
+      "SunFlower_frontleaf_righttip_1": {
+        "order": 5,
+        "under": "SunFlower_frontleaf_1"
+      }
+    },
+    "SuperGatling": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "SuperSnowGatling": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 5,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "TwinFlower": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 3,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 3,
+        "under": "PeaShooter_frontleaf"
+      }
+    },
+    "TwinMarigold": {
+      "PeaShooter_frontleaf_lefttip": {
+        "order": 3,
+        "under": "PeaShooter_frontleaf"
+      },
+      "PeaShooter_frontleaf_righttip": {
+        "order": 3,
+        "under": "PeaShooter_frontleaf"
+      }
+    }
+  }
+}

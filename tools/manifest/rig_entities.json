@@ -1,0 +1,14 @@
+{
+  "plants": {
+    "PeaShooter": "PeaShooter",
+    "SunFlower": "SunFlower",
+    "WallNut": "WallNut",
+    "CherryBomb": "CherryBomb",
+    "SnowPea": "SnowPeaShooter"
+  },
+  "zombies": {
+    "NormalZombie": "NormalZombie",
+    "ConeZombie": "ConeZombie",
+    "FlagZombie": "FlagZombie"
+  }
+}

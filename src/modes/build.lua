@@ -1,0 +1,255 @@
+-- 关卡构建：把 gen/data 里的「关卡数据」变成 World 能直接吃的 level 表（纯 Lua）。
+--
+-- 数据真值来自 stage_units 的字段：sceneKey / maxWave / theSun / usePlant / zombiesToAppear
+-- / prePlant / convay / firstWaveCountdown / nextWaveInterval / zombieHealthMultiplier
+-- / zombieSpeedAdder / convayTimer / redlineColumn / izPlants / izZombies / dropSunPerPlant。
+--
+-- 波次不是逐波真值（客户端只给总波数），这里用一套固定调度，全部集中在本文件：
+--   第 i 波时间 = firstWaveCountdown + (i-1) × nextWaveInterval
+--   每 10 波与最后一波是大波（敌人翻倍）
+--   僵尸按 summonLevel 解锁：unlock_at = ceil(summonLevel × maxWave / 10)
+--   同波内按 summonWeight 加权随机（seed 驱动，可重放）
+local Catalog = require "src.data.catalog"
+local Board = require "src.core.board"
+
+local M = {}
+
+-- 关卡没给卡池时（客户端教程关的 usePlant 为空）用这套起步卡组，避免"无卡可种"
+local STARTER_DECK = { "PeaShooter", "SunFlower", "WallNut", "CherryBomb", "SnowPea" }
+local DEFAULT_SUN = 50
+local MAX_WAVES = 60
+local DECK_CAP = 10
+local WAVE_ZOMBIE_CAP = 12
+
+function M.starter_deck()
+	local out = {}
+	for i, id in ipairs(STARTER_DECK) do
+		out[i] = id
+	end
+	return out
+end
+
+local function dedupe(list, cap)
+	local seen, out = {}, {}
+	for _, id in ipairs(list or {}) do
+		if type(id) == "string" and id ~= "" and not seen[id] then
+			seen[id] = true
+			out[#out + 1] = id
+			if cap and #out >= cap then
+				break
+			end
+		end
+	end
+	return out
+end
+
+local function clamp(n, lo, hi)
+	if n < lo then
+		return lo
+	elseif n > hi then
+		return hi
+	end
+	return n
+end
+
+-- 纯函数：波次时间表与每波构成。seed 只影响同波内的选兵，不影响时间。
+local function plan_waves(stage, rules, seed)
+	local max_wave = clamp(math.floor((stage.maxWave or 20) + 0.5), 1, MAX_WAVES)
+	local first = stage.firstWaveCountdown or 20
+	local interval = stage.nextWaveInterval or 20
+	if interval <= 0 then
+		interval = 20
+	end
+	local pool = dedupe(stage.zombiesToAppear, 64)
+	if #pool == 0 then
+		pool = { "NormalZombie" }
+	end
+
+	-- 解锁波次：summonLevel 1..10 → 1..maxWave
+	local unlocked_at = {}
+	local min_level = 99
+	for i, id in ipairs(pool) do
+		local def = rules.zombies[id]
+		local lv = (def and def.summonLevel) or 1
+		unlocked_at[i] = math.max(1, math.ceil(lv * max_wave / 10))
+		if lv < min_level then
+			min_level = lv
+		end
+	end
+
+	local s = (seed or 1) % 2147483647
+	if s <= 0 then
+		s = 1
+	end
+	local function rnd(n)
+		s = (s * 16807) % 2147483647
+		return (s % n) + 1
+	end
+
+	local waves = {}
+	for i = 1, max_wave do
+		local final = i == max_wave
+		local big = final or (i % 10 == 0)
+		local count = 1 + math.floor(i / 3)
+		if big then
+			count = count * 2 + 2
+		end
+		count = math.min(count, WAVE_ZOMBIE_CAP)
+
+		-- 候选池：已解锁的僵尸；一个都没解锁时退回 summonLevel 最低的
+		local cands, weights, total = {}, {}, 0
+		for idx, id in ipairs(pool) do
+			local def = rules.zombies[id]
+			local lv = (def and def.summonLevel) or 1
+			if unlocked_at[idx] <= i or lv == min_level then
+				cands[#cands + 1] = id
+				local w = (def and def.summonWeight) or 1000
+				weights[#weights + 1] = w
+				total = total + w
+			end
+		end
+		if #cands == 0 then
+			cands[1], weights[1], total = pool[1], 1000, 1000
+		end
+
+		local list = {}
+		for _ = 1, count do
+			local pick = rnd(math.max(1, total))
+			local acc, chosen = 0, cands[#cands]
+			for k, w in ipairs(weights) do
+				acc = acc + w
+				if pick <= acc then
+					chosen = cands[k]
+					break
+				end
+			end
+			list[#list + 1] = chosen
+		end
+
+		-- 大波固定带一个旗帜僵尸（客户端大波旗手），池里有才加
+		if big then
+			for _, id in ipairs(pool) do
+				if string.find(id, "Flag", 1, true) then
+					list[#list + 1] = id
+					break
+				end
+			end
+		end
+
+		waves[i] = {
+			at = first + (i - 1) * interval,
+			list = list,
+			final = final or nil,
+			big = big or nil,
+		}
+	end
+	return waves
+end
+
+local function trim_pre(pre, board)
+	local out = {}
+	local dropped = 0
+	for _, item in ipairs(pre or {}) do
+		if item and item.id and item.col and item.row
+			and item.col >= 1 and item.col <= board.cols
+			and item.row >= 1 and item.row <= board.rows then
+			out[#out + 1] = { id = item.id, col = item.col, row = item.row, hp = item.hp }
+		else
+			dropped = dropped + 1
+		end
+	end
+	return out, dropped
+end
+
+-- seed 可选：联机/每日挑战用服务端下发的种子，两端必须拿到同一份波次才不跑偏。
+function M.plan(stage_id, seed_override)
+	local id = tonumber(stage_id) or stage_id
+	local stage, err = Catalog.stage(id)
+	if not stage then
+		return nil, err or ("找不到关卡 " .. tostring(stage_id))
+	end
+	local detail, derr = Catalog.stage_detail(id)
+	if not detail then
+		return nil, derr or ("关卡 " .. tostring(stage_id) .. " 缺少明细")
+	end
+	local board, berr = Board.of(stage.sceneKey)
+	if berr then
+		return nil, berr
+	end
+
+	local rules = require "src.battle.rules"
+	local seed = tonumber(seed_override) or ((stage.id or 1) * 7919) % 2147483647
+	seed = seed % 2147483647
+	if seed <= 0 then
+		seed = seed + 2147483646
+	end
+
+	local iz = stage.kind == "customIZ"
+
+	-- 卡池只留数值表里真有定义的植物：否则卡牌点下去只会报「未知植物」
+	local raw_deck = dedupe(detail.usePlant, 64)
+	local deck, dropped = {}, 0
+	for _, pid in ipairs(raw_deck) do
+		if rules.plants[pid] then
+			deck[#deck + 1] = pid
+			if #deck >= DECK_CAP then
+				break
+			end
+		else
+			dropped = dropped + 1
+		end
+	end
+	if not iz and #deck == 0 then
+		deck = M.starter_deck()
+	end
+
+	local pre, pre_dropped = trim_pre(detail.prePlant, board)
+	local level = {
+		id = stage.id,
+		name = stage.name or stage.file,
+		file = stage.file,
+		kind = stage.kind,
+		mode = iz and "iz" or "level",
+		sceneKey = stage.sceneKey,
+		board = board,
+		seed = seed,
+		sun = stage.theSun or (iz and 0 or DEFAULT_SUN),
+		deck = deck,
+		deck_dropped = dropped,
+		waves = plan_waves(stage, rules, seed),
+		pre = pre,
+		pre_dropped = pre_dropped,
+		tips = detail.tips,
+		glove_cd = detail.gloveCD,
+		hp_mult = 1 + (detail.zombieHealthMultiplier or 0),
+		speed_adder = detail.zombieSpeedAdder or 0,
+	}
+
+	if detail.convay then
+		level.conveyor = {
+			interval = detail.convayTimer or 5,
+			list = deck,
+		}
+		level.sun = 0
+	end
+
+	if iz then
+		level.waves = {}
+		level.izPlants = detail.izPlants or {}
+		level.izZombies = dedupe(detail.izZombies, DECK_CAP)
+		level.dropSunPerPlant = detail.dropSunPerPlant or 0
+		level.redlineColumn = detail.redlineColumn
+		level.sun = stage.theSun or 0
+	end
+	return level
+end
+
+-- 关卡名给 UI 用：优先客户端名，退化到文件名
+function M.title(level)
+	if not level then
+		return ""
+	end
+	return level.name or level.file or ("关卡 " .. tostring(level.id))
+end
+
+return M

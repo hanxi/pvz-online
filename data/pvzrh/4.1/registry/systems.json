@@ -1,0 +1,91 @@
+{
+  "meta": {
+    "source": "https://wiki.biligame.com/pvzrh",
+    "version": "4.1",
+    "generatedAt": "2026-11-24T01:36:44.731Z",
+    "generator": "tools/wiki-sync/build-registry.mjs"
+  },
+  "count": 10,
+  "systems": [
+    {
+      "id": "side-card",
+      "name": "副卡",
+      "desc": "选卡时额外携带一张与已选卡相同的植物，价格为原卡 2 倍；紫卡、白卡、彩卡、毁灭菇不可携带。",
+      "unlock": "初始",
+      "status": "implemented",
+      "implementation": "src/game/world.ts"
+    },
+    {
+      "id": "fertilizer",
+      "name": "肥料",
+      "desc": "每 70 秒在地图自然生成一袋，可回血、升级部分植物；火红莲死亡时也会生成。",
+      "unlock": "冒险第 13 关",
+      "status": "implemented",
+      "implementation": "src/game/world.ts"
+    },
+    {
+      "id": "zombie-fertilizer",
+      "name": "僵尸肥料",
+      "desc": "作用于僵尸的特殊肥料。",
+      "unlock": "冒险第 13 关",
+      "status": "partial",
+      "implementation": "数据已入库，交互在对应模式插件中提供"
+    },
+    {
+      "id": "gold-bean",
+      "name": "金咖啡豆",
+      "desc": "用于超级植物融合的材料。",
+      "unlock": "超级植物挑战",
+      "status": "implemented",
+      "implementation": "src/game/world.ts"
+    },
+    {
+      "id": "shovel",
+      "name": "铲子",
+      "desc": "移除场上植物，不返还阳光。",
+      "unlock": "初始",
+      "status": "implemented",
+      "implementation": "src/game/world.ts"
+    },
+    {
+      "id": "glove",
+      "name": "手套",
+      "desc": "移动场上的植物。",
+      "unlock": "冒险解锁",
+      "status": "implemented",
+      "implementation": "src/game/world.ts"
+    },
+    {
+      "id": "time-stop",
+      "name": "时停",
+      "desc": "暂停战场时间。",
+      "unlock": "冒险解锁",
+      "status": "implemented",
+      "implementation": "src/game/world.ts"
+    },
+    {
+      "id": "hammer",
+      "name": "锤子",
+      "desc": "砸掉僵尸或植物。",
+      "unlock": "冒险解锁",
+      "status": "implemented",
+      "implementation": "src/game/world.ts"
+    },
+    {
+      "id": "mower",
+      "name": "手推车/小推车",
+      "desc": "每行一次性的救场单位，屋顶替换为清洁车。",
+      "unlock": "初始",
+      "status": "implemented",
+      "implementation": "src/game/world.ts"
+    },
+    {
+      "id": "puzzle-gift",
+      "name": "拼图礼盒",
+      "desc": "礼盒类功能植物。",
+      "unlock": "冒险解锁",
+      "status": "partial",
+      "implementation": "数据已入库，交互在对应模式插件中提供"
+    }
+  ]
+}

@@ -1,0 +1,308 @@
+{
+  "source": "libil2cpp.so MapData_cs.SceneSettings(Board, SceneType) 跳转表",
+  "function": "0x2467530",
+  "scenes": {
+    "Day": {
+      "theSun": 150,
+      "_raw": {
+        "0x110": 150,
+        "0x25d": true
+      }
+    },
+    "Night": {
+      "theSun": 300,
+      "rowNum": 6,
+      "_raw": {
+        "0x28": 1,
+        "0x2c": 1,
+        "0x3c": 1,
+        "0x110": 300,
+        "0x150": 6
+      }
+    },
+    "Pool": {
+      "theSun": 150,
+      "rowNum": 6,
+      "_raw": {
+        "0x28": 1,
+        "0x2c": 1,
+        "0x3c": 1,
+        "0x110": 150,
+        "0x150": 6,
+        "0x25d": true
+      }
+    },
+    "NightPool": {
+      "_raw": {
+        "0x3c": 3
+      }
+    },
+    "Roof": {
+      "_raw": {}
+    },
+    "NightRoof": {
+      "rowNum": 6,
+      "_raw": {
+        "0x150": 6
+      }
+    },
+    "Day_6": {
+      "theSun": 150,
+      "rowNum": 6,
+      "_raw": {
+        "0x110": 150,
+        "0x150": 6,
+        "0x25d": true
+      }
+    },
+    "Night_6": {
+      "_raw": {}
+    },
+    "SuperDay": {
+      "_raw": {
+        "0x30": 1,
+        "0x34": 1,
+        "0x38": 1,
+        "0x3c": 1
+      }
+    },
+    "SuperPool": {
+      "rowNum": 6,
+      "_raw": {
+        "0x3c": 3,
+        "0x150": 6
+      }
+    },
+    "Travel_roof": {
+      "_raw": {
+        "0x30": 1,
+        "0x34": 1,
+        "0x38": 1,
+        "0x3c": 1
+      }
+    },
+    "Test_green": {
+      "rowNum": 6,
+      "_raw": {
+        "0x3c": 3,
+        "0x150": 6
+      }
+    },
+    "Travel_roof_dusk": {
+      "rowNum": 6,
+      "_raw": {
+        "0x3c": 3,
+        "0x150": 6,
+        "0x25d": true
+      }
+    },
+    "Travel_roof_night": {
+      "_raw": {
+        "0x279": true
+      }
+    },
+    "MidDay": {
+      "timeUntilNextWave": 1077936128,
+      "_raw": {
+        "0x18c": 1077936128,
+        "0x281": true
+      }
+    },
+    "BilliardBallDay": {
+      "timeUntilNextWave": 1077936128,
+      "_raw": {
+        "0x18c": 1077936128,
+        "0x279": true,
+        "0x27b": true,
+        "0x281": true
+      }
+    },
+    "BilliardBallMidDay": {
+      "theSun": 150,
+      "rowNum": 6,
+      "_raw": {
+        "0x110": 150,
+        "0x150": 6,
+        "0x25d": true
+      }
+    },
+    "PVPScaryPot": {
+      "theSun": 300,
+      "_raw": {
+        "0x110": 300
+      }
+    },
+    "Snow": {
+      "_raw": {
+        "0x24d": true,
+        "0x29c": true,
+        "0x29e": true
+      }
+    },
+    "Chess": {
+      "theSun": 300,
+      "rowNum": 6,
+      "_raw": {
+        "0x110": 300,
+        "0x150": 6
+      }
+    },
+    "Snow_6": {
+      "theSun": 300,
+      "rowNum": 6,
+      "_raw": {
+        "0x20": 1,
+        "0x24": 1,
+        "0x30": 1,
+        "0x34": 1,
+        "0x3c": 1,
+        "0x110": 300,
+        "0x150": 6
+      }
+    },
+    "ReversalPool": {
+      "theSun": 300,
+      "rowNum": 6,
+      "_raw": {
+        "0x20": 1,
+        "0x24": 1,
+        "0x28": 1,
+        "0x2c": 1,
+        "0x30": 1,
+        "0x3c": 1,
+        "0x110": 300,
+        "0x150": 6
+      }
+    },
+    "BigPool": {
+      "theSun": 300,
+      "rowNum": 6,
+      "_raw": {
+        "0x28": 1,
+        "0x2c": 1,
+        "0x3c": 3,
+        "0x110": 300,
+        "0x150": 6
+      }
+    },
+    "Roof_Pool": {
+      "theSun": 300,
+      "_raw": {
+        "0x24": 5,
+        "0x28": 5,
+        "0x2c": 5,
+        "0x3c": 4,
+        "0x110": 300
+      }
+    },
+    "River": {
+      "_raw": {}
+    },
+    "IZDay": {
+      "theSun": 300,
+      "rowNum": 6,
+      "_raw": {
+        "0x28": 1,
+        "0x2c": 1,
+        "0x3c": 1,
+        "0x110": 300,
+        "0x150": 6
+      }
+    },
+    "SnowPool": {
+      "_raw": {}
+    },
+    "LongMap": {
+      "_raw": {
+        "0x38": true
+      }
+    },
+    "TreasureBeach": {
+      "timeUntilNextWave": 1077936128,
+      "_raw": {
+        "0x18c": 1077936128,
+        "0x279": true,
+        "0x27b": true,
+        "0x281": true
+      }
+    },
+    "LavaBeach": {
+      "_raw": {}
+    },
+    "MidMap": {
+      "_raw": {}
+    },
+    "Swamp": {
+      "theSun": 150,
+      "rowNum": 6,
+      "_raw": {
+        "0x28": 1,
+        "0x2c": 1,
+        "0x3c": 1,
+        "0x110": 150,
+        "0x150": 6,
+        "0x25d": true
+      }
+    },
+    "DarkPool": {
+      "theSun": 300,
+      "rowNum": 6,
+      "_raw": {
+        "0x28": 1,
+        "0x2c": 1,
+        "0x3c": 3,
+        "0x110": 300,
+        "0x150": 6
+      }
+    },
+    "DarkRoof": {
+      "theSun": 150,
+      "rowNum": 6,
+      "_raw": {
+        "0x28": 1,
+        "0x2c": 1,
+        "0x3c": 3,
+        "0x110": 150,
+        "0x150": 6,
+        "0x25d": true
+      }
+    },
+    "DarkDay": {
+      "_raw": {}
+    },
+    "DarkNight": {
+      "_raw": {}
+    },
+    "Dark": {
+      "theSun": 300,
+      "rowNum": 6,
+      "_raw": {
+        "0x28": 7,
+        "0x2c": 7,
+        "0x3c": 1,
+        "0x110": 300,
+        "0x150": 6,
+        "0x281": true
+      }
+    },
+    "SceneType_37": {
+      "rowNum": 6,
+      "_raw": {
+        "0x150": 6
+      }
+    },
+    "SceneType_38": {
+      "columnNum": 17,
+      "_raw": {
+        "0x154": 17
+      }
+    },
+    "SceneType_39": {
+      "theSun": 150,
+      "_raw": {
+        "0x110": 150,
+        "0x25d": true
+      }
+    }
+  }
+}

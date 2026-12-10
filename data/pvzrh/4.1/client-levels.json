@@ -1,0 +1,2932 @@
+{
+  "meta": {
+    "source": "pvz4.1.apk / TextAsset 文件名",
+    "license": "客户端解包数据，仅本地研究使用",
+    "note": "文件名即客户端内显示的关卡名；level* 为配方关卡，*CustomIZ* 为自定义僵尸关卡"
+  },
+  "count": 295,
+  "levels": [
+    {
+      "id": 101,
+      "name": "第1章：光茵荏苒",
+      "kind": "customIZ",
+      "file": "101CustomIZ1_光茵荏苒.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "第1章：光茵荏苒"
+    },
+    {
+      "id": 102,
+      "name": "光茵荏苒 1-1",
+      "kind": "customIZ",
+      "file": "102CustomIZ1-1.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-1"
+    },
+    {
+      "id": 103,
+      "name": "光茵荏苒 1-2",
+      "kind": "customIZ",
+      "file": "103CustomIZ1-2.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-2"
+    },
+    {
+      "id": 104,
+      "name": "光茵荏苒 1-3教程：阳光大喷菇",
+      "kind": "customIZ",
+      "file": "104CustomIZ1-3教程.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-3教程：阳光大喷菇"
+    },
+    {
+      "id": 105,
+      "name": "光茵荏苒 1-3",
+      "kind": "customIZ",
+      "file": "105CustomIZ1-3.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-3"
+    },
+    {
+      "id": 106,
+      "name": "光茵荏苒 1-4",
+      "kind": "customIZ",
+      "file": "106CustomIZ1-4.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-4"
+    },
+    {
+      "id": 107,
+      "name": "光茵荏苒 1-5-1",
+      "kind": "customIZ",
+      "file": "107CustomIZ1-5-1.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-5-1"
+    },
+    {
+      "id": 108,
+      "name": "光茵荏苒 1-5-2",
+      "kind": "customIZ",
+      "file": "108CustomIZ1-5-2.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-5-2"
+    },
+    {
+      "id": 109,
+      "name": "光茵荏苒 1-5-3",
+      "kind": "customIZ",
+      "file": "109CustomIZ1-5-3.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-5-3"
+    },
+    {
+      "id": 110,
+      "name": "光茵荏苒 1-6教程：阳光窝瓜1",
+      "kind": "customIZ",
+      "file": "110CustomIZ1-6教程.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-6教程：阳光窝瓜1"
+    },
+    {
+      "id": 111,
+      "name": "光茵荏苒 1-6",
+      "kind": "customIZ",
+      "file": "111CustomIZ1-6.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-6"
+    },
+    {
+      "id": 112,
+      "name": "光茵荏苒 1-7教程：阳光窝瓜2",
+      "kind": "customIZ",
+      "file": "112CustomIZ1-7教程.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-7教程：阳光窝瓜2"
+    },
+    {
+      "id": 113,
+      "name": "光茵荏苒 1-7",
+      "kind": "customIZ",
+      "file": "113CustomIZ1-7.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-7"
+    },
+    {
+      "id": 114,
+      "name": "光茵荏苒 1-8",
+      "kind": "customIZ",
+      "file": "114CustomIZ1-8.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-8"
+    },
+    {
+      "id": 115,
+      "name": "光茵荏苒 1-9",
+      "kind": "customIZ",
+      "file": "115CustomIZ1-9.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-9"
+    },
+    {
+      "id": 116,
+      "name": "光茵荏苒 1-10",
+      "kind": "customIZ",
+      "file": "116CustomIZ1-10.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-10"
+    },
+    {
+      "id": 201,
+      "name": "第2章：菇泛远影",
+      "kind": "customIZ",
+      "file": "201CustomIZ2_菇泛远影.txt",
+      "sceneType": 1,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "第2章：菇泛远影"
+    },
+    {
+      "id": 202,
+      "name": "菇泛远影 2-1",
+      "kind": "customIZ",
+      "file": "202CustomIZ2-1.txt",
+      "sceneType": 1,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-1"
+    },
+    {
+      "id": 203,
+      "name": "菇泛远影 2-2教程：胆小菇",
+      "kind": "customIZ",
+      "file": "203CustomIZ2-2教程.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-2教程：胆小菇"
+    },
+    {
+      "id": 204,
+      "name": "菇泛远影 2-2",
+      "kind": "customIZ",
+      "file": "204CustomIZ2-2.txt",
+      "sceneType": 1,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-2"
+    },
+    {
+      "id": 205,
+      "name": "菇泛远影 2-3",
+      "kind": "customIZ",
+      "file": "205CustomIZ2-3.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-3"
+    },
+    {
+      "id": 206,
+      "name": "菇泛远影 2-4",
+      "kind": "customIZ",
+      "file": "206CustomIZ2-4.txt",
+      "sceneType": 1,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-4"
+    },
+    {
+      "id": 207,
+      "name": "菇泛远影 2-5-1",
+      "kind": "customIZ",
+      "file": "207CustomIZ2-5-1.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-5-1"
+    },
+    {
+      "id": 208,
+      "name": "菇泛远影 2-5-2",
+      "kind": "customIZ",
+      "file": "208CustomIZ2-5-2.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-5-2"
+    },
+    {
+      "id": 209,
+      "name": "菇泛远影 2-5-3",
+      "kind": "customIZ",
+      "file": "209CustomIZ2-5-3.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-5-3"
+    },
+    {
+      "id": 210,
+      "name": "菇泛远影 2-6教程：毁灭大嘴花",
+      "kind": "customIZ",
+      "file": "210CustomIZ2-6教程.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-6教程：毁灭大嘴花"
+    },
+    {
+      "id": 211,
+      "name": "菇泛远影 2-6",
+      "kind": "customIZ",
+      "file": "211CustomIZ2-6.txt",
+      "sceneType": 1,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-6"
+    },
+    {
+      "id": 212,
+      "name": "菇泛远影 2-7教程：毁灭窝瓜",
+      "kind": "customIZ",
+      "file": "212CustomIZ2-7教程.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-7教程：毁灭窝瓜"
+    },
+    {
+      "id": 213,
+      "name": "菇泛远影 2-7",
+      "kind": "customIZ",
+      "file": "213CustomIZ2-7.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-7"
+    },
+    {
+      "id": 214,
+      "name": "菇泛远影 2-8教程：毁灭魅惑菇&魅惑南瓜",
+      "kind": "customIZ",
+      "file": "214CustomIZ2-8教程.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-8教程：毁灭魅惑菇&魅惑南瓜"
+    },
+    {
+      "id": 215,
+      "name": "菇泛远影 2-8",
+      "kind": "customIZ",
+      "file": "215CustomIZ2-8.txt",
+      "sceneType": 1,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-8"
+    },
+    {
+      "id": 216,
+      "name": "菇泛远影 2-9",
+      "kind": "customIZ",
+      "file": "216CustomIZ2-9.txt",
+      "sceneType": 1,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-9"
+    },
+    {
+      "id": 217,
+      "name": "菇泛远影 2-10",
+      "kind": "customIZ",
+      "file": "217CustomIZ2-10.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-10"
+    },
+    {
+      "id": 301,
+      "name": "第3章：推波助澜",
+      "kind": "customIZ",
+      "file": "301CustomIZ3_推波助澜.txt",
+      "sceneType": 2,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "第3章：推波助澜"
+    },
+    {
+      "id": 302,
+      "name": "推波助澜 3-1",
+      "kind": "customIZ",
+      "file": "302CustomIZ3-1.txt",
+      "sceneType": 2,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-1"
+    },
+    {
+      "id": 303,
+      "name": "推波助澜 3-2教程：火红莲",
+      "kind": "customIZ",
+      "file": "303CustomIZ3-2教程.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-2教程：火红莲"
+    },
+    {
+      "id": 304,
+      "name": "推波助澜 3-2",
+      "kind": "customIZ",
+      "file": "304CustomIZ3-2.txt",
+      "sceneType": 2,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-2"
+    },
+    {
+      "id": 305,
+      "name": "推波助澜 3-3教程：猫瓜",
+      "kind": "customIZ",
+      "file": "305CustomIZ3-3教程.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-3教程：猫瓜"
+    },
+    {
+      "id": 306,
+      "name": "推波助澜 3-3",
+      "kind": "customIZ",
+      "file": "306CustomIZ3-3.txt",
+      "sceneType": 2,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-3"
+    },
+    {
+      "id": 307,
+      "name": "推波助澜 3-4",
+      "kind": "customIZ",
+      "file": "307CustomIZ3-4.txt",
+      "sceneType": 21,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-4"
+    },
+    {
+      "id": 308,
+      "name": "推波助澜 3-5-1",
+      "kind": "customIZ",
+      "file": "308CustomIZ3-5-1.txt",
+      "sceneType": 6,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-5-1"
+    },
+    {
+      "id": 309,
+      "name": "推波助澜 3-5-2",
+      "kind": "customIZ",
+      "file": "309CustomIZ3-5-2.txt",
+      "sceneType": 22,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-5-2"
+    },
+    {
+      "id": 310,
+      "name": "推波助澜 3-5-3",
+      "kind": "customIZ",
+      "file": "310CustomIZ3-5-3.txt",
+      "sceneType": 2,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-5-3"
+    },
+    {
+      "id": 311,
+      "name": "推波助澜 3-6教程：冰&火炮及融合",
+      "kind": "customIZ",
+      "file": "311CustomIZ3-6教程.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-6教程：冰&火炮及融合"
+    },
+    {
+      "id": 312,
+      "name": "推波助澜 3-6",
+      "kind": "customIZ",
+      "file": "312CustomIZ3-6.txt",
+      "sceneType": 22,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-6"
+    },
+    {
+      "id": 313,
+      "name": "推波助澜 3-7教程：冰火互斥",
+      "kind": "customIZ",
+      "file": "313CustomIZ3-7教程.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-7教程：冰火互斥"
+    },
+    {
+      "id": 314,
+      "name": "推波助澜 3-7",
+      "kind": "customIZ",
+      "file": "314CustomIZ3-7.txt",
+      "sceneType": 2,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-7"
+    },
+    {
+      "id": 315,
+      "name": "推波助澜 3-8",
+      "kind": "customIZ",
+      "file": "315CustomIZ3-8.txt",
+      "sceneType": 21,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-8"
+    },
+    {
+      "id": 316,
+      "name": "推波助澜 3-9",
+      "kind": "customIZ",
+      "file": "316CustomIZ3-9.txt",
+      "sceneType": 21,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-9"
+    },
+    {
+      "id": 317,
+      "name": "推波助澜 3-10",
+      "kind": "customIZ",
+      "file": "317CustomIZ3-10.txt",
+      "sceneType": 22,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-10"
+    },
+    {
+      "id": 401,
+      "name": "第4章：磁荧流转",
+      "kind": "customIZ",
+      "file": "401CustomIZ4_磁荧流转.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "第4章：磁荧流转"
+    },
+    {
+      "id": 402,
+      "name": "磁荧流转 4-1教程：光照体系",
+      "kind": "customIZ",
+      "file": "402CustomIZ4-1教程.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-1教程：光照体系"
+    },
+    {
+      "id": 403,
+      "name": "磁荧流转 4-1",
+      "kind": "customIZ",
+      "file": "403CustomIZ4-1.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-1"
+    },
+    {
+      "id": 404,
+      "name": "磁荧流转 4-2教程：气球僵尸",
+      "kind": "customIZ",
+      "file": "404CustomIZ4-2教程.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-2教程：气球僵尸"
+    },
+    {
+      "id": 405,
+      "name": "磁荧流转 4-2",
+      "kind": "customIZ",
+      "file": "405CustomIZ4-2.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-2"
+    },
+    {
+      "id": 406,
+      "name": "磁荧流转 4-3教程：灯笼大嘴花",
+      "kind": "customIZ",
+      "file": "406CustomIZ4-3教程.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-3教程：灯笼大嘴花"
+    },
+    {
+      "id": 407,
+      "name": "磁荧流转 4-3",
+      "kind": "customIZ",
+      "file": "407CustomIZ4-3.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-3"
+    },
+    {
+      "id": 408,
+      "name": "磁荧流转 4-4",
+      "kind": "customIZ",
+      "file": "408CustomIZ4-4.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-4"
+    },
+    {
+      "id": 409,
+      "name": "磁荧流转 4-5-1",
+      "kind": "customIZ",
+      "file": "409CustomIZ4-5-1.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-5-1"
+    },
+    {
+      "id": 410,
+      "name": "磁荧流转 4-5-2",
+      "kind": "customIZ",
+      "file": "410CustomIZ4-5-2.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-5-2"
+    },
+    {
+      "id": 411,
+      "name": "磁荧流转 4-5-3",
+      "kind": "customIZ",
+      "file": "411CustomIZ4-5-3.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-5-3"
+    },
+    {
+      "id": 412,
+      "name": "磁荧流转 4-6教程：磁力南瓜&磁力链",
+      "kind": "customIZ",
+      "file": "412CustomIZ4-6教程.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-6教程：磁力南瓜&磁力链"
+    },
+    {
+      "id": 413,
+      "name": "磁荧流转 4-6",
+      "kind": "customIZ",
+      "file": "413CustomIZ4-6.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-6"
+    },
+    {
+      "id": 414,
+      "name": "磁荧流转 4-7教程：铁器&磁力毁灭菇",
+      "kind": "customIZ",
+      "file": "414CustomIZ4-7教程.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-7教程：铁器&磁力毁灭菇"
+    },
+    {
+      "id": 415,
+      "name": "磁荧流转 4-7",
+      "kind": "customIZ",
+      "file": "415CustomIZ4-7.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-7"
+    },
+    {
+      "id": 416,
+      "name": "磁荧流转 4-8",
+      "kind": "customIZ",
+      "file": "416CustomIZ4-8.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-8"
+    },
+    {
+      "id": 417,
+      "name": "磁荧流转 4-9",
+      "kind": "customIZ",
+      "file": "417CustomIZ4-9.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-9"
+    },
+    {
+      "id": 418,
+      "name": "磁荧流转 4-10教程：魅惑磁力菇&铁器传导",
+      "kind": "customIZ",
+      "file": "418CustomIZ4-10教程.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-10教程：魅惑磁力菇&铁器传导"
+    },
+    {
+      "id": 419,
+      "name": "磁荧流转 4-10",
+      "kind": "customIZ",
+      "file": "419CustomIZ4-10.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-10"
+    },
+    {
+      "id": 501,
+      "name": "第5章：殊途同归",
+      "kind": "customIZ",
+      "file": "501CustomIZ5_殊途同归.txt",
+      "sceneType": 4,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "第5章：殊途同归"
+    },
+    {
+      "id": 502,
+      "name": "殊途同归 5-1",
+      "kind": "customIZ",
+      "file": "502CustomIZ5-1.txt",
+      "sceneType": 4,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-1"
+    },
+    {
+      "id": 503,
+      "name": "殊途同归 5-2教程：蒜换行",
+      "kind": "customIZ",
+      "file": "503CustomIZ5-2教程.txt",
+      "sceneType": 10,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-2教程：蒜换行"
+    },
+    {
+      "id": 504,
+      "name": "殊途同归 5-2",
+      "kind": "customIZ",
+      "file": "504CustomIZ5-2.txt",
+      "sceneType": 4,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-2"
+    },
+    {
+      "id": 505,
+      "name": "殊途同归 5-3教程：金咖啡豆&金银植物",
+      "kind": "customIZ",
+      "file": "505CustomIZ5-3教程.txt",
+      "sceneType": 10,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-3教程：金咖啡豆&金银植物"
+    },
+    {
+      "id": 506,
+      "name": "殊途同归 5-3",
+      "kind": "customIZ",
+      "file": "506CustomIZ5-3.txt",
+      "sceneType": 4,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-3"
+    },
+    {
+      "id": 507,
+      "name": "殊途同归 5-4",
+      "kind": "customIZ",
+      "file": "507CustomIZ5-4.txt",
+      "sceneType": 10,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-4"
+    },
+    {
+      "id": 508,
+      "name": "殊途同归 5-5-1",
+      "kind": "customIZ",
+      "file": "508CustomIZ5-5-1.txt",
+      "sceneType": 4,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-5-1"
+    },
+    {
+      "id": 509,
+      "name": "殊途同归 5-5-2",
+      "kind": "customIZ",
+      "file": "509CustomIZ5-5-2.txt",
+      "sceneType": 4,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-5-2"
+    },
+    {
+      "id": 510,
+      "name": "殊途同归 5-5-3",
+      "kind": "customIZ",
+      "file": "510CustomIZ5-5-3.txt",
+      "sceneType": 4,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-5-3"
+    },
+    {
+      "id": 511,
+      "name": "殊途同归 5-6",
+      "kind": "customIZ",
+      "file": "511CustomIZ5-6.txt",
+      "sceneType": 10,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-6"
+    },
+    {
+      "id": 512,
+      "name": "殊途同归 5-7",
+      "kind": "customIZ",
+      "file": "512CustomIZ5-7.txt",
+      "sceneType": 4,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-7"
+    },
+    {
+      "id": 513,
+      "name": "殊途同归 5-8",
+      "kind": "customIZ",
+      "file": "513CustomIZ5-8.txt",
+      "sceneType": 10,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-8"
+    },
+    {
+      "id": 514,
+      "name": "殊途同归 5-9",
+      "kind": "customIZ",
+      "file": "514CustomIZ5-9.txt",
+      "sceneType": 10,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-9"
+    },
+    {
+      "id": 515,
+      "name": "殊途同归 5-10",
+      "kind": "customIZ",
+      "file": "515CustomIZ5-10.txt",
+      "sceneType": 12,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "殊途同归 5-10"
+    },
+    {
+      "id": 602,
+      "name": "3-10  提示",
+      "kind": "customIZ",
+      "file": "602CustomIZ3-10提示.txt",
+      "sceneType": 22,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "3-10  提示"
+    },
+    {
+      "id": 701,
+      "name": "光茵荏苒 1-9B",
+      "kind": "customIZ",
+      "file": "701CustomIZ1-9B.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-9B"
+    },
+    {
+      "id": 702,
+      "name": "光茵荏苒 1-10B",
+      "kind": "customIZ",
+      "file": "702CustomIZ1-10B.txt",
+      "sceneType": 25,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "光茵荏苒 1-10B"
+    },
+    {
+      "id": 703,
+      "name": "菇泛远影 2-8B / 前置关卡：3-3",
+      "kind": "customIZ",
+      "file": "703CustomIZ2-8B.txt",
+      "sceneType": 7,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "菇泛远影 2-8B / 前置关卡：3-3"
+    },
+    {
+      "id": 704,
+      "name": "推波助澜 3-6B",
+      "kind": "customIZ",
+      "file": "704CustomIZ3-6B.txt",
+      "sceneType": 2,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "推波助澜 3-6B"
+    },
+    {
+      "id": 705,
+      "name": "磁荧流转 4-7B",
+      "kind": "customIZ",
+      "file": "705CustomIZ4-7B.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-7B"
+    },
+    {
+      "id": 706,
+      "name": "磁荧流转 4-8B",
+      "kind": "customIZ",
+      "file": "706CustomIZ4-8B.txt",
+      "sceneType": 3,
+      "maxWave": null,
+      "levelType": null,
+      "tip": "磁荧流转 4-8B"
+    },
+    {
+      "id": 1018,
+      "name": "豌豆小喷菇",
+      "kind": "level",
+      "file": "level1018-豌豆小喷菇.txt",
+      "sceneType": 3,
+      "maxWave": 25,
+      "levelType": 0,
+      "tip": "房主您好，欢迎挑战配方关卡！"
+    },
+    {
+      "id": 1021,
+      "name": "坚果小蘑菇",
+      "kind": "level",
+      "file": "level1021-坚果小蘑菇.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "人多力量大"
+    },
+    {
+      "id": 1031,
+      "name": "阳光菇",
+      "kind": "level",
+      "file": "level1031-阳光菇.txt",
+      "sceneType": 7,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1034,
+      "name": "寒冰射手",
+      "kind": "level",
+      "file": "level1034-寒冰射手.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "双发寒冰射手可以利用豆荚增生机制，每隔一段时间点击升级"
+    },
+    {
+      "id": 1048,
+      "name": "地刺坚果",
+      "kind": "level",
+      "file": "level1048-地刺坚果.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1077,
+      "name": "阳光海蘑菇",
+      "kind": "level",
+      "file": "level1077-阳光海蘑菇.txt",
+      "sceneType": 3,
+      "maxWave": 25,
+      "levelType": null,
+      "tip": "本关水路很安全，请放心种植阳光海蘑菇发育"
+    },
+    {
+      "id": 1111,
+      "name": "阳光卷心菜投手",
+      "kind": "level",
+      "file": "level1111-阳光卷心菜投手.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【生生不息！】"
+    },
+    {
+      "id": 1116,
+      "name": "冰瓜",
+      "kind": "level",
+      "file": "level1116-冰瓜.txt",
+      "sceneType": 2,
+      "maxWave": 39,
+      "levelType": null,
+      "tip": "【回忆之旅：无尽——PE四炮】"
+    },
+    {
+      "id": 1147,
+      "name": "魅惑坚果",
+      "kind": "level",
+      "file": "level1147-魅惑坚果.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "用魅惑胆小菇为魅惑坚果回复血量并召唤僵尸！"
+    },
+    {
+      "id": 1149,
+      "name": "火瓜",
+      "kind": "level",
+      "file": "level1149-火瓜.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1150,
+      "name": "吸金磁",
+      "kind": "level",
+      "file": "level1150-吸金磁.txt",
+      "sceneType": 2,
+      "maxWave": 40,
+      "levelType": null,
+      "tip": "两个吸金磁即可让邻行的植物保持在攻击状态！"
+    },
+    {
+      "id": 1157,
+      "name": "魅惑磁力菇",
+      "kind": "level",
+      "file": "level1157-魅惑磁力菇.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "给魅惑磁力菇施加铁器可以召唤魅惑僵尸"
+    },
+    {
+      "id": 1158,
+      "name": "磁性大喷菇4.1",
+      "kind": "level",
+      "file": "level1158-磁性大喷菇4.1.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "总有一天，大喷菇也可以佩戴铁桶和橄榄帽！"
+    },
+    {
+      "id": 1163,
+      "name": "辣椒土豆雷",
+      "kind": "level",
+      "file": "level1163-辣椒土豆雷.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1164,
+      "name": "樱桃南瓜",
+      "kind": "level",
+      "file": "level1164-樱桃南瓜.txt",
+      "sceneType": 13,
+      "maxWave": 30,
+      "levelType": null,
+      "tip": "樱桃南瓜阻挡敌方爆炸樱桃子弹，并依靠这些爆炸回血"
+    },
+    {
+      "id": 1166,
+      "name": "樱桃磁力菇",
+      "kind": "level",
+      "file": "level1166-樱桃磁力菇.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "樱桃磁力菇吸引铁器后会操控铁器攻击本行僵尸"
+    },
+    {
+      "id": 1170,
+      "name": "土豆小喷菇",
+      "kind": "level",
+      "file": "level1170-土豆小喷菇.txt",
+      "sceneType": 7,
+      "maxWave": 21,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1171,
+      "name": "土豆胆小菇",
+      "kind": "level",
+      "file": "level1171-土豆胆小菇.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1172,
+      "name": "大蒜喷菇",
+      "kind": "level",
+      "file": "level1172-大蒜喷菇.txt",
+      "sceneType": 7,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1173,
+      "name": "黑曜石辣椒菇",
+      "kind": "level",
+      "file": "level1173-黑曜石辣椒菇.txt",
+      "sceneType": 7,
+      "maxWave": 15,
+      "levelType": 0,
+      "tip": "黑曜石辣椒菇能临时保护全场的植物"
+    },
+    {
+      "id": 1176,
+      "name": "魅惑三叶草",
+      "kind": "level",
+      "file": "level1176-魅惑三叶草.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "魅惑三叶草会将魅惑僵尸往回吹，但也会损伤魅惑僵尸"
+    },
+    {
+      "id": 1178,
+      "name": "樱桃火炬树桩",
+      "kind": "level",
+      "file": "level1178-樱桃火炬树桩.txt",
+      "sceneType": 21,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【建议在了解吸金磁后再游玩本关！】"
+    },
+    {
+      "id": 1179,
+      "name": "樱桃辣椒",
+      "kind": "level",
+      "file": "level1179-樱桃辣椒.txt",
+      "sceneType": 2,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "樱桃辣椒停顿一秒后会向前冲去，持续击退并造成大量伤害"
+    },
+    {
+      "id": 1180,
+      "name": "寒冰地刺",
+      "kind": "level",
+      "file": "level1180-寒冰地刺.txt",
+      "sceneType": 0,
+      "maxWave": 21,
+      "levelType": null,
+      "tip": "【无法选中！】"
+    },
+    {
+      "id": 1181,
+      "name": "蒜三叶草",
+      "kind": "level",
+      "file": "level1181-蒜三叶草.txt",
+      "sceneType": 3,
+      "maxWave": 15,
+      "levelType": 0,
+      "tip": "【本关无需手套，手套冷却极长】"
+    },
+    {
+      "id": 1182,
+      "name": "极寒树桩",
+      "kind": "level",
+      "file": "level1182-极寒树桩.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1183,
+      "name": "杨桃小蘑菇",
+      "kind": "level",
+      "file": "level1183-杨桃小蘑菇.txt",
+      "sceneType": 1,
+      "maxWave": 30,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1184,
+      "name": "阳光花盆",
+      "kind": "level",
+      "file": "level1184-阳光花盆.txt",
+      "sceneType": 0,
+      "maxWave": 10,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1185,
+      "name": "光叶保护伞",
+      "kind": "level",
+      "file": "level1185-光叶保护伞.txt",
+      "sceneType": 4,
+      "maxWave": 25,
+      "levelType": 0,
+      "tip": "光叶保护伞的能量能高效抵挡敌方子弹，也能抵消受到的伤害"
+    },
+    {
+      "id": 1186,
+      "name": "仙人掌保护伞",
+      "kind": "level",
+      "file": "level1186-仙人掌保护伞.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "仙人掌保护伞的击退只对飞行僵尸有效，且会直接把气球扎下来"
+    },
+    {
+      "id": 1187,
+      "name": "银向日葵",
+      "kind": "level",
+      "file": "level1187-银向日葵.txt"
+    },
+    {
+      "id": 1189,
+      "name": "寒冰坚果",
+      "kind": "level",
+      "file": "level1189-寒冰坚果.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "宝贝，吃冰啦😋"
+    },
+    {
+      "id": 1190,
+      "name": "土豆南瓜",
+      "kind": "level",
+      "file": "level1190-土豆南瓜.txt",
+      "sceneType": 6,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": ".                          前排推荐→"
+    },
+    {
+      "id": 1191,
+      "name": "毁灭仙人掌4.1",
+      "kind": "level",
+      "file": "level1191-毁灭仙人掌4.1.txt",
+      "sceneType": 3,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "毁灭仙人掌的子弹能穿透僵尸并施加余烬状态"
+    },
+    {
+      "id": 1192,
+      "name": "毁灭大嘴花",
+      "kind": "level",
+      "file": "level1192-毁灭大嘴花.txt",
+      "sceneType": 31,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "毁灭大嘴花吞食僵尸时会在前方一格释放毁灭菇爆炸"
+    },
+    {
+      "id": 1193,
+      "name": "火焰大喷菇",
+      "kind": "level",
+      "file": "level1193-火焰大喷菇.txt",
+      "sceneType": 21,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1194,
+      "name": "毁灭豌豆射手",
+      "kind": "level",
+      "file": "level1194-毁灭豌豆射手.txt",
+      "sceneType": 7,
+      "maxWave": 25,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1195,
+      "name": "流光花盆",
+      "kind": "level",
+      "file": "level1195-流光花盆.txt",
+      "sceneType": 13,
+      "maxWave": 25,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1196,
+      "name": "西瓜弹弹菇",
+      "kind": "level",
+      "file": "level1196-西瓜弹弹菇.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1197,
+      "name": "杨桃树桩",
+      "kind": "level",
+      "file": "level1197-杨桃树桩.txt",
+      "sceneType": 7,
+      "maxWave": 31,
+      "levelType": 0,
+      "tip": "【本关手套无冷却，请随意使用手套！】"
+    },
+    {
+      "id": 1198,
+      "name": "火爆杨桃4.1",
+      "kind": "level",
+      "file": "level1198-火爆杨桃4.1.txt",
+      "sceneType": 12,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "火爆杨桃爆炸释放火爆辣椒和一圈火焰星星"
+    },
+    {
+      "id": 1199,
+      "name": "余烬树桩",
+      "kind": "level",
+      "file": "level1199-余烬树桩.txt"
+    },
+    {
+      "id": 1200,
+      "name": "壮胆南瓜",
+      "kind": "level",
+      "file": "level1200-壮胆南瓜.txt"
+    },
+    {
+      "id": 1201,
+      "name": "杨桃胆小菇",
+      "kind": "level",
+      "file": "level1201-杨桃胆小菇.txt",
+      "sceneType": 7,
+      "maxWave": 25,
+      "levelType": null,
+      "tip": "杨桃胆小菇只要有僵尸在攻击范围内就会害怕，很多星星会被浪费"
+    },
+    {
+      "id": 1202,
+      "name": "窝瓜南瓜",
+      "kind": "level",
+      "file": "level1202-窝瓜南瓜.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "窝瓜南瓜内的窝瓜专心生成迷你窝瓜攻击敌人"
+    },
+    {
+      "id": 1203,
+      "name": "玉米小投手",
+      "kind": "level",
+      "file": "level1203-玉米小投手.txt",
+      "sceneType": 34,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "玉米小投手会优先索敌正常体型的僵尸，投出小黄油将他缩小"
+    },
+    {
+      "id": 1204,
+      "name": "浮空保护伞",
+      "kind": "level",
+      "file": "level1204-浮空保护伞.txt"
+    },
+    {
+      "id": 1205,
+      "name": "魅惑南瓜",
+      "kind": "level",
+      "file": "level1205-魅惑南瓜.txt",
+      "sceneType": 1,
+      "maxWave": 21,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1206,
+      "name": "坚果保护伞",
+      "kind": "level",
+      "file": "level1206-坚果保护伞.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1207,
+      "name": "樱桃保护伞",
+      "kind": "level",
+      "file": "level1207-樱桃保护伞.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关僵尸出怪速度极快】"
+    },
+    {
+      "id": 1209,
+      "name": "磁性玉米投手4.1",
+      "kind": "level",
+      "file": "level1209-磁性玉米投手4.1.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "试试给磁性玉米投手融合铁桶或者时空碎片！"
+    },
+    {
+      "id": 1212,
+      "name": "寒冰樱桃",
+      "kind": "level",
+      "file": "level1212-寒冰樱桃.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "寒冰樱桃吸收一定樱桃类子弹能生成樱桃炸弹！"
+    },
+    {
+      "id": 1213,
+      "name": "磁性毁灭菇4.1",
+      "kind": "level",
+      "file": "level1213-磁性毁灭菇4.1.txt",
+      "sceneType": 2,
+      "maxWave": 30,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1216,
+      "name": "浮空豌豆射手",
+      "kind": "level",
+      "file": "level1216-浮空豌豆射手.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【原地起飞】"
+    },
+    {
+      "id": 1228,
+      "name": "寒冰窝瓜",
+      "kind": "level",
+      "file": "level1228-寒冰窝瓜.txt",
+      "sceneType": 21,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1229,
+      "name": "魅惑窝瓜",
+      "kind": "level",
+      "file": "level1229-魅惑窝瓜.txt",
+      "sceneType": 3,
+      "maxWave": 30,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1230,
+      "name": "魅惑大蒜",
+      "kind": "level",
+      "file": "level1230-魅惑大蒜.txt",
+      "sceneType": 10,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关无需手套，冷却大幅增加】"
+    },
+    {
+      "id": 1231,
+      "name": "魅惑土豆雷",
+      "kind": "level",
+      "file": "level1231-魅惑土豆雷.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1233,
+      "name": "缠绕水雷",
+      "kind": "level",
+      "file": "level1233-缠绕水雷.txt"
+    },
+    {
+      "id": 1236,
+      "name": "毁灭坚果",
+      "kind": "level",
+      "file": "level1236-毁灭坚果.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1240,
+      "name": "三线土豆雷",
+      "kind": "level",
+      "file": "level1240-三线土豆雷.txt",
+      "sceneType": 2,
+      "maxWave": 21,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1241,
+      "name": "灯笼大嘴花",
+      "kind": "level",
+      "file": "level1241-灯笼大嘴花.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "光照越强，灯笼大嘴花的消化时间越短！"
+    },
+    {
+      "id": 1243,
+      "name": "樱桃花盆",
+      "kind": "level",
+      "file": "level1243-樱桃花盆.txt",
+      "sceneType": 13,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "樱桃花盆将樱桃爆炸散溢的能量转化为治疗和加速"
+    },
+    {
+      "id": 1244,
+      "name": "三叶小樱桃",
+      "kind": "level",
+      "file": "level1244-三叶小樱桃.txt",
+      "sceneType": 3,
+      "maxWave": 21,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1245,
+      "name": "阳光大蘑菇",
+      "kind": "level",
+      "file": "level1245-阳光大蘑菇.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "阳光大蘑菇会吸收并增幅5×5范围内产生的阳光"
+    },
+    {
+      "id": 1246,
+      "name": "阳光胆小菇",
+      "kind": "level",
+      "file": "level1246-阳光胆小菇.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【胆小菇家族】"
+    },
+    {
+      "id": 1250,
+      "name": "窝瓜坚果4.1",
+      "kind": "level",
+      "file": "level1250-窝瓜坚果4.1.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1251,
+      "name": "银毁灭菇",
+      "kind": "level",
+      "file": "level1251-银毁灭菇.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1255,
+      "name": "三叶坚果",
+      "kind": "level",
+      "file": "level1255-三叶坚果.txt",
+      "sceneType": 21,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1256,
+      "name": "仙人掌坚果",
+      "kind": "level",
+      "file": "level1256-仙人掌坚果.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "仙人掌坚果能伸长身体扎破气球，还能反伤啃咬的僵尸"
+    },
+    {
+      "id": 1257,
+      "name": "杨桃坚果",
+      "kind": "level",
+      "file": "level1257-杨桃坚果.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1261,
+      "name": "西瓜坚果",
+      "kind": "level",
+      "file": "level1261-西瓜坚果.txt",
+      "sceneType": 4,
+      "maxWave": 25,
+      "levelType": 0,
+      "tip": "西瓜坚果会从受伤中积累能量，积攒到一定程度后会进行反击"
+    },
+    {
+      "id": 1262,
+      "name": "卷心菜坚果",
+      "kind": "level",
+      "file": "level1262-卷心菜坚果.txt",
+      "sceneType": 1,
+      "maxWave": 10,
+      "levelType": 0,
+      "tip": "卷心菜坚果的反击可以被卷心菜乒乓菇弹射，伤害爆炸！"
+    },
+    {
+      "id": 1263,
+      "name": "黄油坚果",
+      "kind": "level",
+      "file": "level1263-黄油坚果.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "黄油坚果会黏住僵尸的嘴。"
+    },
+    {
+      "id": 1267,
+      "name": "魅惑豌豆射手",
+      "kind": "level",
+      "file": "level1267-魅惑豌豆射手.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1273,
+      "name": "三叶胆小菇",
+      "kind": "level",
+      "file": "level1273-三叶胆小菇.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1274,
+      "name": "樱桃胆小菇",
+      "kind": "level",
+      "file": "level1274-樱桃胆小菇.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1275,
+      "name": "毁灭三叶草4.1",
+      "kind": "level",
+      "file": "level1275-毁灭三叶草4.1.txt",
+      "sceneType": 3,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "毁灭三叶草每次攻击可对全场僵尸造成伤害"
+    },
+    {
+      "id": 1276,
+      "name": "寒冰三叶草",
+      "kind": "level",
+      "file": "level1276-寒冰三叶草.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "寒冰三叶草会减缓僵尸的速度"
+    },
+    {
+      "id": 1277,
+      "name": "毁灭杨桃",
+      "kind": "level",
+      "file": "level1277-毁灭杨桃.txt",
+      "sceneType": 3,
+      "maxWave": 25,
+      "levelType": 0,
+      "tip": "等一下，我是不是忘带了什么 ？"
+    },
+    {
+      "id": 1278,
+      "name": "大蒜坚果",
+      "kind": "level",
+      "file": "level1278-大蒜坚果.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "大蒜坚果被啃咬时会使僵尸中毒并换行"
+    },
+    {
+      "id": 1279,
+      "name": "磁力坚果",
+      "kind": "level",
+      "file": "level1279-磁力坚果.txt",
+      "sceneType": 7,
+      "maxWave": 30,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1280,
+      "name": "西瓜小投手4.1",
+      "kind": "level",
+      "file": "level1280-西瓜小投手4.1.txt",
+      "sceneType": 34,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "西瓜小投手对缩小的僵尸伤害翻倍"
+    },
+    {
+      "id": 1281,
+      "name": "卷心菜小投手",
+      "kind": "level",
+      "file": "level1281-卷心菜小投手.txt"
+    },
+    {
+      "id": 1282,
+      "name": "坚果火炬树桩",
+      "kind": "level",
+      "file": "level1282-坚果火炬树桩.txt",
+      "sceneType": 2,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快，请善用手套】"
+    },
+    {
+      "id": 1284,
+      "name": "银坚果",
+      "kind": "level",
+      "file": "level1284-银坚果.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "将融合洋芋放置→             ←在3个大嘴花中间"
+    },
+    {
+      "id": 1286,
+      "name": "魅惑西瓜投手",
+      "kind": "level",
+      "file": "level1286-魅惑西瓜投手.txt",
+      "sceneType": 4,
+      "maxWave": 25,
+      "levelType": null,
+      "tip": "魅惑西瓜投手对半血以下的僵尸固定概率魅惑！"
+    },
+    {
+      "id": 1287,
+      "name": "寒冰花盆",
+      "kind": "level",
+      "file": "level1287-寒冰花盆.txt",
+      "sceneType": 0,
+      "maxWave": 21,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1288,
+      "name": "火炬南瓜",
+      "kind": "level",
+      "file": "level1288-火炬南瓜.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却减半】"
+    },
+    {
+      "id": 1291,
+      "name": "海鲨大喷菇",
+      "kind": "level",
+      "file": "level1291-海鲨大喷菇.txt",
+      "sceneType": 22,
+      "maxWave": 15,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1293,
+      "name": "海蘑菇坚果",
+      "kind": "level",
+      "file": "level1293-海蘑菇坚果.txt",
+      "sceneType": 22,
+      "maxWave": 12,
+      "levelType": null,
+      "tip": "【本关手套冷却加快，请善用手套】"
+    },
+    {
+      "id": 1294,
+      "name": "海螺胆小菇4.1",
+      "kind": "level",
+      "file": "level1294-海螺胆小菇4.1.txt",
+      "sceneType": 22,
+      "maxWave": 12,
+      "levelType": 0,
+      "tip": "【本关手套冷却大幅加快】"
+    },
+    {
+      "id": 1295,
+      "name": "_高_坚果射手4.1",
+      "kind": "level",
+      "file": "level1295-_高_坚果射手4.1.txt",
+      "sceneType": 2,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1296,
+      "name": "寻宝土豆雷",
+      "kind": "level",
+      "file": "level1296-寻宝土豆雷.txt",
+      "sceneType": 28,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1297,
+      "name": "寒冰刺豚菇",
+      "kind": "level",
+      "file": "level1297-寒冰刺豚菇.txt",
+      "sceneType": 21,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "对寒冰刺豚菇投喂海蘑菇以冻结周围的僵尸！"
+    },
+    {
+      "id": 1298,
+      "name": "豌豆大喷菇",
+      "kind": "level",
+      "file": "level1298-豌豆大喷菇.txt",
+      "sceneType": 6,
+      "maxWave": 26,
+      "levelType": null,
+      "tip": "豌豆大喷菇能为向右发射的子弹加速加伤！"
+    },
+    {
+      "id": 1299,
+      "name": "坚果南瓜",
+      "kind": "level",
+      "file": "level1299-坚果南瓜.txt"
+    },
+    {
+      "id": 1301,
+      "name": "保护伞小蘑菇",
+      "kind": "level",
+      "file": "level1301-保护伞小蘑菇.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "小保护伞会自我繁殖，将他们分散到不同格！"
+    },
+    {
+      "id": 1302,
+      "name": "海蘑菇群",
+      "kind": "level",
+      "file": "level1302-海蘑菇群.txt",
+      "sceneType": 22,
+      "maxWave": 10,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1303,
+      "name": "毁灭海鲸菇",
+      "kind": "level",
+      "file": "level1303-毁灭海鲸菇.txt",
+      "sceneType": 22,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1304,
+      "name": "火炬向日葵",
+      "kind": "level",
+      "file": "level1304-火炬向日葵.txt",
+      "sceneType": 21,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1305,
+      "name": "水母魅惑菇",
+      "kind": "level",
+      "file": "level1305-水母魅惑菇.txt",
+      "sceneType": 22,
+      "maxWave": 10,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1307,
+      "name": "阳光杨桃",
+      "kind": "level",
+      "file": "level1307-阳光杨桃.txt",
+      "sceneType": 29,
+      "maxWave": 30,
+      "levelType": null,
+      "tip": "【阳光狂潮】"
+    },
+    {
+      "id": 1308,
+      "name": "阳光辣椒4.1",
+      "kind": "level",
+      "file": "level1308-阳光辣椒4.1.txt",
+      "sceneType": 7,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1309,
+      "name": "流明坚果",
+      "kind": "level",
+      "file": "level1309-流明坚果.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "流明坚果每隔一段时间会恢复生命值，回复量随着光照等级提升"
+    },
+    {
+      "id": 1310,
+      "name": "胆小坚果",
+      "kind": "level",
+      "file": "level1310-胆小坚果.txt",
+      "sceneType": 13,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "胆小坚果蹲伏十秒后在短时间内不再害怕，并击退大范围僵尸"
+    },
+    {
+      "id": 1311,
+      "name": "坚果花盆",
+      "kind": "level",
+      "file": "level1311-坚果花盆.txt",
+      "sceneType": 30,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "坚果花盆能保护植物免受熔岩地块的伤害"
+    },
+    {
+      "id": 1312,
+      "name": "坚果大蘑菇",
+      "kind": "level",
+      "file": "level1312-坚果大蘑菇.txt",
+      "sceneType": 1,
+      "maxWave": 10,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1313,
+      "name": "水草坚果",
+      "kind": "level",
+      "file": "level1313-水草坚果.txt",
+      "sceneType": 22,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1314,
+      "name": "磁性西瓜投手4.1",
+      "kind": "level",
+      "file": "level1314-磁性西瓜投手4.1.txt",
+      "sceneType": 31,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "==============配方关卡=============="
+    },
+    {
+      "id": 1317,
+      "name": "毁灭辣椒",
+      "kind": "level",
+      "file": "level1317-毁灭辣椒.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1318,
+      "name": "豌豆南瓜",
+      "kind": "level",
+      "file": "level1318-豌豆南瓜.txt",
+      "sceneType": 0,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "豌豆南瓜能为豌豆家族提供更多的输出！"
+    },
+    {
+      "id": 1319,
+      "name": "火辣豌豆射手",
+      "kind": "level",
+      "file": "level1319-火辣豌豆射手.txt",
+      "sceneType": 0,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1323,
+      "name": "大蒜南瓜4.1",
+      "kind": "level",
+      "file": "level1323-大蒜南瓜4.1.txt",
+      "sceneType": 24,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "解谜：大河奔流"
+    },
+    {
+      "id": 1325,
+      "name": "阳光寒冰菇",
+      "kind": "level",
+      "file": "level1325-阳光寒冰菇.txt",
+      "sceneType": 1,
+      "maxWave": 30,
+      "levelType": null,
+      "tip": "阳光寒冰菇生产三次后消失，前两次生产附赠全场寒冷，第三次生产附赠全场冻结"
+    },
+    {
+      "id": 1326,
+      "name": "阳光魅惑菇",
+      "kind": "level",
+      "file": "level1326-阳光魅惑菇.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1327,
+      "name": "大嘴南瓜",
+      "kind": "level",
+      "file": "level1327-大嘴南瓜.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1330,
+      "name": "樱桃三线射手",
+      "kind": "level",
+      "file": "level1330-樱桃三线射手.txt",
+      "sceneType": 2,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1332,
+      "name": "毁灭樱桃",
+      "kind": "level",
+      "file": "level1332-毁灭樱桃.txt",
+      "sceneType": 7,
+      "maxWave": 30,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1333,
+      "name": "樱桃魅惑菇",
+      "kind": "level",
+      "file": "level1333-樱桃魅惑菇.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1335,
+      "name": "魅惑大嘴花4.1",
+      "kind": "level",
+      "file": "level1335-魅惑大嘴花4.1.txt",
+      "sceneType": 3,
+      "maxWave": 10,
+      "levelType": 0,
+      "tip": "魅惑大嘴花吞食魅惑僵尸返还魅惑菇卡片"
+    },
+    {
+      "id": 1336,
+      "name": "魅惑辣椒",
+      "kind": "level",
+      "file": "level1336-魅惑辣椒.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "魅惑辣椒的爆炸会魅惑血量较低的僵尸"
+    },
+    {
+      "id": 1337,
+      "name": "黄油地刺",
+      "kind": "level",
+      "file": "level1337-黄油地刺.txt",
+      "sceneType": 0,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1338,
+      "name": "寒冰路灯花",
+      "kind": "level",
+      "file": "level1338-寒冰路灯花.txt",
+      "sceneType": 3,
+      "maxWave": 25,
+      "levelType": null,
+      "tip": "寒冰路灯花会令周围的僵尸寒冷并持续造成伤害"
+    },
+    {
+      "id": 1340,
+      "name": "海蘑菇水雷",
+      "kind": "level",
+      "file": "level1340-海蘑菇水雷.txt",
+      "sceneType": 21,
+      "maxWave": 11,
+      "levelType": null,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1341,
+      "name": "毁灭路灯花",
+      "kind": "level",
+      "file": "level1341-毁灭路灯花.txt",
+      "sceneType": 3,
+      "maxWave": 24,
+      "levelType": 0,
+      "tip": "【本关开局时间延长】"
+    },
+    {
+      "id": 1343,
+      "name": "西瓜窝窝投手",
+      "kind": "level",
+      "file": "level1343-西瓜窝窝投手.txt",
+      "sceneType": 4,
+      "maxWave": 25,
+      "levelType": null,
+      "tip": "西瓜窝窝投手的子弹落地造成范围伤害，然后破碎造成溅射伤害"
+    },
+    {
+      "id": 1344,
+      "name": "樱桃窝瓜",
+      "kind": "level",
+      "file": "level1344-樱桃窝瓜.txt",
+      "sceneType": 2,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关不建议使用手套】"
+    },
+    {
+      "id": 1345,
+      "name": "毁灭窝瓜",
+      "kind": "level",
+      "file": "level1345-毁灭窝瓜.txt",
+      "sceneType": 21,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1346,
+      "name": "黄油黏黏菇",
+      "kind": "level",
+      "file": "level1346-黄油黏黏菇.txt",
+      "sceneType": 7,
+      "maxWave": 10,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1347,
+      "name": "特种三线射手4.1",
+      "kind": "level",
+      "file": "level1347-特种三线射手4.1.txt",
+      "sceneType": 2,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "你可以通过点击切换特种三线的形态！"
+    },
+    {
+      "id": 1348,
+      "name": "阳光三叶草",
+      "kind": "level",
+      "file": "level1348-阳光三叶草.txt",
+      "sceneType": 3,
+      "maxWave": 25,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1349,
+      "name": "小蘑菇南瓜",
+      "kind": "level",
+      "file": "level1349-小蘑菇南瓜.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1350,
+      "name": "大喷南瓜",
+      "kind": "level",
+      "file": "level1350-大喷南瓜.txt",
+      "sceneType": 7,
+      "maxWave": 10,
+      "levelType": null,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1351,
+      "name": "阳光窝瓜4.1",
+      "kind": "level",
+      "file": "level1351-阳光窝瓜4.1.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "窝很自信！"
+    },
+    {
+      "id": 1352,
+      "name": "西瓜南瓜",
+      "kind": "level",
+      "file": "level1352-西瓜南瓜.txt",
+      "sceneType": 13,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "西瓜南瓜会协同本格投手的攻击投出西瓜"
+    },
+    {
+      "id": 1353,
+      "name": "土豆窝瓜块茎",
+      "kind": "level",
+      "file": "level1353-土豆窝瓜块茎.txt",
+      "sceneType": 0,
+      "maxWave": 15,
+      "levelType": 0,
+      "tip": "土豆窝瓜块茎每15秒生成一个土豆窝瓜"
+    },
+    {
+      "id": 1355,
+      "name": "毁灭大蒜",
+      "kind": "level",
+      "file": "level1355-毁灭大蒜.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "啃咬毁灭大蒜的僵尸会被施加剧毒，在死亡时还会爆炸"
+    },
+    {
+      "id": 1356,
+      "name": "杨桃大蘑菇",
+      "kind": "level",
+      "file": "level1356-杨桃大蘑菇.txt",
+      "sceneType": 7,
+      "maxWave": 25,
+      "levelType": null,
+      "tip": "杨桃大蘑菇的菌盖能穿透2次，每次击中僵尸会分裂成五个星星子弹"
+    },
+    {
+      "id": 1358,
+      "name": "流光大灯菇",
+      "kind": "level",
+      "file": "level1358-流光大灯菇.txt",
+      "sceneType": 7,
+      "maxWave": 25,
+      "levelType": 0,
+      "tip": "流光大灯菇发射整行穿透的激光"
+    },
+    {
+      "id": 1359,
+      "name": "卷心菜浮艇",
+      "kind": "level",
+      "file": "level1359-卷心菜浮艇.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1360,
+      "name": "玉米浮艇",
+      "kind": "level",
+      "file": "level1360-玉米浮艇.txt",
+      "sceneType": 4,
+      "maxWave": 10,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1361,
+      "name": "西瓜浮艇",
+      "kind": "level",
+      "file": "level1361-西瓜浮艇.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "用西瓜浮艇对贴脸僵尸造成大量伤害"
+    },
+    {
+      "id": 1362,
+      "name": "土豆大喷菇",
+      "kind": "level",
+      "file": "level1362-土豆大喷菇.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "土豆大喷菇蓄能结束后能释放引起土豆爆炸的喷雾"
+    },
+    {
+      "id": 1363,
+      "name": "玉米窝窝投手",
+      "kind": "level",
+      "file": "level1363-玉米窝窝投手.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "玉米窝窝投手的黄油子弹施加三人份的定身"
+    },
+    {
+      "id": 1364,
+      "name": "毁灭土豆雷",
+      "kind": "level",
+      "file": "level1364-毁灭土豆雷.txt",
+      "sceneType": 0,
+      "maxWave": 18,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1365,
+      "name": "杨桃魅惑菇",
+      "kind": "level",
+      "file": "level1365-杨桃魅惑菇.txt",
+      "sceneType": 3,
+      "maxWave": 15,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1366,
+      "name": "豌豆窝瓜",
+      "kind": "level",
+      "file": "level1366-豌豆窝瓜.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1367,
+      "name": "银寒冰菇",
+      "kind": "level",
+      "file": "level1367-银寒冰菇.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "对银寒冰菇使用金咖啡豆升级为金寒冰菇"
+    },
+    {
+      "id": 1369,
+      "name": "卷心菜乒乓菇4.1",
+      "kind": "level",
+      "file": "level1369-卷心菜乒乓菇4.1.txt",
+      "sceneType": 4,
+      "maxWave": 25,
+      "levelType": 0,
+      "tip": "卷心菜乒乓菇能将投手子弹反复弹射"
+    },
+    {
+      "id": 1370,
+      "name": "小窝瓜",
+      "kind": "level",
+      "file": "level1370-小窝瓜.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1371,
+      "name": "毁灭南瓜",
+      "kind": "level",
+      "file": "level1371-毁灭南瓜.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "←     在此融合毁灭菇         "
+    },
+    {
+      "id": 1372,
+      "name": "地刺花盆",
+      "kind": "level",
+      "file": "level1372-地刺花盆.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "地刺花盆能在屋顶直接合成"
+    },
+    {
+      "id": 1373,
+      "name": "流光豌豆射手",
+      "kind": "level",
+      "file": "level1373-流光豌豆射手.txt",
+      "sceneType": 3,
+      "maxWave": 25,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1374,
+      "name": "三叶窝瓜",
+      "kind": "level",
+      "file": "level1374-三叶窝瓜.txt",
+      "sceneType": 3,
+      "maxWave": 25,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1375,
+      "name": "寒冰卷心菜投手",
+      "kind": "level",
+      "file": "level1375-寒冰卷心菜投手.txt",
+      "sceneType": 13,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "寒冰卷心菜投手攻击被冻结的僵尸后会爆发，快速投出弹射卷心菜"
+    },
+    {
+      "id": 1377,
+      "name": "水草苗",
+      "kind": "level",
+      "file": "level1377-水草苗.txt",
+      "sceneType": 22,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "水草苗能爆出30发水草子弹攻击僵尸"
+    },
+    {
+      "id": 1378,
+      "name": "卷心菜窝窝投手",
+      "kind": "level",
+      "file": "level1378-卷心菜窝窝投手.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "卷心菜窝窝投手可以自己投自己投自己……对大体型单位造成可观的伤害"
+    },
+    {
+      "id": 1379,
+      "name": "三线路灯花",
+      "kind": "level",
+      "file": "level1379-三线路灯花.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "三线路灯花提供三倍光照！"
+    },
+    {
+      "id": 1380,
+      "name": "魅惑花盆",
+      "kind": "level",
+      "file": "level1380-魅惑花盆.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1384,
+      "name": "辣椒小蘑菇",
+      "kind": "level",
+      "file": "level1384-辣椒小蘑菇.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关卡手套无冷却】"
+    },
+    {
+      "id": 1385,
+      "name": "蒜毒豌豆射手",
+      "kind": "level",
+      "file": "level1385-蒜毒豌豆射手.txt",
+      "sceneType": 0,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "蒜毒豌豆射手系列便宜好用，可攻可守"
+    },
+    {
+      "id": 1389,
+      "name": "火炬大喷菇",
+      "kind": "level",
+      "file": "level1389-火炬大喷菇.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "火炬大喷菇只有在吸收豌豆后才会攻击"
+    },
+    {
+      "id": 1390,
+      "name": "大嘴窝瓜",
+      "kind": "level",
+      "file": "level1390-大嘴窝瓜.txt",
+      "sceneType": 2,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1391,
+      "name": "蒜毒树桩",
+      "kind": "level",
+      "file": "level1391-蒜毒树桩.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "蒜毒树桩会将豌豆变为蒜豌豆、蒜豌豆变为毒蒜豌豆"
+    },
+    {
+      "id": 1393,
+      "name": "仙人掌大喷菇",
+      "kind": "level",
+      "file": "level1393-仙人掌大喷菇.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "仙人掌大喷菇可通过点击在低空模式与高空模式间转换"
+    },
+    {
+      "id": 1394,
+      "name": "魅惑火炬树桩",
+      "kind": "level",
+      "file": "level1394-魅惑火炬树桩.txt",
+      "sceneType": 1,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "魅惑火炬树桩能召唤魅惑的机枪射手僵尸！"
+    },
+    {
+      "id": 1395,
+      "name": "水草大蘑菇",
+      "kind": "level",
+      "file": "level1395-水草大蘑菇.txt",
+      "sceneType": 22,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "水草大蘑菇每次进行三连击，每击都赋予1点水草值"
+    },
+    {
+      "id": 1398,
+      "name": "火爆卷心菜投手",
+      "kind": "level",
+      "file": "level1398-火爆卷心菜投手.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "火爆卷心菜投手可以对大范围的僵尸施加红温效果"
+    },
+    {
+      "id": 1399,
+      "name": "毁灭卷心菜投手",
+      "kind": "level",
+      "file": "level1399-毁灭卷心菜投手.txt",
+      "sceneType": 13,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "毁灭卷心菜投手伤害极高，但攻速极慢"
+    },
+    {
+      "id": 1400,
+      "name": "火爆玉米投手",
+      "kind": "level",
+      "file": "level1400-火爆玉米投手.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "火爆玉米投手的黄油会释放低伤害的辣椒，同时暂时增加火系植物的伤害"
+    },
+    {
+      "id": 1401,
+      "name": "寒冰土豆雷",
+      "kind": "level",
+      "file": "level1401-寒冰土豆雷.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1404,
+      "name": "豌豆花盆",
+      "kind": "level",
+      "file": "level1404-豌豆花盆.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1412,
+      "name": "杨桃豌豆射手",
+      "kind": "level",
+      "file": "level1412-杨桃豌豆射手.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1413,
+      "name": "火爆南瓜",
+      "kind": "level",
+      "file": "level1413-火爆南瓜.txt",
+      "sceneType": 4,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "火爆南瓜可通过火爆辣椒效果和本行红温僵尸死亡充能，充能会强化自己的反伤效果"
+    },
+    {
+      "id": 1414,
+      "name": "毁灭水草",
+      "kind": "level",
+      "file": "level1414-毁灭水草.txt",
+      "sceneType": 21,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1417,
+      "name": "卷心菜地刺",
+      "kind": "level",
+      "file": "level1417-卷心菜地刺.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "卷心菜地刺能捡起落地投手子弹再次攻击攻击"
+    },
+    {
+      "id": 1418,
+      "name": "西瓜地刺",
+      "kind": "level",
+      "file": "level1418-西瓜地刺.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "西瓜地刺可以击飞僵尸并弹走小鬼僵尸"
+    },
+    {
+      "id": 1419,
+      "name": "阳光地刺",
+      "kind": "level",
+      "file": "level1419-阳光地刺.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "阳光地刺每次攻击都会掉落阳光"
+    },
+    {
+      "id": 1421,
+      "name": "火炬土豆雷4.1",
+      "kind": "level",
+      "file": "level1421-火炬土豆雷4.1.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1426,
+      "name": "三叶土豆4.1",
+      "kind": "level",
+      "file": "level1426-三叶土豆4.1.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1427,
+      "name": "寒冰仙人掌4.1",
+      "kind": "level",
+      "file": "level1427-寒冰仙人掌4.1.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "寒冰仙人掌对飞行僵尸和冻结僵尸均造成4倍伤害，对空时还可穿透"
+    },
+    {
+      "id": 1428,
+      "name": "樱桃大喷菇",
+      "kind": "level",
+      "file": "level1428-樱桃大喷菇.txt",
+      "sceneType": 0,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "樱桃大喷菇每次攻击会将攻击范围内的四枚粉樱桃类子弹转化为爆炸樱桃子弹"
+    },
+    {
+      "id": 1433,
+      "name": "三线西瓜炮手4.1",
+      "kind": "level",
+      "file": "level1433-三线西瓜炮手4.1.txt",
+      "sceneType": 4,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "三线西瓜炮手每次攻击都会向本路和邻路投掷西瓜"
+    },
+    {
+      "id": 1434,
+      "name": "三线玉米炮手4.1",
+      "kind": "level",
+      "file": "level1434-三线玉米炮手4.1.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "三线玉米炮手投掷子弹越来越多，直到投出黄油"
+    },
+    {
+      "id": 1435,
+      "name": "三线南瓜",
+      "kind": "level",
+      "file": "level1435-三线南瓜.txt",
+      "sceneType": 2,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "【本关手套冷却减半】"
+    },
+    {
+      "id": 1436,
+      "name": "寒冰南瓜4.1",
+      "kind": "level",
+      "file": "level1436-寒冰南瓜4.1.txt",
+      "sceneType": 1,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "寒冰南瓜会吸收本格的寒冰菇并在随后逐渐释放"
+    },
+    {
+      "id": 1438,
+      "name": "地刺大喷菇",
+      "kind": "level",
+      "file": "level1438-地刺大喷菇.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "地刺大喷菇可对车类僵尸造成额外伤害"
+    },
+    {
+      "id": 1439,
+      "name": "三线卷心菜炮手",
+      "kind": "level",
+      "file": "level1439-三线卷心菜炮手.txt",
+      "sceneType": 4,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "三线卷心菜炮手的子弹能在行列间“完美弹射”"
+    },
+    {
+      "id": 1441,
+      "name": "杨桃窝瓜",
+      "kind": "level",
+      "file": "level1441-杨桃窝瓜.txt",
+      "sceneType": 1,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "杨桃窝瓜会对落点中心，左上，左下，右上，右下进行小范围压扁打击"
+    },
+    {
+      "id": 1442,
+      "name": "三线花盆4.1",
+      "kind": "level",
+      "file": "level1442-三线花盆4.1.txt",
+      "sceneType": 13,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1447,
+      "name": "金盏大蘑菇",
+      "kind": "level",
+      "file": "level1447-金盏大蘑菇.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "金盏大蘑菇大招会消耗1000金钱，存储1250 金钱"
+    },
+    {
+      "id": 1449,
+      "name": "银魅惑菇4.1",
+      "kind": "level",
+      "file": "level1449-银魅惑菇4.1.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "消耗1000钱币可将银魅惑菇升级为金魅惑菇"
+    },
+    {
+      "id": 1451,
+      "name": "樱桃小蘑菇4.1",
+      "kind": "level",
+      "file": "level1451-樱桃小蘑菇4.1.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1452,
+      "name": "大嘴胆小菇4.1",
+      "kind": "level",
+      "file": "level1452-大嘴胆小菇4.1.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1453,
+      "name": "保护伞大喷菇4.1",
+      "kind": "level",
+      "file": "level1453-保护伞大喷菇4.1.txt",
+      "sceneType": 4,
+      "maxWave": 30,
+      "levelType": 0,
+      "tip": "保护伞大喷菇于僵尸的攻击中获得能量，并在喷射时以伤害释放"
+    },
+    {
+      "id": 1456,
+      "name": "海大嘴花4.1",
+      "kind": "level",
+      "file": "level1456-海大嘴花4.1.txt",
+      "sceneType": 21,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套无冷却】"
+    },
+    {
+      "id": 1457,
+      "name": "寒冰杨桃",
+      "kind": "level",
+      "file": "level1457-寒冰杨桃.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "寒冰杨桃全场锁敌，攻击发射螺旋环绕大范围打击的寒冰星星子弹"
+    },
+    {
+      "id": 1458,
+      "name": "大嘴喷菇",
+      "kind": "level",
+      "file": "level1458-大嘴喷菇.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "大嘴喷菇吞食消化期间攻击翻倍并附带击退效果"
+    },
+    {
+      "id": 1459,
+      "name": "小嘴菇",
+      "kind": "level",
+      "file": "level1459-小嘴菇.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "小嘴菇免疫碾压，攻击为不停向前撕咬（不对二类防具造成伤害）"
+    },
+    {
+      "id": 1461,
+      "name": "大蒜杨桃4.1",
+      "kind": "level",
+      "file": "level1461-大蒜杨桃4.1.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "大蒜杨桃的伤害随蒜值增高而增高"
+    },
+    {
+      "id": 1462,
+      "name": "寒冰大嘴花4.1",
+      "kind": "level",
+      "file": "level1462-寒冰大嘴花4.1.txt",
+      "sceneType": 1,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "寒冰大嘴花啃咬普通僵尸而吞食冻结的僵尸，并造成1秒全场冻结"
+    },
+    {
+      "id": 1472,
+      "name": "三线大喷菇4.1",
+      "kind": "level",
+      "file": "level1472-三线大喷菇4.1.txt",
+      "sceneType": 3,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "【本关手套冷却加快】"
+    },
+    {
+      "id": 1493,
+      "name": "大喷菇花盆4.1",
+      "kind": "level",
+      "file": "level1493-大喷菇花盆4.1.txt",
+      "sceneType": 7,
+      "maxWave": 20,
+      "levelType": 0,
+      "tip": "大喷菇花盆上的大喷菇、忧郁菇每次攻击都会使该种蘑菇的伤害增加"
+    }
+  ]
+}

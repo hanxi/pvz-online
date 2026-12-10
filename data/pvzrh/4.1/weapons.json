@@ -1,0 +1,1421 @@
+{
+  "meta": {
+    "source": "https://wiki.biligame.com/pvzrh",
+    "version": "4.1",
+    "generatedAt": "2026-11-23T11:30:04.394Z",
+    "generator": "tools/wiki-sync/sync-extra.mjs",
+    "license": "非商业同人研究用途，数据版权归 wiki 作者与游戏方"
+  },
+  "count": 83,
+  "weapons": [
+    {
+      "id": "weapon:O-盾牌-9",
+      "wikiId": "O-盾牌-9",
+      "zombieId": "226",
+      "name": "阿尔法小队盾牌",
+      "title": "阿尔法小队盾牌",
+      "type": "二类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 6000,
+      "traits": null,
+      "carrier": [
+        "见习阿尔法小队",
+        "究极阿尔法小队"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:A-头套-8",
+      "wikiId": "A-头套-8",
+      "zombieId": "023",
+      "name": "白银套娃头套",
+      "title": "白银套娃头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 720,
+      "traits": "携带者失去本防具时立即死亡，然后原地生成障僵尸]]",
+      "carrier": [
+        "白银套娃僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:P-报纸-1",
+      "wikiId": "P-报纸-1",
+      "zombieId": "005",
+      "name": "报纸",
+      "title": "报纸",
+      "type": "二类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 200,
+      "traits": null,
+      "carrier": [
+        "读报僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:H-雪人头盔-2",
+      "wikiId": "H-雪人头盔-2",
+      "zombieId": "055",
+      "name": "冰块头套",
+      "title": "冰块头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 370,
+      "traits": "携带时防寒等级1",
+      "carrier": [
+        "冰块僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:N-碎片-2",
+      "wikiId": "N-碎片-2",
+      "zombieId": "210",
+      "name": "超级机械碎片",
+      "title": "超级机械碎片",
+      "type": "金属外壳",
+      "magnetism": "极弱磁性",
+      "pumpkinMagnet": "是",
+      "toughness": null,
+      "traits": "无法被磁力菇剥离，但会受到性南瓜]]的辐射伤害",
+      "carrier": [
+        "超级机械保龄球",
+        "究极机械保龄球"
+      ],
+      "droppable": [
+        "超级机械保龄球",
+        "究极机械保龄球"
+      ]
+    },
+    {
+      "id": "weapon:D-坚果-07",
+      "wikiId": "D-坚果-07",
+      "zombieId": "080",
+      "name": "超时空坚果头",
+      "title": "超时空坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1100,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "超时空撑杆僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:L-气球-3",
+      "wikiId": "L-气球-3",
+      "zombieId": "250",
+      "name": "超时空气球",
+      "title": "超时空气球",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 6000,
+      "traits": "使携带者成为空中单位，在空中时本体免疫直接伤害(不免疫即死效果)，为3×3范围内植物提供伤害降低效果\n接触人掌坚果]]或极黑曜石高坚果]]、被人掌保护伞]]击退时立即失去本防具",
+      "carrier": [
+        "超时空气球僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:P-报纸-6",
+      "wikiId": "P-报纸-6",
+      "zombieId": "081",
+      "name": "撑杆报纸",
+      "title": "撑杆报纸",
+      "type": "二类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 720,
+      "traits": "报纸存在时，提高本行撑杆僵尸的跳跃距离\n报纸掉落后，大幅提高本行撑杆僵尸的跳跃距离，并呼唤一名普通撑杆僵尸",
+      "carrier": [
+        "撑杆教练僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:U-弹跳杆-3",
+      "wikiId": "U-弹跳杆-3",
+      "zombieId": "209",
+      "name": "丑跳跳杆",
+      "title": "丑跳跳杆",
+      "type": "武器",
+      "magnetism": "弱磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "携带时可以在短暂蓄力后跳过一格植物，无法跳过高耸植物\n携带时死亡会释放玩偶匣爆炸，并生成丑王僵尸]]\n携带者在地图第五行右侧可以蓄力5秒，然后无视植物大跳4格远\n可被力菇王]]吸引，并转化为玩偶匣",
+      "carrier": [
+        "小丑跳跳王",
+        "玩偶匣跳跳僵尸",
+        "玩偶匣跳跳王",
+        "惊魂玩偶匣跳跳王"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:F-小丑头套-3",
+      "wikiId": "F-小丑头套-3",
+      "zombieId": "209",
+      "name": "丑跳头套",
+      "title": "丑跳头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 4400,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "小丑跳跳王",
+        "玩偶匣跳跳王",
+        "惊魂玩偶匣跳跳王"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:O-盾牌-5",
+      "wikiId": "O-盾牌-5",
+      "zombieId": "052",
+      "name": "传送门",
+      "title": "传送门",
+      "type": "二类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 200,
+      "traits": "携带者每发射4发子弹，从僵]]、障僵尸]]、桶僵尸]]、门僵尸]]中随机生成一个",
+      "carrier": [
+        "超时空豌豆射手僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:U-弹跳杆-1",
+      "wikiId": "U-弹跳杆-1",
+      "zombieId": "032",
+      "name": "弹跳杆",
+      "title": "弹跳杆",
+      "type": "武器",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": null,
+      "traits": "携带时可以在短暂蓄力后跳过一格植物，无法跳过高耸植物",
+      "carrier": [
+        "跳跳僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:O-盾牌-3",
+      "wikiId": "O-盾牌-3",
+      "zombieId": "033",
+      "name": "扶梯",
+      "title": "扶梯",
+      "type": "二类防具",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": 720,
+      "traits": null,
+      "carrier": [
+        "扶梯僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:B-帽子-3",
+      "wikiId": "B-帽子-3",
+      "zombieId": "087",
+      "name": "复合路障",
+      "title": "复合路障",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1470,
+      "traits": "免疫磁力菇类植物的吸取效果",
+      "carrier": [
+        "复合路障僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:C-头盔-01",
+      "wikiId": "C-头盔-01",
+      "zombieId": "009",
+      "name": "橄榄帽",
+      "title": "橄榄帽",
+      "type": "一类防具",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": 1400,
+      "traits": null,
+      "carrier": [
+        "橄榄球僵尸",
+        "旗帜橄榄球队长",
+        "撑杆橄榄球僵尸"
+      ],
+      "droppable": [
+        "橄榄高坚果僵尸",
+        "机枪橄榄球骑兵团长"
+      ]
+    },
+    {
+      "id": "weapon:E-高坚果-02",
+      "wikiId": "E-高坚果-02",
+      "zombieId": "109",
+      "name": "橄榄球高坚果头",
+      "title": "橄榄球高坚果头",
+      "type": "一类防具",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": 4400,
+      "traits": "因损耗韧性失去本防具时不会显示相应动画\n被磁力菇夺走时会秒杀该僵尸",
+      "carrier": [
+        "橄榄高坚果僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:U-弹跳杆-2",
+      "wikiId": "U-弹跳杆-2",
+      "zombieId": "034",
+      "name": "瓜跳跳杆",
+      "title": "瓜跳跳杆",
+      "type": "武器",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "携带时可以在短暂蓄力后跳过一格植物，无法跳过高耸植物\n携带者在地图第五行右侧可以蓄力5秒，然后无视植物大跳4格远",
+      "carrier": [
+        "瓜跳僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:F-小丑头套-2",
+      "wikiId": "F-小丑头套-2",
+      "zombieId": "034",
+      "name": "瓜跳头套",
+      "title": "瓜跳头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1100,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "瓜跳僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:P-报纸-5",
+      "wikiId": "P-报纸-5",
+      "zombieId": "059",
+      "name": "海豚报纸",
+      "title": "海豚报纸",
+      "type": "二类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 720,
+      "traits": "报纸掉落后将会回头，随后重新拿到报纸入场",
+      "carrier": [
+        "海豚读报僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:E-高坚果-09",
+      "wikiId": "E-高坚果-09",
+      "zombieId": "134",
+      "name": "海豚橄榄高坚果头",
+      "title": "海豚橄榄高坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": null,
+      "toughness": 12000,
+      "traits": "携带时免疫击退\n失去本防具时不会显示相应动画",
+      "carrier": [
+        "海豚橄榄高坚果僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:C-头盔-04",
+      "wikiId": "C-头盔-04",
+      "zombieId": "303",
+      "name": "海豚橄榄头盔",
+      "title": "海豚橄榄头盔",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1400,
+      "traits": "拥有头盔时无视植物阻挡，前进至第一列或后退至离场时，回满血量并换上新的头盔，然后掉转方向移动",
+      "carrier": [
+        "海豚橄榄球僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:E-高坚果-01",
+      "wikiId": "E-高坚果-01",
+      "zombieId": "111",
+      "name": "寒冰高坚果头",
+      "title": "寒冰高坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 2200,
+      "traits": "携带时免疫寒冷效果\n失去本防具时不会显示相应动画",
+      "carrier": [
+        "寒冰高坚果僵尸",
+        "寒冰雪爪僵尸",
+        "冰封三叉戟僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:F-小丑头套-4",
+      "wikiId": "F-小丑头套-4",
+      "zombieId": "253",
+      "name": "黑丑头套",
+      "title": "黑丑头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 4400,
+      "traits": "失去本防具时不会显示相应动画\n自爆时向前方投掷小丑盒，造成1000伤害并施加诅咒效果\n自爆时对附近植物施加诅咒效果",
+      "carrier": [
+        "黑袍小丑王"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:E-高坚果-03",
+      "wikiId": "E-高坚果-03",
+      "zombieId": "204",
+      "name": "黑橄榄高坚果头",
+      "title": "黑橄榄高坚果头",
+      "type": "一类防具",
+      "magnetism": "弱磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 12000,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "黑橄榄高坚果僵尸",
+        "黑橄榄高坚果武士团长",
+        "黑橄榄队长",
+        "黑橄榄副将"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:E-高坚果-05",
+      "wikiId": "E-高坚果-05",
+      "zombieId": "220",
+      "name": "黑橄榄将军高坚果头",
+      "title": "黑橄榄将军高坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 24000,
+      "traits": "携带时每3秒回复6000防具韧性\n失去本防具时不会显示相应动画",
+      "carrier": [
+        "究极黑橄榄将军"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:C-头盔-02",
+      "wikiId": "C-头盔-02",
+      "zombieId": "303",
+      "name": "黑橄榄头盔",
+      "title": "黑橄榄头盔",
+      "type": "一类防具",
+      "magnetism": "弱磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 6000,
+      "traits": null,
+      "carrier": [
+        "黑橄榄僵尸",
+        "旗帜黑橄榄武士"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:E-高坚果-08",
+      "wikiId": "E-高坚果-08",
+      "zombieId": "127",
+      "name": "黑曜石高坚果头",
+      "title": "黑曜石高坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 4500,
+      "traits": "携带时免疫冻结、红温效果\n携带时自带90%减伤\n受到寒冰菇或火爆辣椒效果时扣除34%韧性\n失去本防具时不会显示相应动画",
+      "carrier": [
+        "黑曜石高坚果僵尸",
+        "黑曜石雪爪僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:G-巨人头盔-3",
+      "wikiId": "G-巨人头盔-3",
+      "zombieId": "212",
+      "name": "黑曜石头盔",
+      "title": "黑曜石头盔",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 32000,
+      "traits": null,
+      "carrier": [
+        "究极黑曜石巨人"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:M-巨人头-2",
+      "wikiId": "M-巨人头-2",
+      "zombieId": "039",
+      "name": "红眼机械巨人头颅",
+      "title": "红眼机械巨人头颅",
+      "type": "防具",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": 4000,
+      "traits": "占用眼机械巨人僵尸]]2/3韧性，被吸引后会使僵尸的韧性下降至1/3；僵尸的韧性低于1/3时消失",
+      "carrier": [
+        "红眼机械巨人僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:A-头套-2",
+      "wikiId": "A-头套-2",
+      "zombieId": "110",
+      "name": "黄金盲盒头套",
+      "title": "黄金盲盒头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 720,
+      "traits": "携带者失去本防具时立即死亡，然后原地生成随机非究极僵尸\n失去本防具时1%概率给予玩家1个随机词条，然后60秒内不再判定，所有盲盒头套失去时共享此判定",
+      "carrier": [
+        "黄金盲盒僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:A-头套-7",
+      "wikiId": "A-头套-7",
+      "zombieId": "022",
+      "name": "黄金套娃头套",
+      "title": "黄金套娃头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1350,
+      "traits": "携带者失去本防具时立即死亡，然后原地生成银套娃僵尸]]",
+      "carrier": [
+        "黄金套娃僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:G-巨人头盔-2",
+      "wikiId": "G-巨人头盔-2",
+      "zombieId": "241",
+      "name": "黄金头盔",
+      "title": "黄金头盔",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 18000,
+      "traits": null,
+      "carrier": [
+        "特种黄金巨人"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:C-头盔-06",
+      "wikiId": "C-头盔-06",
+      "zombieId": "079",
+      "name": "黄色橄榄头盔",
+      "title": "黄色橄榄头盔",
+      "type": "一类防具",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": 1400,
+      "traits": null,
+      "carrier": [
+        "黄色橄榄球僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:E-高坚果-07",
+      "wikiId": "E-高坚果-07",
+      "zombieId": "126",
+      "name": "火焰高坚果头",
+      "title": "火焰高坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 2200,
+      "traits": "携带时免疫红温、冻结效果\n携带者会逐渐加速\n失去本防具时不会显示相应动画",
+      "carrier": [
+        "火焰高坚果僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:C-头盔-10",
+      "wikiId": "C-头盔-10",
+      "zombieId": "118",
+      "name": "机枪橄榄帽",
+      "title": "机枪橄榄帽",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1400,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "机枪橄榄球僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:C-头盔-11",
+      "wikiId": "C-头盔-11",
+      "zombieId": "225",
+      "name": "机枪黑橄榄头盔",
+      "title": "机枪黑橄榄头盔",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 3000,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "机枪黑橄榄僵尸",
+        "黑橄榄机枪副将",
+        "机枪黑橄榄大帅"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:M-巨人头-1",
+      "wikiId": "M-巨人头-1",
+      "zombieId": "038",
+      "name": "机械巨人头颅",
+      "title": "机械巨人头颅",
+      "type": "防具",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": 2000,
+      "traits": "占用械巨人僵尸]]2/3韧性，被吸引后会使僵尸的韧性下降至1/3；僵尸的韧性低于1/3时消失",
+      "carrier": [
+        "机械巨人僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:N-碎片-1",
+      "wikiId": "N-碎片-1",
+      "zombieId": "040",
+      "name": "机械碎片",
+      "title": "机械碎片",
+      "type": "金属外壳",
+      "magnetism": "极弱磁性",
+      "pumpkinMagnet": "是",
+      "toughness": null,
+      "traits": "无法被磁力菇剥离，但会受到性南瓜]]的辐射伤害\n需击败黄色眼睛的或正在换行的械保龄球僵尸]]才可掉落",
+      "carrier": [
+        "机械保龄球僵尸"
+      ],
+      "droppable": [
+        "机械保龄球僵尸"
+      ]
+    },
+    {
+      "id": "weapon:D-坚果-01",
+      "wikiId": "D-坚果-01",
+      "zombieId": "103",
+      "name": "坚果头",
+      "title": "坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1100,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "坚果僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:W-镐子-6",
+      "wikiId": "W-镐子-6",
+      "zombieId": "058",
+      "name": "金镐",
+      "title": "金镐",
+      "type": "武器",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "携带时可以挖掘植物\n每次攻击时：对韧性不高于4000的防御类植物增加750挖掘值，其他防御类植物则增加150挖掘值",
+      "carrier": [
+        "黄金矿工"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:D-坚果-08",
+      "wikiId": "D-坚果-08",
+      "zombieId": "250",
+      "name": "究极超时空坚果头",
+      "title": "究极超时空坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 2000,
+      "traits": "失去本防具时不会显示相应动画\n仅在超时空气球被击落后生效",
+      "carrier": [
+        "超时空气球僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:C-头盔-12",
+      "wikiId": "C-头盔-12",
+      "zombieId": "223",
+      "name": "究极Z教授头盔",
+      "title": "究极Z教授头盔",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 15000,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "究极Z教授"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:V-玩偶匣-2",
+      "wikiId": "V-玩偶匣-2",
+      "zombieId": "206",
+      "name": "空袭玩偶匣",
+      "title": "空袭玩偶匣",
+      "type": "武器",
+      "magnetism": "弱磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "携带时可发动空袭\n你基洛夫]]被力菇王]]夺走时会变成一个偶匣]]并秒杀该僵尸",
+      "carrier": [
+        "迷你基洛夫",
+        "基洛夫轰炸飞艇"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:W-镐子-1",
+      "wikiId": "W-镐子-1",
+      "zombieId": "028",
+      "name": "矿工镐",
+      "title": "矿工镐",
+      "type": "武器",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "携带时可以在地下挖掘前进",
+      "carrier": [
+        "矿工僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:I-矿工帽-1",
+      "wikiId": "I-矿工帽-1",
+      "zombieId": "058",
+      "name": "矿工帽",
+      "title": "矿工帽",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1440,
+      "traits": null,
+      "carrier": [
+        "白铁矿工",
+        "黄金矿工",
+        "钻石矿工",
+        "下界合金矿镐僵尸",
+        "下界合金钻僵尸",
+        "武装下界合金钻僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:H-雪人头盔-3",
+      "wikiId": "H-雪人头盔-3",
+      "zombieId": "085",
+      "name": "蓝冰头套",
+      "title": "蓝冰头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1100,
+      "traits": "携带时防寒等级1",
+      "carrier": [
+        "蓝冰僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:M-碎片-8",
+      "wikiId": "M-碎片-8",
+      "zombieId": "221",
+      "name": "裂空机甲底座",
+      "title": "裂空机甲底座",
+      "type": "防具",
+      "magnetism": "极弱磁性",
+      "pumpkinMagnet": "是",
+      "toughness": 5000,
+      "traits": "占用极鱼型裂空机甲]]1/3的韧性，僵尸韧性低于2/3失去该防具并进入飞行模式",
+      "carrier": [
+        "究极鱼型裂空机甲"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:B-帽子-1",
+      "wikiId": "B-帽子-1",
+      "zombieId": "002",
+      "name": "路障",
+      "title": "路障",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 370,
+      "traits": null,
+      "carrier": [
+        "路障僵尸",
+        "鸭子救生圈路障僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:E-高坚果-04",
+      "wikiId": "E-高坚果-04",
+      "zombieId": "202",
+      "name": "绿橄榄高坚果头",
+      "title": "绿橄榄高坚果头",
+      "type": "一类防具",
+      "magnetism": "弱磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 7500,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "超级三叉戟僵尸",
+        "碧海三叉戟僵尸",
+        "深海三叉戟骁将"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:C-头盔-03",
+      "wikiId": "C-头盔-03",
+      "zombieId": "315",
+      "name": "绿橄榄头盔",
+      "title": "绿橄榄头盔",
+      "type": "一类防具",
+      "magnetism": "弱磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 3000,
+      "traits": null,
+      "carrier": [
+        "橄榄三叉戟僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:D-坚果-04",
+      "wikiId": "D-坚果-04",
+      "zombieId": "216",
+      "name": "绿坚果头",
+      "title": "绿坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 4400,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "三叉戟冲车",
+        "重装三叉戟冲车",
+        "殉爆三叉戟冲车"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:A-头套-1",
+      "wikiId": "A-头套-1",
+      "zombieId": "105",
+      "name": "盲盒头套",
+      "title": "盲盒头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 370,
+      "traits": "携带者失去本防具时立即死亡，然后原地生成随机非究极僵尸或彩眼巨人僵尸（包含巨人僵尸，红眼巨人僵尸，蓝眼巨人僵尸，绿眼巨人僵尸，黄眼巨人僵尸）\n失去本防具时1%概率给予玩家1个随机词条，然后60秒内不再判定，所有盲盒头套失去时共享此判定",
+      "carrier": [
+        "盲盒僵尸",
+        "盲盒巨人僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:W-镐子-10",
+      "wikiId": "W-镐子-10",
+      "zombieId": "075",
+      "name": "魅惑镐",
+      "title": "魅惑镐",
+      "type": "武器",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": null,
+      "traits": "攻击非坚果类植物时，将其转化为随机魅惑僵尸\n若被磁力菇类植物吸走，携带者将无法再转化植物和自爆",
+      "carrier": [
+        "魅惑辣椒矿工僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:H-雪人头盔-1",
+      "wikiId": "H-雪人头盔-1",
+      "zombieId": "048",
+      "name": "年兽头套",
+      "title": "年兽头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 8888,
+      "traits": null,
+      "carrier": [
+        "年兽僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:L-气球-1",
+      "wikiId": "L-气球-1",
+      "zombieId": "025",
+      "name": "气球",
+      "title": "气球",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 20,
+      "traits": "使携带者成为空中单位，接触人掌坚果]]或极黑曜石高坚果]]、被人掌保护伞]]击退时立即失去本防具",
+      "carrier": [
+        "气球僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:R-帽子-1",
+      "wikiId": "R-帽子-1",
+      "zombieId": null,
+      "name": "石锅",
+      "title": "石锅",
+      "type": "三类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1100,
+      "traits": null,
+      "carrier": [
+        "石锅僵尸",
+        "空投僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:N-碎片-0",
+      "wikiId": "N-碎片-0",
+      "zombieId": "052",
+      "name": "时空碎片",
+      "title": "时空碎片",
+      "type": "金属外壳",
+      "magnetism": "极弱磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "无法被磁力菇剥离，也不会受到性南瓜]]的辐射伤害",
+      "carrier": [
+        "超时空豌豆射手僵尸",
+        "超时空撑杆僵尸"
+      ],
+      "droppable": [
+        "超时空豌豆射手僵尸",
+        "超时空撑杆僵尸"
+      ]
+    },
+    {
+      "id": "weapon:P-报纸-3",
+      "wikiId": "P-报纸-3",
+      "zombieId": "015",
+      "name": "书刊",
+      "title": "书刊",
+      "type": "二类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1100,
+      "traits": "防具存在时无法被攻击直接赋予寒冷，本体免疫伤害和灰烬斩杀",
+      "carrier": [
+        "学者僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:U-弹跳杆-4",
+      "wikiId": "U-弹跳杆-4",
+      "zombieId": "239",
+      "name": "水路丑跳跳杆",
+      "title": "水路丑跳跳杆",
+      "type": "武器",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "携带者死亡后释放玩偶匣爆炸\n携带者若撞到植物则立即死亡，并向每行扔出一个玩偶匣，落地后造成玩偶匣爆炸",
+      "carrier": [
+        "小丑爆破王"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:W-镐子-5",
+      "wikiId": "W-镐子-5",
+      "zombieId": "058",
+      "name": "铁镐",
+      "title": "铁镐",
+      "type": "武器",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "携带时可以挖掘植物\n每次攻击时：对韧性不高于16000的防御类植物增加250挖掘值，其他防御类植物则增加50挖掘值",
+      "carrier": [
+        "白铁矿工"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:O-盾牌-1",
+      "wikiId": "O-盾牌-1",
+      "zombieId": "008",
+      "name": "铁门",
+      "title": "铁门",
+      "type": "二类防具",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": 1100,
+      "traits": "现版本无法用于融合植物",
+      "carrier": [
+        "铁门僵尸",
+        "武装铁桶豌豆僵尸"
+      ],
+      "droppable": [
+        "铁门僵尸",
+        "武装铁桶豌豆僵尸"
+      ]
+    },
+    {
+      "id": "weapon:L-气球-2",
+      "wikiId": "L-气球-2",
+      "zombieId": "029",
+      "name": "铁气球",
+      "title": "铁气球",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 500,
+      "traits": "使携带者成为空中单位，接触人掌坚果]]或极黑曜石高坚果]]、被人掌保护伞]]击退时立即失去本防具",
+      "carrier": [
+        "铁桶坚果气球僵尸",
+        "铁桶豌豆气球僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:B-帽子-2",
+      "wikiId": "B-帽子-2",
+      "zombieId": "004",
+      "name": "铁桶",
+      "title": "铁桶",
+      "type": "一类防具",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": 1100,
+      "traits": null,
+      "carrier": [
+        "铁桶僵尸",
+        "鸭子救生圈铁桶僵尸",
+        "武装铁桶豌豆僵尸",
+        "铁桶读报僵尸",
+        "铁桶撑杆僵尸"
+      ],
+      "droppable": [
+        "铁桶坚果僵尸",
+        "铁桶豌豆僵尸",
+        "武装铁桶豌豆僵尸",
+        "铁桶豌豆气球僵尸",
+        "铁桶坚果气球僵尸"
+      ]
+    },
+    {
+      "id": "weapon:P-报纸-7",
+      "wikiId": "P-报纸-7",
+      "zombieId": "082",
+      "name": "铁桶报纸",
+      "title": "铁桶报纸",
+      "type": "二类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1100,
+      "traits": "报纸存在时，为本行读报僵尸提供50护甲(33%减伤)\n报纸掉落后，护甲提升至100(50%减伤)",
+      "carrier": [
+        "铁桶读报僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:D-坚果-04-2",
+      "wikiId": "D-坚果-04",
+      "zombieId": "106铁桶",
+      "name": "铁桶坚果头",
+      "title": "铁桶坚果头",
+      "type": "一类防具",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": 2200,
+      "traits": "因损耗韧性失去本防具时不会显示相应动画\n被磁力菇夺走时僵尸立即死亡",
+      "carrier": [
+        "铁桶坚果僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:V-玩偶匣-1",
+      "wikiId": "V-玩偶匣-1",
+      "zombieId": "024",
+      "name": "玩偶匣",
+      "title": "玩偶匣",
+      "type": "武器",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": null,
+      "traits": "携带一段时间后会产生玩偶匣爆炸，对半径1.48格的植物造成100w伤害，并摧毁携带的偶匣僵尸]]/使携带的丑王僵尸]]狂暴\n丑跳跳王]]、偶匣跳跳僵尸]]、偶匣跳跳王]]和魂玩偶匣跳跳王]]的玩偶匣仅能被力菇王]]吸引",
+      "carrier": [
+        "玩偶匣僵尸",
+        "小丑王僵尸",
+        "飞艇僵尸",
+        "小丑跳跳王",
+        "玩偶匣跳跳僵尸",
+        "玩偶匣跳跳王",
+        "惊魂玩偶匣跳跳王",
+        "小丑爆破王"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:C-头盔-05",
+      "wikiId": "C-头盔-05",
+      "zombieId": "078",
+      "name": "无色橄榄头盔",
+      "title": "无色橄榄头盔",
+      "type": "一类防具",
+      "magnetism": "强磁性",
+      "pumpkinMagnet": "是",
+      "toughness": 1400,
+      "traits": null,
+      "carrier": [
+        "无色橄榄球僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:G-巨人头盔-1",
+      "wikiId": "G-巨人头盔-1",
+      "zombieId": "043",
+      "name": "武装头盔",
+      "title": "武装头盔",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 24000,
+      "traits": null,
+      "carrier": [
+        "武装巨人僵尸",
+        "特种武装巨人"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:W-镐子-8",
+      "wikiId": "W-镐子-8",
+      "zombieId": "318",
+      "name": "下界合金镐",
+      "title": "下界合金镐",
+      "type": "武器",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "携带时可以挖掘植物\n每次攻击都会赋予植物2000挖掘值，累计挖掘值超过植物血量时将其秒杀",
+      "carrier": [
+        "下界合金矿镐僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:W-镐子-9",
+      "wikiId": "W-镐子-9",
+      "zombieId": "319",
+      "name": "下界合金钻",
+      "title": "下界合金钻",
+      "type": "武器",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "携带时可以挖掘植物\n下界合金钻僵尸：每次攻击赋予4000挖掘值，会在2~8列随机出土\n武装下界合金钻僵尸：每次攻击赋予8000挖掘值。出场时携带附近的非载具僵尸一起潜入地下，会与携带的僵尸一起出土",
+      "carrier": [
+        "下界合金钻僵尸",
+        "武装下界合金钻僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:F-小丑头套-1",
+      "wikiId": "F-小丑头套-1",
+      "zombieId": "030",
+      "name": "小丑王头套",
+      "title": "小丑王头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 720,
+      "traits": null,
+      "carrier": [
+        "小丑王僵尸",
+        "玩偶匣跳跳僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:O-盾牌-7",
+      "wikiId": "O-盾牌-7",
+      "zombieId": "050",
+      "name": "雪盾",
+      "title": "雪盾",
+      "type": "二类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 2200,
+      "traits": "携带者可以将距离发射方3格以外的植物子弹转化为雪球并反弹",
+      "carrier": [
+        "雪盾僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:@-鸭子",
+      "wikiId": "@-鸭子",
+      "zombieId": "011",
+      "name": "鸭子救生圈",
+      "title": "鸭子救生圈",
+      "type": "装备",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "携带时使僵尸不会被淹死，特定僵尸生成行有水路格子时，自动获得鸭子救生圈",
+      "carrier": [
+        "普僵",
+        "路障僵尸",
+        "铁桶僵尸",
+        "鸭子救生圈僵尸‎",
+        "鸭子救生圈路障僵尸",
+        "鸭子救生圈铁桶僵尸",
+        "钻石盲盒僵尸",
+        "黄金盲盒僵尸",
+        "盲盒僵尸",
+        "木桩僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:D-坚果-06",
+      "wikiId": "D-坚果-06",
+      "zombieId": "129",
+      "name": "阳光帝果头",
+      "title": "阳光帝果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1100,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "阳光帝果僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:D-坚果-05",
+      "wikiId": "D-坚果-05",
+      "zombieId": "128",
+      "name": "阳光坚果头",
+      "title": "阳光坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1100,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "阳光坚果僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:P-报纸-2",
+      "wikiId": "P-报纸-2",
+      "zombieId": "104",
+      "name": "樱桃报纸",
+      "title": "樱桃报纸",
+      "type": "二类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 200,
+      "traits": null,
+      "carrier": [
+        "樱桃读报僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:D-坚果-03",
+      "wikiId": "D-坚果-03",
+      "zombieId": "107",
+      "name": "樱桃坚果头",
+      "title": "樱桃坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1100,
+      "traits": "携带时受到的樱桃爆炸伤害减半\n失去本防具时不会显示相应动画",
+      "carrier": [
+        "樱桃坚果僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:P-报纸-4",
+      "wikiId": "P-报纸-4",
+      "zombieId": "203",
+      "name": "樱桃书刊",
+      "title": "樱桃书刊",
+      "type": "二类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1500,
+      "traits": "防具存在时无法被攻击直接赋予寒冷，本体免疫伤害和灰烬斩杀\n究极Z教授受到刺]]类植物刺击时，立即失去本防具",
+      "carrier": [
+        "樱桃机枪读报僵尸",
+        "樱桃机枪学者僵尸",
+        "樱桃机枪学士僵尸",
+        "樱桃机枪硕士僵尸",
+        "究极Z教授"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:E-高坚果-06",
+      "wikiId": "E-高坚果-06",
+      "zombieId": "218",
+      "name": "渊海三叉戟高坚果头",
+      "title": "渊海三叉戟高坚果头",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 24000,
+      "traits": "失去本防具时不会显示相应动画",
+      "carrier": [
+        "究极渊海三叉戟"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:O-盾牌-4",
+      "wikiId": "O-盾牌-4",
+      "zombieId": "072",
+      "name": "咒梯",
+      "title": "咒梯",
+      "type": "二类防具",
+      "magnetism": "弱磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1350,
+      "traits": "免疫普通磁力菇，放置到植物上后，才能被有磁王]]词条的磁力菇王吸引\n搭梯后梯子所在格的植物受到诅咒，咒梯僵尸受到的伤害转移至该植物\n转移伤害超过8000后咒梯自动销毁，咒梯僵尸死亡时咒梯消失",
+      "carrier": [
+        "咒梯僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:W-镐子-7",
+      "wikiId": "W-镐子-7",
+      "zombieId": "058",
+      "name": "钻石镐",
+      "title": "钻石镐",
+      "type": "武器",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": null,
+      "traits": "携带时可以挖掘植物\n每次攻击时：对韧性不高于32000的防御类植物增加500挖掘值，其他防御类植物则增加100挖掘值",
+      "carrier": [
+        "钻石矿工"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:A-头套-3",
+      "wikiId": "A-头套-3",
+      "zombieId": "215",
+      "name": "钻石盲盒头套",
+      "title": "钻石盲盒头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 1100,
+      "traits": "携带者失去本防具时立即死亡，然后原地生成随机究极僵尸\n失去本防具时1%概率给予玩家1个随机词条，然后60秒内不再判定，所有盲盒头套失去时共享此判定",
+      "carrier": [
+        "钻石盲盒僵尸"
+      ],
+      "droppable": []
+    },
+    {
+      "id": "weapon:A-头套-6",
+      "wikiId": "A-头套-6",
+      "zombieId": "021",
+      "name": "钻石套娃头套",
+      "title": "钻石套娃头套",
+      "type": "一类防具",
+      "magnetism": "无磁性",
+      "pumpkinMagnet": "否",
+      "toughness": 3000,
+      "traits": "携带者失去本防具时立即死亡，然后原地生成金套娃僵尸]]",
+      "carrier": [
+        "钻石套娃僵尸"
+      ],
+      "droppable": []
+    }
+  ]
+}

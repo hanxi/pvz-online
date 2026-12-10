@@ -1,0 +1,13 @@
+/gen/
+/build/
+/.shots/
+/save.json
+*.log
+__pycache__/
+*.pyc
+*.orig
+*.rej
+.DS_Store
+
+# 临时探查脚本（一次性，不进库）
+/tools/_tmp_*.py

@@ -1,0 +1,61 @@
+diff --git a/src/spritemgr.c b/src/spritemgr.c
+index cabf5fb..d54070a 100644
+--- a/src/spritemgr.c
++++ b/src/spritemgr.c
+@@ -31,9 +31,7 @@ lbank_add(lua_State *L) {
+ 		return luaL_error(L, "Invalid sprite size (%d * %d)", w, h);
+ 	if (dx < -0x8000 || dx > 0x7fff || dy < -0x8000 || dy > 0x7ffff)
+ 		return luaL_error(L, "Invalid sprite offset (%d * %d)", dx, dy);
+-	if (solid) {
+-		w |= SOLID_MASK;
+-	}
++	r->solid = solid ? 1 : 0;
+ 	r->u = w;
+ 	r->v = h;
+ 	r->off = (dx + 0x8000) << 16 | (dy + 0x8000);
+@@ -44,13 +42,12 @@ lbank_add(lua_State *L) {
+ 
+ static void
+ gen_rect_uv(struct sprite_rect *rect, stbrp_rect *sr) {
+-	if (rect->u & SOLID_MASK) {
+-		rect->u = (sr->x + 2) << 16 | (rect->u & ~SOLID_MASK);
+-		rect->v = (sr->y + 2) << 16 | rect->v;
+-	} else {
+-		rect->u = (sr->x+1) << 16 | rect->u;
+-		rect->v = (sr->y+1) << 16 | rect->v;
+-	}
++	// 每次都干净重写：低 16 位是长宽，高 16 位是坐标。
++	// 旧写法 `| rect->u` 会把上一次的 x OR 进来，第二次打包（重排最后一页）时坐标越界。
++	int x = sr->x + (rect->solid ? 2 : 1);
++	int y = sr->y + (rect->solid ? 2 : 1);
++	rect->u = (uint32_t)(x << 16 | (rect->u & 0xffff));
++	rect->v = (uint32_t)(y << 16 | (rect->v & 0xffff));
+ }
+ 
+ static int
+@@ -67,10 +64,9 @@ pack_sprite(struct sprite_bank *b, stbrp_context *ctx, stbrp_node *tmp, stbrp_re
+ 			rect->texid = last_texid;
+ 			stbrp_rect * sr = &srect[rect_i++];
+ 			sr->id = i;
+-			unsigned w = rect->u;
+-			unsigned h = rect->v;
+-			if (w & SOLID_MASK) {
+-				w &= ~SOLID_MASK;
++			unsigned w = rect->u & 0xffff;
++			unsigned h = rect->v & 0xffff;
++			if (rect->solid) {
+ 				w += 2;
+ 				h += 2;
+ 			}
+diff --git a/src/spritemgr.h b/src/spritemgr.h
+index 4dfc4e0..acdf64f 100644
+--- a/src/spritemgr.h
++++ b/src/spritemgr.h
+@@ -11,6 +11,7 @@ struct sprite_rect {
+ 	uint32_t off;	// (dx + 0x8000) << (dy + 0x8000)
+ 	uint32_t u;		// x << 16 | w
+ 	uint32_t v;		// y << 16 | h
++	uint32_t solid;		// solid 标记单独存，不借用 u 的 bit31（否则写坐标时会被抹掉）
+ };
+ 
+ struct sprite_bank {

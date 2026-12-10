@@ -1,0 +1,182 @@
+[
+ {
+  "sprite": "ocean",
+  "score": 0.5074,
+  "rect": [
+   52,
+   488,
+   392,
+   176
+  ],
+  "scale": [
+   0.4,
+   0.4
+  ],
+  "pathId": 8132
+ },
+ {
+  "sprite": "beach",
+  "score": 0.5503,
+  "rect": [
+   618,
+   2,
+   392,
+   50
+  ],
+  "scale": [
+   0.4,
+   0.4
+  ],
+  "pathId": 22493
+ },
+ {
+  "sprite": "water",
+  "score": 0.6109,
+  "rect": [
+   1502,
+   768,
+   77,
+   78
+  ],
+  "scale": [
+   0.4,
+   0.4
+  ],
+  "pathId": 14782
+ },
+ {
+  "sprite": "c",
+  "score": 0.808,
+  "rect": [
+   1394,
+   50,
+   67,
+   68
+  ],
+  "scale": [
+   1.0,
+   1.0
+  ],
+  "pathId": 10387
+ },
+ {
+  "sprite": "Squalour",
+  "score": 0.3904,
+  "rect": [
+   1672,
+   726,
+   198,
+   174
+  ],
+  "scale": [
+   0.4,
+   0.4
+  ],
+  "pathId": 14983
+ },
+ {
+  "sprite": "buttonsmall",
+  "score": 0.8304,
+  "rect": [
+   1036,
+   102,
+   71,
+   29
+  ],
+  "scale": [
+   0.6,
+   0.6
+  ],
+  "pathId": 15433
+ },
+ {
+  "sprite": "SelectorScreen_ZenGarden",
+  "score": 0.5276,
+  "rect": [
+   192,
+   54,
+   77,
+   66
+  ],
+  "scale": [
+   0.4,
+   0.4
+  ],
+  "pathId": 14659
+ },
+ {
+  "sprite": "SelectorScreen_Almanac",
+  "score": 0.835,
+  "rect": [
+   1110,
+   836,
+   176,
+   178
+  ],
+  "scale": [
+   1.8,
+   1.8
+  ],
+  "pathId": 14707
+ },
+ {
+  "sprite": "SelectorScreen_Help1",
+  "score": 0.8498,
+  "rect": [
+   462,
+   252,
+   48,
+   24
+  ],
+  "scale": [
+   1.0,
+   1.0
+  ],
+  "pathId": 15357
+ },
+ {
+  "sprite": "SelectorScreen_Flower1",
+  "score": 0.714,
+  "rect": [
+   1508,
+   770,
+   54,
+   72
+  ],
+  "scale": [
+   1.5,
+   1.5
+  ],
+  "pathId": 14561
+ },
+ {
+  "sprite": "SelectorScreen_Flower2",
+  "score": 0.8786,
+  "rect": [
+   1434,
+   802,
+   75,
+   75
+  ],
+  "scale": [
+   1.7,
+   1.7
+  ],
+  "pathId": 16028
+ },
+ {
+  "sprite": "SelectorScreen_Flower3",
+  "score": 0.6947,
+  "rect": [
+   1436,
+   822,
+   24,
+   28
+  ],
+  "scale": [
+   0.5,
+   0.5
+  ],
+  "pathId": 14650
+ }
+]

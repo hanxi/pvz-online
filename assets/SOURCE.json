@@ -1,0 +1,20 @@
+{
+  "source": "../public/assets (PVZ 网页版工作区快照，已随仓库提交)",
+  "syncedAt": "2026-12-10",
+  "included": [
+    "portraits/wiki、backgrounds/wiki：data/pvzrh/4.1/{sprites,maps-bg,maps}.json 的路径溯源",
+    "anim-rigs/：tools/manifest/rig_entities.full.json 引用的 554 套骨架 JSON",
+    "anim-parts/：上述骨架实际引用的 6068 张部件贴图 + index.json 子集"
+  ],
+  "excluded": [
+    "anim-parts 里没有被任何骨架引用的贴图（全量 11061 张，约 100MB）",
+    "fonts woff2 子集（soluna 不支持 woff2）",
+    "anim/（Spine 烘焙帧，骨骼动画改用 anim-rigs + anim-parts 渲染，已从快照移除）"
+  ],
+  "counts": {
+    "anim-rigs": 554,
+    "anim-parts": 6068
+  },
+  "fonts": "由 apk-extract/extracted/fonts 复制的 TTF: fzcq/黑体/汉仪夏日体W/LiberationSans",
+  "notes": "webp 由 tools/pack_atlas.py 构建期转 PNG；copyright 归游戏方，仅非商业同人研究"
+}
