@@ -39,12 +39,13 @@ from pathlib import Path
 
 from PIL import Image
 
+from assets_closure import card_entries
+
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
 OUT = ROOT / "build" / "atlas"
 GEN = ROOT / "gen" / "data"
 MANIFEST = ROOT / "tools" / "manifest" / "rig_entities.json"
-ALIASES = ROOT / "tools" / "manifest" / "aliases.json"
 
 PAGE = 2048
 VRAM_PER_PAGE = PAGE * PAGE * 4
@@ -85,7 +86,7 @@ PAD_COPY = False
 SOLID = False
 
 # 代码里按短名引用的切片：其余 UI 一律 ui_<stem>
-UI_SHORT = {"packetDefault": "packet", "sun": "sun",
+UI_SHORT = {"packetDefault": "packet", "sun": "sun", "mower": "mower",
             "seedBank": "seedBank", "seedChooser": "seedChooser"}
 # 投影用的僵尸名启发式（骨架 JSON 里没有 kind 字段）
 ZOMBIE_RE = re.compile(
@@ -328,36 +329,15 @@ def _fx_items():
     return out
 
 
-def _portrait_index():
-    """立绘 stem -> 路径（plants / zombies 合并）。大小写不敏感：
-    SnowPea 的别名目标是 SnowPeashooter，而文件名是 SnowPeaShooter.png。"""
-    idx = {}
-    for kind in ("plants", "zombies"):
-        d = ASSETS / "portraits" / "client" / kind
-        if not d.exists():
-            continue
-        for src in sorted(d.iterdir()):
-            if src.suffix.lower() in (".png", ".webp"):
-                idx.setdefault(src.stem, src)
-                idx.setdefault(src.stem.lower(), src)
-    return idx
+def card_items():
+    """cards 包的卡面立绘：名字直接用实体 id（HUD 的 sprites.get(kind) 免改）。
 
-
-def card_items(entities):
-    """启用实体的卡面立绘：名字直接用实体 key，HUD 的 sprites.get(kind) 免改。"""
-    idx = _portrait_index()
-    aliases = {}
-    if ALIASES.exists():
-        for kind in ("plants", "zombies"):
-            aliases.update(load_json(ALIASES).get(kind) or {})
+    口径统一放在 tools/assets_closure.py：骨架清单 + 关卡引用里没有骨架但有立绘的实体
+    （IceZombie / DancerPolZombie / plant-0222 …），否则这些卡永远没有图。
+    """
     out = []
-    for kind, key, _rig in entities:
-        alias = str(aliases.get(key) or "")
-        src = (idx.get(key) or idx.get(key.lower())
-               or (idx.get(alias) if alias else None) or idx.get(alias.lower()))
-        if not src:
-            continue
-        out.append({"name": key, "src": src, "group": "cards",
+    for name, src in card_entries():
+        out.append({"name": name, "src": src, "group": "cards",
                     "chapter": 0, "cap": CARD_MAX})
     return out
 
@@ -525,7 +505,7 @@ def main():
 
     dpr = plan_parts([e for e in entities], index, args.rig_src)
     groups = {"ui": [], "battle": [], "cards": []}
-    for it in _ui_items() + _bg_items() + _fx_items() + card_items(entities):
+    for it in _ui_items() + _bg_items() + _fx_items() + card_items():
         if not Path(it["src"]).exists():
             continue
         groups[it["group"]].append(apply_size(it))

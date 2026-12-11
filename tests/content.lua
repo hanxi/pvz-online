@@ -4,6 +4,8 @@ package.path = "./?.lua;" .. package.path
 
 local Validate = require "src.data.validate"
 local Catalog = require "src.data.catalog"
+-- 与 HUD 同一来源（Rules 在 units 之上还做过 id 归并，如 SnowPea → SnowPeaShooter）
+local Rules = require "src.battle.rules"
 
 local failures = 0
 local function check(name, ok, detail)
@@ -98,6 +100,21 @@ do
 		check("atlas 含 " .. name, info ~= nil and info.w > 0,
 			info and ("%s %dx%d"):format(info.bundle, info.w, info.h) or "nil")
 	end
+
+	-- 卡面命名：cards 包的条目名必须直接是实体 key——HUD 走 sprites.get(card.kind)，
+	-- 一旦打包名带上 ui_/fx_ 前缀或写错别名，卡面就只剩底卡与价格。
+	local cards, bad_card = 0, {}
+	for name, info in pairs(atlas or {}) do
+		if info.bundle == "cards" then
+			cards = cards + 1
+			if not (Rules.plants[name] or Rules.zombies[name]) then
+				bad_card[#bad_card + 1] = name
+			end
+		end
+	end
+	table.sort(bad_card)
+	check("cards 包条目都是实体 key", cards > 0 and #bad_card == 0,
+		("cards=%d bad=%s"):format(cards, table.concat(bad_card, ",", 1, math.min(#bad_card, 5))))
 end
 
 print("")

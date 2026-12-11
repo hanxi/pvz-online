@@ -17,6 +17,31 @@ def load(rel):
         return json.load(f)
 
 
+def visibility(closure_plants, closure_zombies):
+    """关卡引用的实体有多少条至少有一条可见外观（骨骼或立绘）。
+
+    口径与 cards 包一致（tools/assets_closure.py）：有骨骼，或有立绘（清单实体 /
+    aliases / 关卡闭包里没骨骼但有立绘的那批）。与本次是否跑过 make assets 无关：
+    ASSETS_MINIMAL=1 时 gen/rigs 只剩小样，这里仍按清单算。
+    既无骨骼又无立绘的实体会在卡面留白、场上隐形（源码层只剩文字/空卡）。
+    """
+    from assets_closure import card_entries, manifest
+    have_rig = set((manifest().get("plants") or {}).keys()) \
+        | set((manifest().get("zombies") or {}).keys())
+    have_art = {name for name, _src in card_entries()}
+
+    refs = set(closure_plants) | set(closure_zombies)
+    no_art = sorted(k for k in refs if k not in have_rig and k not in have_art)
+    covered = len(refs) - len(no_art)
+    ratio = (covered / len(refs)) if refs else 0.0
+    print("  visible   : %d/%d (%.1f%%) 无骨骼也无立绘 %d" % (
+        covered, len(refs), ratio * 100, len(no_art)))
+    if no_art:
+        print("    no_art: %s%s" % (
+            ", ".join(no_art[:10]), " ..." if len(no_art) > 10 else ""))
+    return ratio
+
+
 def main():
     stages = load("data/client/stages.json")
     plants = load("data/pvzrh/4.1/plants.json") or {}
@@ -87,6 +112,9 @@ def main():
     if iz_no_redline:
         print("    IZ 无 redlineColumn: %d 关（允许，但需确认是自动图关卡）" % iz_no_redline)
 
+    # 可见外观：既无骨骼又无立绘的实体，卡面只能留白、场上只能隐形
+    visible_ratio = visibility(closure_plants, closure_zombies)
+
     failed = False
     if len(rows) != 297:
         print("  FAIL 关卡数应为 297，实际 %d" % len(rows), file=sys.stderr)
@@ -96,6 +124,10 @@ def main():
         failed = True
     if not closure_plants:
         print("  FAIL 植物闭包为空", file=sys.stderr)
+        failed = True
+    if visible_ratio < 0.90:
+        print("  FAIL 实体可见外观覆盖率 %.1f%% < 90%%（检查 rig_entities.full.json / aliases.json）"
+              % (visible_ratio * 100), file=sys.stderr)
         failed = True
     if not rows:
         print("empty stages", file=sys.stderr)

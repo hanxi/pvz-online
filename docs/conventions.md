@@ -73,7 +73,7 @@ net 独立；view / ui 依赖 core 与 soluna
 - `main.game` 是 datalist（`key : value`），值里不能有未加引号的空格。
 - `.dl` 清单由 `tools/pack_atlas.py`、`pack_audio.py`、`export_rig.py` 生成，**不手改**。
 - 图片只支持 PNG（引擎只编了 STBI PNG 解码）；音频用 ogg。
-- 素材/配表改动走 `tools/` 脚本，保持 `assets/manifest.json` 与 `data/SOURCE.json` 可追溯。
+- 素材/配表改动走 `tools/` 脚本，保持 `docs/apk-manifest.json`（客户端素材路径台账）与 `data/SOURCE.json` 可追溯。
 
 ## 7. 测试
 

@@ -1,20 +1,28 @@
 {
   "source": "../public/assets (PVZ 网页版工作区快照，已随仓库提交)",
   "syncedAt": "2026-12-10",
+  "trimmedAt": "2026-12-11",
   "included": [
-    "portraits/wiki、backgrounds/wiki：data/pvzrh/4.1/{sprites,maps-bg,maps}.json 的路径溯源",
+    "portraits/wiki、backgrounds/wiki：data/pvzrh/4.1/{sprites,maps-bg,maps}.json 的路径溯源（刻意保留）",
+    "portraits/client：cards 包会打包的立绘（清单实体 + 关卡闭包里没骨架但有立绘的实体，口径见 tools/assets_closure.py）",
+    "backgrounds/client：scenes/ 19 张 + menu/levelselect（atlas_plan._bg_items）",
     "anim-rigs/：tools/manifest/rig_entities.full.json 引用的 554 套骨架 JSON",
     "anim-parts/：上述骨架实际引用的 6068 张部件贴图 + index.json 子集"
   ],
   "excluded": [
+    "portraits/client 里 297 关不引用的 346 张立绘（约 22.0MB，2026-12-11 裁掉）",
+    "backgrounds/client 的旧单场景图 day/night/pool/roof/snow/fog/garden（已被 scenes/ 取代，约 1.3MB）",
     "anim-parts 里没有被任何骨架引用的贴图（全量 11061 张，约 100MB）",
     "fonts woff2 子集（soluna 不支持 woff2）",
     "anim/（Spine 烘焙帧，骨骼动画改用 anim-rigs + anim-parts 渲染，已从快照移除）"
   ],
   "counts": {
     "anim-rigs": 554,
-    "anim-parts": 6068
+    "anim-parts": 6068,
+    "portraits/client": 538,
+    "backgrounds/client": 21
   },
+  "fingerprint": "assets/assets.lock.json（每目录 files/bytes + 清单 sha256；素材变动后 make assets-update）",
   "fonts": "由 apk-extract/extracted/fonts 复制的 TTF: fzcq/黑体/汉仪夏日体W/LiberationSans",
   "notes": "webp 由 tools/pack_atlas.py 构建期转 PNG；copyright 归游戏方，仅非商业同人研究"
 }
