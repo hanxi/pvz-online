@@ -72,19 +72,30 @@ print(("  构建 %d 关，跑完 %d 关 / %d tick，用时 %.2fs")
 
 -- 场景网格必须落在设计画布内：客户端有几套 6 行地图的格高没跟着行数改，
 -- 旧代码里旅行屋顶第 6 行整个在 1080 下面（种下去看不见）。
+-- 现在只允许「最后一行被画布切掉一点」（超过半步才压格）：6 行泳池
+-- 172+6×156=1108 正好是把底行下半截切掉，与背景美术自身的裁切一致；这种溢出
+-- 不能靠压格高来藏，否则第 2 行起每行都往上漂，植物落点与格线对不上。
 do
 	local config = require "src.config"
 	local Board = require "src.core.board"
 	local bad = {}
 	for key in pairs(Catalog.scenes() or {}) do
 		local b = Board.of(key)
-		if b.y + b.rows * b.ch > config.design.h + 0.01
-			or b.x + b.cols * b.cw > config.design.w + 0.01 then
+		local over_h = b.y + b.rows * b.ch - config.design.h
+		local over_w = b.x + b.cols * b.cw - config.design.w
+		-- 底/右至少还要有一整行在画布里，且溢出不超过半步
+		if over_h > b.ch * 0.5 + 0.01 or over_w > b.cw * 0.5 + 0.01
+			or b.y + (b.rows - 1) * b.ch >= config.design.h then
 			bad[#bad + 1] = ("%s bottom=%d right=%d"):format(
 				tostring(key), math.floor(b.y + b.rows * b.ch), math.floor(b.x + b.cols * b.cw))
 		end
 	end
-	check("场景网格不越出 1920x1080 画布", #bad == 0, table.concat(bad, "; "))
+	check("场景网格只在画布边缘裁掉半步以内", #bad == 0, table.concat(bad, "; "))
+
+	-- 6 行泳池（172 + 6×156 = 1108）：格高必须用实测值，不能被压成 151.3；
+	-- 压格高正是「植物落点与背景格线对不上」的根因
+	local pool = Board.of("NightPool")
+	check("6 行泳池格高保持实测值 156", math.abs(pool.ch - 156) < 1e-6, tostring(pool.ch))
 end
 
 -- 客户端把「没填」写成 0：首波/间隔按默认 20s，不能开场立刻刷怪。

@@ -62,12 +62,15 @@ function Board.of(key)
 	-- 客户端场景表里有几套 6 行 / 7 行地图的格高没有跟着行数改（旅行屋顶是
 	-- 6×180=1080，底行会整个落到画布外）。这里按设计画布兜底裁格：宁可每格
 	-- 略矮，也不能让最下一行种下去看不见。横向同理（中段地图 10 列会越右边界）。
+	-- 但只容忍「一格以内」的溢出：6 行泳池 172+6×156=1108 只是底行被画布切掉
+	-- 28px（背景美术自己也是按这个裁的）。以前只要超出 1px 就整格缩，第 2 行起
+	-- 每行往上漂 4~5px，植物落点和背景画的地砖格线对不上。
 	local max_h = config.design.h - y
-	if max_h > 0 and rows * ch > max_h then
+	if max_h > 0 and rows * ch > max_h + ch * 0.5 then
 		ch = max_h / rows
 	end
 	local max_w = config.design.w - x
-	if max_w > 0 and cols * cw > max_w then
+	if max_w > 0 and cols * cw > max_w + cw * 0.5 then
 		cw = max_w / cols
 	end
 	local b = finish({
