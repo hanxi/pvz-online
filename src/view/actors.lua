@@ -4,6 +4,8 @@
 local rig = require "src.view.rig"
 local sprites = require "src.view.sprites"
 local rigs = require "gen.rigs"
+-- 种植破土：从土里长出来时把「地面以下」的部分裁掉（材质缺省时退化为纯位移，不会崩）
+local has_clip, matclip = pcall(require, "soluna.material.clip")
 
 local M = {}
 local Actors = {}
@@ -24,6 +26,7 @@ function M.new(opts)
 		plants = {},   -- [id] = { rig, entity }
 		zombies = {},  -- [id] = { rig, entity }
 		appear = {},   -- kind -> { rig = true } / { sprite = id, w, h } / false（确认无外观）
+		ghosts = {},   -- kind -> 选中卡片时跟随鼠标的预览（不带透明度，与客户端一致）
 		plant_h = PLANT_HEIGHT * cell_h / BASE_CELL_H,
 		zombie_h = ZOMBIE_HEIGHT * cell_h / BASE_CELL_H,
 	}, Actors)
@@ -74,6 +77,39 @@ local function make_rig(kind, height)
 	return rig.new(kind, { unit = height / info.height })
 end
 
+-- 种植破土：0 ~ SPROUT_TIME 内植株从地面以下升上来，并把土里的部分裁掉。
+-- 客户端植物骨架没有独立的 plant/rise clip（PeaShooter 只有 idle/shoot），
+-- 所以用「位移 + 地面裁剪」复现顶破土的感觉，再配合 battle 里的泥土粒子。
+-- 两点别改，否则观感会从“顶出土”变成“从土里蹦出来”：
+--   1) 起手必须**整株**埋没（SPROUT_DEPTH > 1）：只埋 6 成会先露出一截、再整株上窜；
+--   2) 不做缩放弹簧：植株体积变化会被读成“跳”，上来时保持原尺寸。
+local SPROUT_TIME = 0.38
+local SPROUT_DEPTH = 1.02    -- 初始埋深（相对株高）：顶部刚好在地面线以下
+-- 调试开关：PVZ_SPROUT=off 关掉出土，对比原版节奏（Web 端用 ?pvz_sprout=off）
+local sprout_off = os.getenv("PVZ_SPROUT") == "off"
+
+local function sprout(age, height)
+	if sprout_off then
+		return 0, 1
+	end
+	local u = math.min(1, (age or 0) / SPROUT_TIME)
+	if u >= 1 then
+		return 0, 1
+	end
+	-- smoothstep：先顶住土皮、破口后加速、末尾收住，比 ease-out 更像“被土顶上来”
+	local e = u * u * (3 - 2 * u)
+	return (1 - e) * height * SPROUT_DEPTH, 1
+end
+
+-- 骨架脚底相对锚点的偏移（设计 px）：rig 绘制时 oy = y + foot * unit
+local function foot_px(kind, height)
+	local meta = rigs[kind]
+	if not meta or not meta.height or meta.height <= 0 then
+		return 0
+	end
+	return (meta.foot or 0) * (height / meta.height)
+end
+
 function Actors:plant_actor(plant)
 	local actor = self.plants[plant.id]
 	if not actor then
@@ -82,9 +118,9 @@ function Actors:plant_actor(plant)
 			return nil
 		end
 		r:play("idle")
-		-- age 用来播“种下弹出”的第一次缩放（客户端种植没有独立 clip，
-		-- 但落土那一下有明显弹出；0.28s 内从 0.62 长到 1.06 再回 1）。
-		actor = { rig = r, entity = plant, age = 0 }
+		-- age 驱动「破土」：种下去先埋在地面以下，再顶出来（见 sprout()）。
+		-- 预置植物（prePlant / IZ 防守方）开局就在地里，不播出土。
+		actor = { rig = r, entity = plant, age = plant.pre and SPROUT_TIME or 0 }
 		self.plants[plant.id] = actor
 	end
 	return actor
@@ -156,27 +192,24 @@ function Actors:update(world, dt)
 	end
 end
 
--- 种植弹出：前半段快速长高，后半段轻微过冲回落。u∈[0,1)
-local function pop_scale(age)
-	local u = age / 0.28
-	if u >= 1 then
-		return 1
-	end
-	-- ease-out-back 的轻量版：0.62 → 1.06 → 1.0
-	if u < 0.55 then
-		local t = u / 0.55
-		return 0.62 + 0.44 * (1 - (1 - t) * (1 - t))
-	end
-	local t = (u - 0.55) / 0.45
-	return 1.06 - 0.06 * t
-end
-
-function Actors:draw_plants(batch, world, placeholder)
+-- 种植破土：0 ~ SPROUT_TIME 内植株从地面以下升上来，并由剪辑裁掉土里的部分。
+-- 客户端植物骨架没有独立的 plant/rise clip，靠位移 + 地面裁剪复现「顶破土」的感觉。
+function Actors:draw_plants(batch, world, placeholder, cw)
 	for _, plant in ipairs(world.plants) do
 		local actor = self.plants[plant.id]
 		if actor then
-			local s = pop_scale(actor.age or 1)
-			actor.rig:draw(batch, plant.x, plant.y, s)
+			local dy, s = sprout(actor.age, self.plant_h)
+			if dy > 0 and has_clip then
+				-- 只在破土那一小会儿用剪辑：地面以上可见、以下被土盖住
+				local half = (cw or 160) * 1.2
+				local ground = plant.y + foot_px(plant.kind, self.plant_h)
+				local top = ground - self.plant_h * 2.2
+				batch:add(matclip.rect(half * 2, ground - top), plant.x - half, top)
+				actor.rig:draw(batch, plant.x, plant.y + dy, s)
+				batch:add(matclip.rect())
+			else
+				actor.rig:draw(batch, plant.x, plant.y + dy, s)
+			end
 		else
 			local look = self:appearance(plant.kind)
 			if look and look.sprite then
@@ -224,6 +257,46 @@ function Actors:draw_zombies(batch, world)
 			draw_portrait(batch, self:appearance(zombie.kind), zombie.x, zombie.y, self.zombie_h)
 		end
 	end
+end
+
+-- 选卡预览：返回这个实体的静态外观（骨架取 idle/walk 首帧），供场景跟随鼠标画落点。
+-- 与场上实体同一套高度/脚底口径，预览里的尺寸就是真正种下去/放下去的尺寸。
+function Actors:ghost(kind, zombie)
+	local got = self.ghosts[kind]
+	if got == nil then
+		local h = zombie and self.zombie_h or self.plant_h
+		local r = make_rig(kind, h)
+		if r then
+			r:play(zombie and "walk" or "idle")
+			r.blend_from = nil
+			r:update(0)
+			got = { rig = r, height = h }
+		else
+			local look = self:appearance(kind)
+			if look and look.sprite then
+				got = { sprite = look.sprite, w = look.w, hh = look.h, height = h }
+			elseif sprites.known(kind) then
+				return nil      -- 图集里有但所在包还没上：不要缓存成“没外观”
+			else
+				got = false
+			end
+		end
+		self.ghosts[kind] = got
+	end
+	return got or nil
+end
+
+function Actors:draw_ghost(batch, kind, x, y, zombie)
+	local g = self:ghost(kind, zombie)
+	if not g then
+		return false
+	end
+	if g.rig then
+		g.rig:draw(batch, x, y)
+	else
+		draw_portrait(batch, { sprite = g.sprite, w = g.w, h = g.hh }, x, y, g.height)
+	end
+	return true
 end
 
 return M

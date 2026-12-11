@@ -10,6 +10,7 @@ local rigs = require "gen.rigs"
 local Rules = require "src.battle.rules"
 local config = require "src.config"
 local i18n = require "src.ui.i18n"
+local sun_art = require "src.view.sun"
 
 local Hud = {}
 Hud.__index = Hud
@@ -32,7 +33,8 @@ local PAUSE = { x = 1796, y = 22, w = 100, h = 64 }
 local BAR = { x = 1240, y = 1028, w = 380, h = 28 }
 local WAVE = { w = 216, h = 44, dx = 0, dy = -62 }
 -- 玩法美术（太阳/割草机）仍在 assets/fx，进战斗包；卡框与 HUD 其它元素自绘。
-local SUN_ART = "fx_sun_Sun1_19523"
+-- 太阳是三层叠图（Sun3+Sun2+Sun1），见 src/view/sun.lua。
+local SUN_SIZE = 74
 
 local MASK_STEPS = 20
 -- 冷却/阳光不足的遮罩：半透明深棕（不能直接用不透明的 c.ink）
@@ -190,22 +192,20 @@ function Hud:pause_at(x, y)
 	return x >= PAUSE.x and x < PAUSE.x + PAUSE.w and y >= PAUSE.y and y < PAUSE.y + PAUSE.h
 end
 
-function Hud:draw(batch, world, scene)
-	local c = theme.colors
+-- 顶栏底色：单独一层。第 1 行的僵尸头会伸到棕色条上方，世界层（植物/僵尸）必须压
+-- 在它上面，卡片/阳光/暂停这些控件再压到世界上一层（顺序见 src/scenes/battle.lua）。
+function Hud:draw_band(batch)
 	batch:add(self.top_bar, 0, 0)
 	batch:add(self.top_glow, 0, 0)
 	batch:add(self.top_edge, 0, TOP_BAR_H - 4)
+end
 
-	-- 阳光胶囊 + 亮黄太阳 + 棕色数字
+function Hud:draw(batch, world, scene)
+	local c = theme.colors
+
+	-- 阳光胶囊 + 三层太阳 + 棕色数字
 	self.sun:draw(batch)
-	local sun_icon = sprites.get(SUN_ART)
-	if sun_icon then
-		local sw, sh = sprites.size(SUN_ART)
-		local s = 60 / math.max(sw, sh)
-		batch:layer(s, SUN.x + 22, SUN.y + (SUN.h - 60) / 2)
-		batch:add(sun_icon, 0, 0)
-		batch:layer()
-	else
+	if not sun_art.draw(batch, SUN.x + 22 + SUN_SIZE / 2, SUN.y + SUN.h / 2, SUN_SIZE) then
 		batch:add(self.sun_fallback, SUN.x + 24, SUN.y + (SUN.h - 56) / 2)
 	end
 	text.draw(batch, 6, tostring(world.sun), SUN.x + 88, SUN.y, SUN.w - 110, SUN.h, c.text_ink, "l")

@@ -18,6 +18,7 @@ local Day = require "src.modes.day"
 local Actors = require "src.view.actors"
 local Hud = require "src.ui.hud"
 local assets = require "src.boot.assets"
+local sun_art = require "src.view.sun"
 local perf = require "src.core.perf"
 local i18n = require "src.ui.i18n"
 
@@ -26,9 +27,17 @@ local M = {}
 local HOVER_OK = 0x33ffe066
 local HOVER_BAD = 0x55ff4444
 
--- 玩法美术（割草机/太阳）随特效包进战斗；UI 切片已不再使用。
+-- 玩法美术（割草机随特效包进战斗）；UI 切片已不再使用。
 local MOWER_ART = "fx_mower"
-local SUN_ART = "fx_sun_Sun1_19523"
+-- 阳光是三层叠图（Sun3+Sun2+Sun1），缩放按外层星芒直径算，见 src/view/sun.lua。
+local SUN_SIZE = 96
+-- 种植破土的泥土（客户端 dirtbig / dirtsmall 精灵表，已按 Sprite 矩形裁成单块）
+local DIRT_ART = {
+	"fx_particles_dirtbig_0", "fx_particles_dirtbig_1", "fx_particles_dirtbig_2", "fx_particles_dirtbig_3",
+	"fx_particles_dirtbig_4", "fx_particles_dirtbig_5", "fx_particles_dirtbig_6", "fx_particles_dirtbig_7",
+	"fx_particles_dirtsmall_0", "fx_particles_dirtsmall_3", "fx_particles_dirtsmall_6",
+	"fx_particles_dirtsmall_9", "fx_particles_dirtsmall_12", "fx_particles_dirtsmall_15",
+}
 -- 子弹贴图按弹族分：僵尸子弹也是 pea，但外形不同，不能一律画成豌豆。
 local PROJ_ART = {
 	pea = "fx_projectiles_ProjectilePea",
@@ -165,6 +174,7 @@ function M:enter(app, params)
 	self.rewarded = false
 	self.fx = {}          -- 枪口/命中/爆炸的短命特效
 	self.fx_art = {}
+	self.dirt = {}        -- 种植破土甩出的土块（抛物落地）
 	self.intro_t = 0
 	self.intro_active = not (self.autoplay or os.getenv("PVZ_SKIP_INTRO")
 		or os.getenv("PVZ_NO_INTRO"))
@@ -392,6 +402,10 @@ function M:handle_events()
 		local kind = ev.type
 		if kind == "plant" then
 			audio.play "plant"
+			-- 破土：植株头顶出土那一下再甩一把土块（落点用格子锚定）
+			if ev.col and ev.row then
+				self:spawn_dirt(self.board:col_center(ev.col), self.board:row_bottom(ev.row))
+			end
 		elseif kind == "shoot" then
 			audio.play "shoot"
 		elseif kind == "explode" then
@@ -458,19 +472,26 @@ local function draw_mowers(self, batch, world)
 	-- assets/fx/mower/mower.webp（图集名 fx_mower）；缺图时退回彩色 quad 占位
 	local icon = sprites.get(MOWER_ART)
 	local iw, ih = sprites.size(MOWER_ART)
+	-- 大小按格子走：客户端的割草机差不多一格宽（以前写死 58×40，只有小方块那么大）
+	local mw = self.board.cw * 0.96
+	local mh = self.board.ch * 0.66
+	-- mower.x 是碰撞用的逻辑位置，从草坪左沿 -46 起步向右滚；图里的车身在画面右半，
+	-- 所以把图的右缘钉在「第一列左沿 + cw*0.14」上，滚动时整张图跟着逻辑位置走。
+	local home = self.board.left - 46
 	for row = 1, self.board.rows do
 		local mower = world.mowers[row]
 		if mower and (not mower.used or mower.active) then
-			local y = self.board:row_bottom(row) - 40
+			local y = self.board:row_bottom(row)
 			if icon and iw > 0 and ih > 0 then
-				-- 底边对齐原 quad 的 y+34，宽高不超过 58×40
-				local s = math.min(58 / iw, 40 / ih)
-				batch:layer(s, mower.x - 2, y + 34 - ih * s)
+				local s = math.min(mw / iw, mh / ih)
+				local x = self.board.left + self.board.cw * 0.14 - mw + (mower.x - home)
+				batch:layer(s, x, y - 6 - ih * s)
 				batch:add(icon, 0, 0)
 				batch:layer()
 			else
-				batch:add(self.mower_body, mower.x, y)
-				batch:add(self.mower_top, mower.x, y + 4)
+				local x = mower.x - 2
+				batch:add(self.mower_body, x, y - 40)
+				batch:add(self.mower_top, x, y - 36)
 			end
 		end
 	end
@@ -499,15 +520,9 @@ local function draw_projectiles(self, batch, world)
 end
 
 local function draw_suns(self, batch, world)
-	local icon = sprites.get(SUN_ART)
 	for _, sun in ipairs(world.suns) do
-		if icon then
-			local sw, sh = sprites.size(SUN_ART)
-			local s = 54 / math.max(sw, sh)
-			batch:layer(s, sun.x - sw * s / 2, sun.y - sh * s / 2)
-			batch:add(icon, 0, 0)
-			batch:layer()
-		else
+		-- 三层星芒太阳；图集本帧还没到时退回一个黄圆，别让阳光隐形
+		if not sun_art.draw(batch, sun.x, sun.y, SUN_SIZE) then
 			batch:add(self.sun_bg, sun.x - 26, sun.y - 26)
 		end
 	end
@@ -518,19 +533,21 @@ local function draw_hover(self, batch)
 		return
 	end
 	local col, row = self.board:cell_at(self.mx, self.my)
-	if not col then
-		return
-	end
-	if self.world.iz then
-		-- IZ：放到点中的格子上（红线以右，允许与坚果重叠）
+	if col then
 		local x, y = self.board:cell_rect(col, row)
-		local ok = self.world:can_place_zombie(self.selected, row, col)
+		local ok
+		if self.world.iz then
+			-- IZ：放到点中的格子上（红线以右，允许与坚果重叠）
+			ok = self.world:can_place_zombie(self.selected, row, col)
+		else
+			ok = self.world:can_plant(col, row, self.selected)
+		end
 		batch:add(ok and self.hover or self.hover_bad, x + 3, y + 3)
-		return
 	end
-	local x, y = self.board:cell_rect(col, row)
-	local ok = self.world:can_plant(col, row, self.selected)
-	batch:add(ok and self.hover or self.hover_bad, x + 3, y + 3)
+	-- 手上那张卡对应实体跟着鼠标走（和客户端一致），格线高亮的是松手后的落点。
+	-- 预览用骨架 idle/walk 首帧，尺寸与场上实体同一口径。
+	local lift = self.world.iz and self.actors.zombie_h or self.actors.plant_h
+	self.actors:draw_ghost(batch, self.selected, self.mx, self.my + lift * 0.35, self.world.iz)
 end
 
 local function smoothstep(u)
@@ -613,6 +630,53 @@ local function draw_fx(self, batch)
 				batch:add(icon, 0, 0)
 				batch:layer()
 			end
+		end
+	end
+end
+
+-- 种植破土：种子落土时甩出一把土块（客户端 dirtbig/dirtsmall 颗粒，已裁成单块），
+-- 0.5s 内抛物落地并消失。纯表现层，不进 World / 帧同步。
+function M:spawn_dirt(x, y)
+	local n = math.min(8, #DIRT_ART)
+	for i = 1, n do
+		local u = (i - 1) / (n - 1)          -- 0..1 横向铺开
+		local dir = u * 2 - 1                 -- -1..1
+		self.dirt[#self.dirt + 1] = {
+			art = DIRT_ART[(i * 3) % #DIRT_ART + 1],
+			x = x + dir * 26,
+			y = y - 8,
+			vx = dir * 150,
+			vy = -230 - 40 * (i % 3),
+			t = 0,
+			life = 0.42 + 0.05 * (i % 3),
+			scale = 0.9 + 0.12 * (i % 3),
+		}
+	end
+end
+
+local function update_dirt(self, dt)
+	for i = #self.dirt, 1, -1 do
+		local d = self.dirt[i]
+		d.t = d.t + dt
+		if d.t >= d.life then
+			table.remove(self.dirt, i)
+		else
+			d.vy = d.vy + 1100 * dt
+			d.x = d.x + d.vx * dt
+			d.y = d.y + d.vy * dt
+		end
+	end
+end
+
+local function draw_dirt(self, batch)
+	for _, d in ipairs(self.dirt) do
+		local id = fx_art(self, d.art)
+		if id then
+			local w, h = sprites.size(d.art)
+			local s = d.scale
+			batch:layer(s, d.x - w * s / 2, d.y - h * s / 2)
+			batch:add(id, 0, 0)
+			batch:layer()
 		end
 	end
 end
@@ -773,6 +837,7 @@ function M:frame(app, t)
 	self.actors:update(self.world, (self.paused or self.world.state ~= "playing") and 0 or dt * steps)
 	if not self.paused then
 		update_fx(self, dt * steps)
+		update_dirt(self, dt * steps)
 	end
 
 	-- 结算：胜利用一次就记档（星星 = 3 - 用掉的割草机）
@@ -837,11 +902,17 @@ function M:frame(app, t)
 	batch:layer(zoom, 0, (1 - zoom) * config.design.w / 2 + cam_x,
 		(1 - zoom) * config.design.h / 2)
 	draw_background(self, batch)
+	-- 顶栏棕色条先画：第 1 行的僵尸头会伸到条的高度里，世界层要盖在条上；
+	-- 卡片/阳光/暂停这些控件仍在世界层之后画（见下方 hud:draw）。
+	if not self.intro_active then
+		self.hud:draw_band(batch)
+	end
 	draw_mowers(self, batch, self.world)
 	self.actors:draw_plants(batch, self.world, function(b, plant)
 		draw_placeholder(self, b, plant)
-	end)
+	end, self.board.cw)
 	self.actors:draw_zombies(batch, self.world)
+	draw_dirt(self, batch)
 	draw_projectiles(self, batch, self.world)
 	draw_suns(self, batch, self.world)
 	draw_fx(self, batch)

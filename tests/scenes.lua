@@ -65,6 +65,9 @@ package.loaded["src.view.sprites"] = {
 	size = function()
 		return 100, 100
 	end,
+	known = function()
+		return false
+	end,
 	bundle = function()
 		return nil
 	end,
@@ -178,6 +181,25 @@ do
 			scene.board and tostring(scene.board.key) or "nil")
 		check("预置植物落地", #scene.world.plants > 0, tostring(#scene.world.plants))
 		check("有绘制调用", draws > 0, tostring(draws))
+
+		-- 选卡后鼠标移动：手上实体要跟着光标画预览（骨架/立绘缺图时不能崩）
+		local deck = scene.world.level.deck or {}
+		scene.selected = deck[1]
+		scene.mx, scene.my = scene.board:col_center(2), scene.board:row_bottom(2)
+		ok, err = pcall(function()
+			scene:frame(app, 0)
+		end)
+		check("选卡跟随鼠标预览不崩", ok and scene.selected == deck[1], tostring(err))
+
+		-- 种植破土：事件甩出土块，0.5s 内自己消失
+		scene:spawn_dirt(scene.board:col_center(3), scene.board:row_bottom(2))
+		local n = #scene.dirt
+		check("破土会甩出土块", n > 0, tostring(n))
+		scene.selected = nil
+		for _ = 1, 45 do
+			scene:frame(app, 0)
+		end
+		check("土块落地后清理干净", #scene.dirt == 0, tostring(#scene.dirt))
 
 		-- 结算面板：强制判负后应出现两个按钮，且「返回选关」可用
 		scene.world.state = "lost"
