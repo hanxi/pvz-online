@@ -209,10 +209,15 @@ local function round_rect(w, h, color, radius, opts)
 	}
 	local function build(S)
 		local W, H, bands = plan_bands(w, h, S)
-		local rim_dev = rim * S
-		-- 内圈（填充）在设计坐标里的高度：外框上下各让出 rim。圆角半径同样内缩 rim，
-		-- 所以内圈是和外轮廓同圆心的小一号圆角矩形。
-		local inner_h = h - rim * 2
+		-- 上下描边必须取同一个「整设备像素」厚度。rim*S 常带小数（S≈0.857 时 3*S=2.57），
+		-- 如果上下各自按设计坐标判窗口，一侧进 3 行、另一侧只进 2 行，底部描边就比顶部
+		-- 细一档，看着还是「底边不对」。四舍五入成整数后两侧共用。
+		local rim_px = 0
+		if rim > 0 then
+			rim_px = math.min(math.floor(H / 2), math.max(1, math.floor(rim * S + 0.5)))
+		end
+		local inner_h_dev = H - rim_px * 2
+		local dri = math.max(0, r - rim) * S      -- 内圈圆角半径（设备 px）
 		-- 先把几何相同（直边段）的相邻行并成一条，再建 quad
 		local merged = {}
 		for i = 1, #bands do
@@ -220,19 +225,18 @@ local function round_rect(w, h, color, radius, opts)
 			local lo, ro = edges(r, h, W, S, b.yc)
 			b.dx = lo                      -- 调试/测试用：这一行左侧内缩量（设备 px，浮点）
 			local li, ri
-			if rim > 0 then
-				-- ui 是「相对内圈顶边」的 y；到内圈底边的距离必须用 inner_h - ui，
-				-- 不能写成 h - ui：那样底部的内圈会多伸出 rim 厚，把整条底部描边盖掉
+			if rim_px > 0 then
+				-- uc 是「相对内圈顶边」的带中心（设备 px）；到底边的距离必须用 inner_h_dev - uc，
+				-- 不能用 H - uc：那样底部的内圈会多伸出 rim 厚，把整条底部描边盖掉
 				-- （表现是胶囊底边没有深棕边、直接是填充色，看起来「底边是错的」）。
-				local ui = b.yc - rim
-				if ui > 0.001 and ui < inner_h - 0.001 then
-					local di = math.min(ui, inner_h - ui)
-					local dri = r - rim
+				local uc = (b.y0 + b.y1) / 2 - rim_px
+				if uc > 0.001 and uc < inner_h_dev - 0.001 then
+					local di = math.min(uc, inner_h_dev - uc)
 					if di >= dri then
-						li, ri = rim_dev, W - rim_dev
+						li, ri = rim_px, W - rim_px
 					else
 						local dy = dri - di
-						local dx = (dri - math.sqrt(dri * dri - dy * dy)) * S + rim_dev
+						local dx = (dri - math.sqrt(dri * dri - dy * dy)) + rim_px
 						local cap = math.floor((W - 1) / 2)
 						if dx > cap then
 							dx = cap

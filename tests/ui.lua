@@ -337,30 +337,33 @@ do
 end
 
 -- 9) 描边容器（theme.frame / theme.bar 的 track 都走这条 rim 路径）：填充必须整整齐齐
--- 缩在描边带内侧。曾经 build() 把「内圈高度」当成 h（应为 h - rim*2），底部内圈多伸出
--- rim 厚，整条底边描边被填充盖掉——胶囊看着「底边是错的」。这里锁住顶部/底部描边等厚。
+-- 缩在描边带内侧，而且上下描边必须是**同一个整设备像素厚度**。
+-- 历史坑：build() 曾把「内圈高度」当成 h（应为 h - rim*2），底部内圈多伸出 rim 厚，
+-- 整条底边描边被填充盖掉——胶囊看着「底边是错的」；后来又按设计坐标判窗口，rim*S
+-- 带小数时（Web 超采样下 S≈0.857，3*S=2.57）一侧进 3 行、另一侧只进 2 行，底部仍比
+-- 顶部细一档。这里锁住：上下等厚（设备 px 严格相等）。
 do
 	local rim, w, h = 3, 240, 92
 	local fill, rim_color = 0xff00ff00, 0xff0000ff
 	local shape = theme.chunk(w, h, fill, h / 2, { rim = rim, rim_color = rim_color })
 	local bad = nil
-	for _, S in ipairs({ 1, 0.6648, 2, 3 }) do
+	for _, S in ipairs({ 1, 0.6648, 0.8567, 0.4204, 2, 3 }) do
 		theme.set_scale(S)
 		local rects = capture(shape)
 		local top, bottom = math.huge, -math.huge
 		for _, q in ipairs(rects) do
 			if q.c == fill then
-				top = math.min(top, q.y / S)
-				bottom = math.max(bottom, (q.y + q.h) / S)
+				top = math.min(top, q.y)
+				bottom = math.max(bottom, q.y + q.h)
 			end
 		end
-		local tol = 1.5 / S
-		if top < rim - tol then
-			bad = ("S=%.4f 填充顶端 %.3f 压进顶部描边（应 ≥ %d）"):format(S, top, rim)
-		elseif bottom > h - rim + tol then
-			bad = ("S=%.4f 填充底端 %.3f 压过底部描边（应 ≤ %d）"):format(S, bottom, h - rim)
-		elseif math.abs(top - (h - bottom)) > tol then
-			bad = ("S=%.4f 上下描边不等厚：顶 %.3f / 底 %.3f"):format(S, top, h - bottom)
+		local want = math.max(1, math.floor(rim * S + 0.5))
+		if top < want then
+			bad = ("S=%.4f 填充顶端 %d 压进顶部描边（应 ≥ %d 设备 px）"):format(S, top, want)
+		elseif shape.H - bottom < want then
+			bad = ("S=%.4f 填充底端 %d 盖过底部描边（应 ≤ %d 设备 px）"):format(S, shape.H - bottom, want)
+		elseif math.abs(top - (shape.H - bottom)) > 0.001 then
+			bad = ("S=%.4f 上下描边不等厚：顶 %.2f / 底 %.2f 设备 px"):format(S, top, shape.H - bottom)
 		end
 		if bad then
 			break
