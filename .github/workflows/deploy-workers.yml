@@ -1,0 +1,101 @@
+name: deploy-workers
+
+# 构建与本地完全一致：仓库根的 Dockerfile → 取 nginx 的站点产物 → wrangler deploy
+# （配置在 wrangler.jsonc：Worker 没有脚本，只托管 ./website/dist 静态资源）。
+#
+# 不用 Cloudflare 自己的 Git 构建（Workers Builds）：它的构建机没有 emcc/emsdk、
+# Pillow/fonttools，而 gen/、build/、soluna.wasm 都是 gitignore 的生成物，跑不了。
+#
+# 需要的仓库 Secrets（Settings → Secrets and variables → Actions）：
+#   CLOUDFLARE_API_TOKEN   Account → Workers Scripts → Edit（只勾这一项即可）
+#   CLOUDFLARE_ACCOUNT_ID  账号 ID（dashboard 右侧栏）
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '.shots/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-workers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: 检出（含 3rd 子模块）
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: docker/setup-buildx-action@v3
+
+      # runtime / side / resources / site 四段都靠层缓存，gha cache 命中后是分钟级。
+      - name: 构建 pvz-web 镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: pvz-web:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 取出站点产物 → website/dist
+        run: |
+          cid=$(docker create pvz-web:ci)
+          rm -rf website/dist
+          mkdir -p website/dist
+          docker cp "$cid:/usr/share/nginx/html/." website/dist/
+          docker rm "$cid"
+          # 50x.html 是 nginx 的默认错误页，静态托管不需要
+          rm -f website/dist/50x.html
+          # _headers 由 prepare:runtime 从 website/_headers 拷进 public/；缺了线上就没有
+          # COOP/COEP（白屏）也不会压缩，必须在这里拦住。
+          test -f website/dist/_headers || { echo "website/dist/_headers 缺失：检查 website/_headers 与 prepare-runtime.mjs" >&2; exit 1; }
+          test -f website/dist/index.html || { echo "website/dist/index.html 缺失：vite build 没成功？" >&2; exit 1; }
+          du -sh website/dist
+          find website/dist -type f | wc -l
+
+      - name: 检查凭据
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "缺少 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID，见 website/README.md 的「部署」一节" >&2
+            exit 1
+          fi
+
+      - name: 部署到 Cloudflare Workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 deploy 2>&1 | tee /tmp/deploy.log
+          url=$(grep -Eo 'https://[A-Za-z0-9._-]+\.workers\.dev' /tmp/deploy.log | head -1)
+          echo "SITE_URL=$url" >> "$GITHUB_ENV"
+          echo "站点：${url:-（未从日志解析到地址，看上面输出）}"
+
+      - name: 部署后自检
+        run: |
+          if [ -z "$SITE_URL" ]; then
+            echo "没解析到 workers.dev 地址，跳过自检（绑了自定义域名时属正常）"
+            exit 0
+          fi
+          echo "站点：$SITE_URL"
+          for i in 1 2 3 4 5; do
+            curl -fsS "$SITE_URL/" -o /dev/null 2>/dev/null && break
+            echo "第 $i 次探测未就绪，3s 后重试"; sleep 3
+          done
+          # COOP/COEP 缺失 = pthread 起不来（白屏），直接失败
+          curl -fsSI "$SITE_URL/" | grep -i 'cross-origin' || { echo "缺少 COOP/COEP 头：检查 _headers 是否在 assets 根目录" >&2; exit 1; }
+          # .lua 没被压缩只是慢，给警告不失败（Cloudflare 对 text/plain 才压）
+          curl -fsSI -H 'Accept-Encoding: br, gzip' "$SITE_URL/game/gen/data/plants.lua" | grep -i 'content-encoding' \
+            || echo "警告：plants.lua 没有 Content-Encoding —— _headers 里的 Content-Type 规则没生效" >&2

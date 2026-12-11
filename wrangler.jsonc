@@ -1,0 +1,17 @@
+// Cloudflare Workers 静态资源托管（没有 Worker 脚本，只发布 assets）。
+// 部署：npx wrangler deploy（CI 由 .github/workflows/deploy-workers.yml 用
+// CLOUDFLARE_API_TOKEN 调；本机可以先 npx wrangler@4 login 再 make deploy）。
+//
+// 站点产物由 Docker 构建生成到 website/dist（gen/、build/、soluna.wasm 都不是仓库
+// 内容，Cloudflare 自己的构建机编不出来，所以不要打开 Workers Builds 的 Git 自动构建）。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pvz-online",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./website/dist",
+    // 缺文件就老老实实 404，不要回 index.html：图集/配表缺失时要能在日志里看见，
+    // 而不是拿到一个 200 的 HTML 被 Lua 当二进制解析
+    "not_found_handling": "none"
+  }
+}
