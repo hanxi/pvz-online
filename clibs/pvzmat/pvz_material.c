@@ -221,7 +221,8 @@ lperspective_quad_sprite(lua_State *L) {
 	return material_push(L, material_id, &item);
 }
 
-static int
+// 非 static：wasm side module 的 web_init.c 要把这个模块注册进统一的 extlua_init。
+int
 luaopen_ext_material_perspective_quad(lua_State *L) {
 	luaL_checkversion(L);
 	luaL_Reg l[] = {
@@ -255,6 +256,8 @@ luaopen_foobar(lua_State *L) {
 	return 1;
 }
 
+#if !defined(PVZ_MAT_WEB_COMBINED)
+// wasm 构建把材质与网络桥合并进一个 side module，入口由 web_init.c 提供。
 EXTLUA_EXPORT int
 extlua_init(lua_State *L) {
 	luaapi_init(L);
@@ -267,3 +270,4 @@ extlua_init(lua_State *L) {
 	luaL_newlib(L, l);
 	return 1;
 }
+#endif

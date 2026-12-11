@@ -1,5 +1,5 @@
 -- 网络传输底座：native 用 lsocket（cloudwu/lsocket submodule），
--- Web 端在加载失败时换成 JS 桥（soluna_ws.js），上层接口不变。
+-- Web 端在加载失败时换成 netjs 桥（wasm side module），上层接口不变。
 --
 -- 适配目标（websocket.lua / http_conn.lua 只依赖这 4 个方法，全部非阻塞）：
 --   sock:status()     -> "connecting" | "open" | "closed" | "error"

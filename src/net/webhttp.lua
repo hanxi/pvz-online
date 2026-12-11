@@ -1,4 +1,5 @@
--- Web 端 HTTP：浏览器 fetch + JS 桥（clibs/netjs/soluna_http.js）。
+-- Web 端 HTTP：浏览器 fetch + soluna.netjs 桥（wasm side module 里的 EM_JS + C 侧
+-- 队列，见 clibs/netjs/soluna_netjs.c）。
 --
 -- 与 src/net/http_client.lua 同一套公开 API（request / update / cancel / close /
 -- stats），回调同样在 update 末尾派发。浏览器负责 TLS、重定向、连接复用与

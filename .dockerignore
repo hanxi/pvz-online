@@ -1,0 +1,16 @@
+# 构建上下文只带源文件：gen/ build/ bin/ 是管线产物，website/public 由 prepare:runtime 生成
+# /bin 只排除工程根（3rd/soluna/bin 是预编译引擎工具，必须保留）。
+.git
+gen
+build
+/bin
+.shots
+save.json
+*.log
+website/public
+website/node_modules
+website/dist
+**/__pycache__
+*.pyc
+*.orig
+*.rej

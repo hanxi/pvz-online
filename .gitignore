@@ -1,6 +1,9 @@
 /gen/
 /build/
+# wasm side module 产物（工程根 make.lua 输出）
+/bin/
 /.shots/
+/tmp/
 /save.json
 *.log
 __pycache__/
@@ -11,3 +14,7 @@ __pycache__/
 
 # 临时探查脚本（一次性，不进库）
 /tools/_tmp_*.py
+
+# 解包源与临时产物（重建输入，不进库；tmp/pvz4.1.apk 单文件 520MB）
+/apk-extract/
+/*.apk

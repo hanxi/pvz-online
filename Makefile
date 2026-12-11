@@ -39,7 +39,7 @@ else
   TLS_LIBS :=
 endif
 
-.PHONY: setup deps engine lsocket lsocket-test tls tls-test data assets rigs atlas-report atlas-projection audit-atlas test test-match verify verify-levels parity test-ws test-http test-web test-hub test-tls hub autotest run all clean status audit-rigs audit-visuals audit-content units perf anim-review seam-scan seam-verify
+.PHONY: setup deps engine web-ext lsocket lsocket-test tls tls-test data assets rigs atlas-report atlas-projection audit-atlas audit-assets assets-prune assets-update test test-match verify verify-levels parity test-ws test-http test-web test-hub test-tls hub autotest run web all clean status audit-rigs audit-visuals audit-content units perf anim-review seam-scan seam-verify
 
 all: data assets rigs
 
@@ -50,11 +50,24 @@ deps:
 	@$(PYTHON) -c "import PIL; print('Pillow', PIL.__version__)"
 
 # 不再有本地引擎补丁：#127 的 spritemgr 坐标污染/solid 标记丢失已由上游 aad3079 修好，
-# pin 直接落在该提交上。若今后要重新加补丁，见 patches/soluna/README.md 的约定。
+# solid/noalpha 管线（899cca4）之后 pin 就落在上游 HEAD，无需额外的 git apply 步骤。
 engine:
 	cd 3rd/soluna && chmod +x $(LUAMAKE) bin/sokol-tools-bin/bin/*/sokol-shdc 2>/dev/null || true
 	cd 3rd/soluna && ./$(LUAMAKE) -mode release soluna
 	$(MAKE) pvzmat
+
+# Web(wasm) 版一键启动：构建镜像 + 起容器。参数透传，如
+#   make web WEB_ARGS="--detach --port 8080"
+#   make web WEB_ARGS="--no-build"           # 已有镜像时直接跑
+web:
+	sh tools/run_web.sh $(WEB_ARGS)
+
+# wasm 侧 extlua side module：骨骼镜像材质 + 浏览器网络桥（PVZ 专用，不进引擎）。
+# 需要 emsdk（emcc）在 PATH；产物 bin/wasm/pvzmat.wasm 由 website 打进游戏清单。
+web-ext:
+	cd 3rd/soluna && chmod +x $(LUAMAKE) bin/sokol-tools-bin/bin/*/sokol-shdc 2>/dev/null || true
+	cd 3rd/soluna && ./$(LUAMAKE) -mode release -compiler emcc
+	./3rd/soluna/$(LUAMAKE) -mode release -compiler emcc
 
 # 骨骼用的 extlua 材质模块（自建，不走上游 sample）。
 # 来源：抄 3rd/soluna/extlua/extlua_sample.c，改一处：perspective_quad 的
@@ -120,16 +133,28 @@ lsocket-test:
 data:
 	$(PYTHON) tools/gen_data.py
 
+# 构建口径：默认全量清单（453 植物 / 102 僵尸 = 555 套，覆盖 297 关实体闭包的 92%）。
+# 只打 M1 的五个小样（快、产物小）时 ASSETS_MINIMAL=1，但关卡里绝大多数实体
+# 会没有骨架/立绘：场上隐形、卡面留白（见 AGENTS.md「实体在关卡里隐形」）。
+ASSET_SRC ?= assets
+ASSETS_MINIMAL ?= 0
+FULL_MANIFEST ?= tools/manifest/rig_entities.full.json
+# 递归变量：等 ASSET_SRC / FULL_MANIFEST 定稿后在 recipe 展开时求值。
+# 清单或骨架快照缺失时退回小清单，保证没有素材的机器仍能构建。
+FULL_OK = $(if $(filter 1,$(ASSETS_MINIMAL)),,$(if $(and $(wildcard $(FULL_MANIFEST)),$(wildcard $(ASSET_SRC)/anim-rigs)),1))
+ATLAS_BUILD_ARGS = $(if $(FULL_OK),--manifest $(FULL_MANIFEST) --rig-src $(ASSET_SRC)/anim-rigs --sprite-dir $(ASSET_SRC)/anim-parts)
+RIG_BUILD_ARGS = $(if $(FULL_OK),--manifest $(FULL_MANIFEST) --rig-dir $(ASSET_SRC)/anim-rigs --parts-dir $(ASSET_SRC)/anim-parts)
+
 # 图集：正式切片按装载时机分成 ui/battle/cards 三个包（build/atlas/*.dl），
 # 同时按屏幕尺寸裁分辨率并产出 gen/data/atlas.lua 与 build/atlas/parts_plan.json。
 # 引擎没有图集卸载 API，包数与总量必须在构建期定死（docs/issue-atlas-page-waste.md）。
 assets:
-	$(PYTHON) tools/atlas_plan.py
+	$(PYTHON) tools/atlas_plan.py $(ATLAS_BUILD_ARGS)
 	$(PYTHON) tools/pack_audio.py
 
 # 骨骼动画：导出 gen/rigs，部件贴图走 assets 阶段生成的 battle.dl（需先 make assets）
 rigs:
-	$(PYTHON) tools/export_rig.py
+	$(PYTHON) tools/export_rig.py $(RIG_BUILD_ARGS) $(FULL_SYNC_ARGS)
 
 # 图集预算：只估算不写文件
 atlas-report:
@@ -138,7 +163,6 @@ atlas-report:
 # 全量：297 关真正引用的 551 个实体（449 植物 + 102 僵尸）。
 # 554 套骨架与其引用到的部件贴图已随仓库提交在 assets/ 下，默认源是工程内快照；
 # 要从网页版工作区刷新快照时传 ASSET_SRC=../public/assets（会顺带回写 assets/）。
-ASSET_SRC ?= assets
 # 源即工程内快照时不再回写（自己拷自己会报 SameFileError）；指向外部工作区时
 # 让 export_rig 把清单引用到的 rig/部件同步进 assets/。
 FULL_SYNC_ARGS := $(shell test "$(abspath $(ASSET_SRC))" = "$(CURDIR)/assets" || echo --src $(ASSET_SRC))
@@ -158,12 +182,10 @@ atlas-projection:
 # 显存门禁：当前清单的估算上限（常驻 VRAM，含每包尾页浪费）
 # 全量 551 实体实测 18+3+8 = 29 页 ≈ 464MB，所以上限放到 512。
 AUDIT_VRAM_MB ?= 512
-FULL_MANIFEST ?= tools/manifest/rig_entities.full.json
 # 全量清单随仓库提交，但骨架/贴图在工程外：外界目录不在时按默认小清单算，门禁照样能跑。
-ATLAS_FULL_ARGS = $(if $(and $(wildcard $(FULL_MANIFEST)),$(wildcard $(ASSET_SRC)/anim-rigs)),--manifest $(FULL_MANIFEST) --rig-src $(ASSET_SRC)/anim-rigs --sprite-dir $(ASSET_SRC)/anim-parts,)
 audit-atlas:
 	$(PYTHON) tools/atlas_plan.py --report --assert-mb $(AUDIT_VRAM_MB) \
-		$(ATLAS_FULL_ARGS) $(ARGS)
+		$(ATLAS_BUILD_ARGS) $(ARGS)
 
 test:
 	lua tests/run.lua
@@ -183,6 +205,7 @@ verify:
 	$(MAKE) test
 	$(MAKE) verify-levels
 	$(MAKE) audit-content
+	$(MAKE) audit-assets
 	$(MAKE) audit-visuals
 	$(MAKE) audit-atlas
 	$(MAKE) audit-rigs
@@ -190,6 +213,17 @@ verify:
 
 audit-rigs:
 	lua tools/audit_rigs.lua
+
+# 素材快照门禁：assets/ 只应保留构建引用闭包内的文件（指纹 + 未引用检测）
+# 素材升级后：make assets-prune → make assets-update，再跑 verify。
+audit-assets:
+	$(PYTHON) tools/check_assets.py
+
+assets-prune:
+	$(PYTHON) tools/check_assets.py --prune
+
+assets-update:
+	$(PYTHON) tools/check_assets.py --update
 
 # 占位资源门禁：统计 src 里的彩色 quad，基线只减不增（P2 起逐项换成正式切片）
 audit-visuals:
@@ -239,9 +273,9 @@ test-ws: lsocket-test
 test-http: lsocket-test
 	sh tools/run_http_test.sh
 
-# Web 桥：JS 库（node） + Lua 适配层（假 netjs）
+# Web 桥：Lua 适配层（假 netjs）。浏览器侧(side module 里的 EM_JS + C 队列)
+# 需要 emcc 构建，单测覆盖不到，由 make web-ext + Docker 启动日志验证。
 test-web:
-	node tests/web/bridge_test.cjs
 	lua tests/net/web.lua
 
 # 调试 hub：HTTP 端点 + WS 双向链路

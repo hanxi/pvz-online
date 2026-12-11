@@ -10,7 +10,7 @@
 -- 所有写操作都进 tx 缓冲，靠 socket.try_send 在本帧尽量刷出，写不完留到下一帧；
 -- 缓冲上限 256 KB，超限按背压断线，主循环永不阻塞。
 --
--- Web 端复用同一套 Lua API：把 socket.lua 的后端换成 JS 桥（soluna_ws.js）即可。
+-- Web 端复用同一套 Lua API：把 socket.lua 的后端换成 netjs 桥（wasm side module）即可。
 local socket = require "src.net.socket"
 local url = require "src.net.url"
 

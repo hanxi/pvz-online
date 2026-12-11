@@ -15,7 +15,7 @@
 目录约定：3rd/ 只放 vendored 上游，我们自己的 C 模块与包装放 clibs/（对齐 soluna_examples
 的 clibs/extlua 形态），website/ 是预构建运行时的站点壳，不参与编译。
 
-src/net/socket.lua       传输底座：native 用 lsocket（可选 TLS）；Web 端没有 socket，走消息式 JS 桥
+src/net/socket.lua       传输底座：native 用 lsocket（可选 TLS）；Web 端没有 socket，走消息式 netjs 桥
 clibs/tls/tls.c          TLS transport：mbedTLS 非阻塞握手 / 读写 / CA / 主机名校验
 3rd/mbedtls              mbedTLS submodule（v3.6.8，Apache-2.0）
 clibs/tls/tls_extlua.c   extlua 包装：注册 Lua 模块 "soluna.tls"
@@ -27,9 +27,8 @@ src/net/http_client.lua  调度：并发、队列、重试、重定向、取消�
 src/net/websocket.lua    RFC6455 客户端（握手 / 帧 / 掩码 / 分片 / ping-pong / close）
 src/net/webws.lua        Web 端 WS 适配：浏览器原生 WebSocket（消息语义，不解析帧）
 src/net/webhttp.lua      Web 端 HTTP 适配：浏览器 fetch（并发 / 超时 / 取消 / 统计）
-clibs/netjs/soluna_ws.js    emscripten --js-library：WebSocket → C 符号
-clibs/netjs/soluna_http.js  emscripten --js-library：fetch → C 符号
-clibs/netjs/soluna_netjs.c  C 桥：把上述符号注册成 Lua 模块 "soluna.netjs"
+clibs/netjs/soluna_netjs.c  wasm side module：EM_JS 桥 + C 侧原子队列，注册 Lua 模块 "soluna.netjs"
+clibs/pvzmat/web_init.c     wasm side module 的统一 extlua_init（材质 + 网络）
 3rd/jsonlua               JSON 库 submodule（actboy168/json.lua，MIT，RFC 8259），require "3rd.jsonlua.json"
 src/net/client.lua       通用 WS 客户端：自动重连 + 心跳 + JSON 分发（native / Web 共用）
 src/net/debug_client.lua 调试业务：上报 state、接收 cmd、回 ack（固定 WS）
@@ -37,7 +36,9 @@ src/net/debug_client.lua 调试业务：上报 state、接收 cmd、回 ack（�
 
 HTTP 四件套与调试 hub 的 HTTP 端点已落地：`make test-http` 跑纯函数单测 + 本地 echo
 server 集成，`make test-hub` 跑 hub 的 HTTP 端点与 WS 双向链路。TLS 由 `make test-tls`
-覆盖 https/wss、证书校验失败与降级拦截。Web 桥（JS 库 + Lua 适配）也有单测；
+覆盖 https/wss、证书校验失败与降级拦截。Web 桥的 Lua 适配层（`tests/net/web.lua`）
+有单测；浏览器侧（EM_JS + C 队列）必须经 emcc 构建，由 `make web-ext` 的产物与
+Docker 启动日志验证（无 GPU 容器只能验到 `soluna.netjs` 加载成功）。
 `debug_client` 按约定只走 WS，HTTP 端点面向 curl / CI / 浏览器。
 
 `websocket.lua` 是非阻塞状态机，每帧 `update(dt)` 推进，绝不在主线程等待 IO：
@@ -93,7 +94,7 @@ dylib，`nm -u build/lib/lsocket.dylib | grep lua` 为空，不依赖宿主导�
 3. 宿主 lua（`make test-ws`）：直接 `require "lsocket"`，用 `build/lib/test/` 里的普通 C 模块；
 4. 找不到时降级（Web 端接 JS 桥）。
 
-引擎保持上游 pin `aad3079`，已无本地补丁（#127 的 spritemgr 修复已进上游，见
+引擎保持上游 pin `899cca4`，已无本地补丁（#127 的 spritemgr 修复已进上游，见
 [patches/soluna/README.md](../patches/soluna/README.md)）；`perspective_quad` 的
 `scale_x/scale_y` 不再 patch 上游，而是派生到 `clibs/pvzmat/`。上游答复与排查结论见
 [upstream-extlua-symbols.md](upstream-extlua-symbols.md)。
@@ -419,9 +420,8 @@ make test-tls       # 自签 CA：https / wss / 证书校验失败 / 降级拦�
   本地服务器，调 `tests/net/tls.lua` 并清理进程；`make test-tls` 入口。
 - `tests/net/web.lua`：webws / webhttp 的并发、排队、超时、取消、错误与参数校验（假 `soluna.netjs`），
   终态尾帧不丢、未 open 发送拒绝、非表 opts / spec / 非法 timeout 拒绝。
-- `tests/web/bridge_test.cjs`：Node 下用假 WebSocket / fetch / 线性堆验证 JS 队列与状态机：
-  构造失败、error 不被 onclose 降级、inbox 溢出、open 前 send、取消后响应不回写、free 先 abort、
-  HTTPS→HTTP 降级拦截（同 scheme 重定向仍放行）。
+  浏览器侧的 EM_JS/C 队列不在 Node 单测范围内（旧的 `tests/web/bridge_test.cjs` 随
+  `--js-library` 方案一起删除）。
 - 时钟可注入：`http.new{ now = fake_clock }`；集成测试用真实 `os.time` 与 20ms 步进。
 - `make test-hub`：hub 的 agent HTTP（wait/202 查询、幂等、409/503/415）与 WS 双向链路。
 
@@ -508,15 +508,19 @@ agent 的典型循环：`GET /v1/health` 等 `ws=1` → `GET /v1/state` 决策 �
 ## Web 端桥
 
 浏览器没有原生 TCP，`require "lsocket"` 会失败。Web 端不用 socket 抽象，而是浏览器
-直接提供的两条消息通道：
+直接提供的两条消息通道，由 `pvzmat.wasm` 这个 extlua side module 承载：
 
 | 文件 | 作用 |
 | --- | --- |
-| `clibs/netjs/soluna_ws.js` | `--js-library`：`new WebSocket` → 收件队列（文本/二进制都转 UTF-8），C 符号 `soluna_ws_*` |
-| `clibs/netjs/soluna_http.js` | `--js-library`：`fetch` → 状态 / 状态码 / 头 / 体，C 符号 `soluna_http_*` |
-| `clibs/netjs/soluna_netjs.c` | 薄绑定：注册 Lua 模块 `soluna.netjs`（`ws_*` / `http_*`），可编进主模块或 extlua 外部模块 |
+| `clibs/netjs/soluna_netjs.c` | `EM_JS` 内联 WebSocket / fetch；worker 侧用 `proxyToMainThread` 把建连/发送/关闭投到主线程，主线程回调把数据写进 wasm 共享内存里的 C 队列（`atomic_flag` 保护） |
+| `clibs/pvzmat/web_init.c` | side module 的 `extlua_init`：同时注册 `ext.material.perspective_quad` 与 `soluna.netjs` |
 | `src/net/webws.lua` | 与 `websocket.lua` 同 API，`client.lua` / `debug_client.lua` 直接复用 |
 | `src/net/webhttp.lua` | 与 `http_client.lua` 同 API：并发 / 排队 / 超时 / 取消 / 统计 |
+
+为什么不用 `--js-library`：pthread 下主线程与 Lua worker 各有一份 JS 实例，JS 数组
+队列不共享，主线程收到的消息 worker 永远读不到。因此浏览器回调必须落在主线程，
+消息通过共享内存 + 原子锁交给 Lua；side module 加载由 `cpath=/bin/wasm/?.wasm`
+交给 `main.game` 的 `extlua_preload : pvzmat`。
 
 选择方式：`socket.available()` 为 false（Web）时，`client.lua` 用 `webws`，
 `http_client.M.new` 委托给 `webhttp`。Web 端 `websocket.lua` / `http_conn.lua` /
@@ -536,11 +540,11 @@ Lua 只处理消息。
 - CORS：hub 已带 `*`；业务服务端需允许页面来源，自定义头会触发 preflight。
 
 构建接线：`website/` 是站点壳（形态对齐 cloudwu/deepfuture 的 `website/`），只加载预构建的
-wasm 运行时并把它所需的游戏文件写进 MEMFS，不参与编译。soluna 的 wasm 目标需要在
-`--js-library` 中追加两个 JS 文件，并把 `clibs/netjs/soluna_netjs.c` 编进主模块，或按 extlua
-外部模块编译（`-DSOLUNA_NETJS_EXTLUA`，与 `lsocket_extlua.c` 同一套）。当前用 `make test-web`
-验证 JS 队列与 Lua 适配层；`emcc -c clibs/netjs/soluna_netjs.c` 做编译检查。
-未接线的后果与已知缺口见 `website/README.md`。
+wasm 运行时并把它所需的游戏文件写进 MEMFS，不参与编译。网络桥与骨骼镜像材质合并成一个
+extlua side module（`clibs/pvzmat/make.lua`，由工程根 `make.lua` 构建，产物
+`bin/wasm/pvzmat.wasm`），站点把它打进清单并用 `cpath=/bin/wasm/?.wasm` 交给
+`main.game` 的 `extlua_preload : pvzmat`。`make test-web` 覆盖 Lua 适配层；side module
+用 `make web-ext` 构建，浏览器侧由 Docker 启动日志验证。
 
 注意：soluna 的 Web 构建使用 pthread（`USE_PTHREADS=1`），部署需要 COOP/COEP 响应头，
 否则 SharedArrayBuffer 不可用。

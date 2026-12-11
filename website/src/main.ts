@@ -44,7 +44,9 @@ async function main(): Promise<void> {
   await startSoluna({
     runtimeUrl: new URL('runtime/soluna.js', base).href,
     baseUrl: new URL('runtime/', base),
-    arguments: ['main.game'],
+    // pvzmat.wasm 是 extlua side module（材质 + 网络桥），main.game 的
+    // extlua_preload 按 cpath 找它；文件由 prepare-runtime 打进清单的 bin/wasm/ 下。
+    arguments: ['main.game', 'cpath=/bin/wasm/?.wasm'],
     canvas: canvas!,
     files,
     onError: fail,

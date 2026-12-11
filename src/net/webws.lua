@@ -1,4 +1,5 @@
--- Web 端 WebSocket：浏览器原生 WebSocket + JS 桥（clibs/netjs/soluna_ws.js）。
+-- Web 端 WebSocket：浏览器原生 WebSocket + soluna.netjs 桥（wasm side module 里的
+-- EM_JS + C 侧队列，见 clibs/netjs/soluna_netjs.c）。
 --
 -- 与 src/net/websocket.lua 保持同一套公开方法，client.lua / debug_client.lua
 -- 不需要改；区别是浏览器已经实现 RFC6455，这里不再解析帧、也不再发 ping。
