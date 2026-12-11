@@ -73,9 +73,11 @@ M.RADIUS = {
 	panel = 30,      -- 大面板、加载卡
 }
 
--- 圆角矩形：按「整设备像素」建横条（band），内缩量相同的相邻行合并成一条 quad。
+-- 圆角矩形：按「整设备像素」建横条（band），几何相同的相邻行合并成一条 quad。
 --   radius = 0     → 单个矩形
 --   radius = h/2   → 胶囊（两端是半圆）
+--   第 5 个参数 opts = { rim = 3, rim_color = 0xff... } → 带描边的容器（同一个横条网格里
+--   先画外圈描边、再画内圈填充），描边厚度因此逐行都相等，不会出现「描边忽粗忽细」。
 --
 -- 为什么按设备像素建、而不是设计像素：
 -- * 引擎对 quad 的「位置」按层缩放做 1/256 定点、右移截断，「尺寸」却是 shader 里的浮点乘。
@@ -84,8 +86,10 @@ M.RADIUS = {
 --   半透明色（投影/遮罩）则会把 alpha 叠两遍，投影上多一道深线。
 -- * 现在：行边界直接取整到设备 px（相邻 band 共用同一条边），再在一个把缩放抵消成 1 的
 --   layer 里画（K = 1.0001 / S；1.0001 是为了让引擎的 fix12 落在 4096 而不是 4095）。
---   位置和尺寸落回同一个整数网格，相邻 band 严丝合缝：既不漏缝、也不重复叠 alpha；
---   顺带在设备分辨率上采样圆弧，台阶最大就是 1 个设备 px 的粗细。
+--   位置和尺寸落回同一个整数网格，相邻 band 严丝合缝：既不漏缝、也不重复叠 alpha。
+-- * 圆弧的左右边界不再取整：每行的左/右沿是浮点设备 px，落在整像素之外的覆盖量用一条
+--   1px、alpha 打折的边条补出来（覆盖率抗锯齿）。只靠 1px 台阶的硬边在 1080p 上看着就是
+--   锯齿，加了边条之后轮廓是连续的。
 -- S 由 Canvas:resize 通过 src/core/screen.lua 同步；换了窗口比例，几何在下一帧懒重建一次。
 local screen = require "src.core.screen"
 
@@ -99,49 +103,100 @@ end
 
 local DRAW_SCALE_FIX = 1.0001   -- 见上：把 fix12 钉在 4096
 
--- 每设计 px 最多采几行：S ≤ 2 时就是设备行数；更大的窗口封顶，避免 4K 下 quad 翻倍。
-local ROWS_PER_DESIGN_PX = 2
+-- 每设计 px 最多采几行：S ≤ 4 时恰好就是「一设备像素一行」（采样粒度最细）；
+-- 封顶是为了 4K/8K 下别让 quad 数跟着屏幕线性翻倍。
+-- 曾经是 2：DPR=3 的手机/Retina 上一行会摊到 1.5 设备 px，圆弧台阶变成 2px 一级，
+-- 肉眼就是「锯齿明显」——这也是把上限抬到 4 的原因。
+local ROWS_PER_DESIGN_PX = 4
 
--- 只算几何，不建 quad：返回 W、H（设备 px）与 bands（dx/y0/y1 全是整数设备 px）
-local function plan_bands(w, h, r, S)
+-- 覆盖率抗锯齿：把颜色 alpha 乘上这一像素被形状覆盖的比例
+local function cover(color, cov)
+	if cov >= 0.996 then
+		return color
+	end
+	if cov <= 0.004 then
+		return nil
+	end
+	local a = math.floor(((color >> 24) & 0xff) * cov + 0.5)
+	if a <= 0 then
+		return nil
+	end
+	return (a << 24) | (color & 0xffffff)
+end
+
+-- 画一条横带里的 [x0, x1) 覆盖区间（设备 px 浮点）：整像素部分用一条 quad，
+-- 两头不足一像素的用 1px、alpha 打折的边条补，轮廓因此没有硬台阶。
+local function span(quads, color, x0, x1, y0, y1)
+	local hy = y1 - y0
+	if hy <= 0 or x1 - x0 <= 0.004 then
+		return
+	end
+	local l = math.floor(x0)
+	local full0 = math.ceil(x0)
+	local full1 = math.floor(x1)
+	if full1 <= full0 then
+		-- 这一行窄到不足一个整像素：按覆盖率画一条（最多两像素，够用且不叠 alpha）
+		local c = cover(color, math.min(1, x1 - x0))
+		if c then
+			quads[#quads + 1] = { quad.quad(math.max(1, math.ceil(x1) - l), hy, c), l, y0 }
+		end
+		return
+	end
+	local c0 = cover(color, full0 - x0)
+	if c0 then
+		quads[#quads + 1] = { quad.quad(1, hy, c0), l, y0 }
+	end
+	quads[#quads + 1] = { quad.quad(full1 - full0, hy, color), full0, y0 }
+	local c1 = cover(color, x1 - full1)
+	if c1 then
+		quads[#quads + 1] = { quad.quad(1, hy, c1), full1, y0 }
+	end
+end
+
+-- 只算几何：返回 W、H（设备 px）与每行的 y0/y1（整数设备 px）
+local function plan_bands(w, h, S)
 	local W = math.max(1, math.floor(w * S + 0.5))
 	local H = math.max(1, math.floor(h * S + 0.5))
 	local rows = math.max(1, math.min(H, math.ceil(h * ROWS_PER_DESIGN_PX)))
-	local r2 = r * r
 	local bands = {}
 	local y = 0
 	for i = 0, rows - 1 do
 		local y1 = math.floor((i + 1) * H / rows + 0.5)
 		if y1 > y then
-			local dx = 0
-			if r > 0 then
-				local yc = (y + y1) / (2 * S)        -- 这一行中心在设计坐标里的位置
-				local d = math.min(yc, h - yc)        -- 到最近水平边的距离
-				if d < r then
-					local dy = r - d
-					dx = math.floor((r - math.sqrt(r2 - dy * dy)) * S + 0.5)
-				end
-				local cap = math.floor((W - 1) / 2)
-				if dx > cap then
-					dx = cap
-				end
-			end
-			local last = bands[#bands]
-			if last and last.dx == dx then
-				last.y1 = y1
-			else
-				bands[#bands + 1] = { dx = dx, y0 = y, y1 = y1 }
-			end
+			bands[#bands + 1] = { y0 = y, y1 = y1, yc = (y + y1) / (2 * S) }
 			y = y1
 		end
 	end
 	return W, H, bands
 end
 
-local function round_rect(w, h, color, radius)
+-- 圆角在某一行的左右边界（设备 px）：从形状自己的坐标算，yc 是这一行的中心
+local function edges(r, h, W, S, yc)
+	if r <= 0 then
+		return 0, W
+	end
+	local d = math.min(yc, h - yc)        -- 到最近水平边的距离（设计 px）
+	if d >= r then
+		return 0, W
+	end
+	local dy = r - d
+	local dx = (r - math.sqrt(r * r - dy * dy)) * S
+	local cap = math.floor((W - 1) / 2)
+	if dx > cap then
+		dx = cap
+	end
+	if dx < 0 then
+		dx = 0
+	end
+	return dx, W - dx
+end
+
+local function round_rect(w, h, color, radius, opts)
 	w = math.max(1, math.floor(w + 0.5))
 	h = math.max(1, math.floor(h + 0.5))
 	local r = math.max(0, math.floor(math.min(radius or 12, w / 2, h / 2)))
+	local rim = opts and opts.rim or 0
+	local rim_color = opts and opts.rim_color or color
 	local shape = {
 		w = w,              -- 设计尺寸（进度条、布局按它算）
 		h = h,
@@ -153,15 +208,57 @@ local function round_rect(w, h, color, radius)
 		quads = {},
 	}
 	local function build(S)
-		local W, H, bands = plan_bands(w, h, r, S)
-		local quads = {}
+		local W, H, bands = plan_bands(w, h, S)
+		local rim_dev = rim * S
+		-- 内圈（填充）在设计坐标里的高度：外框上下各让出 rim。圆角半径同样内缩 rim，
+		-- 所以内圈是和外轮廓同圆心的小一号圆角矩形。
+		local inner_h = h - rim * 2
+		-- 先把几何相同（直边段）的相邻行并成一条，再建 quad
+		local merged = {}
 		for i = 1, #bands do
 			local b = bands[i]
-			quads[i] = {
-				quad.quad(math.max(1, W - b.dx * 2), b.y1 - b.y0, color),
-				b.dx,
-				b.y0,
-			}
+			local lo, ro = edges(r, h, W, S, b.yc)
+			b.dx = lo                      -- 调试/测试用：这一行左侧内缩量（设备 px，浮点）
+			local li, ri
+			if rim > 0 then
+				-- ui 是「相对内圈顶边」的 y；到内圈底边的距离必须用 inner_h - ui，
+				-- 不能写成 h - ui：那样底部的内圈会多伸出 rim 厚，把整条底部描边盖掉
+				-- （表现是胶囊底边没有深棕边、直接是填充色，看起来「底边是错的」）。
+				local ui = b.yc - rim
+				if ui > 0.001 and ui < inner_h - 0.001 then
+					local di = math.min(ui, inner_h - ui)
+					local dri = r - rim
+					if di >= dri then
+						li, ri = rim_dev, W - rim_dev
+					else
+						local dy = dri - di
+						local dx = (dri - math.sqrt(dri * dri - dy * dy)) * S + rim_dev
+						local cap = math.floor((W - 1) / 2)
+						if dx > cap then
+							dx = cap
+						end
+						li, ri = dx, W - dx
+					end
+				end
+			end
+			local last = merged[#merged]
+			if last and last.lo == lo and last.ro == ro and last.li == li and last.ri == ri then
+				last.y1 = b.y1
+			else
+				merged[#merged + 1] = { y0 = b.y0, y1 = b.y1, lo = lo, ro = ro, li = li, ri = ri }
+			end
+		end
+		local quads = {}
+		for i = 1, #merged do
+			local b = merged[i]
+			if rim > 0 then
+				span(quads, rim_color, b.lo, b.ro, b.y0, b.y1)
+			end
+			if b.li then
+				span(quads, color, b.li, b.ri, b.y0, b.y1)
+			elseif rim <= 0 then
+				span(quads, color, b.lo, b.ro, b.y0, b.y1)
+			end
 		end
 		shape.scale, shape.W, shape.H, shape.bands, shape.quads = S, W, H, bands, quads
 	end
@@ -181,6 +278,7 @@ local function round_rect(w, h, color, radius)
 	return shape
 end
 
+-- chunk(w, h, color, radius [, opts])；opts.rim/opts.rim_color 时是同网格描边
 M.chunk = round_rect
 
 -- 胶囊：半径固定取一半高度
@@ -189,19 +287,22 @@ function M.pill(w, h, color)
 end
 
 -- 描边容器：外圈描边 + 本体。radius = h/2 时就是胶囊。
+-- 描边和填充共用同一套横条几何（先描边、后填充），所以圆角处的描边粗细逐行一致；
+-- 之前把描边和本体当两个独立形状画，两套行边界对不齐，边缘会忽粗忽细。
 -- （原来的 2px 白色高光条已删：在深色底上就是一道白横线，见文件头。）
 function M.frame(x, y, w, h, fill, radius, opts)
 	opts = opts or {}
 	local rim = opts.rim or 3
 	local rim_color = opts.rim_color or M.colors.ink
-	local body = round_rect(w, h, fill, radius)
-	local border = round_rect(w + rim * 2, h + rim * 2, rim_color, (radius or 12) + rim)
+	local body = round_rect(w + rim * 2, h + rim * 2, fill, (radius or 12) + rim, {
+		rim = rim,
+		rim_color = rim_color,
+	})
 	return {
 		w = w,
 		h = h,
 		draw = function(self, batch)
-			border:draw(batch, x - rim, y - rim)
-			body:draw(batch, x, y)
+			body:draw(batch, x - rim, y - rim)
 		end,
 	}
 end
@@ -220,19 +321,27 @@ function M.bar(w, h, opts)
 	for i = 1, 100 do
 		fills[i] = round_rect(math.max(1, inner_w * i / 100), inner_h, opts.fill or c.lime, inner_h / 2)
 	end
+	-- 轨道与描边：不画描边时用裸胶囊，否则用「同一网格里先描边后填充」的形状
+	local track = round_rect(w, h, opts.track or c.header, h / 2)
+	local rimmed
+	if opts.rim_color ~= false then
+		rimmed = round_rect(w + rim * 2, h + rim * 2, opts.track or c.header, h / 2 + rim,
+			{ rim = rim, rim_color = opts.rim_color or c.ink })
+	end
 	return {
 		w = w,
 		h = h,
 		inset = inset,
-		rim = opts.rim_color == false and nil
-			or round_rect(w + rim * 2, h + rim * 2, opts.rim_color or c.ink, h / 2 + rim),
-		track = round_rect(w, h, opts.track or c.header, h / 2),
+		rim = rim,
+		track = track,
+		rimmed = rimmed,
 		fills = fills,
 		draw = function(self, batch, x, y, ratio, draw_rim)
-			if draw_rim and self.rim then
-				self.rim:draw(batch, x - rim, y - rim)
+			if draw_rim and self.rimmed then
+				self.rimmed:draw(batch, x - self.rim, y - self.rim)
+			else
+				self.track:draw(batch, x, y)
 			end
-			self.track:draw(batch, x, y)
 			local idx = math.floor(math.max(0, math.min(1, ratio or 0)) * 100 + 0.5)
 			if idx > 0 then
 				-- fills 是圆角形状（带 draw），不能直接 batch:add
@@ -275,13 +384,12 @@ function M.card(x, y, w, h, fill, radius)
 	local c = M.colors
 	radius = radius or M.RADIUS.card
 	local shadow = round_rect(w + 6, h + 6, 0x40000000, radius + 4)
-	local border = round_rect(w + 6, h + 6, c.ink, radius + 3)
-	local body = round_rect(w, h, fill or c.cream, radius)
+	local body = round_rect(w + 6, h + 6, fill or c.cream, radius + 3,
+		{ rim = 3, rim_color = c.ink })
 	return {
 		draw = function(batch)
 			shadow:draw(batch, x + 7, y + 9)
-			border:draw(batch, x - 3, y - 3)
-			body:draw(batch, x, y)
+			body:draw(batch, x - 3, y - 3)
 		end,
 	}
 end
@@ -291,13 +399,12 @@ function M.panel(x, y, w, h, fill, radius)
 	local c = M.colors
 	radius = radius or M.RADIUS.card_sm
 	local shadow = round_rect(w + 6, h + 6, 0x40000000, radius + 4)
-	local border = round_rect(w + 6, h + 6, c.ink_dark, radius + 3)
-	local body = round_rect(w, h, fill or c.header, radius)
+	local body = round_rect(w + 6, h + 6, fill or c.header, radius + 3,
+		{ rim = 3, rim_color = c.ink_dark })
 	return {
 		draw = function(batch)
 			shadow:draw(batch, x + 7, y + 9)
-			border:draw(batch, x - 3, y - 3)
-			body:draw(batch, x, y)
+			body:draw(batch, x - 3, y - 3)
 		end,
 	}
 end

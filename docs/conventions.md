@@ -70,6 +70,19 @@ net 独立；view / ui 依赖 core 与 soluna
   同步，几何只在换窗口比例后懒重建）。这样位置与尺寸落在同一个整数网格：不会出现
   band 底边（顶点+高×缩放）与下一条顶边（1/256 定点）之间 ≤1/256px 的亚像素横缝，
   半透明色（投影/遮罩）也不会把 alpha 叠两遍。**不要**再在控件里加“压缝条/盖缝条”。
+- 圆弧的左右沿**不要取整**：整像素部分画一条 quad，不足一像素的两头各补一条 1px、
+  alpha 按覆盖率打折的边条（覆盖率抗锯齿）。只靠 1px 台阶的硬边在 1080p 上就是肉眼
+  可见的锯齿（尤其胶囊两端）。边条只在构造期建，帧里不新建；同一行内 quad 不允许重叠。
+  行数按**设备像素行**取（`ROWS_PER_DESIGN_PX = 4`，即 DPR ≤ 4 都是一行一像素）：
+  上限低于 DPR 时一行会摊到 1.5~2 设备 px，台阶成倍变粗。
+- 剩下的 1 设备 px 台阶属于「轴对齐 quad + 无 MSAA」的物理极限：Web 端靠
+  `patches/soluna/0004-web-msaa.patch` 打开 canvas 的 antialias（WASM 运行时重编才生效），
+  native 保持 1x（4x 填充率在集显/手机上会掉帧）。不要为了抹台阶在控件里叠多层半透明边条。
+- 描边容器用 `theme.frame` / `theme.card` / `theme.panel` 的同一个形状（`round_rect` 的
+  `opts.rim/opts.rim_color`）：描边与填充共用一套 band 网格，圆角处描边厚度逐行一致；
+  不要把描边与本体当两个独立圆角形状叠画——两套行边界对不齐，边缘会忽粗忽细。
+  内圈的垂直窗口是 `[rim, h - rim]`（`inner_h = h - 2*rim`）：底部判定不能用 `h - ui`，
+  否则填充会多盖住一整条底部描边（胶囊看着「底边少了道边」），`tests/ui.lua` 第 9 组看守。
 - 不要在形状内部加 2~3px 白色/浅色高光条（`0x33ffffff` 那类）：在深色底上就是一道悬空
   白横线，会被当成脏东西；立体感用描边 + 硬投影 + 颜色档位（`header_hi` / `lime_hi`）。
 - 调色板按 WCAG 2.1 验算：正文 ≥4.5:1、非文字元件 ≥3:1；状态区分不能只靠色相
@@ -154,8 +167,8 @@ net 独立；view / ui 依赖 core 与 soluna
 - 生成物与本地产物不入库：`gen/`、`build/`、`.shots/`、`website/public/{game,runtime}`。
 - submodule **只改指针，不改内容**。需要改上游行为 → 写进 `patches/<module>/`，由
   `make engine-patches`（幂等，挂在 `engine` / `web-ext` 前）与 Dockerfile 的 `runtime` 阶段
-  打上；上游合入后删补丁（当前有 `0003-miniaudio-vorbis.patch`，见
-  `patches/soluna/README.md`）。
+  打上；上游合入后删补丁（当前有 `0003-miniaudio-vorbis.patch` 与
+  `0004-web-msaa.patch`，见 `patches/soluna/README.md`）。
 - 大二进制素材（`assets/`）单独提交，便于回滚与 diff 隔离。
 - 不提交私钥、token、`.env`；只提交公开的 CA bundle。
 

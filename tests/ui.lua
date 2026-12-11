@@ -8,9 +8,12 @@
 --   * band 边界直接算在「整设备像素」上，相邻 band 共用同一条边；
 --   * 画的时候在一个把缩放抵消成 1 的 layer 里画（K = 1.0001 / S），位置和尺寸回到
 --     同一个整数网格；
+--   * 圆弧的左右沿是浮点设备 px：整像素部分一条 quad，不足一像素的两头各补一条
+--     1px、alpha 打折的边条（覆盖率抗锯齿），所以一行的 quad 是「边条 + 主体 + 边条」；
 --   * S 由 Canvas:resize 通过 theme.set_scale 同步，几何只在换比例后重建。
 -- 这份用例锁住：边界整数且首尾覆盖 0..H、相邻严格相接、左右/上下对称、最宽等于外框、
--- 换比例后重建成新的设备尺寸、半透明色与不透明色同一条路径、以及进度条/背景的拼缝。
+-- 每行 quad 不重叠且铺满该行、圆弧处确实有抗锯齿边条、换比例后重建成新的设备尺寸、
+-- 半透明色与不透明色同一条路径、以及进度条/背景的拼缝。
 package.path = "./?.lua;" .. package.path
 
 local failures = 0
@@ -46,7 +49,7 @@ local function capture(shape, x, y)
 	return rects, layers
 end
 
--- 行覆盖表：每个设备行只允许被一条 band 覆盖（重叠 = 半透明叠两遍，漏行 = 横缝）
+-- 行覆盖表：每个设备行恰好被一条 band 覆盖（重叠 = 同一行画两遍，漏行 = 横缝）
 local function row_map(shape)
 	local rows = {}
 	for _, b in ipairs(shape.bands) do
@@ -63,6 +66,51 @@ local function row_map(shape)
 		end
 	end
 	return rows
+end
+
+-- 行内拼块：一行里的 quad 必须左右不重叠，且「覆盖量」之和等于这一行应当覆盖的宽度。
+-- 圆弧处两头的抗锯齿边条按 1 设备 px 宽、alpha 打折画，所以几何宽度会略超；
+-- 用 alpha 加权后的覆盖量校验（可见面积 = 弧线扫过的面积）。
+local function row_tiles(shape, rects, rows)
+	local by_row = {}
+	for _, q in ipairs(rects) do
+		for r = q.y, q.y + q.h - 1 do
+			local list = by_row[r]
+			if not list then
+				list = {}
+				by_row[r] = list
+			end
+			list[#list + 1] = q
+		end
+	end
+	for r = 0, shape.H - 1 do
+		local list = by_row[r]
+		if not list then
+			return false, ("第 %d 行没有 quad"):format(r)
+		end
+		table.sort(list, function(a, b)
+			return a.x < b.x
+		end)
+		local cov = 0
+		local maxa = 1
+		for _, q in ipairs(list) do
+			local a = (q.c >> 24) & 0xff
+			if a > maxa then
+				maxa = a
+			end
+		end
+		for i, q in ipairs(list) do
+			if i > 1 and q.x < list[i - 1].x + list[i - 1].w - 1e-6 then
+				return false, ("第 %d 行 quad 在 x=%d 处重叠"):format(r, q.x)
+			end
+			-- 归一化到这一行的本体 alpha：遮罩/投影整体半透明，不能直接把 alpha 当覆盖率
+			cov = cov + q.w * (((q.c >> 24) & 0xff) / maxa)
+		end
+		if math.abs(cov - rows[r]) > 0.5 then
+			return false, ("第 %d 行覆盖 %.2f，应为 %.2f"):format(r, cov, rows[r])
+		end
+	end
+	return true
 end
 
 -- 相邻 band 必须共用同一条边（整数且严格相等）——这就是「不漏缝也不叠 alpha」的不变量
@@ -86,7 +134,7 @@ end
 do
 	local w, h = 240, 92
 	local shape = theme.pill(w, h, 0xff000000)
-	local _, layers = capture(shape, 10, 20)
+	local rects, layers = capture(shape, 10, 20)
 	check("胶囊按当前比例建了设备几何", shape.scale == theme.get_scale() and shape.W == w and shape.H == h,
 		("%s / %dx%d"):format(tostring(shape.scale), shape.W, shape.H))
 	check("胶囊绘制套了 1 层（缩放到 1）", #layers == 2
@@ -100,30 +148,42 @@ do
 	local ok, detail = abut(shape)
 	check("胶囊相邻 band 严丝合缝", ok, detail)
 
+	local tiled, tdetail = row_tiles(shape, rects, rows or {})
+	check("胶囊每行 quad 不重叠且铺满", tiled, tdetail)
+
 	local widest = 0
 	for _, bw in pairs(rows or {}) do
 		widest = math.max(widest, bw)
 	end
-	check("胶囊最宽处等于外框", widest == shape.W, ("%d vs %d"):format(widest, shape.W))
+	check("胶囊最宽处等于外框", math.abs(widest - shape.W) < 0.5, ("%.2f vs %d"):format(widest, shape.W))
 
 	local symmetric = true
 	for y = 0, shape.H - 1 do
-		if rows[y] ~= rows[shape.H - 1 - y] then
+		if math.abs(rows[y] - rows[shape.H - 1 - y]) > 1e-6 then
 			symmetric = false
 			break
 		end
 	end
 	check("胶囊上下对称", symmetric)
-	check("胶囊首行比最宽处窄", rows[0] < widest, ("%d vs %d"):format(rows[0], widest))
+	check("胶囊首行比最宽处窄", rows[0] < widest, ("%.2f vs %.2f"):format(rows[0], widest))
+
+	-- 圆弧上确实有「半透明覆盖率边条」：没有它就是一格一格的硬台阶（锯齿）
+	local aa = 0
+	for _, r in ipairs(rects) do
+		if ((r.c >> 24) & 0xff) < 0xff then
+			aa = aa + 1
+		end
+	end
+	check("胶囊圆弧有抗锯齿边条", aa > 0, tostring(aa))
 end
 
--- 2) 边界与 quad 都是整数：引擎按 1/256 定点截断位置，非整数边界就会错行
+-- 2) 位置与 quad 都是整数：引擎按 1/256 定点截断位置，非整数 quad 边界就会错行
 do
 	local shape = theme.chunk(96, 112, 0xff000000, 18)
 	local rects = capture(shape)
 	local integral = true
 	for _, b in ipairs(shape.bands) do
-		if b.dx % 1 ~= 0 or b.y0 % 1 ~= 0 or b.y1 % 1 ~= 0 then
+		if b.y0 % 1 ~= 0 or b.y1 % 1 ~= 0 then
 			integral = false
 		end
 	end
@@ -132,8 +192,11 @@ do
 			integral = false
 		end
 	end
-	check("band 与 quad 都落在整数设备像素上", integral)
-	check("radius>0 的形状是多条 band", #shape.bands > 1 and #rects == #shape.bands,
+	check("band 行边界与 quad 都落在整数设备像素上", integral)
+	local rows = row_map(shape)
+	local tiled = row_tiles(shape, rects, rows or {})
+	-- 直边段会并成一条 quad，所以 quad 数少于 band 数；圆角段一行至少 2 条
+	check("radius>0 的形状是多条 band 且有边条", #shape.bands > 1 and #rects > 20 and tiled,
 		("%d / %d"):format(#shape.bands, #rects))
 end
 
@@ -149,6 +212,10 @@ do
 		("%s %dx%d"):format(tostring(shape.scale), shape.W, shape.H))
 	local ok, detail = abut(shape)
 	check("0.5x 下相邻 band 仍严丝合缝", ok, detail)
+	local rects = capture(shape)
+	local rows = row_map(shape)
+	local tiled, tdetail = row_tiles(shape, rects, rows or {})
+	check("0.5x 下每行 quad 仍铺满", tiled, tdetail)
 
 	theme.set_scale(2)
 	capture(shape)
@@ -166,27 +233,30 @@ end
 -- 4) 半透明色（投影/遮罩）走同一条路径：不能压边、不能漏行，否则 alpha 会叠两遍/透底
 do
 	local shape = theme.chunk(96, 60, 0x33000000, 12)
-	capture(shape)
+	local rects = capture(shape)
 	local ok, detail = abut(shape)
 	check("半透明形状相邻 band 也严丝合缝", ok, detail)
 	local rows, why = row_map(shape)
 	check("半透明形状每行只覆盖一次", rows ~= nil, why)
+	local tiled, tdetail = row_tiles(shape, rects, rows or {})
+	check("半透明形状每行 quad 不重叠且铺满", tiled, tdetail)
+
+	-- 同一行里不允许出现两块互相覆盖的实体（旧做法是画一条更宽的“压缝条”）
 	local repeated = false
-	for i = 2, #shape.quads do
-		-- 不透明色靠重复画盖缝的旧做法已删：每条 quad 的高度必须等于它负责的行数
-		if shape.quads[i][1].h ~= shape.bands[i].y1 - shape.bands[i].y0 then
+	for _, q in ipairs(rects) do
+		if q.w <= 0 or q.h <= 0 then
 			repeated = true
 			break
 		end
 	end
-	check("没有额外的压缝条（quad 高度 = band 行数）", not repeated)
+	check("没有额外的压缝条（quad 尺寸为正）", not repeated)
 end
 
 -- 5) radius 0：退化成单个矩形
 do
 	local shape = theme.chunk(100, 60, 0xff000000, 0)
 	local rects = capture(shape)
-	check("radius=0 只有一条矩形", #rects == 1 and shape.bands[1].dx == 0,
+	check("radius=0 只有一条矩形", #rects == 1 and math.abs(shape.bands[1].dx) < 1e-6,
 		tostring(#rects))
 	check("radius=0 尺寸等于外框", rects[1].w == 100 and rects[1].h == 60,
 		("%dx%d"):format(rects[1].w, rects[1].h))
@@ -196,12 +266,12 @@ end
 -- （几何是 draw 时按当前比例懒建的，所以先画一次再检查）
 do
 	local shape = theme.chunk(80, 40, 0xff000000, 999)
-	capture(shape)
+	local rects = capture(shape)
 	local rows, why = row_map(shape)
 	check("超大半径按高度夹取", rows ~= nil, why)
 	local width_ok = true
-	for _, b in ipairs(shape.bands) do
-		if shape.W - b.dx * 2 < 1 then
+	for _, q in ipairs(rects) do
+		if q.w < 1 then
 			width_ok = false
 		end
 	end
@@ -264,6 +334,41 @@ do
 		end
 	end
 	check("背景格多压 1px 缝", #rects == 45 and overlapped, tostring(#rects))
+end
+
+-- 9) 描边容器（theme.frame / theme.bar 的 track 都走这条 rim 路径）：填充必须整整齐齐
+-- 缩在描边带内侧。曾经 build() 把「内圈高度」当成 h（应为 h - rim*2），底部内圈多伸出
+-- rim 厚，整条底边描边被填充盖掉——胶囊看着「底边是错的」。这里锁住顶部/底部描边等厚。
+do
+	local rim, w, h = 3, 240, 92
+	local fill, rim_color = 0xff00ff00, 0xff0000ff
+	local shape = theme.chunk(w, h, fill, h / 2, { rim = rim, rim_color = rim_color })
+	local bad = nil
+	for _, S in ipairs({ 1, 0.6648, 2, 3 }) do
+		theme.set_scale(S)
+		local rects = capture(shape)
+		local top, bottom = math.huge, -math.huge
+		for _, q in ipairs(rects) do
+			if q.c == fill then
+				top = math.min(top, q.y / S)
+				bottom = math.max(bottom, (q.y + q.h) / S)
+			end
+		end
+		local tol = 1.5 / S
+		if top < rim - tol then
+			bad = ("S=%.4f 填充顶端 %.3f 压进顶部描边（应 ≥ %d）"):format(S, top, rim)
+		elseif bottom > h - rim + tol then
+			bad = ("S=%.4f 填充底端 %.3f 压过底部描边（应 ≤ %d）"):format(S, bottom, h - rim)
+		elseif math.abs(top - (h - bottom)) > tol then
+			bad = ("S=%.4f 上下描边不等厚：顶 %.3f / 底 %.3f"):format(S, top, h - bottom)
+		end
+		if bad then
+			break
+		end
+	end
+	theme.set_scale(1)
+	capture(shape)
+	check("描边容器：填充不盖住顶部/底部描边且上下等厚", bad == nil, bad)
 end
 
 if failures == 0 then
