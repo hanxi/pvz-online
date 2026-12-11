@@ -10,7 +10,7 @@
 - 文档入口：[AGENTS.md](AGENTS.md)（操作约定）、[docs/conventions.md](docs/conventions.md)（规范）、
   [docs/engine-notes.md](docs/engine-notes.md)（引擎约束）、
   [docs/asset-streaming.md](docs/asset-streaming.md)（Web 资源分层）、
-  [docs/issue-ui-antialias.md](docs/issue-ui-antialias.md)（自绘 UI 的边框锯齿与 SSAA）、
+  [docs/issue-ui-antialias.md](docs/issue-ui-antialias.md)（圆角锯齿：SDF 与 SSAA），
   [docs/network.md](docs/network.md)（网络层）。
 
 ## 快速开始
@@ -149,11 +149,12 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
 | `PVZ_LEGACY_BATTLE=1` | 绕过 Host 直接改 World（仅排查） |
 | `PVZ_SPROUT=off` | 关掉种植破土动画 |
 | `PVZ_FRAME_MS=N` / `PVZ_PERF=1` | 限制帧间隔 / 输出性能摘要 |
-| `PVZ_UI_SDF=0` | 圆角矩形退回逐行横条（band）路径；SDF 材质可疑时先关这里，不用重编 |
-| `PVZ_UI_TRACE=1` | 启动时打一行 `[UI] round_rect path = sdf/band` |
+| `PVZ_UI_SDF=0` | 圆角矩形退回逐行横条（band）路径（native） |
+| `PVZ_UI_TRACE=1` | 启动时打一行 `[UI] round_rect path = sdf/band`（native） |
 
-Web 端环境变量由 query string 注入（`?pvz_stream=0&pvz_atlas_trace=1`），
-见 `website/src/main.ts` 的 `queryEnv`。
+Web 端只有站点壳自己处理的 `?pvz_ss=`、`?pvz_stream=` 生效；其余 `PVZ_*` 经 `Module.ENV`
+注入，当前 wasm 构建没有 emcc 的 `-s ENV`，**只对 native 生效**（见
+[docs/asset-streaming.md](docs/asset-streaming.md)）。
 
 ## 测试与门禁
 
@@ -278,7 +279,7 @@ soluna 的变换是「定点 + 相似变换」：`batch:add` 只有平移，`lay
 （`?pvz_ss=1` 回退到 1×）。圆角的平滑由 `clibs/pvzmat` 里的片元 SDF 负责，
 不依赖超采样；`PVZ_UI_SDF=0` 可退回逐行横条。
 
-ogg 解码自 soluna `e4a9430` 起由引擎自带（stb_vorbis 编成独立目标），不再需要本地补丁；
+ogg 解码自 soluna `e4a9430` 起由引擎自带（stb_vorbis 编成独立目标），不需要本地补丁；
 pin 低于该提交时 `.ogg` 会报 Invalid file。
 
 `make engine-patches` 幂等地打补丁（`engine` / `web-ext` 自动依赖，Docker 的 runtime 阶段也会）；

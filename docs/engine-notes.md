@@ -1,7 +1,7 @@
 # Soluna 引擎约束与取舍
 
-pin `bf26cfc`（`feat/rt-sprite-flags` 合入）。变换是「定点 + 相似变换」，接入骨骼动画有三条约束；
-结论是不为渲染改引擎的几何/变换设计，全部在工程内消化。
+pin `bf26cfc`（`feat/rt-sprite-flags` 合入）。引擎的变换是「定点 + 相似变换」，骨骼动画与
+自绘 UI 都在这套约束下落地：不为渲染改引擎的几何/变换设计，全部在工程内消化。
 
 ## 1. `batch:add` 只有平移
 
@@ -45,7 +45,7 @@ UI 圆角（`src/ui/theme.lua` 的 `round_rect`）以前只能切横条模拟圆
 - 同一个 `perspective_quad` 材质多一个分支：stream 第二个 primitive 的 `ext->sprite = -2`
   （`PQUAD_RRECT`）标记「圆角矩形」；payload 12B（`w/h×4` 定点、半径、描边宽度、
   填充 `0xAARRGGBB`、描边色 RGB565），顶点属性只多 6 个 `rr_*`。
-- 顶点着色器自己展开 quad（外扩 1 像素（当前坐标空间）给过渡带），片元算 `sd_rbox`，
+- 顶点着色器自己展开 quad（向外多扩 1 像素给过渡带），片元算 `sd_rbox`，
   `cov = clamp(inside + 0.5, 0, 1)` 得到等价 Skia/Cairo 的 1px 解析覆盖；
   描边用 `inside` 与 `rim` 的差做 `mix(rimc, fill, t)`，内外两侧各 0.5px 过渡。
 - 一个形状 = 1 个 instance（band 路径一个胶囊在 2x 下是几十个 quad），也不依赖超采样。
@@ -69,37 +69,30 @@ UI 圆角（`src/ui/theme.lua` 的 `round_rect`）以前只能切横条模拟圆
 
 ## 本地补丁
 
-上游合入后删补丁并同步 `patches/soluna/README.md`。`make engine-patches` 幂等，
-挂在 `engine` / `web-ext` 前；Docker 的 `runtime` 阶段也会打。当前只剩
-`0005-drawmgr-external-group`（外部材质分块）。
+当前只有 `0005-drawmgr-external-group`（外部材质分块，SDF 圆角用，
+见 `patches/soluna/README.md`）。`make engine-patches` 幂等，挂在 `engine` / `web-ext` 前；
+Docker 的 `runtime` 阶段也会打。
 
-音频解码：上游 `e4a9430 link vorbis/ogg` 把 `3rd/miniaudio/extras/stb_vorbis.c` 编成
-独立目标（Makefile 的 `vorbis.o`、luamake 的 source），`audio.c` 只留 header-only include。
+音频解码上游自带，不需要补丁：
 
 | 格式 | 开箱 | 说明 |
 | --- | --- | --- |
 | WAV | 是 | dr_wav 内嵌 |
 | FLAC / MP3 | 否 | `MA_NO_FLAC` / `MA_NO_MP3` |
-| Ogg Vorbis | 是 | 上游自带 stb_vorbis |
+| Ogg Vorbis | 是 | `e4a9430` 起 stb_vorbis 编成独立目标 |
 | Opus / libvorbis | 否 | 需外部库，未 vendored |
 
-pin 低于 `e4a9430` 时 `.ogg` 一律返回 `MA_INVALID_FILE`（“Invalid file”），旧构建靠
-`patches/soluna/0003-miniaudio-vorbis.patch` 按官方两段式配方补解码器（实现段的
-`L` / `R` / `C` 宏要 `#undef`）；该补丁已随 pin 升级删除。
+pin 低于 `e4a9430` 时 `.ogg` 会返回 `MA_INVALID_FILE`。
 
-### 超采样：`main.game` 的 `high_dpi`（不需要补丁）
+## 超采样：`high_dpi` + 抬 dpr
 
-Web 端还需要一层超采样：后备缓冲 = CSS×dpr，浏览器合成时缩回，等效 SSAA。这部分
-**不需要引擎补丁**：`main.game` 写 `high_dpi : true`（soluna 原生设置，
-`init_desc` 会落到 `sapp_desc`），站点壳再把 `devicePixelRatio` 抬到 ≥2
-（`?pvz_ss=1` 回退对照，3 倍封顶）。
+文字/精灵靠 SSAA 去阶：后备缓冲 = CSS×dpr，浏览器合成时缩回。`main.game` 写
+`high_dpi : true`（soluna 原生设置，`init_desc` 落到 `sapp_desc`），站点壳把
+`devicePixelRatio` 抬到 ≥2（`?pvz_ss=1` 回退 1×）。**不需要引擎补丁，坐标空间
+保持上游语义**。
 
-之前曾需要 `0004-web-highdpi.patch` 把尺寸/投影/输入三处换成 framebuffer 像素，原因是
-自绘圆角那时是「逐行横条」，几何被量化在像素网格上，不改坐标空间的话超采样只能
-改善贴图采样、对几何边缘无效。现在圆角走片元 SDF（见上一节），几何不再量化，
-坐标空间保持上游语义（设计 → 逻辑像素）即可，补丁已退役。
-
-native 跟着 `main.game` 一起开：dpr=1 的屏幕无变化，macOS Retina 会变成 4 倍填充，
-未验过性能，不想要就删掉那一行。改 `main.game` 后要重编 wasm / 重建镜像才会生效。
-完整的成因与原理（为什么 MSAA 无效、SDF 怎么算、横条路径为什么以前要换坐标）见
-[issue-ui-antialias.md](issue-ui-antialias.md)。
+- dpr 本来就 ≥2 的手机/Retina 不增加像素；dpr=1 的桌面是 4 倍填充。native 跟着一起开
+  （dpr=1 无变化，Retina 未验性能，不想要就删那一行）。
+- 改 `main.game` 后要重编 wasm / 重建镜像才生效。
+- 为什么 MSAA 不行、SDF 怎么算、什么情况下才真要换坐标空间，
+  见 [issue-ui-antialias.md](issue-ui-antialias.md)。

@@ -32,8 +32,13 @@ M.enabled = M.mode == "stream"
 - `PVZ_STREAM=0` 强制全量；`=1` 在其它端强制开。
 - `PVZ_STREAM_TIMEOUT=N`（默认 60s）、`STRIKES=N`（默认 2）、`STRICT=1`（永不降级）。
 
-Web 上环境变量由 query string 注入：`?pvz_stream=0&pvz_atlas_trace=1`，
-见 `website/src/main.ts` 的 `queryEnv`。
+Web 端的开关分两类：
+
+- 站点壳自己消费的 query：`?pvz_ss=`（超采样倍数）、`?pvz_stream=0`（把清单撑成全量，
+  见 `main.ts` 的 `forcedFull`）。这两个不依赖 Lua 的 `getenv`。
+- 其余 `PVZ_*`（如 `PVZ_ATLAS_TRACE`）：`main.ts` 会把 query 写进 `Module.ENV`，但当前
+  构建的 emcc 没有 `-s ENV` 支持，glue 里的 `getenv` 读不到，**只有 native 生效**。
+  要在浏览器里用这些开关，得先给 wasm 加上 `-s ENV`。
 
 ## 构建侧
 
