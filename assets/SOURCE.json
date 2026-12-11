@@ -5,11 +5,18 @@
   "included": [
     "portraits/wiki、backgrounds/wiki：data/pvzrh/4.1/{sprites,maps-bg,maps}.json 的路径溯源（刻意保留）",
     "portraits/client：cards 包会打包的立绘（清单实体 + 关卡闭包里没骨架但有立绘的实体，口径见 tools/assets_closure.py）",
-    "backgrounds/client：scenes/ 19 张 + menu/levelselect（atlas_plan._bg_items）",
+    "backgrounds/client：scenes/ 19 张场景背景（菜单/选关背景已删除，UI 自绘）",
     "anim-rigs/：tools/manifest/rig_entities.full.json 引用的 554 套骨架 JSON",
-    "anim-parts/：上述骨架实际引用的 6068 张部件贴图 + index.json 子集"
+    "anim-parts/：上述骨架实际引用的 6068 张部件贴图 + index.json 子集",
+    "fx/：弹道、粒子、阳光、割草机等玩法美术",
+    "fonts/：NotoSansSC-Regular.ttf 完整静态 Regular 源字体（SIL OFL；系统字体优先，构建时裁成 build/fonts 小字库）"
   ],
   "excluded": [
+    "assets/ui 的 178 张客户端 UI 切片（菜单/选关/HUD/面板/卡框等已全部自绘，2026-12-11 删除）",
+    "backgrounds/client 的 menu.webp / levelselect.webp（UI 背景，2026-12-11 删除）",
+    "fonts 的 fzcq.ttf / hanyi.ttf（美术字体，已改系统字体，2026-12-11 删除）",
+    "fonts 的 latin.ttf（已并入中英共用字体：soluna 无逐字回退，中英必须同字体）",
+    "fonts 的 heiti.ttf（SimHei，非开源；2026-12-11 换成完整 Noto Sans SC Regular，构建时裁剪）",
     "portraits/client 里 297 关不引用的 346 张立绘（约 22.0MB，2026-12-11 裁掉）",
     "backgrounds/client 的旧单场景图 day/night/pool/roof/snow/fog/garden（已被 scenes/ 取代，约 1.3MB）",
     "anim-parts 里没有被任何骨架引用的贴图（全量 11061 张，约 100MB）",
@@ -20,9 +27,10 @@
     "anim-rigs": 554,
     "anim-parts": 6068,
     "portraits/client": 538,
-    "backgrounds/client": 21
+    "backgrounds/client": 19
   },
   "fingerprint": "assets/assets.lock.json（每目录 files/bytes + 清单 sha256；素材变动后 make assets-update）",
-  "fonts": "由 apk-extract/extracted/fonts 复制的 TTF: fzcq/黑体/汉仪夏日体W/LiberationSans",
+  "fonts": "系统字体优先；工程内保留完整 NotoSansSC-Regular.ttf（SIL OFL）作为源，make font 按游戏文案裁成 build/fonts/NotoSansSC-Regular.ttf，只有裁后文件进 runtime",
+  "fontSource": "https://github.com/google/fonts/tree/main/ofl/notosanssc （Noto Sans SC，SIL OFL 1.1；源文件为静态 Regular TTF）",
   "notes": "webp 由 tools/pack_atlas.py 构建期转 PNG；copyright 归游戏方，仅非商业同人研究"
 }

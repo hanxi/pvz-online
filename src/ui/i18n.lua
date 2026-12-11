@@ -1,0 +1,345 @@
+-- 中英文界面文案（UI chrome）。植物/僵尸名走 gen/data/units.lua 的 en 字段，
+-- 关卡名保留客户端中文原名（生成数据，不在这里硬翻）。
+--
+-- 语言落 save.json 的 settings.lang；切换语言后由 src/boot/fonts.lua 重新选字体，
+-- 场景调用 text.init 重建样式（设置页负责调用），text.clear 清 label 缓存。
+local Save = require "src.save"
+
+local M = {}
+
+local SUPPORTED = { zh = true, en = true }
+
+local DICT = {
+	zh = {
+		["app.title"] = "植物大战僵尸",
+		["app.subtitle"] = "Soluna Lua 版 · 297 关 · 客户端真值数据",
+		["app.meta"] = "SOLUNA · LUA 复刻",
+		["menu.start"] = "开始游戏",
+		["menu.continue"] = "继续上次",
+		["menu.settings"] = "设置",
+		["menu.quit"] = "退出",
+		["menu.no_record"] = "还没有游玩记录，先去选关吧",
+		["menu.stats"] = "关卡 %d · 已通关 %d · 植物 %d · 僵尸 %d",
+		["menu.footer"] = "assets / data 快照 · 构建期转码 · 系统字体",
+		["menu.kicker"] = "阳光、草地、一点点麻烦。",
+		["menu.keep"] = "守住草坪。",
+		["menu.mischief"] = "制造一点小麻烦",
+		["menu.turf"] = "草坪",
+
+		["levels.title"] = "选择关卡",
+		["levels.stats"] = "共 %d 关 · 已通关 %d · 第 %d/%d 页",
+		["levels.tab.adventure"] = "冒险关卡",
+		["levels.tab.iz"] = "我是僵尸",
+		["levels.prev"] = "上一页",
+		["levels.next"] = "下一页",
+		["levels.back"] = "返回",
+		["levels.cleared"] = "已通关",
+		["levels.settings"] = "设置",
+		["levels.card_no"] = "#%d",
+		["levels.empty"] = "暂无内容",
+
+		["battle.pause"] = "暂停",
+		["battle.resume"] = "继续",
+		["battle.paused"] = "已暂停",
+		["battle.pause_hint"] = "ESC 继续 · 点击右上角继续",
+		["battle.win"] = "胜利！",
+		["battle.win_sub"] = "僵尸清空，草坪守住了",
+		["battle.lose"] = "僵尸吃掉了你的脑子",
+		["battle.lose_sub"] = "割草机用完了",
+		["battle.result_hint"] = "R 重开 · ESC 返回",
+		["battle.next"] = "下一关",
+		["battle.levels"] = "选关",
+		["battle.retry"] = "重试",
+		["battle.back_select"] = "返回选关",
+		["battle.wave"] = "%d / %d 波",
+		["battle.iz_status"] = "脑子 %d/%d · 剩余植物 %d",
+		["battle.ready"] = "准备…",
+		["battle.set"] = "安放…",
+		["battle.go"] = "开战！",
+
+		["settings.title"] = "设置",
+		["settings.section.language"] = "语言与字体",
+		["settings.section.audio"] = "音频",
+		["settings.language"] = "界面语言",
+		["settings.music"] = "音乐音量",
+		["settings.sfx"] = "音效音量",
+		["settings.mute"] = "静音",
+		["settings.on"] = "开",
+		["settings.off"] = "关",
+		["settings.font"] = "字体：%s",
+		["settings.font_system"] = "系统字体",
+		["settings.font_bundled"] = "内置字体",
+		["settings.back"] = "返回",
+		["settings.hint"] = "ESC 返回 · 改动立即生效",
+		["settings.lang.zh"] = "简体中文",
+		["settings.lang.en"] = "English",
+		["settings.volume"] = "%d%%",
+
+		["progress.preparing"] = "正在准备资源",
+		["progress.hint"] = "首次进入会把本关素材下载到本地，之后是秒开",
+		["progress.count"] = "%d / %d 个文件",
+		["progress.tip1"] = "小贴士：向日葵是经济的起点，先种两棵再考虑输出",
+		["progress.tip2"] = "小贴士：坚果墙替射手挡下成排的僵尸",
+		["progress.tip3"] = "小贴士：樱桃炸弹可以清掉一整片",
+		["progress.tip4"] = "小贴士：寒冰射手让僵尸走得更慢",
+	},
+	en = {
+		["app.title"] = "Plants vs. Zombies",
+		["app.subtitle"] = "Soluna Lua · 297 levels · client data",
+		["app.meta"] = "SOLUNA · LUA PORT",
+		["menu.start"] = "Play",
+		["menu.continue"] = "Continue",
+		["menu.settings"] = "Settings",
+		["menu.quit"] = "Quit",
+		["menu.no_record"] = "No save yet — pick a level first",
+		["menu.stats"] = "Levels %d · Cleared %d · Plants %d · Zombies %d",
+		["menu.footer"] = "assets / data snapshot · build pipeline · system fonts",
+		["menu.kicker"] = "A patch of green. A pocketful of sunshine.",
+		["menu.keep"] = "Keep your patch.",
+		["menu.mischief"] = "Make a little mischief",
+		["menu.turf"] = "Home turf",
+
+		["levels.title"] = "Select Level",
+		["levels.stats"] = "%d levels · %d cleared · page %d/%d",
+		["levels.tab.adventure"] = "Adventure",
+		["levels.tab.iz"] = "I, Zombie",
+		["levels.prev"] = "Prev",
+		["levels.next"] = "Next",
+		["levels.back"] = "Back",
+		["levels.cleared"] = "Cleared",
+		["levels.settings"] = "Settings",
+		["levels.card_no"] = "#%d",
+		["levels.empty"] = "Nothing here",
+
+		["battle.pause"] = "Pause",
+		["battle.resume"] = "Resume",
+		["battle.paused"] = "Paused",
+		["battle.pause_hint"] = "ESC to resume · click top right",
+		["battle.win"] = "Victory!",
+		["battle.win_sub"] = "The lawn is safe",
+		["battle.lose"] = "The zombies ate your brain",
+		["battle.lose_sub"] = "No mowers left",
+		["battle.result_hint"] = "R restart · ESC back",
+		["battle.next"] = "Next",
+		["battle.levels"] = "Levels",
+		["battle.retry"] = "Retry",
+		["battle.back_select"] = "Back to levels",
+		["battle.wave"] = "Wave %d / %d",
+		["battle.iz_status"] = "Brains %d/%d · %d left",
+		["battle.ready"] = "Ready...",
+		["battle.set"] = "Set...",
+		["battle.go"] = "Plant!",
+
+		["settings.title"] = "Settings",
+		["settings.section.language"] = "Language & Font",
+		["settings.section.audio"] = "Audio",
+		["settings.language"] = "Language",
+		["settings.music"] = "Music volume",
+		["settings.sfx"] = "Sound effects",
+		["settings.mute"] = "Mute",
+		["settings.on"] = "On",
+		["settings.off"] = "Off",
+		["settings.font"] = "Font: %s",
+		["settings.font_system"] = "system",
+		["settings.font_bundled"] = "bundled",
+		["settings.back"] = "Back",
+		["settings.hint"] = "ESC back · changes apply immediately",
+		["settings.lang.zh"] = "简体中文",
+		["settings.lang.en"] = "English",
+		["settings.volume"] = "%d%%",
+
+		["progress.preparing"] = "Preparing assets",
+		["progress.hint"] = "This level's art is downloaded once, then cached for instant start",
+		["progress.count"] = "%d / %d files",
+		["progress.tip1"] = "Tip: sunflowers are your economy — plant two before damage",
+		["progress.tip2"] = "Tip: a wall-nut soaks a whole row of zombies",
+		["progress.tip3"] = "Tip: a cherry bomb clears a whole patch",
+		["progress.tip4"] = "Tip: snow peas slow zombies down",
+	},
+}
+
+-- 场景 key → 英文标签（中文标签来自 gen/data/scenes.lua）
+local SCENE_EN = {
+	Day = "Lawn (Day)",
+	Day_6 = "Lawn (Day, 6 rows)",
+	Night = "Lawn (Night)",
+	Night_6 = "Lawn (Night, 6 rows)",
+	NightRoof = "Roof (Night)",
+	Pool = "Pool",
+	NightPool = "Pool (Night)",
+	ReversalPool = "Pool (Reversed)",
+	BigPool = "Big Pool",
+	RoofPool_night = "Roof Pool (Night)",
+	River = "River",
+	Roof = "Roof",
+	Travel_roof = "Travel Roof",
+	Travel_roof_dusk = "Travel Roof (Dusk)",
+	Travel_roof_night = "Travel Roof (Night)",
+	IZDay = "Day (I, Zombie)",
+	TreasureBeach = "Treasure Beach",
+	NormalBeach = "Beach",
+	MidMap = "Mid Map",
+	LavaBeach = "Lava Beach",
+}
+
+-- 代码里直接返回的中文短句（World 的失败原因、资源门控标签）→ 英文。
+-- 只在 en 下替换；未知字符串原样返回，避免把玩家数据当文案翻译。
+local AUTO_EN = {
+	["正在准备本关资源"] = "Preparing this level",
+	["正在准备关卡列表"] = "Preparing level list",
+	["正在准备资源"] = "Preparing assets",
+	["未知僵尸"] = "Unknown zombie",
+	["请选择行"] = "Pick a row",
+	["超出 Lawn"] = "Out of the lawn",
+	["只能放在红线右侧"] = "Must be right of the red line",
+	["冷却中"] = "Cooling down",
+	["阳光不足"] = "Not enough sun",
+	["未知植物"] = "Unknown plant",
+	["请选择草坪"] = "Pick a tile",
+	["这里有植物了"] = "Tile occupied",
+	["传送带上没有这张卡"] = "Card not on the conveyor",
+}
+
+local units
+-- 预览/测试用：不落盘时只改内存，M.lang() 优先用它。
+local override
+
+local function unit_table()
+	if units ~= nil then
+		return units or nil
+	end
+	local ok, data = pcall(require, "gen.data.units")
+	units = (ok and type(data) == "table") and data or false
+	return units or nil
+end
+
+local function normalize(lang)
+	if SUPPORTED[lang] then
+		return lang
+	end
+	return "zh"
+end
+
+function M.lang()
+	return override or normalize(Save.get("lang", "zh"))
+end
+
+-- 取文案；带参数时按 string.format 展开，格式串写错就退回原文。
+function M.t(key, ...)
+	local dict = DICT[M.lang()] or DICT.zh
+	local s = dict[key] or DICT.zh[key] or key
+	if select("#", ...) > 0 then
+		local ok, out = pcall(string.format, s, ...)
+		if ok then
+			return out
+		end
+	end
+	return s
+end
+
+-- persist=false 只改内存（测试/预览用）；设置页切换语言默认落盘。
+function M.set_lang(lang, persist)
+	lang = normalize(lang)
+	if persist == false then
+		override = lang
+	else
+		override = nil
+		Save.set("lang", lang)
+	end
+	return lang
+end
+
+function M.toggle(persist)
+	return M.set_lang(M.lang() == "zh" and "en" or "zh", persist)
+end
+
+-- 植物/僵尸名：中文取 Rules 的 fallback，英文取 gen/data/units.lua 的 en 字段。
+function M.unit_name(kind, fallback)
+	if M.lang() ~= "en" then
+		return fallback
+	end
+	local data = unit_table()
+	if not data then
+		return fallback
+	end
+	local unit = (data.plants and data.plants[kind]) or (data.zombies and data.zombies[kind])
+	if not unit then
+		return fallback
+	end
+	local en = unit.en
+	if type(en) == "string" and en ~= "" then
+		return en
+	end
+	return unit.name or fallback
+end
+
+function M.scene_label(key, fallback)
+	if M.lang() == "en" then
+		return SCENE_EN[key] or fallback or key
+	end
+	return fallback or key
+end
+
+-- 关卡名：中文保留客户端原名；英文优先用植物表里的 en（植物挑战关），
+-- IZ 则按文件名还原成「Chapter N · 1-1 / 1-3 Tutorial」。
+local plant_names
+local function plant_name_map()
+	if plant_names ~= nil then
+		return plant_names
+	end
+	plant_names = {}
+	local data = unit_table()
+	for _, unit in pairs((data and data.plants) or {}) do
+		if type(unit.name) == "string" and type(unit.en) == "string" and unit.en ~= "" then
+			plant_names[unit.name] = unit.en
+		end
+	end
+	return plant_names
+end
+
+function M.level_name(stage)
+	local name = (stage and (stage.name or stage.file)) or ""
+	if M.lang() ~= "en" then
+		return name
+	end
+	if stage and stage.kind == "level" then
+		local map = plant_name_map()
+		local en = map[name] or map[(name:gsub("4\\.1$", ""))]
+		return en or name
+	end
+	if stage and stage.kind == "customIZ" then
+		local ch, rest = (stage.file or ""):match("^%d+CustomIZ(%d+)(.*)%.txt$")
+		if ch then
+			ch = tonumber(ch)
+			rest = rest or ""
+			-- `101CustomIZ1_光茵荏苒` 是章节封面；`102CustomIZ1-1` 是小关。
+			-- 文件名里的章节号就是小关号的第一段（1-1 / 1-5-1），不要剥掉。
+			if rest:match("^_") or rest == "" then
+				return ("Chapter %d"):format(ch)
+			end
+			if rest:match("^%-") then
+				local tutorial = rest:find("教程", 1, true) ~= nil
+				local num = ch .. (rest:gsub("教程.*$", ""))
+				return ("Chapter %d · %s%s"):format(ch, num, tutorial and " Tutorial" or "")
+			end
+			return ("Chapter %d"):format(ch)
+		end
+	end
+	return name
+end
+
+function M.auto(text)
+	if type(text) ~= "string" or M.lang() ~= "en" then
+		return text
+	end
+	return AUTO_EN[text] or text
+end
+
+-- 测试用
+function M.reset()
+	units = nil
+	plant_names = nil
+	override = nil
+end
+
+return M

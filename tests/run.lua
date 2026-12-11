@@ -240,6 +240,65 @@ do
 	check("perf 关闭后不产出摘要", perf.format() == "")
 end
 
+do
+	-- i18n：UI chrome 中英切换（不落盘），单位名取 gen/data/units.lua 的 en 字段。
+	local i18n = require "src.ui.i18n"
+	i18n.reset()
+	i18n.set_lang("zh", false)
+	check("中文文案", i18n.t "menu.start" == "开始游戏", i18n.t "menu.start")
+	i18n.set_lang("en", false)
+	check("英文文案", i18n.t "menu.start" == "Play", i18n.t "menu.start")
+	check("英文单位名", i18n.unit_name("PeaShooter", "豌豆射手") == "Peashooter",
+		i18n.unit_name("PeaShooter", "豌豆射手"))
+	check("英文场景名", i18n.scene_label("NightPool", "夜晚泳池") == "Pool (Night)",
+		i18n.scene_label("NightPool", "夜晚泳池"))
+	check("失败原因翻译", i18n.auto("阳光不足") == "Not enough sun", i18n.auto("阳光不足"))
+	check("未知字符串不硬翻", i18n.auto("某种植物") == "某种植物", i18n.auto("某种植物"))
+	check("带参数文案", i18n.t("battle.wave", 1, 20) == "Wave 1 / 20",
+		i18n.t("battle.wave", 1, 20))
+	check("英文关卡名（植物）", i18n.level_name({ kind = "level", name = "寒冰射手" }) == "Snow Pea",
+		i18n.level_name({ kind = "level", name = "寒冰射手" }))
+	check("英文关卡名（IZ）",
+		i18n.level_name({ kind = "customIZ", file = "102CustomIZ1-1.txt" }) == "Chapter 1 · 1-1",
+		i18n.level_name({ kind = "customIZ", file = "102CustomIZ1-1.txt" }))
+	check("英文关卡名（教程）",
+		i18n.level_name({ kind = "customIZ", file = "104CustomIZ1-3教程.txt" }) == "Chapter 1 · 1-3 Tutorial",
+		i18n.level_name({ kind = "customIZ", file = "104CustomIZ1-3教程.txt" }))
+	i18n.set_lang("zh", false)
+	check("中文关卡名沿用原名", i18n.level_name({ kind = "level", name = "寒冰射手" }) == "寒冰射手",
+		i18n.level_name({ kind = "level", name = "寒冰射手" }))
+
+	-- 中英共用一份带拉丁字形的 CJK 字体：英文界面里的“简体中文”不能落到纯拉丁字体上。
+	local config = require "src.config"
+	check("中英系统字体候选一致", config.font.families.en[1] == config.font.families.zh[1],
+		tostring(config.font.families.en[1]))
+	check("中英兜底是同一份 Noto", config.font.fallback.en == config.font.fallback.zh
+		and config.font.fallback.en == "build/fonts/NotoSansSC-Regular.ttf", tostring(config.font.fallback.en))
+	i18n.reset()
+end
+
+do
+	-- 波次事件：表现层靠它播警报/切 boss 曲，不进 hash。
+	local World = require "src.battle.world"
+	local Day = require "src.modes.day"
+	local level = Day.level_1_1()
+	level.waves = { { at = 0, list = { "NormalZombie" }, big = true } }
+	local world = World.new(level)
+	world:tick(1 / 30)
+	local wave_event, big_event = nil, nil
+	for _, ev in ipairs(world.events) do
+		if ev.type == "wave" then
+			wave_event = wave_event or ev
+			if ev.big then
+				big_event = ev
+			end
+		end
+	end
+	check("波次事件已发出", wave_event ~= nil and wave_event.wave == 1 and wave_event.last,
+		wave_event and tostring(wave_event.wave) or "nil")
+	check("大波事件带 big 标记", big_event ~= nil, big_event and tostring(big_event.wave) or "nil")
+end
+
 print("")
 if failures > 0 then
 	print(("FAILED: %d"):format(failures))

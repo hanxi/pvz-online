@@ -1,8 +1,49 @@
 # soluna 本地补丁
 
-**当前没有补丁。** 上游 pin 是 `899cca4`（`add solid/noalpha pipeline`，其中 `aad3079 bugfix` 对应
-[issue #127](https://github.com/cloudwu/soluna/issues/127)），我们原先那份
-`0001-spritemgr-repack-coords.patch` 修的两个 bug 都已进上游，因此删除。
+上游 pin 是 `899cca4`（`add solid/noalpha pipeline`）。目前只有一个补丁：
+
+| 文件 | 作用 | 状态 |
+| --- | --- | --- |
+| `0003-miniaudio-vorbis.patch` | `src/audio.c` 编入 stb_vorbis，让 `.ogg` 能被解码 | **在用** |
+
+打补丁的方式统一是 `make engine-patches`（幂等：`git apply --reverse --check` 能把补丁反着
+摘掉就说明已打过，直接跳过），它挂在 `engine` 和 `web-ext` 前面；Docker 构建在
+`Dockerfile` 的 `runtime` 阶段用同样的判定再打一次（上下文里可能已带着开发机打好的补丁）。
+打完 `git status` 会显示 `3rd/soluna (modified content)`，这是预期状态。
+
+## 当前补丁：`0003-miniaudio-vorbis.patch`
+
+现象：所有平台都没有 BGM/音效，日志只有一行 `[AUDIO] music 失败 menu: Invalid file`
+（音效连日志都没有，`audio.play` 用 `pcall` 吞掉了）。
+
+根因在引擎侧，不是素材或站点路径问题：`src/audio.c` 只 `#include "miniaudio.h"`，而
+miniaudio 的 Vorbis 解码器要靠 `STB_VORBIS_INCLUDE_STB_VORBIS_H` 已定义才编进来
+（见 `miniaudio.h` 的 `MA_HAS_VORBIS`），所以这个构建**只支持 WAV**：
+`MA_NO_MP3` / `MA_NO_FLAC` 把另两个内嵌解码器也关了。`.ogg` 走到
+`ma_decoder_init_file` 时没有可用后端，返回 `MA_INVALID_FILE`（
+`ma_result_description` = "Invalid file"）。文件本身是好的（`OggS` / libVorbis / EOS 完整）。
+
+改法就是 miniaudio 官方配方（stb_vorbis 在 `3rd/miniaudio/extras/` 里，无额外依赖）：
+
+```c
+#define STB_VORBIS_HEADER_ONLY
+#include "extras/stb_vorbis.c"   // 头：让 MA_HAS_VORBIS 打开
+#define MINIAUDIO_IMPLEMENTATION
+#include "miniaudio.h"
+#undef STB_VORBIS_HEADER_ONLY
+#include "extras/stb_vorbis.c"   // 实现体：与 miniaudio 同一个 TU
+#undef L
+#undef R
+#undef C
+```
+
+最后三行 `#undef` 不是可选项：stb_vorbis 的实现段把声道掩码定义成了 `L` / `R` / `C` 三个
+宏，会直接顶掉 `audio.c` 里满屏的 `lua_State *L`，编译报
+`expected ')' before numeric constant`。同理，把实现段放进单独的 TU 也行，但那要改
+`clibs/soluna/make.lua` 的源文件列表，补丁面更大。
+
+代价：native 的 `audio.o` 776KB → 852KB（+76KB）；wasm 体积增量未单独量（同一段 C 代码）。
+播放行为不变：`sounds.dl` 里 bgm 是 `stream : true`，stb_vorbis 的文件拉流模式能直接喂。
 
 ## 已上游化的 `0001-spritemgr-repack-coords.patch`（历史）
 
@@ -50,11 +91,12 @@
 `build/lib/pvzmat.<ext>`，`main.game` 用 `extlua_preload : pvzmat` 加载。
 上游的 `extlua.c` / `materialapi.c` 仍直接编入该模块，机制变动可自动跟随。
 
-## 约定（今后要再加补丁时）
+## 约定（再加补丁时）
 
-- 不要改 `3rd/` 下的 submodule 内容，补丁放本目录，并在 `Makefile` 里恢复一个
-  `engine-patches` 目标（幂等：`git apply --reverse --check` 通过就跳过）挂到 `engine` 前。
+- 不要改 `3rd/` 下的 submodule 内容，补丁放本目录；`Makefile` 的 `engine-patches`
+  会自动按文件名顺序打上（幂等），Dockerfile 的 `runtime` 阶段也做同样的事，两处要同步。
 - 只增不改：补丁不涉及协议、不改 submodule 指针；上游合入后删除对应文件即可。
+  补丁本身尽量小而直白，方便当作上游 PR 提（`0003` 就是这种形态）。
 - 改补丁要同时验证「干净工作区能打上」：
 
   ```sh

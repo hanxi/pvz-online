@@ -46,10 +46,17 @@ package.loaded["soluna.app"] = {
 		QUIT = true
 	end,
 }
+local AUDIO = { track = nil, battle = nil }
 package.loaded["src.audio.audio"] = {
 	init = function() end,
 	play = function() end,
-	music = function() end,
+	music = function(name) AUDIO.track = name end,
+	stop_music = function() end,
+	battle_music = function(key) AUDIO.battle = key end,
+	set_volume = function() end,
+	get_volume = function() return 0.6 end,
+	set_muted = function() end,
+	is_muted = function() return false end,
 }
 package.loaded["src.view.sprites"] = {
 	get = function()
@@ -95,7 +102,8 @@ do
 		end
 	end)
 	check("主菜单 enter+frame 不崩", ok, tostring(err))
-	check("主菜单有按钮", ok and #scene.buttons == 3, ok and tostring(#scene.buttons) or "")
+	check("主菜单有按钮", ok and #scene.buttons == 4, ok and tostring(#scene.buttons) or "")
+	check("主菜单播 menu BGM", AUDIO.track == "menu", tostring(AUDIO.track))
 
 	-- 点「开始游戏」→ 选关
 	if ok then
@@ -132,6 +140,8 @@ do
 		scene.page = 1
 		local card = scene:visible()[1]
 		check("第一张卡有坐标", card ~= nil)
+		check("第一张卡是小关 level1", card and card.stage.file == "level1.txt",
+		        card and tostring(card.stage.file) or "nil")
 		scene:mouse_move(app, card.x + 20, card.y + 20)
 		scene:mouse_button(app, 0, 1, card.x + 20, card.y + 20)
 		check("点卡 -> battle", SWITCH and SWITCH.name == "battle",
@@ -163,6 +173,7 @@ do
 	check("战斗 enter+frame 不崩", ok, tostring(err))
 	if ok then
 		check("用了真关卡", scene.stage_id == 1018, tostring(scene.stage_id))
+		check("战斗按场景点 BGM", AUDIO.battle == "NightPool", tostring(AUDIO.battle))
 		check("棋盘来自场景", scene.board and scene.board.key == "NightPool",
 			scene.board and tostring(scene.board.key) or "nil")
 		check("预置植物落地", #scene.world.plants > 0, tostring(#scene.world.plants))
@@ -212,6 +223,32 @@ do
 		check("传送带关 enter+frame 不崩", ok, tostring(err))
 		check("带子上有卡", ok and #scene.world.conveyor.items > 0,
 			ok and tostring(#scene.world.conveyor.items) or "")
+	end
+end
+
+-- 5) 设置页：语言切换入口、滑条、返回
+do
+	SWITCH = nil
+	local settings = require "src.scenes.settings"
+	local scene = setmetatable({ name = "settings" }, { __index = settings })
+	local ok, err = pcall(function()
+		scene:enter(app, { return_to = "main_menu" })
+		scene:frame(app)
+		scene.music_slider:set_value(0.3, true)
+		scene.sfx_slider:set_value(0.4, true)
+		scene:mouse_move(app, 10, 10)
+		scene:frame(app)
+	end)
+	check("设置 enter+frame 不崩", ok, tostring(err))
+	if ok then
+		check("设置页有语言按钮", #scene.lang_buttons == 2, tostring(#scene.lang_buttons))
+		check("滑条取值生效", math.abs(scene.music_slider.value - 0.3) < 1e-6,
+			tostring(scene.music_slider.value))
+		local b = scene.back_btn
+		scene:mouse_button(app, 0, 1, b.x + 10, b.y + 10)
+		scene:mouse_button(app, 0, 0, b.x + 10, b.y + 10)
+		check("设置返回主菜单", SWITCH and SWITCH.name == "main_menu",
+			SWITCH and tostring(SWITCH.name) or "nil")
 	end
 end
 

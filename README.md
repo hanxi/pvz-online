@@ -1,8 +1,9 @@
 # PVZ · Soluna Lua 版
 
 基于 [cloudwu/soluna](https://github.com/cloudwu/soluna)（Sokol + ltask）的植物大战僵尸复刻。
-独立工程：引擎以 submodule 固定在 `3rd/soluna`（pin `899cca4`），不再需要本地补丁（#127 的
-spritemgr 修复已进上游，见 `patches/soluna/README.md`）。素材、配表与骨骼（554 套骨架 +
+独立工程：引擎以 submodule 固定在 `3rd/soluna`（pin `899cca4`），只带一份本地补丁
+`patches/soluna/0003-miniaudio-vorbis.patch`（给 miniaudio 编入 stb_vorbis，否则 ogg 放不了；
+`make engine` / `web-ext` 会幂等打上，Docker 构建也会）。素材、配表与骨骼（554  套骨架 +
 6068 张被引用的部件贴图）都已随仓库提交，干净克隆不需要工程外任何目录。
 
 ## 快速开始
@@ -15,6 +16,9 @@ make lsocket          # 通用网络模块（调试通道 / 后续联网需要�
 make tls              # TLS 传输（mbedTLS，https / wss 需要）
 ./run.sh              # 主菜单 →「冒险模式」进入关卡
 ```
+
+> Python 侧需要 Pillow 与 fonttools：`make data` / `make assets` 会自动触发 `make font`，
+> 用完整 Noto 源字体裁出 runtime 小字库。缺依赖时先 `pip3 install pillow fonttools`。
 
 ## Web 版（Docker）
 
@@ -34,6 +38,31 @@ docker build -t pvz-web:web .
 docker run --rm -p 8090:8080 pvz-web:web
 ```
 
+构建阶段按输入切分，docker 层缓存跟着生效：改 `src/` / `main.game` 只重跑站点打包
+（实测 5s），改 `assets/`、`data/` 才重跑资源管线（图集按包并行，全量口径约 25s），
+只有动 `3rd/` 才重编 wasm。所以迭代时照旧跑 `tools/run_web.sh` 即可，不用等整条链。
+
+### 开发模式（改完刷浏览器就生效）
+
+```sh
+make web-dev                 # = tools/run_web.sh --dev
+make web-dev WEB_ARGS="--watch"   # 再盯住新增/删除的文件
+```
+
+推到 `main` 会自动部署到 Cloudflare Workers（静态资源，配置在 `wrangler.jsonc`）：
+`.github/workflows/deploy-workers.yml` 用仓库 Secrets `CLOUDFLARE_API_TOKEN` /
+`CLOUDFLARE_ACCOUNT_ID` 跑 `wrangler deploy`；本机也可以 `npx wrangler@4 login` +
+`make deploy`（不用 CI 的 token）。细节见 [`website/README.md`](website/README.md) 的「部署」一节。
+
+`--dev` 不重建镜像：站点壳（`index.html` + JS + wasm 运行时）从镜像里解包一次到
+`build/dev/html`，然后把工作区的 `src/`、`gen/`、`build/atlas`、`build/audio`、
+`assets/fonts`、`assets/audio`、`main.game` 直接挂进容器。**改文件存盘 → 刷浏览器**，整套重启（含
+容器）约 0.4s；站点清单（`game/manifest.json`）由 `tools/web_root.py` 按
+`build/stream_plan.json` 现算，口径与 `prepare-runtime.mjs` 一致并有实测比对。
+
+注意：站点壳（`website/src/*.ts`、`index.html`）来自镜像，改了壳仍要正常构建一次；
+新增/删除文件（新 Lua 模块、图集页数变化）需重算清单——`--watch` 会自动做。
+
 国内访问 Docker Hub 被墙时，镜像基座走加速站（脚本默认就是 `docker1.hanxi.cc`）；
 海外想直连 docker.io：
 
@@ -48,20 +77,45 @@ SharedArrayBuffer）；`docker/nginx.conf` 已带上 COOP/COEP。镜像里 `main
 提供骨骼镜像材质与浏览器网络桥（`soluna.netjs`），行为与 native 一致。细节见
 [`website/README.md`](website/README.md)。
 
+Web 是「边玩边下」：界面已全部自绘，首屏只等字体 + 配表 + 运行时代码（64 个文件，约
+3.4MB），音频拆成两层在后台预取——菜单曲 + 音效（1.4MB）紧跟卡面，
+其余 BGM（11.2MB）排在最后，曲子晚到时 `src/audio/audio.lua` 会重试接上。soluna 起来之前
+站点壳先显示「游戏背景 + 胶囊进度条 + 贴士」的加载页，出第一帧后淡出，不再是黑屏。
+启动后站点壳在后台并行预取卡面与战斗包，进关/进选关前由 `src/boot/assets.lua` 等对应
+文件到齐（浏览器里用 `?pvz_stream=0` 退回全量；`make assets STREAM_MODE=all` 是构建期彻底关掉）。
+手机端的小包模式（`make assets INITIAL_LEVELS=N` 标首包）、包级口径与实测数字见
+[docs/asset-streaming.md](docs/asset-streaming.md)。
+
+> 浏览器有 autoplay 策略：页面加载后需要先点一下（例如「开始游戏」）才会出声，
+> 菜单 BGM 也随之开始；native 无此限制。
+
 ## 已实现
 
-- **297 关全量**：冒险 205 关 + 我是僵尸 92 关，关卡数据直接来自客户端 TextAsset（不需要手抄）
+- **297 关全量**：冒险 205 关 + 我是僵尸 92 关，关卡数据直接来自客户端 TextAsset；
+  `data/client/stages.json` 的 `maxWave / theSun / prePlant / usePlant / zombiesToAppear / izPlants /
+  zombietTypes` 已逐关与 APK 原文核对（APK 不含逐波构成，波次由 `build.lua` 按总波数生成）
 - **关卡运行时**：`src/modes/build.lua` 把 stage 数据构造成 level（卡池去重、预置植物裁边、传送带 42 关、IZ 卡组、
-  波次按 `summonLevel` 解锁 + `summonWeight` 加权、每 10 波与末波大波）
+  首波/间隔 0 视为未填、波次按 `summonLevel` 解锁 + `summonWeight` 加权、每 10 波与末波大波）
+- **入场表现**：左右扫场相机 + “准备 / 安放 / 开战”大字；种植弹出、枪口火光、子弹命中与爆炸帧特效
+  （入场可用 `PVZ_SKIP_INTRO=1` 跳过）
 - **场景几何**：`src/core/scenes.lua` + `src/core/board.lua`，19 个实测场景（3~8 行、泳池水格、屋顶斜坡），
+  背景锚点可按场景单独指定；网格超出 1920×1080 时自动裁格，保证最下一行不会种到画布外。
   World 全部走 `self.board`，M1 的 `Grid` 仅作遗留兼容
 - **数值层**：`src/battle/units.lua` 从 `gen/data/units.lua` 投影 482 植物 / 121 僵尸（cost/cd/hp/dmg/interval/
   produce/tags、hp/armor/speedCells/summon*），按 archetype（producer/shooter/instant/wall/platform/support）分派
 - **产品壳**：主菜单 → 选关（297 张卡、分页、通关标记）→ 战斗 → 结算（下一关/重试/返回）+ `save.json` 存档
+- **设置页**：中文/English 即时切换、音乐/音效音量、静音；语言与音量落 `save.json` 的
+  `settings.lang` / `music_volume` / `sfx_volume` / `muted`，重启保持
+- **系统字体**：与 [cloudwu/deepfuture](https://github.com/cloudwu/deepfuture) 同一套策略——
+  中英共用一组带拉丁字形的系统 CJK 候选（微软雅黑 / PingFang SC / 文泉驿 / Noto Sans CJK…），
+  找不到时回退 `build/fonts/NotoSansSC-Regular.ttf`（由完整 `assets/fonts/NotoSansSC-Regular.ttf`
+  在 `make font` 时按游戏实际用字裁剪，约 0.7MB；中英共用）；设置页显示当前实际字体与来源
+- **音频**：菜单/选关一首、战斗按场景切曲（白天/夜晚/泳池/屋顶/海滩…），末波切 boss，
+  大波警报；音乐/音效走两条 bus，音量与静音实时生效
 - **我是僵尸**：花阳光放僵尸、每道一个脑子、啃植物掉阳光、清空脑子获胜
 - **骨骼动画**：仓库自带 554 套骨架与 6068 张部件贴图（配表/贴图/音频/字体全自包含）；
   `make assets` / `make rigs` 默认按全量清单打包（453 植物 / 102 僵尸 = 555 套，覆盖 297 关实体闭包的 92%，
-  25 页 ≈ 400MB VRAM）；只想要 M1 的五个小样时 `make data assets rigs ASSETS_MINIMAL=1`
+  19 页 ≈ 304MB VRAM）；只想要 M1 的五个小样时 `make data assets rigs ASSETS_MINIMAL=1`
   （构建快、产物小，但卡面会留白、场上一大批实体没有外观）
 
 ## 调试接口（不依赖系统截图）
@@ -70,11 +124,21 @@ SharedArrayBuffer）；`docker/nginx.conf` 已带上 COOP/COEP。镜像里 `main
 | --- | --- |
 | `PVZ_DEBUG=1` | 每 0.25s 输出一行 `[STATE]`（阳光/植物/僵尸/击杀/波次/mode/胜负） |
 | `PVZ_AUTOPLAY=1` | 自动打：普通关按卡池贪心种植，IZ 关按红线投放僵尸 |
+| `PVZ_SKIP_INTRO=1` | 跳过入场扫场与“准备/安放/开战”大字（自动打法默认也跳过） |
 | `PVZ_TIME_SCALE=N` | 逻辑时间加速 N 倍（1..8） |
 | `PVZ_SCENE=battle` | 跳过主菜单直接进战斗 |
 | `PVZ_DEBUG_WS=ws://127.0.0.1:9527` | 连调试 hub：每 0.25s 上报 JSON state，可接收 `cmd` |
 | `PVZ_FRAME_TRACE=1` | 逐帧打点（场景内/后、present 后），定位“卡在第几帧” |
 | `PVZ_ATLAS_TRACE=1` | 打印每个图集包的载入耗时与精灵数 |
+| `PVZ_ATLAS_ONLY=<包名>` | 只载入一个图集包（如 `battle_00`），排查缺图 |
+| `PVZ_STREAM=0` | 关掉边玩边下，退回启动全量加载（native 默认就是全量；Web 用 `?pvz_stream=0`） |
+| `PVZ_STREAM=1` | 在 native 等其它端强制打开门控（配合外部投递器） |
+| `PVZ_STREAM_TIMEOUT=N` | 进场景前等资源的超时秒数（默认 60，超时按缺资源进场景） |
+| `PVZ_STREAM_STRIKES=N` | 连续超时几次才全局降级（默认 2） |
+| `PVZ_STREAM_STRICT=1` | 永不降级：没资源就一直等，不错图 |
+
+Web 侧的 `PVZ_*` 从 query string 注入（`?pvz_stream=0&pvz_atlas_trace=1`）：emcc 没加
+`-s ENV=`，不注入的话 `os.getenv` 在 wasm 里都是 nil（[runtime.ts](website/src/runtime.ts)）。
 
 ```sh
 PVZ_SCENE=battle PVZ_AUTOPLAY=1 PVZ_DEBUG=1 PVZ_TIME_SCALE=4 ./run.sh
@@ -97,7 +161,7 @@ make verify      # test + verify-levels + audit-content + audit-visuals + audit-
 ```
 
 `make verify` 是提交前/CI 的唯一入口：纯 Lua 逻辑（含帧同步与 297 关构建）、297 关各跑 1800 tick、
-配表一致性、占位资源基线、图集显存估算、骨架审核报告、联机双开对打全跑一遍，任一失败即中断。
+配表一致性、占位资源基线、图集显存估算、流式分包完整性、骨架审核报告、联机双开对打全跑一遍，任一失败即中断。
 
 ```sh
 make verify-levels  # 297 关构建 + 各跑 1800 tick（零 GUI，约 1.3s）
@@ -149,35 +213,55 @@ make perf            # 帧时间基准，读 [STATE] 的 cpu/avg/max（需沙箱
 客户端 `prePlant`/`izPlants` 的格子坐标是 0-based，生成时统一 +1 转成 Lua 的 1-based；
 `level1288` 在 Day 场景摆了第 6 行（草坪外），这是客户端数据现状，validate 只告警，构建关卡时裁剪。
 
-## 图集（3 个包，构建期定死）
+## 图集（按装载时机分包，构建期定死）
 
-引擎没有图集卸载 API，且每次 `load_sprites` 都会把最后一页整体重排、整页重传（不新开页，装不下才溢出，
-[docs/issue-atlas-page-waste.md](docs/issue-atlas-page-waste.md)）。上游 #128（同帧多次 `load_sprites` 只保留一个
+引擎没有图集卸载 API，且每次 `load_sprites` 都会把最后一页整体重排、整页重传；好在它会往最后一页
+里继续装（装不下才新开页），所以按需追加小包只多一次页尾重排，不会每包浪费一整页
+（[docs/issue-atlas-page-waste.md](docs/issue-atlas-page-waste.md)）。上游 #128（同帧多次 `load_sprites` 只保留一个
 上传槽位、前面的页静默丢失）已由 `f5b0ece` 修好，当前 pin 已包含
-（[docs/issue-image-upload-slot.md](docs/issue-image-upload-slot.md)），所以资源在构建期分成 **3 个包**、
-启动时一次载入完（约 1.2s），不再按帧串行：
+（[docs/issue-image-upload-slot.md](docs/issue-image-upload-slot.md)）。
+
+于是资源在构建期按「装载时机」分包，名字写进 `gen/data/stream.lua`：
 
 | 包 | 内容 |
 | --- | --- |
-| `ui` | 178 张 UI 切片 + 主菜单/选关背景 |
-| `battle` | 19 张场景背景 + 134 弹道/粒子/阳光 + 全部骨骼部件 |
-| `cards` | 卡面立绘（当前启用的实体，最终 482 + 121） |
+| `cards` | 卡面立绘（539 条，选关前需要） |
+| `battle_00`.. | 19 张场景背景 + 弹道/粒子/阳光/割草机 + 全部骨骼部件，按 297 关播放序**首次使用**切成每包约 1 页 |
+
+- native 与全量构建（`make assets STREAM_MODE=all`）：启动时 `sprites.load()` 把所有包
+  一次载入，与以前一致。
+- Web（`mode=stream`，默认）：界面自绘，首屏 `boot = {}`，不载任何图集；卡面/战斗包由
+  [`src/boot/assets.lua`](src/boot/assets.lua) 在进关/进选关前等文件到齐再 `sprites.ensure`，
+  站点壳在后台并行预取（[docs/asset-streaming.md](docs/asset-streaming.md)）。
+- 骨架按包聚合成 `gen/rigs/tier_<包>.lua`：运行时一个包 `require` 一次（逐实体的
+  `gen/rigs/<Key>.lua` 只给离线工具用，不进站点）。
 
 `make assets`（`tools/atlas_plan.py`）负责装箱与**分辨率裁剪**：骨骼部件按“屏上占比”裁
-（中位 0.4，永不低于 1:1），UI 长边封顶 1024、满屏美术 1400、卡面 160；同一 `sid` 跨实体只存一份。
-产物：`build/atlas/{ui,battle,cards}.dl` + 页图、`gen/data/atlas.lua`（名字→包/尺寸）、
-`build/atlas/parts_plan.json`（部件降采样倍率，`export_rig` 读它）。
+（中位 0.4，永不低于 1:1），场景背景 1400、卡面 160；同一 `sid` 跨实体只存一份。
+UI 全部由 `src/ui/theme.lua` 用 quad 自绘，不占图集；风格按 PvZ 2009「草坪台账」
+（亮绿草坪底 + 奶油/薄荷纸卡 + 青柠主色 + 深可可棕描边与硬投影）。圆角/胶囊按**整设备像素**
+切横条，绘制时在一个把缩放抵消成 1 的 layer 里画（换窗口比例时懒重建一次），所以相邻横条
+严丝合缝——既不会在非整数缩放下漏出 1px 横线，半透明色也不会叠两遍；不再加白色高光条，
+文字与元件按 WCAG 2.1 对比度 / 色弱口径取值（见 [`docs/conventions.md`](docs/conventions.md#ui--文案--字体)）。
+产物：`build/atlas/<包>.dl` + 页图、`gen/data/atlas.lua`（名字→包/尺寸）、`gen/data/stream.lua`（包顺序 /
+每包文件 / 实体→包）、`build/atlas/parts_plan.json`（部件降采样倍率，`export_rig` 读它）。
 
 ```sh
-make atlas-report                      # 当前清单的页数/显存估算
+make font                              # 完整 Noto 源字体 → build/fonts 小字库（新增文案后重跑）
+make atlas-report                      # 当前清单的页数/显存估算（按包累积装箱算，不是包数×16MB）
 make atlas-projection                  # 骨架投影预算（默认工程内 554 套；ATLAS_SRC= 可指更大的 anim-rigs）
 make audit-atlas                       # 显存超过 AUDIT_VRAM_MB（默认 512）就失败
+make audit-stream                      # 包文件齐全 + 297 关实体都分到了包 + 两份口径一致（Web 漏配即隐形）
+make assets STREAM_MODE=all            # 构建期关掉边玩边下（启动全量）
+make assets INITIAL_LEVELS=3           # 小包预置：前 3 关用到的包标 initial
+make stream-packs PACK=full|small      # 打包清单：整包 / 小包（需先 prepare:runtime）
 make assets rigs                       # 默认口径：全量清单（453 植物 / 102 僵尸）
 make assets-full                       # 同一口径 + 重建 refs 清单（ASSET_SRC= 可指向外部快照）
 ```
 
-全量产物实测：`battle 16 页 / cards 3 页 / ui 6 页 = 25 页 ≈ 400MB` 常驻 VRAM，
-`build/atlas` 111MB、`gen/rigs` 17MB（555 个 `gen/rigs/<Key>.lua`，由 `rig.new` 按需 `require`）。
+全量产物实测：`18 个包、19 页 ≈ 304MB` 常驻 VRAM（分多包不额外占显存），
+`build/atlas` 84MB、`gen/rigs` 17MB（555 套骨架：运行时读 17 个 `tier_<包>.lua`，
+离线工具读 555 个 `gen/rigs/<Key>.lua`）。
 骨架与部件贴图闭包（`assets/anim-rigs` 554 套、`assets/anim-parts` 6068 张，约 142MB）随仓库
 提交，`make assets-full` 默认直接读工程内快照；要从网页版工作区刷新时传
 `ASSET_SRC=../public/assets`（会顺带把清单引用到的 rig/部件回写到 `assets/`）。
@@ -196,16 +280,16 @@ src/core     时钟、网格（纯逻辑）
 src/battle   世界、数值表（纯逻辑，不依赖 soluna，可无头测试）
 src/modes    关卡定义（M1 为 1-1）
 src/view     骨骼播放器 rig、实体外观 actors、画布、精灵、精灵表
-src/ui       HUD、按钮、文本
+src/ui       HUD、按钮、文本、滑条、主题、i18n（中英文案/单位名）
 src/net      socket 适配（lsocket）、WebSocket / HTTP 客户端、调试客户端；JSON 用 3rd/jsonlua
 clibs        我们自己的 C 模块与包装：tls（TLS transport）、lsocket（extlua 包装）、netjs（wasm 网络桥，编进 pvzmat side module）
 assets/tls   内置 Mozilla CA bundle（certifi，MPL 2.0）
 src/scenes   主菜单、战斗
-3rd/soluna   引擎（submodule，pin 899cca4；不含本地补丁）
+3rd/soluna   引擎（submodule，pin 899cca4；本地补丁只有 patches 里的 0003）
 3rd/lsocket  TCP 库（submodule，cloudwu/lsocket，MIT）
 3rd/mbedtls  TLS 库（submodule，Mbed-TLS/mbedtls v3.6.8，Apache-2.0）
 3rd/jsonlua  JSON 库（submodule，actboy168/json.lua，MIT，RFC 8259）
-patches      对上游的本地补丁（当前为空，见 patches/soluna/README.md）
+patches      对上游的本地补丁（当前 0003-miniaudio-vorbis，见 patches/soluna/README.md）
 website      wasm 站点壳（加载预构建运行时 + 游戏文件，不参与编译）
 tools        gen_data / pack_atlas / pack_audio / export_rig / autotest / debug_hub / ws_echo_server
 gen          构建期生成（配表 Lua、骨骼 Lua），不入库
@@ -234,11 +318,12 @@ Spine `anim/`、`tmp/*.apk`）在仓库外且已 gitignore；口径记录在
 | `anim-rigs` | `rig_entities.full.json` 引用的 554 套 |
 | `anim-parts` | 上述骨架用到的 6068 张 + `index.json` |
 | `portraits/client` | cards 包会打的 539 条立绘（清单实体 + 关卡闭包里没骨架但有立绘的实体） |
-| `backgrounds/client` | `scenes/` 19 张 + menu/levelselect |
+| `backgrounds/client` | `scenes/` 19 张（菜单/选关背景已删，UI 自绘） |
 | `portraits/wiki`、`backgrounds/wiki` | 配表路径溯源，刻意保留 |
-| `ui` / `fx` / `audio` / `fonts` / `tls` | 全量引用，只做体积指纹 |
+| `fx` / `audio` / `fonts` / `tls` | 全量引用，只做体积指纹（fx 含太阳/割草机等玩法美术；fonts 保留完整 Noto 源字体，runtime 用 `build/fonts` 小字库） |
 
 ```sh
+make font             # 完整 Noto 源字体 → build/fonts 小字库（新增文案后重跑）
 make audit-assets     # 闭包外文件必须为 0，且与 assets.lock.json 指纹一致（verify 里跑）
 make assets-prune     # 列出冗余（python3 tools/check_assets.py --prune --write 才删）
 make assets-update    # 素材变动后重写 assets/assets.lock.json
@@ -252,5 +337,7 @@ make assets-update    # 素材变动后重写 assets/assets.lock.json
 ## 素材与版权
 
 `assets/`、`data/` 下的贴图、音频、字体与配表解包自《植物大战僵尸》客户端与 wiki，版权归
-原权利方，仅供非商业同人学习与离线运行（不随 MIT 授权）；`3rd/` 下的引擎与第三方库版权见各自
-仓库（soluna / lsocket / jsonlua 为 MIT，mbedTLS 为 Apache-2.0，内置 CA bundle 为 MPL-2.0）。
+原权利方，仅供非商业同人学习与离线运行（不随 MIT 授权）；其中 `assets/fonts/NotoSansSC-Regular.ttf`
+来自 Google Fonts 的 Noto Sans SC，按 SIL OFL 1.1 授权（见 `assets/fonts/OFL.txt`）。
+`3rd/` 下的引擎与第三方库版权见各自仓库（soluna / lsocket / jsonlua 为 MIT，
+mbedTLS 为 Apache-2.0，内置 CA bundle 为 MPL-2.0）。

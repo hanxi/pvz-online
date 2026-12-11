@@ -1,0 +1,335 @@
+-- Web 边玩边下的资源门控：判断「本场景要用的文件到本地了没」，没到就等。
+--
+-- 分工：
+--   站点壳（website/src/main.ts 的 pump）负责真的去 fetch，并把文件写进 MEMFS；
+--   这里只管「就绪检查 + 进度 + 超时降级」，不发起任何下载。
+--
+-- 只在 enabled 时工作：默认 wasm 开、native 关（素材本来就在本地，
+-- src/main.lua 走 sprites.load() 把全部包依次 ensure，行为与改动前一致）。
+-- 开关口径（优先级从高到低）：
+--   PVZ_STREAM=0            强制关（任何端）
+--   PVZ_STREAM=1            强制开（其它端也能做边玩边下）
+--   gen/data/stream.lua 的 mode
+--                           stream = 启动只拿 boot（Web 默认）；all = 这个构建不走流式
+--
+-- 口径来自 gen/data/stream.lua（tools/atlas_plan.py 生成）：
+--   streams.mode                   "stream" | "all"
+--   streams.common = "battle_00"   任何一关都要的包（背景/弹道/特效）
+--   streams.bundles[name].initial  是否属于「小包预置」（--initial-levels N）
+--   streams.entities[id].bundles   实体部件所在的包（共享部件可能在更早的包）
+--   streams.entities[id].rig       骨架表（gen/rigs/tier_<包>.lua，随包下载）
+--   streams.scenes[sceneKey]       场景背景所在的包
+local M = {}
+
+M.timeout = tonumber(os.getenv("PVZ_STREAM_TIMEOUT") or "") or 60
+-- 连续超时几次才全局降级：一次网络抖动不该把整局都变成「缺资源模式」。
+-- PVZ_STREAM_STRICT=1 则永不降级（宁可等，不错图）。
+M.strikes = tonumber(os.getenv("PVZ_STREAM_STRIKES") or "") or 2
+M.strict = os.getenv("PVZ_STREAM_STRICT") == "1"
+M.degraded = false
+M.timeouts = 0
+-- 就绪检查频率（帧）。每次检查都是 cross-thread 的 stat，60Hz 全扇没必要
+M.poll = 6
+
+local stream_data
+
+local function load_stream()
+	if stream_data == nil then
+		local ok, data = pcall(require, "gen.data.stream")
+		stream_data = (ok and type(data) == "table") and data or false
+	end
+	return stream_data or nil
+end
+
+local ok_soluna, soluna = pcall(require, "soluna")
+local platform = (ok_soluna and type(soluna) == "table") and soluna.platform or nil
+local force = os.getenv("PVZ_STREAM")
+local stream_table = load_stream()
+local mode = (stream_table and stream_table.mode) or "stream"
+
+M.platform = platform
+M.mode = mode
+M.enabled = mode == "stream" and force ~= "0" and (force == "1" or platform == "wasm")
+
+local ready_cache = {}
+
+local function file_exists(path)
+	local ok, lfs = pcall(require, "soluna.lfs")
+	if not ok or type(lfs) ~= "table" then
+		return false
+	end
+	local ok2, attr = pcall(lfs.attributes, path)
+	return ok2 and attr ~= nil
+end
+
+-- 测试替换点：默认用 soluna.lfs 探文件
+M.check = file_exists
+
+function M.stream()
+	return load_stream()
+end
+
+-- 连续超时计数；返回「是否已全局降级」
+function M.note_timeout()
+	M.timeouts = M.timeouts + 1
+	if not M.strict and M.timeouts >= M.strikes then
+		M.degraded = true
+	end
+	return M.degraded
+end
+
+-- 一次成功门控就把连续计数清零（只有「连着失败」才降级）
+function M.note_ready()
+	M.timeouts = 0
+end
+
+function M.ready(path)
+	if ready_cache[path] then
+		return true
+	end
+	local ok = M.check(path)
+	if ok then
+		ready_cache[path] = true
+	end
+	return ok
+end
+
+function M.bundle(name)
+	local s = M.stream()
+	return s and s.bundles and s.bundles[name] or nil
+end
+
+function M.bundle_files(name)
+	local info = M.bundle(name)
+	if not info then
+		return { "build/atlas/" .. name .. ".dl" }
+	end
+	return info.files or { info.dl }
+end
+
+function M.bundle_bytes(name)
+	local info = M.bundle(name)
+	return info and info.bytes or 0
+end
+
+local ENTITY_LISTS = { "usePlant", "zombiesToAppear", "izZombies" }
+local PLACEMENT_LISTS = { "prePlant", "izPlants" }
+
+local function make_need(files, bundles, label, fonts)
+	return { files = files, bundles = bundles, label = label, fonts = fonts }
+end
+
+M.make_need = make_need
+
+-- 关卡需要的文件；不启用流式时返回 nil（调用方直接进场景）
+function M.level_need(stage_id)
+	if not M.enabled then
+		return nil
+	end
+	local s = M.stream()
+	if not s then
+		return nil
+	end
+	local Catalog = require "src.data.catalog"
+	local stage, detail
+	if stage_id then
+		stage = Catalog.stage(stage_id)
+		detail = Catalog.stage_detail(stage_id)
+	end
+	detail = detail or {}
+
+	local files, bundles, seen_bundle, seen_file = {}, {}, {}, {}
+	local function add_file(path)
+		if path and not seen_file[path] then
+			seen_file[path] = true
+			files[#files + 1] = path
+		end
+	end
+	local function add_bundle(name)
+		if not name or seen_bundle[name] then
+			return
+		end
+		seen_bundle[name] = true
+		bundles[#bundles + 1] = name
+		for _, path in ipairs(M.bundle_files(name)) do
+			add_file(path)
+		end
+	end
+
+	if not stage then
+		-- PVZ_SCENE=battle 这类调试入口没有关卡 id：保守地等全部包
+		for _, name in ipairs(s.order or {}) do
+			add_bundle(name)
+		end
+		return make_need(files, bundles, "正在准备资源")
+	end
+
+	add_bundle(s.common)
+	add_bundle "cards"     -- HUD 卡面立绘
+
+	local ids = {}
+	for _, key in ipairs(ENTITY_LISTS) do
+		for _, id in ipairs(detail[key] or {}) do
+			ids[#ids + 1] = id
+		end
+	end
+	for _, key in ipairs(PLACEMENT_LISTS) do
+		for _, item in ipairs(detail[key] or {}) do
+			if item.id then
+				ids[#ids + 1] = item.id
+			end
+		end
+	end
+	for _, id in ipairs(ids) do
+		local info = s.entities and s.entities[id]
+		if info then
+			for _, name in ipairs(info.bundles or {}) do
+				add_bundle(name)
+			end
+			add_file(info.rig)
+		end
+	end
+	if stage.sceneKey and s.scenes then
+		add_bundle(s.scenes[stage.sceneKey])
+	end
+
+	return make_need(files, bundles, "正在准备本关资源")
+end
+
+-- 选关页：卡面立绘（字体已走系统字体，不再单独等字体包）
+function M.hub_need()
+	if not M.enabled then
+		return nil
+	end
+	local s = M.stream()
+	if not s then
+		return nil
+	end
+	local files = {}
+	for _, path in ipairs(M.bundle_files "cards") do
+		files[#files + 1] = path
+	end
+	return make_need(files, { "cards" }, "正在准备关卡列表")
+end
+
+-- 所有文件都到本地了吗（到了就不用挂起场景）
+function M.all_ready(need)
+	if not need then
+		return true
+	end
+	for _, path in ipairs(need.files or {}) do
+		if not M.ready(path) then
+			return false
+		end
+	end
+	return true
+end
+
+local Gate = {}
+Gate.__index = Gate
+
+-- 挂起门：返回 nil 表示不用等（未启用/无需资源/已经全就绪）
+function M.gate(need, opts)
+	if not M.enabled or M.degraded or not need or #(need.files or {}) == 0 then
+		return nil
+	end
+	if M.all_ready(need) then
+		return nil
+	end
+	return setmetatable({
+		files = need.files,
+		bundles = need.bundles or {},
+		label = need.label or "正在准备资源",
+		elapsed = 0,
+		done = 0,
+		total = #need.files,
+		timeout = (opts and opts.timeout) or M.timeout,
+	}, Gate)
+end
+
+function Gate:update(dt)
+	self.elapsed = self.elapsed + (dt or 0)
+	self.ticks = (self.ticks or 0) + 1
+	local poll = M.poll or 1
+	-- 降频检查：ready 最多晚 poll 帧（~poll/60 秒）被发现
+	if self.ticks == 1 or self.ticks % poll == 0 then
+		local done = 0
+		for i = 1, #self.files do
+			if M.ready(self.files[i]) then
+				done = done + 1
+			end
+		end
+		self.done = done
+		if done >= #self.files then
+			return "ready"
+		end
+	end
+	if self.elapsed >= self.timeout then
+		return "timeout"
+	end
+	return "waiting"
+end
+
+-- 就绪后把包装进引擎、按需导入字体。
+-- 图集页上传发生在下一帧 render.frame 开头，所以调用方要隔一帧再进场景
+-- （见 src/app.lua 的 settle 分支）。
+function M.install(need)
+	if not need then
+		return
+	end
+	local sprites = require "src.view.sprites"
+	for _, name in ipairs(need.bundles or {}) do
+		if sprites.ensure then
+			sprites.ensure(name)
+		end
+	end
+	if need.fonts then
+		local fonts = require "src.boot.fonts"
+		for _, key in ipairs(need.fonts) do
+			fonts.ensure(key)
+		end
+	end
+end
+
+function Gate:progress()
+	return self.done, self.total
+end
+
+function Gate:draw(batch)
+	local Progress = require "src.ui.progress"
+	Progress.draw(batch, self.label, self.done, self.total)
+end
+
+-- 跨线程写入探针：站点壳在 soluna 启动之后写这个文件（website/src/main.ts），
+-- 两秒内读不到就说明「主线程后写的文件 Lua worker 看不见」，边玩边下不成立，
+-- 直接报错并降级，而不是让玩家对着进度条等到 60s 超时。
+local PROBE = "__pvz_stream_probe"
+local probe_frames, probe_done = 0, false
+
+function M.tick()
+	if probe_done or not M.enabled or not M.stream() then
+		return
+	end
+	probe_frames = probe_frames + 1
+	if probe_frames < 120 then
+		return
+	end
+	probe_done = true
+	if M.check(PROBE) then
+		print("[assets] 跨线程写入可见，运行期预取可用")
+	else
+		print("[assets] 读不到启动后写入的文件，边玩边下不可用，已降级")
+		M.degraded = true
+	end
+end
+
+-- 测试用：清掉就绪缓存与流式表缓存
+function M.reset()
+	ready_cache = {}
+	stream_data = nil
+	M.degraded = false
+	M.timeouts = 0
+	probe_frames, probe_done = 0, false
+end
+
+return M

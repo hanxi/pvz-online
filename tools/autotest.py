@@ -53,10 +53,13 @@ def check_engine():
     if not engine.exists():
         print("engine missing: run make engine")
         return False
-    for rel in ("build/atlas/ui.dl", "build/atlas/battle.dl", "build/atlas/cards.dl",
-                "build/audio/sounds.dl"):
-        if not (ROOT / rel).exists():
-            print("assets missing: %s (run make data assets rigs)" % rel)
+    # 包名来自 tools/atlas_plan.py 的分包（cards / battle_00..）；UI 已自绘，无 ui 图集
+    required = [ROOT / "build/atlas/cards.dl", ROOT / "build/audio/sounds.dl"]
+    required += sorted((ROOT / "build/atlas").glob("battle_*.dl"))
+    for path in required:
+        if not path.exists():
+            print("assets missing: %s (run make data assets rigs)"
+                  % path.relative_to(ROOT))
             return False
     return True
 

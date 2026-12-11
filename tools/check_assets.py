@@ -13,8 +13,8 @@ rsync 进来的，必然带冗余（实测未引用 20+MB），而且没有门�
   anim-parts       = index.json 收录的 <sid>.webp（export_rig.py 维护的子集）
   portraits/client = cards 包会打包的立绘：清单实体 + 关卡闭包里没骨骼但有立绘的实体
                      （与 tools/assets_closure.py 同一口径）
-  backgrounds/client = menu/levelselect + scenes/*.webp（atlas_plan._bg_items）
-其余目录（ui/fx/audio/fonts/tls/wiki）按全量引用处理，只做体积指纹。
+  backgrounds/client = scenes/*.webp（atlas_plan._bg_items）
+其余目录（fx/audio/fonts/tls/wiki）按全量引用处理，只做体积指纹。
 
 assets.lock.json 记录每目录 files/bytes 与清单 sha256：素材升级后必须 --update，
 否则 audit-assets 报漂移——用来发现「悄悄塞进仓库的未引用素材」。
@@ -43,7 +43,7 @@ FALLBACK_MANIFEST = ROOT / "tools" / "manifest" / "rig_entities.json"
 PARTS_INDEX = ASSETS / "anim-parts" / "index.json"
 
 # 只做指纹、不参与闭包裁剪的目录（全量引用 / 路径溯源）
-FINGERPRINT_ONLY = ("assets/ui", "assets/fx", "assets/audio", "assets/fonts", "assets/tls",
+FINGERPRINT_ONLY = ("assets/fx", "assets/audio", "assets/fonts", "assets/tls",
                     "assets/portraits/wiki", "assets/backgrounds/wiki")
 
 # 目录里的非素材文件（索引/说明）：不参与裁剪，否则 --write 会把索引当冗余删掉
@@ -73,10 +73,6 @@ def closure():
 
     bgs = set()
     base = ASSETS / "backgrounds" / "client"
-    for name in ("menu", "levelselect"):
-        p = base / (name + ".webp")
-        if p.exists():
-            bgs.add(p.resolve())
     for p in sorted((base / "scenes").glob("*.webp")):
         bgs.add(p.resolve())
 

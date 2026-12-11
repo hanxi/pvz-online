@@ -39,7 +39,7 @@ else
   TLS_LIBS :=
 endif
 
-.PHONY: setup deps engine web-ext lsocket lsocket-test tls tls-test data assets rigs atlas-report atlas-projection audit-atlas audit-assets assets-prune assets-update test test-match verify verify-levels parity test-ws test-http test-web test-hub test-tls hub autotest run web all clean status audit-rigs audit-visuals audit-content units perf anim-review seam-scan seam-verify
+.PHONY: setup deps engine engine-patches web-ext lsocket lsocket-test tls tls-test font data assets rigs atlas-report atlas-projection audit-atlas audit-assets assets-prune assets-update audit-stream stream-packs test test-match verify verify-levels parity test-ws test-http test-web test-hub test-tls hub autotest run web web-dev web-dist deploy all clean status audit-rigs audit-visuals audit-content units perf anim-review seam-scan seam-verify
 
 all: data assets rigs
 
@@ -48,10 +48,29 @@ setup:
 
 deps:
 	@$(PYTHON) -c "import PIL; print('Pillow', PIL.__version__)"
+	@$(PYTHON) -c "import fontTools; print('fonttools', fontTools.version)"
 
-# 不再有本地引擎补丁：#127 的 spritemgr 坐标污染/solid 标记丢失已由上游 aad3079 修好，
-# solid/noalpha 管线（899cca4）之后 pin 就落在上游 HEAD，无需额外的 git apply 步骤。
-engine:
+# 引擎本地补丁：patches/soluna/*.patch 按名字顺序打到 3rd/soluna，幂等（打得上的才打）。
+# 当前只有 0003：给 miniaudio 编进 stb_vorbis。缺它时 .ogg 在 native / wasm 都报
+# 「Invalid file」（引擎只编了 WAV 解码），而本项目音频全是 ogg。
+# 约定：补丁只增不改（不碰 submodule 指针），上游合入后删掉文件并同步 patches/soluna/README.md。
+SOLUNA_PATCHES := $(sort $(wildcard patches/soluna/*.patch))
+
+engine-patches:
+	@for p in $(SOLUNA_PATCHES); do \
+		abs="$(CURDIR)/$$p"; \
+		name=$$(basename "$$p"); \
+		if git -C 3rd/soluna apply --reverse --check "$$abs" 2>/dev/null; then \
+			echo "engine-patches: $$name 已应用"; \
+		elif git -C 3rd/soluna apply --check "$$abs"; then \
+			git -C 3rd/soluna apply "$$abs" && echo "engine-patches: $$name 已应用"; \
+		else \
+			echo "engine-patches: $$name 既打不上也已打过：先查 3rd/soluna 工作区" >&2; \
+			exit 1; \
+		fi; \
+	done
+
+engine: engine-patches
 	cd 3rd/soluna && chmod +x $(LUAMAKE) bin/sokol-tools-bin/bin/*/sokol-shdc 2>/dev/null || true
 	cd 3rd/soluna && ./$(LUAMAKE) -mode release soluna
 	$(MAKE) pvzmat
@@ -62,9 +81,37 @@ engine:
 web:
 	sh tools/run_web.sh $(WEB_ARGS)
 
+# 开发模式：不重建镜像，仓库里的 src/ gen/ build/atlas … 直接挂进 nginx，
+# 改完存盘刷浏览器即可（新增/删除文件时用 WEB_ARGS="--watch"）。
+#   make web-dev WEB_ARGS="--port 8080"
+web-dev:
+	sh tools/run_web.sh --dev $(WEB_ARGS)
+
+# 产出站点产物 website/dist（与 CI 同一条路径：docker 构建 → 取镜像里的 nginx 目录）。
+# 国内拉镜像慢时：make web-dist DOCKERHUB=docker1.hanxi.cc
+web-dist:
+	@command -v docker >/dev/null 2>&1 || { echo "需要 docker：站点产物由镜像里的 Dockerfile 生成" >&2; exit 1; }
+	docker build --build-arg DOCKERHUB=$(if $(DOCKERHUB),$(DOCKERHUB),docker.io) -t pvz-web:local .
+	@cid=$$(docker create pvz-web:local); \
+	rm -rf website/dist; mkdir -p website/dist; \
+	docker cp "$$cid:/usr/share/nginx/html/." website/dist/; \
+	docker rm "$$cid" >/dev/null; \
+	rm -f website/dist/50x.html; \
+	test -f website/dist/_headers || { echo "website/dist/_headers 缺失：检查 website/_headers 与 prepare-runtime.mjs" >&2; exit 1; }; \
+	du -sh website/dist
+
+# 发布到 Cloudflare Workers（wrangler.jsonc 里 assets = website/dist）。
+# 没配 CI 时的手动路径：先 npx wrangler@4 login（浏览器 OAuth，token 只落本机），
+# 再 make deploy；仓库里的自动部署用 Actions + 同名 token（见 website/README.md）。
+deploy:
+	@test -f website/dist/_headers || $(MAKE) web-dist
+	@command -v npx >/dev/null 2>&1 || { echo "需要 Node.js/npx（wrangler 靠它跑）" >&2; exit 1; }
+	@npx --yes wrangler@4 whoami >/dev/null 2>&1 || { echo "未登录 Cloudflare：先执行 npx wrangler@4 login" >&2; exit 1; }
+	npx --yes wrangler@4 deploy
+
 # wasm 侧 extlua side module：骨骼镜像材质 + 浏览器网络桥（PVZ 专用，不进引擎）。
 # 需要 emsdk（emcc）在 PATH；产物 bin/wasm/pvzmat.wasm 由 website 打进游戏清单。
-web-ext:
+web-ext: engine-patches
 	cd 3rd/soluna && chmod +x $(LUAMAKE) bin/sokol-tools-bin/bin/*/sokol-shdc 2>/dev/null || true
 	cd 3rd/soluna && ./$(LUAMAKE) -mode release -compiler emcc
 	./3rd/soluna/$(LUAMAKE) -mode release -compiler emcc
@@ -130,7 +177,12 @@ lsocket-test:
 	@mkdir -p build/lib/test
 	$(CC) -O2 -fPIC -shared -I$(LUA_INC_TEST) -I3rd/lsocket -o build/lib/test/lsocket.$(NETLIB_EXT) 3rd/lsocket/lsocket.c $(NETLIB_LDFLAGS) $(NET_LIBS)
 
-data:
+# runtime 字库：完整 Noto 源字体 → build/fonts（只保留 src/ 与配表实际用字）。
+# 新增文案后重跑；缺字直接报错，避免上线后方框。
+font:
+	$(PYTHON) tools/subset_font.py
+
+data: font
 	$(PYTHON) tools/gen_data.py
 
 # 构建口径：默认全量清单（453 植物 / 102 僵尸 = 555 套，覆盖 297 关实体闭包的 92%）。
@@ -139,17 +191,29 @@ data:
 ASSET_SRC ?= assets
 ASSETS_MINIMAL ?= 0
 FULL_MANIFEST ?= tools/manifest/rig_entities.full.json
+# 交付模式：stream = 启动只拿 boot（Web 默认）；all = 启动拿全部。
+# 启动开关只写进 stream.lua / stream_plan.json 一份口径，Lua 与站点壳各读它。
+STREAM_MODE ?= stream
+# 小包预置：前 N 关（播放序）用到的包标 initial，手机端只把 initial 打进安装包
+INITIAL_LEVELS ?= 0
 # 递归变量：等 ASSET_SRC / FULL_MANIFEST 定稿后在 recipe 展开时求值。
 # 清单或骨架快照缺失时退回小清单，保证没有素材的机器仍能构建。
 FULL_OK = $(if $(filter 1,$(ASSETS_MINIMAL)),,$(if $(and $(wildcard $(FULL_MANIFEST)),$(wildcard $(ASSET_SRC)/anim-rigs)),1))
 ATLAS_BUILD_ARGS = $(if $(FULL_OK),--manifest $(FULL_MANIFEST) --rig-src $(ASSET_SRC)/anim-rigs --sprite-dir $(ASSET_SRC)/anim-parts)
+STREAM_BUILD_ARGS = --mode $(STREAM_MODE) --initial-levels $(INITIAL_LEVELS)
 RIG_BUILD_ARGS = $(if $(FULL_OK),--manifest $(FULL_MANIFEST) --rig-dir $(ASSET_SRC)/anim-rigs --parts-dir $(ASSET_SRC)/anim-parts)
+# 图集打包按页并行（包与包之间不共享状态）；默认取 CPU 核数，ATLAS_JOBS=1 退回串行
+ATLAS_JOBS ?= 0
 
-# 图集：正式切片按装载时机分成 ui/battle/cards 三个包（build/atlas/*.dl），
-# 同时按屏幕尺寸裁分辨率并产出 gen/data/atlas.lua 与 build/atlas/parts_plan.json。
-# 引擎没有图集卸载 API，包数与总量必须在构建期定死（docs/issue-atlas-page-waste.md）。
-assets:
-	$(PYTHON) tools/atlas_plan.py $(ATLAS_BUILD_ARGS)
+# 图集：正式切片按「装载时机」分包（build/atlas/<包名>.dl）：cards 单包，
+# 战斗素材按 297 关首用顺序切成 battle_00..（Web 边玩边下的下载单元）；
+# 菜单/选关/HUD 等 UI 已自绘，不再打包 ui 切片。
+# 同时按屏幕尺寸裁分辨率并产出 gen/data/atlas.lua、gen/data/stream.lua（门控口径）、
+# build/atlas/entity_bundles.json（骨架归属）、build/stream_plan.json（站点清单 + mode/initial）
+# 与 build/atlas/parts_plan.json。引擎没有卸载 API，总量必须在构建期定死
+# （docs/issue-atlas-page-waste.md、docs/asset-streaming.md）。
+assets: font
+	$(PYTHON) tools/atlas_plan.py $(ATLAS_BUILD_ARGS) $(STREAM_BUILD_ARGS) --jobs $(ATLAS_JOBS)
 	$(PYTHON) tools/pack_audio.py
 
 # 骨骼动画：导出 gen/rigs，部件贴图走 assets 阶段生成的 battle.dl（需先 make assets）
@@ -166,11 +230,12 @@ atlas-report:
 # 源即工程内快照时不再回写（自己拷自己会报 SameFileError）；指向外部工作区时
 # 让 export_rig 把清单引用到的 rig/部件同步进 assets/。
 FULL_SYNC_ARGS := $(shell test "$(abspath $(ASSET_SRC))" = "$(CURDIR)/assets" || echo --src $(ASSET_SRC))
-assets-full:
+assets-full: font
 	$(PYTHON) tools/refs_manifest.py --rig-src $(ASSET_SRC)/anim-rigs \
 		--out $(FULL_MANIFEST) --write
 	$(PYTHON) tools/atlas_plan.py --manifest $(FULL_MANIFEST) \
-		--rig-src $(ASSET_SRC)/anim-rigs --sprite-dir $(ASSET_SRC)/anim-parts
+		--rig-src $(ASSET_SRC)/anim-rigs --sprite-dir $(ASSET_SRC)/anim-parts \
+		--jobs $(ATLAS_JOBS)
 	$(PYTHON) tools/export_rig.py --manifest $(FULL_MANIFEST) $(FULL_SYNC_ARGS) \
 		--rig-dir $(ASSET_SRC)/anim-rigs --parts-dir $(ASSET_SRC)/anim-parts
 
@@ -193,7 +258,11 @@ test:
 	lua tests/modes.lua
 	lua tests/save.lua
 	lua tests/scenes.lua
+	lua tests/app.lua
 	lua tests/host.lua
+	lua tests/stream.lua
+	lua tests/ui.lua
+	lua tests/audio.lua
 
 # 297 关构建 + 各跑 1800 tick（零 GUI）；目标 ≤ 2s，实测约 1.3s
 verify-levels:
@@ -202,14 +271,29 @@ verify-levels:
 # 一键门禁：内容/视觉/图集/显存/关卡冒烟/帧同步/联机全绿才算过
 # 需要先 make data assets rigs；test-match 会自己起房间服。
 verify:
+	$(MAKE) font
 	$(MAKE) test
 	$(MAKE) verify-levels
 	$(MAKE) audit-content
 	$(MAKE) audit-assets
 	$(MAKE) audit-visuals
 	$(MAKE) audit-atlas
+	$(MAKE) audit-stream
 	$(MAKE) audit-rigs
 	$(MAKE) test-match
+
+# 流式分包门禁：每个包的 .dl/页图/骨架表都在磁盘上，297 关引用到的有骨架实体
+# 都分到了包，且 gen/data/stream.lua 与 build/stream_plan.json 两份口径一致
+# （Web 边玩边下漏配即隐形）
+audit-stream:
+	lua tools/check_stream.lua
+
+# 手机小包 / 应用内更新：把站点 manifest 拆成「首包」与「更新包」
+# PACK=small（前 N 关小包，需 INITIAL_LEVELS>0）/ PACK=full（整包，无更新包）/ auto
+# 需先 (cd website && pnpm run prepare:runtime)；口径不成立时直接报错
+PACK ?= auto
+stream-packs:
+	python3 tools/stream_pack.py --package $(PACK)
 
 audit-rigs:
 	lua tools/audit_rigs.lua

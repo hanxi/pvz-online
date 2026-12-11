@@ -16,10 +16,8 @@ rsync -a --delete \
 rsync -a "$SRC/content/pvzrh/4.1/" data/pvzrh/4.1/
 rsync -a "$SRC/content/client/" data/client/
 
-cp "$SRC/apk-extract/extracted/fonts/fzcq.ttf" assets/fonts/fzcq.ttf
-cp "$SRC/apk-extract/extracted/fonts/汉仪夏日体W.ttf" assets/fonts/hanyi.ttf
-cp "$SRC/apk-extract/extracted/fonts/黑体.ttf" assets/fonts/heiti.ttf
-cp "$SRC/apk-extract/extracted/fonts/LiberationSans.ttf" assets/fonts/latin.ttf
-
+# 字体不再从 APK 同步：assets/fonts 保留完整 Noto Sans SC 源字体，
+# runtime 小字库由 make font 在构建时裁剪，刷新快照不要覆盖它。
+python3 tools/subset_font.py
 python3 tools/gen_data.py
 echo "snapshot synced from $SRC"

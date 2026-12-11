@@ -46,6 +46,37 @@ net 独立；view / ui 依赖 core 与 soluna
   `table.concat`。
 - 时间、随机、外部 IO 要可注入（如 `http.new{ now = ... }`），否则无法测。
 
+### UI / 文案 / 字体
+
+- 界面固定文案（按钮、标题、结算、设置）一律走 `src/ui/i18n.lua` 的 `i18n.t`，
+  中英两份字典要同时改；植物/僵尸名用 `i18n.unit_name`（英文取 `gen/data/units.lua`
+  的 `en`），关卡名用 `i18n.level_name`（中文原名 / 英文单位名或 IZ 的 Chapter N · 1-1）。
+- 字体策略：先找系统字体（`config.font.families`，zh/en 用同一组 CJK 候选），再回退
+  `build/fonts/NotoSansSC-Regular.ttf`（完整 Noto 源字体在 `assets/fonts/`，`make font`
+  按实际文案裁剪，中英共用）；不要写死某一个 ttf 路径。
+  切语言后必须 `text.init(fonts.load(lang))` 并清 label 缓存。
+- 文案只用 Noto Sans SC 覆盖的字符：不要写 emoji、`⌊⌋` 这类技术符号；取整公式用 `[]`，
+  从外部粘贴带入的 `U+200E` 等不可见控制符要删掉，否则 `make font` 会报缺字。
+- UI 独立自绘：菜单/选关/设置/HUD/进度条统一走 `src/ui/theme.lua` 的背景与面板，
+  风格按 PvZ 2009「草坪台账」（亮绿草坪底 + 奶油/薄荷纸卡 + 青柠主色 + 深可可棕
+  描边与硬投影，标题青柠字压棕描边）；文字由 `src/ui/text.lua` 统一管理；
+  不再引用客户端 `assets/ui` 切片（该目录已删除）。
+- 静态 quad 在 `enter`/构造期建一次，禁止在 `frame` 里 `quad.quad(...)`（会漏 GPU 资源）；
+  圆角形状的横条是例外：它们按设备比例懒建，只在首次绘制或换窗口比例后重建一次。
+  自绘 UI 的 quad 是最终设计，新增后同步 `tools/manifest/visual_baseline.txt`。
+- 圆角/胶囊一律用 `theme.chunk` / `theme.pill` / `theme.frame` / `theme.card` / `theme.bar`：
+  几何**按整设备像素**切横条（band），相邻 band 共用同一条 y 边，画的时候在一个把缩放
+  抵消成 1 的 layer 里画（`K = 1.0001 / S`，S 由 `Canvas:resize` → `src/core/screen.lua`
+  同步，几何只在换窗口比例后懒重建）。这样位置与尺寸落在同一个整数网格：不会出现
+  band 底边（顶点+高×缩放）与下一条顶边（1/256 定点）之间 ≤1/256px 的亚像素横缝，
+  半透明色（投影/遮罩）也不会把 alpha 叠两遍。**不要**再在控件里加“压缝条/盖缝条”。
+- 不要在形状内部加 2~3px 白色/浅色高光条（`0x33ffffff` 那类）：在深色底上就是一道悬空
+  白横线，会被当成脏东西；立体感用描边 + 硬投影 + 颜色档位（`header_hi` / `lime_hi`）。
+- 调色板按 WCAG 2.1 验算：正文 ≥4.5:1、非文字元件 ≥3:1；状态区分不能只靠色相
+  （lime/yellow 在红绿/蓝黄色弱下几乎同色），一律走亮暗（反底 / 描边）。进度条与滑条的
+  轨道用 `header`（lime 压它 7.3:1），不要用 `mint_hi` / `cream` / `mint_lo`
+  （与 lime 只有 1.0~1.3:1，色弱或灰度下看不出完成度）。
+
 ## 4. C 模块规范（`clibs/`）
 
 - 一个模块一个目录：实现 + `*_extlua.c` 包装 + 需要时附 README。
@@ -72,7 +103,9 @@ net 独立；view / ui 依赖 core 与 soluna
 
 - `main.game` 是 datalist（`key : value`），值里不能有未加引号的空格。
 - `.dl` 清单由 `tools/pack_atlas.py`、`pack_audio.py`、`export_rig.py` 生成，**不手改**。
-- 图片只支持 PNG（引擎只编了 STBI PNG 解码）；音频用 ogg。
+- 图片只支持 PNG（引擎只编了 STBI PNG 解码）；音频用 ogg——但引擎默认只编了 WAV 解码，
+  ogg 靠 `patches/soluna/0003-miniaudio-vorbis.patch` 编入 stb_vorbis（格式矩阵见
+  `docs/engine-notes.md` 末节），换音频格式前先看那张表。
 - 素材/配表改动走 `tools/` 脚本，保持 `docs/apk-manifest.json`（客户端素材路径台账）与 `data/SOURCE.json` 可追溯。
 
 ## 7. 测试
@@ -119,8 +152,10 @@ net 独立；view / ui 依赖 core 与 soluna
 
 - 分支 `main`；提交信息 `type(scope): 中文摘要`，type 取 `feat|fix|refactor|test|docs|chore`。
 - 生成物与本地产物不入库：`gen/`、`build/`、`.shots/`、`website/public/{game,runtime}`。
-- submodule **只改指针，不改内容**。需要改上游行为 → 写进 `patches/<module>/`，并在
-  构建入口加一步幂等打补丁；上游合入后删补丁（当前 `patches/` 为空：引擎 pin 已含 #127 修复）。
+- submodule **只改指针，不改内容**。需要改上游行为 → 写进 `patches/<module>/`，由
+  `make engine-patches`（幂等，挂在 `engine` / `web-ext` 前）与 Dockerfile 的 `runtime` 阶段
+  打上；上游合入后删补丁（当前有 `0003-miniaudio-vorbis.patch`，见
+  `patches/soluna/README.md`）。
 - 大二进制素材（`assets/`）单独提交，便于回滚与 diff 隔离。
 - 不提交私钥、token、`.env`；只提交公开的 CA bundle。
 

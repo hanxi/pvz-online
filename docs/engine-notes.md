@@ -1,8 +1,9 @@
 # Soluna 引擎约束与我们的取舍
 
 soluna（pin `899cca4`，2026-12-10 上游 tip）的渲染变换是「定点 + 相似变换」，接入 APK 骨骼动画时有三条硬约束。
-结论：**不提 issue 要求改设计、不打本地 patch**，全部在工程内消化；水平镜像已由上游的 extlua
+结论：**不为了渲染去改引擎设计、也不为渲染打本地 patch**，全部在工程内消化；水平镜像已由 上游的 extlua
 `perspective_quad` 材质解决，不再走构建期镜像（参见第 3 节与 docs/issue-sprite-flip.md）。
+唯一的本地补丁是音频的 `patches/soluna/0003-miniaudio-vorbis.patch`（见最后一节）。
 
 ## 1. `batch:add` 只有平移，没有 per-draw 缩放/旋转
 
@@ -47,3 +48,30 @@ soluna（pin `899cca4`，2026-12-10 上游 tip）的渲染变换是「定点 + �
 ## 若将来要提 issue
 
 非均匀缩放不建议提：会破坏定点乘加与合批前提，属于引擎的设计目标，不是缺陷。
+
+## 音频：这个构建只认 WAV，ogg 靠本地补丁 0003
+
+实测（与 `src/audio.c` 同宏编译 miniaudio 0.11.26）：
+
+| 格式 | 开箱 | 来源 |
+| --- | --- | --- |
+| WAV | ✅ | dr_wav，内嵌在 `miniaudio.h` |
+| FLAC | ❌ `MA_NO_FLAC` | dr_flac 同样内嵌，去掉宏即可 |
+| MP3 | ❌ `MA_NO_MP3` | dr_mp3 同样内嵌，去掉宏即可 |
+| Ogg Vorbis | ❌ 没编 stb_vorbis | `3rd/miniaudio/extras/stb_vorbis.c`，纯头文件无外部依赖 |
+| Opus / libvorbis | ❌ | `extras/miniaudio_libopus.h` / `miniaudio_libvorbis.h`，需外部库，仓库未 vendored |
+
+miniaudio 的 Vorbis 解码器靠 `STB_VORBIS_INCLUDE_STB_VORBIS_H` 触发（`miniaudio.h` 里的
+`MA_HAS_VORBIS`），而 `audio.c` 只 `#include "miniaudio.h"`，所以 `.ogg` 走到
+`ma_decoder_init_file` 时没有任何后端能接，返回 `MA_INVALID_FILE`（字符串 "Invalid file"）。
+这与平台无关：native 和 wasm 一样放不出来，和素材无关（原文件 `OggS`/libVorbis/EOS 均完整）。
+
+本项目音频全是 ogg（`assets/audio` 30 个文件 12.1MB；里面 bgm 是 `stream : true`），
+换成 WAV 会变成 ~182MB（15 倍），所以选择打补丁：
+`patches/soluna/0003-miniaudio-vorbis.patch`。打上后同一批文件能正常解（
+`menu.ogg` 88.6s / 44.1kHz / 2ch）。两个坑写在 `patches/soluna/README.md`：
+stb_vorbis 要分「头 + 实现」两段 include，且它实现段定义的 `L`/`R`/`C` 宏会把
+`audio.c` 里的 `lua_State *L` 顶掉，必须 `#undef`。
+
+补丁只在编译期生效，所以 `make engine` / `make web-ext` / 重建 Docker 镜像之前，
+旧二进制仍然只会报 "Invalid file"；浏览器另外还要一次用户点击才允许出声（autoplay 策略）。

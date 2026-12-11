@@ -71,7 +71,9 @@ def main():
     # 只验当前导出到 gen/rigs 的骨架：干净克隆只导出默认可玩的 8 套，
     # 全量清单里的其它实体没有骨架数据，硬查会失败。
     gen_rigs = ROOT / "gen" / "rigs"
-    exported = {p.stem for p in gen_rigs.glob("*.lua")} if gen_rigs.is_dir() else set()
+    # tier_*.lua 是按流式包聚合的多实体表，不是单骨架，别算进「已导出」
+    exported = {p.stem for p in gen_rigs.glob("*.lua")
+                if not p.stem.startswith("tier_")} if gen_rigs.is_dir() else set()
     if args.verify is not None:
         keys = [k.strip() for k in args.verify.split(",") if k.strip()]
         if not keys:

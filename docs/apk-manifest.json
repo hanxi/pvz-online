@@ -2,6 +2,7 @@
  "generatedAt": "2026-12-01T08:58:30.133132+00:00",
  "source": "pvz4.1.apk",
  "license": "客户端解包资源，随仓库提交供离线运行；原始版权归游戏方，仅非商业同人研究",
+ "snapshotNote": "本文件记录 APK 解包路径，不代表当前 assets/ 快照；2026-12-11 起 assets/ui、menu/levelselect 背景与 fzcq/hanyi/latin/heiti 字体已从仓库删除，UI 改由 src/ui/theme.lua 自绘，中英共用完整 Noto Sans SC 源字体，构建时裁成 build/fonts 小字库。",
  "plants": {
   "CherryBomb": {
    "id": "CherryBomb",

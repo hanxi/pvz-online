@@ -1,4 +1,5 @@
--- 骨骼播放器：数据来自 gen/rigs/<Key>.lua（构建期从 APK AnimationClip 导出）。
+-- 骨骼播放器：数据来自 gen/rigs/tier_<包>.lua（构建期从 APK AnimationClip 导出，
+-- 按流式包聚合；离线工具用逐实体的 gen/rigs/<Key>.lua）。
 --
 -- 与客户端（Unity）一致的语义：
 --   * 部件树：parts 里每个节点有 parent 索引、局部位置/缩放；世界变换沿父链累积
@@ -77,23 +78,50 @@ local function lerp_angle(a, b, u)
 	return a + d * u
 end
 
-local function ensure_bundle()
-	-- 部件贴图全部在 build/atlas/battle.dl 里（名字固定 p<sid>）。
-	-- 图集在启动时一次载入（src/view/sprites.lua）；未载入时返回 nil，
-	-- 由调用方下一帧重试（不要缓存失败，否则会把骨架废掉）。
-	return sprites.bundle("battle")
+local function ensure_bundle(key)
+	-- 部件贴图在 build/atlas/battle_XX.dl 里（名字固定 p<sid>）。具体哪几个包由
+	-- gen/data/stream.lua 的 entities[key].bundles 给出：共享部件可能把同一个实体
+	-- 拆到更早的包里，所以要把列到的包全部就绪才算可画。
+	-- 未载入时返回 nil，由调用方下一帧重试（不要缓存失败，否则会把骨架废掉）。
+	local ok, stream = pcall(require, "gen.data.stream")
+	local info = (ok and type(stream) == "table") and stream.entities and stream.entities[key]
+	local names = (info and info.bundles) or { "battle" }
+	for _, name in ipairs(names) do
+		if not sprites.bundle(name) then
+			return nil
+		end
+	end
+	return true
 end
+
+local tier_cache = {}   -- ["gen.rigs.tier_battle_00"] = 整层骨架表
 
 local function load_data(key)
 	local info = rigs[key]
 	if not info then
 		return nil
 	end
-	local ok, data = pcall(require, info.lua)
-	if not ok or type(data) ~= "table" then
-		return nil
+	-- 骨架按流式包聚合成 gen/rigs/tier_<包>.lua：一个包 require 一次，
+	-- 别退回逐实体文件（那会把站点请求数从 40 个拉到 600+）。
+	if info.tier then
+		local cached = tier_cache[info.tier]
+		if cached == nil then
+			local ok, data = pcall(require, info.tier)
+			cached = (ok and type(data) == "table") and data or false
+			tier_cache[info.tier] = cached
+		end
+		if cached then
+			return cached[key]
+		end
 	end
-	return data
+	-- 兼容旧索引（只有 lua 字段）
+	if info.lua then
+		local ok, data = pcall(require, info.lua)
+		if ok and type(data) == "table" then
+			return data
+		end
+	end
+	return nil
 end
 
 -- 把 clips 从「通道 → 关键帧」转成「部件 → 通道 → 关键帧」，采样时按部件直接取。
@@ -196,7 +224,7 @@ function M.new(key, opts)
 		data.prepared = true
 	end
 	-- 构造期把 sid 解析成全局 sprite id，绘制循环里不再拼 "p"..sid
-	local bundle = ensure_bundle()
+	local bundle = ensure_bundle(key)
 	if not bundle then
 		return nil      -- battle 图集还没轮到本帧上传，下一帧再建
 	end

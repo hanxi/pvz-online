@@ -30,21 +30,26 @@ function M.new(opts)
 end
 
 -- 外观判定（带缓存）：骨骼优先；没有骨骼但图集里有立绘就用立绘。
+-- 注意：rigs 里有条目不等于骨架数据已载入（流式包还没到时 rig.new 会失败），
+-- 所以即使走骨骼也把立绘一起记下来当兜底，避免“有骨架但本帧画不出来”。
 function Actors:appearance(kind)
 	local got = self.appear[kind]
 	if got ~= nil then
 		return got or nil
 	end
+	local art = sprites.get(kind)
+	local w, h = 0, 0
+	if art then
+		w, h = sprites.size(kind)
+	end
 	if rigs[kind] then
-		got = { rig = true }
+		got = { rig = true, sprite = art, w = w, h = h }
+	elseif art then
+		got = { sprite = art, w = w, h = h }
+	elseif sprites.known(kind) then
+		return nil      -- 图集里有，但所在包本帧还没上：不要缓存成“无外观”
 	else
-		local art = sprites.get(kind)
-		if art then
-			local w, h = sprites.size(kind)
-			got = { sprite = art, w = w, h = h }
-		else
-			got = false
-		end
+		got = false
 	end
 	self.appear[kind] = got
 	return got or nil
@@ -77,7 +82,9 @@ function Actors:plant_actor(plant)
 			return nil
 		end
 		r:play("idle")
-		actor = { rig = r, entity = plant }
+		-- age 用来播“种下弹出”的第一次缩放（客户端种植没有独立 clip，
+		-- 但落土那一下有明显弹出；0.28s 内从 0.62 长到 1.06 再回 1）。
+		actor = { rig = r, entity = plant, age = 0 }
 		self.plants[plant.id] = actor
 	end
 	return actor
@@ -104,6 +111,7 @@ function Actors:update(world, dt)
 		local actor = self:plant_actor(plant)
 		if actor then
 			actor.entity = plant
+			actor.age = math.min(1, (actor.age or 0) + dt)
 			local rig = actor.rig
 			if plant.anim == "shoot" and rig:has_state("shoot") then
 				rig:play("shoot", true)
@@ -148,13 +156,36 @@ function Actors:update(world, dt)
 	end
 end
 
-function Actors:draw_plants(batch, world)
+-- 种植弹出：前半段快速长高，后半段轻微过冲回落。u∈[0,1)
+local function pop_scale(age)
+	local u = age / 0.28
+	if u >= 1 then
+		return 1
+	end
+	-- ease-out-back 的轻量版：0.62 → 1.06 → 1.0
+	if u < 0.55 then
+		local t = u / 0.55
+		return 0.62 + 0.44 * (1 - (1 - t) * (1 - t))
+	end
+	local t = (u - 0.55) / 0.45
+	return 1.06 - 0.06 * t
+end
+
+function Actors:draw_plants(batch, world, placeholder)
 	for _, plant in ipairs(world.plants) do
 		local actor = self.plants[plant.id]
 		if actor then
-			actor.rig:draw(batch, plant.x, plant.y)
+			local s = pop_scale(actor.age or 1)
+			actor.rig:draw(batch, plant.x, plant.y, s)
 		else
-			draw_portrait(batch, self:appearance(plant.kind), plant.x, plant.y, self.plant_h)
+			local look = self:appearance(plant.kind)
+			if look and look.sprite then
+				draw_portrait(batch, look, plant.x, plant.y, self.plant_h)
+			elseif placeholder then
+				-- 真缺美术的实体（aliases.json 里记的 known gap）至少画个占位，
+				-- 否则玩家花了阳光却看不到自己种了什么。
+				placeholder(batch, plant)
+			end
 		end
 	end
 end

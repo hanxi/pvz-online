@@ -334,9 +334,13 @@ for _, a in ipairs(arg) do
 	end
 end
 if #keys == 0 then
+	-- gen/rigs/ 里还有按流式包聚合的 tier_*.lua（多实体一张表），不是单骨架，跳过
 	local p = io.popen("ls gen/rigs/*.lua 2>/dev/null")
 	for line in p:lines() do
-		keys[#keys + 1] = line:match("([^/]+)%.lua$")
+		local name = line:match("([^/]+)%.lua$")
+		if name and not name:match("^tier_") then
+			keys[#keys + 1] = name
+		end
 	end
 	p:close()
 	table.sort(keys)

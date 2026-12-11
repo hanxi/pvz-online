@@ -17,9 +17,24 @@ local M = {}
 -- 关卡没给卡池时（客户端教程关的 usePlant 为空）用这套起步卡组，避免"无卡可种"
 local STARTER_DECK = { "PeaShooter", "SunFlower", "WallNut", "CherryBomb", "SnowPea" }
 local DEFAULT_SUN = 50
-local MAX_WAVES = 60
-local DECK_CAP = 10
+-- 客户端编辑器允许 10..100 波（LevelCreatorHelp 原文），不要按 60 截断
+local MAX_WAVES = 100
+-- 客户端单关最多 17 个 usePlant 条目、11 个不同植物；经典 PvZ 是 10 槽，
+-- 融合版会多给 1~2 槽。按 12 收，保证 11 种不同的关卡不会被截掉最后一张。
+local DECK_CAP = 12
 local WAVE_ZOMBIE_CAP = 12
+
+-- 客户端关卡只写"没改过的字段"：theSun 缺失时用地图默认初始阳光（
+-- data/client/scene-settings.json 的 SceneSettings）。以前一律 50 阳光，
+-- 夜晚/泳池关会和客户端开局差 5~6 倍。
+local SCENE_SUN = {
+	Day = 150, Day_6 = 150, Night = 300, Night_6 = 300,
+	Pool = 150, NightPool = 150, ReversalPool = 300, BigPool = 300,
+	Roof = 150, NightRoof = 300,
+	Travel_roof = 150, Travel_roof_dusk = 150, Travel_roof_night = 300,
+	IZDay = 300, TreasureBeach = 300, NormalBeach = 300,
+	MidMap = 150, LavaBeach = 150, River = 150,
+}
 
 function M.starter_deck()
 	local out = {}
@@ -55,8 +70,13 @@ end
 -- 纯函数：波次时间表与每波构成。seed 只影响同波内的选兵，不影响时间。
 local function plan_waves(stage, rules, seed)
 	local max_wave = clamp(math.floor((stage.maxWave or 20) + 0.5), 1, MAX_WAVES)
-	local first = stage.firstWaveCountdown or 20
-	local interval = stage.nextWaveInterval or 20
+	-- 客户端把"没填"写成 0（或负数）。0 不是"立刻出怪"，而是"用默认节奏"：
+	-- 首波 20s、间隔 20s。少数关卡真的用 0.1s/3s，正数照旧保留。
+	local first = tonumber(stage.firstWaveCountdown) or 0
+	if first <= 0 then
+		first = 20
+	end
+	local interval = tonumber(stage.nextWaveInterval) or 0
 	if interval <= 0 then
 		interval = 20
 	end
@@ -213,7 +233,8 @@ function M.plan(stage_id, seed_override)
 		sceneKey = stage.sceneKey,
 		board = board,
 		seed = seed,
-		sun = stage.theSun or (iz and 0 or DEFAULT_SUN),
+		sun = (stage.theSun ~= nil) and stage.theSun
+			or SCENE_SUN[stage.sceneKey] or (iz and 0 or DEFAULT_SUN),
 		deck = deck,
 		deck_dropped = dropped,
 		waves = plan_waves(stage, rules, seed),
@@ -239,7 +260,7 @@ function M.plan(stage_id, seed_override)
 		level.izZombies = dedupe(detail.izZombies, DECK_CAP)
 		level.dropSunPerPlant = detail.dropSunPerPlant or 0
 		level.redlineColumn = detail.redlineColumn
-		level.sun = stage.theSun or 0
+		level.sun = (stage.theSun ~= nil) and stage.theSun or (SCENE_SUN[stage.sceneKey] or 0)
 	end
 	return level
 end

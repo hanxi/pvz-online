@@ -18,6 +18,13 @@ local M = {}
 M.plants = {}
 M.zombies = {}
 
+-- 枪口偏移由 tools/export_rig.py 从骨架的 Shoot/mouth 部件静态坐标算好，
+-- 存在 gen/rigs.lua 索引里（导出产物；缺失时整段跳过，不影响没跑 make rigs 的干净克隆）。
+local function rig_index()
+	local ok, rigs = pcall(require, "gen.rigs")
+	return ok and type(rigs) == "table" and rigs or nil
+end
+
 local DEFAULT = {
 	plant_cost = 100,
 	plant_cd = 7.5,
@@ -80,6 +87,13 @@ function M.archetype_of(p)
 	if num(p.produce, 0) > 0 then
 		return "producer"
 	end
+	-- 爆发型（毁灭菇/火爆辣椒/窝瓜/土豆雷）在客户端数据里 attackInterval 是 0，
+	-- 同时带「输出」与「爆发」两个 tag。必须先判爆发，否则会被下面的
+	-- 「有 输出 tag 就是射手」抢走，变成每 1.5s 射一发 1800 伤害的豌豆。
+	-- 混合体（毁灭机枪射手等）自己有真实攻击间隔（1.5），仍走射手分支。
+	if has_tag(p.tags, "爆发") and num(p.interval, 0) <= 0 then
+		return "instant"
+	end
 	if has_tag(p.tags, "载具") then
 		return "platform"
 	end
@@ -134,6 +148,12 @@ local function project_plant(id, p)
 		def.bullet = looks_snow(p) and "snow" or "pea"
 		if def.bullet == "snow" then
 			def.slow = 3
+		end
+		-- 骨骼里的枪口（Shoot/mouth 部件）→ 子弹出生点，按 118px 植物高度归一。
+		local rigs = rig_index()
+		local m = rigs and rigs[id] and rigs[id].muzzle
+		if m then
+			def.muzzle = { x = m[1], y = m[2] }
 		end
 	elseif arch == "wall" or arch == "platform" or arch == "support" then
 		def.hp = math.max(hp, arch == "wall" and hp or 300)

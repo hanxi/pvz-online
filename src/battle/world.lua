@@ -506,6 +506,13 @@ function World:update_waves()
 				emit(self, { type = "spawn", kind = kind, row = row })
 			end
 		end
+		-- 波次事件给表现层（警报/大波/BGM），不进 hash；大波与末波判定与 build.lua 一致。
+		emit(self, {
+			type = "wave",
+			wave = self.next_wave,
+			big = wave.big and true or false,
+			last = self.next_wave == #waves,
+		})
 		self.next_wave = self.next_wave + 1
 	end
 end
@@ -554,7 +561,9 @@ function World:update_plants(dt)
 					slow = def.slow,
 				}
 				self.next_id = self.next_id + 1
-				emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+				-- 事件里也带上枪口坐标：表现层要在嘴管处画一发火光，不能画在脚下。
+				emit(self, { type = "shoot", kind = plant.kind, row = plant.row,
+					x = plant.x + muzzle.x, y = plant.y + muzzle.y })
 			elseif plant.timer <= 0 then
 				plant.timer = 0.2    -- 没目标时每 0.2s 再看一眼
 			end
@@ -714,7 +723,9 @@ function World:update_zombies(dt)
 				end
 			else
 				z.state = "walk"
-				local cells = (def.speedCells or 0.13) + (self.level.speed_adder or 0)
+				-- zombieSpeedAdder 是"速度加成"（0 = 基础速度，1.0 = 再快一倍），
+				-- 不是每秒加 1 格：按格/秒直接相加会让 1.0 的关卡僵尸快到没法玩。
+				local cells = (def.speedCells or 0.13) * (1 + (self.level.speed_adder or 0))
 				local speed = cells * self.board.cw * (z.slow_timer > 0 and 0.5 or 1)
 				z.x = z.x - speed * dt
 			end

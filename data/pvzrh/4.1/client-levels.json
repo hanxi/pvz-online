@@ -1230,7 +1230,7 @@
       "sceneType": 1,
       "maxWave": 20,
       "levelType": null,
-      "tip": "宝贝，吃冰啦😋"
+      "tip": "宝贝，吃冰啦！"
     },
     {
       "id": 1190,
@@ -1694,7 +1694,7 @@
       "sceneType": 3,
       "maxWave": 25,
       "levelType": 0,
-      "tip": "等一下，我是不是忘带了什么 ？"
+      "tip": "等一下，我是不是忘带了什么？"
     },
     {
       "id": 1278,

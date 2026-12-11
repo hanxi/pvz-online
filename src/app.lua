@@ -2,6 +2,7 @@
 local Canvas = require "src.view.canvas"
 local Clock = require "src.core.clock"
 local perf = require "src.core.perf"
+local assets = require "src.boot.assets"
 
 local App = {}
 App.__index = App
@@ -27,6 +28,8 @@ function App:top()
 end
 
 -- 切换场景（当前场景出栈，新场景入栈）
+-- 资源门控：场景声明 preload() 时先等文件到本地（Web 边玩边下）；
+-- native / PVZ_STREAM=0 下 assets.level_need 返回 nil，直接 enter，与改动前一致。
 function App:switch(name, params)
 	local top = self:top()
 	if top then
@@ -39,16 +42,101 @@ function App:switch(name, params)
 	local def = require("src.scenes." .. name)
 	local scene = setmetatable({ name = name, params = params or {} }, { __index = def })
 	self.stack[#self.stack + 1] = scene
-	if scene.enter then
-		scene:enter(self, scene.params)
-	end
+	self:activate(scene)
 	return scene
+end
+
+-- 资源就绪后的「装包 + enter」一律留给帧任务做，不在输入回调里直接做：
+-- assets.install 里的 load_sprites 会给渲染服务发消息并让出；在输入回调里让出时，
+-- 主循环会继续跑「还没 enter 的场景帧」（world / lists 全是 nil）→ 每帧抛错，
+-- Web 上表现为点「开始游戏」后整页卡死。这里只登记 gate / pending。
+function App:activate(scene)
+	local need = scene.preload and scene:preload(scene.params)
+	local gate = assets.gate(need)
+	if gate then
+		gate.need = need
+		scene.gate = gate
+		return
+	end
+	if need then
+		-- 文件已在本地，但图集仍可能要异步装载（第一次进这个包）
+		scene.pending = need
+		return
+	end
+	self:run_enter(scene)
+end
+
+-- enter 自己也可能让出：audio.music / audio.play 走 ltask.call（跨服务消息），
+-- 让出期间主循环会跑下一帧，而场景字段（backdrop / lists / world）还没赋值 → 每帧
+-- 抛 nil。所以 enter 期间打上 entering 标记，帧与输入都跳过，resume 后清掉。
+function App:run_enter(scene)
+	if not scene.enter then
+		return
+	end
+	scene.entering = true
+	-- pcall 只为保证出错时也清掉 entering（否则场景永远不画、只留一条错误日志）
+	local ok, err = pcall(scene.enter, scene, self, scene.params)
+	scene.entering = nil
+	if not ok then
+		error(err, 0)
+	end
+end
+
+-- 挂起帧：返回 true 表示这一帧被门控占用（不跑场景逻辑）
+function App:gate_frame(scene)
+	local gate = scene.gate
+	if gate then
+		local state = gate:update(self.clock.step)
+		if state == "waiting" then
+			gate:draw(self.batch)
+			return true
+		end
+		scene.gate = nil
+		-- install 会让出，这段时间输入不能落到还没 enter 的场景上
+		scene.entering = true
+		assets.install(gate.need)
+		scene.entering = nil
+		if state == "timeout" then
+			-- 一次超时只计一次；连续 PVZ_STREAM_STRIKES 次才全局降级，
+			-- 避免一次网络抖动把整局都变成「缺资源模式」
+			local degraded = assets.note_timeout()
+			print(("[ASSETS] 等待超时（%s），先按缺资源进场景%s"):format(
+				tostring(gate.label), degraded and "，已降级" or ""))
+			self:run_enter(scene)
+			return true
+		end
+		-- 就绪：图集刚 ensure，页上传在下一帧 render.frame 开头，隔一帧再进场景
+		assets.note_ready()
+		scene.settle = true
+		return true
+	end
+	if scene.pending then
+		local need = scene.pending
+		scene.pending = nil
+		scene.entering = true
+		assets.install(need)
+		scene.entering = nil
+		-- 图集页上传发生在下一帧 render.frame 开头，隔一帧再 enter
+		scene.settle = true
+		return true
+	end
+	if scene.entering then
+		-- install 让出期间万一有帧挤进来：什么都别跑
+		return true
+	end
+	if scene.settle then
+		scene.settle = nil
+		self:run_enter(scene)
+		return true
+	end
+	return false
 end
 
 function App:bind()
 	local function top_call(fn, ...)
 		local top = self:top()
-		if top and top[fn] then
+		-- 资源门控/装包期间场景还没 enter（字段都是 nil），别把输入丢给半初始化的场景
+		if top and not top.gate and not top.pending and not top.entering and not top.settle and top[fn] then
 			return top[fn](top, self, ...)
 		end
 	end
@@ -91,18 +179,32 @@ local function frame_limit()
 	while (os.clock() - start) * 1000 < FRAME_MS do end
 end
 
+-- BGM 可能比场景晚到（Web 边玩边下把音频放在后台层）：每帧给它一次重试机会。
+-- 用 package.loaded 取模块：测试里的替身没有 tick，未加载时也不存在，直接跳过。
+local function tick_audio(dt)
+	local audio = package.loaded["src.audio.audio"]
+	if audio and audio.tick then
+		audio.tick(dt)
+	end
+end
+
 function App:frame()
 	frame_limit()
 	perf.begin_frame()
+	-- 跨线程写入探针只在前几秒跑一次（见 src/boot/assets.lua 的 M.tick）
+	assets.tick()
 	local t = self.clock:tick()
 	local top = self:top()
 	if top then
 		self.canvas:begin_(self.batch)
-		top:frame(self, t)
-		if FRAME_TRACE then
-			print(("[FRAME] %d scene=%s after-scene t=%.2f"):format(frame_n, top.name or "?", t))
+		if not self:gate_frame(top) then
+			top:frame(self, t)
+			if FRAME_TRACE then
+				print(("[FRAME] %d scene=%s after-scene t=%.2f"):format(frame_n, top.name or "?", t))
+			end
 		end
 		self.canvas:finish_(self.batch)
+		tick_audio(t)
 	end
 	if FRAME_TRACE then
 		frame_n = frame_n + 1
@@ -115,7 +217,7 @@ function App:mouse_move(x, y)
 	self.mouse.x, self.mouse.y = x, y
 	self.mouse.dx, self.mouse.dy = self.canvas:to_design(x, y)
 	local top = self:top()
-	if top and top.mouse_move then
+	if top and not top.gate and not top.pending and not top.entering and not top.settle and top.mouse_move then
 		top:mouse_move(self, self.mouse.dx, self.mouse.dy)
 	end
 end

@@ -1,0 +1,303 @@
+-- Web 边玩边下的门控测试（纯 Lua）。
+-- 覆盖两件事：
+--   1. 构建产物自洽：gen/data/stream.lua 的包/实体/场景表能覆盖 297 关的实体闭包
+--      （有关卡引用、且有骨架的实体必须分到包；否则 Web 上会隐形）；
+--   2. 运行时门控：src/boot/assets.lua 的 waiting/ready/timeout 状态机与 install。
+package.path = "./?.lua;" .. package.path
+
+local failures = 0
+local function check(name, ok, detail)
+	if ok then
+		print(("  ok    %s"):format(name))
+	else
+		failures = failures + 1
+		print(("  FAIL  %s  %s"):format(name, detail or ""))
+	end
+end
+
+-- assets.lua 在 require 时读 soluna.platform 决定是否启用；这里假装是 wasm。
+package.loaded["soluna"] = { platform = "wasm" }
+
+local ok_stream, stream = pcall(require, "gen.data.stream")
+check("gen.data.stream 可加载", ok_stream and type(stream) == "table", "先运行 make assets")
+if not (ok_stream and type(stream) == "table") then
+	print("")
+	print("FAILED: 缺少 gen/data/stream.lua")
+	os.exit(1)
+end
+check("stream.order 以 cards 开头",
+	stream.order and stream.order[1] == "cards",
+	tostring(stream.order and stream.order[1]))
+check("stream.common 是第一个战斗包", stream.common == "battle_00", tostring(stream.common))
+check("stream.boot 为空（UI 已自绘，首屏不载图集）",
+	stream.boot and #stream.boot == 0, tostring(stream.boot and #stream.boot))
+check("stream.mode 合法", stream.mode == "stream" or stream.mode == "all", tostring(stream.mode))
+check("每个包带 initial 标记", (function()
+	for _, name in ipairs(stream.order or {}) do
+		local info = stream.bundles and stream.bundles[name]
+		if not info or (info.initial ~= true and info.initial ~= false) then
+			return false
+		end
+	end
+	return true
+end)())
+
+do
+	local missing = {}
+	for _, name in ipairs(stream.order) do
+		local info = stream.bundles and stream.bundles[name]
+		if not info or not info.files or #info.files == 0 then
+			missing[#missing + 1] = name
+		end
+	end
+	check("每个包都有文件清单", #missing == 0, table.concat(missing, ","))
+end
+
+-- 每个图集条目都要有归属包（否则 sprites.get 永远查不到）
+do
+	local ok_atlas, atlas = pcall(require, "gen.data.atlas")
+	local known = {}
+	for _, name in ipairs(stream.order) do
+		known[name] = true
+	end
+	local bad, n = {}, 0
+	for name, info in pairs(ok_atlas and atlas or {}) do
+		n = n + 1
+		if not known[info.bundle] then
+			bad[#bad + 1] = name .. "->" .. tostring(info.bundle)
+		end
+	end
+	table.sort(bad)
+	check("atlas 条目的包都在 stream.order 里", n > 0 and #bad == 0,
+		("%d 条, bad=%s"):format(n, table.concat(bad, ",", 1, math.min(#bad, 5))))
+end
+
+-- 297 关覆盖：有关卡引用且有骨架的实体必须在 stream.entities 里
+do
+	local ok_units, units = pcall(require, "gen.data.units")
+	local ok_su, stage_units = pcall(require, "gen.data.stage_units")
+	local ok_st, stages = pcall(require, "gen.data.stages")
+	check("gen.data.units/stage_units/stages 可加载", ok_units and ok_su and ok_st,
+		"先运行 make data")
+	if ok_units and ok_su and ok_st then
+		local entities = stream.entities or {}
+		local missing, missing_rigs, levels, refs = {}, {}, 0, 0
+		local ids
+		for id, detail in pairs(stage_units.list or {}) do
+			levels = levels + 1
+			ids = {}
+			for _, field in ipairs { "usePlant", "zombiesToAppear", "izZombies" } do
+				for _, v in ipairs(detail[field] or {}) do
+					ids[#ids + 1] = v
+				end
+			end
+			for _, field in ipairs { "prePlant", "izPlants" } do
+				for _, v in ipairs(detail[field] or {}) do
+					ids[#ids + 1] = v.id
+				end
+			end
+			for _, eid in ipairs(ids) do
+				refs = refs + 1
+				local unit = (units.plants and units.plants[eid]) or (units.zombies and units.zombies[eid])
+				local has_rig = unit and unit.art and unit.art.rig
+				if has_rig and not entities[eid] then
+					missing[#missing + 1] = ("%s@%s"):format(tostring(eid), tostring(id))
+				end
+				if entities[eid] and not entities[eid].rig then
+					missing_rigs[#missing_rigs + 1] = tostring(eid)
+				end
+			end
+		end
+		table.sort(missing)
+		table.sort(missing_rigs)
+		check("297 关都进了 stage_units", levels >= 290, tostring(levels))
+		check("有骨架的关卡实体都分到了包", #missing == 0,
+			("%d 引用, bad=%s"):format(refs, table.concat(missing, ",", 1, math.min(#missing, 5))))
+		check("实体条目都带 rig 路径", #missing_rigs == 0,
+			table.concat(missing_rigs, ",", 1, math.min(#missing_rigs, 5)))
+	end
+end
+
+-- 骨架按包聚合：索引指到 tier 表，运行时可 require 一次拿一整层
+do
+	local ok_idx, idx = pcall(require, "gen.rigs")
+	check("gen.rigs 可加载", ok_idx and type(idx) == "table", "先运行 make rigs")
+	if ok_idx and type(idx) == "table" then
+		local key, info = next(idx)
+		check("索引带 tier 字段", info and type(info.tier) == "string", tostring(info and info.tier))
+		local ok_tier, tier = pcall(require, info.tier)
+		check("聚合表可加载且含该实体",
+			ok_tier and type(tier) == "table" and type(tier[key]) == "table", tostring(info.tier))
+		local n = 0
+		for _ in pairs(ok_tier and tier or {}) do
+			n = n + 1
+		end
+		check("聚合表是按包而不是单实体", n > 1, tostring(n))
+	end
+end
+
+-- 场景背景：297 关用到的 sceneKey 都要有包
+do
+	local ok_su, stage_units = pcall(require, "gen.data.stage_units")
+	if ok_su then
+		local missing = {}
+		for _, detail in pairs(stage_units.list or {}) do
+			local key = detail.sceneKey
+			if key and not (stream.scenes and stream.scenes[key]) then
+				missing[key] = true
+			end
+		end
+		local names = {}
+		for k in pairs(missing) do
+			names[#names + 1] = k
+		end
+		table.sort(names)
+		check("场景背景都有归属包", #names == 0, table.concat(names, ","))
+	end
+end
+
+-- ---- 运行时门控 ----
+local ensured = {}
+package.loaded["src.view.sprites"] = {
+	ensure = function(name) ensured[#ensured + 1] = name end,
+	bundle = function() return true end,
+	get = function() return nil end,
+	size = function() return 0, 0 end,
+}
+package.loaded["src.boot.fonts"] = {
+	ensure = function(key) ensured[#ensured + 1] = "font:" .. key end,
+}
+package.loaded["src.ui.progress"] = { draw = function() end }
+
+local assets = require "src.boot.assets"
+assets.poll = 1   -- 测试里每帧都查（默认 6 帧一次）
+-- 启用口径：mode=stream（且 wasm / PVZ_STREAM=1）才开
+check("assets 启用口径跟 mode 一致", assets.enabled == (stream.mode == "stream"),
+	("mode=%s enabled=%s"):format(tostring(assets.mode), tostring(assets.enabled)))
+check("assets 读到构建期 mode", assets.mode == stream.mode, tostring(assets.mode))
+assets.enabled = true   -- 下面的用例只测状态机，与构建模式无关
+
+do
+	local present = {}
+	assets.check = function(path) return present[path] == true end
+	assets.reset()
+
+	local need = assets.level_need(1018)
+	check("level_need 拿到本关需求", need ~= nil and #need.files > 0,
+		need and tostring(#need.files) or "nil")
+	if need then
+		local has_common, has_cards = false, false
+		for _, name in ipairs(need.bundles) do
+			has_common = has_common or name == stream.common
+			has_cards = has_cards or name == "cards"
+		end
+		check("本关需求含公共包与 cards", has_common and has_cards)
+		local order = {}
+		for i, name in ipairs(stream.order) do
+			order[name] = i
+		end
+		local bad = nil
+		for _, name in ipairs(need.bundles) do
+			if not order[name] then
+				bad = name
+				break
+			end
+		end
+		check("需求的包都在 stream.order 里", bad == nil, tostring(bad))
+	end
+
+	local gate = assets.gate(assets.make_need({ "a", "b" }, { "battle_00" }, "测试"))
+	check("缺文件时挂起", gate ~= nil)
+	if gate then
+		check("首帧 waiting", gate:update(1 / 60) == "waiting")
+		present.a = true
+		check("只到一个仍 waiting", gate:update(1 / 60) == "waiting")
+		present.b = true
+		check("都到齐 ready", gate:update(1 / 60) == "ready")
+		local done, total = gate:progress()
+		check("进度计数正确", done == 2 and total == 2, ("%s/%s"):format(done, total))
+	end
+
+	assets.reset()
+	present = {}
+	local g2 = assets.gate(assets.make_need({ "z" }, {}, "测试"), { timeout = 0.02 })
+	check("超时前 waiting", g2 and g2:update(0.01) == "waiting")
+	check("超时后 timeout", g2 and g2:update(0.02) == "timeout")
+
+	-- 降级：连续 strikes 次超时才全局降级（一次抖动不该整局缺资源）
+	assets.degraded = false
+	assets.timeouts = 0
+	assets.strikes = 2
+	check("首次超时不降级", assets.note_timeout() == false)
+	check("连续超时后降级", assets.note_timeout() == true)
+	assets.strict = true
+	assets.degraded = false
+	assets.timeouts = 0
+	assets.note_timeout()
+	assets.note_timeout()
+	check("strict 模式不降级", assets.degraded == false)
+	assets.strict = false
+	-- 一次成功门控会把连续计数清零：隔一次失败不会累计降级
+	assets.degraded = false
+	assets.timeouts = 0
+	assets.note_timeout()
+	assets.note_ready()
+	check("成功后计数清零", assets.note_timeout() == false, tostring(assets.timeouts))
+	assets.degraded = true
+	check("降级后不再挂起", assets.gate(assets.make_need({ "q" }, {}, "x")) == nil)
+	assets.degraded = false
+
+	-- 全就绪时不该挂起
+	assets.reset()
+	assets.check = function() return true end
+	check("全部就绪不用挂起", assets.gate(assets.make_need({ "a" }, {}, "x")) == nil)
+
+	ensured = {}
+	assets.install(assets.make_need({}, { "cards" }, "x", { "card" }))
+	check("install 载入包与字体", #ensured == 2 and ensured[1] == "cards" and ensured[2] == "font:card",
+		table.concat(ensured, ","))
+
+	check("未启用时不挂起", (function()
+		assets.enabled = false
+		local g = assets.gate(assets.make_need({ "never" }, {}, "x"))
+		assets.enabled = true
+		return g == nil
+	end)())
+end
+
+-- ---- App 层门控：preload 未就绪时挂起，就绪后隔一帧才 enter ----
+do
+	local App = require "src.app"
+	local fake_batch = { add = function() end, layer = function() end }
+	local app = App.new({ batch = fake_batch, width = 1280, height = 720 })
+	local enters = 0
+	package.loaded["src.scenes.gate_test"] = {
+		preload = function()
+			return assets.make_need({ "need.bin" }, { "battle_00" }, "测试")
+		end,
+		enter = function()
+			enters = enters + 1
+		end,
+		frame = function() end,
+	}
+	assets.reset()
+	local present = {}
+	assets.check = function(path) return present[path] == true end
+
+	app:switch "gate_test"
+	check("未就绪时挂起（不 enter）", app:top().gate ~= nil and enters == 0)
+	app:frame()
+	present["need.bin"] = true
+	app:frame()
+	check("就绪后仍隔一帧", enters == 0, tostring(enters))
+	app:frame()
+	check("隔一帧后 enter", enters == 1, tostring(enters))
+	check("enter 后不再挂起", app:top().gate == nil and not app:top().settle)
+end
+
+print("")
+if failures > 0 then
+	print(("FAILED: %d"):format(failures))
+	os.exit(1)
+end
+print "STREAM OK"

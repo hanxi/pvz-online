@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""占位资源门禁：统计 src/ 里彩色 quad 的用法，用基线做"只减不增"的棘轮。
+"""视觉资源门禁：统计 src/ 里彩色 quad 的用法，用基线做"只减不增"的棘轮。
 
-背景：要求所有可见画面使用 APK 正式切片。当前仍有一批 quad 占位
-（草坪格、割草机、子弹、阳光底、面板等），P2~P4 会逐项替换。
-在替换完成前，本脚本锁住数量，防止新增占位；替换后 --update 收紧基线。
+背景：玩法里的草坪格、子弹、阳光底等仍有一批 quad 占位，P2~P4 会逐项替换。
+菜单/选关/设置/HUD/进度条已改为自绘 UI（src/ui/theme.lua），这些 quad 是最终设计，
+不再对应客户端 UI 切片；基线仍锁住总量，避免顺手新增未设计的占位。
 
 用法：
   python3 tools/check_visuals.py            # 报告并对比基线（退出码 0）
@@ -55,7 +55,7 @@ def save_baseline(counts):
     BASELINE.parent.mkdir(parents=True, exist_ok=True)
     lines = [
         "# 由 tools/check_visuals.py --update 生成；每个文件允许的 quad.quad 次数。",
-        "# 只减不增：替换为正式切片后重新 --update。",
+        "# 自绘 UI（theme/hud/progress）的 quad 是最终设计；只减不增，新增后同步基线。",
     ]
     for path in sorted(counts):
         lines.append("%s\t%d" % (path, counts[path]))

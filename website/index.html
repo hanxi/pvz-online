@@ -4,10 +4,38 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>植物大战僵尸 · Soluna</title>
+    <!-- 首屏里最大的两个文件先起跑（字体 gzip 467KB、植物表 59KB），不必等
+         manifest.json 回来才由 JS 发起。路径用相对形式，SITE_BASE 子目录部署也成立；
+         as=fetch + crossorigin=anonymous 必须与 main.ts 的 fetch(credentials:'omit') 对齐，
+         否则浏览器不会复用这两份响应。 -->
+    <link rel="preload" href="game/build/fonts/NotoSansSC-Regular.ttf" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="game/gen/data/plants.lua" as="fetch" crossorigin="anonymous" />
   </head>
   <body>
     <canvas id="canvas"></canvas>
-    <div id="status" role="status">加载中…</div>
+
+    <!-- 首屏加载：soluna 还没起来，先用 HTML/CSS 画「游戏背景 + 胶囊进度条」，
+         省得几十个文件下载期间只有一块黑屏。启动出第一帧后整块淡出。 -->
+    <div id="loading">
+      <div id="ld-bg" class="ld-bg"></div>
+      <div class="ld-scrim"></div>
+      <div class="ld-card">
+        <div class="ld-brand">植物大战僵尸</div>
+        <div class="ld-sub">SOLUNA · LUA WEB</div>
+        <div class="ld-track">
+          <div id="ld-fill" class="ld-fill"></div>
+        </div>
+        <div class="ld-meta">
+          <span id="ld-stage">正在读取清单…</span>
+          <span id="ld-count">0 / 0</span>
+        </div>
+        <div id="ld-tip" class="ld-tip">给豌豆射手一点阳光…</div>
+      </div>
+    </div>
+
+    <!-- status：致命错误（加载失败 / 运行时退出）；hint：后台预取进度（不拦输入） -->
+    <div id="status" role="status"></div>
+    <div id="hint" role="status" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

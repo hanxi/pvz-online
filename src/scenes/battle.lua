@@ -13,15 +13,48 @@ local Host = require "src.battle.host"
 local Catalog = require "src.data.catalog"
 local Save = require "src.save"
 local Button = require "src.ui.button"
+local theme = require "src.ui.theme"
 local Day = require "src.modes.day"
 local Actors = require "src.view.actors"
 local Hud = require "src.ui.hud"
+local assets = require "src.boot.assets"
 local perf = require "src.core.perf"
+local i18n = require "src.ui.i18n"
 
 local M = {}
 
 local HOVER_OK = 0x33ffe066
 local HOVER_BAD = 0x55ff4444
+
+-- 玩法美术（割草机/太阳）随特效包进战斗；UI 切片已不再使用。
+local MOWER_ART = "fx_mower"
+local SUN_ART = "fx_sun_Sun1_19523"
+-- 子弹贴图按弹族分：僵尸子弹也是 pea，但外形不同，不能一律画成豌豆。
+local PROJ_ART = {
+	pea = "fx_projectiles_ProjectilePea",
+	snow = "fx_projectiles_ProjectileSnowPea",
+	zpea = "fx_projectiles_ProjectileZombie",
+}
+-- 命中/枪口/爆炸特效帧（atlas 名与 assets/fx/particles 一致）
+local FX_FRAMES = {
+	pea = { "fx_particles_splat_0", "fx_particles_splat_1", "fx_particles_splat_2",
+		"fx_particles_splat_3", "fx_particles_splat_4" },
+	snow = { "fx_particles_SnowPea_splats_0", "fx_particles_SnowPea_splats_1",
+		"fx_particles_SnowPea_splats_2", "fx_particles_SnowPea_splats_3" },
+	zpea = { "fx_particles_RedSplat_0", "fx_particles_RedSplat_1", "fx_particles_RedSplat_2",
+		"fx_particles_RedSplat_3", "fx_particles_RedSplat_4" },
+	muzzle = { "fx_particles_muzzle" },
+	explode = { "fx_particles_ExplosionPowie", "fx_particles_ExplosionSpudow",
+		"fx_particles_ExplosionCloud" },
+}
+-- 入场：先左右扫一遍草坪，再播「准备 / 安放 / 开战」大字。
+-- PVZ_SKIP_INTRO=1 或自动打法（autotest/bench）下直接进入可操作状态。
+local INTRO_LEN = 3.6
+local INTRO_TEXT = {
+	{ at = 2.02, key = "battle.ready" },
+	{ at = 2.52, key = "battle.set" },
+	{ at = 3.02, key = "battle.go" },
+}
 
 -- 场景美术（客户端 1400×600 贴片）等比 1.8 放大后，把美术里的锚点对到网格左上角。
 -- 与网页版 src/render/scenes.ts 同一套实测值（APK 1920×1080 帧归一化互相关 1.8 最优）。
@@ -71,6 +104,13 @@ local function ap_producers(world)
 		end
 	end
 	return n
+end
+
+-- 资源门控（Web 边玩边下）：先把本关要用的图集包 + 骨架 lua 等到本地再建 World。
+-- App:activate 在 enter 之前调用；native / PVZ_STREAM=0 下返回 nil，行为不变。
+function M:preload(params)
+	local id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
+	return assets.level_need(id)
 end
 
 function M:enter(app, params)
@@ -123,15 +163,22 @@ function M:enter(app, params)
 	self.dbg_timer = 0
 	self.result_buttons = nil
 	self.rewarded = false
+	self.fx = {}          -- 枪口/命中/爆炸的短命特效
+	self.fx_art = {}
+	self.intro_t = 0
+	self.intro_active = not (self.autoplay or os.getenv("PVZ_SKIP_INTRO")
+		or os.getenv("PVZ_NO_INTRO"))
 
 	self.bg = quad.quad(config.design.w, config.design.h, config.colors.bg)
 	-- 场景美术缺失时的草地色兜底（只是底色，不是程序化棋盘格）
 	self.lawn_fill = quad.quad(board.cols * board.cw, board.rows * board.ch, 0xff4f8a3d)
 	self.hover = quad.quad(board.cw - 6, board.ch - 6, HOVER_OK)
 	self.hover_bad = quad.quad(board.cw - 6, board.ch - 6, HOVER_BAD)
-	self.overlay = quad.quad(config.design.w, config.design.h, 0xaa020602)
-	self.panel = quad.quad(780, 400, 0xee10240f)
-	self.panel_edge = quad.quad(780, 4, 0x66ffe066)
+	self.overlay = quad.quad(config.design.w, config.design.h, 0x993a1b0c)
+	self.panel = theme.card((config.design.w - 780) / 2, (config.design.h - 400) / 2, 780, 400)
+	-- 真缺美术的实体（aliases.json 的 known gap）用一块草绿占位 + 名字，
+	-- 至少让玩家看见自己种下的位置和种类。
+	self.placeholder = theme.chunk(board.cw * 0.55, 58, 0xaa2f7a2a, 18)
 	self.mower_body = quad.quad(54, 34, 0xff556055)
 	self.mower_top = quad.quad(54, 10, 0xffaa3333)
 	self.bullet_pea = quad.quad(20, 20, 0xff5fbf3a)
@@ -140,7 +187,7 @@ function M:enter(app, params)
 	self.bullet_glow_snow = quad.quad(10, 10, 0xffd8f4ff)
 	self.sun_bg = quad.quad(52, 52, 0x33ffe066)
 
-	audio.music "day"
+	audio.battle_music(self.level.sceneKey)
 
 	-- 网络调试通道：PVZ_DEBUG_WS=ws://127.0.0.1:9527 时才启用
 	self.debug_client = nil
@@ -231,7 +278,7 @@ function M:leave(app)
 end
 
 local function toast(self, msg)
-	self.toast = msg
+	self.toast = i18n.auto(msg)
 	self.toast_t = 1.8
 end
 
@@ -335,6 +382,9 @@ function M:autoplay_step()
 end
 
 function M:handle_events()
+	for _, ev in ipairs(self.world.events) do
+		self:fx_from_event(ev)
+	end
 	if self.dbg then
 		return
 	end
@@ -351,11 +401,22 @@ function M:handle_events()
 		elseif kind == "mower" then
 			audio.play "mower"
 		elseif kind == "win" then
+			audio.stop_music(0.6)
 			audio.play "win"
 		elseif kind == "lose" then
+			audio.stop_music(0.6)
 			audio.play "lose"
 		elseif kind == "plant_eaten" then
 			audio.play "chomp"
+		elseif kind == "wave" then
+			-- 末波直接切 boss 曲；大波拉警报，普通波只报一次波次音。
+			if ev.last then
+				audio.music "boss"
+			elseif ev.big then
+				audio.play "siren"
+			else
+				audio.play "wave"
+			end
 		end
 	end
 end
@@ -383,7 +444,9 @@ local function draw_background(self, batch)
 		return
 	end
 	local geom = (self.scene and self.scene.geometry) or "day"
-	local anchor = ART_ANCHOR[geom] or ART_ANCHOR.day
+	-- 背景锚点优先用场景自己的 art（同一 geometry 下 BigPool/旅行屋顶/海滩的
+	-- 网格左上角在贴图上的位置并不一样）；缺省才退到 geometry 实测值。
+	local anchor = b.art or ART_ANCHOR[geom] or ART_ANCHOR.day
 	-- 客户端美术 1400×600：等比 1.8 放大，再把艺术锚点对齐到网格左上角
 	batch:layer(ART_SCALE, b.x - anchor.x * ART_SCALE, b.y - anchor.y * ART_SCALE)
 	batch:add(bg, 0, 0)
@@ -392,9 +455,9 @@ end
 
 local function draw_mowers(self, batch, world)
 	-- IZ 关没有割草机（world.mowers = {}），不能按下标去取
-	-- 正式切片 assets/ui/mower.webp（图集名 mower）；缺图时退回彩色 quad 占位
-	local icon = sprites.get "mower"
-	local iw, ih = sprites.size "mower"
+	-- assets/fx/mower/mower.webp（图集名 fx_mower）；缺图时退回彩色 quad 占位
+	local icon = sprites.get(MOWER_ART)
+	local iw, ih = sprites.size(MOWER_ART)
 	for row = 1, self.board.rows do
 		local mower = world.mowers[row]
 		if mower and (not mower.used or mower.active) then
@@ -415,11 +478,13 @@ end
 
 local function draw_projectiles(self, batch, world)
 	for _, p in ipairs(world.projectiles) do
-		local name = p.kind == "snow" and "fx_projectiles_snow" or "fx_projectiles_pea"
+		local name = PROJ_ART[p.kind] or PROJ_ART.pea
 		local icon = sprites.get(name)
 		local iw, ih = sprites.size(name)
 		if icon and iw > 0 and ih > 0 then
-			local s = 26 / math.max(iw, ih)
+			-- 飞行中的轻微缩放呼吸：豌豆不是完全静止的贴图，射出去能看出在飞。
+			local base = p.kind == "zpea" and 30 or 26
+			local s = (base / math.max(iw, ih)) * (1 + 0.06 * math.sin(p.x * 0.11 + p.row))
 			batch:layer(s, p.x - iw * s / 2, p.y - ih * s / 2)
 			batch:add(icon, 0, 0)
 			batch:layer()
@@ -434,10 +499,10 @@ local function draw_projectiles(self, batch, world)
 end
 
 local function draw_suns(self, batch, world)
-	local icon = sprites.get "sun"
+	local icon = sprites.get(SUN_ART)
 	for _, sun in ipairs(world.suns) do
 		if icon then
-			local sw, sh = sprites.size "sun"
+			local sw, sh = sprites.size(SUN_ART)
 			local s = 54 / math.max(sw, sh)
 			batch:layer(s, sun.x - sw * s / 2, sun.y - sh * s / 2)
 			batch:add(icon, 0, 0)
@@ -468,27 +533,156 @@ local function draw_hover(self, batch)
 	batch:add(ok and self.hover or self.hover_bad, x + 3, y + 3)
 end
 
+local function smoothstep(u)
+	if u <= 0 then
+		return 0
+	elseif u >= 1 then
+		return 1
+	end
+	return u * u * (3 - 2 * u)
+end
+
+-- 入场相机：0~2.15s 先停在右侧，再向左扫，最后回中；最后 0.55s 回 1 倍。
+-- 1.35 倍 + 最多 +320 平移，保证 ReversalPool/BigPool 这类背景锚点偏右的
+-- 场景也不会在左边露出贴图外的黑边。
+local function intro_camera(t)
+	local zoom, x = 1.35, 320
+	if t >= 0.55 and t < 1.45 then
+		x = 320 + (-420 - 320) * smoothstep((t - 0.55) / 0.9)
+	elseif t >= 1.45 and t < 2.15 then
+		x = -420 + 420 * smoothstep((t - 1.45) / 0.7)
+	elseif t >= 2.15 then
+		x = 0
+		zoom = 1.35 - 0.35 * smoothstep((t - 2.15) / 0.55)
+	end
+	return zoom, x
+end
+
+-- 短命特效：一帧一帧推，播完就删。
+function M:spawn_fx(kind, x, y, scale, life)
+	if not FX_FRAMES[kind] then
+		return
+	end
+	self.fx[#self.fx + 1] = {
+		kind = kind, x = x, y = y, t = 0,
+		life = life or (kind == "muzzle" and 0.12 or 0.28),
+		scale = scale or 1,
+	}
+end
+
+local function fx_art(self, name)
+	local id = self.fx_art[name]
+	if id == nil then
+		id = sprites.get(name)
+		if id == nil and sprites.known(name) then
+			return nil      -- 图集里有但本帧还没载入：不要缓存成“永远没有”
+		end
+		id = id or false
+		self.fx_art[name] = id
+	end
+	return id or nil
+end
+
+local function update_fx(self, dt)
+	for i = #self.fx, 1, -1 do
+		local e = self.fx[i]
+		e.t = e.t + dt
+		if e.t >= e.life then
+			table.remove(self.fx, i)
+		end
+	end
+end
+
+local function draw_fx(self, batch)
+	for _, e in ipairs(self.fx) do
+		local frames = FX_FRAMES[e.kind]
+		if frames then
+			local u = e.t / e.life
+			local idx = math.min(#frames, math.floor(u * #frames) + 1)
+			local name = frames[idx]
+			local icon = fx_art(self, name)
+			if icon then
+				local iw, ih = sprites.size(name)
+				local s = e.scale
+				if e.kind == "muzzle" then
+					s = s * (1 - 0.45 * u)
+				elseif e.kind == "explode" then
+					s = s * (1 + 0.8 * u)
+				end
+				batch:layer(s, e.x - iw * s / 2, e.y - ih * s / 2)
+				batch:add(icon, 0, 0)
+				batch:layer()
+			end
+		end
+	end
+end
+
+-- 子弹命中/枪口火光/爆炸都由 World 的事件驱动，不靠逐帧轮询。
+function M:fx_from_event(ev)
+	if ev.type == "shoot" then
+		self:spawn_fx("muzzle", ev.x, ev.y, 1.0)
+	elseif ev.type == "hit" then
+		local kind = FX_FRAMES[ev.kind] and ev.kind or "pea"
+		self:spawn_fx(kind, ev.x, ev.y, 1.0, 0.26)
+	elseif ev.type == "explode" then
+		self:spawn_fx("explode", ev.x, ev.y, 2.2, 0.5)
+	end
+end
+
+-- 真缺美术的实体：草绿占位块 + 名字，至少看得见种在哪一格。
+local function draw_placeholder(self, batch, plant)
+	local p = self.placeholder
+	local x = plant.x - p.w / 2
+	local y = plant.y - p.h
+	p:draw(batch, x, y)
+	local def = Rules.plants[plant.kind]
+	local name = i18n.unit_name(plant.kind, def and def.name or plant.kind)
+	text.draw(batch, 2, name, plant.x - self.board.cw / 2, y - 26, self.board.cw, 24, "F6EFD2")
+end
+
+local function draw_intro(self, batch)
+	if not self.intro_active then
+		return
+	end
+	local t = self.intro_t
+	for _, phase in ipairs(INTRO_TEXT) do
+		local u = (t - phase.at) / 0.46
+		if u >= 0 and u < 1 then
+			-- 0.6 倍弹出到 1.05，再轻轻收回 1.0
+			local scale = (u < 0.35) and (0.6 + 0.45 * smoothstep(u / 0.35)) or (1.05 - 0.05 * smoothstep((u - 0.35) / 0.65))
+			local cx, cy = config.design.w / 2, config.design.h / 2 - 40
+			batch:layer(scale, 0, cx * (1 - scale), cy * (1 - scale))
+			text.draw(batch, 3, i18n.t(phase.key), 0, cy - 110, config.design.w, 220,
+				theme.colors.text_lime)
+			batch:layer()
+			break
+		end
+	end
+end
+
 local function draw_overlay(self, batch)
 	if self.world.state == "playing" and not self.paused then
 		return
 	end
 	batch:add(self.overlay, 0, 0)
+	self.panel.draw(batch)
 	local px = (config.design.w - 780) / 2
 	local py = (config.design.h - 400) / 2
-	batch:add(self.panel, px, py)
-	batch:add(self.panel_edge, px, py)
+	local c = theme.colors
+	-- 标题框给到 150 高：英文长句（如 The zombies ate your brain）会换两行，
+	-- 单行中文 72px 居中也在框内，不会压到下面的副标题。
 	if self.paused then
-		text.draw(batch, 3, "已暂停", px, py + 70, 780, 110)
-		text.draw(batch, 5, "ESC 继续 · 点击右上角继续", px, py + 220, 780, 50)
+		text.draw(batch, 7, i18n.t "battle.paused", px, py + 36, 780, 150, c.text_ink)
+		text.draw(batch, 5, i18n.t "battle.pause_hint", px, py + 196, 780, 44, c.text_dim)
 	elseif self.world.state == "won" then
-		text.draw(batch, 3, "胜利！", px, py + 70, 780, 110)
-		text.draw(batch, 5, "僵尸清空，草坪守住了", px, py + 210, 780, 50)
+		text.draw(batch, 7, i18n.t "battle.win", px, py + 36, 780, 150, c.text_ink)
+		text.draw(batch, 5, i18n.t "battle.win_sub", px, py + 196, 780, 44, c.text_dim)
 	else
-		text.draw(batch, 3, "僵尸吃掉了你的脑子", px, py + 70, 780, 110)
-		text.draw(batch, 5, "割草机用完了", px, py + 210, 780, 50)
+		text.draw(batch, 7, i18n.t "battle.lose", px, py + 36, 780, 150, c.text_ink)
+		text.draw(batch, 5, i18n.t "battle.lose_sub", px, py + 196, 780, 44, c.text_dim)
 	end
 	if self.world.state ~= "playing" then
-		text.draw(batch, 2, "R 重开 · ESC 返回", px, py + 250, 780, 40)
+		text.draw(batch, 2, i18n.t "battle.result_hint", px, py + 246, 780, 36, c.text_dim)
 	end
 end
 
@@ -517,7 +711,7 @@ function M:ensure_result(app)
 			y = py + 300,
 			w = 320,
 			h = 76,
-			label = won and (nxt and "下一关" or "选关") or "重试",
+			label = won and (nxt and i18n.t "battle.next" or i18n.t "battle.levels") or i18n.t "battle.retry",
 			on_click = function()
 				audio.play "click"
 				if won and nxt then
@@ -539,10 +733,10 @@ function M:ensure_result(app)
 			y = py + 300,
 			w = 320,
 			h = 76,
-			label = "返回选关",
-			color = 0xff2b3b5a,
-			hover = 0xff3a507a,
-			press = 0xff1d2a3f,
+			label = i18n.t "battle.back_select",
+			color = theme.colors.mint,
+			hover = theme.colors.mint_hi,
+			press = theme.colors.mint_lo,
 			on_click = function()
 				audio.play "click"
 				app:switch "level_select"
@@ -556,6 +750,14 @@ function M:frame(app, t)
 	local dt = self.dt
 	local steps = self.time_scale
 	perf.begin "logic"
+	-- 入场只挡输入和 HUD，不冻结世界：否则传送带/计时类关卡会晚开局，
+	-- 结算（state 已不是 playing）时立即结束入场，按钮才可点。
+	if self.intro_active then
+		self.intro_t = self.intro_t + dt
+		if self.intro_t >= INTRO_LEN or self.world.state ~= "playing" then
+			self.intro_active = false
+		end
+	end
 	if not self.paused and self.world.state == "playing" then
 		for _ = 1, steps do
 			if self.host then
@@ -569,6 +771,9 @@ function M:frame(app, t)
 		self.world.events = {}
 	end
 	self.actors:update(self.world, (self.paused or self.world.state ~= "playing") and 0 or dt * steps)
+	if not self.paused then
+		update_fx(self, dt * steps)
+	end
 
 	-- 结算：胜利用一次就记档（星星 = 3 - 用掉的割草机）
 	if not self.rewarded and self.world.state ~= "playing" and self.stage_id then
@@ -624,18 +829,34 @@ function M:frame(app, t)
 
 	local batch = app.batch
 	perf.begin "draw"
+	-- 入场相机只作用于世界层，HUD 与大字不跟着扫。
+	local zoom, cam_x = 1, 0
+	if self.intro_active then
+		zoom, cam_x = intro_camera(self.intro_t)
+	end
+	batch:layer(zoom, 0, (1 - zoom) * config.design.w / 2 + cam_x,
+		(1 - zoom) * config.design.h / 2)
 	draw_background(self, batch)
 	draw_mowers(self, batch, self.world)
-	self.actors:draw_plants(batch, self.world)
+	self.actors:draw_plants(batch, self.world, function(b, plant)
+		draw_placeholder(self, b, plant)
+	end)
 	self.actors:draw_zombies(batch, self.world)
 	draw_projectiles(self, batch, self.world)
 	draw_suns(self, batch, self.world)
-	draw_hover(self, batch)
-	self.hud:draw(batch, self.world, self)
+	draw_fx(self, batch)
+	if not self.intro_active then
+		draw_hover(self, batch)
+	end
+	batch:layer()
+	draw_intro(self, batch)
+	if not self.intro_active then
+		self.hud:draw(batch, self.world, self)
+	end
 	draw_overlay(self, batch)
 	if self.result_buttons then
 		for _, b in ipairs(self.result_buttons) do
-			b:draw(batch)
+			b:draw(batch, t)
 		end
 	end
 
@@ -660,6 +881,13 @@ function M:mouse_move(app, x, y)
 end
 
 function M:mouse_button(app, button, state, x, y)
+	-- 入场中点击/ESC 直接跳过相机与大字，不把点击当成种植物。
+	if self.intro_active then
+		if button == 0 and state == 1 then
+			self.intro_active = false
+		end
+		return
+	end
 	-- 结算按钮要同时吃按下和松开（Button 在按下时置 pressed，松开才触发）
 	if self.result_buttons and button == 0 then
 		for _, b in ipairs(self.result_buttons) do
@@ -729,6 +957,10 @@ function M:key(app, keycode, state)
 		return
 	end
 	if keycode == 256 then -- ESC
+		if self.intro_active then
+			self.intro_active = false
+			return
+		end
 		if self.selected then
 			self.selected = nil
 		elseif self.world.state == "playing" then

@@ -1,39 +1,43 @@
--- 主菜单：背景 + 标题 + 冒险/图鉴/退出。
+-- 主菜单：PvZ 2009「草坪台账」封面式版式。
+-- 棕色导航带 + 亮绿草坪底；左侧大标题/导语（青柠字 + 棕描边），
+-- 右侧奶油卡片里放草坪预览、统计便签和四个按钮；底部石板灰页脚。
 local quad = require "soluna.material.quad"
-local config = require "src.config"
 local text = require "src.ui.text"
 local Button = require "src.ui.button"
-local sprites = require "src.view.sprites"
+local theme = require "src.ui.theme"
 local audio = require "src.audio.audio"
 local data = require "src.data.index"
 local Save = require "src.save"
+local i18n = require "src.ui.i18n"
 
 local M = {}
 
-local function draw_background(batch)
-	local sprite = sprites.get "menu_bg"
-	if not sprite then
-		batch:add(quad.quad(config.design.w, config.design.h, config.colors.bg), 0, 0)
-		return
-	end
-	local sw, sh = sprites.size "menu_bg"
-	local s = math.max(config.design.w / sw, config.design.h / sh)
-	batch:layer(s, (config.design.w - sw * s) / 2, (config.design.h - sh * s) / 2)
-	batch:add(sprite, 0, 0)
-	batch:layer()
-end
+local CARD_X, CARD_Y, CARD_W, CARD_H = 1220, 128, 610, 860
 
 function M:enter(app)
-	local bw, bh = 460, 92
-	local bx = (config.design.w - bw) / 2
+	local c = theme.colors
+	self.backdrop = theme.backdrop()
+	self.header = theme.header()
+	self.footer = theme.footer()
+	self.logo = theme.logo(64, 44)
+	self.card = theme.card(CARD_X, CARD_Y, CARD_W, CARD_H)
+	self.board = theme.board(CARD_X + 40, 224, CARD_W - 80, 296)
+	self.note = theme.card(CARD_X + 40, 548, CARD_W - 80, 104, c.peach, theme.RADIUS.card_sm)
+	self.kicker_dash = quad.quad(56, 6, c.lime)
+	self.rule_hero = theme.rule(110, 540, 980)
+	self.rule_card = theme.rule(CARD_X + 40, 202, CARD_W - 80)
 
+	local bw, bh, gap = CARD_W - 80, 62, 12
+	local bx = CARD_X + 40
+	local by = 682
 	self.buttons = {
 		Button.new {
 			x = bx,
-			y = 620,
+			y = by,
 			w = bw,
 			h = bh,
-			label = "开始游戏",
+			label = i18n.t "menu.start",
+			color = c.lime,
 			on_click = function()
 				audio.play "click"
 				app:switch "level_select"
@@ -41,38 +45,54 @@ function M:enter(app)
 		},
 		Button.new {
 			x = bx,
-			y = 740,
+			y = by + (bh + gap),
 			w = bw,
 			h = bh,
-			label = "继续上次",
+			label = i18n.t "menu.continue",
+			color = c.yellow,
+			hover = c.yellow_hi,
 			on_click = function()
 				audio.play "click"
 				local last = Save.last_stage()
 				if last then
 					app:switch("battle", { stage_id = last })
 				else
-					self.toast = "还没有游玩记录，先去选关吧"
+					self.toast = i18n.t "menu.no_record"
 				end
 			end,
 		},
 		Button.new {
 			x = bx,
-			y = 860,
+			y = by + (bh + gap) * 2,
 			w = bw,
 			h = bh,
-			label = "退出",
-			color = 0xff5a2b2b,
-			hover = 0xff7a3a3a,
-			press = 0xff3f1d1d,
+			label = i18n.t "menu.settings",
+			color = c.mint,
+			hover = c.mint_hi,
+			press = c.mint_lo,
+			on_click = function()
+				audio.play "click"
+				app:switch("settings", { return_to = "main_menu" })
+			end,
+		},
+		Button.new {
+			x = bx,
+			y = by + (bh + gap) * 3,
+			w = bw,
+			h = bh,
+			label = i18n.t "menu.quit",
+			color = c.peach,
+			hover = c.peach_hi,
 			on_click = function()
 				require("soluna.app").quit()
 			end,
 		},
 	}
 
-	self.stats = ("关卡 %d · 已通关 %d · 植物 %d · 僵尸 %d"):format(
+	self.stats = i18n.t("menu.stats",
 		data.stage_count(), Save.cleared_count(), data.plant_count(), data.zombie_count())
 	self.toast = nil
+	audio.music "menu"
 end
 
 function M:mouse_move(app, x, y)
@@ -98,29 +118,56 @@ function M:key(app, keycode, state)
 	elseif keycode == 257 or keycode == 32 then -- Enter / Space
 		audio.play "click"
 		app:switch "level_select"
+	elseif keycode == 258 or keycode == 259 then -- Tab 直接进设置切语言
+		app:switch("settings", { return_to = "main_menu" })
 	end
 end
 
 function M:frame(app, t)
 	local batch = app.batch
-	draw_background(batch)
+	local c = theme.colors
+	self.backdrop.draw(batch)
+	self.header.draw(batch)
+	self.footer.draw(batch)
+	self.logo.draw(batch)
 
-	-- 顶部标题带
-	batch:add(quad.quad(config.design.w, 200, 0x66000000), 0, 0)
-	text.draw(batch, 3, "植物大战僵尸", 0, 190, config.design.w, 170)
-	text.draw(batch, 2, "Soluna Lua 版 · 297 关 · 客户端真值数据", 0, 340, config.design.w, 50)
+	-- 导航带：左品牌 + 右元信息
+	text.draw(batch, 5, i18n.t "app.title", 152, 24, 900, 56, c.text_lime, "l")
+	text.draw(batch, 2, i18n.t "app.meta", 1180, 34, 360, 30, c.text_cream, "r")
+	text.draw(batch, 5, "No. 01", 1640, 24, 220, 56, c.text_yellow, "r")
+
+	-- 左栏：提示语 + 大标题 + 导语 + 分隔线 + 标语 + 统计
+	batch:add(self.kicker_dash, 110, 178)
+	text.draw(batch, 2, i18n.t "menu.kicker", 182, 164, 980, 30, nil, "l")
+	-- 英文标题字宽固定 0.5em，128px 会超出 1060 换行而压住导语，降一档
+	local title_style = i18n.lang() == "en" and 9 or 3
+	text.draw(batch, title_style, i18n.t "app.title", 110, 196, 1060, 172, c.text_lime, "l")
+	text.draw(batch, 4, i18n.t "app.subtitle", 110, 396, 980, 104, nil, "l")
+	self.rule_hero(batch)
+	text.draw(batch, 5, i18n.t "menu.keep", 110, 562, 700, 64, nil, "l")
+	text.draw(batch, 2, i18n.t "menu.mischief", 566, 588, 524, 30, c.text_dim, "l")
+
+	-- 右栏：草坪预览 + 统计便签 + 菜单按钮
+	self.card.draw(batch)
+	text.draw(batch, 2, i18n.t "menu.turf", CARD_X + 40, 172, 300, 26, c.text_ink)
+	text.draw(batch, 2, "09 × 05", CARD_X + CARD_W - 150, 172, 110, 26, c.text_dim)
+	self.rule_card(batch)
+	self.board.draw(batch)
+
+	self.note.draw(batch)
+	text.draw(batch, 2, self.stats, CARD_X + 64, 566, CARD_W - 128, 40, c.text_ink, "l")
+	text.draw(batch, 2, i18n.t "menu.footer", CARD_X + 64, 610, CARD_W - 128, 22, c.text_dim, "l")
 
 	for _, b in ipairs(self.buttons) do
-		b:draw(batch)
+		b:draw(batch, t)
 	end
 
-	-- 底部数据统计（验证 gen/data 管线）
-	batch:add(quad.quad(config.design.w, 90, 0x99000000), 0, config.design.h - 90)
-	text.draw(batch, 2, self.stats, 0, config.design.h - 78, config.design.w, 40)
-	text.draw(batch, 2, "assets / data 快照 · 构建期转码 · 字体注册表", 0, config.design.h - 40, config.design.w, 30)
+	-- 页脚
+	text.draw(batch, 2, i18n.t "menu.footer", 92, self.footer.y + 18, 1200, 30, c.text_cream, "l")
+	text.draw(batch, 4, "01 / 01", 1640, self.footer.y + 10, 220, 44, c.text_yellow, "r")
 
 	if self.toast then
-		text.draw(batch, 4, self.toast, 0, 540, config.design.w, 60)
+		text.draw(batch, 4, self.toast, 110, 710, 980, 60, c.text_ink)
 	end
 end
 

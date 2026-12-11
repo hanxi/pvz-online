@@ -70,6 +70,82 @@ local secs = os.clock() - started
 print(("  构建 %d 关，跑完 %d 关 / %d tick，用时 %.2fs")
 	:format(built, simulated, ticks_total, secs))
 
+-- 场景网格必须落在设计画布内：客户端有几套 6 行地图的格高没跟着行数改，
+-- 旧代码里旅行屋顶第 6 行整个在 1080 下面（种下去看不见）。
+do
+	local config = require "src.config"
+	local Board = require "src.core.board"
+	local bad = {}
+	for key in pairs(Catalog.scenes() or {}) do
+		local b = Board.of(key)
+		if b.y + b.rows * b.ch > config.design.h + 0.01
+			or b.x + b.cols * b.cw > config.design.w + 0.01 then
+			bad[#bad + 1] = ("%s bottom=%d right=%d"):format(
+				tostring(key), math.floor(b.y + b.rows * b.ch), math.floor(b.x + b.cols * b.cw))
+		end
+	end
+	check("场景网格不越出 1920x1080 画布", #bad == 0, table.concat(bad, "; "))
+end
+
+-- 客户端把「没填」写成 0：首波/间隔按默认 20s，不能开场立刻刷怪。
+do
+	local found
+	for _, stage in ipairs(stages) do
+		local detail = Catalog.stage_detail(stage.id) or {}
+		if stage.kind == "level" and tonumber(detail.firstWaveCountdown) == 0 then
+			found = stage
+			break
+		end
+	end
+	local level = found and Build.plan(found.id)
+	check("首波倒计时 0 视为未填（20s）", level ~= nil and level.waves[1]
+		and math.abs(level.waves[1].at - 20) < 0.01,
+		level and level.waves[1] and tostring(level.waves[1].at) or "no level")
+end
+
+-- 客户端缺 theSun 时用地图默认阳光（夜晚 300），不是一律 50。
+do
+	local lv
+	for _, stage in ipairs(stages) do
+		if stage.kind == "level" and stage.theSun == nil then
+			lv = Build.plan(stage.id)
+			break
+		end
+	end
+	check("缺初始阳光时用场景默认值", lv ~= nil and lv.sun and lv.sun >= 150, lv and tostring(lv.sun) or "no level")
+end
+
+-- 单关最多 11 种不同植物：卡槽上限必须能装下，不能截掉最后一张。
+do
+	local worst, lv = 0, nil
+	for _, stage in ipairs(stages) do
+		local detail = Catalog.stage_detail(stage.id) or {}
+		local seen, n = {}, 0
+		for _, id in ipairs(detail.usePlant or {}) do
+			if type(id) == "string" and not seen[id] then
+				seen[id] = true
+				n = n + 1
+			end
+		end
+		if n > worst then
+			worst, lv = n, Build.plan(stage.id)
+		end
+	end
+	check("卡槽容量覆盖 11 种植物", lv ~= nil and #lv.deck == worst, ("%d/%d"):format(lv and #lv.deck or 0, worst))
+end
+
+-- 枪口偏移来自骨架导出；手调的豌豆/寒冰覆盖不算，抽一个投手验证。
+do
+	local ok, rigs = pcall(require, "gen.rigs")
+	local Rules = require "src.battle.rules"
+	local meta = ok and rigs.Cornpult
+	local def = Rules.plants.Cornpult
+	check("射手枪口来自骨架 Shoot 部件", not (meta and meta.muzzle) or (def and def.muzzle
+		and math.abs(def.muzzle.x - meta.muzzle[1]) < 0.2
+		and math.abs(def.muzzle.y - meta.muzzle[2]) < 0.2),
+		def and def.muzzle and ("%s,%s"):format(def.muzzle.x, def.muzzle.y) or "no muzzle")
+end
+
 if failures == 0 then
 	print("\nLEVELS OK")
 else

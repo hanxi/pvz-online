@@ -147,8 +147,27 @@ def placements_of(rows):
     return out
 
 
+def display_order(file_name, fallback):
+    """列表页顺序：按文件名前缀的关卡序排，小关在前。
+
+    - 关卡文件 `level1.txt`、`level1018-xxx.txt` → 1、1018；
+    - IZ 文件 `101CustomIZ1_xxx.txt` → 101；
+    - 没有数字前缀时退回原始列表下标（保持稳定）。
+
+    不能直接用 client id 排序：`level1.txt` 在 client-levels 里没有 id，
+    旧逻辑会造出 100000+ 的 id，把它排到 205 个植物挑战关的最后。
+    """
+    m = re.match(r"^(\d+)", file_name)
+    if m:
+        return int(m.group(1))
+    m = re.match(r"^level(\d+)", file_name, re.IGNORECASE)
+    if m:
+        return int(m.group(1))
+    return 100000 + fallback
+
+
 def gen_stages():
-    """两张表：stages.lua 只放列表页要用的元数据；stage_units.lua 放卡池/预置/出怪/IZ/tips。"""
+    """两张表：stages.lua 只放列表页要用的元数据；stage_units.lua 放卡池/预置/ 出怪/IZ/tips。"""
     raw = load_json("data/client/stages.json")
     levels = load_json("data/pvzrh/4.1/client-levels.json") or {"levels": []}
     if raw is None:
@@ -174,6 +193,7 @@ def gen_stages():
 
         row = {
             "id": sid,
+            "order": display_order(file_name, index),
             "file": file_name,
             "name": stage.get("name"),
             "kind": stage.get("kind"),
@@ -215,7 +235,8 @@ def gen_stages():
             entry["references"] = stage["references"]
         detail[sid] = entry
 
-    list_rows.sort(key=lambda r: r["id"])
+    # order 是「展示顺序」（小关在前），id 只做稳定兜底；next_stage_id 也依赖这个顺序。
+    list_rows.sort(key=lambda r: (r["order"], r["id"]))
     meta = {
         "source": "data/client/stages.json + data/pvzrh/4.1/client-levels.json",
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -452,11 +473,9 @@ def gen_wiki_table(name, source_key, fields):
 
 def gen_fonts():
     registry = {}
+    # UI 改为系统字体优先；工程内兜底由 make font 裁成小字库（中英共用）。
     mapping = {
-        "title": "assets/fonts/fzcq.ttf",
-        "card": "assets/fonts/hanyi.ttf",
-        "body": "assets/fonts/heiti.ttf",
-        "num": "assets/fonts/latin.ttf",
+        "body": "build/fonts/NotoSansSC-Regular.ttf",
     }
     for key, rel in mapping.items():
         path = ROOT / rel

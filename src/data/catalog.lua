@@ -45,6 +45,11 @@ local function index_stages()
 	return stage_index
 end
 
+local function stage_order(stage)
+	-- order 来自构建期（文件名里的关卡序，小关在前）；老数据没有 order 时退回 id
+	return tonumber(stage.order) or tonumber(stage.id) or 0, tonumber(stage.id) or 0
+end
+
 function M.stages(kind)
 	local data, err = load "stages"
 	if not data then
@@ -59,6 +64,14 @@ function M.stages(kind)
 			out[#out + 1] = stage
 		end
 	end
+	table.sort(out, function(a, b)
+		local oa, ia = stage_order(a)
+		local ob, ib = stage_order(b)
+		if oa ~= ob then
+			return oa < ob
+		end
+		return ia < ib
+	end)
 	return out
 end
 

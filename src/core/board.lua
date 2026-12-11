@@ -6,6 +6,7 @@
 --   * Board 是按场景数据化的实例，任意行列/格宽/水路，World 只用 Board 接口，
 --     所以同一个 World 既能跑旧关也能跑 297 关里的任意场景。
 local Scenes = require "src.core.scenes"
+local config = require "src.config"
 
 local Board = {}
 Board.__index = Board
@@ -52,15 +53,33 @@ function Board.of(key)
 	if not scene then
 		return Board.legacy(), err
 	end
+	local cw = (scene.grid and scene.grid.cw) or 153
+	local ch = (scene.grid and scene.grid.ch) or 180
+	local x = (scene.grid and scene.grid.x) or 294
+	local y = (scene.grid and scene.grid.y) or 155
+	local rows = scene.rows or 5
+	local cols = scene.cols or 10
+	-- 客户端场景表里有几套 6 行 / 7 行地图的格高没有跟着行数改（旅行屋顶是
+	-- 6×180=1080，底行会整个落到画布外）。这里按设计画布兜底裁格：宁可每格
+	-- 略矮，也不能让最下一行种下去看不见。横向同理（中段地图 10 列会越右边界）。
+	local max_h = config.design.h - y
+	if max_h > 0 and rows * ch > max_h then
+		ch = max_h / rows
+	end
+	local max_w = config.design.w - x
+	if max_w > 0 and cols * cw > max_w then
+		cw = max_w / cols
+	end
 	local b = finish({
 		key = scene.key or key,
 		label = scene.label,
-		cols = scene.cols or 10,
-		rows = scene.rows or 5,
-		cw = (scene.grid and scene.grid.cw) or 153,
-		ch = (scene.grid and scene.grid.ch) or 180,
-		x = (scene.grid and scene.grid.x) or 294,
-		y = (scene.grid and scene.grid.y) or 155,
+		cols = cols,
+		rows = rows,
+		cw = cw,
+		ch = ch,
+		x = x,
+		y = y,
+		art = scene.art,   -- 背景贴图里网格左上角所在的贴图坐标（缺省按几何锚点）
 		slope = scene.slope or 0,
 		nightTint = scene.nightTint and true or false,
 		fog = scene.fog and true or false,

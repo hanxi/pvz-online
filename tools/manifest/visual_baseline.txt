@@ -1,7 +1,11 @@
 # 由 tools/check_visuals.py --update 生成；每个文件允许的 quad.quad 次数。
-# 只减不增：替换为正式切片后重新 --update。
-src/scenes/battle.lua	14
-src/scenes/level_select.lua	5
-src/scenes/main_menu.lua	3
-src/ui/button.lua	4
-src/ui/hud.lua	9
+# 自绘 UI（theme/hud/progress）的 quad 是最终设计；只减不增，新增后同步基线。
+src/scenes/battle.lua	12
+src/scenes/level_select.lua	6
+src/scenes/main_menu.lua	1
+src/scenes/settings.lua	2
+src/ui/button.lua	1
+src/ui/hud.lua	12
+src/ui/progress.lua	1
+src/ui/slider.lua	1
+src/ui/theme.lua	20

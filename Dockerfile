@@ -1,12 +1,17 @@
 # 植物大战僵尸复刻 · Web(wasm) 版
 #
-# 三段式：
-#   engine  emscripten/emsdk（与 3rd/soluna 的 CI 同一版本）生成配表/图集/骨骼，并编出
-#           soluna.js + soluna.wasm + worker
-#   site    node 把运行时与游戏文件打进 website/ 的 vite 站点
-#   final   nginx 静态托管，附带 pthread 必需的 COOP/COEP 响应头
+# 五段式：
+#   toolchain  emscripten/emsdk（与 3rd/soluna 的 CI 同一版本）+ python/pillow/numpy 等工具
+#   runtime    native + emcc 编出 soluna.js + soluna.wasm + worker（只依赖 3rd/）
+#   side       extlua side module：材质 + 网络桥 → pvzmat.wasm（只依赖 clibs/ + make.lua）
+#   resources  配表/图集/音频/骨骼 → gen/ + build/（只依赖 data/、assets/、tools/）
+#   site       node 把运行时与游戏文件打进 website/ 的 vite 站点 → nginx 静态托管，
+#              附带 pthread 必需的 COOP/COEP 响应头
 #
-# 前提：构建上下文里要带已检出的 3rd/ 子模块（engine 阶段不联网 clone）：
+# 阶段按输入切分，docker 层缓存跟着生效：改 src/ 只重跑 site（半分钟量级），
+# 改 assets/ 才重跑 resources，只有动 3rd/ 才重编 wasm。
+#
+# 前提：构建上下文里要带已检出的 3rd/ 子模块（runtime 阶段不联网 clone）：
 #   git submodule update --init --recursive
 #
 # 构建与运行：
@@ -32,7 +37,7 @@ ARG NGINX_IMAGE=${DOCKERHUB}/library/nginx:1.27-alpine
 # 所以只从官方镜像里拿 /emsdk，运行基座换成 24.04。
 FROM ${EMSDK_IMAGE} AS emsdk
 
-FROM ${UBUNTU_IMAGE} AS engine
+FROM ${UBUNTU_IMAGE} AS toolchain
 COPY --from=emsdk /emsdk /emsdk
 # node 目录名随 emsdk 版本变化，升级 EMSDK_IMAGE 时跟着改（构建第一步会验证 emcc）
 ENV EMSDK=/emsdk \
@@ -42,7 +47,7 @@ ENV EMSDK=/emsdk \
 # 国内 PyPI 镜像；海外构建传 --build-arg PIP_INDEX_URL=https://pypi.org/simple 即可
 ARG PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
 
-# Pillow/numpy 给 tools/*.py（图集、骨骼导出）；git 给 luamake 的版本探测；
+# Pillow/numpy 给 tools/*.py（图集、骨骼导出）；fonttools 给字体子集化；git 给 luamake 的版本探测；
 # perl 给 tools/patch_wasm_glue.sh；ninja 是 luamake 的构建后端（缺失时 luamake 报
 # subprocess::spawn: No such file or directory）；libatomic1 是 emsdk 里 wasm-opt 的运行库
 # （24.04 基底不自带，缺了报 libatomic.so.1: cannot open shared object file）。
@@ -53,12 +58,25 @@ RUN apt-get update \
 		libxxf86vm-dev libxcursor-dev libasound2-dev libfontconfig1-dev \
 	&& rm -rf /var/lib/apt/lists/*
 # jammy 的 pip 不认 --break-system-packages（noble 反过来要求），两种写法都试一遍
-RUN python3 -m pip install --no-cache-dir --break-system-packages -i "$PIP_INDEX_URL" pillow numpy \
-	|| python3 -m pip install --no-cache-dir -i "$PIP_INDEX_URL" pillow numpy
+RUN python3 -m pip install --no-cache-dir --break-system-packages -i "$PIP_INDEX_URL" pillow numpy fonttools \
+	|| python3 -m pip install --no-cache-dir -i "$PIP_INDEX_URL" pillow numpy fonttools
 RUN emcc --version >/dev/null
 
 WORKDIR /src
-COPY . .
+
+# 下面按「改什么才重编什么」切成四个阶段（都从 toolchain 分叉，输入互不重叠）：
+#   runtime   3rd/                     native + emcc 编 soluna（最慢，十几分钟量级）
+#   side      clibs/ + make.lua       extlua side module（pvzmat.wasm）
+#   resources data/ + assets/ + tools  配表/图集/音频/骨骼
+#   site      src/ + gen/ + build/    站点壳 vite 打包 → nginx
+# 以前是一段 COPY . . 后按序跑完，改一行 Lua 也会把 wasm 重编一遍；拆开后
+# 改 src/ 只重跑 site，改素材只重跑 resources + site。
+
+# ---- wasm 运行时：只依赖 3rd/（与 Lua、素材、clibs 无关）----
+FROM toolchain AS runtime
+COPY 3rd ./3rd
+COPY patches ./patches
+COPY tools/patch_wasm_glue.sh tools/patch_wasm_glue.sh
 
 # 宿主是 submodule 检出时，3rd/*/.git 是指向 .git/modules/… 的文件，而构建上下文里没有
 # 那个目录（.dockerignore 也排除了 .git），luamake 里的 git 调用会直接 fatal。
@@ -69,11 +87,21 @@ RUN find . -name .git -prune -exec rm -rf {} +
 RUN test -f 3rd/soluna/3rd/lua/lua.h -a -f 3rd/soluna/bin/luamake-bin/bin/linux/luamake \
 	|| { echo "3rd/ 子模块未检出：先跑 git submodule update --init --recursive" >&2; exit 1; }
 
-# 配表/图集/骨骼（无本地引擎补丁：pin 899cca4 已含上游修复，见 patches/soluna/README.md）。
-# 产物在 gen/ 与 build/（.dockerignore 里的同名目录会被覆盖）
-RUN make data assets rigs
+# 引擎本地补丁（与 make engine-patches 同一批文件）：当前只有 audio.c 编入 stb_vorbis，
+# 缺它时 .ogg 全平台报无效文件。上下文里的 3rd/ 可能已带着开发机打好的补丁，
+# 也可能没打，所以两边都要试（--reverse --check 能过 = 已打过）。
+RUN set -eu; \
+	for p in patches/soluna/*.patch; do \
+		ab="$PWD/$p"; \
+		if git -C 3rd/soluna apply --reverse --check "$ab" 2>/dev/null; then \
+			echo "engine-patches: $p 已在构建上下文里"; \
+		else \
+			git -C 3rd/soluna apply "$ab"; \
+			echo "engine-patches: $p 已应用"; \
+		fi; \
+	done
 
-# wasm 运行时：与 3rd/soluna/.github/actions/soluna 同样的顺序——先编一版 native soluna，
+# 与 3rd/soluna/.github/actions/soluna 同样的顺序——先编一版 native soluna，
 # 再跑 -compiler emcc。native 这版不是为了运行：luamake 把 lua 脚本编成 .h（lua2c）时
 # spawn 的是 bin/linux/release/lua（emcc 构建里 runlua 用 osbindir），不先编出来，
 # emcc 阶段会在 [57/130] 集体 FAILED: subprocess::spawn: No such file or directory。
@@ -85,12 +113,6 @@ RUN chmod +x 3rd/soluna/bin/luamake-bin/bin/linux/luamake \
 RUN cd /src/3rd/soluna \
 	&& ./bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc
 
-# extlua side module（材质 + 网络桥）：工程根 make.lua 只编 clibs/pvzmat，不碰引擎。
-# 产物 bin/wasm/pvzmat.wasm 由 website 的 prepare-runtime 打进游戏清单。
-RUN cd /src \
-	&& ./3rd/soluna/bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc \
-	&& test -f bin/wasm/pvzmat.wasm
-
 # 收集运行时并修 emcc 4.x 胶水里的 setBindGroup（不修浏览器里必崩）
 RUN set -eu; \
 	test -f 3rd/soluna/bin/emcc/release/soluna.wasm; \
@@ -98,35 +120,61 @@ RUN set -eu; \
 	cp 3rd/soluna/bin/emcc/release/* /out/runtime/; \
 	sh tools/patch_wasm_glue.sh /out/runtime/soluna.js
 
-# web 侧两个曾经的降级（骨骼镜像、联机）现在都由 extlua side module 提供：
-# pvzmat.wasm 由上面的工程根 luamake 构建，main.ts 用 cpath=/bin/wasm/?.wasm 加载，
-# 模块内的 extlua_init 同时注册 ext.material.perspective_quad 与 soluna.netjs。
-# 因此 main.game 的 extlua_* 行必须保留，这里拦一道防止回退。
-RUN grep -q '^extlua_preload : pvzmat' main.game \
-	&& grep -q '^extlua_material : perspective_quad' main.game
+# ---- extlua side module（材质 + 网络桥）：工程根 make.lua 只编 clibs/，不碰引擎 ----
+# 产物 bin/wasm/pvzmat.wasm 由 website 的 prepare-runtime 打进游戏清单。
+FROM runtime AS side
+COPY make.lua ./make.lua
+COPY clibs ./clibs
+RUN cd /src \
+	&& ./3rd/soluna/bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc \
+	&& test -f bin/wasm/pvzmat.wasm
+
+# ---- 配表/图集/音频/骨骼：只依赖 data/、assets/、tools/ ----
+# 本地补丁只有 patches/soluna/0003（stb_vorbis），见 patches/soluna/README.md。
+# 产物在 gen/ 与 build/（.dockerignore 里的同名目录会被覆盖）。
+FROM toolchain AS resources
+COPY Makefile ./Makefile
+COPY tools ./tools
+COPY data ./data
+COPY assets ./assets
+RUN make data assets rigs
 
 FROM ${NODE_IMAGE} AS site
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 RUN npm install -g pnpm@10.33.0 --registry=$NPM_REGISTRY
 
 WORKDIR /src
+# 站点依赖单独一层：只跟 website/package.json 走，改 Lua / 素材不会重装
+COPY website/package.json website/package.json
+RUN cd website && pnpm install --reporter=silent --registry=$NPM_REGISTRY
+
 # prepare:runtime 读的是仓库根布局，这里只搬它要的目录
-COPY --from=engine /src/main.game main.game
-COPY --from=engine /src/src src
-COPY --from=engine /src/gen gen
+COPY main.game main.game
+COPY src src
 # src/save.lua 运行期 require "3rd.jsonlua.json"（纯 Lua 库，自包含单文件）
-COPY --from=engine /src/3rd/jsonlua/json.lua 3rd/jsonlua/json.lua
-COPY --from=engine /src/assets/fonts assets/fonts
-COPY --from=engine /src/build/atlas build/atlas
-COPY --from=engine /src/build/audio build/audio
-COPY --from=engine /src/bin/wasm bin/wasm
-COPY --from=engine /out/runtime /opt/runtime
+COPY 3rd/jsonlua/json.lua 3rd/jsonlua/json.lua
 COPY website website
+COPY --from=resources /src/gen gen
+COPY --from=resources /src/build/fonts build/fonts
+COPY --from=resources /src/assets/audio assets/audio
+# 首屏加载页背景图：站点壳在 soluna 启动前就要显示，由 prepare-runtime 拷进 public/loading/
+COPY --from=resources /src/assets/backgrounds/client/scenes/Day.webp assets/backgrounds/client/scenes/Day.webp
+COPY --from=resources /src/build/atlas build/atlas
+# 分层清单（哪些文件进 boot、哪些后台预取）：prepare-runtime 读它生成 manifest.json
+COPY --from=resources /src/build/stream_plan.json build/stream_plan.json
+COPY --from=resources /src/build/audio build/audio
+COPY --from=side /src/bin/wasm bin/wasm
+COPY --from=runtime /out/runtime /opt/runtime
+
+# web 侧两个曾经的降级（骨骼镜像、联机）现在都由 extlua side module 提供：
+# pvzmat.wasm 由 side 阶段构建，main.ts 用 cpath=/bin/wasm/?.wasm 加载，
+# 模块内的 extlua_init 同时注册 ext.material.perspective_quad 与 soluna.netjs。
+# 因此 main.game 的 extlua_* 行必须保留，这里拦一道防止回退。
+RUN grep -q '^extlua_preload : pvzmat' main.game \
+	&& grep -q '^extlua_material : perspective_quad' main.game
 
 ENV SOLUNA_RUNTIME_DIR=/opt/runtime
-RUN cd website \
-	&& pnpm install --reporter=silent --registry=$NPM_REGISTRY \
-	&& pnpm run build
+RUN cd website && pnpm run build
 
 FROM ${NGINX_IMAGE}
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf

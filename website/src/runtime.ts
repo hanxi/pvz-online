@@ -1,5 +1,9 @@
 // soluna wasm 运行时加载（形态对齐 cloudwu/deepfuture 的 website/src/runtime.ts）。
 // 只做三件事：拿到 createApp 工厂、把游戏文件写进 MEMFS、按 soluna 约定启动。
+//
+// Web「边玩边下」：启动前只写 boot 清单；其余文件由 main.ts 的 pump 在后台
+// fetch 完成后调用 writeFiles 追加进同一个 MEMFS（主线程写，Lua worker 通过
+// pthread 的 FS 代理可见，见 docs/asset-streaming.md 的 spike 记录）。
 export interface SolunaModule {
   FS: {
     mkdir: (path: string) => void
@@ -20,10 +24,18 @@ export interface StartOptions {
   arguments: string[]
   canvas: HTMLCanvasElement
   files: RuntimeFile[]
+  /**
+   * Lua 侧 os.getenv 看到的变量（Module.ENV）。
+   * emcc 没加 `-s ENV=...` 时默认是空表，不传的话 `PVZ_STREAM=0`、`PVZ_ATLAS_TRACE=1`
+   * 这些调试/回退开关在浏览器里一律读到 nil（见 docs/asset-streaming.md）。
+   */
+  env?: Record<string, string>
   onError?: (reason: unknown) => void
+  /** 运行时实例化完成（preRun 里）回调，供后台预取继续写 MEMFS */
+  onModule?: (module: SolunaModule) => void
 }
 
-function ensureDirectory(module: SolunaModule, dir: string): void {
+export function ensureDirectory(module: SolunaModule, dir: string): void {
   let current = ''
   for (const part of dir.split('/').filter(Boolean)) {
     current += `/${part}`
@@ -33,6 +45,17 @@ function ensureDirectory(module: SolunaModule, dir: string): void {
     catch {
       // 目录已存在
     }
+  }
+}
+
+/** 把文件写进 MEMFS（目录按需创建）；boot 与后台预取共用 */
+export function writeFiles(module: SolunaModule, files: RuntimeFile[]): void {
+  for (const file of files) {
+    const slash = file.path.lastIndexOf('/')
+    if (slash > 0) {
+      ensureDirectory(module, file.path.slice(0, slash))
+    }
+    module.FS.writeFile(`/${file.path}`, file.data, { canOwn: true })
   }
 }
 
@@ -49,6 +72,7 @@ export async function startSoluna(options: StartOptions): Promise<void> {
   await factory({
     arguments: options.arguments,
     canvas: options.canvas,
+    ENV: options.env ?? {},
     locateFile: (path: string) => new URL(path, options.baseUrl).href,
     print: (text: string) => console.log('[lua]', text),
     printErr: (text: string) => console.warn('[lua]', text),
@@ -56,13 +80,8 @@ export async function startSoluna(options: StartOptions): Promise<void> {
     onExit: (status: number) => options.onError?.(`soluna exited with ${status}`),
     preRun: [
       (module: SolunaModule) => {
-        for (const file of options.files) {
-          const slash = file.path.lastIndexOf('/')
-          if (slash > 0) {
-            ensureDirectory(module, file.path.slice(0, slash))
-          }
-          module.FS.writeFile(`/${file.path}`, file.data, { canOwn: true })
-        }
+        writeFiles(module, options.files)
+        options.onModule?.(module)
       },
     ],
   })

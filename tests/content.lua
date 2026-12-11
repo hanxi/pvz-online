@@ -46,6 +46,34 @@ check("植物闭包 = 482", stats.plants == 482, tostring(stats.plants))
 check("僵尸闭包 = 121", stats.zombies == 121, tostring(stats.zombies))
 check("场景 >= 19", (stats.scenes or 0) >= 19, tostring(stats.scenes))
 
+-- 列表页顺序：按文件名里的关卡序（小关在前），不是 client id。
+-- 回归背景：level1.txt 在 client-levels 里没有 id，旧生成器造出 100000+ 的 id，
+-- 把唯一的入门关排到了 205 个植物挑战关的最后。
+do
+        local function ordered(list, name)
+                local ok = true
+                for i = 2, #list do
+                        if (list[i].order or list[i].id) < (list[i - 1].order or list[i - 1].id) then
+                                ok = false
+                                break
+                        end
+                end
+                check(name .. "按关卡序排列", ok)
+                return ok
+        end
+
+        local levels = Catalog.stages("level") or {}
+        check("冒险关卡非空", #levels > 0, tostring(#levels))
+        check("冒险第一关是 level1", levels[1] and levels[1].file == "level1.txt",
+                levels[1] and tostring(levels[1].file) or "nil")
+        ordered(levels, "冒险关卡")
+
+        local iz = Catalog.stages("customIZ") or {}
+        check("我是僵尸第一关是第 1 章", iz[1] and iz[1].file == "101CustomIZ1_光茵荏苒.txt",
+                iz[1] and tostring(iz[1].file) or "nil")
+        ordered(iz, "我是僵尸")
+end
+
 do
 	local stage = Catalog.stage(101)
 	check("关卡 101 可查", stage ~= nil and stage.kind == "customIZ", stage and stage.kind or "nil")
@@ -74,28 +102,31 @@ do
 		river and river.waterCells and tostring(river.waterCells[1].row))
 end
 
--- 图集清单（gen/data/atlas.lua）：包名固定 ui/battle/cards，部件名必须是 p<sid> 且在 battle 包
+-- 图集清单（gen/data/atlas.lua）：包名是 cards / battle_XX（Web 边玩边下按关卡首用分包），
+-- UI 已自绘，不再有 ui 包；部件名必须是 p<sid> 且落在 battle* 包里
 do
 	local ok, atlas = pcall(require, "gen.data.atlas")
 	check("atlas.lua 可加载", ok and type(atlas) == "table")
-	local allowed = { ui = true, battle = true, cards = true }
+	local function is_battle(bundle)
+		return type(bundle) == "string" and bundle:match("^battle") ~= nil
+	end
 	local bundles, parts, bad = {}, 0, nil
 	for name, info in pairs(atlas or {}) do
 		bundles[info.bundle] = (bundles[info.bundle] or 0) + 1
 		if name:match("^p%d+$") then
 			parts = parts + 1
-			if info.bundle ~= "battle" then
+			if not is_battle(info.bundle) then
 				bad = bad or name
 			end
-		elseif not allowed[info.bundle] then
+		elseif info.bundle ~= "cards" and not is_battle(info.bundle) then
 			bad = bad or name
 		end
 	end
-	check("atlas 包名只有 ui/battle/cards", bad == nil, tostring(bad))
-	check("atlas 含三个包", bundles.ui and bundles.battle and bundles.cards,
-		("%s/%s/%s"):format(tostring(bundles.ui), tostring(bundles.battle), tostring(bundles.cards)))
+	check("atlas 包名只有 cards/battle*", bad == nil, tostring(bad))
+	check("atlas 含 cards/battle_00", bundles.battle_00 and bundles.cards,
+		("%s/%s"):format(tostring(bundles.battle_00), tostring(bundles.cards)))
 	check("atlas 有骨骼部件", parts > 0, tostring(parts))
-	for _, name in ipairs { "sun", "packet", "menu_bg", "levelselect_bg", "bg_Day" } do
+	for _, name in ipairs { "fx_sun_Sun1_19523", "fx_mower", "bg_Day" } do
 		local info = atlas and atlas[name]
 		check("atlas 含 " .. name, info ~= nil and info.w > 0,
 			info and ("%s %dx%d"):format(info.bundle, info.w, info.h) or "nil")
