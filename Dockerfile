@@ -70,22 +70,16 @@ RUN emcc --version >/dev/null
 # 变成同一个文件（SameFileError），runtime 的 `cd /src/3rd/soluna` 也会找不到目录。
 WORKDIR /src
 
-# ---- 开发/测试工具容器：不 COPY 源码，运行时挂载仓库 ----
-# 只给 tools/dev.sh 用；不参与 Web 产物，也不替代 native 运行环境。
-# openssl 给 tests/tls，pkg-config 给可选的 make engine。
-FROM toolchain AS dev
-RUN apt-get update \
-        && apt-get install -y --no-install-recommends openssl pkg-config \
-        && rm -rf /var/lib/apt/lists/*
-WORKDIR /src
-CMD ["bash"]
-
 # emcc 编 soluna 时会按需拉 emdawnwebgpu port（remote port，从 GitHub releases 下 ~30MB）。
 # 它落在 /emsdk/upstream/emscripten/cache/ports —— 而这个目录属于 runtime 里那条
 # `luamake -compiler emcc` 的层：只要 3rd/ 变了那层就重建，port 又得从 GitHub 重下，
 # 网络一抖整轮构建就废（典型报错 RemoteDisconnected / Connection timed out）。
 # 在 toolchain 层预取一次：这层只依赖 emsdk 镜像，改源码/子模块都不会让它失效。
 # 重试是为了活过 GitHub 的偶发断连；port 自带 SHA512 校验，下坏了会自己报错。
+# 必须留在 toolchain（而不是 dev 分支）：runtime / resources 都 FROM toolchain，
+# 放进 dev 等于白预取，runtime 重建时照样联网。
+# 完全离线时：把已有镜像里的 cache/ports/{emdawnwebgpu,emdawnwebgpu.*.zip} 拷进
+# emsdk 镜像 commit 成新 tag，再 --build-arg EMSDK_IMAGE=<tag> 构建。
 RUN set -eu; \
 	for i in 1 2 3 4 5 6 7 8; do \
 		if echo 'int port_probe;' | emcc --use-port=emdawnwebgpu -x c - -c -o /tmp/port-probe.o; then \
@@ -97,7 +91,14 @@ RUN set -eu; \
 	rm -f /tmp/port-probe.o; \
 	test -d /emsdk/upstream/emscripten/cache/ports/emdawnwebgpu
 
-WORKDIR /src
+# ---- 开发/测试工具容器：不 COPY 源码，运行时挂载仓库 ----
+# 只给 tools/dev.sh 用；不参与 Web 产物，也不替代 native 运行环境。
+# openssl 给 tests/tls，pkg-config 给可选的 make engine。
+FROM toolchain AS dev
+RUN apt-get update \
+        && apt-get install -y --no-install-recommends openssl pkg-config \
+        && rm -rf /var/lib/apt/lists/*
+CMD ["bash"]
 
 # 下面按「改什么才重编什么」切成四个阶段（都从 toolchain 分叉，输入互不重叠）：
 #   runtime   3rd/                     native + emcc 编 soluna（最慢，十几分钟量级）
@@ -178,9 +179,9 @@ RUN make data assets rigs
 
 FROM ${NODE_IMAGE} AS site
 ARG NPM_REGISTRY=https://registry.npmmirror.com
+WORKDIR /src
 RUN npm install -g pnpm@10.33.0 --registry=$NPM_REGISTRY
 
-WORKDIR /src
 # 站点依赖单独一层：只跟 website/package.json 走，改 Lua / 素材不会重装
 COPY website/package.json website/package.json
 RUN cd website && pnpm install --reporter=silent --registry=$NPM_REGISTRY
