@@ -1,10 +1,11 @@
 # PVZ · Soluna Lua 版
 
 基于 [cloudwu/soluna](https://github.com/cloudwu/soluna)（Sokol + ltask）的植物大战僵尸复刻。
-独立工程：引擎以 submodule 固定在 `3rd/soluna`（pin `899cca4`），只带一份本地补丁
-`patches/soluna/0003-miniaudio-vorbis.patch`（给 miniaudio 编入 stb_vorbis，否则 ogg 放不了；
-`make engine` / `web-ext` 会幂等打上，Docker 构建也会）。素材、配表与骨骼（554  套骨架 +
-6068 张被引用的部件贴图）都已随仓库提交，干净克隆不需要工程外任何目录。
+独立工程：引擎以 submodule 固定在 `3rd/soluna`（pin `899cca4`），带两份本地补丁：
+`patches/soluna/0003-miniaudio-vorbis.patch`（给 miniaudio 编入 stb_vorbis，否则 ogg 放不了）与
+`patches/soluna/0004-web-msaa.patch`（wasm 里给 canvas 开 antialias，否则 Web 端自绘 UI 的圆角
+差一级 1px 台阶）；`make engine` / `web-ext` 会幂等打上，Docker 构建也会。素材、配表与骨骼（568 套骨架 +
+6214 张被引用的部件贴图）都已随仓库提交，干净克隆不需要工程外任何目录。
 
 ## 快速开始
 
@@ -96,10 +97,12 @@ Web 是「边玩边下」：界面已全部自绘，首屏只等字体 + 配表 
   zombietTypes` 已逐关与 APK 原文核对（APK 不含逐波构成，波次由 `build.lua` 按总波数生成）
 - **关卡运行时**：`src/modes/build.lua` 把 stage 数据构造成 level（卡池去重、预置植物裁边、传送带 42 关、IZ 卡组、
   首波/间隔 0 视为未填、波次按 `summonLevel` 解锁 + `summonWeight` 加权、每 10 波与末波大波）
-- **入场表现**：左右扫场相机 + “准备 / 安放 / 开战”大字；种植弹出、枪口火光、子弹命中与爆炸帧特效
+- **入场表现**：左右扫场相机 + “准备 / 安放 / 开战”大字；种植破土（从土里顶出来 + 泥块飞溅，
+  见 `src/view/actors.lua` 的 `sprout`）、选卡后实体跟随鼠标的落点预览、枪口火光、子弹命中与爆炸帧特效
   （入场可用 `PVZ_SKIP_INTRO=1` 跳过）
 - **场景几何**：`src/core/scenes.lua` + `src/core/board.lua`，19 个实测场景（3~8 行、泳池水格、屋顶斜坡），
-  背景锚点可按场景单独指定；网格超出 1920×1080 时自动裁格，保证最下一行不会种到画布外。
+  背景锚点可按场景单独指定；网格沿用实测格高（6 行泳池底行被画布切掉半截，与背景美术一致），
+  只有溢出一整格以上才裁格，避免把植物落点和背景格线拉开。
   World 全部走 `self.board`，M1 的 `Grid` 仅作遗留兼容
 - **数值层**：`src/battle/units.lua` 从 `gen/data/units.lua` 投影 482 植物 / 121 僵尸（cost/cd/hp/dmg/interval/
   produce/tags、hp/armor/speedCells/summon*），按 archetype（producer/shooter/instant/wall/platform/support）分派
@@ -113,9 +116,9 @@ Web 是「边玩边下」：界面已全部自绘，首屏只等字体 + 配表 
 - **音频**：菜单/选关一首、战斗按场景切曲（白天/夜晚/泳池/屋顶/海滩…），末波切 boss，
   大波警报；音乐/音效走两条 bus，音量与静音实时生效
 - **我是僵尸**：花阳光放僵尸、每道一个脑子、啃植物掉阳光、清空脑子获胜
-- **骨骼动画**：仓库自带 554 套骨架与 6068 张部件贴图（配表/贴图/音频/字体全自包含）；
-  `make assets` / `make rigs` 默认按全量清单打包（453 植物 / 102 僵尸 = 555 套，覆盖 297 关实体闭包的 92%，
-  19 页 ≈ 304MB VRAM）；只想要 M1 的五个小样时 `make data assets rigs ASSETS_MINIMAL=1`
+- **骨骼动画**：仓库自带 568 套骨架与 6214 张部件贴图（配表/贴图/音频/字体全自包含）；
+  `make assets` / `make rigs` 默认按全量清单打包（453 植物 / 102 僵尸 = 569 套，覆盖 297 关实体闭包的 94%，
+  20 页 ≈ 320MB VRAM）；只想要 M1 的五个小样时 `make data assets rigs ASSETS_MINIMAL=1`
   （构建快、产物小，但卡面会留白、场上一大批实体没有外观）
 
 ## 调试接口（不依赖系统截图）
@@ -225,7 +228,7 @@ make perf            # 帧时间基准，读 [STATE] 的 cpu/avg/max（需沙箱
 
 | 包 | 内容 |
 | --- | --- |
-| `cards` | 卡面立绘（539 条，选关前需要） |
+| `cards` | 卡面立绘（549 条，选关前需要） |
 | `battle_00`.. | 19 张场景背景 + 弹道/粒子/阳光/割草机 + 全部骨骼部件，按 297 关播放序**首次使用**切成每包约 1 页 |
 
 - native 与全量构建（`make assets STREAM_MODE=all`）：启动时 `sprites.load()` 把所有包
@@ -241,7 +244,8 @@ make perf            # 帧时间基准，读 [STATE] 的 cpu/avg/max（需沙箱
 UI 全部由 `src/ui/theme.lua` 用 quad 自绘，不占图集；风格按 PvZ 2009「草坪台账」
 （亮绿草坪底 + 奶油/薄荷纸卡 + 青柠主色 + 深可可棕描边与硬投影）。圆角/胶囊按**整设备像素**
 切横条，绘制时在一个把缩放抵消成 1 的 layer 里画（换窗口比例时懒重建一次），所以相邻横条
-严丝合缝——既不会在非整数缩放下漏出 1px 横线，半透明色也不会叠两遍；不再加白色高光条，
+严丝合缝——既不会在非整数缩放下漏出 1px 横线，半透明色也不会叠两遍；圆弧左右沿再补
+覆盖率抗锯齿边条（描边与填充共用同一套 band），边缘没有肉眼可见的锯齿；不再加白色高光条，
 文字与元件按 WCAG 2.1 对比度 / 色弱口径取值（见 [`docs/conventions.md`](docs/conventions.md#ui--文案--字体)）。
 产物：`build/atlas/<包>.dl` + 页图、`gen/data/atlas.lua`（名字→包/尺寸）、`gen/data/stream.lua`（包顺序 /
 每包文件 / 实体→包）、`build/atlas/parts_plan.json`（部件降采样倍率，`export_rig` 读它）。
@@ -249,7 +253,7 @@ UI 全部由 `src/ui/theme.lua` 用 quad 自绘，不占图集；风格按 PvZ 2
 ```sh
 make font                              # 完整 Noto 源字体 → build/fonts 小字库（新增文案后重跑）
 make atlas-report                      # 当前清单的页数/显存估算（按包累积装箱算，不是包数×16MB）
-make atlas-projection                  # 骨架投影预算（默认工程内 554 套；ATLAS_SRC= 可指更大的 anim-rigs）
+make atlas-projection                  # 骨架投影预算（默认工程内 568 套；ATLAS_SRC= 可指更大的 anim-rigs）
 make audit-atlas                       # 显存超过 AUDIT_VRAM_MB（默认 512）就失败
 make audit-stream                      # 包文件齐全 + 297 关实体都分到了包 + 两份口径一致（Web 漏配即隐形）
 make assets STREAM_MODE=all            # 构建期关掉边玩边下（启动全量）
@@ -259,10 +263,10 @@ make assets rigs                       # 默认口径：全量清单（453 植�
 make assets-full                       # 同一口径 + 重建 refs 清单（ASSET_SRC= 可指向外部快照）
 ```
 
-全量产物实测：`18 个包、19 页 ≈ 304MB` 常驻 VRAM（分多包不额外占显存），
-`build/atlas` 84MB、`gen/rigs` 17MB（555 套骨架：运行时读 17 个 `tier_<包>.lua`，
-离线工具读 555 个 `gen/rigs/<Key>.lua`）。
-骨架与部件贴图闭包（`assets/anim-rigs` 554 套、`assets/anim-parts` 6068 张，约 142MB）随仓库
+全量产物实测：`18 个包、20 页 ≈ 320MB` 常驻 VRAM（分多包不额外占显存），
+`build/atlas` 88MB、`gen/rigs` 18MB（569 套骨架：运行时读 17 个 `tier_<包>.lua`，
+离线工具读 569 个 `gen/rigs/<Key>.lua`）。
+骨架与部件贴图闭包（`assets/anim-rigs` 568 套、`assets/anim-parts` 6214 张，约 148MB）随仓库
 提交，`make assets-full` 默认直接读工程内快照；要从网页版工作区刷新时传
 `ASSET_SRC=../public/assets`（会顺带把清单引用到的 rig/部件回写到 `assets/`）。
 
@@ -289,7 +293,7 @@ src/scenes   主菜单、战斗
 3rd/lsocket  TCP 库（submodule，cloudwu/lsocket，MIT）
 3rd/mbedtls  TLS 库（submodule，Mbed-TLS/mbedtls v3.6.8，Apache-2.0）
 3rd/jsonlua  JSON 库（submodule，actboy168/json.lua，MIT，RFC 8259）
-patches      对上游的本地补丁（当前 0003-miniaudio-vorbis，见 patches/soluna/README.md）
+patches      对上游的本地补丁（0003-miniaudio-vorbis、0004-web-msaa，见 patches/soluna/README.md）
 website      wasm 站点壳（加载预构建运行时 + 游戏文件，不参与编译）
 tools        gen_data / pack_atlas / pack_audio / export_rig / autotest / debug_hub / ws_echo_server
 gen          构建期生成（配表 Lua、骨骼 Lua），不入库
@@ -315,9 +319,9 @@ Spine `anim/`、`tmp/*.apk`）在仓库外且已 gitignore；口径记录在
 
 | 目录 | 闭包口径 |
 | --- | --- |
-| `anim-rigs` | `rig_entities.full.json` 引用的 554 套 |
-| `anim-parts` | 上述骨架用到的 6068 张 + `index.json` |
-| `portraits/client` | cards 包会打的 539 条立绘（清单实体 + 关卡闭包里没骨架但有立绘的实体） |
+| `anim-rigs` | `rig_entities.full.json` 引用的 568 套（其中 14 套按 APK prefab 补导，见下） |
+| `anim-parts` | 上述骨架用到的 6214 张 + `index.json` |
+| `portraits/client` | cards 包会打的 549 条立绘（清单实体 + 关卡闭包里没骨架但有立绘的实体；其中 10 张来自 `portraits/wiki`，因为 APK 没有这些实体的贴图） |
 | `backgrounds/client` | `scenes/` 19 张（菜单/选关背景已删，UI 自绘） |
 | `portraits/wiki`、`backgrounds/wiki` | 配表路径溯源，刻意保留 |
 | `fx` / `audio` / `fonts` / `tls` | 全量引用，只做体积指纹（fx 含太阳/割草机等玩法美术；fonts 保留完整 Noto 源字体，runtime 用 `build/fonts` 小字库） |
@@ -328,6 +332,41 @@ make audit-assets     # 闭包外文件必须为 0，且与 assets.lock.json 指
 make assets-prune     # 列出冗余（python3 tools/check_assets.py --prune --write 才删）
 make assets-update    # 素材变动后重写 assets/assets.lock.json
 ```
+
+### 关卡里的实体 id ≠ APK 里的美术名
+
+客户端自己的美术名一堆拼写错误，按名字匹配会把这些实体判成“没有美术”，实际贴图就在包里：
+
+| 关卡 id | APK prefab | 备注 |
+| --- | --- | --- |
+| `BlowerPumpkin` | `BloverPumpkinPrefab` | 少一个 w |
+| `LaternMagnet` | `LanternMagnetPrefab` | 少一个 n |
+| `SqusahPumpkin` | `SquashPumpkinPrefab` | Squash |
+| `ScaredSun` | `ScaredySunPrefab` | Scaredy |
+| `BigGatling` | `BigGatlingPeaPrefab` | — |
+| `CacstusStar` | `CactusStarPrefab` | Cactus |
+| `PickaxeStar` | `PiackaxeStarPrefab` | Piackaxe |
+| `HugeWallNut` | `HugeNutPrefab` | — |
+| `IronFume` | `BucketFumePrefab` | 铁桶大喷菇 |
+| `ThreeNut1` | `ThreeNutPrefab` | 高坚果射手 |
+| `TorchSpike` | `TorchMinePrefab` | — |
+
+这 11 个（加 `SuperFume` / `Present` / `UltimateFume` 共 14 套）已经按 APK prefab 的 rest pose 导成
+`assets/anim-rigs/<关卡 id>.json`（部件贴图在 `assets/anim-parts/`），**骨架文件一律以关卡 id 命名**，
+因此不需要别名。注意：APK 的 prefab 用 Animator + AnimatorController 驱动，没有单独的 AnimationClip，
+所以这 14 套只有静态姿态（不摇摆、不播 shoot），与 APK 里的 Spine 烘焙帧不同源。
+
+重导（需要 `pip3 install "UnityPy==1.10.18"`，APK 放 `tmp/pvz4.1.apk`）：
+
+```sh
+python3 tools/import_apk_rigs.py                  # 只报告能导哪些
+python3 tools/import_apk_rigs.py --write          # 写回 assets/，之后 make assets rigs assets-update
+```
+
+另外 10 个实体（`BigSeaShroom`、`PortalPea`、`ExtraPot`、`plant-0222`、`plant-1426`、`GarlicDoubleShooter`、
+`CactusUmbrella`、`UltimatePotatoNut`、`SeaCactus`、`Jalakelp`）在 APK 里只有 Skeleton 数据、没有 prefab 与部件贴图，
+它们的立绘是从 `assets/portraits/wiki/plants/` 拷进 `portraits/client` 的（同一套游戏美术，尺寸 256px），
+卡面与场上走“无骨架 → 立绘静态”兜底。剩下的 `Tower_*` 只有塔防模式的卡片图，没有场上美术。
 
 ## 许可
 

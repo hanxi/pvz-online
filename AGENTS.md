@@ -149,7 +149,8 @@ trap 'status=$?; rm -rf -- "$RUN_TMP"; exit "$status"' EXIT HUP INT TERM
 | `make rigs` 报 `anim-rigs/Xxx.json` 不存在 | 清单里的文件名要和 `assets/anim-rigs/*.json` 对齐（全量清单用 `<Key>.json` 命名）；从网页版工作区刷新快照走 `make assets-full ASSET_SRC=../public/assets` |
 | `make audit-assets` 报「闭包外文件」/「指纹不一致」 | 前者是 `assets/` 里进了没被构建引用的素材：`make assets-prune` 看清单，确认无用后 `--write`；后者是素材或 `rig_entities.full.json` 变了：`make assets-update` 重写 lock（两者都要再跑一次 `make verify`） |
 | 素材升级后页面/图集大小没变 | 检查是否跑了 `make assets rigs`（默认全量口径，见「首次准备」），以及 `assets.lock.json` 是否已 `make assets-update` |
-| 实体在关卡里隐形 | 骨架清单里没有 rig 的纯数据融合体（当前 49 个，`make test` 会打印覆盖率与名单）；`src/view/actors.lua` 会退到卡面立绘做静态兜底，仍完全看不见才是真缺美术；补 `tools/manifest/aliases.json` 或等美术 |
+| 实体在关卡里隐形 | 骨架清单里没有 rig 的纯数据融合体（`python3 tools/check_data.py` 打印 `visible` 与 `no_art` 名单，当前 590/603、13 个）；`src/view/actors.lua` 会退到卡面立绘做静态兜底，仍完全看不见才是真缺美术；补 `tools/manifest/aliases.json` 或等美术 |
+| 按名字在 APK 里找不到某个植物的美术 | 客户端自己的拼写和关卡 id 不一致：`BloverPumpkin`/`LanternMagnet`/`SquashPumpkin`/`ScaredySun`/`BigGatlingPea`/`CactusStar`/`PiackaxeStar`/`HugeNut`/`BucketFume`/`ThreeNut`/`TorchMine`/`ProtalPea`。导出骨架时按人工核对表取 prefab 名（`tools/import_apk_rigs.py` 的 `MAPPING`），**骨架文件仍以关卡 id 命名**（见 README「关卡里的实体 id ≠ APK 里的美术名」） |
 | 卡面只有文字、立绘区空白 | 卡面立绘来自 portrait（`assets/portraits/client/`），缺立绘的实体（如 `PeaPuff` / `LilyPad`）由 `Hud:card_visual` 用骨架 idle 首帧兜底；两者都没有才会空。小清单构建（`ASSETS_MINIMAL=1`）会出现大片空白，正常 |
 | 关卡 `prePlant` 落到草坪外 | 客户端编辑器允许；`level1288` 在 Day 摆了第 6 行，validate 只告警，构建关卡时按场景行列裁剪 |
 | IZ 关窗口内白屏/报错 `mower` | IZ 没有割草机（`world.mowers = {}`），读取前必须判空；已修，回归用例在 `tests/modes.lua` |
@@ -171,7 +172,16 @@ trap 'status=$?; rm -rf -- "$RUN_TMP"; exit "$status"' EXIT HUP INT TERM
 | Web 首屏一片黑 / 只有画布 | soluna 起来前本来就只有 canvas；加载页是 `website/index.html` 的 `#loading`（背景图由 prepare-runtime 从 `assets/backgrounds/client/scenes/Day.webp` 拷到 `public/loading/bg.webp`）。背景图缺失时退回草坪绿渐变；`--dev` 不挂站点壳，改 `index.html` / `style.css` / `main.ts` 必须重建镜像 |
 | Web 进游戏几秒后才有 BGM | 音频已拆出 boot（`audio` = 菜单曲+音效，`audio_bgm` = 其余 BGM 在最后一层），由 `src/audio/audio.lua` 的 `M.tick` 重试接上；一直没声先看 `[AUDIO] music 失败` 与 manifest 里有没有 `audio_bgm` 层 |
 | UI 边缘有尖角/斜切 | `theme.chunk` 现在是逐行采样圆弧（radius = h/2 即胶囊），不要再画两级台阶或斜切；新容器统一用 `theme.chunk` / `theme.pill` / `theme.frame`，半径按 `theme.RADIUS` 取 |
+| 胶囊/圆角边缘还是有锯齿 | 光有 1px 台阶不够：圆弧左右沿现在是浮点设备 px，不足一像素的两头各补一条 1px、alpha 按覆盖率打折的边条（`round_rect` 的 `span`）。改回「dx 取整、一行一条 quad」就会退回硬台阶；描边跟填充也必须同属一个形状（`opts.rim`），两套 band 网格会让描边忽粗忽细 |
 | 圆角在非整数窗口缩放下有台阶，或胶囊/按钮内部有一道 1~2px 横线（悬停时闪，半透明投影上是一道深线） | 引擎对 quad 的「位置」做 1/256 定点截断、「尺寸」走 shader 浮点乘，设计像素建出来的相邻横条会错开 ≤1/256 设备 px。`theme.round_rect` 已改成按**整设备像素**切横条，并在 `batch:layer(1.0001 / S)` 里画（S 由 `Canvas:resize` → `src/core/screen.lua` 同步，换比例时懒重建），相邻横条严丝合缝。不要再在控件里加“压缝条/盖缝条”，也不要把 `1.0001` 去掉（fix12 会落到 4095，尺寸被缩、缝又回来） |
+| 胶囊/卡片底边的描边“没了”，底部直接是填充色（胶囊看着“底边是错的”） | `round_rect` 的 rim 内圈底部窗口写成 `h - ui` 了：内圈高度是 `h - 2*rim`，多出来的那一截把整条底边描边盖住。已修为 `inner_h - ui`（`inner_h = h - 2*rim`），`tests/ui.lua` 第 9 组在 S=1 / 0.6648 / 2 / 3 下看守；新增带 `opts.rim` 的形状不要再手写一套内圈 |
+| Web 上 UI 圆角/胶囊边缘还是有 1 设备 px 的硬台阶（native 正常） | 自绘 UI 是轴对齐 quad + 解析覆盖率，逐设备像素就是上限；WebGL 默认帧缓冲的 `antialias` 由 `sapp_desc.sample_count > 1` 决定，soluna 默认 1（等于关）。已由 `patches/soluna/0004-web-msaa.patch` 在 wasm 里打开（4 在 WebGL 里只当开关）。改完必须重编 wasm（`make web-ext`）或重建镜像，旧 runtime 不会自动具备；native 故意保持 1x（Metal/GLX 的 sample_count 是实 4x 填充率）。另外 `ROWS_PER_DESIGN_PX` 低于 DPR 时台阶会成倍变粗（旧值是 2，DPR=3 就是 2px 一级），不要调小 |
+| 第 1 行的高僵尸被顶栏盖住半截 | 顶栏棕色条（HUD `draw_band`）必须在世界层**之前**画：世界层（植物/僵尸）盖在条上，卡片/阳光/暂停这些控件再压在世界之上（顺序在 `src/scenes/battle.lua` 的 `frame`）。把 `hud:draw` 整体放到世界后面，顶部僵尸就又没了 |
+| 植物看着没长在格子里 / 落点与地砖错位 | 6 行泳池的实测网格是 172+6×156=1108，底行本来就被画布切掉 28px（背景美术自己也是这么裁的）。`src/core/board.lua` 只容忍「半步以内」的溢出；以前只要超出 1px 就把整张图等比压矮，第 2 行起每行往上漂 4~5px，正好和背景格线错开 |
+| 阳光是一颗普通黄球 / 看着像用错了资源 | 客户端的太阳是三层叠图：`Sun3`（大星芒）+ `Sun2`（小星芒）+ `Sun1`（中心球），见 `assets/apk-manifest.json` 的 `sunParts` 与 `src/view/sun.lua`。只取 `Sun1` 就是 36×36 的亮球 |
+| 割草机只有小方块那么大 | `fx_mower` 是 256×213 的正式美术，尺寸按格子走（`board.cw * 0.96`）；以前写死 58×40 的缩放。车身在图右半，位置按「图右缘 = 第一列左沿 + cw*0.14」对齐（`mower.x` 是碰撞中心，-46 起滚），不要再按图左上角贴 x |
+| 种下去的植物没有破土动画 | 客户端植物骨架只有 idle/shoot（没有 plant/rise clip），破土靠 `src/view/actors.lua` 的 `sprout()`：起手整株埋到地面线以下（`SPROUT_DEPTH = 1.02`），再用 `soluna.material.clip` 把地面以下裁掉、0.38s smoothstep 顶上来；同时 `battle.lua` 的 `spawn_dirt` 甩出土块（`fx_particles_dirtbig_*` / `dirtsmall_*`，来自 APK 的 dirtbig/dirtsmall 精灵表）。**不要**把埋深调回“露半截”或加缩放弹簧：那会被看成“从土里蹦出来”。clip 材质缺失时退化为纯位移；`PVZ_SPROUT=off` 可关掉对比 |
+| 选卡后手上没有跟着鼠标的预览 | `draw_hover` 除了格子高亮，还会用 `Actors:draw_ghost` 把卡对应的骨架 idle/walk 首帧画在光标处（尺寸与场上实体同一口径）；游标在草坪外也照画，与客户端一致 |
 | 新增/重命名图集包后 `gen/rigs.lua` 的 `bundle` 还是旧名 | `export_rig` 从 `build/atlas/entity_bundles.json` 读包名：先 `make assets` 再 `make rigs`，顺序反了就是旧名 |
 | Web 上完全没有 BGM/音效 | **不是站点路径问题**（那层已修：`assets/audio` 四处口径一致）。真因是引擎：`src/audio.c` 只编了 WAV 解码，`.ogg` 在 native 与 wasm 都回 `MA_INVALID_FILE`（日志 `[AUDIO] music 失败 menu: Invalid file`；音效因为 `pcall` 吞错连日志都没有）。靠 `patches/soluna/0003-miniaudio-vorbis.patch` 编入 stb_vorbis 解决，**改完必须 `make engine` / `make web-ext` / 重建镜像**，旧运行时不会自动具备 |
 | 设置页切成 English 后 "简体中文" 变方框 | 英文候选曾是 Arial/Liberation 等纯拉丁字体，soluna 没有逐字回退。现 zh/en 共用同一组带拉丁字形的 CJK 候选与 Noto 小字库；不要再给 en 单独配纯拉丁字体；新增文案后重跑 `make font` |
