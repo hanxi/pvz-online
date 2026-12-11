@@ -24,13 +24,20 @@
     "anim/（Spine 烘焙帧，骨骼动画改用 anim-rigs + anim-parts 渲染，已从快照移除）"
   ],
   "counts": {
-    "anim-rigs": 554,
-    "anim-parts": 6068,
-    "portraits/client": 538,
+    "anim-rigs": 568,
+    "anim-parts": 6214,
+    "portraits/client": 548,
     "backgrounds/client": 19
   },
   "fingerprint": "assets/assets.lock.json（每目录 files/bytes + 清单 sha256；素材变动后 make assets-update）",
   "fonts": "系统字体优先；工程内保留完整 NotoSansSC-Regular.ttf（SIL OFL）作为源，make font 按游戏文案裁成 build/fonts/NotoSansSC-Regular.ttf，只有裁后文件进 runtime",
   "fontSource": "https://github.com/google/fonts/tree/main/ofl/notosanssc （Noto Sans SC，SIL OFL 1.1；源文件为静态 Regular TTF）",
-  "notes": "webp 由 tools/pack_atlas.py 构建期转 PNG；copyright 归游戏方，仅非商业同人研究"
+  "notes": "webp 由 tools/pack_atlas.py 构建期转 PNG；copyright 归游戏方，仅非商业同人研究",
+  "apkBackfill": {
+    "at": "2026-12-11",
+    "rigs": "14 套按 tmp/pvz4.1.apk 的 prefab rest pose 补导（骨架名沿用关卡 id）：BlowerPumpkin、LaternMagnet、SqusahPumpkin、ScaredSun、SuperFume、Present、BigGatling、CacstusStar、HugeWallNut、PickaxeStar、ThreeNut1、IronFume、TorchSpike、UltimateFume",
+    "nameMismatch": "APK 美术名有客户端自己的拼写：BloverPumpkin / LanternMagnet / SquashPumpkin / ScaredySun / BigGatlingPea / CactusStar / PiackaxeStar / HugeNut / BucketFume / ThreeNut / TorchMine，按名字直接匹配会漏",
+    "portraitsFromWiki": "10 张：BigSeaShroom、PortalPea、ExtraPot、plant-0222、plant-1426、GarlicDoubleShooter、CactusUmbrella、UltimatePotatoNut、SeaCactus、Jalakelp。APK 里只有 Skeleton 数据，没有 prefab 与部件贴图，只能取 wiki 立绘",
+    "noArt": "Tower_* 塔防植物在 APK 里既无 prefab 也无部件贴图，wiki 只有塔防卡片图，仍为占位"
+  }
 }

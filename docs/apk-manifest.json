@@ -9096,7 +9096,7 @@
   "ui": 95,
   "backgrounds": 8,
   "projectiles": 24,
-  "particles": 89,
+  "particles": 113,
   "bgm": 9,
   "sfx": 21
  },
@@ -9304,6 +9304,150 @@
   }
  },
  "particles": {
+  "dirtbig_0": {
+   "file": "assets/fx/particles/dirtbig_0.webp",
+   "width": 44,
+   "height": 36,
+   "sprite": "dirtbig_0"
+  },
+  "dirtbig_1": {
+   "file": "assets/fx/particles/dirtbig_1.webp",
+   "width": 32,
+   "height": 36,
+   "sprite": "dirtbig_1"
+  },
+  "dirtbig_2": {
+   "file": "assets/fx/particles/dirtbig_2.webp",
+   "width": 33,
+   "height": 36,
+   "sprite": "dirtbig_2"
+  },
+  "dirtbig_3": {
+   "file": "assets/fx/particles/dirtbig_3.webp",
+   "width": 40,
+   "height": 36,
+   "sprite": "dirtbig_3"
+  },
+  "dirtbig_4": {
+   "file": "assets/fx/particles/dirtbig_4.webp",
+   "width": 44,
+   "height": 36,
+   "sprite": "dirtbig_4"
+  },
+  "dirtbig_5": {
+   "file": "assets/fx/particles/dirtbig_5.webp",
+   "width": 32,
+   "height": 36,
+   "sprite": "dirtbig_5"
+  },
+  "dirtbig_6": {
+   "file": "assets/fx/particles/dirtbig_6.webp",
+   "width": 33,
+   "height": 36,
+   "sprite": "dirtbig_6"
+  },
+  "dirtbig_7": {
+   "file": "assets/fx/particles/dirtbig_7.webp",
+   "width": 40,
+   "height": 36,
+   "sprite": "dirtbig_7"
+  },
+  "dirtsmall_0": {
+   "file": "assets/fx/particles/dirtsmall_0.webp",
+   "width": 20,
+   "height": 21,
+   "sprite": "dirtsmall_0"
+  },
+  "dirtsmall_1": {
+   "file": "assets/fx/particles/dirtsmall_1.webp",
+   "width": 18,
+   "height": 21,
+   "sprite": "dirtsmall_1"
+  },
+  "dirtsmall_2": {
+   "file": "assets/fx/particles/dirtsmall_2.webp",
+   "width": 13,
+   "height": 21,
+   "sprite": "dirtsmall_2"
+  },
+  "dirtsmall_3": {
+   "file": "assets/fx/particles/dirtsmall_3.webp",
+   "width": 24,
+   "height": 21,
+   "sprite": "dirtsmall_3"
+  },
+  "dirtsmall_4": {
+   "file": "assets/fx/particles/dirtsmall_4.webp",
+   "width": 17,
+   "height": 21,
+   "sprite": "dirtsmall_4"
+  },
+  "dirtsmall_5": {
+   "file": "assets/fx/particles/dirtsmall_5.webp",
+   "width": 21,
+   "height": 21,
+   "sprite": "dirtsmall_5"
+  },
+  "dirtsmall_6": {
+   "file": "assets/fx/particles/dirtsmall_6.webp",
+   "width": 16,
+   "height": 21,
+   "sprite": "dirtsmall_6"
+  },
+  "dirtsmall_7": {
+   "file": "assets/fx/particles/dirtsmall_7.webp",
+   "width": 17,
+   "height": 21,
+   "sprite": "dirtsmall_7"
+  },
+  "dirtsmall_8": {
+   "file": "assets/fx/particles/dirtsmall_8.webp",
+   "width": 20,
+   "height": 21,
+   "sprite": "dirtsmall_8"
+  },
+  "dirtsmall_9": {
+   "file": "assets/fx/particles/dirtsmall_9.webp",
+   "width": 18,
+   "height": 21,
+   "sprite": "dirtsmall_9"
+  },
+  "dirtsmall_10": {
+   "file": "assets/fx/particles/dirtsmall_10.webp",
+   "width": 13,
+   "height": 21,
+   "sprite": "dirtsmall_10"
+  },
+  "dirtsmall_11": {
+   "file": "assets/fx/particles/dirtsmall_11.webp",
+   "width": 24,
+   "height": 21,
+   "sprite": "dirtsmall_11"
+  },
+  "dirtsmall_12": {
+   "file": "assets/fx/particles/dirtsmall_12.webp",
+   "width": 17,
+   "height": 21,
+   "sprite": "dirtsmall_12"
+  },
+  "dirtsmall_13": {
+   "file": "assets/fx/particles/dirtsmall_13.webp",
+   "width": 21,
+   "height": 21,
+   "sprite": "dirtsmall_13"
+  },
+  "dirtsmall_14": {
+   "file": "assets/fx/particles/dirtsmall_14.webp",
+   "width": 16,
+   "height": 21,
+   "sprite": "dirtsmall_14"
+  },
+  "dirtsmall_15": {
+   "file": "assets/fx/particles/dirtsmall_15.webp",
+   "width": 17,
+   "height": 21,
+   "sprite": "dirtsmall_15"
+  },
   "explode": {
    "file": "assets/fx/particles/explode.webp",
    "width": 78,
