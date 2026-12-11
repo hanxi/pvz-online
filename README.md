@@ -1,7 +1,7 @@
 # PVZ · Soluna Lua 版
 
 基于 [cloudwu/soluna](https://github.com/cloudwu/soluna)（Sokol + ltask）的植物大战僵尸复刻。
-独立工程：引擎以 submodule 固定在 `3rd/soluna`（pin `aad3079`），不再需要本地补丁（#127 的
+独立工程：引擎以 submodule 固定在 `3rd/soluna`（pin `899cca4`），不再需要本地补丁（#127 的
 spritemgr 修复已进上游，见 `patches/soluna/README.md`）。素材、配表与骨骼（554 套骨架 +
 6068 张被引用的部件贴图）都已随仓库提交，干净克隆不需要工程外任何目录。
 
@@ -10,7 +10,7 @@ spritemgr 修复已进上游，见 `patches/soluna/README.md`）。素材、配�
 ```sh
 make setup            # 首次：初始化 submodule（递归）
 make engine           # 编译引擎 + extlua sample 模块（→ 3rd/soluna/bin/<plat>/release/）
-make data assets rigs # 配表 → Lua、图集、音频、骨骼数据与部件图
+make data assets rigs # 配表 → Lua、图集、音频、骨骼数据与部件图（默认全量清单）
 make lsocket          # 通用网络模块（调试通道 / 后续联网需要）
 make tls              # TLS 传输（mbedTLS，https / wss 需要）
 ./run.sh              # 主菜单 →「冒险模式」进入关卡
@@ -23,14 +23,30 @@ make tls              # TLS 传输（mbedTLS，https / wss 需要）
 
 ```sh
 git submodule update --init --recursive   # 镜像不联网 clone 子模块，构建上下文要带 3rd/
-docker build -t pvz-web .
-docker run --rm -p 8080:8080 pvz-web      # → http://localhost:8080
+tools/run_web.sh                          # 构建 + 启动 → http://localhost:8090（Ctrl+C 停止）
+```
+
+常用变体：`--detach` 后台运行，`--no-build` 直接跑现有镜像，`--port 8080` 换端口
+（默认 8090 被占用时会自动顺延到下一个空闲端口）；等价于 `make web WEB_ARGS="--detach"`。底层就是 `docker build` + `docker run`：
+
+```sh
+docker build -t pvz-web:web .
+docker run --rm -p 8090:8080 pvz-web:web
+```
+
+国内访问 Docker Hub 被墙时，镜像基座走加速站（脚本默认就是 `docker1.hanxi.cc`）；
+海外想直连 docker.io：
+
+```sh
+tools/run_web.sh --dockerhub docker.io
+# 或手工：docker build --build-arg DOCKERHUB=docker1.hanxi.cc -t pvz-web:web .
 ```
 
 需要支持 WebGPU 的浏览器，且页面要处于 crossOriginIsolated（`-pthread` 运行时依赖
-SharedArrayBuffer）；`docker/nginx.conf` 已带上 COOP/COEP。当前镜像里 `main.game`
-摘掉了 `extlua_preload`（wasm 侧还没有 pvzmat side module），骨骼镜像退化为不翻转，
-其余玩法与 native 一致。细节见 [`website/README.md`](website/README.md)。
+SharedArrayBuffer）；`docker/nginx.conf` 已带上 COOP/COEP。镜像里 `main.game` 的
+`extlua_preload : pvzmat` 由 `bin/wasm/pvzmat.wasm` 满足：该 extlua side module 同时
+提供骨骼镜像材质与浏览器网络桥（`soluna.netjs`），行为与 native 一致。细节见
+[`website/README.md`](website/README.md)。
 
 ## 已实现
 
@@ -44,8 +60,9 @@ SharedArrayBuffer）；`docker/nginx.conf` 已带上 COOP/COEP。当前镜像里
 - **产品壳**：主菜单 → 选关（297 张卡、分页、通关标记）→ 战斗 → 结算（下一关/重试/返回）+ `save.json` 存档
 - **我是僵尸**：花阳光放僵尸、每道一个脑子、啃植物掉阳光、清空脑子获胜
 - **骨骼动画**：仓库自带 554 套骨架与 6068 张部件贴图（配表/贴图/音频/字体全自包含）；
-  `make assets` 默认只装 8 套常用骨架的图集（12 页 ≈ 192MB VRAM），`make assets-full`
-  装 555 个被引用实体的全量（25 页 ≈ 400MB VRAM），实体按需 lazy load
+  `make assets` / `make rigs` 默认按全量清单打包（453 植物 / 102 僵尸 = 555 套，覆盖 297 关实体闭包的 92%，
+  25 页 ≈ 400MB VRAM）；只想要 M1 的五个小样时 `make data assets rigs ASSETS_MINIMAL=1`
+  （构建快、产物小，但卡面会留白、场上一大批实体没有外观）
 
 ## 调试接口（不依赖系统截图）
 
@@ -155,7 +172,8 @@ make perf            # 帧时间基准，读 [STATE] 的 cpu/avg/max（需沙箱
 make atlas-report                      # 当前清单的页数/显存估算
 make atlas-projection                  # 骨架投影预算（默认工程内 554 套；ATLAS_SRC= 可指更大的 anim-rigs）
 make audit-atlas                       # 显存超过 AUDIT_VRAM_MB（默认 512）就失败
-make assets-full                       # 全量 555 实体：骨架 + 部件 + 图集（读工程内 assets/ 快照）
+make assets rigs                       # 默认口径：全量清单（453 植物 / 102 僵尸）
+make assets-full                       # 同一口径 + 重建 refs 清单（ASSET_SRC= 可指向外部快照）
 ```
 
 全量产物实测：`battle 16 页 / cards 3 页 / ui 6 页 = 25 页 ≈ 400MB` 常驻 VRAM，
@@ -167,6 +185,10 @@ make assets-full                       # 全量 555 实体：骨架 + 部件 + �
 访问统一走 [`src/view/sprites.lua`](src/view/sprites.lua)：`bundle(name)` / `get(name)` / `size(name)`，
 不提供卸载（引擎不支持）；`[ATLAS]`/`[FRAME]` 调试开关见下文。
 
+卡面立绘取 `sprites.get(<实体 key>)`；没有 portrait 的实体（如 `PeaPuff` / `LilyPad`）由
+[`src/ui/hud.lua`](src/ui/hud.lua) 的 `Hud:card_visual` 用骨架 idle 首帧兜底。场上同理：缺骨架的实体由
+[`src/view/actors.lua`](src/view/actors.lua) 退到立绘静态绘制（不动但可见），不是隐形占位。
+
 ## 目录
 
 ```
@@ -176,10 +198,10 @@ src/modes    关卡定义（M1 为 1-1）
 src/view     骨骼播放器 rig、实体外观 actors、画布、精灵、精灵表
 src/ui       HUD、按钮、文本
 src/net      socket 适配（lsocket）、WebSocket / HTTP 客户端、调试客户端；JSON 用 3rd/jsonlua
-clibs        我们自己的 C 模块与包装：tls（TLS transport）、lsocket（extlua 包装）、netjs（wasm 网络桥）
+clibs        我们自己的 C 模块与包装：tls（TLS transport）、lsocket（extlua 包装）、netjs（wasm 网络桥，编进 pvzmat side module）
 assets/tls   内置 Mozilla CA bundle（certifi，MPL 2.0）
 src/scenes   主菜单、战斗
-3rd/soluna   引擎（submodule，pin aad3079；不含本地补丁）
+3rd/soluna   引擎（submodule，pin 899cca4；不含本地补丁）
 3rd/lsocket  TCP 库（submodule，cloudwu/lsocket，MIT）
 3rd/mbedtls  TLS 库（submodule，Mbed-TLS/mbedtls v3.6.8，Apache-2.0）
 3rd/jsonlua  JSON 库（submodule，actboy168/json.lua，MIT，RFC 8259）
@@ -200,6 +222,27 @@ docs         工程规范（conventions）、引擎约束、网络层与架构�
 
 外部 C 模块（`lsocket`、材质 `sample`）都走引擎自带的 extlua 机制：模块自带 Lua API 替身，
 不要求引擎导出符号，因此引擎保持官方 pin。详见 [docs/network.md](docs/network.md)。
+
+## 素材快照（闭包 + 指纹）
+
+`assets/` 只放构建真正引用的文件（闭包快照），原始解包源（11061 张部件、1559 套骨架、
+Spine `anim/`、`tmp/*.apk`）在仓库外且已 gitignore；口径记录在
+[`assets/SOURCE.json`](assets/SOURCE.json)：
+
+| 目录 | 闭包口径 |
+| --- | --- |
+| `anim-rigs` | `rig_entities.full.json` 引用的 554 套 |
+| `anim-parts` | 上述骨架用到的 6068 张 + `index.json` |
+| `portraits/client` | cards 包会打的 539 条立绘（清单实体 + 关卡闭包里没骨架但有立绘的实体） |
+| `backgrounds/client` | `scenes/` 19 张 + menu/levelselect |
+| `portraits/wiki`、`backgrounds/wiki` | 配表路径溯源，刻意保留 |
+| `ui` / `fx` / `audio` / `fonts` / `tls` | 全量引用，只做体积指纹 |
+
+```sh
+make audit-assets     # 闭包外文件必须为 0，且与 assets.lock.json 指纹一致（verify 里跑）
+make assets-prune     # 列出冗余（python3 tools/check_assets.py --prune --write 才删）
+make assets-update    # 素材变动后重写 assets/assets.lock.json
+```
 
 ## 许可
 
