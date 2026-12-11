@@ -42,6 +42,7 @@
 | `tools/run_web.sh` | Web 一键：构建镜像 + 起容器 → `http://localhost:8090` |
 | `make web-dev` | 不重建镜像，挂载工作区；`WEB_ARGS="--watch"` 自动重算清单 |
 | `make font` | 完整 Noto 源字体 → `build/fonts` 小字库 |
+| `make audit-font` | 字库覆盖检查（改了文案没重跑 `make font` 时失败，`verify` 首步） |
 | `make host-lua` | 从 `3rd/soluna/3rd/lua` 编测试用 Lua 5.5 → `build/bin/lua` |
 | `make test` | 纯 Lua 逻辑 / JSON（内容、IZ 构建、帧同步、UI、音频） |
 | `make test-match` | 房间服协议 + 双客户端对打 300 帧 |
@@ -161,6 +162,7 @@ gen/ build/    管线生成物
 | 手机点哪儿都没反应 | wasm 的 sokol 只发 `touch_begin/moved/end` 且 `preventDefault`；`src/app.lua` 的 `cb.touch_*` 翻译成鼠标，删掉就全平台不可点 |
 | 手机竖屏只看到窄带 | 版面是 1920×1080 横版；`website/src/mobile.ts` 先试全屏 + `orientation.lock('landscape')`（Android Chrome），锁不住（iOS Safari）才在顶部浮一条提示；主屏启动靠 `manifest.json` 的 `orientation` |
 | 设置切 English 后中文变方框 | zh/en 共用一组带拉丁字形的 CJK 候选；切语言要 `i18n.set_lang` + `fonts.load` + `text.init` + `text.clear` |
+| 新加文案里某个汉字显示成方框（其余字正常） | `build/fonts` 还是旧子集：改了文案没重跑 `make font`。`make audit-font` 会打印缺字和来源文件；Web 端字体已不走 24h 缓存（`website/_headers`），但重建后仍要重新出站点/镜像 |
 | 新增界面找不到客户端 UI 图 | `assets/ui` 已删除；全部用 `src/ui/theme.lua` 自绘，玩法美术在 `assets/fx` |
 | 关卡列表把 `level1` 排到最后 | 排序用 `stages.lua` 的 `order`，不是 client id |
 | GUI 截图/启动异常 | 沙箱内 Metal 会偶发白屏；GUI 操作在沙箱外跑 |

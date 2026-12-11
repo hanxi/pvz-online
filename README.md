@@ -124,6 +124,7 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
 - **设置**：中英即时切换、音乐/音效音量、静音；语言与音量落入 `save.json`。
 - **字体**：中英共用一组带拉丁字形的系统 CJK 候选；找不到时回退
   `build/fonts/NotoSansSC-Regular.ttf`（由完整 Noto 源字体按文案裁剪，约 0.7MB）。
+  新增/修改文案后必须重跑 `make font`，`make audit-font` 会比对产物与当前文案并在缺字时失败。
 - **音频**：菜单/选关一首，战斗按场景切曲，末波切 boss，大波警报；music / sfx 两条 bus。
 - **我是僵尸**：花阳光放僵尸、每道一个脑子、啃植物掉阳光、清空脑子获胜。
 - **骨骼动画**：仓库自带 572 套骨架；运行时按流式包读 `gen/rigs/tier_<包>.lua`，
@@ -225,6 +226,7 @@ make audit-visuals   # src 里彩色 quad 占位计数（基线只减不增）
 
 ```sh
 make font                     # 完整 Noto 源字体 → build/fonts（新增文案后重跑）
+make audit-font               # 字库没覆盖当前文案（加了字但没重跑 font）就失败
 make atlas-report             # 页数/显存估算
 make audit-atlas              # 显存超过 AUDIT_VRAM_MB（默认 512）失败
 make audit-stream             # 包文件齐全、297 关实体都有包、两份口径一致

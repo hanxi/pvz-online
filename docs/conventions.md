@@ -45,6 +45,11 @@
   `text.init(fonts.load(lang))` 并清 label 缓存。
 - 文案只用 Noto Sans SC 覆盖的字符：不要 emoji、`⌊⌋` 等技术符号；取整公式用 `[]`，
   删除 `U+200E` 等不可见控制符，否则 `make font` 报缺字。
+- 改完文案必须重跑 `make font`：`build/fonts` 是构建期的字符子集，不会自己跟着变。
+  门禁 `make audit-font`（`tools/subset_font.py --check`）比对产物 cmap 与当前文案，
+  缺字会打印来源文件；线上表现是「新加的那个字变方框」，其余字正常。
+- 字库文件不带内容哈希，缓存只能走 ETag 协商：`website/_headers` 里不要把
+  `/game/build/fonts/*` 放进长缓存组（否则升级后浏览器继续用旧子集）。
 - UI 独立自绘：菜单/选关/设置/HUD/进度条统一走 `src/ui/theme.lua`
   （PvZ 2009「草坪台账」：亮绿底 + 奶油/薄荷纸卡 + 青柠主色 + 深棕描边与硬投影）。
   不引用客户端 UI 切片。

@@ -48,7 +48,7 @@ else
   TLS_LIBS :=
 endif
 
-.PHONY: setup setup-dev deps host-lua engine engine-patches web-ext lsocket lsocket-test tls tls-test font data assets rigs atlas-report atlas-projection audit-atlas audit-assets assets-prune assets-update audit-stream stream-packs test test-match verify verify-levels parity test-ws test-http test-web test-hub test-tls hub autotest run web web-dev web-dist deploy dev-build dev-test dev-verify dev-make dev-shell dev-down dev-clean all clean status audit-rigs audit-visuals audit-content units perf anim-review seam-scan seam-verify
+.PHONY: setup setup-dev deps host-lua engine engine-patches web-ext lsocket lsocket-test tls tls-test font audit-font data assets rigs atlas-report atlas-projection audit-atlas audit-assets assets-prune assets-update audit-stream stream-packs test test-match verify verify-levels parity test-ws test-http test-web test-hub test-tls hub autotest run web web-dev web-dist deploy dev-build dev-test dev-verify dev-make dev-shell dev-down dev-clean all clean status audit-rigs audit-visuals audit-content units perf anim-review seam-scan seam-verify
 
 all: data assets rigs
 
@@ -233,6 +233,12 @@ lsocket-test:
 font:
 	$(PYTHON) tools/subset_font.py
 
+# 字库过期门禁：已构建的字库必须覆盖「当前」文案。make font 只在你手动跑时更新，
+# 改了 i18n/配表却忘了重跑，线上就是某个汉字变方框（源字体是完整的，肉眼才能发现）。
+# 不读 charset.txt，直接比产物 cmap；缺字会打印来源文件。
+audit-font:
+	$(PYTHON) tools/subset_font.py --check
+
 data: font
 	$(PYTHON) tools/gen_data.py
 
@@ -321,7 +327,9 @@ verify-levels: host-lua
 
 # 一键门禁：内容/视觉/图集/显存/关卡冒烟/帧同步/联机全绿才算过
 # 需要先 make data assets rigs；test-match 会自己起房间服。
+# audit-font 排在最前：先验上一次构建的字库，再 make font 重建，否则这道门禁恒过。
 verify:
+	$(MAKE) audit-font
 	$(MAKE) font
 	$(MAKE) test
 	$(MAKE) verify-levels

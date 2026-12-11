@@ -28,9 +28,12 @@
 /runtime/*
   Cache-Control: public, max-age=0, must-revalidate
 
-# 音频 / 字体 / 加载图内容稳定且体积大，给一天缓存，避免每次刷新都回源；
+# 音频 / 加载图内容稳定且体积大，给一天缓存，避免每次刷新都回源；
 # 换素材后要么等过期，要么在部署时带一次 ?v= 查询参数破缓存。
+# 字库（/game/build/fonts/*）刻意不在这一组：tools/subset_font.py 新增文案后会
+# 同名覆盖同一个 ttf，若给一天缓存，浏览器会继续用旧子集 → 新文案里出现方框。
+# 让它落到上面的 /game/* 规则（ETag 协商），与 docker/nginx.conf 的 location /game/
+# 完全一致；正常刷新只多一次 304。
 /game/assets/audio/*
-/game/build/fonts/*
 /loading/*
   Cache-Control: public, max-age=86400
