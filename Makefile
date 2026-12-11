@@ -74,9 +74,6 @@ $(HOST_LUA): $(LUA_SRC)/lua.c $(LUA_HOST_SRCS) $(wildcard $(LUA_SRC)/*.h)
 		$(LUA_SRC)/lua.c $(LUA_HOST_SRCS) $(LUA_HOST_LIBS)
 
 # 引擎本地补丁：patches/soluna/*.patch 按名字顺序打到 3rd/soluna，幂等（打得上的才打）。
-# 当前一个：0005（外部材质分块，SDF 圆角用）。超采样不需要补丁：main.game 的
-# high_dpi 开关 + 站点壳抬 DPR。ogg 解码自上游 e4a9430 起由引擎自带（stb_vorbis.c
-# 编成独立目标），也不再需要本地补丁。
 # 约定：补丁只增不改（不碰 submodule 指针），上游合入后删掉文件并同步 patches/soluna/README.md。
 SOLUNA_PATCHES := $(sort $(wildcard patches/soluna/*.patch))
 
@@ -160,7 +157,7 @@ deploy:
 	@npx --yes wrangler@4 whoami >/dev/null 2>&1 || { echo "未登录 Cloudflare：先执行 npx wrangler@4 login" >&2; exit 1; }
 	npx --yes wrangler@4 deploy
 
-# wasm 侧 extlua side module：骨骼镜像材质 + 浏览器网络桥（PVZ 专用，不进引擎）。
+# wasm 侧 extlua side module：骨骼及圆角材质 + 浏览器网络桥。
 # 需要 emsdk（emcc）在 PATH；产物 bin/wasm/pvzmat.wasm 由 website 打进游戏清单。
 web-ext: engine-patches
 	cd 3rd/soluna && chmod +x $(LUAMAKE) bin/sokol-tools-bin/bin/*/sokol-shdc 2>/dev/null || true

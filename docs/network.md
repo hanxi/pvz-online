@@ -150,7 +150,7 @@ JSON Lines over WebSocket：
 ## Web 端桥
 
 浏览器没有原生 TCP。`pvzmat.wasm`（extlua side module）同时注册
-`ext.material.perspective_quad` 与 `soluna.netjs`：
+`ext.material.perspective_quad`、`ext.material.sdf_rrect` 和 `soluna.netjs`：
 
 | 文件 | 作用 |
 | --- | --- |

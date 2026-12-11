@@ -9,10 +9,10 @@ sprite_max : 0x20000
 # ≥2（website/src/main.ts）；坐标空间保持上游语义，不依赖引擎补丁。
 # native 在 dpr=1 的屏幕上无变化，macOS Retina 会变成 4 倍填充（未验性能，不想要就删这行）。
 high_dpi : true
-# 外部材质（soluna 官方 extlua 机制）：perspective_quad 用来做骨骼部件的水平镜像与非均匀缩放。
+# 骨骼部件与无纹理圆角使用各自的材质 ID，交给 Soluna 分批。
 # pvzmat 是工程自己的模块（clibs/pvzmat，`make engine` 一并编出），不依赖上游 sample；
 # 它的查找路径走 cpath，而 main.game 的键不进 args，所以 cpath 由 run.sh 在命令行传入。
 extlua_preload : pvzmat
 extlua_entry : extlua_init
-extlua_material : perspective_quad
+extlua_material : { perspective_quad sdf_rrect }
 extlua_material_path : src/material/?.lua

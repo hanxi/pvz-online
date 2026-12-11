@@ -87,7 +87,7 @@ M.RADIUS = {
 -- 落回同一网格：否则相邻行错开 ≤1/256 会透出后面的描边，半透明色还会叠两遍 alpha。
 -- 圆弧左右沿用 1px 覆盖率边条补，不做硬台阶（否则 1080p 上看着就是锯齿）。
 -- S 由 Canvas:resize 经 src/core/screen.lua 同步；换窗口比例后下一帧懒重建一次。
-local has_sdf, sdfmat = pcall(require, "ext.material.perspective_quad")
+local has_sdf, sdfmat = pcall(require, "ext.material.sdf_rrect")
 local SDF = has_sdf and sdfmat.rrect ~= nil
 local TRACE = os.getenv("PVZ_UI_TRACE") ~= nil
 if os.getenv("PVZ_UI_SDF") == "0" then

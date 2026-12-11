@@ -123,12 +123,12 @@ RUN find . -name .git -prune -exec rm -rf {} +
 RUN test -f 3rd/soluna/3rd/lua/lua.h -a -f 3rd/soluna/bin/luamake-bin/bin/linux/luamake \
 	|| { echo "3rd/ 子模块未检出：先跑 make setup" >&2; exit 1; }
 
-# 引擎本地补丁（与 make engine-patches 同一批文件）：当前只有 0005（外部材质分块）。
-# 超采样不需要补丁：main.game 的 high_dpi 开关 + 站点壳抬 DPR。
+# 引擎本地补丁与 make engine-patches 使用同一批文件。
 # 上下文里的 3rd/ 可能已带着开发机打好的补丁，
 # 也可能没打，所以两边都要试（--reverse --check 能过 = 已打过）。
 RUN set -eu; \
 	for p in patches/soluna/*.patch; do \
+		[ -f "$p" ] || continue; \
 		ab="$PWD/$p"; \
 		if git -C 3rd/soluna apply --reverse --check "$ab" 2>/dev/null; then \
 			echo "engine-patches: $p 已在构建上下文里"; \
@@ -167,8 +167,6 @@ RUN cd /src \
 	&& test -f bin/wasm/pvzmat.wasm
 
 # ---- 配表/图集/音频/骨骼：只依赖 data/、assets/、tools/ ----
-# 本地补丁只有 patches/soluna/0005（外部材质分块），见
-# patches/soluna/README.md。
 # 产物在 gen/ 与 build/（.dockerignore 里的同名目录会被覆盖）。
 FROM toolchain AS resources
 COPY Makefile ./Makefile
@@ -206,10 +204,10 @@ COPY --from=runtime /out/runtime /opt/runtime
 
 # web 侧两个曾经的降级（骨骼镜像、联机）现在都由 extlua side module 提供：
 # pvzmat.wasm 由 side 阶段构建，main.ts 用 cpath=/bin/wasm/?.wasm 加载，
-# 模块内的 extlua_init 同时注册 ext.material.perspective_quad 与 soluna.netjs。
+# 模块内的 extlua_init 注册骨骼材质、圆角材质与 soluna.netjs。
 # 因此 main.game 的 extlua_* 行必须保留，这里拦一道防止回退。
-RUN grep -q '^extlua_preload : pvzmat' main.game \
-	&& grep -q '^extlua_material : perspective_quad' main.game
+RUN grep -Fxq 'extlua_preload : pvzmat' main.game \
+	&& grep -Fxq 'extlua_material : { perspective_quad sdf_rrect }' main.game
 
 ENV SOLUNA_RUNTIME_DIR=/opt/runtime
 RUN cd website && pnpm run build

@@ -29,7 +29,7 @@ package.loaded["soluna.material.quad"] = {
 -- extlua 材质（圆角矩形 SDF）：单测里没有 cpath，用 mock 代替真正的 C 模块。
 -- rrect 只记录参数并返回一个假 stream（真模块返回 32B 的 batch stream）。
 local rrect_calls = {}
-package.loaded["ext.material.perspective_quad"] = {
+package.loaded["ext.material.sdf_rrect"] = {
 	rrect = function(w, h, radius, rim, fill, rim_color)
 		rrect_calls[#rrect_calls + 1] = {
 			w = w, h = h, radius = radius, rim = rim, fill = fill, rim_color = rim_color,
@@ -443,6 +443,44 @@ do
 	theme.set_scale(1)
 	theme.use_sdf(false)
 	check("关掉 SDF 后回到 band", theme.uses_sdf() == false)
+end
+
+-- 骨骼贴图与圆角按材质 ID 分批。圆角先画时也必须有合法的纹理绑定。
+do
+	local function bindings()
+		return {
+			vbuffer = function() end,
+			sampler = function() end,
+			view = function(self, slot, view) self[slot] = view end,
+		}
+	end
+	package.loaded["soluna.render"] = {
+		buffer = function(def) return def end,
+		bindings = bindings,
+		image = function(def) return def end,
+		view = function(def) return def end,
+	}
+	package.loaded["soluna.material.ext"] = { new = function(def) return def end }
+
+	local sprite_id, rrect_id
+	package.loaded["ext.material.perspective_quad"] = {
+		instance_size = 64,
+		set_material_id = function(id) sprite_id = id end,
+	}
+	local rrect = package.loaded["ext.material.sdf_rrect"]
+	rrect.instance_size = 64
+	rrect.set_material_id = function(id) rrect_id = id end
+
+	local ctx = { id = 256, settings = { draw_instance = 4 }, views = { storage = {} }, bank_ptr = {} }
+	local sprite = assert(loadfile("src/material/perspective_quad.lua"))(ctx)
+	ctx.id = 257
+	local rounded = assert(loadfile("src/material/sdf_rrect.lua"))(ctx)
+	check("骨骼贴图与圆角分别注册材质", sprite_id == 256 and rrect_id == 257
+		and sprite.cobj.id == sprite_id and rounded.cobj.id == rrect_id)
+	check("骨骼贴图保留图集绑定", sprite.cobj.sprite_bank == ctx.bank_ptr and sprite.cobj.texture_view_slot == 1)
+	local img, view = table.unpack(rounded.keepalive)
+	check("圆角持有独立的占位纹理", rounded.cobj.sprite_bank == nil and rounded.cobj.bindings[1] == view
+		and view.texture == img and img.width == 1 and img.height == 1)
 end
 
 if failures == 0 then

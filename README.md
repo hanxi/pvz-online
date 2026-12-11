@@ -3,9 +3,8 @@
 基于 [cloudwu/soluna](https://github.com/cloudwu/soluna)（Sokol + ltask，Lua 5.5）的
 植物大战僵尸复刻。单线程渲染循环，战斗逻辑固定 60Hz，网络层自研。
 
-- 引擎固定在 `3rd/soluna`（pin `bf26cfc`），本地补丁一个：
-  `0005-drawmgr-external-group`（外部材质分块）。超采样不用补丁，`main.game` 写
-  `high_dpi : true` 即可。
+- 引擎使用 `3rd/soluna` 的原版 `bf26cfc`。骨骼贴图和 UI 圆角各有一个外部材质 ID，
+  `main.game` 用 `high_dpi : true` 开启超采样。
 - 素材自包含：572 套骨架、6290 张部件贴图、549 张立绘、19 张场景背景，干净克隆即可构建。
 - 文档入口：[AGENTS.md](AGENTS.md)（操作约定）、[docs/conventions.md](docs/conventions.md)（规范）、
   [docs/engine-notes.md](docs/engine-notes.md)（引擎约束）、
@@ -271,9 +270,7 @@ soluna 的变换是「定点 + 相似变换」：`batch:add` 只有平移，`lay
 不能水平镜像。工程内用 layer 包裹、非均匀缩放取均值；镜像走 extlua 的
 `perspective_quad` 材质（`clibs/pvzmat`，见 [docs/engine-notes.md](docs/engine-notes.md)）。
 
-| 补丁 | 作用 |
-| --- | --- |
-| `0005-drawmgr-external-group.patch` | 外部材质分块时不要把无纹理图元（SDF 圆角）并进有纹理实例的批 |
+UI 圆角走独立的 `sdf_rrect` 材质，由 Soluna 按材质 ID 分批。
 
 超采样不需要补丁：`main.game` 的 `high_dpi : true` + 站点壳抬 `devicePixelRatio`
 （`?pvz_ss=1` 回退到 1×）。圆角的平滑由 `clibs/pvzmat` 里的片元 SDF 负责，
@@ -282,8 +279,7 @@ soluna 的变换是「定点 + 相似变换」：`batch:add` 只有平移，`lay
 ogg 解码自 soluna `e4a9430` 起由引擎自带（stb_vorbis 编成独立目标），不需要本地补丁；
 pin 低于该提交时 `.ogg` 会报 Invalid file。
 
-`make engine-patches` 幂等地打补丁（`engine` / `web-ext` 自动依赖，Docker 的 runtime 阶段也会）；
-上游合入后删文件并同步 `patches/soluna/README.md`。不要直接改 `3rd/`。
+历史补丁见 [patches/soluna/README.md](patches/soluna/README.md)。
 
 ## 素材快照
 

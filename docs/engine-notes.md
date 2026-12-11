@@ -25,7 +25,7 @@ CPU 侧把 sprite 四角算成 3x3 单应矩阵，`scale_x/scale_y` 可负，天
 
 本项目落地：
 
-- `main.game`：`extlua_preload : pvzmat` / `extlua_material : perspective_quad` /
+- `main.game`：`extlua_preload : pvzmat` / `extlua_material : { perspective_quad sdf_rrect }` /
   `extlua_material_path : src/material/?.lua`。
 - `clibs/pvzmat/` 派生自上游 sample（不 patch 上游），`make pvzmat` 编成
   `build/lib/pvzmat.<ext>`；wasm 由 `make web-ext` 产出 `bin/wasm/pvzmat.wasm`。
@@ -37,14 +37,14 @@ CPU 侧把 sprite 四角算成 3x3 单应矩阵，`scale_x/scale_y` 可负，天
 `bf26cfc` 起外部材质按 sprite flags 选预乘/无 alpha 管线（不再看 texture view 的
 `premultiplied` 字段）；本项目不给 sprite 设 `PREMULTIPLIED` / `SOLID`，仍走默认管线。
 
-## 4. 圆角矩形走同一个材质的 SDF 分支
+## 4. 圆角矩形使用独立的 SDF 材质
 
 UI 圆角（`src/ui/theme.lua` 的 `round_rect`）以前只能切横条模拟圆弧，边缘质量靠超采样。
 现在默认路径是片元里的有向距离场（SDF）：
 
-- 同一个 `perspective_quad` 材质多一个分支：stream 第二个 primitive 的 `ext->sprite = -2`
-  （`PQUAD_RRECT`）标记「圆角矩形」；payload 12B（`w/h×4` 定点、半径、描边宽度、
-  填充 `0xAARRGGBB`、描边色 RGB565），顶点属性只多 6 个 `rr_*`。
+- `sdf_rrect` 和 `perspective_quad` 各有一个材质 ID，Soluna 按 ID 分批。两者共用 shader，
+  各自提供实例数据。圆角的 `ext->sprite = -1` 表示无纹理，payload 为 12B（`w/h×4` 定点、
+  半径、描边宽度、填充 `0xAARRGGBB`、描边色 RGB565）。
 - 顶点着色器自己展开 quad（向外多扩 1 像素给过渡带），片元算 `sd_rbox`，
   `cov = clamp(inside + 0.5, 0, 1)` 得到等价 Skia/Cairo 的 1px 解析覆盖；
   描边用 `inside` 与 `rim` 的差做 `mix(rimc, fill, t)`，内外两侧各 0.5px 过渡。
@@ -57,7 +57,7 @@ UI 圆角（`src/ui/theme.lua` 的 `round_rect`）以前只能切横条模拟圆
 
 - 材质的纹理槽 1 必须从一开始就是合法 view。SDF 图元没有纹理（drawmgr 给
   `texid = -1`），`render.lua` 不会更新该槽；空句柄会让 `sg_apply_bindings` 校验失败，
-  整批绘制静默丢掉。工厂里绑了一个 1x1 占位纹理。
+  整批绘制静默丢掉。`src/material/pvzmat.lua` 给圆角绑了一个 1x1 占位纹理。
 - 占位 view/image 必须挂到工厂返回的表上（`keepalive`）：`bindings` 只存裸句柄，
   Lua GC 回收 userdata 时 `__gc` 会 `sg_destroy_view`，同样表现为「开屏几秒后圆角全部消失」。
 
@@ -69,9 +69,7 @@ UI 圆角（`src/ui/theme.lua` 的 `round_rect`）以前只能切横条模拟圆
 
 ## 本地补丁
 
-当前只有 `0005-drawmgr-external-group`（外部材质分块，SDF 圆角用，
-见 `patches/soluna/README.md`）。`make engine-patches` 幂等，挂在 `engine` / `web-ext` 前；
-Docker 的 `runtime` 阶段也会打。
+当前使用原版 Soluna。外部材质分批补丁的退役记录见 `patches/soluna/README.md`。
 
 音频解码上游自带，不需要补丁：
 

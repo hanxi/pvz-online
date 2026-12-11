@@ -4,8 +4,9 @@
 -- `make pvzmat`（pvz_material.c 自己的 extlua_init），这里额外把 web_init.c
 -- 与 soluna_netjs.c 编进来，组成一个 side module：
 --   ext.material.perspective_quad  骨骼部件的水平镜像/非均匀缩放
+--   ext.material.sdf_rrect         无纹理的 SDF 圆角矩形
 --   soluna.netjs                   浏览器 WebSocket / fetch 桥
--- 两者合成一个模块只加载一次（main.game 仍写 extlua_preload : pvzmat）。
+-- main.game 只需通过 extlua_preload : pvzmat 加载一次。
 local lm = require "luamake"
 local platform = require "bee.platform"
 local fs = require "bee.filesystem"

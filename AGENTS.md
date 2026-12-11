@@ -73,7 +73,7 @@
 src/       Lua 运行时（唯一会被 require 的源码根）
 clibs/     自有 C 模块：tls / lsocket / netjs（wasm 桥）/ pvzmat（材质）
 3rd/       vendored submodule（soluna / lsocket / mbedtls / jsonlua）
-patches/   对上游的本地补丁：0005-drawmgr-external-group（外部材质分块）
+patches/   上游补丁目录与历史记录
 website/   wasm 站点壳（只加载预构建运行时）
 assets/ data/  素材与配表快照（572 套骨架、6290 张部件、548 张立绘、19 张背景）
 gen/ build/    管线生成物
@@ -153,8 +153,8 @@ gen/ build/    管线生成物
 | Web 进游戏几秒后才有 BGM | 音频在后台层；`src/audio/audio.lua` 的 `tick` 会重试；一直无声看 `[AUDIO] music 失败` |
 | Web UI 圆角有台阶 | 圆角走片元 SDF（`clibs/pvzmat` 的 `rrect`），不依赖超采样；文字/精灵靠 `main.game` 的 `high_dpi : true` + 站点壳抬 DPR（`?pvz_ss=1` 回退）。原理见 [docs/issue-ui-antialias.md](docs/issue-ui-antialias.md)；不要改回 `sample_count=4` |
 | 回退横条路径漏缝 / 描边不均 | 只在单测 / 没编 pvzmat / `PVZ_UI_SDF=0` 时才会走到：band 按整窗口像素切、在 `layer(1.0001/S)` 里画，rim 内圈高是 `h - 2*rim`、`rim_px = round(rim*S)` 上下共用。回归在 `tests/ui.lua` |
-| 主菜单/选关的圆角整批消失（战斗里正常） | 材质纹理槽的 view 被 GC（`bindings` 只存裸句柄）或从未绑过：占位 view/image 必须挂在 `src/material/perspective_quad.lua` 返回表的 `keepalive` 上。native 可 `PVZ_UI_SDF=0` 先回退（Web 端 env 不生效） |
-| 圆角被按 premultiplied 画（投影发黑） | 无纹理图元（`sprite < 0`）不能和有纹理实例并入同一次外部材质 draw：`patches/soluna/0005-drawmgr-external-group.patch` |
+| 主菜单或选关的圆角整批消失 | 材质纹理槽的 view 被 GC（`bindings` 只存裸句柄）或从未绑过。圆角的占位 view/image 挂在 `src/material/pvzmat.lua` 返回表的 `keepalive` 上。native 可用 `PVZ_UI_SDF=0` 回退 |
+| 圆角被按 premultiplied 画（投影发黑） | 确认无纹理的 `sdf_rrect` 与带纹理的 `perspective_quad` 各用独立的材质 ID，Soluna 由此分批 |
 | 顶栏盖住第 1 行高僵尸 | `hud:draw_band` 必须在世界层之前画；卡片/阳光/暂停再压在世界之上 |
 | 植物落点与地砖错位 | 6 行泳池网格是 172 + 6×156；`board.lua` 只容忍半格溢出，不要整图压矮 |
 | 阳光是黄球 / 割草机很小 / 没破土动画 | 太阳三层叠图（`Sun1/2/3`）；割草机按格子缩放并对齐图右缘；破土在 `actors.sprout()`，`PVZ_SPROUT=off` 可对比 |
