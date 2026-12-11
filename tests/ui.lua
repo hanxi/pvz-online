@@ -2,17 +2,17 @@
 --
 -- 背景：theme.round_rect 把圆角矩形切成逐行横条（band）。引擎给 quad 的「位置」做
 -- 1/256 定点截断、尺寸却走 shader 浮点乘，所以设计坐标里 1px 一行的 band 会和下一行
--- 错开 ≤1/256 设备 px：跨过像素中心就漏一道横线（透出后面描边），半透明色还会把
+-- 错开 ≤1/256 窗口 px：跨过像素中心就漏一道横线（透出后面描边），半透明色还会把
 -- alpha 叠两遍（投影上多一道深线）。
 -- 现在的做法（见 src/ui/theme.lua）：
---   * band 边界直接算在「整设备像素」上，相邻 band 共用同一条边；
+--   * band 边界直接算在「整窗口像素」上，相邻 band 共用同一条边；
 --   * 画的时候在一个把缩放抵消成 1 的 layer 里画（K = 1.0001 / S），位置和尺寸回到
 --     同一个整数网格；
---   * 圆弧的左右沿是浮点设备 px：整像素部分一条 quad，不足一像素的两头各补一条
+--   * 圆弧的左右沿是浮点窗口 px：整像素部分一条 quad，不足一像素的两头各补一条
 --     1px、alpha 打折的边条（覆盖率抗锯齿），所以一行的 quad 是「边条 + 主体 + 边条」；
 --   * S 由 Canvas:resize 通过 theme.set_scale 同步，几何只在换比例后重建。
 -- 这份用例锁住：边界整数且首尾覆盖 0..H、相邻严格相接、左右/上下对称、最宽等于外框、
--- 每行 quad 不重叠且铺满该行、圆弧处确实有抗锯齿边条、换比例后重建成新的设备尺寸、
+-- 每行 quad 不重叠且铺满该行、圆弧处确实有抗锯齿边条、换比例后重建成新的窗口尺寸、
 -- 半透明色与不透明色同一条路径、以及进度条/背景的拼缝。
 package.path = "./?.lua;" .. package.path
 
@@ -65,7 +65,7 @@ local function capture(shape, x, y)
 	return rects, layers
 end
 
--- 行覆盖表：每个设备行恰好被一条 band 覆盖（重叠 = 同一行画两遍，漏行 = 横缝）
+-- 行覆盖表：每个窗口行恰好被一条 band 覆盖（重叠 = 同一行画两遍，漏行 = 横缝）
 local function row_map(shape)
 	local rows = {}
 	for _, b in ipairs(shape.bands) do
@@ -85,7 +85,7 @@ local function row_map(shape)
 end
 
 -- 行内拼块：一行里的 quad 必须左右不重叠，且「覆盖量」之和等于这一行应当覆盖的宽度。
--- 圆弧处两头的抗锯齿边条按 1 设备 px 宽、alpha 打折画，所以几何宽度会略超；
+-- 圆弧处两头的抗锯齿边条按 1 窗口 px 宽、alpha 打折画，所以几何宽度会略超；
 -- 用 alpha 加权后的覆盖量校验（可见面积 = 弧线扫过的面积）。
 local function row_tiles(shape, rects, rows)
 	local by_row = {}
@@ -151,7 +151,7 @@ do
 	local w, h = 240, 92
 	local shape = theme.pill(w, h, 0xff000000)
 	local rects, layers = capture(shape, 10, 20)
-	check("胶囊按当前比例建了设备几何", shape.scale == theme.get_scale() and shape.W == w and shape.H == h,
+	check("胶囊按当前比例建了窗口几何", shape.scale == theme.get_scale() and shape.W == w and shape.H == h,
 		("%s / %dx%d"):format(tostring(shape.scale), shape.W, shape.H))
 	check("胶囊绘制套了 1 层（缩放到 1）", #layers == 2
 		and math.abs(layers[1].s * theme.get_scale() - 1) < 0.01
@@ -208,7 +208,7 @@ do
 			integral = false
 		end
 	end
-	check("band 行边界与 quad 都落在整数设备像素上", integral)
+	check("band 行边界与 quad 都落在整窗口像素上", integral)
 	local rows = row_map(shape)
 	local tiled = row_tiles(shape, rects, rows or {})
 	-- 直边段会并成一条 quad，所以 quad 数少于 band 数；圆角段一行至少 2 条
@@ -224,7 +224,7 @@ do
 
 	theme.set_scale(0.5)
 	capture(shape)
-	check("缩到 0.5x 后设备尺寸减半", shape.scale == 0.5 and shape.W == 120 and shape.H == 46,
+	check("缩到 0.5x 后窗口尺寸减半", shape.scale == 0.5 and shape.W == 120 and shape.H == 46,
 		("%s %dx%d"):format(tostring(shape.scale), shape.W, shape.H))
 	local ok, detail = abut(shape)
 	check("0.5x 下相邻 band 仍严丝合缝", ok, detail)
@@ -235,7 +235,7 @@ do
 
 	theme.set_scale(2)
 	capture(shape)
-	check("放大到 2x 后设备尺寸翻倍", shape.W == 480 and shape.H == 184,
+	check("放大到 2x 后窗口尺寸翻倍", shape.W == 480 and shape.H == 184,
 		("%dx%d"):format(shape.W, shape.H))
 	ok, detail = abut(shape)
 	check("2x 下相邻 band 仍严丝合缝", ok, detail)
@@ -353,11 +353,11 @@ do
 end
 
 -- 9) 描边容器（theme.frame / theme.bar 的 track 都走这条 rim 路径）：填充必须整整齐齐
--- 缩在描边带内侧，而且上下描边必须是**同一个整设备像素厚度**。
+-- 缩在描边带内侧，而且上下描边必须是**同一个整窗口像素厚度**。
 -- 历史坑：build() 曾把「内圈高度」当成 h（应为 h - rim*2），底部内圈多伸出 rim 厚，
 -- 整条底边描边被填充盖掉——胶囊看着「底边是错的」；后来又按设计坐标判窗口，rim*S
 -- 带小数时（Web 超采样下 S≈0.857，3*S=2.57）一侧进 3 行、另一侧只进 2 行，底部仍比
--- 顶部细一档。这里锁住：上下等厚（设备 px 严格相等）。
+-- 顶部细一档。这里锁住：上下等厚（窗口 px 严格相等）。
 do
 	local rim, w, h = 3, 240, 92
 	local fill, rim_color = 0xff00ff00, 0xff0000ff
@@ -375,11 +375,11 @@ do
 		end
 		local want = math.max(1, math.floor(rim * S + 0.5))
 		if top < want then
-			bad = ("S=%.4f 填充顶端 %d 压进顶部描边（应 ≥ %d 设备 px）"):format(S, top, want)
+			bad = ("S=%.4f 填充顶端 %d 压进顶部描边（应 ≥ %d 窗口 px）"):format(S, top, want)
 		elseif shape.H - bottom < want then
-			bad = ("S=%.4f 填充底端 %d 盖过底部描边（应 ≤ %d 设备 px）"):format(S, shape.H - bottom, want)
+			bad = ("S=%.4f 填充底端 %d 盖过底部描边（应 ≤ %d 窗口 px）"):format(S, shape.H - bottom, want)
 		elseif math.abs(top - (shape.H - bottom)) > 0.001 then
-			bad = ("S=%.4f 上下描边不等厚：顶 %.2f / 底 %.2f 设备 px"):format(S, top, shape.H - bottom)
+			bad = ("S=%.4f 上下描边不等厚：顶 %.2f / 底 %.2f 窗口 px"):format(S, top, shape.H - bottom)
 		end
 		if bad then
 			break
@@ -391,9 +391,9 @@ do
 end
 
 -- 10) SDF 路径（extlua 材质）：一个圆角矩形只发 1 个 quad，尺寸/半径/描边按
---    「整设备像素」算，位置直接用设备坐标，不能再开 layer（layer 会把位置也乘上 K）。
+--    「整窗口像素」算，位置直接用窗口坐标，不能再开 layer（layer 会把位置也乘上 K）。
 -- 差异：band 路径一个胶囊在 2x 下是几十个 quad，SDF 路径 1 个；两者尺寸同口径（
--- W/H 都是设备 px），所以同一个形状只需在换比例时重建一次。
+-- W/H 都是窗口 px），所以同一个形状只需在换比例时重建一次。
 do
 	theme.use_sdf(true)
 	check("SDF 开关生效", theme.uses_sdf() == true)
@@ -413,9 +413,9 @@ do
 	shape:draw(batch, 100, 50)
 	local call = rrect_calls[#rrect_calls]
 	check("SDF：一个胶囊 = 1 个 quad", #adds == 1 and #rrect_calls == base + 1, tostring(#adds))
-	check("SDF：位置直接用设备坐标且不开 layer", opened == 0 and adds[1].x == 100 and adds[1].y == 50,
+	check("SDF：位置直接用窗口坐标且不开 layer", opened == 0 and adds[1].x == 100 and adds[1].y == 50,
 		("layer=%d x=%s y=%s"):format(opened, tostring(adds[1] and adds[1].x), tostring(adds[1] and adds[1].y)))
-	check("SDF：尺寸/半径按设备像素（2x）",
+	check("SDF：尺寸/半径按整像素（2x）",
 		call.w == 480 and call.h == 184 and call.radius == 92 and call.rim == 0 and call.fill == 0xff00ff00,
 		("%dx%d r=%d rim=%d"):format(call.w, call.h, call.radius, call.rim))
 
@@ -424,7 +424,7 @@ do
 	shape:draw(batch, 100, 50)
 	check("SDF：同比例重画不重建", #rrect_calls == n)
 
-	-- 换比例→设备尺寸/描边跟着变；描边按 round(rim*S) 取整（与 band 路径同口径）
+	-- 换比例→窗口尺寸/描边跟着变；描边按 round(rim*S) 取整（与 band 路径同口径）
 	local framed = theme.chunk(240, 92, 0xff00ff00, 46, { rim = 3, rim_color = 0xff0000ff })
 	local bad = nil
 	for _, S in ipairs({ 1, 0.6648, 0.8567, 2, 3 }) do
@@ -444,7 +444,7 @@ do
 			break
 		end
 	end
-	check("SDF：换比例后按设备像素重建半径/描边", bad == nil, bad)
+	check("SDF：换比例后按窗口像素重建半径/描边", bad == nil, bad)
 
 	theme.set_scale(1)
 	theme.use_sdf(false)

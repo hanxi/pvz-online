@@ -74,9 +74,9 @@ $(HOST_LUA): $(LUA_SRC)/lua.c $(LUA_HOST_SRCS) $(wildcard $(LUA_SRC)/*.h)
 		$(LUA_SRC)/lua.c $(LUA_HOST_SRCS) $(LUA_HOST_LIBS)
 
 # 引擎本地补丁：patches/soluna/*.patch 按名字顺序打到 3rd/soluna，幂等（打得上的才打）。
-# 当前一个：0004 在 wasm 里开 high_dpi，并把输入/尺寸统一成 framebuffer 物理像素
-# （站点壳再抬 DPR 做超采样）。ogg 解码自上游 e4a9430 起由引擎自带（stb_vorbis.c
-# 编成独立目标），不再需要本地补丁。
+# 当前一个：0005（外部材质分块，SDF 圆角用）。超采样不需要补丁：main.game 的
+# high_dpi 开关 + 站点壳抬 DPR。ogg 解码自上游 e4a9430 起由引擎自带（stb_vorbis.c
+# 编成独立目标），也不再需要本地补丁。
 # 约定：补丁只增不改（不碰 submodule 指针），上游合入后删掉文件并同步 patches/soluna/README.md。
 SOLUNA_PATCHES := $(sort $(wildcard patches/soluna/*.patch))
 

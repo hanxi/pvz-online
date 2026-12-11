@@ -14,11 +14,10 @@ import { startSoluna, writeFiles, type RuntimeFile, type SolunaModule } from './
 import { installMobileShell } from './mobile'
 import './style.css'
 
-// Web 端超采样（等效 SSAA）：自绘 UI 的圆角是「逐设备像素的横条」，DPR=1 时一级台阶
-// 就是整整一个 CSS 像素，非常显眼；MSAA 对这种正好落在整数像素边界上的横条无效。
-// 做法：把 devicePixelRatio 抬到 ≥2，引擎侧 high_dpi 已开（patches/soluna/0004），
-// sokol 会把 framebuffer 扩到 CSS 尺寸的 N 倍，再由浏览器双线性缩回原尺寸 ——
-// 圆角、文字、精灵边缘都吃这一层。上限 3：DPR=3 的手机按原生分辨率画，不再往上抬。
+// Web 端超采样（等效 SSAA）：文字与精灵靠它去台阶；圆角另有片元 SDF（解析覆盖），
+// 不依赖这层。做法：把 devicePixelRatio 抬到 ≥2，引擎侧 `main.game` 已写
+// `high_dpi : true`，sokol 会把 framebuffer 扩到 CSS 尺寸的 N 倍，再由浏览器缩回 ——
+// 文字/精灵边缘都吃这一层。上限 3：DPR=3 的手机按原生分辨率画，不再往上抬。
 // `?pvz_ss=1` 强制 1×（排查低端机/做对照），`?pvz_ss=2..4` 强制指定倍数；
 // `=0` 不覆盖 dpr（屏幕本身 dpr≥2 时与默认无差别）。
 // 注意：覆盖条件必须写 `!==` 而不是 `> 1`，否则 dpr=2 的屏上 `=1` 会被当成「不覆盖」，

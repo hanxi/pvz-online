@@ -11,6 +11,7 @@
 | `high_dpi` + 坐标空间改 framebuffer 像素 | 有效 |
 | 几何按整设备像素切 + 左右沿覆盖率 alpha | 与上一条配合才彻底 |
 | 圆角矩形改走片元里的 SDF（解析覆盖） | 最彻底：与缩放、超采样都无关 |
+| `high_dpi` + SDF（几何不再量化） | 最小改动：只开一个开关，坐标空间不用动 |
 
 ## 1. 为什么 MSAA 无效
 
@@ -36,27 +37,32 @@ if (target !== native) {
 }
 ```
 
-引擎侧 `d.high_dpi = true`。
+引擎侧 `d.high_dpi = true`。最省事的写法是在游戏的 settings（`main.game`）里写
+`high_dpi : true`——这是 soluna 原生设置，不需要改 C。
 
 > 坑：在 `sokol_main()` 里设了也会被覆盖。soluna 会调用主脚本返回表的 `init`，
-> `init_desc` 按 `main.game` 的默认值把 `high_dpi` 写回 false。
-> 解法：要么在 `main.game` 写 `high_dpi : true`（native 会一起开），要么在
-> `init_settings()` 之后、`return d` 之前再赋值（用 `#if defined(__EMSCRIPTEN__)` 包住）。
+> `init_desc` 按 `main.game` 的默认值把 `high_dpi` 写回 false。所以要么直接写进
+> `main.game`，要么在 `init_settings()` 之后、`return d` 之前再赋值。
 
-## 3. 坐标空间也要换成物理像素
+## 3. 坐标空间：只在几何被像素量化时才需要换
 
-只放大画布不够：soluna 默认把 Lua 尺寸、投影、输入都折回逻辑(CSS)像素，几何仍落在
-CSS 像素网格上，等于把 1× 的矢量图放大 2 倍看。wasm 下三处一起改：
+只放大画布时，soluna 默认把 Lua 尺寸、投影、输入都折回逻辑(CSS)像素。这本身没问题——
+问题在于几何如果是「逐像素横条」，它的尺度是用这个缩放算的，台阶就固定在一级 CSS
+像素上，超采样只改善贴图采样、对几何边缘无效。这种情形下要一起改三处：
 
 - `get_app_info`：`width/height` 直接用 `sapp_width()/sapp_height()`，不除 `sapp_dpi_scale()`；
 - `render_target_swapchain`：`dpi_scale` 取 1，投影 1:1 对应 swapchain（scissor 也随之不再折算）；
 - `get_xy`：直接用 `ev->mouse_x/y`（sokol 给的已是 `targetX * dpi_scale`）；
   `RESIZED` 传 `framebuffer_width/height`。
 
-效果：设计宽 1920、窗口 823 CSS px 时，缩放比从 0.42 变成 0.857，横条的一格就是
-一个物理像素，圆角台阶只剩 0.5 CSS px。
+**但如果圆角改走片元 SDF（第 7 节），这三处可以不改**：几何不再被像素量化，
+坐标空间保持上游语义（设计 → 逻辑像素）即可，输入/RESIZED 也继续沿用上游的 dpi 折算。
+代价是 SDF 的 1px 羽化变成 `dpr` 个设备像素（浏览器缩回后仍是≈ 1 CSS px）；
+收益是引擎侧零改动，只留一个 `high_dpi` 开关。
 
-## 4. 几何侧仍要做的四件事
+## 4. 横条路径（旧做法）仍要做的四件事
+
+如果还在用逐行横条拼圆角，第 3 节的坐标空间改了之后，几何侧还有四件事：
 
 - 横条切在整设备像素：`W = round(w*S)`、`H = round(h*S)`，相邻行共用同一条 y；
 - 左右沿按覆盖率给 alpha：整像素部分一条 quad，两头不足一像素处各补 1px 边条（这是解析

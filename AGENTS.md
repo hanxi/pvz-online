@@ -72,7 +72,7 @@
 src/       Lua 运行时（唯一会被 require 的源码根）
 clibs/     自有 C 模块：tls / lsocket / netjs（wasm 桥）/ pvzmat（材质）
 3rd/       vendored submodule（soluna / lsocket / mbedtls / jsonlua）
-patches/   对上游的本地补丁：0004-web-highdpi（high_dpi + 物理像素坐标）
+patches/   对上游的本地补丁：0005-drawmgr-external-group（外部材质分块）
 website/   wasm 站点壳（只加载预构建运行时）
 assets/ data/  素材与配表快照（572 套骨架、6290 张部件、548 张立绘、19 张背景）
 gen/ build/    管线生成物
@@ -150,7 +150,7 @@ gen/ build/    管线生成物
 | Web 首屏仍拉 `battle_*` | `manifest.json` 还是扁平数组：重跑 `prepare:runtime`；不要误删 `build/stream_plan.json` |
 | Web 黑屏 / 只有画布 | 正常启动前只有 canvas；加载页在 `website/index.html`，背景缺失会退回绿色渐变。手机的横屏提示在最上层（`z-index` 15），加载失败的错误条在它之上 |
 | Web 进游戏几秒后才有 BGM | 音频在后台层；`src/audio/audio.lua` 的 `tick` 会重试；一直无声看 `[AUDIO] music 失败` |
-| Web UI 圆角有 1px 硬台阶 | 圆角默认走片元 SDF（`clibs/pvzmat` 的 `rrect`），不依赖超采样；文字/精灵仍靠 `0004` 开 `high_dpi` + 站点壳把 DPR 抬到 ≥2（`?pvz_ss=1` 回退对照）。成因/原理见 [docs/issue-ui-antialias.md](docs/issue-ui-antialias.md)；不要改回 `sample_count=4`（对整数像素横条无效） |
+| Web UI 圆角有 1px 硬台阶 | 圆角默认走片元 SDF（`clibs/pvzmat` 的 `rrect`），不依赖超采样；文字/精灵靠 `main.game` 的 `high_dpi : true` + 站点壳把 DPR 抬到 ≥2（`?pvz_ss=1` 回退对照）。成因/原理见 [docs/issue-ui-antialias.md](docs/issue-ui-antialias.md)；不要改回 `sample_count=4`（对整数像素横条无效） |
 | 胶囊/圆角内部有横线或描边缺失 | band 按整设备像素切、在 `layer(1.0001/S)` 里画；rim 内圈高是 `h - 2*rim`。回归在 `tests/ui.lua` 第 9 组 |
 | 主菜单/选关的圆角卡片与按钮整批消失（战斗里正常） | extlua 材质纹理槽 1 的 view 被 Lua GC 回收（`bindings` 只存裸句柄，`__gc` 会 `sg_destroy_view`）：占位 view/image 必须挂在 `src/material/perspective_quad.lua` 返回表的 `keepalive` 上；空句柄同样会让 `sg_apply_bindings` 静默失败。紧急回退 `PVZ_UI_SDF=0` |
 | 圆角矩形被按 premultiplied 画（卡片投影发黑） | 无纹理图元（`sprite < 0`）不能和有纹理的骨骼部件并入同一次外部材质 draw：`patches/soluna/0005-drawmgr-external-group.patch` |

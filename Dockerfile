@@ -123,8 +123,8 @@ RUN find . -name .git -prune -exec rm -rf {} +
 RUN test -f 3rd/soluna/3rd/lua/lua.h -a -f 3rd/soluna/bin/luamake-bin/bin/linux/luamake \
 	|| { echo "3rd/ 子模块未检出：先跑 make setup" >&2; exit 1; }
 
-# 引擎本地补丁（与 make engine-patches 同一批文件）：0004 在 wasm 里开 high_dpi
-# 并统一物理像素坐标（ogg 解码自上游 e4a9430 起由引擎自带，不再打补丁）。
+# 引擎本地补丁（与 make engine-patches 同一批文件）：当前只有 0005（外部材质分块）。
+# 超采样不需要补丁：main.game 的 high_dpi 开关 + 站点壳抬 DPR。
 # 上下文里的 3rd/ 可能已带着开发机打好的补丁，
 # 也可能没打，所以两边都要试（--reverse --check 能过 = 已打过）。
 RUN set -eu; \
@@ -167,7 +167,7 @@ RUN cd /src \
 	&& test -f bin/wasm/pvzmat.wasm
 
 # ---- 配表/图集/音频/骨骼：只依赖 data/、assets/、tools/ ----
-# 本地补丁只有 patches/soluna/0004（Web high_dpi），见
+# 本地补丁只有 patches/soluna/0005（外部材质分块），见
 # patches/soluna/README.md。
 # 产物在 gen/ 与 build/（.dockerignore 里的同名目录会被覆盖）。
 FROM toolchain AS resources

@@ -54,17 +54,18 @@
   默认路径是 extlua 材质里的**片元 SDF**（`clibs/pvzmat` 的 `rrect`）：一个形状 = 1 个 quad，
   半径/描边换算成整设备像素，覆盖率在片元里解析算，边缘与屏幕缩放无关
   （`PVZ_UI_SDF=0` 或没编 pvzmat 时退回下面的横条路径）。
-- 回退路径（单测 / 没编 pvzmat / `PVZ_UI_SDF=0`）按**整设备像素**切横条：相邻 band
-  共用 y 边，在抵消缩放的 layer（`K = 1.0001 / S`）里画；`ROWS_PER_DESIGN_PX = 4`，
-  不要调小（行数低于 DPR 时台阶会成倍变粗）。两条路径的尺寸口径一致（W/H 都是设备 px），
+- 回退路径（单测 / 没编 pvzmat / `PVZ_UI_SDF=0`）按**整像素**（当前坐标空间）切横条：
+  相邻 band 共用 y 边，在抵消缩放的 layer（`K = 1.0001 / S`）里画；`ROWS_PER_DESIGN_PX = 4`，
+  不要调小（行数低于 DPR 时台阶会成倍变粗）。两条路径的尺寸口径一致（都乘同一个 S），
   都只在换比例时重建一次。
 - 回退路径的圆弧左右沿不取整：整像素部分一条 quad，不足一像素的两头补 1px、
   alpha 按覆盖率打折的边条；边条只在构造期建，行内 quad 不重叠。
-- Web 端的文字/精灵（以及回退横条）靠 `patches/soluna/0004-web-highdpi.patch` 开
-  `high_dpi`，站点壳再把 devicePixelRatio 抬到 ≥2 做超采样（`?pvz_ss=1` 回退对照）。
-  补丁同时把 wasm 的坐标空间改成 framebuffer 像素（`get_app_info` /
-  `render_target_swapchain` / `get_xy`），否则几何仍落在 CSS 像素网格上。
-  **不要**改回 `sample_count = 4`：MSAA 对整数像素边界的横条无效。native 保持 1x。
+- 超采样：`main.game` 写 `high_dpi : true`（soluna 原生设置，不需要补丁），站点壳
+  再把 devicePixelRatio 抬到 ≥2（`?pvz_ss=1` 回退对照）。坐标空间保持上游语义
+  （设计 → 逻辑像素）：因为圆角是解析覆盖、不被像素量化，所以不需要把
+  `get_app_info` / `render_target_swapchain` / `get_xy` 换成 framebuffer 像素；
+  换了反而把输入/resize 绑死在 sokol 的 dpi 语义上。
+  **不要**改回 `sample_count = 4`：MSAA 对整数像素边界的横条无效。
 - 外部材质的 `bindings` 只存裸句柄（不持 Lua 引用）：材质工厂里新建的 view / image
   必须挂到工厂返回的 table 上（如 `keepalive = { ... }`），否则 Lua GC 一跑
   `sg_destroy_view` 就把句柄销毁，整批绘制静默消失（菜单开屏几秒后圆角全没，

@@ -71,9 +71,10 @@ tools/run_web.sh --dev           # 开发模式
   `touch-action: none`、`overscroll-behavior: none`、拦 `gesturestart`；
   底色与 `main.game` 的 `0x0a1a0a` 一致。
 - **超采样**：`src/main.ts` 默认把 `devicePixelRatio` 抬到 ≥2（`?pvz_ss=1` 回退 1× 做对照，
-  `?pvz_ss=N` 指定倍数、封顶 3），配合 wasm 的 `high_dpi`（`patches/soluna/0004`）把
-  framebuffer 放大后由浏览器缩回，圆角/文字/精灵边缘一起受益。坐标空间也一并换成
-  framebuffer 像素，否则几何仍落在 CSS 像素网格上。原理见 [docs/issue-ui-antialias.md](../docs/issue-ui-antialias.md)。
+  `?pvz_ss=N` 指定倍数、封顶 3），配合 `main.game` 的 `high_dpi : true` 把
+  framebuffer 放大后由浏览器缩回，文字/精灵边缘受益。坐标空间保持上游语义
+  （设计 → 逻辑像素）；圆角的平滑由片元 SDF 负责，不依赖超采样。
+  原理见 [docs/issue-ui-antialias.md](../docs/issue-ui-antialias.md)。
 
 排查：`?pvz_rotate=1` 在桌面强制显示横屏提示（看样式），`?pvz_rotate=0` 关掉提示。
 

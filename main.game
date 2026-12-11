@@ -5,6 +5,13 @@ height : 720
 background : 0x0a1a0a
 texture_size : 2048
 sprite_max : 0x20000
+# 超采样：sokol 把后备缓冲扩到「CSS 尺寸 × dpr」（Web 端 dpr 由站点壳抬到 ≥2，见
+# website/src/main.ts），浏览器合成时再缩回原尺寸，等效 SSAA。只开这一个开关就够：
+# 圆角的平滑由材质里的 SDF 负责（不依赖像素量化），文字/精灵靠这层超采样。
+# 坐标空间保持上游语义（设计坐标 → 逻辑像素），不跟引擎补丁耦合。
+# native 在 dpr=1 的屏幕上无变化；macOS Retina（dpr=2）会变成 4 倍填充，未验过性能，
+# 不想要就删掉这一行。
+high_dpi : true
 # 外部材质（soluna 官方 extlua 机制）：perspective_quad 用来做骨骼部件的水平镜像与非均匀缩放。
 # pvzmat 是工程自己的模块（clibs/pvzmat，`make engine` 一并编出），不依赖上游 sample；
 # 它的查找路径走 cpath，而 main.game 的键不进 args，所以 cpath 由 run.sh 在命令行传入。

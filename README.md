@@ -4,7 +4,8 @@
 植物大战僵尸复刻。单线程渲染循环，战斗逻辑固定 60Hz，网络层自研。
 
 - 引擎固定在 `3rd/soluna`（pin `bf26cfc`），本地补丁一个：
-  `0004-web-highdpi`（Web 端 high_dpi + 物理像素坐标）。
+  `0005-drawmgr-external-group`（外部材质分块）。超采样不用补丁，`main.game` 写
+  `high_dpi : true` 即可。
 - 素材自包含：572 套骨架、6290 张部件贴图、549 张立绘、19 张场景背景，干净克隆即可构建。
 - 文档入口：[AGENTS.md](AGENTS.md)（操作约定）、[docs/conventions.md](docs/conventions.md)（规范）、
   [docs/engine-notes.md](docs/engine-notes.md)（引擎约束）、
@@ -269,7 +270,11 @@ soluna 的变换是「定点 + 相似变换」：`batch:add` 只有平移，`lay
 
 | 补丁 | 作用 |
 | --- | --- |
-| `0004-web-highdpi.patch` | wasm 开 high_dpi 做超采样，输入/尺寸统一用 framebuffer 物理像素 |
+| `0005-drawmgr-external-group.patch` | 外部材质分块时不要把无纹理图元（SDF 圆角）并进有纹理实例的批 |
+
+超采样不需要补丁：`main.game` 的 `high_dpi : true` + 站点壳抬 `devicePixelRatio`
+（`?pvz_ss=1` 回退到 1×）。圆角的平滑由 `clibs/pvzmat` 里的片元 SDF 负责，
+不依赖超采样；`PVZ_UI_SDF=0` 可退回逐行横条。
 
 ogg 解码自 soluna `e4a9430` 起由引擎自带（stb_vorbis 编成独立目标），不再需要本地补丁；
 pin 低于该提交时 `.ogg` 会报 Invalid file。

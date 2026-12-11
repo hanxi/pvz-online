@@ -45,12 +45,12 @@ UI 圆角（`src/ui/theme.lua` 的 `round_rect`）以前只能切横条模拟圆
 - 同一个 `perspective_quad` 材质多一个分支：stream 第二个 primitive 的 `ext->sprite = -2`
   （`PQUAD_RRECT`）标记「圆角矩形」；payload 12B（`w/h×4` 定点、半径、描边宽度、
   填充 `0xAARRGGBB`、描边色 RGB565），顶点属性只多 6 个 `rr_*`。
-- 顶点着色器自己展开 quad（外扩 1 设备 px 给过渡带），片元算 `sd_rbox`，
+- 顶点着色器自己展开 quad（外扩 1 像素（当前坐标空间）给过渡带），片元算 `sd_rbox`，
   `cov = clamp(inside + 0.5, 0, 1)` 得到等价 Skia/Cairo 的 1px 解析覆盖；
   描边用 `inside` 与 `rim` 的差做 `mix(rimc, fill, t)`，内外两侧各 0.5px 过渡。
 - 一个形状 = 1 个 instance（band 路径一个胶囊在 2x 下是几十个 quad），也不依赖超采样。
-  位置直接用设备像素：**不要再套 `batch:layer(K)`**，那会把位置也乘上 K；
-  canvas 的全局 layer（`S, ox, oy`）已经完成设计坐标→设备像素的换算。
+  位置直接用当前坐标空间（设计 → 窗口像素）：**不要再套 `batch:layer(K)`**，那会把位置也乘上 K；
+  canvas 的全局 layer（`S, ox, oy`）已经完成设计坐标→窗口像素的换算。
 - 拿不到 extlua 模块（单测 / 没编 pvzmat）或 `PVZ_UI_SDF=0` 时退回原来的横条路径。
 
 两个坑（已踩过）：
@@ -70,8 +70,8 @@ UI 圆角（`src/ui/theme.lua` 的 `round_rect`）以前只能切横条模拟圆
 ## 本地补丁
 
 上游合入后删补丁并同步 `patches/soluna/README.md`。`make engine-patches` 幂等，
-挂在 `engine` / `web-ext` 前；Docker 的 `runtime` 阶段也会打。当前是 `0004-web-highdpi`
-与 `0005-drawmgr-external-group`。
+挂在 `engine` / `web-ext` 前；Docker 的 `runtime` 阶段也会打。当前只剩
+`0005-drawmgr-external-group`（外部材质分块）。
 
 音频解码：上游 `e4a9430 link vorbis/ogg` 把 `3rd/miniaudio/extras/stb_vorbis.c` 编成
 独立目标（Makefile 的 `vorbis.o`、luamake 的 source），`audio.c` 只留 header-only include。
@@ -87,20 +87,19 @@ pin 低于 `e4a9430` 时 `.ogg` 一律返回 `MA_INVALID_FILE`（“Invalid file
 `patches/soluna/0003-miniaudio-vorbis.patch` 按官方两段式配方补解码器（实现段的
 `L` / `R` / `C` 宏要 `#undef`）；该补丁已随 pin 升级删除。
 
-### `0004-web-highdpi.patch`
+### 超采样：`main.game` 的 `high_dpi`（不需要补丁）
 
-Web 端自绘 UI 的圆角是逐设备像素横条，1 物理像素台阶在 DPR=1 的窗口上很明显，
-而 MSAA 对整数像素边界无效。补丁做三件事：
+Web 端还需要一层超采样：后备缓冲 = CSS×dpr，浏览器合成时缩回，等效 SSAA。这部分
+**不需要引擎补丁**：`main.game` 写 `high_dpi : true`（soluna 原生设置，
+`init_desc` 会落到 `sapp_desc`），站点壳再把 `devicePixelRatio` 抬到 ≥2
+（`?pvz_ss=1` 回退对照，3 倍封顶）。
 
-- wasm 的 `entry.c` 打开 `d.high_dpi = true`（写在 `init_settings` 之后：Lua 的
-  `init` 回调会把 `high_dpi` 覆写回 `main.game` 的默认值），让 canvas 后备缓冲扩到
-  CSS 尺寸的 N 倍，浏览器再缩回，等效 SSAA；站点壳把 `devicePixelRatio` 抬到 ≥2
-  （`?pvz_ss=1` 回退对照），3 倍封顶。
-- `get_app_info` / `render_target_swapchain` 在 wasm 下直接用 framebuffer 像素做坐标
-  空间（不除 `sapp_dpi_scale()`）：只放大画布不够，几何还得按物理像素建才能吃到超采样。
-- `appevent.h` 的鼠标/触摸坐标与 resize 也不再折成逻辑像素，三层同一套坐标。
+之前曾需要 `0004-web-highdpi.patch` 把尺寸/投影/输入三处换成 framebuffer 像素，原因是
+自绘圆角那时是「逐行横条」，几何被量化在像素网格上，不改坐标空间的话超采样只能
+改善贴图采样、对几何边缘无效。现在圆角走片元 SDF（见上一节），几何不再量化，
+坐标空间保持上游语义（设计 → 逻辑像素）即可，补丁已退役。
 
-native 保持 1x（Retina 上整屏 ×4 是真实填充率，没验过性能）。
-改完必须重编 wasm；旧 runtime 不会自动具备。
-完整的成因与原理（为什么 MSAA 无效、坐标空间怎么切、几何侧还要做什么）见
+native 跟着 `main.game` 一起开：dpr=1 的屏幕无变化，macOS Retina 会变成 4 倍填充，
+未验过性能，不想要就删掉那一行。改 `main.game` 后要重编 wasm / 重建镜像才会生效。
+完整的成因与原理（为什么 MSAA 无效、SDF 怎么算、横条路径为什么以前要换坐标）见
 [issue-ui-antialias.md](issue-ui-antialias.md)。

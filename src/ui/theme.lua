@@ -81,16 +81,16 @@ M.RADIUS = {
 -- 首选路径：extlua 材质（clibs/pvzmat）里的 SDF 分支。片元里算圆角矩形的有向距离场，
 -- 1px 解析覆盖 = 任意缩放比都平滑（等价 CSS/Cairo 的矢量光栅化）；一个形状只占 1 个
 -- quad，也不依赖超采样。拿不到模块（单测 / 没编 side module）时退回下面的 band。
--- 回退路径 band：按「整设备像素」建横条，几何相同的相邻行合并成一条 quad。
--- 为什么按设备像素建、而不是设计像素：
+-- 回退路径 band：按「整窗口像素」建横条，几何相同的相邻行合并成一条 quad。
+-- 为什么按窗口像素建、而不是设计像素：
 -- * 引擎对 quad 的「位置」按层缩放做 1/256 定点、右移截断，「尺寸」却是 shader 里的浮点乘。
---   设计坐标里 1px 一行的 band 因此和下一行错开 ≤1/256 设备 px：跨过某个像素中心就是
+--   设计坐标里 1px 一行的 band 因此和下一行错开 ≤1/256 窗口 px：跨过某个像素中心就是
 --   一道 1px 横线（透出后面的描边，悬停回弹时边界逐帧扫过中心，看着像“横线在闪”）；
 --   半透明色（投影/遮罩）则会把 alpha 叠两遍，投影上多一道深线。
--- * 现在：行边界直接取整到设备 px（相邻 band 共用同一条边），再在一个把缩放抵消成 1 的
+-- * 现在：行边界直接取整到整窗口 px（相邻 band 共用同一条边），再在一个把缩放抵消成 1 的
 --   layer 里画（K = 1.0001 / S；1.0001 是为了让引擎的 fix12 落在 4096 而不是 4095）。
 --   位置和尺寸落回同一个整数网格，相邻 band 严丝合缝：既不漏缝、也不重复叠 alpha。
--- * 圆弧的左右边界不再取整：每行的左/右沿是浮点设备 px，落在整像素之外的覆盖量用一条
+-- * 圆弧的左右边界不再取整：每行的左/右沿是浮点窗口 px，落在整像素之外的覆盖量用一条
 --   1px、alpha 打折的边条补出来（覆盖率抗锯齿）。只靠 1px 台阶的硬边在 1080p 上看着就是
 --   锯齿，加了边条之后轮廓是连续的。
 -- S 由 Canvas:resize 通过 src/core/screen.lua 同步；换了窗口比例，几何在下一帧懒重建一次。
@@ -128,9 +128,9 @@ end
 
 local DRAW_SCALE_FIX = 1.0001   -- 见上：把 fix12 钉在 4096
 
--- 每设计 px 最多采几行：S ≤ 4 时恰好就是「一设备像素一行」（采样粒度最细）；
+-- 每设计 px 最多采几行：S ≤ 4 时恰好就是「一窗口像素一行」（采样粒度最细）；
 -- 封顶是为了 4K/8K 下别让 quad 数跟着屏幕线性翻倍。
--- 曾经是 2：DPR=3 的手机/Retina 上一行会摊到 1.5 设备 px，圆弧台阶变成 2px 一级，
+-- 曾经是 2：S 很大时一行会摊到多个窗口像素（S=1.5 时 1.5 个），圆弧台阶成倍变粗，
 -- 肉眼就是「锯齿明显」——这也是把上限抬到 4 的原因。
 local ROWS_PER_DESIGN_PX = 4
 
@@ -149,7 +149,7 @@ local function cover(color, cov)
 	return (a << 24) | (color & 0xffffff)
 end
 
--- 画一条横带里的 [x0, x1) 覆盖区间（设备 px 浮点）：整像素部分用一条 quad，
+-- 画一条横带里的 [x0, x1) 覆盖区间（窗口 px 浮点）：整像素部分用一条 quad，
 -- 两头不足一像素的用 1px、alpha 打折的边条补，轮廓因此没有硬台阶。
 local function span(quads, color, x0, x1, y0, y1)
 	local hy = y1 - y0
@@ -178,7 +178,7 @@ local function span(quads, color, x0, x1, y0, y1)
 	end
 end
 
--- 只算几何：返回 W、H（设备 px）与每行的 y0/y1（整数设备 px）
+-- 只算几何：返回 W、H（窗口 px）与每行的 y0/y1（整数窗口 px）
 local function plan_bands(w, h, S)
 	local W = math.max(1, math.floor(w * S + 0.5))
 	local H = math.max(1, math.floor(h * S + 0.5))
@@ -195,7 +195,7 @@ local function plan_bands(w, h, S)
 	return W, H, bands
 end
 
--- 圆角在某一行的左右边界（设备 px）：从形状自己的坐标算，yc 是这一行的中心
+-- 圆角在某一行的左右边界（窗口 px）：从形状自己的坐标算，yc 是这一行的中心
 local function edges(r, h, W, S, yc)
 	if r <= 0 then
 		return 0, W
@@ -226,15 +226,15 @@ local function round_rect(w, h, color, radius, opts)
 		w = w,              -- 设计尺寸（进度条、布局按它算）
 		h = h,
 		radius = r,         -- 设计半径（调试/测试看）
-		scale = nil,        -- 当前几何是按哪个设备比例建的
-		W = w,              -- 当前几何的设备尺寸
+		scale = nil,        -- 当前几何是按哪个窗口比例建的
+		W = w,              -- 当前几何的窗口尺寸
 		H = h,
-		bands = {},         -- 设备 px，从 0 连续铺到 H
+		bands = {},         -- 窗口 px，从 0 连续铺到 H
 		quads = {},
 		sdf = nil,          -- SDF 路径：预打包的材质 stream
 		sdf_scale = nil,
 	}
-	-- SDF 路径：尺寸/半径/描边都换算成整设备像素，颜色沿用主题的 0xAARRGGBB
+	-- SDF 路径：尺寸/半径/描边都换算成整窗口像素，颜色沿用主题的 0xAARRGGBB
 	local function build_sdf(S)
 		local W = math.max(1, math.floor(w * S + 0.5))
 		local H = math.max(1, math.floor(h * S + 0.5))
@@ -248,7 +248,7 @@ local function round_rect(w, h, color, radius, opts)
 	end
 	local function build(S)
 		local W, H, bands = plan_bands(w, h, S)
-		-- 上下描边必须取同一个「整设备像素」厚度。rim*S 常带小数（S≈0.857 时 3*S=2.57），
+		-- 上下描边必须取同一个「整窗口像素」厚度。rim*S 常带小数（S≈0.857 时 3*S=2.57），
 		-- 如果上下各自按设计坐标判窗口，一侧进 3 行、另一侧只进 2 行，底部描边就比顶部
 		-- 细一档，看着还是「底边不对」。四舍五入成整数后两侧共用。
 		local rim_px = 0
@@ -256,16 +256,16 @@ local function round_rect(w, h, color, radius, opts)
 			rim_px = math.min(math.floor(H / 2), math.max(1, math.floor(rim * S + 0.5)))
 		end
 		local inner_h_dev = H - rim_px * 2
-		local dri = math.max(0, r - rim) * S      -- 内圈圆角半径（设备 px）
+		local dri = math.max(0, r - rim) * S      -- 内圈圆角半径（窗口 px）
 		-- 先把几何相同（直边段）的相邻行并成一条，再建 quad
 		local merged = {}
 		for i = 1, #bands do
 			local b = bands[i]
 			local lo, ro = edges(r, h, W, S, b.yc)
-			b.dx = lo                      -- 调试/测试用：这一行左侧内缩量（设备 px，浮点）
+			b.dx = lo                      -- 调试/测试用：这一行左侧内缩量（窗口 px，浮点）
 			local li, ri
 			if rim_px > 0 then
-				-- uc 是「相对内圈顶边」的带中心（设备 px）；到底边的距离必须用 inner_h_dev - uc，
+				-- uc 是「相对内圈顶边」的带中心（窗口 px）；到底边的距离必须用 inner_h_dev - uc，
 				-- 不能用 H - uc：那样底部的内圈会多伸出 rim 厚，把整条底部描边盖掉
 				-- （表现是胶囊底边没有深棕边、直接是填充色，看起来「底边是错的」）。
 				local uc = (b.y0 + b.y1) / 2 - rim_px
@@ -308,7 +308,7 @@ local function round_rect(w, h, color, radius, opts)
 	shape.draw = function(self, batch, x, y)
 		local S = screen.scale
 		if SDF then
-			-- 一个 quad 画完：尺寸/圆角/描边都是设备像素，位置交给 canvas layer（不能再套 K layer，
+			-- 一个 quad 画完：尺寸/圆角/描边都是窗口像素，位置交给 canvas layer（不能再套 K layer，
 			-- 那会把位置也乘上 K）。边缘由片元里的 SDF 解析覆盖，不依赖超采样。
 			if self.sdf_scale ~= S then
 				build_sdf(S)

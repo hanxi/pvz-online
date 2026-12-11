@@ -1,11 +1,10 @@
 # soluna 本地补丁
 
 上游 pin `bf26cfc`（`Merge pull request #130 from yuchanns/feat/rt-sprite-flags`）。
-当前两个补丁：
+当前一个补丁：
 
 | 文件 | 作用 | 状态 |
 | --- | --- | --- |
-| `0004-web-highdpi.patch` | wasm 开 high_dpi 做超采样 + 输入/尺寸统一用物理像素 | 在用 |
 | `0005-drawmgr-external-group.patch` | 外部材质分块时不把无纹理图元并进有纹理的批 | 在用 |
 
 ```sh
@@ -16,25 +15,11 @@ make engine-patches   # 幂等；engine / web-ext 已依赖
 Dockerfile 的 `runtime` 阶段用同样的判定再打一次（上下文可能带开发机已打的补丁）。
 打完 `git status` 显示 `3rd/soluna (modified content)` 属预期。
 
-## 0004-web-highdpi
-
-文件名里的能力就三件事，**没有 MSAA**（试过：4x 采样对自绘 UI 的整数像素横条无效）：
-
-- `entry.c`：wasm 下 `d.high_dpi = true`。站点壳把 `devicePixelRatio` 抬到 ≥2，
-  sokol 把 canvas 后备缓冲扩到 CSS×dpr，浏览器再双线性缩回，等效 SSAA。赋值**必须
-  写在 `init_settings` 之后**：Lua 的 `init` 回调走 `soluna.app.init_desc`，会按
-  `main.game` 的默认值把 `high_dpi` 覆写回 `false`（不改 `main.game` 是因为 native
-  不该跟着开）。
-- `entry.c` 的 `get_app_info` 与 `render_target.c` 的 `render_target_swapchain`：
-  wasm 下**坐标空间直接用 framebuffer 像素**，不再除 `sapp_dpi_scale()`。只放大 canvas
-  不够：soluna 默认把 Lua 侧尺寸折回逻辑（CSS）像素，几何就仍落在 CSS 像素网格上，
-  超采样只对贴图采样有效、对自绘圆角的边缘无效。`dpi_scale` 置 1 后 scissor 也不折算。
-- `appevent.h`：鼠标/触摸坐标不再除 `sapp_dpi_scale()`，`RESIZED` 传
-  `framebuffer_width/height`；三者（Lua 尺寸、绘制坐标、输入坐标）同一套物理像素。
-
-native 保持上游语义（`high_dpi` 未开、`dpi_scale == 1`，行为与改动前一致）。
-改完必须重编 wasm（`make web-ext`）或重建镜像；旧 runtime 不会自动具备。
-为什么 MSAA 不行、为什么坐标空间也得换，见 [../../docs/issue-ui-antialias.md](../../docs/issue-ui-antialias.md)。
+> 超采样**不需要补丁**了：`main.game` 写 `high_dpi : true` 就行（soluna 原生设置，
+> 上游 `init_desc` 会把它落到 `sapp_desc`）。Web 端由站点壳把 `devicePixelRatio` 抬到
+> ≥2（`website/src/main.ts`）→ 后备缓冲 = CSS×dpr，浏览器缩回 = 等效 SSAA。
+> 之前还需要把坐标空间换成 framebuffer 像素（`0004`），是因为自绘圆角是“逐行横条”、
+> 几何被量化在像素网格上；现在圆角走片元 SDF，几何不再量化，坐标空间保持上游语义即可。
 
 ## 0005-drawmgr-external-group
 
@@ -51,6 +36,10 @@ native 保持上游语义（`high_dpi` 未开、`dpi_scale == 1`，行为与改�
 
 ## 历史
 
+- `0004-web-highdpi.patch`：wasm 强开 `high_dpi` 并把尺寸/投影/输入三处换成 framebuffer
+  像素。改完 SDF 圆角后这三处坐标改动不再必要（几何不再被像素量化），`high_dpi` 也改由
+  `main.game` 设置，补丁退役。拿掉坐标空间后的差异：band 回退路径又回到 CSS 像素
+  粒度（只在 `PVZ_UI_SDF=0` / 单测时才会走到），SDF 羽化宽度从 1 设备 px 变成 dpr 设备 px。
 - `0003-miniaudio-vorbis.patch`：按 miniaudio 官方配方给 `audio.c` 编入 stb_vorbis，
   让 `.ogg` 能解码。上游 `e4a9430 link vorbis/ogg` 把 `3rd/miniaudio/extras/stb_vorbis.c`
   改成独立编译单元（Makefile 的 `vorbis.o`、luamake 的 source），`audio.c` 只留
