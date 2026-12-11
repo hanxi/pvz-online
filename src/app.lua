@@ -156,7 +156,33 @@ function App:bind()
 	self.cb.mouse_scroll = function(y, x)
 		top_call("mouse_scroll", y, x)
 	end
+
+	-- 触屏：sokol 把单指触摸单独发成 touch_begin/moved/end，且已经 preventDefault 掉
+	-- （浏览器不会再补发兼容鼠标事件），而场景只认鼠标。移动端没有 hover，手指第一次
+	-- 落点就是「移到这里」：按下前补一次 move，抬起时再 move 一次（松手位置可能和最后
+	-- 一次 moved 不同）。坐标已经是 framebuffer 物理像素，与 mouse_* 同一套坐标系
+	-- （见 3rd/soluna/src/appevent.h 的 get_xy / touch_message）。
+	local function touch_move(x, y)
+		self:mouse_move(x, y)
+	end
+	self.cb.touch_begin = function(x, y)
+		touch_move(x, y)
+		self.cb.mouse_button(0, true)
+	end
+	self.cb.touch_moved = function(x, y)
+		touch_move(x, y)
+	end
+	self.cb.touch_end = function(x, y)
+		touch_move(x, y)
+		self.cb.mouse_button(0, false)
+	end
+	self.cb.touch_cancelled = function()
+		-- 被系统手势打断（来电、切后台）：按松开处理，别让按钮卡在 pressed
+		self.cb.mouse_button(0, false)
+	end
+
 	self.cb.window_resize = function(w, h)
+		-- Web 端 high_dpi 下这里是 framebuffer（物理）像素，与 Canvas.scale 同一坐标系
 		self.canvas:resize(w, h)
 		top_call("window_resize", w, h)
 	end

@@ -11,6 +11,7 @@
 // `?pvz_stream=0` 之类的 query 会转成 Lua 侧 os.getenv 可见的 PVZ_* 变量（Module.ENV），
 // 这是浏览器里关闭边玩边下 / 开调试开关的入口。
 import { startSoluna, writeFiles, type RuntimeFile, type SolunaModule } from './runtime'
+import { installMobileShell } from './mobile'
 import './style.css'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#canvas')
@@ -219,6 +220,8 @@ async function pump(module: SolunaModule, tiers: Tier[]): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  // 移动端竖屏门要在加载卡片之前就在：手机竖着拿时先提示横屏，别让玩家等完几十 MB
+  installMobileShell()
   initLoadingArt()
   startTips()
   setProgress(0, 0, '正在读取清单…')

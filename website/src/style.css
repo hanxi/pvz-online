@@ -3,15 +3,29 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #0f2c0c;
+  /* 与 main.game 的 background (0x0a1a0a) 一致：canvas 等比留边与页面底色不能有色差 */
+  background: #0a1a0a;
   color: #f6efd2;
   font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  /* 移动端：禁掉下拉刷新/橡皮筋、长按选中、以及页面级手势，全部交给游戏 */
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 #canvas {
+  position: fixed;
+  inset: 0;
   display: block;
+  /* 先用 vh 兜底，再让 dvh 跟着移动浏览器地址栏收起/展开变化；
+     尺寸变了 sokol 会发 window_resize，Canvas 会重算缩放 */
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* ---- 首屏加载：游戏背景 + 奶油卡片 + 胶囊进度条（与游戏内 UI 同一套形状） ---- */
@@ -19,9 +33,11 @@ body {
   position: fixed;
   inset: 0;
   z-index: 10;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   transition: opacity 0.45s ease;
 }
 
@@ -144,7 +160,7 @@ body {
 /* ---- 错误条：加载失败 / 运行时退出时才出现 ---- */
 #status {
   position: fixed;
-  bottom: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
   left: 50%;
   z-index: 20;
   max-width: min(720px, 88vw);
@@ -165,8 +181,8 @@ body {
 /* 后台预取进度：不遮画面、不拦输入，只在右下角提示还剩多少 */
 #hint {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
   padding: 6px 12px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.55);
@@ -179,4 +195,68 @@ body {
 #hint[hidden],
 #hint:empty {
   display: none;
+}
+
+/* ---- 移动端横屏提示：只在自动横屏失败（iOS Safari）时出现，顶部一条，不拦输入 ---- */
+#rotate {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 15;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 6px 8px 6px 16px;
+  border: 3px solid #4a2412;
+  border-radius: 999px;
+  background: #f6efd2;
+  box-shadow: 0 5px 0 rgba(58, 27, 12, 0.35), 0 10px 24px rgba(0, 0, 0, 0.35);
+  color: #7a4a26;
+  font-size: 13px;
+  line-height: 1.2;
+  transform: translateX(-50%);
+}
+
+#rotate[hidden] {
+  display: none;
+}
+
+.rt-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rt-btn {
+  flex: none;
+  padding: 6px 14px;
+  border: 2px solid #4a2412;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #bdf04d, #8cc81f);
+  color: #4a2412;
+  font: inherit;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rt-btn:active {
+  transform: translateY(2px);
+}
+
+.rt-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #7a4a26;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
 }

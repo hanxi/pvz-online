@@ -243,10 +243,29 @@ function addAudioTiers(paths, tiers, deferred) {
 }
 
 async function copyDeployHeaders() {
-  // Cloudflare Pages 的响应头文件（COOP/COEP + 压缩/缓存规则）。public/ 是生成目录，
+  // Cloudflare Pages 的响应头文件（COOP/COEP + 压缩/缓存规则）。public/ 是生成 目录，
   // 源文件放在 website/_headers，这里拷过去，dist/_headers 会被 Pages 读取；
   // nginx 托管用不到它（头在 docker/nginx.conf），两处口径要一起改。
   await copyFile(path.join(websiteDir, '_headers'), path.join(websiteDir, 'public', '_headers'))
+}
+
+// 主屏启动（PWA）的形态与方向：Android 直接按 orientation 启动，iOS 16.4+ 的主屏
+// Web App 也读它（Safari 标签页里没有全屏/方向锁，只能靠 mobile.ts 的提示）。
+// 文件名用 .json：静态托管/nginx 默认就把它当 application/json，不会被当附件下载。
+async function writeWebAppManifest() {
+  const manifest = {
+    name: '植物大战僵尸 · Soluna',
+    short_name: '植物大战僵尸',
+    lang: 'zh-CN',
+    start_url: './',
+    scope: './',
+    display: 'fullscreen',
+    orientation: 'landscape',
+    background_color: '#0a1a0a',
+    theme_color: '#0a1a0a',
+  }
+  const file = path.join(websiteDir, 'public', 'manifest.json')
+  await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`)
 }
 
 async function main() {
@@ -274,7 +293,8 @@ async function main() {
   const { count, manifest } = await copyGameFiles()
   const hasLoading = await copyLoadingArt()
   await copyDeployHeaders()
-  process.stdout.write(`runtime: ${path.relative(websiteDir, runtimeDir)}（${runtimeCount} files）  game: ${count} files（mode ${manifest.mode}，boot ${manifest.boot.length}，${manifest.tiers.length} 个预取层）  loading: ${hasLoading ? '有 背景图' : '无背景图'}  deploy: _headers\n`)
+  await writeWebAppManifest()
+  process.stdout.write(`runtime: ${path.relative(websiteDir, runtimeDir)}（${runtimeCount} files）  game: ${count} files（mode ${manifest.mode}，boot ${manifest.boot.length}，${manifest.tiers.length} 个预取层）  loading: ${hasLoading ? '有 背景图' : '无背景图'}  deploy: _headers + manifest.json\n`)
 }
 
 main().catch((error) => {

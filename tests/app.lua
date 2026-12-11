@@ -239,6 +239,35 @@ do
 	package.loaded["src.scenes.__yield_probe"] = nil
 end
 
+-- 6) 触屏：sokol 把单指触摸单独发成 touch_begin/moved/end（已经 preventDefault，
+--    浏览器不会补发兼容鼠标事件），而场景只认鼠标 —— 移动端不翻译就是“点了没反应”
+do
+	reset()
+	local app = new_app()
+	def.need = nil
+	assets.next_gate = nil
+	app:switch("__probe")
+
+	app.cb.touch_begin(640, 360)
+	check("触摸按下：先移到落点，再按下",
+		log_count("move") == 1 and log_count("input") == 1, table.concat(LOG, ","))
+	check("触点按 framebuffer → 设计坐标换算",
+		math.abs(app.mouse.dx - 960) < 1e-6 and math.abs(app.mouse.dy - 540) < 1e-6,
+		("%s,%s"):format(tostring(app.mouse.dx), tostring(app.mouse.dy)))
+
+	app.cb.touch_moved(600, 400)
+	check("触摸拖动 = 鼠标移动",
+		log_count("move") == 2 and log_count("input") == 1, table.concat(LOG, ","))
+
+	app.cb.touch_end(600, 400)
+	check("触摸抬起：补一次移动后松开",
+		log_count("move") == 3 and log_count("input") == 2, table.concat(LOG, ","))
+
+	app.cb.touch_begin(700, 300)
+	app.cb.touch_cancelled(700, 300)
+	check("触摸被系统打断也补松开", log_count("input") == 4, table.concat(LOG, ","))
+end
+
 print("")
 if failures > 0 then
 	print(("FAILED: %d 项"):format(failures))
