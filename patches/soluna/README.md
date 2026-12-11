@@ -1,6 +1,6 @@
 # soluna 本地补丁
 
-**当前没有补丁。** 上游 pin 是 `aad3079`（`bugfix`，对应
+**当前没有补丁。** 上游 pin 是 `899cca4`（`add solid/noalpha pipeline`，其中 `aad3079 bugfix` 对应
 [issue #127](https://github.com/cloudwu/soluna/issues/127)），我们原先那份
 `0001-spritemgr-repack-coords.patch` 修的两个 bug 都已进上游，因此删除。
 
@@ -23,12 +23,15 @@
 注意 `aad3079` 重排了 `struct sprite_rect`（`texid` 缩成 `uint16`、新增 `flags`），
 所以旧补丁与它不兼容；升级 pin 与删补丁必须同时做。
 
-## 没有跟的后续提交
+## 后面的 `899cca4 add solid/noalpha pipeline`（已跟）
 
-- `899cca4 add solid/noalpha pipeline`：`drawmgr` 按 sprite `flags` 分批、
-  默认材质见到 `SOLID` 就关 alpha 混合。本项目不传 `solid`（美术是软边，靠打包期
-  `PAD`/引擎偏移解决），拿不到收益，而它改了默认材质的绘制路径，故暂不跟。
-- `blit_border` 仍未复制四个角（issue #127 第 3 点）。同上，不开 `solid` 就无影响。
+`drawmgr` 按 sprite `flags` 分批、默认材质见到 `SPRITE_FLAG_SOLID` 就关 alpha 混合。
+本项目不传 `solid`（美术是软边，靠引擎给每个 sprite 顶/左留的 1px 解决），拿不到这个收益，
+但它的新增路径对我们无行为影响（不带 solid 时与 `aad3079` 一致，详见
+[docs/issue-texquad-uv-bleed.md](../../docs/issue-texquad-uv-bleed.md)「上游 899cca4」一节），
+所以跟到它以免和上游 HEAD 分叉。
+
+仍未修：`blit_border` 不复制四个角（issue #127 第 3 点）。不开 `solid` 就无影响。
 
 ## 曾经的补丁：`0002-uv-clamp.patch`（已撤销）
 

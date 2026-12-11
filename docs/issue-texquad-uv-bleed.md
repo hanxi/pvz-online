@@ -321,22 +321,44 @@ index 4dfc4e0..acdf64f 100644
  struct sprite_bank {
 ```
 
-仍未修：`image.blit_border` 的四个角。本项目不用 `solid` 标记，所以不受影响。
-
 ## 上游 aad3079 收口：本地补丁已删
 
 我们把上面这份分析贴进 #127 后，cloudwu 当天晚上给了等价改法，pin 随之从 `eaf1577`
-升到 `aad3079 bugfix`，`patches/soluna/0001-spritemgr-repack-coords.patch` 删除：
+升到 `aad3079 bugfix`（后来又跟到 `899cca4`，见下节），
+`patches/soluna/0001-spritemgr-repack-coords.patch` 删除：
 
 - 坐标污染：`gen_rect_uv` 开头先 `rect->u &= 0xffff; rect->v &= 0xffff;` 再 `|= (sr->x+1) << 16`，
   旧 x 不再被 OR 进来（与我们「低 16 位干净重建」等价）；
 - solid 标记：`struct sprite_rect` 改成 `uint16_t texid; uint16_t flags;`，`SOLID_MASK`
   由 `0x80000000` 变 `1`，`pack_sprite` 判 `rect->flags & SOLID_MASK` 决定 `+2`。
 
-两个后续提交没有跟：
+## 上游 899cca4：noalpha 管线，已跟
 
-- `899cca4 add solid/noalpha pipeline`（当前 master HEAD）：`drawmgr` 按 `flags` 分批、
-  默认材质见到 `SOLID` 就关 alpha 混合。我们不传 `solid`，拿不到收益，而它改了默认材质
-  的绘制路径（用 `prim->sprite` 反查 rect），故 pin 停在 `aad3079`。
-- `blit_border` 四角**上游仍未修**。同上，不开 `solid` 就无影响。
+`899cca4 add solid/noalpha pipeline` 现在是 master HEAD，pin 随之从 `aad3079` 提到这里。
+逐行看的是本地这个对象（不是 issue 里的一句话）：
 
+- `drawmgr.c`：`append_default_material()` 多一个 `flags` 参数，分批条件从「texid 相同」变成
+  「texid 且 flags 都相同」。我们所有 sprite 的 flags 都是 0，分批边界与合并结果不变。
+- `material_default.c`：多一条 `noalpha` 管线，draw 时用 `prim->sprite - 1` 反查
+  `bank->rect[sprite].flags` 决定走哪条。这个反查是有界的：默认材质路径的 prim 由
+  `append_draw()` 保证 `0 < index < rect_n`，`index <= 0` 走外部材质；而 quad/text/clip/mask
+  都写 `prim.pos.sprite = -material_id`，不会落到这条路径；`material_default.new` 构造时
+  本来就强制要 `sprite_bank`，`m->bank` 非空。
+- `spritemgr.c/h`：`SOLID_MASK` 改名 `SPRITE_FLAG_SOLID`，语义不变。
+
+所以升级没有行为风险，代价只是重新编译一次 `make engine`。收益目前是零（本项目没有任何
+`solid = true` 的 sprite，`src/`、`tools/` 里 grep `solid` 零命中），跟上去是为了不再和上游
+HEAD 分叉：下一次改 `sprite_rect` 时不会又积累一个「只差一个提交」的 pending。
+
+`blit_border` 四角**上游仍未修**（`899cca4` 没碰 `image.c`：只拷了上/下两行与左右两列，
+`canvas_blit_border` 里没有 `(x-1,y-1)` 等四处角点拷贝）。不开 `solid` 就无影响。
+
+## 上游留给 yuchanns 的两条，与本仓库无关
+
+`899cca4` 之后 cloudwu 又提了两点，都不是给我们的：
+
+- **render target 应该带独立 flag**（能识别成 rt，再决定要不要 noalpha）。本项目不用
+  render target（`src/` 里没有 `render_target` / `render.target` 命中）。
+- **`premultiplied` 应该从 `struct texture_view` 挪到 sprite bank 的 flags**：预乘是 sprite
+  的属性而不是 texture 的属性，同一张图集里可以一部分预乘、一部分不预乘。本项目不开预乘
+  （`src/`、`clibs/` 里 grep `premult` 零命中，图集与部件贴图一律直通 alpha）。
