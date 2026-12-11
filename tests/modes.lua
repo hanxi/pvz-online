@@ -306,7 +306,8 @@ end
 
 -- 美术覆盖：297 关引用的实体里有多少条在骨架清单里有 rig（没骨架的会隐形但仍然可玩）。
 -- 口径是「清单里有骨架」（tools/manifest/rig_entities*.json），不是「本次导出到 gen/rigs 的套数」：
--- 干净克隆只导出默认可玩的 8 套，make assets-full 后两者一致。
+-- make assets rigs 默认已按全量清单导出；ASSETS_MINIMAL=1 时只剩 M1 的五个小样，
+-- 但这里仍按清单口径断言（运行时缺骨架会退到立绘静态兜底，见 src/view/actors.lua）。
 do
 	local refs = {}
 	for _, st in ipairs(stages) do

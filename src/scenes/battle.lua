@@ -392,19 +392,38 @@ end
 
 local function draw_mowers(self, batch, world)
 	-- IZ 关没有割草机（world.mowers = {}），不能按下标去取
+	-- 正式切片 assets/ui/mower.webp（图集名 mower）；缺图时退回彩色 quad 占位
+	local icon = sprites.get "mower"
+	local iw, ih = sprites.size "mower"
 	for row = 1, self.board.rows do
 		local mower = world.mowers[row]
 		if mower and (not mower.used or mower.active) then
 			local y = self.board:row_bottom(row) - 40
-			batch:add(self.mower_body, mower.x, y)
-			batch:add(self.mower_top, mower.x, y + 4)
+			if icon and iw > 0 and ih > 0 then
+				-- 底边对齐原 quad 的 y+34，宽高不超过 58×40
+				local s = math.min(58 / iw, 40 / ih)
+				batch:layer(s, mower.x - 2, y + 34 - ih * s)
+				batch:add(icon, 0, 0)
+				batch:layer()
+			else
+				batch:add(self.mower_body, mower.x, y)
+				batch:add(self.mower_top, mower.x, y + 4)
+			end
 		end
 	end
 end
 
 local function draw_projectiles(self, batch, world)
 	for _, p in ipairs(world.projectiles) do
-		if p.kind == "snow" then
+		local name = p.kind == "snow" and "fx_projectiles_snow" or "fx_projectiles_pea"
+		local icon = sprites.get(name)
+		local iw, ih = sprites.size(name)
+		if icon and iw > 0 and ih > 0 then
+			local s = 26 / math.max(iw, ih)
+			batch:layer(s, p.x - iw * s / 2, p.y - ih * s / 2)
+			batch:add(icon, 0, 0)
+			batch:layer()
+		elseif p.kind == "snow" then
 			batch:add(self.bullet_snow, p.x - 10, p.y - 10)
 			batch:add(self.bullet_glow_snow, p.x - 5, p.y - 5)
 		else

@@ -3,6 +3,8 @@
 local quad = require "soluna.material.quad"
 local text = require "src.ui.text"
 local sprites = require "src.view.sprites"
+local rig = require "src.view.rig"
+local rigs = require "gen.rigs"
 local Rules = require "src.battle.rules"
 local config = require "src.config"
 
@@ -11,6 +13,8 @@ Hud.__index = Hud
 
 local CARD_W, CARD_H, CARD_GAP = 96, 112, 10
 local CARD_X, CARD_Y = 300, 22
+-- 卡面立绘在卡片里的最大高度（立绘区从卡片顶部往下 24px 起）
+local CARD_ART_H = 66
 -- 顶栏高度按 APK 帧量测：棕色条 0..136，138 起已是草坪。
 -- 超过 Pool 场景的网格上沿（grid.y=172）就会把第 1 行植物的头顶压暗。
 local TOP_BAR_H = 138
@@ -25,6 +29,7 @@ function Hud.new(level)
 	self.iz = level.mode == "iz"
 	self.packet = sprites.get "packet"
 	self.overlay_alpha = 0
+	self.visuals = {}       -- kind -> { art = id, w, h } / { rig = Rig } / false（确认无外观）
 	-- IZ 的卡组是僵尸（花阳光放僵尸），普通关是植物
 	self.deck = (self.iz and level.izZombies) or level.deck
 
@@ -65,6 +70,36 @@ function Hud:def_of(kind)
 		return Rules.zombies[kind]
 	end
 	return Rules.plants[kind]
+end
+
+-- 卡面立绘：优先图集里的 portrait（cards 包，名字就是实体 key）。
+-- 没有立绘的实体（如 PeaPuff / LilyPad：只有骨架、没有 portrait 切片）用骨架
+-- idle 首帧兜底——状态切换时的插值在这里没用，静帧直接取首帧姿态。
+function Hud:card_visual(kind)
+	local got = self.visuals[kind]
+	if got ~= nil then
+		return got or nil
+	end
+	local art = sprites.get(kind)
+	if art then
+		local w, h = sprites.size(kind)
+		self.visuals[kind] = { art = art, w = w, h = h }
+		return self.visuals[kind]
+	end
+	local meta = rigs[kind]
+	if not meta then
+		self.visuals[kind] = false
+		return nil
+	end
+	local r = rig.new(kind, { unit = CARD_ART_H / meta.height })
+	if not r then
+		return nil      -- battle 图集本帧还没上传：不缓存，下一帧再建
+	end
+	r:play("idle")
+	r.blend_from = nil
+	r:update(0)
+	self.visuals[kind] = { rig = r }
+	return self.visuals[kind]
 end
 
 function Hud:card_at(x, y, world)
@@ -141,13 +176,15 @@ function Hud:draw(batch, world, scene)
 			batch:add(self.bar_bg, card.x, card.y)
 		end
 
-		local art = sprites.get(card.kind)
-		if art then
-			local aw, ah = sprites.size(card.kind)
-			local s = math.min(66 / aw, 66 / ah)
-			batch:layer(s, card.x + (card.w - aw * s) / 2, card.y + 24)
-			batch:add(art, 0, 0)
+		local art = self:card_visual(card.kind)
+		if art and art.art then
+			local s = math.min(CARD_ART_H / art.w, CARD_ART_H / art.h)
+			batch:layer(s, card.x + (card.w - art.w * s) / 2, card.y + 24)
+			batch:add(art.art, 0, 0)
 			batch:layer()
+		elseif art then
+			-- 骨架静帧：draw 的 (x, y) 是脚底中心
+			art.rig:draw(batch, card.x + card.w / 2, card.y + 24 + CARD_ART_H)
 		end
 
 		text.draw(batch, 2, def.name, card.x, card.y + card.h - 62, card.w, 24)

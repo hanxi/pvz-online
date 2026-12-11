@@ -1,5 +1,8 @@
--- 实体外观：把 World 的植物/僵尸同步为骨骼播放器实例（M1 只做骨骼，无立绘回退）。
+-- 实体外观：把 World 的植物/僵尸同步为骨骼播放器实例。
+-- 没有骨架的实体（纯数据融合体 / 美术缺口）退到图集里的卡面立绘做静态兜底：
+-- 宁可是张不动的图，也不要在草坪上隐形（见 AGENTS.md「实体在关卡里隐形」）。
 local rig = require "src.view.rig"
+local sprites = require "src.view.sprites"
 local rigs = require "gen.rigs"
 
 local M = {}
@@ -20,9 +23,42 @@ function M.new(opts)
 	return setmetatable({
 		plants = {},   -- [id] = { rig, entity }
 		zombies = {},  -- [id] = { rig, entity }
+		appear = {},   -- kind -> { rig = true } / { sprite = id, w, h } / false（确认无外观）
 		plant_h = PLANT_HEIGHT * cell_h / BASE_CELL_H,
 		zombie_h = ZOMBIE_HEIGHT * cell_h / BASE_CELL_H,
 	}, Actors)
+end
+
+-- 外观判定（带缓存）：骨骼优先；没有骨骼但图集里有立绘就用立绘。
+function Actors:appearance(kind)
+	local got = self.appear[kind]
+	if got ~= nil then
+		return got or nil
+	end
+	if rigs[kind] then
+		got = { rig = true }
+	else
+		local art = sprites.get(kind)
+		if art then
+			local w, h = sprites.size(kind)
+			got = { sprite = art, w = w, h = h }
+		else
+			got = false
+		end
+	end
+	self.appear[kind] = got
+	return got or nil
+end
+
+-- 立绘兜底：脚底中心对齐 (x, y)，高度按实体目标高度（与骨骼同一口径）
+local function draw_portrait(batch, look, x, y, height)
+	if not look or not look.sprite or look.h <= 0 then
+		return
+	end
+	local s = height / look.h
+	batch:layer(s, x - look.w * s / 2, y - look.h * s)
+	batch:add(look.sprite, 0, 0)
+	batch:layer()
 end
 
 local function make_rig(kind, height)
@@ -117,6 +153,8 @@ function Actors:draw_plants(batch, world)
 		local actor = self.plants[plant.id]
 		if actor then
 			actor.rig:draw(batch, plant.x, plant.y)
+		else
+			draw_portrait(batch, self:appearance(plant.kind), plant.x, plant.y, self.plant_h)
 		end
 	end
 end
@@ -150,6 +188,9 @@ function Actors:draw_zombies(batch, world)
 			else
 				actor.rig:draw(batch, zombie.x, zombie.y, nil, flip)
 			end
+		else
+			-- 立绘兜底不处理镜像：客户端僵尸立绘本身朝左，与 walk 默认朝向一致
+			draw_portrait(batch, self:appearance(zombie.kind), zombie.x, zombie.y, self.zombie_h)
 		end
 	end
 end
