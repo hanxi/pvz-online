@@ -50,16 +50,25 @@
   不引用客户端 UI 切片。
 - 静态 quad 在 `enter`/构造期建一次，禁止在 `frame` 里 `quad.quad(...)`；
   圆角横条按设备比例懒建。新增自绘 quad 同步 `tools/manifest/visual_baseline.txt`。
-- 圆角/胶囊用 `theme.chunk` / `pill` / `frame` / `card` / `bar`：几何按**整设备像素**切横条，
-  相邻 band 共用 y 边，在抵消缩放的 layer（`K = 1.0001 / S`）里画。
-  `ROWS_PER_DESIGN_PX = 4`，不要调小；行数低于 DPR 时台阶会成倍变粗。
-- 圆弧左右沿不取整：整像素部分一条 quad，不足一像素的两头补 1px、
+- 圆角/胶囊用 `theme.chunk` / `pill` / `frame` / `card` / `bar`，不要在控件里自己拼 quad。
+  默认路径是 extlua 材质里的**片元 SDF**（`clibs/pvzmat` 的 `rrect`）：一个形状 = 1 个 quad，
+  半径/描边换算成整设备像素，覆盖率在片元里解析算，边缘与屏幕缩放无关
+  （`PVZ_UI_SDF=0` 或没编 pvzmat 时退回下面的横条路径）。
+- 回退路径（单测 / 没编 pvzmat / `PVZ_UI_SDF=0`）按**整设备像素**切横条：相邻 band
+  共用 y 边，在抵消缩放的 layer（`K = 1.0001 / S`）里画；`ROWS_PER_DESIGN_PX = 4`，
+  不要调小（行数低于 DPR 时台阶会成倍变粗）。两条路径的尺寸口径一致（W/H 都是设备 px），
+  都只在换比例时重建一次。
+- 回退路径的圆弧左右沿不取整：整像素部分一条 quad，不足一像素的两头补 1px、
   alpha 按覆盖率打折的边条；边条只在构造期建，行内 quad 不重叠。
-- Web 端剩余台阶靠 `patches/soluna/0004-web-highdpi.patch` 开 `high_dpi`，
-  站点壳再把 devicePixelRatio 抬到 ≥2 做超采样（`?pvz_ss=1` 回退对照）。补丁同时把
-  wasm 的坐标空间改成 framebuffer 像素（`get_app_info` / `render_target_swapchain` /
-  `get_xy`），否则几何仍落在 CSS 像素网格上，超采样对圆角边缘无效。
+- Web 端的文字/精灵（以及回退横条）靠 `patches/soluna/0004-web-highdpi.patch` 开
+  `high_dpi`，站点壳再把 devicePixelRatio 抬到 ≥2 做超采样（`?pvz_ss=1` 回退对照）。
+  补丁同时把 wasm 的坐标空间改成 framebuffer 像素（`get_app_info` /
+  `render_target_swapchain` / `get_xy`），否则几何仍落在 CSS 像素网格上。
   **不要**改回 `sample_count = 4`：MSAA 对整数像素边界的横条无效。native 保持 1x。
+- 外部材质的 `bindings` 只存裸句柄（不持 Lua 引用）：材质工厂里新建的 view / image
+  必须挂到工厂返回的 table 上（如 `keepalive = { ... }`），否则 Lua GC 一跑
+  `sg_destroy_view` 就把句柄销毁，整批绘制静默消失（菜单开屏几秒后圆角全没，
+  战斗里因为每帧重写纹理槽才看不出）。
 - 描边容器用同一个形状（`round_rect` 的 `opts.rim`），描边与填充共用 band 网格；
   描边厚度先四舍五入成**整设备像素** `rim_px = round(rim * S)`，上下共用同一个值，
   内圈窗口是 `[rim_px, H - rim_px]`。不要按设计坐标分别判上下：`rim*S` 带小数时一侧

@@ -32,7 +32,23 @@ package.loaded["soluna.material.quad"] = {
 	end,
 }
 
+-- extlua 材质（圆角矩形 SDF）：单测里没有 cpath，用 mock 代替真正的 C 模块。
+-- rrect 只记录参数并返回一个假 stream（真模块返回 32B 的 batch stream）。
+local rrect_calls = {}
+package.loaded["ext.material.perspective_quad"] = {
+	rrect = function(w, h, radius, rim, fill, rim_color)
+		rrect_calls[#rrect_calls + 1] = {
+			w = w, h = h, radius = radius, rim = rim, fill = fill, rim_color = rim_color,
+		}
+		return "rrect:" .. #rrect_calls
+	end,
+}
+
 local theme = require "src.ui.theme"
+
+-- 下面的断言锁的是 band 回退路径的几何；SDF 路径单独在第 10 组验。
+theme.use_sdf(false)
+check("可显式关掉 SDF 退回 band", theme.uses_sdf() == false)
 
 -- 把形状画进假 batch：收集 quad 矩形与 layer 开合
 local function capture(shape, x, y)
@@ -372,6 +388,67 @@ do
 	theme.set_scale(1)
 	capture(shape)
 	check("描边容器：填充不盖住顶部/底部描边且上下等厚", bad == nil, bad)
+end
+
+-- 10) SDF 路径（extlua 材质）：一个圆角矩形只发 1 个 quad，尺寸/半径/描边按
+--    「整设备像素」算，位置直接用设备坐标，不能再开 layer（layer 会把位置也乘上 K）。
+-- 差异：band 路径一个胶囊在 2x 下是几十个 quad，SDF 路径 1 个；两者尺寸同口径（
+-- W/H 都是设备 px），所以同一个形状只需在换比例时重建一次。
+do
+	theme.use_sdf(true)
+	check("SDF 开关生效", theme.uses_sdf() == true)
+
+	local base = #rrect_calls
+	local shape = theme.pill(240, 92, 0xff00ff00)
+	local adds, opened = {}, 0
+	local batch = {
+		add = function(_, prim, px, py)
+			adds[#adds + 1] = { prim = prim, x = px, y = py }
+		end,
+		layer = function()
+			opened = opened + 1
+		end,
+	}
+	theme.set_scale(2)
+	shape:draw(batch, 100, 50)
+	local call = rrect_calls[#rrect_calls]
+	check("SDF：一个胶囊 = 1 个 quad", #adds == 1 and #rrect_calls == base + 1, tostring(#adds))
+	check("SDF：位置直接用设备坐标且不开 layer", opened == 0 and adds[1].x == 100 and adds[1].y == 50,
+		("layer=%d x=%s y=%s"):format(opened, tostring(adds[1] and adds[1].x), tostring(adds[1] and adds[1].y)))
+	check("SDF：尺寸/半径按设备像素（2x）",
+		call.w == 480 and call.h == 184 and call.radius == 92 and call.rim == 0 and call.fill == 0xff00ff00,
+		("%dx%d r=%d rim=%d"):format(call.w, call.h, call.radius, call.rim))
+
+	-- 同一比例下重画不重建（不在帧里白调 C）
+	local n = #rrect_calls
+	shape:draw(batch, 100, 50)
+	check("SDF：同比例重画不重建", #rrect_calls == n)
+
+	-- 换比例→设备尺寸/描边跟着变；描边按 round(rim*S) 取整（与 band 路径同口径）
+	local framed = theme.chunk(240, 92, 0xff00ff00, 46, { rim = 3, rim_color = 0xff0000ff })
+	local bad = nil
+	for _, S in ipairs({ 1, 0.6648, 0.8567, 2, 3 }) do
+		theme.set_scale(S)
+		framed:draw(batch, 0, 0)
+		local c = rrect_calls[#rrect_calls]
+		local want_rim = math.max(1, math.floor(3 * S + 0.5))
+		if c.w ~= math.floor(240 * S + 0.5) or c.h ~= math.floor(92 * S + 0.5) then
+			bad = ("S=%.4f 尺寸不对：%dx%d"):format(S, c.w, c.h)
+		elseif c.radius ~= math.floor(46 * S + 0.5) or c.rim ~= want_rim then
+			bad = ("S=%.4f 半径/描边不对：r=%d rim=%d（应 %d/%d）"):format(S, c.radius, c.rim,
+				math.floor(46 * S + 0.5), want_rim)
+		elseif c.rim_color ~= 0xff0000ff then
+			bad = ("S=%.4f 描边色丢了"):format(S)
+		end
+		if bad then
+			break
+		end
+	end
+	check("SDF：换比例后按设备像素重建半径/描边", bad == nil, bad)
+
+	theme.set_scale(1)
+	theme.use_sdf(false)
+	check("关掉 SDF 后回到 band", theme.uses_sdf() == false)
 end
 
 if failures == 0 then

@@ -1,11 +1,12 @@
 # soluna 本地补丁
 
 上游 pin `bf26cfc`（`Merge pull request #130 from yuchanns/feat/rt-sprite-flags`）。
-当前一个补丁：
+当前两个补丁：
 
 | 文件 | 作用 | 状态 |
 | --- | --- | --- |
 | `0004-web-highdpi.patch` | wasm 开 high_dpi 做超采样 + 输入/尺寸统一用物理像素 | 在用 |
+| `0005-drawmgr-external-group.patch` | 外部材质分块时不把无纹理图元并进有纹理的批 | 在用 |
 
 ```sh
 make engine-patches   # 幂等；engine / web-ext 已依赖
@@ -34,6 +35,19 @@ Dockerfile 的 `runtime` 阶段用同样的判定再打一次（上下文可能�
 native 保持上游语义（`high_dpi` 未开、`dpi_scale == 1`，行为与改动前一致）。
 改完必须重编 wasm（`make web-ext`）或重建镜像；旧 runtime 不会自动具备。
 为什么 MSAA 不行、为什么坐标空间也得换，见 [../../docs/issue-ui-antialias.md](../../docs/issue-ui-antialias.md)。
+
+## 0005-drawmgr-external-group
+
+`drawmgr.c` 把相邻、同一材质、同一贴图的外部材质图元并成一个 draw element；
+这一批用哪条 pipeline（premultiplied / straight alpha）由**第一个实例**的 sprite 标志决定。
+
+本工程的 `perspective_quad` 材质现在多了一个分支：`sprite == -2` 表示「圆角矩形 SDF」
+（无纹理，片元自己算覆盖）。原来的分组循环只对 `sprite >= 0` 校验贴图，所以
+「骨骼部件在前、圆角矩形在后」会把两者并成一批，圆角矩形被按 premultiplied 画，
+卡片投影（alpha 0x40）明显变脏。
+
+修法：`sprite < 0`（无纹理）的图元只和同样无纹理的一批；反向遇到有纹理的直接断开。
+上游若合并，删本文件并同步本页。
 
 ## 历史
 

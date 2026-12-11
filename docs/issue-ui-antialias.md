@@ -1,4 +1,4 @@
-# 自绘边框的锯齿：MSAA 无效，用等效 SSAA
+# 自绘边框的锯齿：MSAA 无效，SSAA 与片元 SDF
 
 （对 soluna#131「边框的锯齿有办法处理不？」的回答）
 
@@ -10,6 +10,7 @@
 | `high_dpi = true` | 必要，但只做这个不够 |
 | `high_dpi` + 坐标空间改 framebuffer 像素 | 有效 |
 | 几何按整设备像素切 + 左右沿覆盖率 alpha | 与上一条配合才彻底 |
+| 圆角矩形改走片元里的 SDF（解析覆盖） | 最彻底：与缩放、超采样都无关 |
 
 ## 1. 为什么 MSAA 无效
 
@@ -79,9 +80,50 @@ c.width === c.clientWidth * devicePixelRatio   // 例如 1646 === 823 * 2
 
 再确认点击仍命中：绘制、尺寸、输入必须是同一套像素。
 
-## 7. 给上游的建议
+## 7. 更彻底的做法：圆角交给片元里的 SDF
+
+锯齿的根因不是「分辨率不够」，而是几何本身是轴对齐横条拼出来的。圆角矩形可以直接
+算距离场，在片元里做 1px 解析覆盖（和 Skia/Cairo 光栅化同一口径），与屏幕缩放无关，
+也不需要超采样：
+
+```glsl
+float sd_rbox(vec2 p, vec2 b, float r) {      // 内部为负
+    vec2 q = abs(p) - b + vec2(r);
+    return min(max(q.x, q.y), 0.0) + length(max(q, vec2(0.0))) - r;
+}
+// fs：local 是相对中心、单位为设备像素
+float inside = -sd_rbox(v_local, v_half, v_radius);
+float cov = clamp(inside + 0.5, 0.0, 1.0);                       // 边缘覆盖
+float t   = clamp(inside - v_rim + 0.5, 0.0, 1.0);                // 描边内边界
+vec4  col = mix(v_rimc, v_fill, t);
+out_color = vec4(col.rgb, col.a * cov);
+```
+
+配套要点：
+
+- 一个形状 = 1 个 quad：顶点着色器按 `gl_VertexIndex` 自己展开，并向外多扩 1px
+  作为过渡带（否则最外圈采样不到 `cov < 1` 的部分，边缘又硬了）；
+- 宽/高/半径/描边全部用**设备像素**（设计坐标 × 缩放后再取整），描边上下左右自然等厚；
+- 在 soluna 里不必改引擎：这整套做成 extlua 外部材质的一个分支即可（多 6 个顶点属性，
+  总属性数 13，仍 ≤ 16）；
+- 代价：每个形状一次 draw call（可用实例化合批），以及 shader 多一个分支。
+
+## 8. 如果走外部材质，两个 API 侧的坑
+
+- **分组**：`drawmgr` 把相邻的同材质图元并成一个 element，premultiplied / straight
+  管线的选择取决于**第一个实例**的 sprite 标志。若新分支是无纹理图元（`sprite < 0`），
+  又紧跟在有纹理的实例后面，就会被并进去按错的混合模式画（半透明色明显发黑）。
+  建议：`append_external_material` 里对「有无纹理」也断开分组。
+- **生命周期**：`bindings` 只拷贝 view 的裸句柄，不持 Lua 引用。材质初始化时新建的
+  view / image 若没有自己持住，Lua GC 一跑 `__gc` 就 `sg_destroy_view`，之后整批绘制
+  静默失败；release 下 sokol 的校验是关掉的，日志里一条错都没有。让工厂返回表里
+  带上这些对象即可。
+
+## 9. 给上游的建议
 
 - 加一个「坐标空间语义」开关（logical / physical），把 `get_app_info`、
   `render_target_swapchain`、`get_xy` 三处一起切；
 - `init_desc` 覆写 `high_dpi` 这件事显式化（现在「C 侧设了、Lua 又改回去」很难排查）；
-- 若要支持 MSAA，`util_make_pipeline` 里同步 `sample_count`。
+- 若要支持 MSAA，`util_make_pipeline` 里同步 `sample_count`；
+- 圆角/胶囊这类纯色图元可以给一个内置的 SDF 材质（quad + 半径 + 描边色），
+  比在每个项目里重复一遍“横条 + 覆盖率边条”更省事。

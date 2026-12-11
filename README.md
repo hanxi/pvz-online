@@ -147,6 +147,8 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
 | `PVZ_LEGACY_BATTLE=1` | 绕过 Host 直接改 World（仅排查） |
 | `PVZ_SPROUT=off` | 关掉种植破土动画 |
 | `PVZ_FRAME_MS=N` / `PVZ_PERF=1` | 限制帧间隔 / 输出性能摘要 |
+| `PVZ_UI_SDF=0` | 圆角矩形退回逐行横条（band）路径；SDF 材质可疑时先关这里，不用重编 |
+| `PVZ_UI_TRACE=1` | 启动时打一行 `[UI] round_rect path = sdf/band` |
 
 Web 端环境变量由 query string 注入（`?pvz_stream=0&pvz_atlas_trace=1`），
 见 `website/src/main.ts` 的 `queryEnv`。

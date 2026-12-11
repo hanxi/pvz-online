@@ -73,12 +73,15 @@ M.RADIUS = {
 	panel = 30,      -- 大面板、加载卡
 }
 
--- 圆角矩形：按「整设备像素」建横条（band），几何相同的相邻行合并成一条 quad。
+-- 圆角矩形（chunk/pill/frame/card/bar/panel/board/footer 都走这里）：
 --   radius = 0     → 单个矩形
 --   radius = h/2   → 胶囊（两端是半圆）
---   第 5 个参数 opts = { rim = 3, rim_color = 0xff... } → 带描边的容器（同一个横条网格里
---   先画外圈描边、再画内圈填充），描边厚度因此逐行都相等，不会出现「描边忽粗忽细」。
+--   第 5 个参数 opts = { rim = 3, rim_color = 0xff... } → 带描边的容器。
 --
+-- 首选路径：extlua 材质（clibs/pvzmat）里的 SDF 分支。片元里算圆角矩形的有向距离场，
+-- 1px 解析覆盖 = 任意缩放比都平滑（等价 CSS/Cairo 的矢量光栅化）；一个形状只占 1 个
+-- quad，也不依赖超采样。拿不到模块（单测 / 没编 side module）时退回下面的 band。
+-- 回退路径 band：按「整设备像素」建横条，几何相同的相邻行合并成一条 quad。
 -- 为什么按设备像素建、而不是设计像素：
 -- * 引擎对 quad 的「位置」按层缩放做 1/256 定点、右移截断，「尺寸」却是 shader 里的浮点乘。
 --   设计坐标里 1px 一行的 band 因此和下一行错开 ≤1/256 设备 px：跨过某个像素中心就是
@@ -91,6 +94,28 @@ M.RADIUS = {
 --   1px、alpha 打折的边条补出来（覆盖率抗锯齿）。只靠 1px 台阶的硬边在 1080p 上看着就是
 --   锯齿，加了边条之后轮廓是连续的。
 -- S 由 Canvas:resize 通过 src/core/screen.lua 同步；换了窗口比例，几何在下一帧懒重建一次。
+local has_sdf, sdfmat = pcall(require, "ext.material.perspective_quad")
+local SDF = has_sdf and sdfmat.rrect ~= nil
+local TRACE = os.getenv("PVZ_UI_TRACE") ~= nil
+if os.getenv("PVZ_UI_SDF") == "0" then
+	SDF = false   -- 回退开关：SDF 材质出问题时先关这里，不用重编
+end
+
+function M.use_sdf(on)
+	SDF = (on ~= false) and has_sdf and sdfmat.rrect ~= nil
+	if TRACE then
+		print(("[UI] round_rect path = %s"):format(SDF and "sdf" or "band"))
+	end
+end
+
+function M.uses_sdf()
+	return SDF
+end
+
+if TRACE then
+	print(("[UI] round_rect path = %s"):format(SDF and "sdf" or "band"))
+end
+
 local screen = require "src.core.screen"
 
 function M.set_scale(s)
@@ -206,7 +231,21 @@ local function round_rect(w, h, color, radius, opts)
 		H = h,
 		bands = {},         -- 设备 px，从 0 连续铺到 H
 		quads = {},
+		sdf = nil,          -- SDF 路径：预打包的材质 stream
+		sdf_scale = nil,
 	}
+	-- SDF 路径：尺寸/半径/描边都换算成整设备像素，颜色沿用主题的 0xAARRGGBB
+	local function build_sdf(S)
+		local W = math.max(1, math.floor(w * S + 0.5))
+		local H = math.max(1, math.floor(h * S + 0.5))
+		local rdev = math.max(0, math.floor(r * S + 0.5))
+		local rimdev = 0
+		if rim > 0 then
+			rimdev = math.max(1, math.floor(rim * S + 0.5))
+		end
+		shape.sdf_scale = S
+		shape.sdf = sdfmat.rrect(W, H, rdev, rimdev, color, rim_color)
+	end
 	local function build(S)
 		local W, H, bands = plan_bands(w, h, S)
 		-- 上下描边必须取同一个「整设备像素」厚度。rim*S 常带小数（S≈0.857 时 3*S=2.57），
@@ -268,6 +307,15 @@ local function round_rect(w, h, color, radius, opts)
 	end
 	shape.draw = function(self, batch, x, y)
 		local S = screen.scale
+		if SDF then
+			-- 一个 quad 画完：尺寸/圆角/描边都是设备像素，位置交给 canvas layer（不能再套 K layer，
+			-- 那会把位置也乘上 K）。边缘由片元里的 SDF 解析覆盖，不依赖超采样。
+			if self.sdf_scale ~= S then
+				build_sdf(S)
+			end
+			batch:add(self.sdf, x, y)
+			return
+		end
 		if self.scale ~= S then
 			build(S)        -- 只在换了窗口比例后重建一次，不在帧里 new quad
 		end

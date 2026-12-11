@@ -39,6 +39,21 @@ struct pquad_payload {
 
 typedef char pquad_payload_size_check[sizeof(struct pquad_payload) == MATERIAL_DATA_SIZE ? 1 : -1];
 
+// 同一种材质的第二个分支：圆角矩形（SDF 解析抗锯齿）。
+// 用 ext->sprite 的特殊值标记，不需要第二个 material id（extlua_material 只能配一个 id）。
+#define PQUAD_RRECT (-2)
+
+// 12 字节：全部长度单位是设备像素（Lua 侧已经乘过 canvas 缩放）
+struct rrect_payload {
+	uint16_t w4, h4;     // 宽高 ×4（最大 16383px）
+	uint16_t rim565;     // 描边色 RGB565
+	uint8_t radius;      // 圆角半径
+	uint8_t rim;         // 描边宽度
+	uint32_t fill;       // 0xAARRGGBB（与主题调色板同格式）
+};
+
+typedef char rrect_payload_size_check[sizeof(struct rrect_payload) == MATERIAL_DATA_SIZE ? 1 : -1];
+
 struct pquad_inst {
 	float pos_h0[3];
 	float pos_h1[3];
@@ -47,6 +62,13 @@ struct pquad_inst {
 	float uv_rect[4];
 	float q[4];
 	struct color color;
+	// 圆角矩形分支（与 glsl 的属性声明顺序一致）
+	float rr_kind;
+	float rr_half[2];
+	float rr_radius;
+	float rr_rim;
+	float rr_fill[4];
+	float rr_rimc[4];
 };
 
 static int material_id = 0;
@@ -114,7 +136,34 @@ get_number_field(lua_State *L, int index, const char *field, float defv) {
 }
 
 static material_error
+submit_rrect(const struct rrect_payload *pl, const struct material_item *item, struct pquad_inst *inst) {
+	float w = (float)pl->w4 * 0.25f;
+	float h = (float)pl->h4 * 0.25f;
+	inst->rr_kind = 1.0f;
+	inst->rr_half[0] = w * 0.5f;
+	inst->rr_half[1] = h * 0.5f;
+	inst->rr_radius = (float)pl->radius;
+	inst->rr_rim = (float)pl->rim;
+	inst->rr_fill[0] = (float)((pl->fill >> 16) & 0xff) / 255.0f;
+	inst->rr_fill[1] = (float)((pl->fill >> 8) & 0xff) / 255.0f;
+	inst->rr_fill[2] = (float)(pl->fill & 0xff) / 255.0f;
+	inst->rr_fill[3] = (float)((pl->fill >> 24) & 0xff) / 255.0f;
+	inst->rr_rimc[0] = (float)((pl->rim565 >> 11) & 0x1f) / 31.0f;
+	inst->rr_rimc[1] = (float)((pl->rim565 >> 5) & 0x3f) / 63.0f;
+	inst->rr_rimc[2] = (float)(pl->rim565 & 0x1f) / 31.0f;
+	inst->rr_rimc[3] = 1.0f;
+	// position 是 quad 左上角（batch 已经把它换算成设备像素），vs 里 + half 得到中心
+	inst->position[0] = item->x;
+	inst->position[1] = item->y;
+	inst->position[2] = 0.0f;
+	return NULL;
+}
+
+static material_error
 submit_perspective_quad(const struct material_item *item, void *out) {
+	if (item->sprite == PQUAD_RRECT) {
+		return submit_rrect((const struct rrect_payload *)item->data, item, (struct pquad_inst *)out);
+	}
 	if (item->sprite < 0) {
 		return "Perspective quad needs a sprite";
 	}
@@ -170,6 +219,12 @@ pipeline_perspective_quad(sg_pipeline_desc *desc) {
 	desc->layout.attrs[ATTR_perspective_quad_uv_rect].format = SG_VERTEXFORMAT_FLOAT4;
 	desc->layout.attrs[ATTR_perspective_quad_q].format = SG_VERTEXFORMAT_FLOAT4;
 	desc->layout.attrs[ATTR_perspective_quad_color].format = SG_VERTEXFORMAT_UBYTE4N;
+	desc->layout.attrs[ATTR_perspective_quad_rr_kind].format = SG_VERTEXFORMAT_FLOAT;
+	desc->layout.attrs[ATTR_perspective_quad_rr_half].format = SG_VERTEXFORMAT_FLOAT2;
+	desc->layout.attrs[ATTR_perspective_quad_rr_radius].format = SG_VERTEXFORMAT_FLOAT;
+	desc->layout.attrs[ATTR_perspective_quad_rr_rim].format = SG_VERTEXFORMAT_FLOAT;
+	desc->layout.attrs[ATTR_perspective_quad_rr_fill].format = SG_VERTEXFORMAT_FLOAT4;
+	desc->layout.attrs[ATTR_perspective_quad_rr_rimc].format = SG_VERTEXFORMAT_FLOAT4;
 }
 
 static const struct material_hook perspective_quad_hooks[] = {
@@ -221,6 +276,59 @@ lperspective_quad_sprite(lua_State *L) {
 	return material_push(L, material_id, &item);
 }
 
+// 圆角矩形（SDF）图元：w/h/radius/rim 都是设备像素，颜色为 0xAARRGGBB。
+// 返回与 material_push 同格式的 stream（32B：16B 头 + 16B payload），
+// batch:add(stream, x, y) 使用；位置由 batch 的 layer 变换写入头部。
+static int
+lrrect(lua_State *L) {
+	if (material_id <= 0) {
+		return luaL_error(L, "Perspective quad material is not registered");
+	}
+	float w = (float)luaL_checknumber(L, 1);
+	float h = (float)luaL_checknumber(L, 2);
+	float radius = (float)luaL_checknumber(L, 3);
+	float rim = (float)luaL_checknumber(L, 4);
+	uint32_t fill = (uint32_t)luaL_checkinteger(L, 5);
+	uint32_t rimc = (uint32_t)luaL_checkinteger(L, 6);
+
+	int w4 = (int)(w * 4.0f + 0.5f);
+	int h4 = (int)(h * 4.0f + 0.5f);
+	if (w4 < 1) w4 = 1;
+	if (w4 > 0xffff) w4 = 0xffff;
+	if (h4 < 1) h4 = 1;
+	if (h4 > 0xffff) h4 = 0xffff;
+	int r = (int)(radius + 0.5f);
+	int rw = (int)(rim + 0.5f);
+	if (r < 0) r = 0;
+	if (rw < 0) rw = 0;
+	if (rw > 255) rw = 255;
+	// 圆角半径不能超过半宽 / 半高（w4/h4 是 ×4 像素，所以半宽是 /8）
+	int maxr = (w4 < h4 ? w4 : h4) / 8;
+	if (r > maxr) r = maxr;
+	if (r > 255) r = 255;
+
+	unsigned r8 = (rimc >> 16) & 0xff;
+	unsigned g8 = (rimc >> 8) & 0xff;
+	unsigned b8 = rimc & 0xff;
+
+	struct rrect_payload pl;
+	pl.w4 = (uint16_t)w4;
+	pl.h4 = (uint16_t)h4;
+	pl.rim565 = (uint16_t)(((r8 >> 3) << 11) | ((g8 >> 2) << 5) | (b8 >> 3));
+	pl.radius = (uint8_t)r;
+	pl.rim = (uint8_t)rw;
+	pl.fill = fill;
+
+	unsigned char buf[32];
+	memset(buf, 0, sizeof(buf));
+	int32_t *head = (int32_t *)buf;
+	head[3] = -material_id;   // batch 校验的材质标记
+	head[4] = PQUAD_RRECT;    // ext->sprite：走圆角矩形分支
+	memcpy(buf + 20, &pl, sizeof(pl));
+	lua_pushlstring(L, (const char *)buf, sizeof(buf));
+	return 1;
+}
+
 // 非 static：wasm side module 的 web_init.c 要把这个模块注册进统一的 extlua_init。
 int
 luaopen_ext_material_perspective_quad(lua_State *L) {
@@ -228,6 +336,7 @@ luaopen_ext_material_perspective_quad(lua_State *L) {
 	luaL_Reg l[] = {
 		{ "set_material_id", lset_material_id },
 		{ "sprite", lperspective_quad_sprite },
+		{ "rrect", lrrect },
 		{ "instance_size", NULL },
 		{ "hooks", NULL },
 		{ NULL, NULL },
