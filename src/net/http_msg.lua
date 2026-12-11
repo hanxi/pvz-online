@@ -190,8 +190,9 @@ local function content_length(headers)
 		return nil, "bad content-length"
 	end
 	local first
-	for part in value:gmatch("[^,]+") do
-		part = part:match("^%s*(.-)%s*$")
+	for raw in value:gmatch("[^,]+") do
+		-- Lua 5.5 的泛型 for 控制变量默认是 const，不能在循环体里重赋值。
+		local part = raw:match("^%s*(.-)%s*$")
 		if not part:match("^%d+$") then
 			return nil, "bad content-length"
 		end

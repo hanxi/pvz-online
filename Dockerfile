@@ -8,11 +8,14 @@
 #   site       node 把运行时与游戏文件打进 website/ 的 vite 站点 → nginx 静态托管，
 #              附带 pthread 必需的 COOP/COEP 响应头
 #
+# 另有一个 dev 阶段（tools/dev.sh 用）：只到 toolchain，不 COPY 源码，运行时以
+# 宿主 uid/gid 挂载仓库跑 make test / make verify；不参与站点产物，也不替代 native 运行。
+#
 # 阶段按输入切分，docker 层缓存跟着生效：改 src/ 只重跑 site（半分钟量级），
 # 改 assets/ 才重跑 resources，只有动 3rd/ 才重编 wasm。
 #
 # 前提：构建上下文里要带已检出的 3rd/ 子模块（runtime 阶段不联网 clone）：
-#   git submodule update --init --recursive
+#   make setup
 #
 # 构建与运行：
 #   docker build -t pvz-web .
@@ -62,6 +65,21 @@ RUN python3 -m pip install --no-cache-dir --break-system-packages -i "$PIP_INDEX
 	|| python3 -m pip install --no-cache-dir -i "$PIP_INDEX_URL" pillow numpy fonttools
 RUN emcc --version >/dev/null
 
+# 下游（runtime / resources / site）都按「工程根 = /src」COPY 与执行：
+# 少了这行 cwd 会是 /，export_rig.py 的 ROOT 推出 /，--src assets 与快照目录
+# 变成同一个文件（SameFileError），runtime 的 `cd /src/3rd/soluna` 也会找不到目录。
+WORKDIR /src
+
+# ---- 开发/测试工具容器：不 COPY 源码，运行时挂载仓库 ----
+# 只给 tools/dev.sh 用；不参与 Web 产物，也不替代 native 运行环境。
+# openssl 给 tests/tls，pkg-config 给可选的 make engine。
+FROM toolchain AS dev
+RUN apt-get update \
+        && apt-get install -y --no-install-recommends openssl pkg-config \
+        && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+CMD ["bash"]
+
 # emcc 编 soluna 时会按需拉 emdawnwebgpu port（remote port，从 GitHub releases 下 ~30MB）。
 # 它落在 /emsdk/upstream/emscripten/cache/ports —— 而这个目录属于 runtime 里那条
 # `luamake -compiler emcc` 的层：只要 3rd/ 变了那层就重建，port 又得从 GitHub 重下，
@@ -102,10 +120,10 @@ RUN find . -name .git -prune -exec rm -rf {} +
 
 # 子模块没检出时 luamake 会在很难懂的地方报错，这里提前拦一道
 RUN test -f 3rd/soluna/3rd/lua/lua.h -a -f 3rd/soluna/bin/luamake-bin/bin/linux/luamake \
-	|| { echo "3rd/ 子模块未检出：先跑 git submodule update --init --recursive" >&2; exit 1; }
+	|| { echo "3rd/ 子模块未检出：先跑 make setup" >&2; exit 1; }
 
-# 引擎本地补丁（与 make engine-patches 同一批文件）：0003 给 audio.c 编入 stb_vorbis
-# （缺它时 .ogg 全平台报无效文件），0004 在 wasm 里开 MSAA（Web 端 UI 圆角的硬台阶）。
+# 引擎本地补丁（与 make engine-patches 同一批文件）：0004 在 wasm 里开 high_dpi
+# 并统一物理像素坐标（ogg 解码自上游 e4a9430 起由引擎自带，不再打补丁）。
 # 上下文里的 3rd/ 可能已带着开发机打好的补丁，
 # 也可能没打，所以两边都要试（--reverse --check 能过 = 已打过）。
 RUN set -eu; \
@@ -148,7 +166,7 @@ RUN cd /src \
 	&& test -f bin/wasm/pvzmat.wasm
 
 # ---- 配表/图集/音频/骨骼：只依赖 data/、assets/、tools/ ----
-# 本地补丁只有 patches/soluna/0003（stb_vorbis）与 0004（Web MSAA），见
+# 本地补丁只有 patches/soluna/0004（Web high_dpi），见
 # patches/soluna/README.md。
 # 产物在 gen/ 与 build/（.dockerignore 里的同名目录会被覆盖）。
 FROM toolchain AS resources

@@ -96,7 +96,7 @@ if [ "$DEV" = 1 ] && docker image inspect "$IMAGE" >/dev/null 2>&1; then
 elif [ "$BUILD" = 1 ]; then
 	# 构建上下文要带已检出的子模块（Dockerfile 里不联网 clone）。
 	if [ ! -f 3rd/soluna/3rd/lua/lua.h ]; then
-		echo "3rd/ 子模块未检出：先跑 git submodule update --init --recursive" >&2
+		echo "3rd/ 子模块未检出：先跑 make setup" >&2
 		exit 1
 	fi
 	echo "构建 $IMAGE（首次约十几分钟；之后只重跑变化的那一段；DOCKERHUB=$DOCKERHUB）…"

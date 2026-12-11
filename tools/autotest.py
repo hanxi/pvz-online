@@ -35,6 +35,9 @@ def kill_engine():
     subprocess.run(["pkill", "-9", "-f", "release/soluna"], capture_output=True)
 
 
+LUA = os.environ.get("LUA", "lua")
+
+
 def stage_ids(chapter):
     """按 id 前缀（id // 100）取一整章的关卡 id，排序后返回字符串列表。"""
     code = ('package.path="./?.lua;"..package.path '
@@ -43,7 +46,7 @@ def stage_ids(chapter):
             'for _,s in ipairs(C.stages()) do '
             '  if math.floor(s.id/100)==%d then out[#out+1]=tostring(s.id) end end '
             'table.sort(out) print(table.concat(out," "))') % int(chapter)
-    res = subprocess.run(["lua", "-e", code], cwd=str(ROOT),
+    res = subprocess.run([LUA, "-e", code], cwd=str(ROOT),
                          capture_output=True, text=True)
     return res.stdout.split()
 

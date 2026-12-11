@@ -632,7 +632,7 @@ int luaopen_tls(lua_State *L) {
     luaL_newmetatable(L, TLS_SOCK_MT);
     lua_pushcfunction(L, l_gc);
     lua_setfield(L, -2, "__gc");
-    /* Lua 5.4 to-be-closed：local sock <close> = tls.wrap(...) 可确定性释放 */
+    /* Lua 5.4+ to-be-closed：local sock <close> = tls.wrap(...) 可确定性释放 */
     lua_pushcfunction(L, l_close);
     lua_setfield(L, -2, "__close");
     lua_pushcfunction(L, l_tostring);

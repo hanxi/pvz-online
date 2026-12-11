@@ -4,6 +4,8 @@
 gen
 build
 /bin
+# 临时/解包源（tmp/ 里可能有数 GB 的 apk 与归档），任何阶段都不需要
+tmp
 .shots
 save.json
 *.log

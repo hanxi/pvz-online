@@ -1,4 +1,4 @@
--- 纯 Lua 测试：不依赖 soluna 引擎，make test 直接用系统 lua 跑。
+-- 纯 Lua 测试：不依赖 soluna 引擎；make test 用 build/bin/lua（soluna 自带 5.5）跑。
 package.path = "./?.lua;" .. package.path
 
 local failures = 0

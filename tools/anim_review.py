@@ -30,6 +30,7 @@
 import argparse
 import json
 import math
+import os
 import subprocess
 import sys
 from datetime import datetime
@@ -49,7 +50,8 @@ from atlas_plan import pad_image  # noqa: E402
 DEFAULT_OUT = ROOT / "build/review"
 BG = (34, 40, 32, 255)          # 展示用底色（深草绿），接近战斗场景
 ALPHA_ON = 64                   # alpha >= 该值视为不透明（部件边缘有抗锯齿）
-LUAS = [ROOT / "3rd/soluna/bin/macos/release/lua", Path("lua")]
+LUAS = [ROOT / "build/bin/lua", ROOT / "3rd/soluna/bin/macos/release/lua",
+        Path(os.environ.get("LUA", "lua"))]
 
 
 # ---------------------------------------------------------------- 导出与解析
@@ -70,7 +72,7 @@ def find_lua():
 def run_dump(args, state_filter):
     lua = find_lua()
     if not lua:
-        sys.exit("找不到 lua（3rd/soluna/bin/... 或 PATH 里的 lua）")
+        sys.exit("找不到 lua（make host-lua，或 PATH 里的 lua）")
     cmd = [lua, "tools/anim_review.lua", "--fps", str(args.fps)]
     if state_filter:
         cmd += ["--states", ",".join(state_filter)]

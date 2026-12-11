@@ -3,6 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 
+LUA="${LUA:-lua}"
 PORT="${HTTP_TEST_PORT:-19627}"
 PORT2="${HTTP_TEST_PORT2:-19628}"
 python3 tools/http_echo_server.py "$PORT" >/tmp/http_echo.log 2>&1 &
@@ -12,6 +13,6 @@ PID2=$!
 trap 'kill $PID $PID2 2>/dev/null || true' EXIT
 
 sleep 0.6
-lua tests/net/unit.lua
-lua tests/net/web.lua
-HTTP_TEST_PORT="$PORT" HTTP_TEST_PORT2="$PORT2" lua tests/net/http.lua
+"$LUA" tests/net/unit.lua
+"$LUA" tests/net/web.lua
+HTTP_TEST_PORT="$PORT" HTTP_TEST_PORT2="$PORT2" "$LUA" tests/net/http.lua

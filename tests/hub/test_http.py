@@ -14,6 +14,7 @@ import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+LUA = os.environ.get("LUA", "lua")
 
 
 def free_port():
@@ -36,7 +37,7 @@ class HubTest(unittest.TestCase):
         cls.wait_for(lambda: cls.request("GET", "/v1/health")[0] == 200, 5)
 
         cls.game = subprocess.Popen(
-            ["lua", os.path.join(ROOT, "tests/hub/ws.lua"), str(cls.port)],
+            [LUA, os.path.join(ROOT, "tests/hub/ws.lua"), str(cls.port)],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
 

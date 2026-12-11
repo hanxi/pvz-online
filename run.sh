@@ -1,6 +1,6 @@
 #!/bin/sh
 # 启动 PVZ（Soluna/Lua 版）。
-# 首次使用：make setup && make engine && make data assets
+# 首次使用：tools/setup_dev.sh
 # 本机没有编译环境（或只想在浏览器里看）时用 Web 版：tools/run_web.sh
 set -e
 

@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+LUA = os.environ.get("LUA", "lua")
 
 
 def free_port():
@@ -122,7 +123,7 @@ def main():
             env = os.environ.copy()
             env["PVZ_TLS_CA"] = ca_cert
             cmd = [
-                "lua", "tests/net/tls.lua",
+                LUA, "tests/net/tls.lua",
                 "https://127.0.0.1:%d" % good,
                 "https://127.0.0.1:%d" % bad,
                 "wss://127.0.0.1:%d" % wss,
