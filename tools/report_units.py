@@ -34,7 +34,7 @@ def load_json(rel):
 
 
 def rig_names():
-    """骨架来源取并集：工程快照 assets/anim-rigs（已随仓库提交 554 套）与
+    """骨架来源取并集：工程快照 assets/anim-rigs（已随仓库提交 572 套）与
     可能存在的上游 ../public/assets/anim-rigs（网页版工作区，不在时忽略）。
 
     工程内快照已是被引用实体的超集，并集只为兼容在网页版工作区里直接跑时

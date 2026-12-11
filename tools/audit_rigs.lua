@@ -354,7 +354,7 @@ for _, key in ipairs(keys) do
 		failed_keys = failed_keys + 1
 	end
 end
--- 551 套骨架逐条跑时，帧位移/近邻间距这些启发式阈值会把客户端本身的
+-- 573 套骨架逐条跑时，帧位移/近邻间距这些启发式阈值会把客户端本身的
 -- 大幅动作也算成可疑，所以默认只报告；要当门禁用 `make audit-rigs ARGS=--strict`。
 print((total == 0 and "ALL PASS" or "REPORT") .. ("（%d 套 / %d 项可疑，%d 套有可疑）"):format(
 	#keys, total, failed_keys))

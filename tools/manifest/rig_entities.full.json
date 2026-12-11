@@ -293,6 +293,7 @@
   "PortalDoom": "PortalDoom",
   "PortalMelon": "PortalMelon",
   "PortalNut": "PortalNut",
+  "PortalPea": "PortalPea",
   "PortalPlant": "PortalPlant",
   "PortalPolevaulter": "PortalPolevaulter",
   "Pot": "Pot",
@@ -466,7 +467,8 @@
   "WaterBallista": "WaterBallista",
   "WaterSpruce": "WaterSpruce",
   "WhiteFootball": "WhiteFootball",
-  "WinterMelon": "WinterMelon"
+  "WinterMelon": "WinterMelon",
+  "YellowFootbal": "YellowFootbal"
  },
  "zombies": {
   "BalloonZombie": "BalloonZombie",
@@ -485,6 +487,7 @@
   "ConeZombie": "ConeZombie",
   "ConeZombieDuck": "ConeZombieDuck",
   "DancePolZombie2": "DancePolZombie2",
+  "DancerPolZombie": "DancerPolZombie",
   "DolphinPaper": "DolphinPaper",
   "DolphinPeaZombie": "DolphinPeaZombie",
   "Dolphinrider": "Dolphinrider",
@@ -559,6 +562,7 @@
   "SuperLadderZombie": "SuperLadderZombie",
   "SuperPenguinZombie": "SuperPenguinZombie",
   "SuperPogoZombie": "SuperPogoZombie",
+  "SuperPolevault": "SuperPolevault",
   "SuperSnowMonsterZombie": "SuperSnowMonsterZombie",
   "SuperSunNutZombie": "SuperSunNutZombie",
   "TallFireNutZombie": "TallFireNutZombie",
@@ -566,6 +570,7 @@
   "TallNutFootballZombie": "TallNutFootballZombie",
   "UltiWaterGargantuar": "UltiWaterGargantuar",
   "WallNutZombie": "WallNutZombie",
+  "YellowFootbal": "YellowFootbal",
   "YellowGargantuar": "YellowGargantuar",
   "ZombieBoss2": "ZombieBoss2",
   "ZombieDuck": "ZombieDuck",

@@ -279,7 +279,7 @@ def art_index():
         if base.is_dir():
             rigs |= {os.path.splitext(x)[0] for x in os.listdir(base) if x.endswith(".json")}
     # 骨架清单（实体 -> rig 文件名）随仓库提交：干净克隆没有工程外 anim-rigs 时，
-    # 靠它判断实体有没有骨架；gen/rigs 只导出清单里的实体（默认 8 套，全量 555 套）。
+    # 靠它判断实体有没有骨架；gen/rigs 只导出清单里的实体（全量清单口径）。
     manifest = {"plant": {}, "zombie": {}}
     for path in RIG_MANIFESTS:
         if not path.is_file():

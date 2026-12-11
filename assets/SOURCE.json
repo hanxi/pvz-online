@@ -6,8 +6,8 @@
     "portraits/wiki、backgrounds/wiki：data/pvzrh/4.1/{sprites,maps-bg,maps}.json 的路径溯源（刻意保留）",
     "portraits/client：cards 包会打包的立绘（清单实体 + 关卡闭包里没骨架但有立绘的实体，口径见 tools/assets_closure.py）",
     "backgrounds/client：scenes/ 19 张场景背景（菜单/选关背景已删除，UI 自绘）",
-    "anim-rigs/：tools/manifest/rig_entities.full.json 引用的 554 套骨架 JSON",
-    "anim-parts/：上述骨架实际引用的 6068 张部件贴图 + index.json 子集",
+    "anim-rigs/：tools/manifest/rig_entities.full.json 引用的 572 套骨架 JSON",
+    "anim-parts/：上述骨架实际引用的 6290 张部件贴图 + index.json 子集",
     "fx/：弹道、粒子、阳光、割草机等玩法美术",
     "fonts/：NotoSansSC-Regular.ttf 完整静态 Regular 源字体（SIL OFL；系统字体优先，构建时裁成 build/fonts 小字库）"
   ],
@@ -24,9 +24,9 @@
     "anim/（Spine 烘焙帧，骨骼动画改用 anim-rigs + anim-parts 渲染，已从快照移除）"
   ],
   "counts": {
-    "anim-rigs": 568,
-    "anim-parts": 6214,
-    "portraits/client": 548,
+    "anim-rigs": 572,
+    "anim-parts": 6290,
+    "portraits/client": 549,
     "backgrounds/client": 19
   },
   "fingerprint": "assets/assets.lock.json（每目录 files/bytes + 清单 sha256；素材变动后 make assets-update）",
@@ -35,9 +35,10 @@
   "notes": "webp 由 tools/pack_atlas.py 构建期转 PNG；copyright 归游戏方，仅非商业同人研究",
   "apkBackfill": {
     "at": "2026-12-11",
-    "rigs": "14 套按 tmp/pvz4.1.apk 的 prefab rest pose 补导（骨架名沿用关卡 id）：BlowerPumpkin、LaternMagnet、SqusahPumpkin、ScaredSun、SuperFume、Present、BigGatling、CacstusStar、HugeWallNut、PickaxeStar、ThreeNut1、IronFume、TorchSpike、UltimateFume",
-    "nameMismatch": "APK 美术名有客户端自己的拼写：BloverPumpkin / LanternMagnet / SquashPumpkin / ScaredySun / BigGatlingPea / CactusStar / PiackaxeStar / HugeNut / BucketFume / ThreeNut / TorchMine，按名字直接匹配会漏",
-    "portraitsFromWiki": "10 张：BigSeaShroom、PortalPea、ExtraPot、plant-0222、plant-1426、GarlicDoubleShooter、CactusUmbrella、UltimatePotatoNut、SeaCactus、Jalakelp。APK 里只有 Skeleton 数据，没有 prefab 与部件贴图，只能取 wiki 立绘",
-    "noArt": "Tower_* 塔防植物在 APK 里既无 prefab 也无部件贴图，wiki 只有塔防卡片图，仍为占位"
+    "tool": "tools/import_apk_rigs.py（曲线解码 tools/decode_curves.py；APK 放 tmp/pvz4.1.apk，--self-check 自检、--write 落盘）",
+    "rigs": "18 套：BlowerPumpkin、LaternMagnet、SqusahPumpkin、ScaredSun、SuperFume、Present、BigGatling、CacstusStar、HugeWallNut、PickaxeStar、ThreeNut1、IronFume、TorchSpike、PortalPea、UltimateFume、DancerPolZombie、SuperPolevault、YellowFootbal。除 SuperFume（APK 里没有 Animator，只能 rest pose）外都带 idle/shoot/walk 等状态与曲线",
+    "nameMismatch": "APK 美术名带客户端自己的拼写：BloverPumpkin / LanternMagnet / SquashPumpkin / ScaredySun / BigGatlingPea / CactusStar / PiackaxeStar / HugeNut / BucketFume / ThreeNut / TorchMine / ProtalPea / Ultimatefume1，按名字直接匹配会漏",
+    "portraitsFromWiki": "11 张：BigSeaShroom、PortalPea、ExtraPot、plant-0222、plant-1426、GarlicDoubleShooter、CactusUmbrella、UltimatePotatoNut、SeaCactus、Jalakelp（植物）、IceZombie（僵尸）。这些实体在 APK 里只有 Skeleton 数据或干脆没有 prefab，只能取 wiki 立绘",
+    "noArt": "Tower_* 塔防植物 9 个在 APK 里既无 prefab 也无部件贴图，wiki 只有塔防卡片图，仍为占位"
   }
 }

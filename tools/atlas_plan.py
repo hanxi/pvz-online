@@ -364,7 +364,7 @@ def part_items(entities, index, dpr, parts_src, sprite_dir=None):
     """骨骼部件：全局按 spriteId 去重，名字固定 p<sid>（rig.lua 直接拼）。
 
     sprite_dir 允许指向工程外的完整 anim-parts（全量 11061 张）；默认用工程内
-    assets/anim-parts 快照（只含被骨架引用到的 6068 张，随仓库提交）。
+    assets/anim-parts 快照（只含被骨架引用到的 6290 张，随仓库提交）。
 
     返回 (items, rig_sids)：rig_sids[rig 文件] = {sid...}，流式分包按它算
     「某实体需要哪些包」。
