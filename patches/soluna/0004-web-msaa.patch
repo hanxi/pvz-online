@@ -1,0 +1,32 @@
+diff --git a/src/entry.c b/src/entry.c
+index 5cdd026..216557d 100644
+--- a/src/entry.c
++++ b/src/entry.c
+@@ -980,6 +980,12 @@ sokol_main(int argc, char* argv[]) {
+ 	d.enable_clipboard = true;
+ 	// 2d pipeline doesn't need depth
+ 	d.depth_format = SAPP_PIXELFORMAT_NONE;
++#if defined(__EMSCRIPTEN__)
++	// Web 端开 MSAA：emscripten 后端只把它翻成 canvas context 的 antialias 属性
++	// （浏览器一般给 4x 默认帧缓冲），自绘 UI 的圆角/胶囊才不会在弧上留一级
++	// 1 设备像素的台阶。native 保持 1，不吃 4x 填充率。
++	d.sample_count = 4;
++#endif
+ 	
+ 	// init L
+ 	static struct app_context app;
+diff --git a/src/material_util.c b/src/material_util.c
+index 8e9438b..0bed1c3 100644
+--- a/src/material_util.c
++++ b/src/material_util.c
+@@ -42,6 +42,10 @@ util_submit_material(lua_State *L, int batch_n, void *mat, util_submit_func subm
+ 
+ sg_pipeline
+ util_make_pipeline(sg_pipeline_desc *desc, util_shader_desc_func func, const char *what, int blend) {
++	// pipeline 的 sample_count 必须和默认帧缓冲一致（sg_apply_pipeline 会按
++	// swapchain.sample_count 校验）。Web 端由 patches/soluna/0004-web-msaa.patch 把
++	// sapp_desc.sample_count 设成 4，环境默认值跟着变成 4；native 仍是 1，两边都对。
++	desc->sample_count = sg_query_desc().environment.defaults.sample_count;
+ 	sg_shader shd = sg_make_shader(func(sg_query_backend()));
+ 	if (sg_query_shader_state(shd) != SG_RESOURCESTATE_VALID) {
+ 		fprintf(stderr, "Failed to create shader for %s!\n", what);

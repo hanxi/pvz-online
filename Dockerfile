@@ -62,6 +62,23 @@ RUN python3 -m pip install --no-cache-dir --break-system-packages -i "$PIP_INDEX
 	|| python3 -m pip install --no-cache-dir -i "$PIP_INDEX_URL" pillow numpy fonttools
 RUN emcc --version >/dev/null
 
+# emcc 编 soluna 时会按需拉 emdawnwebgpu port（remote port，从 GitHub releases 下 ~30MB）。
+# 它落在 /emsdk/upstream/emscripten/cache/ports —— 而这个目录属于 runtime 里那条
+# `luamake -compiler emcc` 的层：只要 3rd/ 变了那层就重建，port 又得从 GitHub 重下，
+# 网络一抖整轮构建就废（典型报错 RemoteDisconnected / Connection timed out）。
+# 在 toolchain 层预取一次：这层只依赖 emsdk 镜像，改源码/子模块都不会让它失效。
+# 重试是为了活过 GitHub 的偶发断连；port 自带 SHA512 校验，下坏了会自己报错。
+RUN set -eu; \
+	for i in 1 2 3 4 5 6 7 8; do \
+		if echo 'int port_probe;' | emcc --use-port=emdawnwebgpu -x c - -c -o /tmp/port-probe.o; then \
+			break; \
+		fi; \
+		echo "emdawnwebgpu port 预取失败（第 $i 次），5s 后重试" >&2; \
+		sleep 5; \
+	done; \
+	rm -f /tmp/port-probe.o; \
+	test -d /emsdk/upstream/emscripten/cache/ports/emdawnwebgpu
+
 WORKDIR /src
 
 # 下面按「改什么才重编什么」切成四个阶段（都从 toolchain 分叉，输入互不重叠）：
@@ -87,8 +104,9 @@ RUN find . -name .git -prune -exec rm -rf {} +
 RUN test -f 3rd/soluna/3rd/lua/lua.h -a -f 3rd/soluna/bin/luamake-bin/bin/linux/luamake \
 	|| { echo "3rd/ 子模块未检出：先跑 git submodule update --init --recursive" >&2; exit 1; }
 
-# 引擎本地补丁（与 make engine-patches 同一批文件）：当前只有 audio.c 编入 stb_vorbis，
-# 缺它时 .ogg 全平台报无效文件。上下文里的 3rd/ 可能已带着开发机打好的补丁，
+# 引擎本地补丁（与 make engine-patches 同一批文件）：0003 给 audio.c 编入 stb_vorbis
+# （缺它时 .ogg 全平台报无效文件），0004 在 wasm 里开 MSAA（Web 端 UI 圆角的硬台阶）。
+# 上下文里的 3rd/ 可能已带着开发机打好的补丁，
 # 也可能没打，所以两边都要试（--reverse --check 能过 = 已打过）。
 RUN set -eu; \
 	for p in patches/soluna/*.patch; do \
@@ -130,7 +148,8 @@ RUN cd /src \
 	&& test -f bin/wasm/pvzmat.wasm
 
 # ---- 配表/图集/音频/骨骼：只依赖 data/、assets/、tools/ ----
-# 本地补丁只有 patches/soluna/0003（stb_vorbis），见 patches/soluna/README.md。
+# 本地补丁只有 patches/soluna/0003（stb_vorbis）与 0004（Web MSAA），见
+# patches/soluna/README.md。
 # 产物在 gen/ 与 build/（.dockerignore 里的同名目录会被覆盖）。
 FROM toolchain AS resources
 COPY Makefile ./Makefile

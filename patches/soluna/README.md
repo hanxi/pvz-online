@@ -1,10 +1,11 @@
 # soluna 本地补丁
 
-上游 pin 是 `899cca4`（`add solid/noalpha pipeline`）。目前只有一个补丁：
+上游 pin 是 `899cca4`（`add solid/noalpha pipeline`）。目前有两个补丁：
 
 | 文件 | 作用 | 状态 |
 | --- | --- | --- |
 | `0003-miniaudio-vorbis.patch` | `src/audio.c` 编入 stb_vorbis，让 `.ogg` 能被解码 | **在用** |
+| `0004-web-msaa.patch` | wasm 构建里 `sapp_desc.sample_count = 4`，让 WebGL 默认帧缓冲开 antialias | **在用** |
 
 打补丁的方式统一是 `make engine-patches`（幂等：`git apply --reverse --check` 能把补丁反着
 摘掉就说明已打过，直接跳过），它挂在 `engine` 和 `web-ext` 前面；Docker 构建在
@@ -44,6 +45,51 @@ miniaudio 的 Vorbis 解码器要靠 `STB_VORBIS_INCLUDE_STB_VORBIS_H` 已定义
 
 代价：native 的 `audio.o` 776KB → 852KB（+76KB）；wasm 体积增量未单独量（同一段 C 代码）。
 播放行为不变：`sounds.dl` 里 bgm 是 `stream : true`，stb_vorbis 的文件拉流模式能直接喂。
+
+## 当前补丁：`0004-web-msaa.patch`
+
+现象：Web 端的圆角/胶囊（以及所有 quad 边缘）有明显的锯齿，每一级台阶正好是
+1 个设备像素。
+
+根因不在 UI 侧：`src/ui/theme.lua` 已经把圆角切成逐设备像素的横条，并对左右沿做了
+解析覆盖率抗锯齿（1px 半透明边条）——这已经是「轴对齐 quad + 无 MSAA」条件下能做到
+的最优。剩下的台阶只能靠硬件覆盖采样解决，而 soluna 的 `sokol_app` 默认
+`sample_count = 1`：emscripten 后端拿它算
+`attrs.antialias = desc.sample_count > 1`，于是 **Web 的 canvas 默认帧缓冲根本没开
+antialias**。
+
+改法只有两处，都在 C 侧：
+
+```c
+// src/entry.c 的 sokol_main（只在 wasm 里开）
+d.depth_format = SAPP_PIXELFORMAT_NONE;
+#if defined(__EMSCRIPTEN__)
+	d.sample_count = 4;
+#endif
+
+// src/material_util.c 的 util_make_pipeline（所有 pipeline 都走它）
+desc->sample_count = sg_query_desc().environment.defaults.sample_count;
+```
+
+第二处不是可选项：`sg_apply_pipeline` 会校 `pipeline.sample_count == swapchain.sample_count`
+（`VALIDATE_APIP_SWAPCHAIN_SAMPLE_COUNT`），而 `sg_pipeline_desc.sample_count` 默认是 1。
+只改第一处，Web 端会拿 1 去画 4x 交换链。取环境默认值对两边都安全：native 环境值仍是 1，
+行为不变（sokol_glue 的 `sglue_environment()` 把 `sapp_sample_count()` 带进 `sg_setup`）。
+
+注意点在 WebGL 里只当开关用（sokol_app 只判断 `> 1`，浏览器一般给 4x），所以值写成 4
+是语义上的「开」，不是真的指定 4 倍。
+
+**坑**：`sg_image_desc.sample_count` 的默认值也取自 `environment.defaults`，所以 Web 端
+如果将来用离屏渲染通道（`soluna.target` / `limage{ color_attachment = true }`），目标会默认
+变成 4x MSAA 而 `sg_begin_pass` 又没给 resolve 附件。现在全工程不用离屏通道；真要用的
+话，把离屏 image 和对应 pipeline 都显式写 `sample_count = 1`（或补 resolve view）。
+
+native 故意保持 1（`high_dpi` 下 1 设备像素台阶本来就很细）：Metal / GLX 的
+`sample_count` 是实打实的 4x 填充率，桌面集成显卡与手机会掉帧。要全平台开就去掉
+那段 `#if`，但先把 `make perf` 和手机实测跑一遍。
+
+生效方式：wasm 运行时重新编（`make web-ext` / 重建 Web 镜像）。旧的
+`website/public/runtime` 与 Docker 镜像不会自动具备。
 
 ## 已上游化的 `0001-spritemgr-repack-coords.patch`（历史）
 

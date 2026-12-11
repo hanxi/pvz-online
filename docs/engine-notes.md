@@ -1,9 +1,11 @@
 # Soluna 引擎约束与我们的取舍
 
 soluna（pin `899cca4`，2026-12-10 上游 tip）的渲染变换是「定点 + 相似变换」，接入 APK 骨骼动画时有三条硬约束。
-结论：**不为了渲染去改引擎设计、也不为渲染打本地 patch**，全部在工程内消化；水平镜像已由 上游的 extlua
+结论：**不为渲染改引擎的几何/变换设计**，全部在工程内消化；水平镜像已由 上游的 extlua
 `perspective_quad` 材质解决，不再走构建期镜像（参见第 3 节与 docs/issue-sprite-flip.md）。
-唯一的本地补丁是音频的 `patches/soluna/0003-miniaudio-vorbis.patch`（见最后一节）。
+本地补丁两个：音频的 `patches/soluna/0003-miniaudio-vorbis.patch`（见最后一节），
+以及 Web 端开 MSAA 的 `patches/soluna/0004-web-msaa.patch`——它只动 `sapp_desc.sample_count`
+这一个初始化开关（emscripten 后端把它翻成 canvas 的 `antialias`），不改渲染路径。
 
 ## 1. `batch:add` 只有平移，没有 per-draw 缩放/旋转
 

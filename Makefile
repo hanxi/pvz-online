@@ -51,8 +51,9 @@ deps:
 	@$(PYTHON) -c "import fontTools; print('fonttools', fontTools.version)"
 
 # 引擎本地补丁：patches/soluna/*.patch 按名字顺序打到 3rd/soluna，幂等（打得上的才打）。
-# 当前只有 0003：给 miniaudio 编进 stb_vorbis。缺它时 .ogg 在 native / wasm 都报
-# 「Invalid file」（引擎只编了 WAV 解码），而本项目音频全是 ogg。
+# 当前两个：0003 给 miniaudio 编进 stb_vorbis（缺它时 .ogg 在 native / wasm 都报
+# 「Invalid file」，引擎只编了 WAV 解码）；0004 在 wasm 里开 MSAA（Web 端自绘 UI 的
+# 圆角/胶囊只能逐设备像素近似，剩下的 1px 台阶靠浏览器默认帧缓冲的 antialias 吃掉）。
 # 约定：补丁只增不改（不碰 submodule 指针），上游合入后删掉文件并同步 patches/soluna/README.md。
 SOLUNA_PATCHES := $(sort $(wildcard patches/soluna/*.patch))
 
