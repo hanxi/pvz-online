@@ -1,0 +1,109 @@
+diff --git a/src/appevent.h b/src/appevent.h
+index d153c70..dc232d1 100644
+--- a/src/appevent.h
++++ b/src/appevent.h
+@@ -27,24 +27,17 @@ struct event_message {
+ 
+ static inline void
+ get_xy(struct event_message *em, float x, float y) {
+-	float dpi_scale = sapp_dpi_scale();
+-	float inv;
+-	if (dpi_scale <= 0.0f) {
+-		dpi_scale = 1.0f;
+-		inv = 1.0f;
+-	} else {
+-		inv = 1.0f / dpi_scale;
+-	}
+-	float logical_x = x * inv;
+-	float logical_y = y * inv;
+-	if (logical_x >= 0.0f)
+-		em->p1 = (int)(logical_x + 0.5f);
++	// 坐标统一用「framebuffer 物理像素」。开 high_dpi 时 sokol 给的 mouse_x/y 本身就是
++	// 物理像素，而 Lua 侧 Canvas.scale 按 framebuffer/设计 算，两边必须同一套坐标系：
++	// 以前这里除 dpi_scale，只在 high_dpi 关着（dpi_scale == 1）时才是对的。
++	if (x >= 0.0f)
++		em->p1 = (int)(x + 0.5f);
+ 	else
+-		em->p1 = (int)(logical_x - 0.5f);
+-	if (logical_y >= 0.0f)
+-		em->p2 = (int)(logical_y + 0.5f);
++		em->p1 = (int)(x - 0.5f);
++	if (y >= 0.0f)
++		em->p2 = (int)(y + 0.5f);
+ 	else
+-		em->p2 = (int)(logical_y - 0.5f);
++		em->p2 = (int)(y - 0.5f);
+ }
+ 
+ static inline void
+@@ -103,8 +96,10 @@ window_message(struct event_message *em, const sapp_event *ev) {
+ 	switch (ev->type) {
+ 	case SAPP_EVENTTYPE_RESIZED:
+ 		em->typestr = SOLUNA_EVENT_WINDOW_RESIZE;
+-		em->p1 = ev->window_width;
+-		em->p2 = ev->window_height;
++		// 传 framebuffer 尺寸：渲染与输入都按物理像素算，high_dpi 下 window_width
++		// 只有它的一半，Lua 侧 Canvas.scale 会跟着错一半。
++		em->p1 = ev->framebuffer_width;
++		em->p2 = ev->framebuffer_height;
+ 		break;
+ 	default:
+ 		em->typestr = SOLUNA_EVENT_WINDOW;
+diff --git a/src/entry.c b/src/entry.c
+index 5cdd026..4c88ed7 100644
+--- a/src/entry.c
++++ b/src/entry.c
+@@ -771,8 +771,18 @@ get_app_info(lua_State *L) {
+ 	const float safe_scale = dpi_scale > 0.0f ? dpi_scale : 1.0f;
+ 	const int fb_width = sapp_width();
+ 	const int fb_height = sapp_height();
++#if defined(__EMSCRIPTEN__)
++	// 见 patches/soluna/0004：Web 端坐标空间直接用 framebuffer 物理像素（sokol 的
++	// high_dpi 已把画布放大到 CSS×dpr），不再折成「逻辑尺寸」——自绘 UI 的圆角/描边
++	// 是按整设备像素切的横条，用逻辑尺寸建几何就只能落在 CSS 像素网格上，超采样
++	// 对几何边缘完全无效。render_target.c 的 swapchain 同口径。
++	const int logical_width = fb_width;
++	const int logical_height = fb_height;
++	(void)safe_scale;
++#else
+ 	const int logical_width = (int)((float)fb_width / safe_scale + 0.5f);
+ 	const int logical_height = (int)((float)fb_height / safe_scale + 0.5f);
++#endif
+ 	lua_pushinteger(L, logical_width);
+ 	lua_setfield(L, -2, "width");
+ 	lua_pushinteger(L, logical_height);
+@@ -1003,6 +1013,16 @@ sokol_main(int argc, char* argv[]) {
+ 		}
+ 	}
+ 
++#if defined(__EMSCRIPTEN__)
++	// Web 端超采样：站点壳把 devicePixelRatio 抬到 ≥2（website/src/main.ts），这里开
++	// high_dpi，sokol 就把 framebuffer 扩到 CSS 尺寸的 N 倍，再由浏览器缩回原尺寸。
++	// 自绘 UI 的圆角是逐设备像素的横条，DPR=1 时一级台阶就是整整一个 CSS 像素；
++	// 放大后台阶只剩半个 CSS px，等效 SSAA（MSAA 对恰在整数像素边界的横条无效）。
++	// 必须写在 init_settings 之后：Lua 的 init 回调走 soluna.app.init_desc，会按
++	// main.game 的默认值把 high_dpi 覆写回 false。native 不动，Retina 上没验过性能。
++	d.high_dpi = true;
++#endif
++
+ 	app.L = L;
+ 	app.quitL = NULL;
+ 	app.send_log = NULL;
+diff --git a/src/render_target.c b/src/render_target.c
+index 900ca48..9e11e5b 100644
+--- a/src/render_target.c
++++ b/src/render_target.c
+@@ -96,6 +96,13 @@ render_target_swapchain(struct render_target *p) {
+ 	p->pass.swapchain = sglue_swapchain();
+ 	float dpi_scale = sapp_dpi_scale();
+ 	float safe_scale = dpi_scale > 0.0f ? dpi_scale : 1.0f;
++#if defined(__EMSCRIPTEN__)
++	// 见 patches/soluna/0004：Web 端坐标空间就是 framebuffer 像素（sokol 的 high_dpi
++	// 已把画布放大到 CSS×dpr），这里不再除 dpi —— 否则 Lua 虽然拿到 2 倍画布，几何
++	// 仍被折回 CSS 像素网格，超采样只对贴图采样有效、对自绘 UI 的边缘无效。
++	// native 保持上游语义（high_dpi 未开，dpi_scale == 1，两边行为一致）。
++	safe_scale = 1.0f;
++#endif
+ 	int logical_w = (int)((float)p->pass.swapchain.width / safe_scale + 0.5f);
+ 	int logical_h = (int)((float)p->pass.swapchain.height / safe_scale + 0.5f);
+ 	p->dpi_scale = safe_scale;

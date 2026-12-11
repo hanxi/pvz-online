@@ -1,79 +1,81 @@
-# Soluna 引擎约束与我们的取舍
+# Soluna 引擎约束与取舍
 
-soluna（pin `899cca4`，2026-12-10 上游 tip）的渲染变换是「定点 + 相似变换」，接入 APK 骨骼动画时有三条硬约束。
-结论：**不为渲染改引擎的几何/变换设计**，全部在工程内消化；水平镜像已由 上游的 extlua
-`perspective_quad` 材质解决，不再走构建期镜像（参见第 3 节与 docs/issue-sprite-flip.md）。
-本地补丁两个：音频的 `patches/soluna/0003-miniaudio-vorbis.patch`（见最后一节），
-以及 Web 端开 MSAA 的 `patches/soluna/0004-web-msaa.patch`——它只动 `sapp_desc.sample_count`
-这一个初始化开关（emscripten 后端把它翻成 canvas 的 `antialias`），不改渲染路径。
+pin `bf26cfc`（`feat/rt-sprite-flags` 合入）。变换是「定点 + 相似变换」，接入骨骼动画有三条约束；
+结论是不为渲染改引擎的几何/变换设计，全部在工程内消化。
 
-## 1. `batch:add` 只有平移，没有 per-draw 缩放/旋转
+## 1. `batch:add` 只有平移
 
-- 事实：`src/render_batch.c` 的 `lbatch_add` 只读 `x`/`y`（`luaL_optnumber(L,3/4)`）；
-  缩放/旋转必须通过 `batch:layer(s, r, x, y)` 或嵌套 layer。
-- 影响：每个骨骼部件是 `layer` + `add` + `layer()` 三次调用。
-- 取舍：当前关卡同屏 ≤10 僵尸（约 300 部件/帧）稳定；30 僵尸待压测，
-  若不够就先降 LOD/缓存，不回引擎。
+`src/render_batch.c` 的 `lbatch_add` 只读 `x` / `y`；缩放和旋转必须通过
+`batch:layer(s, r, x, y)` 或嵌套 layer。每个骨骼部件是 `layer` + `add` + `layer()` 三次调用。
+当前同屏约 300 部件/帧稳定；不够时先降 LOD 或缓存，不改引擎。
 
-## 2. 变换是相似变换：单标量 scale + 旋转 + 平移
+## 2. 变换是相似变换
 
-- 事实：`struct transform{ x, y, s, r }`（x/y 23.8 定点、s 19.12 定点、r 12bit），
-  `struct layer{ s, r, x, y }`。非均匀缩放与反射都无法表达。
-- 影响：
-  - Unity 的 `scale:{sx,sy}` 非均匀（squash/stretch）只能取 `(sx+sy)/2` 或烘焙进位置；
-  - 无法水平镜像（负 s 等价旋转 180°，不是翻转）。
-- 取舍：M1 的 8 个实体主干动作里非均匀缩放极少，直接取平均；镜像走外部材质（第 3 节）。
+`struct transform{ x, y, s, r }`（x/y 23.8 定点、s 19.12 定点、r 12bit），
+`struct layer{ s, r, x, y }`：只有单标量缩放 + 旋转 + 平移，无法表达非均匀缩放与反射。
 
-## 3. 水平镜像：走 extlua `perspective_quad` 材质
+- Unity 的 `scale:{sx,sy}` 非均匀缩放只能取 `(sx+sy)/2` 或烘焙进位置；
+- 负 `s` 等价旋转 180°，不是水平翻转。
 
-- 事实：相似变换矩阵 `R(θ)·s·I` 无法产生 `diag(-1,1)`；负 `s` 等价旋转 180°，不是翻转。
-- 上游结论（cloudwu/soluna#125 → #69 → #73）：核心没加 flip 位，而是新增 `perspective_quad`
-  材质——CPU 侧把 sprite rect 四角算成 3x3 单应矩阵，`scale_x/scale_y` 可负，天然支持反射。
-  2026-04-27 的 `7134913` 把它从核心移出，现以 extlua 材质形式存在
-  （C 钩子 `extlua/extlua_sample.c`，着色器 `extlua/perspective_quad.glsl`）。
-- 落地方式：`main.game` 声明 `extlua_preload : sample` / `extlua_material : perspective_quad`，
-  材质工厂在 `src/material/perspective_quad.lua`，镜像流由 `ext.material.perspective_quad` 生成；
-  `cos_angle = -1` 时 `w = depth`、`scale = 1`，等价绕 pivot 水平翻转。
-- 取舍：不复制图集；代价是翻转部件单独成材质 run（每个翻转实体 +1 draw call，
-  drawmgr 只按提交顺序切 run、不重排，所以 z 序不受影响），且依赖上游 sample 模块。
-  实测（`tools/rig_flip_probe.lua`）同一姿态镜像前后 silhouette 宽 86px 一致、
-  包围盒中心对 x 轴对称（+27 / -27），脚底 y 不变。
+## 3. 水平镜像走 extlua 材质
 
-## 定点精度与角度取模（已由上游修复）
+上游结论（#125 → #69 → #73）：核心不加 flip 位，而是提供 `perspective_quad` 材质——
+CPU 侧把 sprite 四角算成 3x3 单应矩阵，`scale_x/scale_y` 可负，天然支持反射。
+`7134913` 把它从核心移出，现为 extlua 外部材质。
 
-- `sprite_transform_set` 把外部浮点转内部定点：`% 4096` 会留下负角度并越界读 `sin_lut`，
-  `cf34d9f` 全部改成 `& 0xfff`（#125 问题一）。骨骼里 `batch:layer(s, -rot, ...)` 大量走负角度，
-  所以这个 pin 必须跟上。
-- 极小缩放在 `0 < s < 1/8192` 时被截断为 0；上游明确按精度取舍不修（#125 问题二），
-  我们的 rig 缩放远高于该阈值，无影响。
+本项目落地：
 
-## 若将来要提 issue
+- `main.game`：`extlua_preload : pvzmat` / `extlua_material : perspective_quad` /
+  `extlua_material_path : src/material/?.lua`。
+- `clibs/pvzmat/` 派生自上游 sample（不 patch 上游），`make pvzmat` 编成
+  `build/lib/pvzmat.<ext>`；wasm 由 `make web-ext` 产出 `bin/wasm/pvzmat.wasm`。
+- `src/material/perspective_quad.lua` 是材质工厂；`src/view/rig.lua` 的
+  `Rig:draw(batch, x, y, scale, flip)` 在翻转时绕根轴取反 x、旋转与 pivot，
+  并按 sprite id 缓存镜像流。
 
-非均匀缩放不建议提：会破坏定点乘加与合批前提，属于引擎的设计目标，不是缺陷。
+代价：翻转部件单独成材质 run（每个翻转实体 +1 draw call，z 序不变），且依赖 extlua 模块。
+`bf26cfc` 起外部材质按 sprite flags 选预乘/无 alpha 管线（不再看 texture view 的
+`premultiplied` 字段）；本项目不给 sprite 设 `PREMULTIPLIED` / `SOLID`，仍走默认管线。
 
-## 音频：这个构建只认 WAV，ogg 靠本地补丁 0003
+## 定点精度（已由上游修复）
 
-实测（与 `src/audio.c` 同宏编译 miniaudio 0.11.26）：
+- 负角度：`sprite_transform_set` 的三处 `% 4096` 已改为 `& 0xfff`（`cf34d9f`）；
+  骨骼大量使用 `batch:layer(s, -rot, ...)`，pin 必须包含该提交。
+- 极小缩放 `0 < s < 1/8192` 被截断为 0，上游按精度取舍不修；rig 缩放远高于阈值。
 
-| 格式 | 开箱 | 来源 |
+## 本地补丁
+
+上游合入后删补丁并同步 `patches/soluna/README.md`。`make engine-patches` 幂等，
+挂在 `engine` / `web-ext` 前；Docker 的 `runtime` 阶段也会打。当前只剩 `0004-web-highdpi`。
+
+音频解码：上游 `e4a9430 link vorbis/ogg` 把 `3rd/miniaudio/extras/stb_vorbis.c` 编成
+独立目标（Makefile 的 `vorbis.o`、luamake 的 source），`audio.c` 只留 header-only include。
+
+| 格式 | 开箱 | 说明 |
 | --- | --- | --- |
-| WAV | ✅ | dr_wav，内嵌在 `miniaudio.h` |
-| FLAC | ❌ `MA_NO_FLAC` | dr_flac 同样内嵌，去掉宏即可 |
-| MP3 | ❌ `MA_NO_MP3` | dr_mp3 同样内嵌，去掉宏即可 |
-| Ogg Vorbis | ❌ 没编 stb_vorbis | `3rd/miniaudio/extras/stb_vorbis.c`，纯头文件无外部依赖 |
-| Opus / libvorbis | ❌ | `extras/miniaudio_libopus.h` / `miniaudio_libvorbis.h`，需外部库，仓库未 vendored |
+| WAV | 是 | dr_wav 内嵌 |
+| FLAC / MP3 | 否 | `MA_NO_FLAC` / `MA_NO_MP3` |
+| Ogg Vorbis | 是 | 上游自带 stb_vorbis |
+| Opus / libvorbis | 否 | 需外部库，未 vendored |
 
-miniaudio 的 Vorbis 解码器靠 `STB_VORBIS_INCLUDE_STB_VORBIS_H` 触发（`miniaudio.h` 里的
-`MA_HAS_VORBIS`），而 `audio.c` 只 `#include "miniaudio.h"`，所以 `.ogg` 走到
-`ma_decoder_init_file` 时没有任何后端能接，返回 `MA_INVALID_FILE`（字符串 "Invalid file"）。
-这与平台无关：native 和 wasm 一样放不出来，和素材无关（原文件 `OggS`/libVorbis/EOS 均完整）。
+pin 低于 `e4a9430` 时 `.ogg` 一律返回 `MA_INVALID_FILE`（“Invalid file”），旧构建靠
+`patches/soluna/0003-miniaudio-vorbis.patch` 按官方两段式配方补解码器（实现段的
+`L` / `R` / `C` 宏要 `#undef`）；该补丁已随 pin 升级删除。
 
-本项目音频全是 ogg（`assets/audio` 30 个文件 12.1MB；里面 bgm 是 `stream : true`），
-换成 WAV 会变成 ~182MB（15 倍），所以选择打补丁：
-`patches/soluna/0003-miniaudio-vorbis.patch`。打上后同一批文件能正常解（
-`menu.ogg` 88.6s / 44.1kHz / 2ch）。两个坑写在 `patches/soluna/README.md`：
-stb_vorbis 要分「头 + 实现」两段 include，且它实现段定义的 `L`/`R`/`C` 宏会把
-`audio.c` 里的 `lua_State *L` 顶掉，必须 `#undef`。
+### `0004-web-highdpi.patch`
 
-补丁只在编译期生效，所以 `make engine` / `make web-ext` / 重建 Docker 镜像之前，
-旧二进制仍然只会报 "Invalid file"；浏览器另外还要一次用户点击才允许出声（autoplay 策略）。
+Web 端自绘 UI 的圆角是逐设备像素横条，1 物理像素台阶在 DPR=1 的窗口上很明显，
+而 MSAA 对整数像素边界无效。补丁做三件事：
+
+- wasm 的 `entry.c` 打开 `d.high_dpi = true`（写在 `init_settings` 之后：Lua 的
+  `init` 回调会把 `high_dpi` 覆写回 `main.game` 的默认值），让 canvas 后备缓冲扩到
+  CSS 尺寸的 N 倍，浏览器再缩回，等效 SSAA；站点壳把 `devicePixelRatio` 抬到 ≥2
+  （`?pvz_ss=1` 回退对照），3 倍封顶。
+- `get_app_info` / `render_target_swapchain` 在 wasm 下直接用 framebuffer 像素做坐标
+  空间（不除 `sapp_dpi_scale()`）：只放大画布不够，几何还得按物理像素建才能吃到超采样。
+- `appevent.h` 的鼠标/触摸坐标与 resize 也不再折成逻辑像素，三层同一套坐标。
+
+native 保持 1x（Retina 上整屏 ×4 是真实填充率，没验过性能）。
+改完必须重编 wasm；旧 runtime 不会自动具备。
+完整的成因与原理（为什么 MSAA 无效、坐标空间怎么切、几何侧还要做什么）见
+[issue-ui-antialias.md](issue-ui-antialias.md)。
