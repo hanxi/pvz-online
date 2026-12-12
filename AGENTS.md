@@ -3,10 +3,38 @@
 给在本仓库里工作的编码 agent 的操作说明。先读这一页，再读
 [`docs/conventions.md`](docs/conventions.md) 与 [`README.md`](README.md)。
 
-## 项目一句话
+## 项目概览
 
 基于 [cloudwu/soluna](https://github.com/cloudwu/soluna)（Sokol + ltask，Lua 5.5）的
 植物大战僵尸复刻：单线程渲染循环，逻辑固定 60Hz，网络层自研（HTTP / WS / TLS）。
+
+## Soluna 改动原则
+
+**默认使用项目固定版本的原版 Soluna。引擎补丁只用于已证实且无法在项目侧妥善解决的上游问题。**
+
+1. **先理解设计意图。** 确认 `3rd/soluna` 固定的提交和实际运行的版本。一起读相关实现、调用方、
+   上游示例或测试，必要时查提交历史和维护者讨论。弄清接口负责什么、调用方要满足什么约束、
+   当前行为在哪一层决定，再用原版引擎做最小复现。
+2. **先试项目侧方案。** 检查现有配置、公开 API、extlua 材质以及 Lua 或 Web 壳的接入点。
+   对可行方案做最小验证，比较效果和兼容性。上游已有修复时，评估升级固定版本的成本。
+3. **复查实现方向。** 回到用户要的结果，检查原方案是否选错了抽象层、违反了引擎约定，
+   或为局部效果改变了全局行为。调用方式、材质划分、坐标空间或资源生命周期出了问题，
+   就先修对应层的设计，再验证结果。
+4. **最后评估补丁。** 按上游约定使用时仍能复现缺陷，且实测表明项目侧的候选方案无法满足需求时，
+   才写最小补丁。把复现方法、上游预期、试过的方案及其限制、补丁影响和撤销条件写到
+   [补丁说明](patches/soluna/README.md)，用回归用例验证修复和相关行为。
+   补丁放 `patches/soluna/`，验证能应用到干净的固定版本，并保持 native 与 Docker runtime
+   的应用流程一致。
+
+### 已撤销的补丁
+
+- **`0004-web-highdpi`** 改了引擎的尺寸、投影和输入坐标。已有的 `high_dpi : true`
+  配合 Web 壳提高 DPR 就能给文字和精灵超采样。圆角边缘用项目自己的 SDF 处理。
+  遇到高清或抗锯齿问题，先查现有配置和图元的绘制方式。[圆角抗锯齿说明](docs/issue-ui-antialias.md)
+- **`0005-drawmgr-external-group`** 修改了引擎对贴图和无纹理圆角的分批规则。
+  Soluna 本来就按材质 ID 分批，`extlua_material` 也支持注册多个材质。
+  分别注册 `perspective_quad` 和 `sdf_rrect` 就能解决。遇到合批问题，先核对项目如何划分和提交材质。
+  [Soluna 讨论 #131](https://github.com/cloudwu/soluna/discussions/131#discussioncomment-20324841)
 
 ## 首次准备
 
@@ -38,7 +66,7 @@
 | `make dev-make ARGS="…"` | 容器内任意 make 目标；`dev-shell` 进容器，`dev-clean` 删镜像 |
 | `tools/dev.sh web` | 等价 `make web-dev`（宿主仍需 python3 生成站点清单） |
 | `make engine` / `make web-ext` | native 引擎 + pvzmat / wasm 运行时 + side module |
-| `make engine-patches` | 幂等打 `patches/soluna/*.patch`（`engine` / `web-ext` 已依赖） |
+| `make engine-patches` | 幂等应用仓库已有补丁。由 `engine` / `web-ext` 自动调用 |
 | `tools/run_web.sh` | Web 一键：构建镜像 + 起容器 → `http://localhost:8090` |
 | `make web-dev` | 不重建镜像，挂载工作区；`WEB_ARGS="--watch"` 自动重算清单 |
 | `make font` | 完整 Noto 源字体 → `build/fonts` 小字库 |
@@ -83,13 +111,13 @@ gen/ build/    管线生成物
 `anim-parts` 由 `tools/check_assets.py` 按清单校验，`assets.lock.json` 记 files/bytes
 与清单 sha256。原始解包源在仓外且已 gitignore，重建前看 `assets/SOURCE.json`。
 
-**不要做**：
+**工作区约束**
 
 - 不要手改 `gen/`、`build/`、`website/public/{game,runtime}`（生成物且已 gitignore）。
-- 不要改 `3rd/` 下的 submodule；修上游 → 放 `patches/<module>/` 并更新说明。
-  `make engine-patches` 与 Docker 的 `runtime` 阶段都会幂等打补丁，两边要同步。
-- 不要 `git submodule update --force`：会冲掉补丁后的工作区。同步用 `make setup`。
-  `3rd/soluna` 显示 `modified content` 是补丁留下的，属预期。
+- 不直接编辑 `3rd/` 下的 submodule。Soluna 按上面的改动原则处理，其他上游补丁放到
+  `patches/<module>/` 并更新说明。
+- 同步 submodule 用 `make setup`。遇到 `modified content` 先核实具体差异和来源。
+  禁止用 `git submodule update --force` 覆盖现有改动。
 - 不要提交 `.shots/`、`gen/`、`build/`、私钥、token。
 - 不要改 `tests/` 的断言来让测试变绿；先确认实现错还是语义变了。
 
@@ -97,8 +125,8 @@ gen/ build/    管线生成物
 
 - 临时物只放 `tmp/agent-XXXXXX/`，全程复用，并
   `export TMPDIR="$RUN_TMP" TMP="$RUN_TMP" TEMP="$RUN_TMP"`；不要落到 `/tmp`、家目录或仓库根。
-- `tmp/` 已 gitignore，但里面还有解包源（如 `tmp/pvz4.1.apk`）：只删 24 小时以上的
-  `tmp/agent-*`，永不整目录删 `tmp/`。
+- 开工时只清理 24 小时以上的 `tmp/agent-*` 目录，收尾清理本次目录。
+  `tmp/` 里还有解包源（如 `tmp/pvz4.1.apk`），禁止整目录删除。
 - 用 `trap 'status=$?; rm -rf -- "$RUN_TMP"; exit "$status"' EXIT HUP INT TERM`；
   收尾实际确认已删，删不掉的报出路径。
 - 任务自建容器/镜像/网络/卷加 `codex-tmp-` 前缀与 `com.openai.codex.managed=true` /
@@ -118,7 +146,18 @@ gen/ build/    管线生成物
   `tools/import_apk_rigs.py`（需要 `pip3 install UnityPy==1.10.18`，默认只报告）。
 - 提交信息：`type(scope): 中文摘要`（feat/fix/refactor/test/docs/chore）。
 
-## 已知坑
+## 验收清单
+
+1. 改动相关测试全绿。网络或渲染改动跑 `make test test-http test-ws test-tls test-hub test-web`，
+   交付前跑 `make verify`。
+2. 新增和修改的行为有对应用例。修复缺陷的用例能在旧代码上复现。
+3. 路径、命令、协议或目录变动时，同步更新 `docs/` 与 README。
+4. 检查 `git status`，确认只有预期改动且生成物未入库。确认本次临时目录和 Docker 资源已清理。
+5. 一次提交只做一件事，提交信息符合上面的格式。
+
+## 排查速查
+
+### 构建、素材与关卡
 
 | 现象 | 原因 / 处理 |
 | --- | --- |
@@ -130,6 +169,7 @@ gen/ build/    管线生成物
 | `GLIBC_2.38 not found` / `CXXABI_1.3.15` | 预编译 luamake 需要 glibc ≥ 2.38；用 Ubuntu 24.04+，或 `make setup-dev ARGS="--skip-engine"` 后走 `tools/run_web.sh` |
 | `subprocess::spawn: No such file or directory` | 缺 ninja：Linux `apt install ninja-build`，macOS `brew install ninja` |
 | `make rigs` 报 `anim-rigs/Xxx.json` 不存在 | 清单文件名要与 `assets/anim-rigs/*.json` 对齐；从外部快照刷新用 `ASSET_SRC=...` |
+| `gen/rigs/tier_*.lua` 被离线工具当骨架 | `audit_rigs.lua` / `seam_scan.py` 已跳过 `tier_` 前缀；新增工具同样过滤 |
 | 图集 sprite 贴边出现 1px 暗线 | 保持 `tools/atlas_plan.py` 的 `PAD = 0`、`PAD_COPY = False`；**不要复制边缘**，会把描边拉成矩形框 |
 | 显存暴涨 | 图集总量在构建期定死；看 `build/atlas/budget.json` 与 `make atlas-report`，不要恢复“每实体一个 .dl” |
 | `make audit-assets` 报闭包外文件 / 指纹不一致 | 前者 `make assets-prune` 确认后 `--write`；后者 `make assets-update`；两者都要重跑 `make verify` |
@@ -141,9 +181,14 @@ gen/ build/    管线生成物
 | IZ 关报 `mower` 或打不过 | IZ 没有割草机（`world.mowers = {}`）；关卡难度未复制客户端系数，基准通关率见 `docs/iz-balance.md` |
 | 卡牌冷却导致自动打法种不下同类植物 | 冷却按 kind 共享（与客户端一致）；换植物或等 CD |
 | 关卡实体数对不上 312/114 | 闭包含 `prePlant` / `izPlants`，实际 482 植物 / 121 僵尸 |
+| 关卡列表把 `level1` 排到最后 | 排序用 `stages.lua` 的 `order`，不是 client id |
+
+### 渲染与 Web
+
+| 现象 | 原因 / 处理 |
+| --- | --- |
 | 骨骼镜像缺缩放 / `Can't load extlua pvzmat` | native 跑 `make pvzmat`，wasm 跑 `make web-ext`；`main.game` 必须保留 `extlua_preload : pvzmat` |
 | Web 上 `PVZ_STREAM=0` / `PVZ_ATLAS_TRACE=1` 不生效 | wasm 里 `os.getenv` 读 `Module.ENV`；用 query string（`?pvz_stream=0`），由 `website/src/main.ts` 注入 |
-| `gen/rigs/tier_*.lua` 被离线工具当骨架 | `audit_rigs.lua` / `seam_scan.py` 已跳过 `tier_` 前缀；新增工具同样过滤 |
 | Web 进关卡卡在进度条 / 实体隐形 | 跑 `make audit-stream`；按 `make data assets rigs` 重生成，检查 `build/stream_plan.json` 不是旧的 |
 | Web 点开始/选关后整页卡死 | 装包与 `enter` 不能在输入回调里让出；`src/app.lua` 用 `pending`/`entering` + `App:gate_frame`，回归在 `tests/app.lua` |
 | `--dev` 改站点壳不生效 | 壳来自镜像；改 `website/src/*.ts`、`index.html` 要正常构建一次镜像 |
@@ -164,14 +209,4 @@ gen/ build/    管线生成物
 | 设置切 English 后中文变方框 | zh/en 共用一组带拉丁字形的 CJK 候选；切语言要 `i18n.set_lang` + `fonts.load` + `text.init` + `text.clear` |
 | 新加文案里某个汉字显示成方框（其余字正常） | `build/fonts` 还是旧子集：改了文案没重跑 `make font`。`make audit-font` 会打印缺字和来源文件；Web 端字体已不走 24h 缓存（`website/_headers`），但重建后仍要重新出站点/镜像 |
 | 新增界面找不到客户端 UI 图 | `assets/ui` 已删除；全部用 `src/ui/theme.lua` 自绘，玩法美术在 `assets/fx` |
-| 关卡列表把 `level1` 排到最后 | 排序用 `stages.lua` 的 `order`，不是 client id |
 | GUI 截图/启动异常 | 沙箱内 Metal 会偶发白屏；GUI 操作在沙箱外跑 |
-
-## 验收清单
-
-1. 改动相关测试全绿；网络/渲染改动跑 `make test test-http test-ws test-tls test-hub test-web`，
-   交付前跑 `make verify`。
-2. 新增/修改的行为有对应用例；bug 修复的用例能在旧代码上复现。
-3. 文档同步：路径、命令、协议、目录变动当次提交内更新 `docs/` 与 README。
-4. `git status` 只包含预期文件；生成物未入库；本次 `tmp/agent-*` 与临时容器已实机确认清理。
-5. 提交信息符合 `type(scope): 摘要`，一次提交只做一件事。
