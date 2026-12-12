@@ -77,9 +77,9 @@ setup_submodules() {
         # 不用 /dev/null：本机全局配置可能同时带 URL 改写和 safe.directory。
         # 用临时 global config 只保留 safe.directory，既避开 https→ssh 改写，也兼容
         # “仓库属主与当前用户不一致”（root 跑 uid 502 的仓库）的情况。
-        # 临时文件放仓库 tmp/：部分沙箱的 /tmp 不可写。
+        # 优先使用指定的临时目录，默认放仓库 tmp/。
         mkdir -p "$ROOT/tmp"
-        GIT_CONFIG_TMP=$(mktemp "$ROOT/tmp/pvz-gitconfig.XXXXXX")
+        GIT_CONFIG_TMP=$(mktemp "${TMPDIR:-$ROOT/tmp}/pvz-gitconfig.XXXXXX")
         git config --file "$GIT_CONFIG_TMP" --add safe.directory "$ROOT"
         git_submodule() {
                 GIT_CONFIG_GLOBAL="$GIT_CONFIG_TMP" git submodule "$@"
@@ -87,11 +87,26 @@ setup_submodules() {
         # 先只初始化顶层四个；mbedtls 的 framework / jsonlua 的 test 不参与构建，
         # 不跟 --recursive，避免多下几十 MB。
         git_submodule update --init 3rd/soluna 3rd/lsocket 3rd/mbedtls 3rd/jsonlua
-        # 刚克隆下来时 soluna 的嵌套依赖（lua/sokol/ltask…）还没检出，才递归补。
-        # 已带工作树的快照（嵌套目录都在）不会走这一步，避免无谓联网。
-        if [ ! -f 3rd/soluna/3rd/lua/lua.h ]; then
-                git_submodule update --init --recursive 3rd/soluna
-        fi
+        # 克隆中断后 HEAD 可能已对齐，但索引和工作树尚未创建，update 会跳过检出。
+        # 仅恢复只剩 .git 且没有索引的目录，保留用户的删除、未跟踪文件和本地修改。
+        recover_checkouts() {
+                GIT_CONFIG_GLOBAL="$GIT_CONFIG_TMP" git -C "$1" submodule --quiet foreach '
+                        set -e
+                        index=$(git rev-parse --git-path index)
+                        [ ! -e "$index" ] || exit 0
+                        entries=$(ls -A)
+                        if [ "$entries" != .git ]; then
+                                echo "error: $PWD 缺少 Git 索引，请先检查本地文件" >&2
+                                exit 1
+                        fi
+                        echo "恢复未完成的检出 $PWD"
+                        git restore --source=HEAD --staged --worktree -- .
+                '
+        }
+        recover_checkouts .
+        # 已检出的依赖不会重复下载，补齐中断时可能遗漏的任意嵌套依赖。
+        git_submodule update --init --recursive 3rd/soluna
+        recover_checkouts 3rd/soluna
         [ -f 3rd/soluna/3rd/lua/lua.h ] || die "submodule 未就绪：检查 3rd/soluna"
         [ -f 3rd/soluna/bin/luamake-bin/bin/linux/luamake ] \
                 || [ -f 3rd/soluna/bin/luamake-bin/bin/linux_arm64/luamake ] \
