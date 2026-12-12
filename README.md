@@ -7,6 +7,7 @@
   `main.game` 用 `high_dpi : true` 开启超采样。
 - 素材自包含：572 套骨架、6290 张部件贴图、549 张立绘、19 张场景背景，干净克隆即可构建。
 - 文档入口：[AGENTS.md](AGENTS.md)（操作约定）、[docs/conventions.md](docs/conventions.md)（规范）、
+  [docs/mechanics-status.md](docs/mechanics-status.md)（机制落地清单与缺口）、
   [docs/engine-notes.md](docs/engine-notes.md)（引擎约束）、
   [docs/asset-streaming.md](docs/asset-streaming.md)（Web 资源分层）、
   [docs/issue-ui-antialias.md](docs/issue-ui-antialias.md)（圆角锯齿：SDF 与 SSAA），
@@ -52,7 +53,9 @@ tools/run_web.sh                          # 构建 + 启动 → http://localhost
 ```
 
 常用参数：`--detach` 后台、`--no-build` 跳过构建、`--port 8080` 换端口、
-`--dockerhub docker.io` 海外直连。镜像分 `toolchain / runtime / side / resources / site / nginx`
+`--dockerhub docker.io` 海外直连。重跑会先停掉同名容器和占着目标端口的本项目容器
+（`pvz-web-run` / `pvz-web-dev`），端口固定不漂移；端口被别的进程占着时打印占用者后退出。
+镜像分 `toolchain / runtime / side / resources / site / nginx`
 六段，改 `src/` 只重跑 site，改 `assets/`、`data/` 才重跑资源管线；另有 `dev`
 阶段给测试容器（见下节）。
 
@@ -68,7 +71,7 @@ make web-dev WEB_ARGS="--watch"   # 新增/删除文件时自动重算清单
 浏览器需要 WebGPU 与 `crossOriginIsolated`（pthread + SharedArrayBuffer），
 `docker/nginx.conf` 已带 COOP/COEP。
 
-Web 资源按「进场景前需要」分层加载：首屏只等字体、配表、运行时代码（约 70 个文件 / 4.1MB），
+Web 资源按「进场景前需要」分层加载：首屏只等字体、配表、运行时代码（约 70 个文件 / 约 4MB），
 卡面、战斗包在后台预取，音频拆成菜单曲+音效与其余 BGM 两层。
 `?pvz_stream=0` 退回全量；native 默认全量。详见 [docs/asset-streaming.md](docs/asset-streaming.md)。
 
@@ -111,7 +114,7 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
 - **关卡运行时**：`src/modes/build.lua` 构造 level（卡池去重、预置植物裁边、42 关传送带、
   IZ 卡组；首波/间隔 0 视为未填；僵尸按 `summonLevel` 解锁、`summonWeight` 加权；
   每 10 波与末波为大波）。
-- **战斗表现**：左右扫场入场 + 准备/安放/开战大字；种植破土（整株埋入再顶出 + 泥块飞溅）；
+- **战斗表现**：左右扫场入场 + 准备/安放/开战大字；种植无入土动画，满尺寸落位并喷崩土粒子；
   选卡后骨架首帧跟随光标；枪口火光、命中与爆炸特效；割草机、三层太阳。
   入场可用 `PVZ_SKIP_INTRO=1` 跳过。
 - **场景几何**：20 个场景（19 张背景；5~7 行、泳池水格、屋顶斜坡），
@@ -146,7 +149,6 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
 | `PVZ_STREAM_STRIKES=N` | 连续超时几次才全局降级（默认 2） |
 | `PVZ_STREAM_STRICT=1` | 永不降级 |
 | `PVZ_LEGACY_BATTLE=1` | 绕过 Host 直接改 World（仅排查） |
-| `PVZ_SPROUT=off` | 关掉种植破土动画 |
 | `PVZ_FRAME_MS=N` / `PVZ_PERF=1` | 限制帧间隔 / 输出性能摘要 |
 | `PVZ_UI_SDF=0` | 圆角矩形退回逐行横条（band）路径（native） |
 | `PVZ_UI_TRACE=1` | 启动时打一行 `[UI] round_rect path = sdf/band`（native） |
@@ -160,7 +162,7 @@ Web 端只有站点壳自己处理的 `?pvz_ss=`、`?pvz_stream=` 生效；其�
 ```sh
 make test          # 纯 Lua 逻辑/JSON（内容一致性、IZ 构建、帧同步、UI 几何、音频重试）
 make verify-levels # 297 关各跑 1800 tick
-make verify        # test + verify-levels + audit-content/assets/visuals/atlas/stream/rigs + test-match
+make verify        # 字体/内容/素材/视觉/图集/显存/流式/骨架审计 + test + verify-levels + test-match
 ```
 
 网络各层：`make test-http` / `test-ws` / `test-tls` / `test-hub` / `test-web`。
@@ -210,13 +212,13 @@ make audit-visuals   # src 里彩色 quad 占位计数（基线只减不增）
 
 ## 图集与流式资源
 
-引擎没有图集卸载 API，每次 `load_sprites` 会把最后一页重排重传；上游 #128 的丢页问题
-已由 `f5b0ece` 修复，当前 pin 已包含。资源因此在构建期按「装载时机」分包：
+图集不能卸载：页只增不减，`load_sprites` 会重排并整页重传最后一页，所以资源在构建期按
+「装载时机」分包（机制与各类资源口径见 [docs/engine-notes.md](docs/engine-notes.md) 第 5 节）：
 
 | 包 | 内容 |
 | --- | --- |
 | `cards` | 卡面立绘（550 项，约 16.5MB） |
-| `battle_00` | 场景背景 + 弹道/粒子/阳光/割草机 + 首用部件（约 12.8MB） |
+| `battle_00` | 场景背景 + 弹道/粒子/阳光/割草机 + 首用部件（约 12.6MB，含骨架聚合表） |
 | `battle_01..17` | 其余部件，按 297 关播放序首次使用切包 |
 
 `make assets`（`tools/atlas_plan.py`）负责装箱与分辨率裁剪：骨骼部件按屏上占比裁，
@@ -235,7 +237,7 @@ make assets INITIAL_LEVELS=N  # 前 N 关用到的包标 initial（手机小包�
 make stream-packs PACK=full|small
 ```
 
-全量产物：19 个包、21 页、约 336MB 常驻显存；延迟层 68 个文件、约 98MB。
+全量产物：19 个包、21 页、约 336MB 常驻显存；延迟层约 70 个文件、约 98MB。
 逐实体骨架（`gen/rigs/<Key>.lua`）只给离线工具，运行时读 18 个 `tier_<包>.lua`。
 卡面缺立绘时由 `Hud:card_visual` 用骨架 idle 首帧兜底；场上缺骨架时由
 `src/view/actors.lua` 退到立绘静态绘制。
@@ -251,9 +253,9 @@ src/view     骨骼、实体外观、画布、精灵、太阳
 src/ui       HUD、按钮、文本、滑条、主题、i18n
 src/net      socket / HTTP / WS / TLS 适配、lockstep、match
 src/scenes   主菜单、选关、战斗、设置
-src/boot     字体与流式资源门控
+src/boot     字体、流式资源门控、帧保护
 src/audio    音乐 / 音效
-src/material perspective_quad 外部材质
+src/material perspective_quad / sdf_rrect 外部材质
 clibs        tls / lsocket / netjs / pvzmat
 3rd          soluna / lsocket / mbedtls / jsonlua（submodule）
 patches      对上游的本地补丁

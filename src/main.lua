@@ -5,34 +5,64 @@ if io and io.stdout and io.stdout.setvbuf then
 	pcall(io.stdout.setvbuf, io.stdout, "no")
 end
 
-local soluna = require "soluna"
-local app = require "src.app"
-local fonts = require "src.boot.fonts"
-local text = require "src.ui.text"
-local sprites = require "src.view.sprites"
-local audio = require "src.audio.audio"
-local assets = require "src.boot.assets"
+-- 启动期任何一步失败（改了 Lua、缺 extlua 模块、素材没就位）都会让 ltask 的 start
+-- 服务退出：wasm 侧主线程随后卡在每帧的握手上，浏览器整页无响应，连 F5 都卸载不掉
+-- 旧文档，只能关标签页重开。所以整段启动包进 xpcall：出错照样打完整堆栈，但返回一套
+-- 空回调让帧循环活着——页面还能用，改完刷新就能重来。
+local function boot(...)
+	local soluna = require "soluna"
+	local app = require "src.app"
+	local fonts = require "src.boot.fonts"
+	local text = require "src.ui.text"
+	local sprites = require "src.view.sprites"
+	local audio = require "src.audio.audio"
+	local assets = require "src.boot.assets"
+	local guard = require "src.boot.guard"
 
-soluna.set_window_title "植物大战僵尸 · Soluna"
+	soluna.set_window_title "植物大战僵尸 · Soluna"
 
-local args = ...
+	local args = ...
 
-local loaded = fonts.load()
-text.init(loaded.cobj, loaded.ids)
--- Web 边玩边下：首屏 boot 为空（UI 已自绘，无 ui 图集），战斗/卡面包由 App
--- 的资源门控进场景前 ensure；native、PVZ_STREAM=0、以及缺 gen/data/stream.lua
--- 的构建都走全量（后者没有分包口径，只载 boot 会让实体永远隐形）。
-if assets.enabled and assets.stream() then
-	sprites.load_boot()
-else
-	sprites.load()
+	local loaded = fonts.load()
+	text.init(loaded.cobj, loaded.ids)
+	-- Web 边玩边下：首屏 boot 为空（UI 已自绘，无 ui 图集），战斗/卡面包由 App
+	-- 的资源门控进场景前 ensure；native、PVZ_STREAM=0、以及缺 gen/data/stream.lua
+	-- 的构建都走全量（后者没有分包口径，只载 boot 会让实体永远隐形）。
+	if assets.enabled and assets.stream() then
+		sprites.load_boot()
+	else
+		sprites.load()
+	end
+	audio.init()
+
+	local ctx = app.new(args)
+	local scene = (args.scene and tostring(args.scene))
+		or os.getenv("PVZ_SCENE")
+		or "main_menu"
+	ctx:switch(scene)
+
+	-- 启动兜底只盖住 init；运行期（每帧绘制、每次输入）也会报错，而 soluna 的
+	-- render_frame 会把帧回调的错误重新抛出去杀死 start 服务。见 src/boot/guard.lua。
+	return guard.callbacks(ctx:callbacks())
 end
-audio.init()
 
-local ctx = app.new(args)
-local scene = (args.scene and tostring(args.scene))
-        or os.getenv("PVZ_SCENE")
-        or "main_menu"
-ctx:switch(scene)
+local ok, cb = xpcall(boot, function (err)
+	return tostring(err) .. "\n" .. tostring(debug and debug.traceback("", 2))
+end, ...)
 
-return ctx:callbacks()
+if ok then
+	return cb
+end
+
+-- [BOOT] 前缀给站点壳用：website/src/main.ts 把后面这段显示到页面上的错误条，
+-- 不打开 DevTools 也能看到为什么起不来。
+print("[BOOT] 启动失败：" .. tostring(cb))
+
+local function idle() end
+
+return {
+	-- 帧回调必须留着：引擎每帧要和这个服务握手，服务死掉整页就卡死了
+	frame = idle,
+	cleanup = idle,
+	event = idle,
+}

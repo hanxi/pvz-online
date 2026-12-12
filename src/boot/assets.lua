@@ -180,6 +180,25 @@ function M.level_need(stage_id)
 			end
 		end
 	end
+	-- 关卡数据里只列地面僵尸，World 进关后会把下水的换成 waterForm（*Duck）。
+	-- 这些形态的部件挂在独立图集包（如 battle_08）；不提前算进 need 的话，
+	-- 流式下确保不了包，rig 永远建不出来，只能退成立绘：站着不动、腿还在。
+	local ok_rules, Rules = pcall(require, "src.battle.rules")
+	if ok_rules and type(Rules.zombies) == "table" then
+		local seen = {}
+		local n = #ids
+		for i = 1, n do
+			seen[ids[i]] = true
+		end
+		for i = 1, n do
+			local def = Rules.zombies[ids[i]]
+			local form = def and def.water_form
+			if form and not seen[form] then
+				seen[form] = true
+				ids[#ids + 1] = form
+			end
+		end
+	end
 	for _, id in ipairs(ids) do
 		local info = s.entities and s.entities[id]
 		if info then

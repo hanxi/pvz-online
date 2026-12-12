@@ -140,8 +140,9 @@ while (a.host.lockstep.tick < FRAMES or b.host.lockstep.tick < FRAMES) and guard
 		submitted = submitted + 1
 	end
 	if tb == 40 and not b.planted then
-		-- 换一种植物：卡牌冷却按 kind 共享，同帧种两张 SunFlower 会被「冷却中」挡掉
-		b.planted = b.host:submit { k = "plant", col = cols, row = 3, p = "PeaShooter" }
+		-- 换一种植物：卡牌冷却按 kind 共享，同帧种两张 SunFlower 会被「冷却中」挡掉。
+		-- 1018 是泳池：第 3/4 行是水面，陆生植物要种在陆地行（第 5 行）。
+		b.planted = b.host:submit { k = "plant", col = cols, row = 5, p = "PeaShooter" }
 		submitted = submitted + 1
 	end
 
@@ -165,7 +166,7 @@ check("没有 desync", a.host.lockstep.desync_tick == nil and b.host.lockstep.de
 
 -- 对端命令在两端都生效（帧同步的意义就在这里）
 local pa, pb = a.world:plant_at(1, 2), b.world:plant_at(1, 2)
-local qa, qb = a.world:plant_at(cols, 3), b.world:plant_at(cols, 3)
+local qa, qb = a.world:plant_at(cols, 5), b.world:plant_at(cols, 5)
 check("A 的植物在两端都出现", pa ~= nil and pb ~= nil, ("%s/%s"):format(tostring(pa), tostring(pb)))
 check("B 的植物在两端都出现", qa ~= nil and qb ~= nil, ("%s/%s"):format(tostring(qa), tostring(qb)))
 check("两端植物总数一致", #a.world.plants == #b.world.plants,

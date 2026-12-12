@@ -1,16 +1,15 @@
 -- 多包精灵注册表：build/atlas/<包名>.dl
 --
--- 引擎（soluna spritemgr）没有图集卸载 API；每次 load_sprites 会把最后一页
--- 整体重排、整页重传（不新开页，装不下才溢出），所以包按「装载时机」分：
---   cards 单包；battle_00.. 是同一 bank 里顺序追加的小包。
+-- 图集页只增不减：引擎没有卸载 API，每次 load_sprites 会重排并整页重传最后一页
+-- （texture_n 是最后一页的页号）。包因此按「装载时机」分：cards 单包，
+-- battle_00.. 是同一 bank 里顺序追加的小包。口径与代价见 docs/engine-notes.md 第 5 节。
 -- UI 已完全自绘（src/ui/theme.lua），不再有 ui 图集。
--- native 与 PVZ_STREAM=0 一次 load() 全部；Web 首屏 boot 为空，
+-- native 与 PVZ_STREAM=0 一帧内 load() 全部（已验证）；Web 首屏 boot 为空，
 -- cards/battle 由 src/boot/assets.lua 门控在进关/进选关前 ensure。
 --
 -- 上游 issue #128（同帧多次 load_sprites 只保留一个上传槽位、前面的页静默丢失）
--- 已由 f5b0ece 修好（改成按 texid 合并待上传页），当前 pin（bf26cfc）已包含；
--- 实测同一帧连续 load 三个包正常（3rd/soluna/test/load_sprites_multicall.game），
--- 因此不再需要「一帧一包」的串行化。详见 docs/issue-image-upload-slot.md。
+-- 已由 f5b0ece 修好（改成按 texid 合并待上传页），当前 pin（bf26cfc）已包含，
+-- 不需要「一帧一包」的串行化。详见 docs/issue-image-upload-slot.md。
 --
 -- 多包加载曾依赖 patches/soluna/0001-spritemgr-repack-coords.patch
 -- （上游 76ebe61 的 gen_rect_uv 会把旧 x 留在高 16 位，第二个包起坐标越界）；

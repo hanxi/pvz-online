@@ -483,6 +483,81 @@ do
 		and view.texture == img and img.width == 1 and img.height == 1)
 end
 
+-- 文字烘 label：调用方常按比例算宽（BAR_W * 0.7 = 543.2 这种），
+-- 而引擎 block(str, w, h) 的宽高是 luaL_optinteger，Lua 5.5 不会隐式截断。
+-- 这里用替身模拟「非整数就报错」，锁住 text.draw 会先取整。
+do
+	package.loaded["soluna.material.text"] = {
+		styles = function(_, list) return list end,
+		block = function(list, align)
+			return function(str, w, h)
+				assert(math.type(w) == "integer",
+					"bad argument #2 to 'block' (number has no integer representation)")
+				assert(h == nil or math.type(h) == "integer",
+					"bad argument #3 to 'block' (number has no integer representation)")
+				return { str = str, w = w, h = h, style = list[1], align = align }
+			end
+		end,
+	}
+
+	local text = require "src.ui.text"
+	text.init("font", { body = 1, title = 1, num = 1 })
+
+	local adds = {}
+	local batch = { add = function(_, prim) adds[#adds + 1] = prim end }
+
+	local ok, err = pcall(text.draw, batch, 2, "hint", 0, 0, 543.2, 28, 0xff000000, "l")
+	check("text.draw 接受小数宽高", ok, tostring(err))
+	check("小数宽度向上取整后烘 label", ok and #adds == 1 and adds[1].w == 543 and adds[1].h == 28,
+		ok and ("w=%s h=%s"):format(tostring(adds[1].w), tostring(adds[1].h)) or tostring(err))
+
+	-- 缓存 key 也按取整后的宽高，同一次绘制不应重复烘
+	local n = #adds
+	text.draw(batch, 2, "hint", 0, 0, 543.2, 28, 0xff000000, "l")
+	check("同宽高再次绘制命中缓存", #adds == n + 1 and adds[#adds] == adds[1])
+
+	text.clear()
+end
+
+-- 量字宽：引擎 block() 返回 (label, layout) 两个闭包，量宽必须用 layout。
+-- label 的第二个返回值是行高（数字）：把它当 layout 调 :line(1) 会抛错并被
+-- pcall 吞掉，measure 就永远返回 nil（设置页外链高亮退化成固定宽度）。
+do
+	local calls = { label = 0, layout = 0 }
+	package.loaded["soluna.material.text"] = {
+		styles = function(_, list) return list end,
+		block = function(_, _align)
+			return function(str)          -- label：返回 (图元, 行高)
+					calls.label = calls.label + 1
+					return { str = str }, 24
+				end,
+				function(str)             -- layout：返回行矩形
+					calls.layout = calls.layout + 1
+					return {
+						line = function(_, n)
+							return n == 1 and { width = #str * 10 } or nil
+						end,
+					}
+				end
+		end,
+	}
+
+	-- text.lua 顶部自己 require 了 mattext，换替身必须连模块一起重载
+	package.loaded["src.ui.text"] = nil
+	local text = require "src.ui.text"
+	text.init("font", { body = 1, title = 1, num = 1 })
+
+	-- 前缀 [s1] 四个字符 + "abcd" 四个字符 = 80
+	local w = text.measure(2, "abcd")
+	check("measure 用 layout 量出行宽", w == 80, tostring(w))
+	local before = calls.layout
+	check("measure 同文案命中缓存", text.measure(2, "abcd") == 80 and calls.layout == before,
+		("%s/%d"):format(tostring(w), calls.layout - before))
+	text.clear()
+	check("measure 换文案重新量", text.measure(2, "abcde") == 90, tostring(text.measure(2, "abcde")))
+	text.clear()
+end
+
 if failures == 0 then
 	print("\nUI OK")
 else

@@ -98,7 +98,8 @@ function Slider:draw(batch)
 	self.track:draw(batch, self.x, self.y)
 	local idx = math.floor(self.value * STEPS + 0.5)
 	if idx > 0 then
-		batch:add(self.fills[math.min(STEPS, idx)], self.x + 3, self.y + 3)
+		-- fills 是圆角形状（带 draw），不能直接 batch:add（那里只收引擎的 quad/stream）
+		self.fills[math.min(STEPS, idx)]:draw(batch, self.x + 3, self.y + 3)
 	end
 	local kx = self.x + self.value * self.w - self.knob_w / 2
 	self.knob_rim:draw(batch, kx - 4, self.y - 4)

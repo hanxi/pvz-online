@@ -61,6 +61,26 @@ UI 圆角（`src/ui/theme.lua` 的 `round_rect`）以前只能切横条模拟圆
 - 占位 view/image 必须挂到工厂返回的表上（`keepalive`）：`bindings` 只存裸句柄，
   Lua GC 回收 userdata 时 `__gc` 会 `sg_destroy_view`，同样表现为「开屏几秒后圆角全部消失」。
 
+## 5. 资源生命周期：图集不可卸载
+
+GPU 资源只在整体退出时释放（`entry.c` 的 `app_cleanup` → `sg_shutdown`），运行期没有逐资源回收：
+
+| 资源 | 运行期释放 | 依据 |
+| --- | --- | --- |
+| 图集页、sprite bank 条目 | 否 | bank 只有 `add`（满报 `Too many sprite`）；`render.image` 无 `__gc`，`render.c` 留有 `sg_destroy_image` TODO；`STATE.textures/views` 只增 |
+| loader 解码后的 RGBA | 否 | `filecache` 强引用；`S.pack` 把裸指针交给 render 服务 blit，最后一页重排还要重读 |
+| 字形图集 | 不需要 | 固定 2048²、64×64 槽 LRU 复用，满了报 `Too many glyph` |
+| 已 import 的字体数据 | 否 | `fontmgr.lua` 的 `namelist` 持有；`truetype.unload` 只清 enable 位 |
+| 音频声部 | 是 | `sound_uninit` / `__gc`；非流式按文件名引用计数归零即卸载，流式只留 2 秒缓冲 |
+
+`load_sprites` 的代价在最后一页：`texture_n` 是最后一页的页号（不是页数），再次 `pack` 时
+`texid == texture_n` 的 rect 与新精灵一起重排、整页重传（2048² = 16MB）；更早的页冻结，
+页数只在装不下时增长。因此装载放在进关/进选关前，不在战斗中途补包；末页 UV 每次装载都会变，
+缓存必须用 sprite id。构建期按包序累积装箱估算页数，不是「包数 × 16MB」。
+
+加卸载要同时处理：bank 的失效语义（`drawmgr` 只校验 `id < bank_n`）、页号回收与 target
+页号（0xffff 倒序）的冲突、`STATE.textures/views` 与材质纹理槽的同步失效。
+
 ## 定点精度（已由上游修复）
 
 - 负角度：`sprite_transform_set` 的三处 `% 4096` 已改为 `& 0xfff`（`cf34d9f`）；

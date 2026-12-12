@@ -135,6 +135,35 @@ async function copyLoadingArt() {
   return true
 }
 
+// side module 的输入是 clibs/ 与 make.lua：产物比它们旧说明没重编。旧模块会被静静
+// 打进站点，浏览器端只报 "No preload extlua '<name>'"、整条渲染服务起不来，所以在
+// 构建期就拦掉（Docker 的 side 段是先 COPY 再编，时间上不会误报）。
+async function assertSideModuleFresh() {
+  const wasm = path.join(rootDir, 'bin/wasm/pvzmat.wasm')
+  if (!await exists(wasm)) {
+    return
+  }
+  const built = (await stat(wasm)).mtimeMs
+  let newest = 0
+  for (const entry of ['clibs', 'make.lua']) {
+    const source = path.join(rootDir, entry)
+    if (!await exists(source)) {
+      continue
+    }
+    const info = await stat(source)
+    if (!info.isDirectory()) {
+      newest = Math.max(newest, info.mtimeMs)
+      continue
+    }
+    for (const file of await walk(source)) {
+      newest = Math.max(newest, (await stat(path.join(source, file))).mtimeMs)
+    }
+  }
+  if (newest > built) {
+    throw new Error('bin/wasm/pvzmat.wasm 比 clibs/ 旧：先跑 make web-ext（否则站点缺新注册的 extlua 模块）')
+  }
+}
+
 async function copyGameFiles() {
   const paths = []
   for (const entry of GAME_ENTRIES) {
@@ -269,6 +298,7 @@ async function writeWebAppManifest() {
 }
 
 async function main() {
+  await assertSideModuleFresh()
   await rm(runtimeDir, { recursive: true, force: true })
   await rm(gameDir, { recursive: true, force: true })
   await mkdir(runtimeDir, { recursive: true })

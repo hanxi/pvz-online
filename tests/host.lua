@@ -112,7 +112,8 @@ do
 		if tick == 1 then
 			check("slot1 种左半场", host:submit { k = "plant", col = 1, row = 2, p = "SunFlower" })
 		elseif tick == 40 then
-			check("slot2 种右半场", peer:submit { k = "plant", col = 3, row = 3, p = "PeaShooter" })
+			-- 1018 是泳池：第 3/4 行是水面，陆生植物要种在陆地行（第 5 行）
+			check("slot2 种右半场", peer:submit { k = "plant", col = 3, row = 5, p = "PeaShooter" })
 		end
 		local a_ok = host:advance()
 		local b_ok = peer:advance()

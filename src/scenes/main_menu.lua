@@ -1,6 +1,7 @@
 -- 主菜单：PvZ 2009「草坪台账」封面式版式。
 -- 棕色导航带 + 亮绿草坪底；左侧大标题/导语（青柠字 + 棕描边），
--- 右侧奶油卡片里放草坪预览、统计便签和四个按钮；底部石板灰页脚。
+-- 右侧奶油卡片里放草坪预览、统计便签和三个按钮；底部石板灰页脚。
+-- 退出不在这里：Web 上关页面/关窗口的事放到设置页的「退出游戏」（见 src/platform.lua）。
 local quad = require "soluna.material.quad"
 local text = require "src.ui.text"
 local Button = require "src.ui.button"
@@ -29,7 +30,8 @@ function M:enter(app)
 
 	local bw, bh, gap = CARD_W - 80, 62, 12
 	local bx = CARD_X + 40
-	local by = 682
+	-- 三个按钮在卡片下半区（note 下沿 652 到卡片内边 948）居中
+	local by = 710
 	self.buttons = {
 		Button.new {
 			x = bx,
@@ -75,18 +77,6 @@ function M:enter(app)
 				app:switch("settings", { return_to = "main_menu" })
 			end,
 		},
-		Button.new {
-			x = bx,
-			y = by + (bh + gap) * 3,
-			w = bw,
-			h = bh,
-			label = i18n.t "menu.quit",
-			color = c.peach,
-			hover = c.peach_hi,
-			on_click = function()
-				require("soluna.app").quit()
-			end,
-		},
 	}
 
 	self.stats = i18n.t("menu.stats",
@@ -113,9 +103,8 @@ function M:key(app, keycode, state)
 	if state ~= 1 then
 		return
 	end
-	if keycode == 256 then -- ESC
-		require("soluna.app").quit()
-	elseif keycode == 257 or keycode == 32 then -- Enter / Space
+	-- ESC 不做事：以前直接 quit，Web 上表现为画面定格、只能刷新
+	if keycode == 257 or keycode == 32 then -- Enter / Space
 		audio.play "click"
 		app:switch "level_select"
 	elseif keycode == 258 or keycode == 259 then -- Tab 直接进设置切语言

@@ -6,9 +6,28 @@
 --   mode=iz     玩家花阳光放僵尸、防守植物是预置的（我是僵尸 92 关）
 local Rules = require "src.battle.rules"
 local Board = require "src.core.board"
+local config = require "src.config"
 
--- 未在 Rules.plants[kind].muzzle 里声明的射手，退回到豌豆射手的嘴管开口位置
+-- 未在 Rules.plants[kind].muzzle 里声明的射手，退回到豌豆射手的嘴管开口位置。
+-- 与 gen/rigs.lua 的 muzzle 同一口径：设计像素，按 118px 株高标定。
 local MUZZLE_FALLBACK = { x = 40, y = -94 }
+
+-- 承托层：睡莲（水面）、花盆。这样的格子可以再种一株，格子对外只暴露上面那株；
+-- 下面的承托层等载荷死后再被攻击。南瓜/浮空层不是承托层，它们是叠在上面的。
+local PLATFORM_LAYER = { Lily = true, Pot = true }
+
+-- 合理密植（小喷菇家族）每格上限。wiki mechanics：「所有种类的小喷菇每格可种 3 株」；
+-- 关卡预置偶有 4 株的写法，预置走 place_preplant 不受这个上限约束。
+local DENSE_MAX = 3
+
+-- 枪口偏移按 118px 株高标定，而实体实际绘制高度随格高等比缩放
+-- （src/view/actors.lua 的 plant_h）。出生点必须乘同一个比例，否则换成 6 行泳池、
+-- 屋顶等格高更大的场景后，子弹会从身体中间/脖子处冒出来。
+local function muzzle_at(self, plant, def)
+	local m = def.muzzle or MUZZLE_FALLBACK
+	local s = self.board.ch / config.entity.base_cell_h
+	return plant.x + m.x * s, plant.y + m.y * s
+end
 
 local World = {}
 World.__index = World
@@ -129,6 +148,14 @@ function World:can_place_zombie(kind, row, col)
 			return false, "只能放在红线右侧"
 		end
 	end
+	-- 水路僵尸（wiki environment=水路：潜水/海豚/潜艇…）不能上岸；
+	-- 地面僵尸反过来可以涉水，空中僵尸不受地形限制。
+	if def.water then
+		local wet = col and self.board:is_water(row, col) or self:row_has_water(row)
+		if not wet then
+			return false, "只能放在水里"
+		end
+	end
 	if (self.cooldowns[kind] or 0) > 0 then
 		return false, "冷却中"
 	end
@@ -150,18 +177,22 @@ function World:place_zombie(kind, row, col)
 	local zombie = self:spawn_zombie(kind, row)
 	if zombie then
 		zombie.x = (col and self.board:col_center(col) + self.board.cw * 0.3) or (self.board.right - 12)
-		emit(self, { type = "spawn", kind = kind, row = row, col = col })
+		emit(self, { type = "spawn", kind = zombie.kind, row = row, col = col })
 	end
 	return zombie ~= nil
 end
 
--- 预置植物：不耗阳光、不进冷却，直接落格（IZ 与配方关大量使用）
+-- 预置植物：不耗阳光、不进冷却，直接落格（IZ 与配方关大量使用）。
+-- 客户端同一格可能有层叠条目（睡莲 + 载荷、花盆/南瓜 + 植物），这里按 layer 挂接：
+-- 睡莲先到时载荷站在它上面；若数据把睡莲写在后面，把它补到底座。
 function World:place_preplant(item)
 	local def = Rules.plants[item.id]
 	if not def then
 		return nil
 	end
 	local hp = item.hp or def.hp
+	local key = item.col * 100 + item.row
+	local existing = self.grid[key]
 	local plant = {
 		id = self.next_id,
 		kind = item.id,
@@ -175,11 +206,39 @@ function World:place_preplant(item)
 		anim = "idle",
 		anim_timer = 0,
 		fuse = def.fuse,
+		layer = def.layer or "Default",
+		dense = def.dense == true,
 		pre = true,
 	}
 	self.next_id = self.next_id + 1
-	self.plants[#self.plants + 1] = plant
-	self.grid[item.col * 100 + item.row] = plant
+	if not existing then
+		self.plants[#self.plants + 1] = plant
+		self.grid[key] = plant
+	elseif PLATFORM_LAYER[plant.layer] then
+		-- 承托层永远垫在最下面（客户端偶尔把睡莲写在载荷之后，如 1216）。
+		-- 绘制顺序就是 self.plants 的顺序，所以也要插到它压住的链底之前，
+		-- 否则后插入的睡莲会盖住上面的载荷。
+		local bottom = existing
+		while bottom.on do
+			bottom = bottom.on
+		end
+		plant.occupant = bottom
+		bottom.on = plant
+		local at
+		for i = #self.plants, 1, -1 do
+			if self.plants[i] == bottom then
+				at = i
+				break
+			end
+		end
+		table.insert(self.plants, at or (#self.plants + 1), plant)
+	else
+		-- 其余层（普通/南瓜/浮空）叠在最上面
+		plant.on = existing
+		existing.occupant = plant
+		self.grid[key] = plant
+		self.plants[#self.plants + 1] = plant
+	end
 	return plant
 end
 
@@ -190,6 +249,34 @@ end
 function World:affordable(kind)
 	local def = Rules.plants[kind]
 	return def ~= nil and self.sun >= def.cost and (self.cooldowns[kind] or 0) <= 0
+end
+
+-- 同格层叠用 plant.on 串成链（底 -> 顶），grid 只指向最上面那株。
+-- 南瓜套南瓜这类同层叠加原版也不允许，这里按层判重。
+local function chain_has_layer(plant, layer)
+	while plant do
+		if (plant.layer or "Default") == layer then
+			return true
+		end
+		plant = plant.on
+	end
+	return false
+end
+
+-- 同层里「合理密植株」与「普通株」各多少。密植只允许和同层密植株共存。
+local function chain_layer_counts(plant, layer)
+	local dense, solid = 0, 0
+	while plant do
+		if (plant.layer or "Default") == layer then
+			if plant.dense then
+				dense = dense + 1
+			else
+				solid = solid + 1
+			end
+		end
+		plant = plant.on
+	end
+	return dense, solid
 end
 
 function World:can_plant(col, row, kind)
@@ -203,8 +290,66 @@ function World:can_plant(col, row, kind)
 	if col < 1 or col > self.board.cols or row < 1 or row > self.board.rows then
 		return false, "超出 Lawn"
 	end
-	if self.grid[col * 100 + row] then
-		return false, "这里有植物了"
+	-- 地形与叠层用 def.water/ground/soil/air/stack（src/battle/units.lua 投影，真值是
+	-- 客户端 layer 与 wiki 的「种植环境」），口径对齐原版 Board::CanPlantAt：
+	--   水路植物只能下水；陆生植物下水要站在睡莲上；空中层悬空、不看地形；
+	--   坚实地面（地刺类）不能下水，也不能垫睡莲/花盆；
+	--   厚实土壤（土豆雷类）要裸土，不能垫睡莲；
+	--   南瓜/浮空层可以压在已有植物上，同一层每格只一株；
+	--   合理密植（小喷菇家族）同层每格最多 3 株，且不和普通植物混种。
+	-- 不照抄的部分：墓地/弹坑/冰道、屋顶强制花盆——本版没有这些实体或格子，
+	-- 其中屋顶硬加会让 35 张不带花盆的屋顶卡池无解。
+	local key = col * 100 + row
+	local existing = self.grid[key]
+	local layer = def.layer or "Default"
+	local water = self.board:is_water(row, col)
+	-- 空着的承托层（睡莲/花盆）：这一格还能再站一株
+	local carrier = existing and PLATFORM_LAYER[existing.layer] and not existing.occupant and existing or nil
+
+	if water and def.ground then
+		return false, "地刺不能种在水里"
+	end
+	if water and def.soil then
+		return false, "需要种在土壤上"
+	end
+
+	if def.air then
+		-- 空中层悬空，水面/裸地都能放
+	elseif water then
+		-- 水路植物可以直接下水；本作数据里也存在垫在睡莲上的写法，不额外禁
+		if not (def.water or layer == "Lily") and not carrier then
+			return false, "水里需要睡莲"
+		end
+	elseif def.water or layer == "Lily" then
+		return false, "只能种在水里"
+	end
+	if def.ground and carrier then
+		return false, "地刺要种在地面"
+	end
+	if def.soil and carrier and carrier.layer == "Lily" then
+		return false, "需要种在土壤上"
+	end
+
+	if existing then
+		if PLATFORM_LAYER[layer] then
+			return false, "这里有植物了"
+		end
+		if def.dense then
+			-- 密植株只往同层（或承托层上）续种，不能被南瓜/浮空层压在下面后又夹一层
+			if existing.layer ~= layer and not carrier then
+				return false, "这里有植物了"
+			end
+			local dense, solid = chain_layer_counts(existing, layer)
+			if solid > 0 or dense >= DENSE_MAX then
+				return false, "这里有植物了"
+			end
+		elseif def.stack or def.air then
+			if chain_has_layer(existing, layer) then
+				return false, "这里有植物了"
+			end
+		elseif not carrier then
+			return false, "这里有植物了"
+		end
 	end
 	if self.conveyor then
 		if not self:conveyor_has(kind) then
@@ -270,6 +415,12 @@ function World:plant(col, row, kind)
 		self.sun = self.sun - def.cost
 		self.cooldowns[kind] = def.cd
 	end
+	local key = col * 100 + row
+	local existing = self.grid[key]
+	-- 承托层（睡莲/花盆）垫在空位上；南瓜/浮空层压在当前最上面那株。
+	-- 链底到链顶由 plant.on 串起来，grid 只暴露最上面那株（与 place_preplant 同口径）。
+	local carrier = (existing and PLATFORM_LAYER[existing.layer] and not existing.occupant) and existing or nil
+	local on = carrier or existing
 	local plant = {
 		id = self.next_id,
 		kind = kind,
@@ -283,10 +434,16 @@ function World:plant(col, row, kind)
 		anim = "idle",
 		anim_timer = 0,
 		fuse = def.fuse,
+		layer = def.layer or "Default",
+		dense = def.dense == true,
+		on = on,
 	}
 	self.next_id = self.next_id + 1
 	self.plants[#self.plants + 1] = plant
-	self.grid[col * 100 + row] = plant
+	if on then
+		on.occupant = plant
+	end
+	self.grid[key] = plant
 	self.stats.planted = self.stats.planted + 1
 	emit(self, { type = "plant", kind = kind, col = col, row = row })
 	return true
@@ -297,14 +454,28 @@ function World:plant_at(col, row)
 end
 
 function World:remove_plant(plant)
+	local key = plant.col * 100 + plant.row
+	-- 兜底：睡莲被直接移除时，上面的植物一起移除，避免“悬空植物”。
+	-- 正常战斗/铲子只会先移除最上面那株，睡莲会留到底座。
+	if plant.occupant then
+		local top = plant.occupant
+		plant.occupant = nil
+		self:remove_plant(top)
+	end
 	for i = #self.plants, 1, -1 do
 		if self.plants[i] == plant then
 			table.remove(self.plants, i)
 			break
 		end
 	end
-	if self.grid[plant.col * 100 + plant.row] == plant then
-		self.grid[plant.col * 100 + plant.row] = nil
+	if plant.on then
+		plant.on.occupant = nil
+		if self.grid[key] == plant then
+			self.grid[key] = plant.on
+		end
+		plant.on = nil
+	elseif self.grid[key] == plant then
+		self.grid[key] = nil
 	end
 end
 
@@ -388,6 +559,16 @@ local function zombie_contact(zombie)
 	return zombie.x
 end
 
+-- 承托层（睡莲/花盆）上有植物时，僵尸/子弹先打上面那株；承托层在载荷死掉前不可被选中。
+local function targetable(plant)
+	return not (PLATFORM_LAYER[plant.layer] and plant.occupant)
+end
+
+-- 同一格层叠时按 x 相等比 id：后放的在上层，先被攻击。
+local function higher(a, b)
+	return a.x > b.x or (a.x == b.x and a.id > b.id)
+end
+
 -- 每帧把实体按行分桶：僵尸找植物、子弹找目标、植物找僵尸都是 O(同行数量)
 -- 而不是 O(全场)。表挂在 world 上跨帧复用（只清计数，不重建），
 -- 所以小关卡也不会每帧 new 一堆表去麻烦 GC。
@@ -424,10 +605,10 @@ local function find_target(self, zombie, rows)
 	local best
 	for i = 1, b.n do
 		local plant = b[i]
-		if plant.hp > 0 then
+		if plant.hp > 0 and targetable(plant) then
 			local gap = zombie.x - plant.x
 			if gap >= -20 and gap <= Rules.zombie_attack_range + 14 then
-				if not best or plant.x > best.x then
+				if not best or higher(plant, best) then
 					best = plant
 				end
 			end
@@ -446,8 +627,8 @@ local function find_shoot_target(self, zombie, rows)
 	local best
 	for i = 1, b.n do
 		local plant = b[i]
-		if plant.hp > 0 and plant.x <= zombie.x + 20 then
-			if not best or plant.x > best.x then
+		if plant.hp > 0 and targetable(plant) and plant.x <= zombie.x + 20 then
+			if not best or higher(plant, best) then
 				best = plant
 			end
 		end
@@ -474,6 +655,17 @@ function World:spawn_zombie(kind, row)
 	if not def then
 		return nil
 	end
+	-- 地面僵尸下水换泳圈形态（客户端 waterForm：普僵/路障/铁桶 → *Duck）。
+	-- 只有整行都是水（泳池）才算「下水」：河道是逐格水，干格上的僵尸不该被
+	-- 换成水形态（那会让它按 0.16 格/秒走，而不是 0.13），只是涉水经过。
+	local wet_row = self:row_all_water(row)
+	if def.water_form and wet_row then
+		local wet = Rules.zombies[def.water_form]
+		if wet then
+			kind = def.water_form
+			def = wet
+		end
+	end
 	local hp = math.floor(def.hp * (self.level.hp_mult or 1) + 0.5)
 	local zombie = {
 		id = self.next_id,
@@ -485,6 +677,9 @@ function World:spawn_zombie(kind, row)
 		max_hp = hp,
 		state = "walk",           -- walk / attack / shoot / die
 		anim = "walk",
+		-- 水行标记：渲染层据此选 swim / attack_water / drowning（泳圈形态的
+		-- 这几个 clip 里腿是 active=0，画出来才是半截入水）。
+		in_water = wet_row,
 		die_timer = 0,
 		slow_timer = 0,
 		shoot_timer = 0,
@@ -495,15 +690,63 @@ function World:spawn_zombie(kind, row)
 	return zombie
 end
 
+-- 这一行里有没有水：泳池是整行水，河道是逐格水（按列扫）。
+-- 用于「水路僵尸该进哪一行」这类行级问题。
+function World:row_has_water(row)
+	for col = 1, self.board.cols do
+		if self.board:is_water(row, col) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 整行都是水：「下水」（换泳圈形态、标半截入水）只认这个。
+-- 逐格河道（River 只有中间三格水）里僵尸走过水格仍是干格出身，按行判会把它
+-- 误换成水形态并提速；与 Board:is_water 的逐格口径对齐后，这类关卡按注释
+-- 「没泳圈形态的僵尸直接涉水」处理。
+function World:row_all_water(row)
+	for col = 1, self.board.cols do
+		if not self.board:is_water(row, col) then
+			return false
+		end
+	end
+	return self.board.cols > 0
+end
+
+-- 挑一行刷僵尸：水路僵尸只进有水的行；地面/空中僵尸照常随机。
+-- 地面僵尸下水是原版行为（涉水，客户端另有 waterForm 泳圈形态），不拦。
+function World:pick_zombie_row(kind)
+	local def = Rules.zombies[kind]
+	if not (def and def.water) then
+		return self.rng(self.board.rows)
+	end
+	local water = {}
+	for row = 1, self.board.rows do
+		if self:row_has_water(row) then
+			water[#water + 1] = row
+		end
+	end
+	if #water == 0 then
+		-- 数据上不会出现（水路僵尸只配水关）；兜底仍给一行，免得不刷怪
+		return self.rng(self.board.rows)
+	end
+	return water[self.rng(#water)]
+end
+
 function World:update_waves()
 	local waves = self.level.waves
 	while self.next_wave <= #waves and self.time >= waves[self.next_wave].at do
 		local wave = waves[self.next_wave]
 		for i, kind in ipairs(wave.list) do
-			local row = wave.rows and wave.rows[i] or self.rng(self.board.rows)
+			local row = wave.rows and wave.rows[i] or self:pick_zombie_row(kind)
+			-- 关卡里显式指定的行也要给水路僵尸让路（数据上不会冲突，防将来手写波次）
+			if Rules.zombies[kind] and Rules.zombies[kind].water and not self:row_has_water(row) then
+				row = self:pick_zombie_row(kind)
+			end
 			local zombie = self:spawn_zombie(kind, row)
 			if zombie then
-				emit(self, { type = "spawn", kind = kind, row = row })
+				emit(self, { type = "spawn", kind = zombie.kind, row = row })
 			end
 		end
 		-- 波次事件给表现层（警报/大波/BGM），不进 hash；大波与末波判定与 build.lua 一致。
@@ -550,20 +793,19 @@ function World:update_plants(dt)
 				plant.anim = "shoot"
 				plant.anim_timer = 0.5
 				-- 子弹从嘴管开口冒出（而不是脚下），偏移见 Rules.plants[kind].muzzle
-				local muzzle = def.muzzle or MUZZLE_FALLBACK
+				local mx, my = muzzle_at(self, plant, def)
 				self.projectiles[#self.projectiles + 1] = {
 					id = self.next_id,
 					kind = def.bullet,
 					row = plant.row,
-					x = plant.x + muzzle.x,
-					y = plant.y + muzzle.y,
+					x = mx,
+					y = my,
 					dmg = def.dmg,
 					slow = def.slow,
 				}
 				self.next_id = self.next_id + 1
 				-- 事件里也带上枪口坐标：表现层要在嘴管处画一发火光，不能画在脚下。
-				emit(self, { type = "shoot", kind = plant.kind, row = plant.row,
-					x = plant.x + muzzle.x, y = plant.y + muzzle.y })
+				emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my })
 			elseif plant.timer <= 0 then
 				plant.timer = 0.2    -- 没目标时每 0.2s 再看一眼
 			end
@@ -618,8 +860,9 @@ function World:update_projectiles(dt)
 			local hit
 			for i = 1, (plant_rows[p.row] and plant_rows[p.row].n or 0) do
 				local plant = plant_rows[p.row][i]
-				if plant.hp > 0 and p.x <= plant.x + 26 and p.x >= plant.x - 26 then
-					if not hit or plant.x > hit.x then
+				if plant.hp > 0 and targetable(plant)
+					and p.x <= plant.x + 26 and p.x >= plant.x - 26 then
+					if not hit or higher(plant, hit) then
 						hit = plant
 					end
 				end

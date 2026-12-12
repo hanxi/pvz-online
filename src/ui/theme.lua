@@ -45,8 +45,9 @@ M.colors = {
 	lime_lo = 0xff8cc81f,
 	yellow = 0xffffd84a,
 	yellow_hi = 0xffffe370,
-	peach = 0xfff6c09c,      -- 提示卡
+	peach = 0xfff6c09c,      -- 提示卡 / 次要动作（退出类按钮）
 	peach_hi = 0xfff9d0b3,
+	peach_lo = 0xffe8ac82,
 	sun = 0xffffd400,
 
 	grass = 0xff1fa818,      -- 背景草坪

@@ -29,7 +29,7 @@
 ```js
 const native = window.devicePixelRatio || 1
 const target = Math.min(Math.max(native, 2), 3)   // 桌面 1→2；dpr=3 的手机按原生
-// 必须用 !==：写成 >1 时 dpr=2 的屏上 ?ss=1 会被当成「不覆盖」，回不到 1×
+// 必须用 !==：写成 >1 时 dpr=2 的屏上 ?pvz_ss=1 会被当成「不覆盖」，回不到 1×
 if (target !== native) {
   Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => target })
 }
@@ -54,7 +54,7 @@ if (target !== native) {
 - 若圆角走 SDF（第 3 节），几何不再量化，**上面这些都不需要**，坐标空间保持上游语义。
 
 代价：填充率 ×4（dpr 从 1 抬到 2）。dpr 本来就 ≥2 的手机/Retina 不增加像素。
-留一个 query 参数便于 A/B：`?ss=1` 回退 1×，`?ss=0` 不覆盖 dpr。
+留一个 query 参数便于 A/B：`?pvz_ss=1` 回退 1×，`?pvz_ss=0` 不覆盖 dpr。
 
 确认生效：
 
@@ -98,10 +98,10 @@ out_color = vec4(col.rgb, col.a * cov);
 
 ## 4. 走外部材质的两个坑
 
-- **分组**：`drawmgr` 把相邻、同材质、同贴图的图元并成一个 element，premultiplied /
-  straight 管线由**第一个实例**的 sprite 标志决定。无纹理图元（`sprite < 0`）紧跟在
-  有纹理实例后面会被并进去，按错的混合模式画（半透明色明显发黑）。
-  修法：分组时对「有无纹理」也断开。
+- **分组**：相邻、同材质、同贴图的图元会并成一个 element，管线由**第一个实例**的
+  sprite 标志决定。本项目给无纹理圆角单独注册 `sdf_rrect`、给骨骼注册
+  `perspective_quad`，Soluna 按材质 ID 分批，两者不会并进同一 element；
+  不需要改 `drawmgr` 的分组规则（0005 补丁已退役）。
 - **生命周期**：`bindings` 只存 view 的裸句柄，不持 Lua 引用。材质初始化时新建的
   view / image 必须由调用方持住，否则 GC 一跑 `__gc` 就 `sg_destroy_view`，之后整批
   绘制静默失败；release 下 sokol 校验是关的，日志里一条错都没有。

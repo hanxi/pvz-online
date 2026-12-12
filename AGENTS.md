@@ -2,6 +2,7 @@
 
 给在本仓库里工作的编码 agent 的操作说明。先读这一页，再读
 [`docs/conventions.md`](docs/conventions.md) 与 [`README.md`](README.md)。
+机制已实现/未实现的清单与建议顺序见 [`docs/mechanics-status.md`](docs/mechanics-status.md)。
 
 ## 项目概览
 
@@ -74,7 +75,7 @@
 | `make host-lua` | 从 `3rd/soluna/3rd/lua` 编测试用 Lua 5.5 → `build/bin/lua` |
 | `make test` | 纯 Lua 逻辑 / JSON（内容、IZ 构建、帧同步、UI、音频） |
 | `make test-match` | 房间服协议 + 双客户端对打 300 帧 |
-| `make verify` | 一键门禁：`test` + `verify-levels` + 各 audit + `test-match` |
+| `make verify` | 一键门禁：`audit-font` + `font` + `test` + `verify-levels` + 各 audit + `test-match` |
 | `make verify-levels` | 297 关各跑 1800 tick |
 | `make parity` / `make units` | 生成 `docs/parity-levels.md` / `docs/units-ledger.md` |
 | `make audit-content` | 297 关 / 482 植物 / 121 僵尸 / 20 场景一致性 |
@@ -103,7 +104,7 @@ clibs/     自有 C 模块：tls / lsocket / netjs（wasm 桥）/ pvzmat（材�
 3rd/       vendored submodule（soluna / lsocket / mbedtls / jsonlua）
 patches/   上游补丁目录与历史记录
 website/   wasm 站点壳（只加载预构建运行时）
-assets/ data/  素材与配表快照（572 套骨架、6290 张部件、548 张立绘、19 张背景）
+assets/ data/  素材与配表快照（572 套骨架、6290 张部件、549 张立绘、19 张背景）
 gen/ build/    管线生成物
 ```
 
@@ -188,11 +189,15 @@ gen/ build/    管线生成物
 | 现象 | 原因 / 处理 |
 | --- | --- |
 | 骨骼镜像缺缩放 / `Can't load extlua pvzmat` | native 跑 `make pvzmat`，wasm 跑 `make web-ext`；`main.game` 必须保留 `extlua_preload : pvzmat` |
+| Web 报 `No preload extlua 'ext.material.sdf_rrect'` | `bin/wasm/pvzmat.wasm` 是 gitignore 的产物，比 `clibs/` 旧就缺新注册的模块：`make web-ext` 重编；`--dev` 下 `tools/run_web.sh` 已自动用镜像的 side 阶段重编 |
+| 启动期报错后整页无响应、F5 也没用（只能开新标签） | `src/main.lua` 是 ltask 的 start 服务，抛错会让它退出，wasm 主线程卡在帧握手、旧文档卸载不掉。启动期由 `src/main.lua` 的 xpcall 兜底 + 返回空回调，错误以 `[BOOT]` 上屏；运行期的帧/输入回调由 `src/boot/guard.lua` 逐帧兜住（`[FRAME-ERR]`/`[INPUT-ERR]`，同一错误限流），服务不再退出，改完 F5 就能重来。Lua 的 print 会被 ltask 日志服务加 `[时间][级别]` 前缀，站点壳按行内标记定位，别用 `startsWith`/`^` 锚定。回归在 `tests/boot.lua` |
 | Web 上 `PVZ_STREAM=0` / `PVZ_ATLAS_TRACE=1` 不生效 | wasm 里 `os.getenv` 读 `Module.ENV`；用 query string（`?pvz_stream=0`），由 `website/src/main.ts` 注入 |
 | Web 进关卡卡在进度条 / 实体隐形 | 跑 `make audit-stream`；按 `make data assets rigs` 重生成，检查 `build/stream_plan.json` 不是旧的 |
 | Web 点开始/选关后整页卡死 | 装包与 `enter` 不能在输入回调里让出；`src/app.lua` 用 `pending`/`entering` + `App:gate_frame`，回归在 `tests/app.lua` |
+| Web 上按 Esc / 点退出后画面定格、只能刷新 | 场景里不要直接 `require("soluna.app").quit()`；退出统一走 `src/platform.lua`：wasm 先停 BGM、只打 `[QUIT]` 标记，由站点壳 `window.close()`（浏览器只允许关脚本自己开的窗口，拦下时切「已退出」结束页），native 才真关窗口。主菜单 Esc 不做事，退出入口在设置页 |
 | `--dev` 改站点壳不生效 | 壳来自镜像；改 `website/src/*.ts`、`index.html` 要正常构建一次镜像 |
 | `--dev` 报 `create mountpoint … read-only file system` | 父目录是只读挂载；`tools/run_web.sh` 已在 `build/dev/html/game/` 占出挂载点，别删这一步 |
+| 8090 被占 / 地址漂到 8100 | 重跑会先删同名容器与占着目标端口的本项目容器（`pvz-web-*` / 同镜像），固定回原端口；别用 `--port` 绕过，否则浏览器还开着旧地址。仍占用说明是别的进程，按打印的 pid 处理 |
 | Web 首屏仍拉 `battle_*` | `manifest.json` 还是扁平数组：重跑 `prepare:runtime`；不要误删 `build/stream_plan.json` |
 | Web 黑屏 / 只有画布 | 正常启动前只有 canvas；加载页在 `website/index.html`，背景缺失会退回绿色渐变。手机的横屏提示在最上层（`z-index` 15），加载失败的错误条在它之上 |
 | Web 进游戏几秒后才有 BGM | 音频在后台层；`src/audio/audio.lua` 的 `tick` 会重试；一直无声看 `[AUDIO] music 失败` |
@@ -202,7 +207,7 @@ gen/ build/    管线生成物
 | 圆角被按 premultiplied 画（投影发黑） | 确认无纹理的 `sdf_rrect` 与带纹理的 `perspective_quad` 各用独立的材质 ID，Soluna 由此分批 |
 | 顶栏盖住第 1 行高僵尸 | `hud:draw_band` 必须在世界层之前画；卡片/阳光/暂停再压在世界之上 |
 | 植物落点与地砖错位 | 6 行泳池网格是 172 + 6×156；`board.lua` 只容忍半格溢出，不要整图压矮 |
-| 阳光是黄球 / 割草机很小 / 没破土动画 | 太阳三层叠图（`Sun1/2/3`）；割草机按格子缩放并对齐图右缘；破土在 `actors.sprout()`，`PVZ_SPROUT=off` 可对比 |
+| 阳光是黄球 / 割草机很小 / 种下去没有土 | 太阳三层叠图（`Sun1/2/3`）；割草机按格子缩放并对齐图右缘；种植**没有**入土动画（客户端植物骨架只有 idle/shoot），土味全在 `battle.lua` 的 `spawn_dirt` 崩土颗粒里，别在 `actors.lua` 加位移/缩放/裁剪 |
 | 选卡后没有跟随预览 | `draw_hover` 用 `Actors:draw_ghost` 画骨架首帧；别只画格子高亮 |
 | 手机点哪儿都没反应 | wasm 的 sokol 只发 `touch_begin/moved/end` 且 `preventDefault`；`src/app.lua` 的 `cb.touch_*` 翻译成鼠标，删掉就全平台不可点 |
 | 手机竖屏只看到窄带 | 版面是 1920×1080 横版；`website/src/mobile.ts` 先试全屏 + `orientation.lock('landscape')`（Android Chrome），锁不住（iOS Safari）才在顶部浮一条提示；主屏启动靠 `manifest.json` 的 `orientation` |

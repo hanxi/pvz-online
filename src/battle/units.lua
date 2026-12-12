@@ -54,6 +54,30 @@ local function has_tag(tags, want)
 	return false
 end
 
+-- 种植环境：wiki 的 planting 是「草坪 / 水路 / 坚实地面 / 厚实土壤 / 空中 / 可以叠种 …」。
+-- 原始条目偶尔带前后空白（" 坚实地面"），统一去空白后再当集合用。
+local function env_set(p)
+	local set = {}
+	for _, raw in ipairs(p.planting or {}) do
+		local env = type(raw) == "string" and raw:match("^%s*(.-)%s*$") or nil
+		if env and env ~= "" then
+			set[env] = true
+		end
+	end
+	return set
+end
+
+-- 个别实体缺 planting 时退回客户端 WaterPlants / KelpPlants 分类。
+local function is_water_plant(p, env)
+	if env["水路"] then
+		return true
+	end
+	if next(env) then
+		return false
+	end
+	return has_tag(p.categories, "WaterPlants") or has_tag(p.categories, "KelpPlants")
+end
+
 -- 生成物里少数实体把数值写成了字符串（如 hp="300"），统一在这里收口
 local function num(v, default)
 	if type(v) == "number" then
@@ -119,6 +143,10 @@ local function project_plant(id, p)
 	end
 	local hp = math.max(1, math.floor(num(p.hp, DEFAULT.plant_hp) + 0.5))
 	local dmg = num(p.dmg, 0)
+	local env = env_set(p)
+	-- 客户端 layer 优先；缺记录时才退回 wiki 的「空中 / 可以叠种」标签
+	-- （Imitater 这类带「可以叠种」但不是南瓜壳的实体不能因此允许叠在植物上）。
+	local layer_known = p.layer ~= nil
 
 	local def = {
 		id = id,
@@ -133,6 +161,25 @@ local function project_plant(id, p)
 		produce = num(p.produce, 0),
 		interval = interval,
 		art = p.art,
+		-- 种植层与地形：layer 来自客户端 plant-stats，planting 来自 wiki 的
+		-- 「种植环境」，两者都是真值，layer 已知时以 layer 为准。
+		--   Default 普通层；Lily 睡莲（水面承托）；Pot 花盆；Pumpkin 南瓜壳；Fly 浮空。
+		layer = p.layer or "Default",
+		water = is_water_plant(p, env),
+		-- 地形约束（口径对齐原版 Board::CanPlantAt，规则本身仍由本项目的
+		-- 判定层执行，见 src/battle/world.lua：can_plant）：
+		--   ground 坚实地面：地刺/地刺王这类要贴地，不能垫睡莲/花盆，也不能下水；
+		--   soil   厚实土壤：土豆雷这类要裸土，不能垫睡莲；
+		--   air    空中层：不占地形，可悬在水面或叠在植物上方；
+		--   stack  可以叠种：南瓜壳这类可以压在已有植物上；
+		--   dense  合理密植：小喷菇家族每格可叠多株（上限见 world.lua DENSE_MAX）。
+		-- 尚未参与判定的标签：可种裸地（花盆）、可种墓碑（墓碑吞噬者）——
+		-- 本版没有墓地等格子，先不引入空字段。
+		ground = env["坚实地面"] == true,
+		soil = env["厚实土壤"] == true,
+		air = (p.layer == "Fly") or (not layer_known and env["空中"] == true),
+		stack = (p.layer == "Pumpkin") or (not layer_known and env["可以叠种"] == true),
+		dense = env["合理密植"] == true,
 	}
 
 	if arch == "producer" then
@@ -197,6 +244,13 @@ local function project_zombie(id, z)
 		cost = num(z.cost, 50),
 		cd = num(z.cd, 0),
 		tags = tags,
+		-- 地形：wiki environment 的「水路」僵尸只能刷在有水的行（泳池/河道）；
+		-- 「地面」僵尸可以涉水（原版就是涉水/泳圈形态），「空中」不受地形限制。
+		-- 「地面、水路」这种双地形（究极小鬼快艇）按不限制处理。
+		water = z.environment == "水路",
+		-- 泳圈形态：客户端 waterForm 把普僵/路障/铁桶下水换成 *Duck（更快、带泳圈骨架）；
+		-- 指向自己的条目（究极僵尸等）不换形。这不是“能不能下水”的许可表。
+		water_form = (z.waterForm and z.waterForm ~= "Nothing" and z.waterForm ~= id) and z.waterForm or nil,
 		-- 「植物僵尸」会边走向左开火；「冲刺」遇到普通植物可以翻越一次
 		shooter = has_tag(tags, "植物僵尸"),
 		vault = has_tag(tags, "冲刺"),

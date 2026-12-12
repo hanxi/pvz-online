@@ -13,6 +13,10 @@ make web-ext            # bin/wasm/pvzmat.wasm（材质 + soluna.netjs）
 `3rd/soluna/bin/emcc/release/{soluna.js,soluna.wasm}`。路径不同时用
 `SOLUNA_RUNTIME_DIR=<目录>` 或 `SOLUNA_JS_PATH` + `SOLUNA_WASM_PATH` 覆盖。
 
+side module 的输入是 `clibs/` 与 `make.lua`：比它们旧时 `prepare:runtime` 直接报错
+（旧模块在浏览器里只报 `No preload extlua '…'`，看着像 Lua 写错）。`--dev` 挂的是工作区
+这份 `bin/wasm/pvzmat.wasm`，过期或缺文件时 `tools/run_web.sh` 会用镜像的 side 阶段自动重编。
+
 ## 运行
 
 ```sh
@@ -25,7 +29,7 @@ pnpm build        # 产出 dist/（SITE_BASE=/pvz/ 可指定子路径）
 
 ```
 public/runtime/                 soluna.js / wasm / worker
-public/game/                    main.game + src + gen + 3rd/jsonlua + build/{atlas,audio} + assets/{audio,fonts}
+public/game/                    main.game + src + gen + 3rd/jsonlua + build/{atlas,audio,fonts} + assets/audio + bin/wasm/pvzmat.wasm
 public/game/manifest.json       分层清单 { mode, boot, tiers[{name,initial,files}] }
 public/loading/bg.webp          首屏加载页背景（来自 scenes/Day.webp）
 public/manifest.json            PWA 主屏启动：fullscreen + landscape
@@ -46,6 +50,9 @@ tools/run_web.sh --detach        # 后台
 tools/run_web.sh --no-build      # 跑现有镜像
 tools/run_web.sh --dev           # 开发模式
 ```
+
+重跑即「停旧的开新的」：同名容器与占着目标端口的本项目容器会先被删掉，端口稳定在
+8090；被别的进程占用时报错并打印占用者。
 
 镜像分六段，层缓存按输入生效：`toolchain`（emsdk + pillow/numpy/fonttools）、
 `runtime`（只吃 `3rd/`）、`side`（`clibs/` → pvzmat.wasm）、`resources`（`assets/` +

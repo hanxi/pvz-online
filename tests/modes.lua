@@ -149,6 +149,18 @@ do
 	end
 end
 
+-- 客户端预置在泳池里的层叠：1216 同一格先写浮空植物、后写睡莲，
+-- 承托层要垫到底座，格子对外暴露浮空植物。
+do
+	local level = Build.plan(1216)
+	local world = World.new(level)
+	local top = world:plant_at(1, 3)
+	check("预置层叠顶层是载荷", top and top.kind == "PeaBlover", top and top.kind or "nil")
+	world:remove_plant(top)
+	local base = world:plant_at(1, 3)
+	check("删掉载荷后睡莲仍托底", base and base.kind == "LilyPad", base and base.kind or "nil")
+end
+
 -- 传送带关（42 个）：卡从带来，不花阳光
 do
 	local conv

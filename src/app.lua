@@ -207,6 +207,8 @@ end
 
 -- BGM 可能比场景晚到（Web 边玩边下把音频放在后台层）：每帧给它一次重试机会。
 -- 用 package.loaded 取模块：测试里的替身没有 tick，未加载时也不存在，直接跳过。
+-- dt 传「每帧步长」：audio 用它累计重试间隔与时间窗。Clock:tick() 返回的是累计时间，
+-- 拿它当 dt 会让重试窗口按平方级缩水（600s 的窗口几秒就跑完）。
 local function tick_audio(dt)
 	local audio = package.loaded["src.audio.audio"]
 	if audio and audio.tick then
@@ -230,7 +232,7 @@ function App:frame()
 			end
 		end
 		self.canvas:finish_(self.batch)
-		tick_audio(t)
+		tick_audio(self.clock.step)
 	end
 	if FRAME_TRACE then
 		frame_n = frame_n + 1

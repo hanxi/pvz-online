@@ -385,6 +385,7 @@ def gen_units():
                 "produce": pick(cp.get("produceInterval"), wp.get("production")),
                 "layer": cp.get("layer"),
                 "categories": cp.get("categories") or [],
+                "planting": wp.get("planting") or [],
                 "kinds": wp.get("kinds") or [],
                 "tags": wp.get("tags") or [],
                 "fusionTier": wp.get("fusionTier"),
@@ -405,6 +406,10 @@ def gen_units():
             "dmg": pick(cz.get("attackDamage"), wz.get("bite")),
             "speedCells": zombie_speed.get(uid),
             "speedText": wz.get("speed"),
+            # 地形（地面/水路/空中）：水路僵尸只能刷在有水的行，见 src/battle/world.lua
+            "environment": wz.get("environment"),
+            # 地面僵尸下水的泳圈形态（普僵/路障/铁桶 → *Duck），见 World:spawn_zombie
+            "waterForm": cz.get("waterForm"),
             "summonLevel": cz.get("summonLevel"),
             "summonWeight": cz.get("summonWeight"),
             # IZ（我是僵尸）模式用：僵尸也是一张要花阳光的卡

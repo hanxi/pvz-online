@@ -4,8 +4,7 @@
 local rig = require "src.view.rig"
 local sprites = require "src.view.sprites"
 local rigs = require "gen.rigs"
--- 种植破土：从土里长出来时把「地面以下」的部分裁掉（材质缺省时退化为纯位移，不会崩）
-local has_clip, matclip = pcall(require, "soluna.material.clip")
+local config = require "src.config"
 
 local M = {}
 local Actors = {}
@@ -13,9 +12,15 @@ Actors.__index = Actors
 
 -- 实体高度按格高比例缩放：基准是 5 行草坪（格高 120 → 植物 118 / 僵尸 190），
 -- 6 行泳池、7 行大地图、屋顶等场景的实体随格高一起缩，与背景保持同一比例。
-local BASE_CELL_H = 120
-local PLANT_HEIGHT = 118
-local ZOMBIE_HEIGHT = 190
+-- 常量放 src/config.lua：world 里的枪口出生点也要按同一个比例换算。
+local BASE_CELL_H = config.entity.base_cell_h
+local PLANT_HEIGHT = config.entity.plant_h
+local ZOMBIE_HEIGHT = config.entity.zombie_h
+-- 承托层（睡莲/花盆）不按 118px 归一：这两类骨架本来就矮/扁，拉齐到普通植物的
+-- 高度会把睡莲放大到 1.35 格宽，相邻两格的荷叶会叠在一起。按参考植物（豌豆射手）
+-- 算出的全局单位画，保持骨架原始比例（花盆约 1.2u、荷叶约 0.96u）。
+local PLATFORM_LAYER = { Lily = true, Pot = true }
+local REF_HEIGHT = (rigs.PeaShooter and rigs.PeaShooter.height) or 1.1958
 -- 调试：PVZ_FLIP_TEST=1 强制全部僵尸水平镜像；=2 隔一个镜像（同屏正常/镜像对照）
 -- 正常游戏里朝向由 zombie.flip 控制
 local FLIP_TEST = tonumber(os.getenv("PVZ_FLIP_TEST") or "")
@@ -29,6 +34,8 @@ function M.new(opts)
 		ghosts = {},   -- kind -> 选中卡片时跟随鼠标的预览（不带透明度，与客户端一致）
 		plant_h = PLANT_HEIGHT * cell_h / BASE_CELL_H,
 		zombie_h = ZOMBIE_HEIGHT * cell_h / BASE_CELL_H,
+		cell_scale = cell_h / BASE_CELL_H,
+		unit_plant = PLANT_HEIGHT / REF_HEIGHT,
 	}, Actors)
 end
 
@@ -77,54 +84,64 @@ local function make_rig(kind, height)
 	return rig.new(kind, { unit = height / info.height })
 end
 
--- 种植破土：0 ~ SPROUT_TIME 内植株从地面以下升上来，并把土里的部分裁掉。
--- 客户端植物骨架没有独立的 plant/rise clip（PeaShooter 只有 idle/shoot），
--- 所以用「位移 + 地面裁剪」复现顶破土的感觉，再配合 battle 里的泥土粒子。
--- 两点别改，否则观感会从“顶出土”变成“从土里蹦出来”：
---   1) 起手必须**整株**埋没（SPROUT_DEPTH > 1）：只埋 6 成会先露出一截、再整株上窜；
---   2) 不做缩放弹簧：植株体积变化会被读成“跳”，上来时保持原尺寸。
-local SPROUT_TIME = 0.38
-local SPROUT_DEPTH = 1.02    -- 初始埋深（相对株高）：顶部刚好在地面线以下
--- 调试开关：PVZ_SPROUT=off 关掉出土，对比原版节奏（Web 端用 ?pvz_sprout=off）
-local sprout_off = os.getenv("PVZ_SPROUT") == "off"
+-- 种植：客户端植物骨架只有 idle/shoot，没有任何入土/破土 clip，种下去就是满尺寸的 idle，
+-- “土被顶开”的感觉全在 battle 的崩土颗粒里。这里不要再加位移/缩放/裁剪，
+-- 否则观感会变成“从土里蹦出来”，与原版不符。
 
-local function sprout(age, height)
-	if sprout_off then
-		return 0, 1
-	end
-	local u = math.min(1, (age or 0) / SPROUT_TIME)
-	if u >= 1 then
-		return 0, 1
-	end
-	-- smoothstep：先顶住土皮、破口后加速、末尾收住，比 ease-out 更像“被土顶上来”
-	local e = u * u * (3 - 2 * u)
-	return (1 - e) * height * SPROUT_DEPTH, 1
-end
-
--- 骨架脚底相对锚点的偏移（设计 px）：rig 绘制时 oy = y + foot * unit
-local function foot_px(kind, height)
+-- 实体画出来的高度（设计 px）：普通植物按 118px 归一，睡莲/花盆按骨架
+-- 原始比例（相对豌豆射手）——它们本来就比普通植物矮，归一化会横向撑爆。
+function Actors:height_for(kind, layer)
 	local meta = rigs[kind]
-	if not meta or not meta.height or meta.height <= 0 then
-		return 0
+	if PLATFORM_LAYER[layer] and meta and meta.height then
+		return meta.height * self.unit_plant * self.cell_scale
 	end
-	return (meta.foot or 0) * (height / meta.height)
+	return self.plant_h
 end
 
 function Actors:plant_actor(plant)
 	local actor = self.plants[plant.id]
 	if not actor then
-		local r = make_rig(plant.kind, self.plant_h)
+		local h = self:height_for(plant.kind, plant.layer)
+		local r = make_rig(plant.kind, h)
 		if not r then
 			return nil
 		end
 		r:play("idle")
-		-- age 驱动「破土」：种下去先埋在地面以下，再顶出来（见 sprout()）。
-		-- 预置植物（prePlant / IZ 防守方）开局就在地里，不播出土。
-		actor = { rig = r, entity = plant, age = plant.pre and SPROUT_TIME or 0 }
+		-- 种下去立刻满尺寸的 idle（原版没有入土动画，见文件头注释），不带 age。
+		actor = { rig = r, entity = plant, height = h }
 		self.plants[plant.id] = actor
 	end
 	return actor
 end
+
+-- 僵尸在水行时的状态：客户端给泳圈形态单独准备了 swim / attack_water / drowning，
+-- 这几个 clip 里腿是 active=0、鸭子圈挂到腰线，画出来才是半截入水；一直播 walk
+-- 会让它踩在水底、腿和鞋全露在外面。没有这些状态的僵尸（普通/路障…）涉水照常走。
+function Actors.state_for(zombie, rig)
+	local water = zombie.in_water
+	if zombie.state == "die" then
+		if water and rig:has_state("drowning") then
+			return "drowning", true
+		end
+		return "die", true
+	elseif zombie.state == "attack" then
+		if water and rig:has_state("attack_water") then
+			return "attack_water"
+		elseif water and rig:has_state("eat") then
+			return "eat"
+		end
+		return "attack"
+	end
+	if water then
+		if rig:has_state("swim") then
+			return "swim"
+		elseif rig:has_state("water") then
+			return "water"
+		end
+	end
+	return "walk"
+end
+M.state_for = Actors.state_for   -- 给单测用（模块返回的是 M，不是实例元表）
 
 function Actors:zombie_actor(zombie)
 	local actor = self.zombies[zombie.id]
@@ -133,7 +150,8 @@ function Actors:zombie_actor(zombie)
 		if not r then
 			return nil
 		end
-		r:play(zombie.state == "walk" and "walk" or "attack")
+		local state, once = Actors.state_for(zombie, r)
+		r:play(state, once)
 		actor = { rig = r, entity = zombie }
 		self.zombies[zombie.id] = actor
 	end
@@ -147,7 +165,6 @@ function Actors:update(world, dt)
 		local actor = self:plant_actor(plant)
 		if actor then
 			actor.entity = plant
-			actor.age = math.min(1, (actor.age or 0) + dt)
 			local rig = actor.rig
 			if plant.anim == "shoot" and rig:has_state("shoot") then
 				rig:play("shoot", true)
@@ -173,15 +190,8 @@ function Actors:update(world, dt)
 		local actor = self:zombie_actor(zombie)
 		if actor then
 			actor.entity = zombie
-			if zombie.state == "die" then
-				actor.rig:play("die", true)
-			elseif zombie.state == "attack" then
-				actor.rig:play("attack")
-			else
-				-- walk2 是直立的小步变体（头部几乎不摆动），与 walk 混用会让
-				-- 一半僵尸显得在滑步；统一用客户端主走路循环。
-				actor.rig:play("walk")
-			end
+			local state, once = Actors.state_for(zombie, actor.rig)
+			actor.rig:play(state, once)
 			actor.rig:update(dt)
 		end
 	end
@@ -192,24 +202,12 @@ function Actors:update(world, dt)
 	end
 end
 
--- 种植破土：0 ~ SPROUT_TIME 内植株从地面以下升上来，并由剪辑裁掉土里的部分。
--- 客户端植物骨架没有独立的 plant/rise clip，靠位移 + 地面裁剪复现「顶破土」的感觉。
+-- 种植：原版种下去就是满尺寸的植株，没有上浮/破土；泥土由 battle 的崩土颗粒负责。
 function Actors:draw_plants(batch, world, placeholder, cw)
 	for _, plant in ipairs(world.plants) do
 		local actor = self.plants[plant.id]
 		if actor then
-			local dy, s = sprout(actor.age, self.plant_h)
-			if dy > 0 and has_clip then
-				-- 只在破土那一小会儿用剪辑：地面以上可见、以下被土盖住
-				local half = (cw or 160) * 1.2
-				local ground = plant.y + foot_px(plant.kind, self.plant_h)
-				local top = ground - self.plant_h * 2.2
-				batch:add(matclip.rect(half * 2, ground - top), plant.x - half, top)
-				actor.rig:draw(batch, plant.x, plant.y + dy, s)
-				batch:add(matclip.rect())
-			else
-				actor.rig:draw(batch, plant.x, plant.y + dy, s)
-			end
+			actor.rig:draw(batch, plant.x, plant.y)
 		else
 			local look = self:appearance(plant.kind)
 			if look and look.sprite then
@@ -261,10 +259,10 @@ end
 
 -- 选卡预览：返回这个实体的静态外观（骨架取 idle/walk 首帧），供场景跟随鼠标画落点。
 -- 与场上实体同一套高度/脚底口径，预览里的尺寸就是真正种下去/放下去的尺寸。
-function Actors:ghost(kind, zombie)
+function Actors:ghost(kind, zombie, height)
 	local got = self.ghosts[kind]
 	if got == nil then
-		local h = zombie and self.zombie_h or self.plant_h
+		local h = height or (zombie and self.zombie_h or self.plant_h)
 		local r = make_rig(kind, h)
 		if r then
 			r:play(zombie and "walk" or "idle")
@@ -286,8 +284,8 @@ function Actors:ghost(kind, zombie)
 	return got or nil
 end
 
-function Actors:draw_ghost(batch, kind, x, y, zombie)
-	local g = self:ghost(kind, zombie)
+function Actors:draw_ghost(batch, kind, x, y, zombie, height)
+	local g = self:ghost(kind, zombie, height)
 	if not g then
 		return false
 	end

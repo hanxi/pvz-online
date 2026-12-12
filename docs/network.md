@@ -59,7 +59,7 @@ TLS 额外提供 `error()` / `error_kind()`。协议层每帧 `update(dt)` 推�
 - 默认 `MBEDTLS_SSL_VERIFY_REQUIRED`：证书链、有效期、主机名；SNI 用 `server_name`，
   IP 按 IP SAN 校验。最低 TLS 1.2，ALPN 固定 `http/1.1`。
 - CA 查找：`opts.ca_file` → `PVZ_TLS_CA` → `assets/tls/cacert.pem` → 系统路径。
-  内置的是 certifi Mozilla bundle（146 张根证书，MPL 2.0）。
+  内置的是 certifi 的 Mozilla CA bundle（MPL 2.0）。
 - `insecure = true` 必须同时设 `PVZ_TLS_INSECURE=1` 才生效，并打印 stderr 警告。
 - 错误分类：`tls_verify` / `tls_protocol`（不可重试）、`network`（按连接错误处理）。
   `https` 失败不降级为 `http`。
@@ -97,7 +97,7 @@ hc:update(dt)  -- 每帧驱动连接、读写、超时、重试
   `idempotency_key` 的写请求；最多 2 次，退避 1s/2s。TLS 校验/协议错误不重试。
 - 重定向最多 3 跳；303 改 GET，307/308 保留方法与 body；跨 origin 去掉
   `Authorization`；`https → http` 不跟随。
-- 池按 `scheme://host:port` 分组，每组最多 2 条空闲连接；并发上限 4，队列上限 32；
+- 空闲连接按 `scheme://host:port` 复用（`idle_timeout` 30s）；并发上限 4，队列上限 32；
   不做 pipelining。
 - 不自动解析 JSON：body 可能很大，解析时机交给业务。
 
@@ -163,7 +163,7 @@ JSON Lines over WebSocket：
 JS 数组队列不共享；必须走共享内存 + 原子锁。`socket.available()` 为 false 时，
 `client.lua` 用 `webws`，`http_client.M.new` 委托 `webhttp`。
 
-- ws 桥：状态、收件队列（256KB / 1024 条，溢出 1009 关闭）；只接受文本；
+- ws 桥：状态、收件队列（64 条 / 单条 1MB，溢出按 `WebSocket receive queue overflow` 断线）；只接受文本；
   浏览器不支持自定义 ping；终态前先取完已投递消息。
 - fetch 桥：整块 body；`redirect: "follow"`、`credentials: "omit"`；取消用
   AbortController；不自动重试；`https → http` 判错（与 native 对齐）。

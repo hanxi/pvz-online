@@ -268,6 +268,29 @@ do
 	check("触摸被系统打断也补松开", log_count("input") == 4, table.concat(LOG, ","))
 end
 
+-- 7) 帧任务给 audio 的 dt 必须是「每帧步长」：Clock:tick() 返回的是累计时间，
+--    误把累计值传下去会让重试间隔/时间窗按平方级缩水（600s 的窗口几秒就耗尽），
+--    弱网下 BGM 晚到就又永久静音了。
+do
+	local DT = {}
+	package.loaded["src.audio.audio"] = {
+		tick = function(dt) DT[#DT + 1] = dt end,
+	}
+	reset()
+	local app = new_app()
+	def.need = nil
+	assets.next_gate = nil
+	app:switch("__probe")
+	app:frame()
+	app:frame()
+	app:frame()
+	local step = app.clock.step
+	check("audio.tick 每帧收到固定步长",
+		#DT == 3 and DT[1] == step and DT[2] == step and DT[3] == step,
+		("%s"):format(table.concat(DT, ",")))
+	package.loaded["src.audio.audio"] = nil
+end
+
 print("")
 if failures > 0 then
 	print(("FAILED: %d 项"):format(failures))

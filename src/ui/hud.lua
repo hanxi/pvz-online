@@ -8,7 +8,6 @@ local sprites = require "src.view.sprites"
 local rig = require "src.view.rig"
 local rigs = require "gen.rigs"
 local Rules = require "src.battle.rules"
-local config = require "src.config"
 local i18n = require "src.ui.i18n"
 local sun_art = require "src.view.sun"
 
@@ -28,6 +27,11 @@ local COST_X, COST_Y = (CARD_W - COST_W) / 2, CARD_H - COST_H - 6
 -- 顶栏高度按 APK 帧量测：棕色条 0..136，138 起已是草坪。
 -- 超过 Pool 场景的网格上沿（grid.y=172）就会把第 1 行植物的头顶压暗。
 local TOP_BAR_H = 138
+-- 底板宽度只到卡槽末端，不横跨整条战场。APK 的种子槽是一块 804×88 的圆角木板
+-- （extracted/sprites/SeedBank/SeedBank.png），右边是开放背景和独立的暂停按钮；
+-- 做成全宽色条时，第 1 行右半场的僵尸头会整块压在条下（或反过来盖住条）。
+local PANEL_R = 22
+local PANEL_TAIL = 26
 local SUN = { x = 24, y = 16, w = 252, h = 104 }
 local PAUSE = { x = 1796, y = 22, w = 100, h = 64 }
 local BAR = { x = 1240, y = 1028, w = 380, h = 28 }
@@ -63,10 +67,13 @@ function Hud.new(level)
 
 	local c = theme.colors
 
-	-- 棕色种子槽带
-	self.top_bar = quad.quad(config.design.w, TOP_BAR_H, c.header)
-	self.top_glow = quad.quad(config.design.w, 12, c.header_hi)
-	self.top_edge = quad.quad(config.design.w, 4, c.header_dark)
+	-- 棕色种子槽带：宽度跟着卡槽走（传送带取 6 格的余量）。左端的圆角画到屏幕外，
+	-- 只留右端圆弧收边，不横跨整条战场（见 PANEL_R 的注释）。
+	local slots = math.max(6, math.min(10, #(self.deck or {})))
+	self.panel_w = CARD_X + slots * (CARD_W + CARD_GAP) - CARD_GAP + PANEL_TAIL
+	self.top_bar = theme.chunk(self.panel_w + PANEL_R, TOP_BAR_H, c.header, PANEL_R)
+	self.top_glow = quad.quad(self.panel_w - PANEL_R - 16, 10, c.header_hi)
+	self.top_edge = quad.quad(self.panel_w - PANEL_R - 16, 4, c.header_dark)
 
 	-- 阳光胶囊：奶油底 + 深棕描边 + 黄色太阳
 	self.sun = theme.frame(SUN.x, SUN.y, SUN.w, SUN.h, c.cream, SUN.h / 2)
@@ -192,15 +199,17 @@ function Hud:pause_at(x, y)
 	return x >= PAUSE.x and x < PAUSE.x + PAUSE.w and y >= PAUSE.y and y < PAUSE.y + PAUSE.h
 end
 
--- 顶栏底色：单独一层。第 1 行的僵尸头会伸到棕色条上方，世界层（植物/僵尸）必须压
--- 在它上面，卡片/阳光/暂停这些控件再压到世界上一层（顺序见 src/scenes/battle.lua）。
+-- 顶栏底色：底板只覆盖阳光胶囊与卡槽（APK 的种子槽是 804×88 的圆角木板）。
+-- 世界实体要比这一层更上：原版僵尸头会压过种子槽，见 src/scenes/battle.lua。
 function Hud:draw_band(batch)
-	batch:add(self.top_bar, 0, 0)
-	batch:add(self.top_glow, 0, 0)
+	self.top_bar:draw(batch, -PANEL_R, 0)
+	batch:add(self.top_glow, 0, 2)
 	batch:add(self.top_edge, 0, TOP_BAR_H - 4)
 end
 
-function Hud:draw(batch, world, scene)
+-- 阳光/卡片/暂停：画在世界实体之下（原版僵尸在 HUD 上层），棋盘上的
+-- 僵尸/植物/弹道会压过它们。波次进度单独留在上层，见 draw_wave。
+function Hud:draw_top(batch, world, scene)
 	local c = theme.colors
 
 	-- 阳光胶囊 + 三层太阳 + 棕色数字
@@ -267,8 +276,12 @@ function Hud:draw(batch, world, scene)
 	self.pause:draw(batch)
 	text.draw(batch, 2, scene.paused and i18n.t "battle.resume" or i18n.t "battle.pause",
 		PAUSE.x, PAUSE.y, PAUSE.w, PAUSE.h, c.text_ink)
+end
 
-	-- 波次进度（IZ 没有波次，换成“脑子 / 剩余植物”）
+-- 波次进度（IZ 没有波次，换成“脑子 / 剩余植物”）：贴在最后一行地面附近，
+-- 被僵尸脚底踩住就读不出来了，所以画在世界实体之上。
+function Hud:draw_wave(batch, world)
+	local c = theme.colors
 	self.bar:draw(batch, BAR.x, BAR.y, self.iz and 0 or world:wave_progress(), true)
 	self.wave:draw(batch)
 	if self.iz then
@@ -281,6 +294,12 @@ function Hud:draw(batch, world, scene)
 	local wave_no = math.min(world.next_wave, #world.level.waves)
 	text.draw(batch, 2, i18n.t("battle.wave", wave_no, #world.level.waves),
 		BAR.x + WAVE.dx, BAR.y + WAVE.dy, WAVE.w, WAVE.h, c.text_ink)
+end
+
+-- 兼容入口：整层 HUD（top + wave 同一层）。战斗场景分段画，别直接用它。
+function Hud:draw(batch, world, scene)
+	self:draw_top(batch, world, scene)
+	self:draw_wave(batch, world)
 end
 
 return Hud

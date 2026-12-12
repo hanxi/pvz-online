@@ -139,9 +139,65 @@ function finishLoading(): void {
 
 function fail(error: unknown): void {
   const text = `启动失败：${error instanceof Error ? error.message : String(error)}`
-  setStatus(text)
-  loadingStage!.textContent = '启动失败'
   console.error(error)
+  showFailure(text)
+}
+
+/** Lua 侧已兜底的失败：帧循环没死，错误条提示好后刷新就能重来 */
+function showFailure(text: string): void {
+  setStatus(`${text}\n修好后按 F5 重新加载。`)
+  loadingStage!.textContent = '启动失败'
+}
+
+// 运行期报错标记，与 src/boot/guard.lua 的 kind 对齐。用独立的 -ERR 命名空间，
+// 不和 src/app.lua 的 PVZ_FRAME_TRACE 逐帧打点 [FRAME] 撞车。这类错误已经被
+// Lua 侧就地兜住（这一帧/这次输入跳过，帧循环继续），所以只提示、不拦截。
+const RUNTIME_ERROR = /\[(FRAME|INPUT|QUIT)-ERR\]/
+// 退出游戏的标记（src/platform.lua）：成功请求退出，不是报错，所以不走 -ERR 命名空间
+const QUIT = /\[QUIT\]/
+
+// Lua 服务的 print 会被 ltask 日志服务加 `[时间][INFO ]` 前缀（见
+// 3rd/soluna/src/writelog.c），所以标记都不在行首（控制台那行前面还会再带我们加的
+// `[lua]`）：只能按「行内出现」匹配，用 startsWith 的话错误条永远不会显示。
+function marker(text: string, pattern: RegExp): string | null {
+  const at = text.search(pattern)
+  return at < 0 ? null : text.slice(at)
+}
+
+function runtimeError(text: string): void {
+  const line = (marker(text, RUNTIME_ERROR) ?? text).split('\n', 1)[0]
+  setStatus(`${line}\n运行出错，已跳过这一帧/这次输入；按 F5 重新加载。`)
+}
+
+// 设置页「退出游戏」（src/platform.lua）：`window.close()` 只对「脚本自己 window.open()
+// 出来的」窗口有效，用户手动打开的标签页会被浏览器拒绝（控制台那行 SecurityError 属
+// 正常现象，没有哪个 JS 接口能绕过）。所以关不掉时切到一张结束页：画面和 BGM 都停住，
+// 玩家自己关标签页即可，不再出现「提示条盖在还在跑的游戏上」。
+function showQuitScreen(): void {
+  if (document.getElementById('quit')) {
+    return
+  }
+  const card = document.createElement('div')
+  card.className = 'quit-card'
+  const title = document.createElement('h1')
+  title.textContent = '游戏已退出'
+  const line = document.createElement('p')
+  line.textContent = '可以直接关闭这个标签页。'
+  const en = document.createElement('p')
+  en.className = 'quit-en'
+  en.textContent = 'You can close this tab now.'
+  card.append(title, line, en)
+  const screen = document.createElement('div')
+  screen.id = 'quit'
+  screen.append(card)
+  document.body.append(screen)
+  document.title = '已退出 · 植物大战僵尸'
+}
+
+function requestQuit(): void {
+  window.close()
+  // close 成功时页面已经没了，定时器不会执行；还在就说明被拦了
+  window.setTimeout(showQuitScreen, 300)
 }
 
 async function readManifest(): Promise<Manifest> {
@@ -294,6 +350,27 @@ async function main(): Promise<void> {
       }
     },
     onError: fail,
+    onLog: (text) => {
+      console.log('[lua]', text)
+      // src/main.lua 把启动期错误兜底成一行 [BOOT]，这里直接上屏：不用开 DevTools
+      // 也能知道为什么起不来（wasm 里 print 是唯一的跨层通道）
+      const boot = marker(text, /\[BOOT\]\s*/)
+      if (boot) {
+        // [BOOT] 文案自带「启动失败：」，别再让 fail() 拼一次前缀
+        showFailure(boot.replace(/^\[BOOT\]\s*/, ''))
+        console.error(boot)
+        return
+      }
+      // 运行期（每帧绘制 / 输入）的报错见 src/boot/guard.lua，同样走 print 上屏
+      if (RUNTIME_ERROR.test(text)) {
+        runtimeError(text)
+        return
+      }
+      // 退出游戏：Lua 侧在 Web 上只能发标记，真正关页面由这里做
+      if (QUIT.test(text)) {
+        requestQuit()
+      }
+    },
   })
   finishLoading()
 

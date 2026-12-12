@@ -85,6 +85,73 @@ do
         check("僵尸被豌豆命中掉血", zombie.hp < hp0, ("%d -> %d"):format(hp0, zombie.hp))
 end
 
+-- 原版地形规则：水生植物只下水，陆生植物下水要睡莲；睡莲可再承托一株。
+do
+        local Board = require "src.core.board"
+        local board = Board.of("Pool")
+        local world = World.new({ scene = "pool", board = board, seed = 11, sun = 1000,
+                deck = { "PeaShooter", "LilyPad", "SunFlower", "SeaShroom" }, waves = {} })
+        check("池水池行判定", board:is_water(3, 1))
+        local ok, why = world:plant(1, 3, "PeaShooter")
+        check("陆生植物不能直接种水里", not ok and why == "水里需要睡莲", tostring(why))
+        ok, why = world:plant(1, 1, "LilyPad")
+        check("睡莲不能种在陆地", not ok and why == "只能种在水里", tostring(why))
+        ok, why = world:plant(1, 1, "SeaShroom")
+        check("水生植物不能种在陆地", not ok and why == "只能种在水里", tostring(why))
+        ok, why = world:plant(1, 3, "LilyPad")
+        check("睡莲种进水里", ok, tostring(why))
+        local pad = world:plant_at(1, 3)
+        ok, why = world:plant(1, 3, "SeaShroom")
+        check("睡莲上可以再种一株", ok, tostring(why))
+        local top = world:plant_at(1, 3)
+        check("格子对外暴露最上面那株", top and top.kind == "SeaShroom", top and top.kind or "nil")
+        check("睡莲仍托着载荷", pad and pad.occupant == top and pad.hp > 0)
+        -- 僵尸先啃上面那株，睡莲在载荷死掉前不挨打
+        local zombie = world:spawn_zombie("NormalZombie", 3)
+        zombie.x = top.x + 6
+        local pad_hp, top_hp = pad.hp, top.hp
+        tick_for(world, 0.2)
+        check("僵尸先啃载荷", top.hp < top_hp and pad.hp == pad_hp,
+                ("%d/%d"):format(top.hp, pad.hp))
+        world:remove_plant(top)
+        check("铲掉载荷后睡莲还在", world:plant_at(1, 3) == pad and pad.occupant == nil)
+end
+
+-- 枪口出生点要跟实体绘制高度同口径：格高 > 120 的场景里，子弹不能还落在
+-- 118px 基准坐标上（否则从植物脖子/身体中间冒出来）。
+do
+        local Board = require "src.core.board"
+        local config = require "src.config"
+        local Rules = require "src.battle.rules"
+        local board = Board.of("Pool")
+        local world = World.new({ scene = "pool", board = board, seed = 7, sun = 500,
+                deck = { "PeaShooter" }, waves = {} })
+        world:plant(2, 1, "PeaShooter")
+        local plant = world:plant_at(2, 1)
+        local zombie = world:spawn_zombie("NormalZombie", 1)
+        zombie.x = plant.x + 300
+        local shoot
+        for _ = 1, 30 do
+                world:tick(0.05)
+                for _, ev in ipairs(world.events) do
+                        if ev.type == "shoot" then
+                                shoot = ev
+                        end
+                end
+                if shoot then
+                        break
+                end
+        end
+        local def = Rules.plants.PeaShooter
+        local scale = board.ch / config.entity.base_cell_h
+        check("枪口出生点随格高等比缩放", shoot and def and def.muzzle
+                and math.abs((shoot.x - plant.x) - def.muzzle.x * scale) < 0.2
+                and math.abs((shoot.y - plant.y) - def.muzzle.y * scale) < 0.2,
+                shoot and ("%s,%s"):format(shoot.x - plant.x, shoot.y - plant.y) or "no shoot event")
+        check("枪口不再是 118px 基准原值", shoot and math.abs((shoot.y - plant.y) - def.muzzle.y) > 1,
+                shoot and tostring(shoot.y - plant.y) or "no shoot event")
+end
+
 do
         local world = World.new(Day.level_1_1())
         world:plant(3, 2, "WallNut")

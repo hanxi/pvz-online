@@ -157,7 +157,7 @@ body {
   }
 }
 
-/* ---- 错误条：加载失败 / 运行时退出时才出现 ---- */
+/* ---- 错误条：加载失败 / 启动失败 / 运行期报错被兜底时出现 ---- */
 #status {
   position: fixed;
   bottom: calc(18px + env(safe-area-inset-bottom));
@@ -172,6 +172,8 @@ body {
   font-size: 14px;
   transform: translateX(-50%);
   white-space: pre-wrap;
+  /* 运行期报错时游戏还在跑（只是跳过了出错的那一帧），别让错误条挡住点击 */
+  pointer-events: none;
 }
 
 #status:empty {
@@ -259,4 +261,47 @@ body {
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
+}
+
+/* ---- 退出结束页：浏览器不允许脚本关闭用户自己打开的标签页，退到这里为止 ---- */
+#quit {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: radial-gradient(circle at 50% 35%, #2f7a22 0%, #14400f 70%, #0a1a0a 100%);
+}
+
+.quit-card {
+  box-sizing: border-box;
+  max-width: min(560px, 86vw);
+  padding: 34px 40px 30px;
+  border: 3px solid #4a2412;
+  border-radius: 22px;
+  background: #f6efd2;
+  color: #4a2412;
+  box-shadow: 0 10px 0 rgba(58, 27, 12, 0.35);
+  text-align: center;
+}
+
+.quit-card h1 {
+  margin: 0 0 10px;
+  font-size: 30px;
+  letter-spacing: 1px;
+}
+
+.quit-card p {
+  margin: 6px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.quit-card .quit-en {
+  margin-top: 14px;
+  color: #7a5a3a;
+  font-size: 13px;
 }

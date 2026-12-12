@@ -310,9 +310,12 @@ test: host-lua
 	$(HOST_LUA) tests/run.lua
 	$(HOST_LUA) tests/content.lua
 	$(HOST_LUA) tests/modes.lua
+	$(HOST_LUA) tests/planting.lua
+	$(HOST_LUA) tests/zombies.lua
 	$(HOST_LUA) tests/save.lua
 	$(HOST_LUA) tests/scenes.lua
 	$(HOST_LUA) tests/app.lua
+	$(HOST_LUA) tests/boot.lua
 	$(HOST_LUA) tests/host.lua
 	$(HOST_LUA) tests/stream.lua
 	$(HOST_LUA) tests/ui.lua

@@ -31,6 +31,11 @@ export interface StartOptions {
    */
   env?: Record<string, string>
   onError?: (reason: unknown) => void
+  /**
+   * Lua 侧 print / printErr 的原文。不传就打到 console；传了由调用方决定怎么展示
+   * （启动期错误靠 [BOOT] 前缀识别，见 website/src/main.ts）。
+   */
+  onLog?: (text: string) => void
   /** 运行时实例化完成（preRun 里）回调，供后台预取继续写 MEMFS */
   onModule?: (module: SolunaModule) => void
 }
@@ -74,8 +79,8 @@ export async function startSoluna(options: StartOptions): Promise<void> {
     canvas: options.canvas,
     ENV: options.env ?? {},
     locateFile: (path: string) => new URL(path, options.baseUrl).href,
-    print: (text: string) => console.log('[lua]', text),
-    printErr: (text: string) => console.warn('[lua]', text),
+    print: (text: string) => options.onLog ? options.onLog(text) : console.log('[lua]', text),
+    printErr: (text: string) => options.onLog ? options.onLog(text) : console.warn('[lua]', text),
     onAbort: (reason: unknown) => options.onError?.(reason),
     onExit: (status: number) => options.onError?.(`soluna exited with ${status}`),
     preRun: [

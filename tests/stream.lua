@@ -204,6 +204,25 @@ do
 			end
 		end
 		check("需求的包都在 stream.order 里", bad == nil, tostring(bad))
+
+		-- 下水换形（*Duck）的部件在独立包（battle_08）里，need 漏掉就一直退立绘：
+		-- 站着不动、腿和鞋还在，不像在水里。
+		local ok_rules, Rules = pcall(require, "src.battle.rules")
+		local detail = require("src.data.catalog").stage_detail(1018) or {}
+		local have, missing = {}, {}
+		for _, name in ipairs(need.bundles) do
+			have[name] = true
+		end
+		for _, zid in ipairs(detail.zombiesToAppear or {}) do
+			local def = ok_rules and Rules.zombies[zid]
+			local form = def and def.water_form
+			for _, name in ipairs(form and (stream.entities[form] or {}).bundles or {}) do
+				if not have[name] then
+					missing[#missing + 1] = zid .. "->" .. name
+				end
+			end
+		end
+		check("本关需求含下水换形（*Duck）的包", #missing == 0, table.concat(missing, ","))
 	end
 
 	local gate = assets.gate(assets.make_need({ "a", "b" }, { "battle_00" }, "测试"))

@@ -1,0 +1,254 @@
+-- 种植规则门禁：地形（水路/陆生/空中）、承托层（睡莲/花盆）与同格叠层。
+-- 纯 Lua，不依赖 soluna；真值见 src/battle/units.lua 的 planting 投影。
+package.path = "./?.lua;" .. package.path
+
+local failures = 0
+
+local function check(name, ok, detail)
+	if ok then
+		print(("  ok    %s"):format(name))
+	else
+		failures = failures + 1
+		print(("  FAIL  %s  %s"):format(name, detail or ""))
+	end
+end
+
+local Board = require "src.core.board"
+local Rules = require "src.battle.rules"
+local World = require "src.battle.world"
+
+-- 这些用例依赖 gen/data 的完整投影与 Pool 场景（6 行、3/4 行是水）
+do
+	local board = Board.of("Pool")
+	local ready = Rules.plants.Caltrop and Rules.plants.PotatoMine and Rules.plants.CoffeeBean
+		and board.waterRows and #board.waterRows == 2 and board.rows == 6
+	check("gen.data 与 Pool 场景可用", ready == true, "先运行 make data")
+	if not ready then
+		print("\nFAILED: 1")
+		os.exit(1)
+	end
+end
+
+local function level_for(deck, pre)
+	return {
+		id = "planting-test",
+		board = Board.of("Pool"),
+		sun = 100000,
+		deck = deck,
+		pre = pre,
+		waves = {},
+		mode = "level",
+	}
+end
+
+local function world_for(deck, pre)
+	return World.new(level_for(deck, pre))
+end
+
+-- 地形：水路植物只能下水，睡莲/花盆是承托层，空中层不看地形
+do
+	local w = world_for({ "Tanglekelp", "LilyPad" })
+	check("水路植物不能种陆地", w:can_plant(1, 1, "Tanglekelp") == false)
+	check("水路植物可以下水", w:can_plant(1, 3, "Tanglekelp") == true)
+	check("睡莲不能种陆地", w:can_plant(2, 1, "LilyPad") == false)
+	check("睡莲可以下水", w:can_plant(2, 3, "LilyPad") == true)
+	check("睡莲落格", w:plant(2, 3, "LilyPad") == true)
+	-- 本作的数据里水草/海菇可以垫在睡莲上（原版会拦，这里跟随数据与旧用例）
+	check("水路植物可以种在睡莲上", w:can_plant(2, 3, "Tanglekelp") == true)
+end
+
+do
+	local w = world_for({ "LilyPad", "SunFlower" })
+	check("水中裸格不能种陆生植物", w:can_plant(3, 3, "SunFlower") == false)
+	check("睡莲落格", w:plant(3, 3, "LilyPad") == true)
+	check("睡莲上能种陆生植物", w:can_plant(3, 3, "SunFlower") == true)
+	check("载荷落格", w:plant(3, 3, "SunFlower") == true)
+	local top = w:plant_at(3, 3)
+	check("格子暴露载荷、链下是睡莲", top and top.kind == "SunFlower" and top.on and top.on.layer == "Lily")
+	check("同格已有载荷时不能再种水路植物", w:can_plant(3, 3, "Tanglekelp") == false)
+	check("同格不能再补睡莲", w:can_plant(3, 3, "LilyPad") == false)
+end
+
+-- 坚实地面（地刺类）：不占水、不垫承托层
+do
+	local w = world_for({ "Caltrop", "SpikeRock", "LilyPad", "Pot" })
+	check("地刺能种陆地", w:can_plant(1, 1, "Caltrop") == true)
+	check("地刺王能种陆地", w:can_plant(2, 1, "SpikeRock") == true)
+	check("地刺不能下水", w:can_plant(1, 3, "Caltrop") == false)
+
+	check("睡莲落格", w:plant(2, 3, "LilyPad") == true)
+	check("地刺不能垫睡莲", w:can_plant(2, 3, "Caltrop") == false)
+
+	check("花盆落格", w:plant(3, 1, "Pot") == true)
+	check("地刺不能垫花盆", w:can_plant(3, 1, "Caltrop") == false)
+end
+
+-- 厚实土壤（土豆雷类）：要裸土，不能垫睡莲
+do
+	local w = world_for({ "PotatoMine", "LilyPad" })
+	check("土豆雷能种陆地", w:can_plant(1, 1, "PotatoMine") == true)
+	check("土豆雷不能下水", w:can_plant(1, 3, "PotatoMine") == false)
+
+	check("睡莲落格", w:plant(2, 3, "LilyPad") == true)
+	check("土豆雷不能垫睡莲", w:can_plant(2, 3, "PotatoMine") == false)
+end
+
+-- 叠层：南瓜可以压在已有植物上，同层不能叠；普通植物不能种进南瓜
+do
+	local w = world_for({ "SunFlower", "Pumpkin" })
+	check("向日葵落格", w:plant(1, 1, "SunFlower") == true)
+
+	local def = Rules.plants.Pumpkin
+	check("南瓜是可叠种层", def.stack == true and def.layer == "Pumpkin")
+	check("南瓜能压在植物上", w:can_plant(1, 1, "Pumpkin") == true)
+	check("南瓜落格", w:plant(1, 1, "Pumpkin") == true)
+
+	local top = w:plant_at(1, 1)
+	check("南瓜是顶层、链下是向日葵", top and top.kind == "Pumpkin" and top.on and top.on.kind == "SunFlower")
+	check("南瓜不能套南瓜", w:can_plant(1, 1, "Pumpkin") == false)
+	check("普通植物不能种进南瓜", w:can_plant(1, 1, "SunFlower") == false)
+
+	check("拆掉南瓜", w:remove_plant(top) == nil)
+	check("拆南瓜后保留原植物", w:plant_at(1, 1) and w:plant_at(1, 1).kind == "SunFlower")
+end
+
+-- 空中层（浮空植物）：可以悬在水面，也可以叠在已有植物上
+-- 同一种卡有冷却，水面与叠层用两个世界，避免被“冷却中”掩护。
+do
+	local def = Rules.plants.CoffeeBean
+	check("咖啡豆是空中层", def.air == true and def.layer == "Fly")
+
+	local water_world = world_for({ "CoffeeBean" })
+	check("空中层可悬在水面", water_world:can_plant(1, 3, "CoffeeBean") == true)
+	check("空中层落格", water_world:plant(1, 3, "CoffeeBean") == true)
+
+	local w = world_for({ "CoffeeBean", "SunFlower" })
+	check("向日葵落格", w:plant(2, 1, "SunFlower") == true)
+	check("空中层可叠在植物上", w:can_plant(2, 1, "CoffeeBean") == true)
+	check("空中层叠落格", w:plant(2, 1, "CoffeeBean") == true)
+	check("空中层每格一株", w:can_plant(2, 1, "CoffeeBean") == false)
+	check("空中层下仍是原植物", w:plant_at(2, 1).on and w:plant_at(2, 1).on.kind == "SunFlower")
+end
+
+-- 预置叠层：数据可能把承托层写在载荷之后（如 1216 的睡莲）。
+-- 逻辑链要把承托层垫到底，绘制顺序（self.plants）也要保持在载荷之前，
+-- 否则后插入的睡莲会把作物盖住。
+do
+	local w = World.new({
+		id = "preplant-order",
+		board = Board.of("Pool"),
+		sun = 0,
+		deck = {},
+		waves = {},
+		mode = "level",
+		pre = {
+			{ id = "SunFlower", col = 1, row = 3 },
+			{ id = "LilyPad", col = 1, row = 3 },
+		},
+	})
+	local top = w:plant_at(1, 3)
+	check("预置载荷仍是格顶", top and top.kind == "SunFlower", top and top.kind or "nil")
+	check("预置睡莲垫在链底", top and top.on and top.on.kind == "LilyPad" and top.on.on == nil)
+	local lily, sun
+	for i, p in ipairs(w.plants) do
+		if p.kind == "LilyPad" then
+			lily = i
+		elseif p.kind == "SunFlower" then
+			sun = i
+		end
+	end
+	check("预置承托层先于载荷进绘制序", lily ~= nil and sun ~= nil and lily < sun,
+		("%s/%s"):format(tostring(lily), tostring(sun)))
+end
+
+-- 合理密植：小喷菇每格最多 3 株，只和同层密植株共存
+do
+	local w = world_for({ "SmallPuff", "SunFlower" })
+	local function free()
+		w.cooldowns.SmallPuff = 0
+	end
+	check("小喷菇是密植层", Rules.plants.SmallPuff.dense == true)
+	check("密植第一株", w:plant(1, 1, "SmallPuff") == true)
+	free()
+	check("密植第二株", w:plant(1, 1, "SmallPuff") == true)
+	free()
+	check("密植第三株", w:plant(1, 1, "SmallPuff") == true)
+	free()
+	check("密植第四株被拒", w:can_plant(1, 1, "SmallPuff") == false)
+
+	local top = w:plant_at(1, 1)
+	check("密植链三株", top and top.on and top.on.on and top.on.on.on == nil)
+	check("拆掉最上面一株", w:remove_plant(top) == nil)
+	check("拆一株后剩两株", w:plant_at(1, 1).on and w:plant_at(1, 1).on.on == nil)
+	free()
+	check("空出位后能补种", w:can_plant(1, 1, "SmallPuff") == true)
+
+	local w2 = world_for({ "SmallPuff", "SunFlower" })
+	check("向日葵落格", w2:plant(2, 1, "SunFlower") == true)
+	check("密植株不能压普通植物", w2:can_plant(2, 1, "SmallPuff") == false)
+
+	local w3 = world_for({ "SmallPuff", "SunFlower" })
+	check("密植落格", w3:plant(3, 1, "SmallPuff") == true)
+	check("普通植物不能挤进密植格", w3:can_plant(3, 1, "SunFlower") == false)
+
+	-- 南瓜可以罩密植株，但不能再往南瓜上串密植株
+	local w5 = world_for({ "SmallPuff", "Pumpkin" })
+	check("密植落格", w5:plant(4, 1, "SmallPuff") == true)
+	check("南瓜可罩密植株", w5:can_plant(4, 1, "Pumpkin") == true)
+	check("南瓜落格", w5:plant(4, 1, "Pumpkin") == true)
+	w5.cooldowns.SmallPuff = 0
+	check("南瓜上不能再补密植株", w5:can_plant(4, 1, "SmallPuff") == false)
+
+	-- 关卡预置的密植株也要计入上限
+	local w4 = world_for({ "SmallPuff" }, { { id = "SmallPuff", col = 1, row = 1 } })
+	w4.cooldowns.SmallPuff = 0
+	check("预置密植株在格", w4:plant_at(1, 1) and w4:plant_at(1, 1).kind == "SmallPuff")
+	check("预置一株后还能补两株", w4:plant(1, 1, "SmallPuff") == true)
+	w4.cooldowns.SmallPuff = 0
+	check("补到三株", w4:plant(1, 1, "SmallPuff") == true)
+	w4.cooldowns.SmallPuff = 0
+	check("预置三株后到顶", w4:can_plant(1, 1, "SmallPuff") == false)
+end
+
+-- 投影字段自洽：地面类/土壤类不会同时是水路，空中/叠种层各有着落
+do
+	local counts = { water = 0, ground = 0, soil = 0, air = 0, stack = 0, dense = 0 }
+	local bad = {}
+	for id, def in pairs(Rules.plants) do
+		if def.water then
+			counts.water = counts.water + 1
+		end
+		if def.ground then
+			counts.ground = counts.ground + 1
+		end
+		if def.soil then
+			counts.soil = counts.soil + 1
+		end
+		if def.air then
+			counts.air = counts.air + 1
+		end
+		if def.stack then
+			counts.stack = counts.stack + 1
+		end
+		if def.dense then
+			counts.dense = counts.dense + 1
+		end
+		if (def.ground or def.soil) and def.water then
+			bad[#bad + 1] = id
+		end
+	end
+	check("水路植物有投影", counts.water > 0, tostring(counts.water))
+	check("坚实地面植物有投影", counts.ground > 0, tostring(counts.ground))
+	check("厚实土壤植物有投影", counts.soil > 0, tostring(counts.soil))
+	check("空中层植物有投影", counts.air > 0, tostring(counts.air))
+	check("可叠种植物有投影", counts.stack > 0, tostring(counts.stack))
+	check("密植植物有投影", counts.dense > 0, tostring(counts.dense))
+	check("地面/土壤类不会同时是水路", #bad == 0, table.concat(bad, ","))
+	check("南瓜是叠种层的唯一来源", Rules.plants.Pumpkin.layer == "Pumpkin")
+end
+
+if failures > 0 then
+	print(("\nFAILED: %d"):format(failures))
+	os.exit(1)
+end
+print("\nALL OK")

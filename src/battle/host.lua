@@ -99,11 +99,30 @@ function Host:advance()
 		return false
 	end
 	local cmds = ls:take(ls.tick)
+	local before = #self.world.events
 	for _, cmd in ipairs(cmds) do
 		self.log[#self.log + 1] = { tick = ls.tick, cmd = cmd }
 		Host.apply_cmd(self.world, cmd)
 	end
+	-- 命令在 tick 之前落地，它 emit 的事件（种植/铲除）会被 World:tick 开头的
+	-- events={} 抹掉，场景层就永远收不到 planting 音效与崩土。只把本轮命令新增的
+	-- 那几条摘下来，tick 完再并回最前面（命令语义上就发生在这一 tick 的开头）；
+	-- 不能整表搬，否则上一帧残留的事件会被每帧重放。
+	local early
+	if #self.world.events > before then
+		early = {}
+		for i = before + 1, #self.world.events do
+			early[#early + 1] = self.world.events[i]
+		end
+	end
 	self.world:tick(self.dt)
+	if early then
+		local all = early
+		for _, ev in ipairs(self.world.events) do
+			all[#all + 1] = ev
+		end
+		self.world.events = all
+	end
 	ls.tick = ls.tick + 1
 	if ls.tick % Lockstep.HASH_EVERY == 0 then
 		self.last_hash = self.world:hash()

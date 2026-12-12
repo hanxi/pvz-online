@@ -97,7 +97,7 @@
 ## 6. 资源与生成链
 
 - `main.game` 是 datalist（`key : value`），值里不能有未加引号的空格。
-- `.dl` 清单由 `tools/pack_atlas.py`、`pack_audio.py`、`export_rig.py` 生成，不手改。
+- `.dl` 清单由 `tools/atlas_plan.py`、`pack_audio.py`、`export_rig.py` 生成，不手改。
 - 图片只支持 PNG；音频用 ogg，上游 soluna ≥ `e4a9430` 已编入 stb_vorbis
   （格式矩阵见 `docs/engine-notes.md`）。
 - 构建顺序：`make data assets` → `make rigs`。`export_rig` 读

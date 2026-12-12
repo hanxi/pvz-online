@@ -6,10 +6,12 @@ local quad = require "soluna.material.quad"
 local config = require "src.config"
 local text = require "src.ui.text"
 local Button = require "src.ui.button"
+local Link = require "src.ui.link"
 local Slider = require "src.ui.slider"
 local theme = require "src.ui.theme"
 local audio = require "src.audio.audio"
 local i18n = require "src.ui.i18n"
+local platform = require "src.platform"
 
 -- 场景冒烟测试（无 soluna.font）时 fonts 不存在，设置页只显示占位字体名。
 local ok_fonts, fonts = pcall(require, "src.boot.fonts")
@@ -26,6 +28,15 @@ local ROW_H = 56
 local LANGS = {
 	{ key = "zh", label = "settings.lang.zh" },
 	{ key = "en", label = "settings.lang.en" },
+}
+
+-- 底部外链：项目仓库与引擎仓库。地址写死在这里（与 README 的口径一致）；
+-- 显示只印 owner/repo，`https://github.com/` 前缀由引擎去拼（点开时用完整地址）。
+local LINKS = {
+	{ label = "settings.link.source", slug = "hanxi/pvz-online",
+		url = "https://github.com/hanxi/pvz-online" },
+	{ label = "settings.link.engine", slug = "cloudwu/soluna",
+		url = "https://github.com/cloudwu/soluna" },
 }
 
 local function font_info()
@@ -52,7 +63,7 @@ function M:enter(app, params)
 	self.dash_lang = quad.quad(40, 6, c.lime)
 	self.dash_audio = quad.quad(40, 6, c.lime)
 	self.rule_a = theme.rule(LABEL_X, 392, CARD_W - 120)
-	self.rule_b = theme.rule(LABEL_X, 760, CARD_W - 120)
+	self.rule_b = theme.rule(LABEL_X, 736, CARD_W - 120)
 
 	-- 语言：两个分段药丸，选中态复用 Button 的 hover 底色（青柠）
 	self.lang_buttons = {}
@@ -145,8 +156,26 @@ function M:enter(app, params)
 		end,
 	}
 
+	-- 外链：文字链接而不是按钮——链接只是一句话，套上药丸底既重又长（见 src/ui/link.lua）
+	self.links = {}
+	for i, item in ipairs(LINKS) do
+		self.links[i] = Link.new {
+			-- 与标题列错开成「标签 + 链接」两栏；间距按最长文案（英文 247px）留出 ~90 的间隙
+			x = 616 + (i - 1) * 334,
+			y = 756,
+			w = 300,
+			text = "",
+			on_click = function()
+				audio.play "click"
+				platform.open_url(item.url)
+			end,
+		}
+	end
+	platform.set_cursor(nil)
+
+	-- 返回与退出并排：两个按钮合计 840，在卡片里居中（300..1620）
 	self.back_btn = Button.new {
-		x = 760,
+		x = 540,
 		y = 840,
 		w = 400,
 		h = 68,
@@ -155,6 +184,22 @@ function M:enter(app, params)
 		color = c.lime,
 		on_click = function()
 			self:back(app)
+		end,
+	}
+
+	-- 退出游戏：native 直接关窗口；Web 由站点壳尝试关标签页（见 src/platform.lua）
+	self.quit_btn = Button.new {
+		x = 980,
+		y = 840,
+		w = 400,
+		h = 68,
+		label = i18n.t "settings.quit",
+		style = 4,
+		color = c.peach,
+		hover = c.peach_hi,
+		on_click = function()
+			-- 两端差异都收在 src/platform.lua：native 关窗口；Web 停 BGM 后交给站点壳
+			platform.quit()
 		end,
 	}
 
@@ -178,6 +223,7 @@ end
 
 function M:back(app)
 	audio.play "click"
+	platform.set_cursor(nil)
 	local params
 	if self.return_to == "level_select" then
 		params = { tab = self.tab, page = self.page }
@@ -196,6 +242,14 @@ function M:mouse_move(app, x, y)
 	self.sfx_plus:mouse_move(x, y)
 	self.mute_btn:mouse_move(x, y)
 	self.back_btn:mouse_move(x, y)
+	self.quit_btn:mouse_move(x, y)
+	local on_link = false
+	for _, link in ipairs(self.links) do
+		link:mouse_move(x, y)
+		on_link = on_link or link.hover
+	end
+	-- 手型光标只在可点文字上出（按钮自己不换光标，见 src/platform.lua）
+	platform.set_cursor(on_link and "pointing_hand" or nil)
 	self.music_slider:mouse_move(x, y)
 	self.sfx_slider:mouse_move(x, y)
 end
@@ -216,9 +270,14 @@ function M:mouse_button(app, button, state, x, y)
 	end
 	for _, b in ipairs({
 		self.music_minus, self.music_plus, self.sfx_minus, self.sfx_plus,
-		self.mute_btn, self.back_btn,
+		self.mute_btn, self.back_btn, self.quit_btn,
 	}) do
 		if b:mouse_button(button, state, x, y) then
+			return
+		end
+	end
+	for _, link in ipairs(self.links) do
+		if link:mouse_button(button, state, x, y) then
 			return
 		end
 	end
@@ -288,9 +347,19 @@ function M:frame(app, t)
 	self.sfx_plus:draw(batch, t)
 	self.rule_b(batch)
 
-	text.draw(batch, 2, i18n.t "settings.hint", LABEL_X, 780, CARD_W - 120, 26, c.text_dim, "l")
+	-- 相关链接：项目源码 / 引擎 Soluna，点击在系统浏览器里打开（见 src/platform.lua）
+	text.draw(batch, 1, i18n.t "settings.section.links", LABEL_X, 752, 220, 48, c.text_ink, "l")
+	for i, link in ipairs(self.links) do
+		local item = LINKS[i]
+		link.text_display = i18n.t(item.label, item.slug)
+		link:draw(batch)
+	end
+
+	text.draw(batch, 2, i18n.t "settings.hint", LABEL_X, 808, CARD_W - 120, 26, c.text_dim, "l")
 	self.back_btn.label = i18n.t "settings.back"
 	self.back_btn:draw(batch, t)
+	self.quit_btn.label = i18n.t "settings.quit"
+	self.quit_btn:draw(batch, t)
 
 	-- 页脚
 	text.draw(batch, 2, i18n.t "menu.footer", 92, self.footer.y + 18, 1200, 30, c.text_cream, "l")

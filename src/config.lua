@@ -41,6 +41,14 @@ local M = {
 		body = "build/fonts/NotoSansSC-Regular.ttf",
 	},
 
+	-- 战斗实体尺寸：骨骼按「118px 株高」基准标定（枪口偏移等派生量也是这个口径），
+	-- 实际绘制高度随格高等比缩放（见 src/view/actors.lua），换场景要一起换算。
+	entity = {
+		base_cell_h = 120,
+		plant_h = 118,
+		zombie_h = 190,
+	},
+
 	-- 白天草坪：10 列 × 5 行，1400×600，居中
 	board = {
 		cols = 10,

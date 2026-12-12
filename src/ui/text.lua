@@ -8,6 +8,7 @@ local mattext = require "soluna.material.text"
 local M = {
 	ready = false,
 	cache = {},
+	measures = {},
 	warned = {},
 }
 
@@ -27,6 +28,27 @@ local STYLES = {
 
 local STROKE_COLOR = 0xff3a1b0c
 
+-- 引擎 block() 返回两个闭包：label（把文字烘成图元）与 layout（算行矩形）。
+-- 量字宽必须用 layout：label 调出来的第二个返回值是行高（数字），不是 layout 对象，
+-- 拿它去 :line(1) 会抛错（会被 pcall 吞掉，表现为永远量不到宽度）。
+local ALIGNS = {
+	{ key = "c", code = "CV" },
+	{ key = "l", code = "LV" },
+	{ key = "r", code = "RV" },
+}
+
+-- 宿主测试的替身 block 只返回 label（没有 layout），此时 layouts 里是 nil，
+-- 调用方按「量不到字宽」处理，别把替身塞来的数字当 layout 用。
+local function make_blocks(styles)
+	local blocks, layouts = {}, {}
+	for _, a in ipairs(ALIGNS) do
+		local label, layout = mattext.block(styles, a.code)
+		blocks[a.key] = label
+		layouts[a.key] = layout
+	end
+	return blocks, layouts
+end
+
 function M.init(fontcobj, ids)
 	if not (fontcobj and ids and ids.body) then
 		print "warning: no font available, text disabled"
@@ -45,16 +67,8 @@ function M.init(fontcobj, ids)
 	M.stroke_styles = mattext.styles(fontcobj, stroke_styles)
 	-- 引擎对齐码：L/C/R 是水平，T/V/B 是垂直（C 不是垂直居中，V 才是）。
 	-- 三种常用组合：CV 卡片/按钮居中，LV 正文左对齐，RV 页码右对齐。
-	M.blocks = {
-		c = mattext.block(M.styles, "CV"),
-		l = mattext.block(M.styles, "LV"),
-		r = mattext.block(M.styles, "RV"),
-	}
-	M.stroke_blocks = {
-		c = mattext.block(M.stroke_styles, "CV"),
-		l = mattext.block(M.stroke_styles, "LV"),
-		r = mattext.block(M.stroke_styles, "RV"),
-	}
+	M.blocks, M.layouts = make_blocks(M.styles)
+	M.stroke_blocks = make_blocks(M.stroke_styles)
 	M.ready = true
 	-- 切换语言会重建 styles；旧 label 是按旧字体烘的，必须丢掉。
 	M.cache = {}
@@ -69,6 +83,10 @@ function M.draw(batch, style, str, x, y, w, h, color, align)
 	if not M.ready then
 		return
 	end
+	-- block 的宽高是整数像素（引擎侧 luaL_optinteger），而调用方常按比例算
+	-- （如 BAR_W * 0.7 = 543.2），Lua 5.5 不会隐式截断，取整后再烘 label。
+	w = w and math.floor(w + 0.5)
+	h = h and math.floor(h + 0.5)
 	local cfg = STYLES[style]
 	if not cfg then
 		-- 越界样式会让文字静静消失，打一次 warn 方便定位调用点
@@ -107,8 +125,40 @@ function M.draw(batch, style, str, x, y, w, h, color, align)
 	batch:add(entry.main, x, y)
 end
 
+-- 量一行文本的自然宽度：引擎 block 除了 label 还返回 layout，line(1).width 就是这一行
+-- 的行矩形宽度。文字链接这类要「贴着字面」画高亮的图元用它定宽；没有字体、或宿主
+-- 机替身只返回假 label 时给 nil，调用方自己退回固定宽度。
+-- 结果按 (style, 文案) 缓一份：measure 会多烘一个 label，不能每帧都调。
+function M.measure(style, str)
+	if not M.ready or type(str) ~= "string" or not STYLES[style] then
+		return nil
+	end
+	local key = style .. "|" .. str
+	local cached = M.measures[key]
+	if cached then
+		return cached
+	end
+	local layout = M.layouts and M.layouts.l
+	if not layout then
+		return nil
+	end
+	local prefix = ("[s%d]"):format(style - 1)
+	local ok, width = pcall(function()
+		local pos = layout(prefix .. str)
+		local line = pos and pos:line(1)
+		return line and line.width
+	end)
+	-- 只缓存量成功的结果：字体未就绪 / 替身返回假 label 时下帧再试，别把 nil 钉死
+	if ok and type(width) == "number" and width > 0 then
+		M.measures[key] = width
+		return width
+	end
+	return nil
+end
+
 function M.clear()
 	M.cache = {}
+	M.measures = {}
 end
 
 return M

@@ -21,6 +21,13 @@ local assets = require "src.boot.assets"
 local sun_art = require "src.view.sun"
 local perf = require "src.core.perf"
 local i18n = require "src.ui.i18n"
+-- 世界层裁剪：贴片锚点在网格上，等比放大后背景会向上溢出画布（露在顶栏上方）。
+local has_clip, matclip = pcall(require, "soluna.material.clip")
+-- 背景纵向拉伸用（见 draw_background 的泳池说明）；单测/无 side module 时退 1.8。
+local has_pq, pqmat = pcall(require, "ext.material.perspective_quad")
+if not has_pq then
+	pqmat = nil
+end
 
 local M = {}
 
@@ -31,13 +38,17 @@ local HOVER_BAD = 0x55ff4444
 local MOWER_ART = "fx_mower"
 -- 阳光是三层叠图（Sun3+Sun2+Sun1），缩放按外层星芒直径算，见 src/view/sun.lua。
 local SUN_SIZE = 96
--- 种植破土的泥土（客户端 dirtbig / dirtsmall 精灵表，已按 Sprite 矩形裁成单块）
-local DIRT_ART = {
-	"fx_particles_dirtbig_0", "fx_particles_dirtbig_1", "fx_particles_dirtbig_2", "fx_particles_dirtbig_3",
-	"fx_particles_dirtbig_4", "fx_particles_dirtbig_5", "fx_particles_dirtbig_6", "fx_particles_dirtbig_7",
+-- 种植崩土：客户端没有植物入土动画，靠 ParticleType.Dirt 粒子（CreatePlant.CreatePlantParticle）
+-- 在格子底部崩一把土，贴图只有 dirtsmall / dirtbig 两族。尺寸按 APK 截图反推：豌豆射手
+-- 按 1.9x 量时土块 14~20px → 设计 8~11px，正是 dirtsmall（8×7~19×17）；dirtbig 是 28~38px，
+-- 只用来点缀，全用大块会比原版粗 2~3 倍。
+local DIRT_SMALL = {
 	"fx_particles_dirtsmall_0", "fx_particles_dirtsmall_3", "fx_particles_dirtsmall_6",
 	"fx_particles_dirtsmall_9", "fx_particles_dirtsmall_12", "fx_particles_dirtsmall_15",
 }
+local DIRT_BIG = { "fx_particles_dirtbig_0", "fx_particles_dirtbig_3", "fx_particles_dirtbig_5" }
+local DIRT_COUNT = 9          -- 原版一格崩土 8~10 颗，再多会和僵尸/子弹抢视线
+local DIRT_GRAVITY = 900      -- 设计 px/s²（120 格高基准），随株高同比缩放
 -- 子弹贴图按弹族分：僵尸子弹也是 pea，但外形不同，不能一律画成豌豆。
 local PROJ_ART = {
 	pea = "fx_projectiles_ProjectilePea",
@@ -122,6 +133,63 @@ function M:preload(params)
 	return assets.level_need(id)
 end
 
+-- 暂停 / 结算共用同一张卡片：位置和尺寸只在这里算，别在几处各写一份。
+local PANEL_W, PANEL_H = 780, 400
+local function panel_pos()
+	return (config.design.w - PANEL_W) / 2, (config.design.h - PANEL_H) / 2
+end
+
+-- 暂停面板底部一行三个按钮。重开 / 退出都走 app:switch（与结算面板一致）；
+-- 退出战斗回选关，没有 stage_id 的调试关回主菜单（与 ESC 同口径）。
+local function make_pause_buttons(self, app)
+	local px, py = panel_pos()
+	local c = theme.colors
+	local w, h, gap = 220, 76, 20
+	local x0 = px + (PANEL_W - (3 * w + 2 * gap)) / 2
+	local y = py + 278
+	return {
+		Button.new {
+			x = x0,
+			y = y,
+			w = w,
+			h = h,
+			label = i18n.t "battle.resume",
+			on_click = function()
+				audio.play "click"
+				self.paused = false
+			end,
+		},
+		Button.new {
+			x = x0 + w + gap,
+			y = y,
+			w = w,
+			h = h,
+			label = i18n.t "battle.restart",
+			color = c.mint,
+			hover = c.mint_hi,
+			press = c.mint_lo,
+			on_click = function()
+				audio.play "click"
+				app:switch("battle", { stage_id = self.stage_id })
+			end,
+		},
+		Button.new {
+			x = x0 + 2 * (w + gap),
+			y = y,
+			w = w,
+			h = h,
+			label = i18n.t "battle.quit",
+			color = c.peach,
+			hover = c.peach_hi,
+			press = c.peach_lo,
+			on_click = function()
+				audio.play "click"
+				app:switch(self.stage_id and "level_select" or "main_menu")
+			end,
+		},
+	}
+end
+
 function M:enter(app, params)
 	-- 关卡来源：调用方传 stage_id（选关页）或 PVZ_STAGE 环境变量（调试/验收）
 	self.stage_id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
@@ -185,7 +253,10 @@ function M:enter(app, params)
 	self.hover = quad.quad(board.cw - 6, board.ch - 6, HOVER_OK)
 	self.hover_bad = quad.quad(board.cw - 6, board.ch - 6, HOVER_BAD)
 	self.overlay = quad.quad(config.design.w, config.design.h, 0x993a1b0c)
-	self.panel = theme.card((config.design.w - 780) / 2, (config.design.h - 400) / 2, 780, 400)
+	local px, py = panel_pos()
+	self.panel = theme.card(px, py, PANEL_W, PANEL_H)
+	-- 暂停按钮随场景重建一起造，标签按当前语言定（切语言会重建场景）
+	self.pause_buttons = make_pause_buttons(self, app)
 	-- 真缺美术的实体（aliases.json 的 known gap）用一块草绿占位 + 名字，
 	-- 至少让玩家看见自己种下的位置和种类。
 	self.placeholder = theme.chunk(board.cw * 0.55, 58, 0xaa2f7a2a, 18)
@@ -448,6 +519,27 @@ local function bg_name(self)
 	return self._bg_name
 end
 
+-- 泳池贴片的纵向倍率要单独算：客户端 6 行泳池行距 156（割草机中心
+-- 250/407/…/1026），而 1400×600 贴片按 1.8 等比放大只有 143.5/行，
+-- 水带会整体偏上（客户端实机水带 487..784，1.8 倍时只有 461..699，
+-- 第 3 行以上的水会漫到第 2 行、第 4 行底却坐在陆地上）。
+-- 按「锚点到底边 = rows 行」反推：sy = rows*ch/(贴片高-锚点y) ≈ 1.96；
+-- 横向仍用 1.8（列距 153 对齐）。核心 batch 只有单标量缩放，纵向拉伸走
+-- extlua 的 perspective_quad（骨骼的非均匀部件也走它）。
+local function bg_stream(self, name, id, fy)
+	self.bg_streams = self.bg_streams or {}
+	local key = name .. "#" .. fy
+	local got = self.bg_streams[key]
+	if got == nil then
+		local ok, stream = pcall(pqmat.sprite, id, {
+			sin_angle = 0, cos_angle = 1, scale_x = 1, scale_y = fy,
+		})
+		got = ok and stream or false
+		self.bg_streams[key] = got
+	end
+	return got or nil
+end
+
 local function draw_background(self, batch)
 	batch:add(self.bg, 0, 0)
 	local name = bg_name(self)
@@ -461,9 +553,22 @@ local function draw_background(self, batch)
 	-- 背景锚点优先用场景自己的 art（同一 geometry 下 BigPool/旅行屋顶/海滩的
 	-- 网格左上角在贴图上的位置并不一样）；缺省才退到 geometry 实测值。
 	local anchor = b.art or ART_ANCHOR[geom] or ART_ANCHOR.day
-	-- 客户端美术 1400×600：等比 1.8 放大，再把艺术锚点对齐到网格左上角
-	batch:layer(ART_SCALE, b.x - anchor.x * ART_SCALE, b.y - anchor.y * ART_SCALE)
-	batch:add(bg, 0, 0)
+	local sx, sy = ART_SCALE, ART_SCALE
+	if geom == "pool" and pqmat then
+		local _, ih = sprites.size(name)
+		if ih and ih > anchor.y then
+			sy = b.rows * b.ch / (ih - anchor.y)
+		end
+	end
+	-- 材质里的 scale_y 按 1% 量化，取整后的水带误差 < 2px。
+	local fy = math.floor((sy / sx) * 100 + 0.5) / 100
+	local stream = (fy ~= 1) and bg_stream(self, name, bg, fy) or nil
+	batch:layer(sx, b.x - anchor.x * sx, b.y - anchor.y * sy)
+	if stream then
+		batch:add(stream, 0, 0)
+	else
+		batch:add(bg, 0, 0)
+	end
 	batch:layer()
 end
 
@@ -545,9 +650,12 @@ local function draw_hover(self, batch)
 		batch:add(ok and self.hover or self.hover_bad, x + 3, y + 3)
 	end
 	-- 手上那张卡对应实体跟着鼠标走（和客户端一致），格线高亮的是松手后的落点。
-	-- 预览用骨架 idle/walk 首帧，尺寸与场上实体同一口径。
-	local lift = self.world.iz and self.actors.zombie_h or self.actors.plant_h
-	self.actors:draw_ghost(batch, self.selected, self.mx, self.my + lift * 0.35, self.world.iz)
+	-- 预览用骨架 idle/walk 首帧，尺寸与场上实体同一口径（睡莲/花盆走骨架比例）。
+	local def = Rules.plants[self.selected]
+	local lift = self.world.iz and self.actors.zombie_h
+		or self.actors:height_for(self.selected, def and def.layer)
+	self.actors:draw_ghost(batch, self.selected, self.mx, self.my + lift * 0.35,
+		self.world.iz, lift)
 end
 
 local function smoothstep(u)
@@ -634,22 +742,38 @@ local function draw_fx(self, batch)
 	end
 end
 
--- 种植破土：种子落土时甩出一把土块（客户端 dirtbig/dirtsmall 颗粒，已裁成单块），
--- 0.5s 内抛物落地并消失。纯表现层，不进 World / 帧同步。
+-- 固定种子的确定性随机：同一帧重放/截图逐像素可复现，回归也能断言取值范围。
+-- 不用 math.random，避免回放与帧同步的抖动。
+local function dirt_rand(i, salt)
+	return ((i * 1103515245 + salt * 12345 + 7) % 997) / 997
+end
+
+-- 种植崩土：种子落土时从格子底部崩一把土块（客户端 ParticleType.Dirt 粒子），
+-- 中间抛得高、两边斜着飞，再落回植株脚下。纯表现层，不进 World / 帧同步。
+-- 高度按株高缩放（泳池 6 行格子更高，土要跟着抛得更远），横向按格宽缩放。
 function M:spawn_dirt(x, y)
-	local n = math.min(8, #DIRT_ART)
-	for i = 1, n do
-		local u = (i - 1) / (n - 1)          -- 0..1 横向铺开
-		local dir = u * 2 - 1                 -- -1..1
+	local ph = self.actors and self.actors.plant_h or 118
+	local kv = ph / 118                                  -- 120 格高基准的株高即 118
+	local kh = (self.board and self.board.cw or 160) / 160
+	for i = 1, DIRT_COUNT do
+		local u = (i - 1) / (DIRT_COUNT - 1)
+		local dir = u * 2 - 1                             -- -1..1：0 直上，±1 斜抛
+		local big = (i % 4) == 0                          -- 9 颗里混 2 颗大土做层次
 		self.dirt[#self.dirt + 1] = {
-			art = DIRT_ART[(i * 3) % #DIRT_ART + 1],
-			x = x + dir * 26,
-			y = y - 8,
-			vx = dir * 150,
-			vy = -230 - 40 * (i % 3),
+			art = big and DIRT_BIG[1 + (i // 4) % #DIRT_BIG]
+				or DIRT_SMALL[1 + (i * 2) % #DIRT_SMALL],
+			x = x + dir * 14 * kh,
+			y = y - 5 * kv,
+			vx = dir * (80 + 40 * dirt_rand(i, 1)) * kh,
+			-- 中间 215+145 ≈ 360px/s（顶点约 0.6 株高），两侧只 215（贴地滚）
+			vy = -(215 + 145 * (1 - dir * dir)) * (0.9 + 0.2 * dirt_rand(i, 2)) * kv,
+			g = DIRT_GRAVITY * kv,
+			rot = (dirt_rand(i, 3) - 0.5) * 1.2,      -- 初始倾角，免得一排土块齐刷刷正立
+			spin = (dirt_rand(i, 4) - 0.5) * 5.0,
 			t = 0,
-			life = 0.42 + 0.05 * (i % 3),
-			scale = 0.9 + 0.12 * (i % 3),
+			life = 0.46 + 0.16 * dirt_rand(i, 5),
+			scale = big and (0.34 + 0.10 * dirt_rand(i, 6))
+				or (0.72 + 0.28 * dirt_rand(i, 7)),
 		}
 	end
 end
@@ -661,9 +785,10 @@ local function update_dirt(self, dt)
 		if d.t >= d.life then
 			table.remove(self.dirt, i)
 		else
-			d.vy = d.vy + 1100 * dt
+			d.vy = d.vy + d.g * dt
 			d.x = d.x + d.vx * dt
 			d.y = d.y + d.vy * dt
+			d.rot = d.rot + d.spin * dt
 		end
 	end
 end
@@ -673,9 +798,15 @@ local function draw_dirt(self, batch)
 		local id = fx_art(self, d.art)
 		if id then
 			local w, h = sprites.size(d.art)
+			local u = d.t / d.life
+			-- batch 只带变换、没有 alpha 通道，末段按缩放收掉，免得整块土突然消失
 			local s = d.scale
-			batch:layer(s, d.x - w * s / 2, d.y - h * s / 2)
-			batch:add(id, 0, 0)
+			if u > 0.72 then
+				s = s * (1 - 0.55 * (u - 0.72) / 0.28)
+			end
+			-- layer(s, r, x, y) 先旋转缩放再加平移：把左上角挪到 (-w/2,-h/2) 即绕图心自转
+			batch:layer(s, d.rot, d.x, d.y)
+			batch:add(id, -w / 2, -h / 2)
 			batch:layer()
 		end
 	end
@@ -724,29 +855,36 @@ local function draw_intro(self, batch)
 	end
 end
 
-local function draw_overlay(self, batch)
+local function draw_overlay(self, batch, t)
 	if self.world.state == "playing" and not self.paused then
 		return
 	end
 	batch:add(self.overlay, 0, 0)
 	self.panel.draw(batch)
-	local px = (config.design.w - 780) / 2
-	local py = (config.design.h - 400) / 2
+	local px, py = panel_pos()
 	local c = theme.colors
-	-- 标题框给到 150 高：英文长句（如 The zombies ate your brain）会换两行，
+	-- 暂停版面（卡片 400 高）：标题 52..192、提示 208..252、按钮行 278..354，
+	-- 上下留白 52 / 46 大致对称。结算沿用原来的标题位置。
+	-- 标题框给到 140/150 高：英文长句（如 The zombies ate your brain）会换两行，
 	-- 单行中文 72px 居中也在框内，不会压到下面的副标题。
 	if self.paused then
-		text.draw(batch, 7, i18n.t "battle.paused", px, py + 36, 780, 150, c.text_ink)
-		text.draw(batch, 5, i18n.t "battle.pause_hint", px, py + 196, 780, 44, c.text_dim)
+		text.draw(batch, 7, i18n.t "battle.paused", px, py + 52, PANEL_W, 140, c.text_ink)
+		text.draw(batch, 5, i18n.t "battle.pause_hint", px, py + 208, PANEL_W, 44, c.text_dim)
 	elseif self.world.state == "won" then
-		text.draw(batch, 7, i18n.t "battle.win", px, py + 36, 780, 150, c.text_ink)
-		text.draw(batch, 5, i18n.t "battle.win_sub", px, py + 196, 780, 44, c.text_dim)
+		text.draw(batch, 7, i18n.t "battle.win", px, py + 36, PANEL_W, 150, c.text_ink)
+		text.draw(batch, 5, i18n.t "battle.win_sub", px, py + 196, PANEL_W, 44, c.text_dim)
 	else
-		text.draw(batch, 7, i18n.t "battle.lose", px, py + 36, 780, 150, c.text_ink)
-		text.draw(batch, 5, i18n.t "battle.lose_sub", px, py + 196, 780, 44, c.text_dim)
+		text.draw(batch, 7, i18n.t "battle.lose", px, py + 36, PANEL_W, 150, c.text_ink)
+		text.draw(batch, 5, i18n.t "battle.lose_sub", px, py + 196, PANEL_W, 44, c.text_dim)
 	end
 	if self.world.state ~= "playing" then
-		text.draw(batch, 2, i18n.t "battle.result_hint", px, py + 246, 780, 36, c.text_dim)
+		text.draw(batch, 2, i18n.t "battle.result_hint", px, py + 246, PANEL_W, 36, c.text_dim)
+	end
+	-- 暂停按钮压在提示之上，仍在卡片内部
+	if self.paused and self.pause_buttons then
+		for _, b in ipairs(self.pause_buttons) do
+			b:draw(batch, t)
+		end
 	end
 end
 
@@ -765,8 +903,7 @@ function M:ensure_result(app)
 	if self.result_buttons then
 		return self.result_buttons
 	end
-	local px = (config.design.w - 780) / 2
-	local py = (config.design.h - 400) / 2
+	local px, py = panel_pos()
 	local won = self.world.state == "won"
 	local nxt = won and self.stage_id and next_stage_id(self.stage_id, self.level.kind) or nil
 	self.result_buttons = {
@@ -894,6 +1031,11 @@ function M:frame(app, t)
 
 	local batch = app.batch
 	perf.begin "draw"
+	-- 背景贴片按网格锚点放大后会向上溢出设计画布（顶部露在顶栏上方），
+	-- 世界层统一裁到 1920×1080；HUD 在裁剪之外照常画满。
+	if has_clip then
+		batch:add(matclip.rect(config.design.w, config.design.h), 0, 0)
+	end
 	-- 入场相机只作用于世界层，HUD 与大字不跟着扫。
 	local zoom, cam_x = 1, 0
 	if self.intro_active then
@@ -902,11 +1044,16 @@ function M:frame(app, t)
 	batch:layer(zoom, 0, (1 - zoom) * config.design.w / 2 + cam_x,
 		(1 - zoom) * config.design.h / 2)
 	draw_background(self, batch)
-	-- 顶栏棕色条先画：第 1 行的僵尸头会伸到条的高度里，世界层要盖在条上；
-	-- 卡片/阳光/暂停这些控件仍在世界层之后画（见下方 hud:draw）。
+	batch:layer()
+	-- 顶栏底板/卡片/阳光/暂停画在背景之上、实体之下：原版僵尸在 HUD 上层，
+	-- 第 1 行僵尸的头会压过种子槽（底板只覆盖阳光+卡槽，右侧战场完整可见）。
 	if not self.intro_active then
 		self.hud:draw_band(batch)
+		self.hud:draw_top(batch, self.world, self)
 	end
+	-- 实体继续用同一台入场相机
+	batch:layer(zoom, 0, (1 - zoom) * config.design.w / 2 + cam_x,
+		(1 - zoom) * config.design.h / 2)
 	draw_mowers(self, batch, self.world)
 	self.actors:draw_plants(batch, self.world, function(b, plant)
 		draw_placeholder(self, b, plant)
@@ -920,11 +1067,15 @@ function M:frame(app, t)
 		draw_hover(self, batch)
 	end
 	batch:layer()
-	draw_intro(self, batch)
-	if not self.intro_active then
-		self.hud:draw(batch, self.world, self)
+	if has_clip then
+		batch:add(matclip.rect())
 	end
-	draw_overlay(self, batch)
+	-- 波次进度留在实体之上：它贴在最后一行地面，被僵尸脚踩住就读不出来了。
+	if not self.intro_active then
+		self.hud:draw_wave(batch, self.world)
+	end
+	draw_intro(self, batch)
+	draw_overlay(self, batch, t)
 	if self.result_buttons then
 		for _, b in ipairs(self.result_buttons) do
 			b:draw(batch, t)
@@ -949,6 +1100,12 @@ function M:mouse_move(app, x, y)
 			b:mouse_move(x, y)
 		end
 	end
+	-- 暂停按钮只在自己这一层吃悬停；隐藏时也照常更新，重新暂停不会留住旧悬停
+	if self.pause_buttons then
+		for _, b in ipairs(self.pause_buttons) do
+			b:mouse_move(x, y)
+		end
+	end
 end
 
 function M:mouse_button(app, button, state, x, y)
@@ -958,6 +1115,15 @@ function M:mouse_button(app, button, state, x, y)
 			self.intro_active = false
 		end
 		return
+	end
+	-- 暂停面板按钮：同样按下置 pressed、松开才触发。必须排在 HUD 暂停胶囊之前，
+	-- 否则卡片上的点击会先被右上角胶囊当成「继续」。
+	if self.paused and self.pause_buttons and button == 0 then
+		for _, b in ipairs(self.pause_buttons) do
+			if b:mouse_button(button, state, x, y) then
+				return
+			end
+		end
 	end
 	-- 结算按钮要同时吃按下和松开（Button 在按下时置 pressed，松开才触发）
 	if self.result_buttons and button == 0 then
