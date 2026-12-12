@@ -1,0 +1,317 @@
+-- 一次性植物效果族回归：bomb/row/global/freeze/chew/squash/mine/pull/charm/sun。
+-- 先做分类覆盖率，再逐族验证行为；最后验证自动拾取与原版冷却校准。
+package.path = "./?.lua;" .. package.path
+
+local H = require "tests.lib.harness"
+local Rules = require "src.battle.rules"
+
+local function world(opts)
+	opts = opts or {}
+	opts.scene = opts.scene or "Day"
+	opts.deck = opts.deck or {
+		"CherryBomb", "Jalapeno", "IceShroom", "IceDoom", "Chomper", "Squash",
+		"PotatoMine", "Tanglekelp", "HypnoShroom", "SunBomb",
+	}
+	return H.world(opts)
+end
+
+local function night(opts)
+	opts = opts or {}
+	opts.scene = "Night"
+	return world(opts)
+end
+
+local function put(world, kind, col, row)
+	return H.plant(world, kind, col, row)
+end
+
+local function zombie_at(world, kind, row, col)
+	local z = H.spawn(world, kind, row)
+	z.x = world.board:col_center(col)
+	return z
+end
+
+-- 1) 分类覆盖率：78 株 instant 全部有显式效果族
+H.section("即时植物分类覆盖率")
+do
+	local allowed = {
+		bomb = true, row = true, global = true, freeze = true, chew = true,
+		squash = true, mine = true, pull = true, charm = true, sun = true,
+	}
+	local n, bad, missing = 0, {}, {}
+	for id, def in pairs(Rules.plants) do
+		if def.archetype == "instant" then
+			n = n + 1
+			if not def.effect then
+				missing[#missing + 1] = id
+			elseif not allowed[def.effect] then
+				bad[#bad + 1] = id .. ":" .. tostring(def.effect)
+			end
+		end
+	end
+	H.eq("instant 数量为 78", n, 78)
+	H.eq("全部 instant 有 effect", #missing, 0, table.concat(missing, ","))
+	H.eq("effect 都在已知族内", #bad, 0, table.concat(bad, ","))
+	H.check("寒冰菇归入 freeze", Rules.plants.IceShroom.effect == "freeze")
+	H.check("魅惑菇归入 charm", Rules.plants.HypnoShroom.effect == "charm")
+	H.check("Icedoom 主效果 global + freeze 追加",
+		Rules.plants.IceDoom.effect == "global"
+		and table.concat(Rules.plants.IceDoom.extra or {}, ",") == "freeze")
+end
+
+-- 2) bomb：只伤 1.5 格矩形
+H.section("bomb")
+do
+	local w = world()
+	local inside = zombie_at(w, "NormalZombie", 2, 3)
+	local outside = zombie_at(w, "NormalZombie", 4, 3)
+	put(w, "CherryBomb", 3, 2)
+	H.tick(w, 1.3)
+	H.check("矩形内僵尸死亡", inside.state == "die")
+	H.check("矩形外僵尸存活", outside.state ~= "die")
+	H.check("爆炸后植物移除", w:plant_at(3, 2) == nil)
+end
+
+-- 3) row：只伤本行
+H.section("row")
+do
+	local w = world()
+	local same = zombie_at(w, "NormalZombie", 2, 4)
+	local other = zombie_at(w, "NormalZombie", 3, 4)
+	put(w, "Jalapeno", 4, 2)
+	H.tick(w, 1.3)
+	H.check("本行僵尸死亡", same.state == "die")
+	H.check("邻行僵尸存活", other.state ~= "die")
+end
+
+-- 4) global：全场
+H.section("global")
+do
+	local w = night()
+	local a = zombie_at(w, "NormalZombie", 1, 8)
+	local b = zombie_at(w, "NormalZombie", 5, 2)
+	put(w, "DoomShroom", 5, 5)
+	H.tick(w, 1.3)
+	H.check("全场僵尸死亡", a.state == "die" and b.state == "die")
+end
+
+-- 5) freeze：不造成伤害，冻结 4s
+H.section("freeze")
+do
+	local w = night()
+	local z = zombie_at(w, "NormalZombie", 3, 4)
+	put(w, "IceShroom", 4, 3)
+	H.tick(w, 1.6)
+	H.check("冻结不改血量", z.hp == z.max_hp, ("hp=%d/%d"):format(z.hp, z.max_hp))
+	H.check("冻结计时约 4s", z.freeze_timer > 3.5 and z.freeze_timer <= 4.0,
+		tostring(z.freeze_timer))
+end
+
+-- 6) IceDoom：global + freeze
+H.section("IceDoom")
+do
+	local w = night()
+	local z = zombie_at(w, "NormalZombie", 2, 3)
+	put(w, "IceDoom", 3, 2)
+	H.tick(w, 1.3)
+	H.check("IceDoom 造成伤害", z.state == "die")
+
+	local w2 = night()
+	local z2 = zombie_at(w2, "Gargantuar", 4, 8)
+	put(w2, "IceDoom", 1, 4)
+	H.tick(w2, 1.3)
+	H.check("IceDoom 冻结存活目标", z2.freeze_timer > 3, tostring(z2.freeze_timer))
+end
+
+-- 7) chew：单体吞噬 + 冷却
+H.section("chew")
+do
+	local w = world()
+	local z1 = zombie_at(w, "NormalZombie", 1, 3)
+	put(w, "Chomper", 2, 1)
+	H.tick(w, 0.2)
+	H.check("吞噬第一只", z1.state == "die")
+	local z2 = zombie_at(w, "NormalZombie", 1, 3)
+	z2.x = w.board.right - 10
+	H.tick(w, 1.0)
+	H.check("冷却期间不吞第二只", z2.state ~= "die")
+	local plant = w:plant_at(2, 1)
+	H.check("吞噬后进入冷却", plant and plant.chew_cd and plant.chew_cd > 18,
+		plant and tostring(plant.chew_cd))
+	plant.chew_cd = 0.05
+	z2.x = w.board:col_center(3)
+	H.tick(w, 0.2)
+	H.check("冷却结束再吞", z2.state == "die")
+
+	local w2 = world()
+	local big = zombie_at(w2, "Gargantuar", 1, 3)
+	put(w2, "Chomper", 2, 1)
+	H.tick(w2, 0.2)
+	H.check("大体型只掉血不被吞", big.state ~= "die" and big.hp < big.max_hp)
+end
+
+-- 8) squash：有目标才跳，无目标待机
+H.section("squash")
+do
+	local w = world()
+	put(w, "Squash", 2, 1)
+	H.tick(w, 1.0)
+	H.check("无目标不消耗", w:plant_at(2, 1) ~= nil)
+	local z = zombie_at(w, "NormalZombie", 1, 3)
+	H.tick(w, 1.0)
+	H.check("有目标后跳砸", z.state == "die")
+	H.check("跳砸后消耗", w:plant_at(2, 1) == nil)
+end
+
+-- 9) mine：武装前后
+H.section("mine")
+do
+	local w = world()
+	local z = zombie_at(w, "NormalZombie", 2, 2)
+	put(w, "PotatoMine", 2, 2)
+	H.tick(w, 0.3)
+	H.check("未武装不触发", z.state ~= "die")
+	w:plant_at(2, 2).arm_timer = 0.05
+	local z2 = zombie_at(w, "NormalZombie", 2, 2)
+	H.tick(w, 0.2)
+	H.check("武装后踏上触发", z2.state == "die")
+	H.check("触发后移除", w:plant_at(2, 2) == nil)
+end
+
+-- 10) pull：只对水路目标生效
+H.section("pull")
+do
+	local w = world({ scene = "Pool" })
+	local z = zombie_at(w, "NormalZombie", 3, 4)
+	put(w, "Tanglekelp", 3, 3)
+	H.tick(w, 0.2)
+	H.check("水路目标被拉下水", z.state == "die")
+
+	local w2 = world({ scene = "Day" })
+	w2:place_preplant({ id = "Tanglekelp", col = 1, row = 1 })
+	local land = zombie_at(w2, "NormalZombie", 1, 2)
+	H.tick(w2, 0.5)
+	H.check("陆行目标不触发", land.state ~= "die")
+end
+
+-- 11) charm：魅惑菇被吃后翻转啃食者
+H.section("charm")
+do
+	local w = world()
+	local z = zombie_at(w, "NormalZombie", 1, 2)
+	put(w, "HypnoShroom", 2, 1)
+	H.tick(w, 4.0)
+	H.check("魅惑菇被吃掉", w:plant_at(2, 1) == nil)
+	H.check("啃食者被魅惑", z.charmed == true)
+	H.check("魅惑僵尸不再算敌人", w:alive_zombies() == 0)
+end
+
+-- 12) sun：爆炸产阳光
+H.section("sun")
+do
+	local w = world()
+	-- 留一只远处僵尸，避免空场第一帧就判胜导致世界不再推进
+	local z = zombie_at(w, "NormalZombie", 5, 9)
+	z.x = w.board.right + 20
+	put(w, "SunBomb", 2, 2)
+	H.tick(w, 1.3)
+	H.check("爆炸产生阳光", #w.suns == 1, tostring(#w.suns))
+end
+
+-- 12b) 产出型阳光的弹道：客户端 CoinSun.Start 给 (Random.Range(-1.5,1.5), 4.0) 的初速，
+-- PositionUpdate 里 velocity.y -= 12*dt，落到出生点下方 0.5 格才定住。
+-- 旧实现把 y 和 ty 都填同一个值，阳光一生成就静止，看不到“弹出→落回”。
+H.section("产出阳光弹道")
+do
+	local w = world()
+	local z = zombie_at(w, "NormalZombie", 5, 9)
+	z.x = w.board.right + 400
+	local ch, cw = w.board.ch, w.board.cw
+	put(w, "SunFlower", 3, 2)
+	local n = 0
+	while #w.suns == 0 and n < 60 * 10 do
+		w:tick(1 / 60)
+		n = n + 1
+	end
+	H.eq("向日葵产出阳光", #w.suns, 1, tostring(#w.suns))
+	local s = w.suns[1]
+	H.check("阳光带向上初速（不是原地静止）", (s.vy or 0) < 0, tostring(s.vy))
+	H.near("落点落在格子地面线", s.ty, w.board:row_bottom(2), 1e-6)
+	-- 生成那一帧末已经按初速动了一步，所以只要求还在格心附近
+	H.check("出生点在格心", math.abs(s.y - (w.board:row_bottom(2) - ch * 0.5)) <= ch * 0.1,
+		tostring(s.y))
+	local y0, x0 = s.y, s.x
+	local min_y = y0
+	for _ = 1, 90 do
+		w:tick(1 / 60)
+		min_y = math.min(min_y, s.y)
+	end
+	H.check("先向上弹起过半格", min_y < y0 - ch * 0.5, ("%s/%s"):format(min_y, y0))
+	H.eq("落定后清掉速度", s.vy, nil)
+	H.near("最终停在落点", s.y, s.ty, 1e-6)
+	-- 飞行 0.774s（0.5 格下落），横向初速上限 1.5 格/秒 → 漂移上限约 1.16 格宽
+	H.check("横向漂移不超过 1.2 格宽", math.abs(s.x - x0) <= cw * 1.2,
+		("%s/%s"):format(s.x - x0, cw * 1.2))
+end
+
+-- 13) 自动拾取：World.tick 内结算
+H.section("auto sun")
+do
+	local w = H.world({ scene = "Day", auto_sun = true })
+	local before = w.sun
+	w:spawn_sun(300, 500, 500, 25)
+	H.tick(w, 0.1)
+	H.check("阳光被自动收走", #w.suns == 0, tostring(#w.suns))
+	H.check("阳光进入余额", w.sun == before + 25, tostring(w.sun))
+end
+
+-- 14) 原版卡片冷却校准（fast 7.5s / slow 30s / very slow 50s）
+-- 基础植物逐株对表，避免融合体数据把档位写错后没人发现。
+H.section("classic recharge")
+do
+	local fast = {
+		"PeaShooter", "SunFlower", "SnowPea", "Chomper", "DoubleShooter",
+		"SmallPuff", "FumeShroom", "Gravebuster", "ScaredyShroom", "LilyPad",
+		"ThreePeater", "Caltrop", "Cactus", "Blover", "SplitPea", "StarFruit",
+		"Magnetshroom", "Cabbagepult", "Pot", "Cornpult", "CoffeeBean",
+		"Garlic", "Umbrellaleaf", "Melonpult",
+	}
+	local slow = {
+		"WallNut", "PotatoMine", "HypnoShroom", "Squash", "Tanglekelp",
+		"TallNut", "SeaShroom", "Plantern", "Pumpkin", "Marigold",
+	}
+	local very_slow = {
+		"CherryBomb", "IceShroom", "DoomShroom", "Jalapeno", "GatlingPea",
+		"TwinFlower", "GloomShroom", "CattailPlant", "WinterMelon",
+		"GoldMagnet", "SpikeRock", "CobCannon", "Imitater",
+	}
+	local function assert_group(cd, ids)
+		for _, id in ipairs(ids) do
+			H.eq(id .. " = " .. cd .. "s", Rules.plants[id] and Rules.plants[id].cd, cd)
+		end
+	end
+	assert_group(7.5, fast)
+	assert_group(30, slow)
+	assert_group(50, very_slow)
+end
+
+-- 15) 帧同步：新机制下回放哈希一致
+H.section("determinism")
+do
+	local level = H.level({
+		scene = "Day",
+		deck = { "CherryBomb", "Chomper", "Squash" },
+		waves = { { at = 0, list = { "NormalZombie", "NormalZombie" }, rows = { 1, 2 } } },
+	})
+	local a = H.world({ scene = "Day", deck = level.deck, waves = level.waves })
+	local b = H.world({ scene = "Day", deck = level.deck, waves = level.waves })
+	for _ = 1, 300 do
+		a:tick(1 / 60)
+		b:tick(1 / 60)
+	end
+	H.eq("双世界哈希一致", a:hash(), b:hash())
+	local replayed = H.replay(level, {}, 300)
+	H.check("回放世界可生成", replayed ~= nil)
+end
+
+H.finish()

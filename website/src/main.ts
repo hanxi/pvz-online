@@ -11,6 +11,7 @@
 // `?pvz_stream=0` 之类的 query 会转成 Lua 侧 os.getenv 可见的 PVZ_* 变量（Module.ENV），
 // 这是浏览器里关闭边玩边下 / 开调试开关的入口。
 import { startSoluna, writeFiles, type RuntimeFile, type SolunaModule } from './runtime'
+import { flushSave, restoreSave, SAVE_ENV, SAVE_MARKER } from './save'
 import { installMobileShell } from './mobile'
 import './style.css'
 
@@ -69,6 +70,32 @@ const CONCURRENCY = 6
 const RETRY = 2
 // 跨线程写入探针：Lua 启动后看自己能不能读到这个文件（见 docs/asset-streaming.md）
 const PROBE_FILE = '/__pvz_stream_probe'
+
+// 存档镜像：运行时实例化后就一直拿着它，Lua 的 [SAVE-OK] 与页面隐藏时都要读 MEMFS
+let runtimeModule: SolunaModule | null = null
+// 落盘标记会成串来（音量滑条拖动、连续结算），攒一下再写 localStorage
+let saveTimer: number | undefined
+function scheduleSaveFlush(): void {
+  if (saveTimer !== undefined) {
+    return
+  }
+  saveTimer = window.setTimeout(() => {
+    saveTimer = undefined
+    flushNow()
+  }, 120)
+}
+function flushNow(): void {
+  if (runtimeModule) {
+    flushSave(runtimeModule)
+  }
+}
+// 关页/切后台时最后一刷：Lua 侧也可能刚写完就来不及等 debounce
+window.addEventListener('pagehide', flushNow)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    flushNow()
+  }
+})
 // 首屏贴士：轮播只是让等待有东西看，不参与任何逻辑
 const TIPS = [
   '给豌豆射手一点阳光…',
@@ -306,7 +333,7 @@ async function main(): Promise<void> {
   startTips()
   setProgress(0, 0, '正在读取清单…')
 
-  const env = queryEnv()
+  const env: Record<string, string> = { ...queryEnv(), ...SAVE_ENV }
   let manifest = await readManifest()
   // `?pvz_stream=0` 的**双保险**：Module.ENV 能不能达 Lua 由 emscripten 决定，
   // 这里直接把它变成「单层清单」——所有 tier 文件都进 boot、不预取。即使 Lua 侧
@@ -331,7 +358,6 @@ async function main(): Promise<void> {
   })
 
   setProgress(bootTotal, bootTotal, '正在启动运行时…')
-  let moduleRef: SolunaModule | null = null
   await startSoluna({
     runtimeUrl: new URL('runtime/soluna.js', base).href,
     baseUrl: new URL('runtime/', base),
@@ -342,7 +368,9 @@ async function main(): Promise<void> {
     files: boot,
     env,
     onModule: (m) => {
-      moduleRef = m
+      runtimeModule = m
+      // 必须在 Lua 读档前把浏览器里的旧档写回 MEMFS（preRun 就在启动前）
+      restoreSave(m)
       if (manifest.mode === 'stream') {
         // 告诉 Lua「主线程能在启动之后写文件」；它读不到会在 2s 内报错并降级，
         // 而不是让玩家对着进度条等到 60s 超时
@@ -368,13 +396,20 @@ async function main(): Promise<void> {
       }
       // 退出游戏：Lua 侧在 Web 上只能发标记，真正关页面由这里做
       if (QUIT.test(text)) {
+        flushNow()
         requestQuit()
+        return
+      }
+      // 存档落盘：[SAVE-OK] 由 src/save.lua 打出，这里镜像到 localStorage
+      if (SAVE_MARKER.test(text)) {
+        scheduleSaveFlush()
       }
     },
   })
   finishLoading()
 
-  const started = moduleRef
+  // 显式标注：runtimeModule 在 preRun 回调里才赋值，让 TS 别把这里收窄成 null
+  const started: SolunaModule | null = runtimeModule
   if (started && manifest.mode === 'stream' && manifest.tiers.length > 0) {
     void pump(started, manifest.tiers).catch((error) => {
       console.warn('[assets] 后台加载中断', error)

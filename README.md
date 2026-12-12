@@ -71,6 +71,10 @@ make web-dev WEB_ARGS="--watch"   # 新增/删除文件时自动重算清单
 浏览器需要 WebGPU 与 `crossOriginIsolated`（pthread + SharedArrayBuffer），
 `docker/nginx.conf` 已带 COOP/COEP。
 
+Web 端的存档：Lua 的 `io` 只落在 MEMFS（刷新即失），所以站点壳把 `save.json`
+镜像到浏览器 `localStorage`（`website/src/save.ts`）：启动前先灌回 MEMFS，Lua 每次落盘
+后按 `[SAVE-OK]` 标记回写，`pagehide` / 切后台再兜底刷一次。清浏览器站点数据等于删档。
+
 Web 资源按「进场景前需要」分层加载：首屏只等字体、配表、运行时代码（约 70 个文件 / 约 4MB），
 卡面、战斗包在后台预取，音频拆成菜单曲+音效与其余 BGM 两层。
 `?pvz_stream=0` 退回全量；native 默认全量。详见 [docs/asset-streaming.md](docs/asset-streaming.md)。
@@ -121,9 +125,13 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
   `src/core/scenes.lua` + `src/core/board.lua` 提供网格与落点。
 - **数值层**：`src/battle/units.lua` 从 `gen/data/units.lua` 投影 482 植物 / 121 僵尸，
   按 archetype（producer / shooter / instant / wall / platform / support）分派。
-- **产品壳**：主菜单 → 选关（297 张卡、分页、通关标记）→ 战斗 → 结算
-  （下一关 / 重试 / 返回）+ `save.json` 存档。
+- **产品壳**：主菜单 2×4 入口（开始/继续/图鉴/商店/花园/成就/联机/设置）
+  → 选关（297 张卡、分页、通关标记）→ 战斗 → 结算（下一关 / 重试 / 返回）。
+- **元游戏**：金币（首次通关 +20、重复 +5、IZ 首次 +30，成就另有奖励）；
+  图鉴按植物/僵尸双页签与 tag 筛选，商店用金币买肥料/除草剂/唱片，
+  禅境花园浇水/施肥/除草/收获，8 条成就手动领取。状态全部落 `save.json`（v2，旧档自动升级）。
 - **设置**：中英即时切换、音乐/音效音量、静音；语言与音量落入 `save.json`。
+  设置页底部「存档」行可以清除进度（通关记录/金币/成就/统计），语言与音量保留。
 - **字体**：中英共用一组带拉丁字形的系统 CJK 候选；找不到时回退
   `build/fonts/NotoSansSC-Regular.ttf`（由完整 Noto 源字体按文案裁剪，约 0.7MB）。
   新增/修改文案后必须重跑 `make font`，`make audit-font` 会比对产物与当前文案并在缺字时失败。
@@ -171,6 +179,11 @@ make verify        # 字体/内容/素材/视觉/图集/显存/流式/骨架审�
 
 ## 联机合作
 
+入口在菜单「联机对战」：输入 4 位房间码后连 `PVZ_MATCH_WS`（优先）或
+`save.settings.match_url`，默认 `ws://127.0.0.1:9600`；两人同房间即开局，
+seed/关卡/槽位/延迟由房间服下发。战斗中缺对端输入会显示「等待对端」，
+断线或对端离开会关闭连接并回联机页。
+
 输入统一走 `src/battle/host.lua`：单机是 loopback，联机是同一份输入包两端各自应用，
 每 30 帧比 `World:hash()`。
 
@@ -179,6 +192,7 @@ make verify        # 字体/内容/素材/视觉/图集/显存/流式/骨架审�
 | `src/net/lockstep.lua` | 输入延迟环：submit / flush / receive / ready / take / check |
 | `src/battle/host.lua` | 命令→World 唯一入口、合作半场校验、录制/回放、哈希 |
 | `src/net/match.lua` | 房间服适配层：welcome / start / input / hash / desync / peer_left |
+| `src/scenes/match.lua` | 联机页：房间码输入、连接状态机、start 后带 Match 进战斗 |
 | `tools/match_server.py` | WS 房间服：房间码、满 2 人开局、转发、desync 广播 |
 
 ```sh
@@ -252,7 +266,7 @@ src/modes    关卡构建
 src/view     骨骼、实体外观、画布、精灵、太阳
 src/ui       HUD、按钮、文本、滑条、主题、i18n
 src/net      socket / HTTP / WS / TLS 适配、lockstep、match
-src/scenes   主菜单、选关、战斗、设置
+src/scenes   主菜单、选关、战斗、设置、图鉴、商店、花园、成就、联机
 src/boot     字体、流式资源门控、帧保护
 src/audio    音乐 / 音效
 src/material perspective_quad / sdf_rrect 外部材质

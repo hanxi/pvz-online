@@ -12,6 +12,7 @@
 -- 镜像（僵尸掉头）走 extlua 外部材质 perspective_quad（见 src/material/perspective_quad.lua）。
 local rigs = require "gen.rigs"
 local sprites = require "src.view.sprites"
+local pq_stream = require "src.view.pq_stream"
 
 -- 镜像材质由 main.game 的 extlua_preload 预载；缺失时（没编 sample 模块）镜像自动退化为不翻转。
 local has_pq, pqmat = pcall(require, "ext.material.perspective_quad")
@@ -45,8 +46,6 @@ local function freeze_time()
 	end
 	return FREEZE
 end
-local ext_streams = {}   -- [sprite id][量化缩放] = extlua command stream（量化后复用，避免逐帧重编）
-
 local function lerp(a, b, u)
 	return a + (b - a) * u
 end
@@ -562,25 +561,24 @@ function Rig:draw(batch, x, y, scale, flip)
 					if pqmat and (flip or nonuniform) then
 						-- 材质把四角几何乘上 (scale_x, scale_y)，所以降采样倍率也乘在这里
 						local qx, qy = quant_scale(ax * f), quant_scale(ay * f)
-						local bucket = ext_streams[sprite_id]
-						if not bucket then
-							bucket = {}
-							ext_streams[sprite_id] = bucket
+						-- stream 缓存与失效统一在 pq_stream（换关重排末页会改 uv，必须重建）
+						local stream = pq_stream.sprite(sprite_id, {
+							sin_angle = 0,
+							cos_angle = flip and -1 or 1,
+							scale_x = qx / 100,
+							scale_y = qy / 100,
+						})
+						if stream then
+							batch:layer(u / 100, r, px, py)
+							batch:add(stream, offx * ax * f, offy * ay * f)
+							batch:layer()
+						elseif not flip then
+							-- 材质创建失败（宿主单测/未编 pvzmat）：非均匀部件退核心批处理，
+							-- 宁可缩放不均也不丢部件；镜像无法用核心批处理表达，只能跳过。
+							batch:layer(layer_s, r, px, py)
+							batch:add(sprite_id, offx, offy)
+							batch:layer()
 						end
-						local sk = qx * 4096 + qy
-						local stream = bucket[sk]
-						if not stream then
-							stream = assert(pqmat.sprite(sprite_id, {
-								sin_angle = 0,
-								cos_angle = flip and -1 or 1,
-								scale_x = qx / 100,
-								scale_y = qy / 100,
-							}))
-							bucket[sk] = stream
-						end
-						batch:layer(u / 100, r, px, py)
-						batch:add(stream, offx * ax * f, offy * ay * f)
-						batch:layer()
 					else
 						-- Unity 逆时针为正，sokol 屏幕 y 向下 → 取反（已在 r 里处理）
 						batch:layer(layer_s, r, px, py)

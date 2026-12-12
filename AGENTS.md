@@ -171,7 +171,8 @@ gen/ build/    管线生成物
 | `subprocess::spawn: No such file or directory` | 缺 ninja：Linux `apt install ninja-build`，macOS `brew install ninja` |
 | `make rigs` 报 `anim-rigs/Xxx.json` 不存在 | 清单文件名要与 `assets/anim-rigs/*.json` 对齐；从外部快照刷新用 `ASSET_SRC=...` |
 | `gen/rigs/tier_*.lua` 被离线工具当骨架 | `audit_rigs.lua` / `seam_scan.py` 已跳过 `tier_` 前缀；新增工具同样过滤 |
-| 图集 sprite 贴边出现 1px 暗线 | 保持 `tools/atlas_plan.py` 的 `PAD = 0`、`PAD_COPY = False`；**不要复制边缘**，会把描边拉成矩形框 |
+| 植物/阳光/卡面/图标周围出现贴边的矩形亮线或方块 | 图集 sprite 之间没留白：引擎采样 uv 是 `[x+1, x+1+w]`，最外圈片元会越界取到邻居的像素（被放大几倍的部件如 `Shadow` 7.16 倍会让整块矩形显形）。`tools/atlas_plan.py` 的 `PAD = 1` 必须作用于**所有独立贴图**（部件/fx/cards/立绘，只有 `bg_*` 背景贴片除外，留白会在拼接处露缝），改完重跑 `make assets rigs`。**不要用 `.dl` 的 `solid : true`**：引擎对 solid 走 `noalpha` 管线，透明区会画成黑块 |
+| 换关后植物/背景周围多出一块淡色矩形 | 外部材质 stream 缓存没按图集代数失效：`load_sprites` 重排末页会改同一 sprite 的 uv，把 uv 烘进 stream 的缓存（`rig.lua` 的 `ext_streams`、`battle.lua` 的 `bg_streams`）必须比较 `sprites.epoch` 后整体重建。回归在 `tests/render.lua` |
 | 显存暴涨 | 图集总量在构建期定死；看 `build/atlas/budget.json` 与 `make atlas-report`，不要恢复“每实体一个 .dl” |
 | `make audit-assets` 报闭包外文件 / 指纹不一致 | 前者 `make assets-prune` 确认后 `--write`；后者 `make assets-update`；两者都要重跑 `make verify` |
 | 素材升级后页面/图集没变 | 确认跑了 `make assets rigs`，并 `make assets-update` |
@@ -192,6 +193,9 @@ gen/ build/    管线生成物
 | Web 报 `No preload extlua 'ext.material.sdf_rrect'` | `bin/wasm/pvzmat.wasm` 是 gitignore 的产物，比 `clibs/` 旧就缺新注册的模块：`make web-ext` 重编；`--dev` 下 `tools/run_web.sh` 已自动用镜像的 side 阶段重编 |
 | 启动期报错后整页无响应、F5 也没用（只能开新标签） | `src/main.lua` 是 ltask 的 start 服务，抛错会让它退出，wasm 主线程卡在帧握手、旧文档卸载不掉。启动期由 `src/main.lua` 的 xpcall 兜底 + 返回空回调，错误以 `[BOOT]` 上屏；运行期的帧/输入回调由 `src/boot/guard.lua` 逐帧兜住（`[FRAME-ERR]`/`[INPUT-ERR]`，同一错误限流），服务不再退出，改完 F5 就能重来。Lua 的 print 会被 ltask 日志服务加 `[时间][级别]` 前缀，站点壳按行内标记定位，别用 `startsWith`/`^` 锚定。回归在 `tests/boot.lua` |
 | Web 上 `PVZ_STREAM=0` / `PVZ_ATLAS_TRACE=1` 不生效 | wasm 里 `os.getenv` 读 `Module.ENV`；用 query string（`?pvz_stream=0`），由 `website/src/main.ts` 注入 |
+| 选关页所有卡都挂「已通关」/ `save.json` 变成几 MB | `cleared` 用数字 id 当键时，`3rd/jsonlua` 会按数组写成 `[null … null, 记录]`，回读的 `json.null` 占位又被当成通关记录（赢一关 = 小于该 id 的关卡全通关），多轮读写下占位还会被回收成密集的 `{stars=1,time=0}`。落盘键必须转字符串（`Save.save` 的 `to_disk`）；读档只认 `time > 0` 且 id 在内容表里的记录，其它一律丢掉并在加载时直接重写清洗。回归在 `tests/save.lua` |
+| Web 刷新后进度/设置全丢 | Lua 的 `io` 只落 MEMFS：要靠站点壳把 `save.json` 镜像进 `localStorage`（`website/src/save.ts`）。壳在启动前灌回 MEMFS，靠 `[SAVE-OK]` 标记回写；这个标记只在 `PVZ_SAVE_STORE=1`（`SAVE_ENV`）时打，native 不打。隐私模式/禁用存储只告警不落盘，控制台看 `[save]`。清站点数据等于删档 |
+| 想清进度重玩 | 设置页「存档」行的「清除进度」要点两次（3 秒内确认），只重置通关/金币/成就/统计/tips，语言与音量保留；实现是 `Save.clear_progress`（回归在 `tests/save.lua` / `tests/scenes.lua`） |
 | Web 进关卡卡在进度条 / 实体隐形 | 跑 `make audit-stream`；按 `make data assets rigs` 重生成，检查 `build/stream_plan.json` 不是旧的 |
 | Web 点开始/选关后整页卡死 | 装包与 `enter` 不能在输入回调里让出；`src/app.lua` 用 `pending`/`entering` + `App:gate_frame`，回归在 `tests/app.lua` |
 | Web 上按 Esc / 点退出后画面定格、只能刷新 | 场景里不要直接 `require("soluna.app").quit()`；退出统一走 `src/platform.lua`：wasm 先停 BGM、只打 `[QUIT]` 标记，由站点壳 `window.close()`（浏览器只允许关脚本自己开的窗口，拦下时切「已退出」结束页），native 才真关窗口。主菜单 Esc 不做事，退出入口在设置页 |
@@ -208,6 +212,7 @@ gen/ build/    管线生成物
 | 顶栏盖住第 1 行高僵尸 | `hud:draw_band` 必须在世界层之前画；卡片/阳光/暂停再压在世界之上 |
 | 植物落点与地砖错位 | 6 行泳池网格是 172 + 6×156；`board.lua` 只容忍半格溢出，不要整图压矮 |
 | 阳光是黄球 / 割草机很小 / 种下去没有土 | 太阳三层叠图（`Sun1/2/3`）；割草机按格子缩放并对齐图右缘；种植**没有**入土动画（客户端植物骨架只有 idle/shoot），土味全在 `battle.lua` 的 `spawn_dirt` 崩土颗粒里，别在 `actors.lua` 加位移/缩放/裁剪 |
+| 向日葵的阳光原地出现 / 植物脚下一个黄球 | 客户端 `CoinSun` 是抛体：初速 `(Random.Range(-1.5,1.5), 4.0)` 格/秒、重力 12 格/秒²、落到出生点下方 0.5 格定住（`world.spawn_plant_sun` 的 `rules.sun_pop_*`）。产阳光没有「太阳粒子」：客户端是 `Producer.SunBright` 让花盘发亮，骨架只有 idle 做不出来，别再用 `sun.webp` 黄球顶替 |
 | 选卡后没有跟随预览 | `draw_hover` 用 `Actors:draw_ghost` 画骨架首帧；别只画格子高亮 |
 | 手机点哪儿都没反应 | wasm 的 sokol 只发 `touch_begin/moved/end` 且 `preventDefault`；`src/app.lua` 的 `cb.touch_*` 翻译成鼠标，删掉就全平台不可点 |
 | 手机竖屏只看到窄带 | 版面是 1920×1080 横版；`website/src/mobile.ts` 先试全屏 + `orientation.lock('landscape')`（Android Chrome），锁不住（iOS Safari）才在顶部浮一条提示；主屏启动靠 `manifest.json` 的 `orientation` |

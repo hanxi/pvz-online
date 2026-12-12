@@ -23,10 +23,12 @@ function Host.apply_cmd(world, cmd)
 	elseif cmd.k == "shovel" then
 		local plant = world:plant_at(cmd.col, cmd.row)
 		if plant then
-			world:remove_plant(plant)
+			world:remove_plant(plant, "shovel")
 			return true
 		end
 		return false
+	elseif cmd.k == "move" and cmd.from and cmd.to then
+		return world:move_plant(cmd.from.col, cmd.from.row, cmd.to.col, cmd.to.row)
 	end
 	return false
 end
@@ -74,6 +76,15 @@ function Host:can(slot, cmd)
 			return false, "你的半场在上半边"
 		elseif slot == 2 and cmd.row <= half then
 			return false, "你的半场在下半边"
+		end
+	elseif cmd.k == "move" and self.coop and cmd.from and cmd.to then
+		local cols = self.world.board.cols
+		local half = math.ceil(cols / 2)
+		local function yours(col)
+			return slot == 1 and col <= half or slot == 2 and col > half
+		end
+		if not yours(cmd.from.col) or not yours(cmd.to.col) then
+			return false, slot == 1 and "你的半场在左半边" or "你的半场在右半边"
 		end
 	end
 	return true

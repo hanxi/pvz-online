@@ -1,0 +1,174 @@
+-- 植物/僵尸 tag 消费回归：磁力、治疗、反伤、亡语、战吼、大招、召唤、控制、沉默、暴怒、玩偶匣。
+package.path = "./?.lua;" .. package.path
+
+local H = require "tests.lib.harness"
+local Rules = require "src.battle.rules"
+
+local function world(scene, deck)
+	return H.world({ scene = scene or "Day", deck = deck or {} })
+end
+
+local function z(w, kind, row, col)
+	local zombie = H.spawn(w, kind, row)
+	zombie.x = w.board:col_center(col)
+	return zombie
+end
+
+local function hp_lost(zombie)
+	return zombie.max_hp - zombie.hp
+end
+
+H.section("磁力")
+do
+	local w = world("Night", { "Magnetshroom" })
+	local magnet = H.plant(w, "Magnetshroom", 2, 1)
+	local metal = z(w, "BucketZombie", 2, 3)
+	H.check("铁器僵尸带装甲", metal.armor_hp and metal.armor_hp > 0, tostring(metal.armor_hp))
+	H.tick(w, 12.2)
+	H.check("装甲被吸走", (metal.armor_hp or 0) == 0, tostring(metal.armor_hp))
+	H.check("磁力后不再标记铁器", metal.metal == false)
+	H.check("磁力植物仍在场", w:plant_at(2, 1) == magnet)
+end
+
+H.section("治疗")
+do
+	local w = world("Day", { "NutPumpkin", "WallNut" })
+	local healer = H.plant(w, "NutPumpkin", 2, 1)
+	local patient = H.plant(w, "WallNut", 2, 2)
+	patient.hp = 100
+	H.tick(w, 3.2)
+	H.check("低血植物被治疗", patient.hp > 100, tostring(patient.hp))
+	H.check("治疗植物仍在场", w:plant_at(2, 1) == healer)
+end
+
+H.section("反伤")
+do
+	local w = world("Day", { "GarlicNut" })
+	local thorn = H.plant(w, "GarlicNut", 2, 1)
+	local eater = z(w, "NormalZombie", 1, 2)
+	H.tick(w, 1.0)
+	H.check("啃食者受到反伤", hp_lost(eater) > 0, tostring(hp_lost(eater)))
+	H.check("反伤植物被啃", thorn.hp < thorn.max_hp)
+end
+
+H.section("亡语")
+do
+	local w = world("Day", { "DoomNut" })
+	local plant = H.plant(w, "DoomNut", 2, 2)
+	local victim = z(w, "NormalZombie", 1, 3)
+	w:remove_plant(plant)
+	H.check("死亡时触发亡语", H.has_event(w, "deathrattle"))
+	H.check("亡语造成伤害", victim.state == "die" or hp_lost(victim) > 0,
+		tostring(victim.hp))
+end
+
+H.section("战吼")
+do
+	local w = world("Day", { "DarkThreePeater" })
+	local zombie = z(w, "NormalZombie", 1, 5)
+	H.plant(w, "DarkThreePeater", 2, 1)
+	H.check("战吼后本行减速", zombie.slow_timer and zombie.slow_timer > 2,
+		tostring(zombie.slow_timer))
+end
+
+H.section("大招")
+do
+	local w = world("Day", { "SuperGatling" })
+	local zombie = z(w, "Gargantuar", 1, 3)
+	H.plant(w, "SuperGatling", 2, 1)
+	H.tick(w, 31.0)
+	H.check("周期大招造成伤害", hp_lost(zombie) >= 1800, tostring(hp_lost(zombie)))
+end
+
+H.section("召唤")
+do
+	local w = world("Day", { "PresentZombie" })
+	local plant = H.plant(w, "PresentZombie", 2, 1)
+	H.tick(w, 16.0)
+	local summoned = 0
+	for _, zombie in ipairs(w.zombies) do
+		if zombie.charmed and zombie.summoned then
+			summoned = summoned + 1
+		end
+	end
+	H.eq("召唤出友军", summoned, 1)
+	H.check("召唤植物仍在场", w:plant_at(2, 1) == plant)
+end
+
+H.section("控制/魅惑弹")
+do
+	local w = world("Day", { "SnowPea" })
+	H.plant(w, "SnowPea", 2, 1)
+	local z1 = z(w, "NormalZombie", 1, 5)
+	H.tick(w, 3.0)
+	H.check("控制弹附加减速", z1.slow_timer and z1.slow_timer > 0, tostring(z1.slow_timer))
+
+	local w2 = world("Night", { "ScaredyHypno" })
+	H.plant(w2, "ScaredyHypno", 2, 1)
+	local z2 = z(w2, "NormalZombie", 1, 5)
+	z2.hp = 20
+	H.tick(w2, 2.5)
+	H.check("魅惑弹翻转目标", z2.charmed == true)
+end
+
+H.section("僵尸沉默")
+do
+	local w = world("Day", { "PeaShooter" })
+	local plant = H.plant(w, "PeaShooter", 2, 1)
+	local z1 = z(w, "SnowZombie", 1, 2)
+	H.tick(w, 0.5)
+	H.check("沉默命中后植物被标记", (plant.silenced or 0) > 0, tostring(plant.silenced))
+	H.check("沉默植物仍在场", w:plant_at(2, 1) == plant)
+end
+
+H.section("暴怒")
+do
+	local w = world("Day")
+	local normal = z(w, "PaperZombie", 1, 8)
+	local angry = z(w, "PaperZombie", 2, 8)
+	angry.hp = 1
+	local x1, x2 = normal.x, angry.x
+	H.tick(w, 1.0)
+	H.check("低血暴怒走得更快", (x1 - normal.x) < (x2 - angry.x),
+		("%.1f vs %.1f"):format(x1 - normal.x, x2 - angry.x))
+end
+
+H.section("僵尸召唤")
+do
+	local w = world("Day")
+	local summoner = z(w, "DancerPolZombie", 1, 8)
+	summoner.x = w.board.right - 20
+	H.tick(w, 12.2)
+	local summoned = 0
+	for _, zombie in ipairs(w.zombies) do
+		if zombie.summoned then
+			summoned = summoned + 1
+		end
+	end
+	H.check("召唤出小兵", summoned >= 1, tostring(summoned))
+end
+
+H.section("僵尸亡语")
+do
+	local w = world("Day")
+	local zombie = z(w, "MachineNutZombie", 1, 5)
+	local before = #w.zombies
+	w:remove_plant(H.plant(w, "WallNut", 1, 2)) -- 占位，避免空场判胜
+	zombie.hp = 1
+	-- 用樱桃炸弹的同帧伤害入口击杀，触发亡语
+	local bomb = H.plant(w, "CherryBomb", 1, 5)
+	H.tick(w, 1.3)
+	H.check("亡语产生了后续单位", #w.zombies > before - 1, tostring(#w.zombies))
+end
+
+H.section("玩偶匣")
+do
+	local w = world("Day")
+	local plant = H.plant(w, "WallNut", 1, 2)
+	local box = z(w, "JackboxZombie", 1, 3)
+	H.tick(w, 5.0)
+	H.check("玩偶匣自爆", box.state == "die")
+	H.check("自爆伤到植物", w:plant_at(1, 2) == nil or plant.hp < plant.max_hp)
+end
+
+H.finish()

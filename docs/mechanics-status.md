@@ -14,7 +14,7 @@
 | 投影 | `src/battle/units.lua` | `archetype`、`water/ground/soil/air/stack/dense`、`water_form`、`shooter/vault` |
 | 判定 | `src/battle/world.lua` | 种植、刷怪、选行、爆炸、弹道、啃咬、胜负、IZ |
 | 关卡合成 | `src/modes/build.lua` | 波次、血量倍率、速度加成、传送带、预置、IZ |
-| 回归 | `tests/planting.lua`、`tests/zombies.lua`、`tests/modes.lua`、`tests/levels.lua` | 种植/僵尸地形/整局模拟/297 关冒烟 |
+| 回归 | `tests/planting.lua`、`tests/zombies.lua`、`tests/modes.lua`、`tests/levels.lua`、`tests/interaction.lua`、`tests/meta.lua`、`tests/match_scene.lua` | 种植/僵尸地形/整局模拟/297 关冒烟/交互与元游戏/联机场景 |
 
 ## 2. 已落地
 
@@ -27,58 +27,65 @@
 | 僵尸地形：水路僵尸只进水行、地面僵尸可涉水 | `world.pick_zombie_row` / `can_place_zombie` | `tests/zombies.lua` |
 | 泳圈形态（普僵/路障/铁桶下水换 `*Duck`，按 `in_water` 播 `swim`/`attack_water`/`drowning`） | `world.spawn_zombie` + `Actors.state_for` | `tests/zombies.lua` / `tests/scenes.lua` / `tests/stream.lua` |
 | 战斗骨架：射手/生产/爆发/墙/载具/辅助 | `units.archetype_of` + `world` | `tests/modes.lua` |
-| 雪豆减速、冲刺翻越、植物僵尸开火、割草机、胜负 | `world` | `tests/run.lua` |
+| 冰豆寒冷/冻结值（10s 移动与攻速减半；10 点/发，满 100 冻 4s、上限逐次 +100 最高 400；对冻结目标 4 倍伤害） | `world` 的 `apply_cold` / `add_freeze_value` / `projectile_damage` | `tests/mechanics_cold.lua` |
+| 冲刺翻越、植物僵尸开火、割草机、胜负 | `world` | `tests/run.lua` |
 | IZ 玩法（放僵尸、红线、啃植物换阳光） | `world` `mode=iz` | `tests/modes.lua` |
+| 一次性植物效果族（78 株：bomb/row/global/freeze/chew/squash/mine/pull/charm/sun） | `traits.lua` + `world.trigger_instant` / `update_effect_plant` | `tests/mechanics_instant.lua` / `make audit-mechanics` |
+| 弹道族（pea/snow/lob/fume/star/multi/split/homing/spike/cannon） | `traits.lua` + `world.fire_projectile` / `update_projectiles` | `tests/mechanics_projectiles.lua` |
+| 植物 tag：磁力/魅惑/召唤/反伤/治疗/亡语/战吼/大招/防空/控制 | `traits.lua` + `units.lua` + `world` | `tests/mechanics_tags.lua` |
+| 僵尸 tag：铁器/召唤/亡语/玩偶匣/樱桃爆炸/暴怒/沉默 | `traits.lua` + `units.lua` + `world` | `tests/mechanics_tags.lua` |
+| 蘑菇睡眠与咖啡豆（白天睡、夜间醒、咖啡豆只唤醒同格） | `world.plant` / `world.update_plants` | `tests/mechanics_sleep.lua` |
+| 自动拾取阳光（设置开关，World 内结算保证回放一致） | `src/scenes/settings.lua` + `world.auto_sun` | `tests/mechanics_instant.lua` |
+| 原版卡片冷却三档（fast 7.5s / slow 30s / very slow 50s） | `rules.lua` 的 `CLASSIC_RECHARGE` | `tests/mechanics_instant.lua` |
+| 铲子 UI 与命令 | `hud.lua` / `battle.lua` / `host.apply_cmd`，图标用 APK 的 `Shovel.png`（`assets/fx/shovel`） | `tests/interaction.lua` / `tests/scenes.lua` / `tests/host.lua` |
+| 手套移动（两次点击选源/目标，冷却共享，保留血量与 层叠）；未填 `gloveCD` 默认 10s，IZ 隐藏 | `world.can_move_plant` / `move_plant` + `battle.lua`，图标用 APK 的 `glove.png`（`assets/fx/glove`） | `tests/interaction.lua` / `tests/scenes.lua` |
+| 格子特性：墓碑（Gravebuster）/弹坑（DoomShroom）/冰道（DriverZombie） | `build.plan_graves` + `world.feature_*` | `tests/interaction.lua` / `make verify-levels` |
+| 升级叠种（`gen/data/evolve.lua`，保留底座链） | `gen_data.gen_evolve` + `world.can_plant` / `plant` | `tests/interaction.lua` |
+| 两格加农炮（`span=2`，占位/移动/铲除同步） | `traits.span` + `world.span_cells` | `tests/interaction.lua` |
+| 关卡 tips 富文本分页与 `levelType=11` 教程 | `src/ui/tips.lua` + `battle.lua` | `tests/ui.lua` / `tests/scenes.lua` |
+| 存档 v2：金币/库存/花园/成就/tips/统计（旧档可读） | `src/save.lua` | `tests/meta.lua` / `tests/save.lua` |
+| Web 存档持久化：`save.json` 镜像到 localStorage（启动前回灌、`[SAVE-OK]` 回写、切后台兜底）；设置页可清除进度（保留语言/音量） | `website/src/save.ts` + `src/save.lua` 的 `clear_progress` | `tests/save.lua` / `tests/scenes.lua` |
+| 图鉴（双页签/分页/tag 筛选）与商店（金币购买） | `src/scenes/almanac.lua` / `shop.lua` | `tests/scenes.lua` / `tests/meta.lua` |
+| 禅境花园（浇水/施肥/除草/收获，状态落盘） | `src/meta/garden.lua` + `scenes/garden.lua` | `tests/meta.lua` / `tests/scenes.lua` |
+| 成就（8 条谓词、进度、手动领取） | `src/data/achievements.lua` + `scenes/achievements.lua` | `tests/meta.lua` / `tests/scenes.lua` |
+| 联机页（房间码/状态机/装饰）与战斗接入（seed/slot/coop/卡帧提示/断线收尾） | `src/scenes/match.lua` + `battle.lua` + `net/match.lua` | `tests/match_scene.lua` / `make test-match` |
+| 表现层新事件（freeze/chew/pull/charm/upgrade/melon/spike）与魅惑镜像/飞行抬高 | `battle.fx_from_event` + `actors.lua` | `tests/scenes.lua` |
+| 产出型阳光弹道（从格心向上弹出、重力回落、落到格子地面线定住；客户端 `CoinSun` 常量） | `world.spawn_plant_sun` / `update_suns` + `rules.sun_pop_*` | `tests/mechanics_instant.lua` |
 | 存档、设置、音效/BGM、Web 资源分层、SDF 圆角 UI | `src/save.lua` / `src/scenes` / `src/audio` | `make test` / `make verify` |
 
 ## 3. 未落地
 
 ### P0：影响正确性/手感
 
-1. **一次性植物被统一成矩形爆炸**。`units.archetype_of` 把「爆发 + 间隔 0」全部判成
-   `instant`，`world.explode` 统一按 1.5 格矩形、`explode` 伤害结算。**约 78 株**走这条路径，
-   语义全丢：大嘴花（应吞噬单体）、缠绕海草（应拉下水）、窝瓜（应单体秒杀）、土豆雷
-   （应待机武装）、寒冰菇（应全场冻结，现在因无伤害被归到 `support`，等于没效果）。
-   建议：`def` 增 `effect`（`bomb/freeze/chew/squash/pull/mine`）并在 `world` 分派；
-   验收用例覆盖每种效果。
-2. **投手/溅射/穿透/多向弹道缺失**。西瓜/卷心菜/玉米/大喷菇/忧郁菇当前全是直线单发豌豆
-   （`bullet=pea`），三线射手只打一行。数据已有 `damageArea` / `targetRange` / `tags=输出`。
-3. **植物 tag 未消费**：`磁力 58`、`魅惑 34`、`召唤 19`、`反伤 14`、`治疗 13`、`亡语 46`、
-   `战吼 23`、`大招 36`、`防空 37`、`控制 155`。`units.lua` 目前只读
-   `输出/爆发/载具/防御/守护`。
-4. **僵尸 tag 未消费**：`召唤 35`、`亡语 34`、`玩偶匣爆炸 15`、`樱桃爆炸 10`、`暴怒 14`、
-   `沉默 7`；目前只读 `植物僵尸/冲刺`。
-5. **蘑菇睡眠与咖啡豆**：没有 sleep/nocturnal 系统，`CoffeeBean` 是 `support` 空转；
-   夜间蘑菇不睡、白天不醒。
+P0 五项已落地，入口与回归见 §2；`make audit-mechanics` 会拦住未分类的一次性植物、
+未消费的 tag 和 world 缺少分派的效果/弹道族。
 
-### P1：交互与格子
+### P1/P2：已收口
 
-6. **铲子没有 UI 入口**：`Host.apply_cmd` 支持 `k="shovel"`，`battle.lua`/`hud.lua` 没有按钮。
-7. **手套**：`build.lua` 解析了 `glove_cd`，无人消费。
-8. **墓地/墓碑吞噬者、弹坑、冰道/刮刮乐**：没有格子模型（`can_plant` 注释已列明）。
-9. **升级植物叠底座**（双发→机枪、地刺→地刺王…）和**玉米炮占两格**未做。
-10. **关卡类型与 tips**：`levelType` 171 关为空、125 关为 0、1 关为 11，297 关全部按普通
-    波次关跑；`build.lua` 存了 `tips` 但没有 UI 展示。
+铲子/手套、墓碑/弹坑/冰道、升级叠种、两格炮、tips、存档 v2、图鉴/商店/花园/成就、
+联机页与战斗接入、表现层新事件均已落地（见 §2）。联机房间服协议与双端 300 帧
+哈希一致仍由 `make test-match` 覆盖；场景侧用假 Match 覆盖状态机与收尾。
 
-### P2：元游戏与联机
+### 仍缺（有意识不做或有外部依赖）
 
-11. **图鉴/商店/禅境花园/成就**：`src/scenes` 只有 `main_menu` / `level_select` / `settings` /
-    `battle`。
-12. **联机**：`src/net/`（lockstep/match/ws）与 `Host` 合作规则在，`tests/match` 有双端回归，
-    但菜单和战斗场景没有对战入口，`data/client/menu-match.json` 未被消费。
-13. **表现层**：泳圈形态的水中状态（`swim`/`attack_water`/`drowning`）已接；其他形态的动画/音效细节按需补。
+- **光照/塔防 tag**：`EXPLICIT_NOOP` 白名单，当前没有光照/塔防系统，不伪造数值。
+- **刮刮乐**：只有玩法标签，没有关卡/格子数据，按明确不做处理。
+- **冻结/魅惑的着色细节**：骨架绘制层没有 tint 接口；寒冰状态用 `battle.lua` 的低温/冰块状态罩表达（不改骨架颜色），魅惑用镜像 + 粒子，未给整只僵尸逐像素染色。
+- **成就/花园的独立美术**：全部走 `theme` 自绘与骨架首帧，未新增 UI 图。
 
 ## 4. 明确不做
 
 - **屋顶强制花盆**：56 张屋顶关里 35 张卡池不带花盆、143 处预置直接落裸格，硬加会让关卡无解。
 - **水路植物不能垫睡莲**：本作数据与既有用例都允许。
 - **合理密植**：已落地（每格 3 株），无需再排。
+- **刮刮乐 / 光照 / 塔防**：没有对应系统与数据，不伪造玩法。
 
 ## 5. 新会话开工清单
 
 ```sh
 make setup-dev          # 幂等初始化（Linux glibc < 2.38 加 ARGS="--skip-engine"）
-make test               # 纯 Lua 门禁（含 tests/planting.lua、tests/zombies.lua）
+make test               # 纯 Lua 门禁（含 planting/zombies/interaction/meta/match_scene）
+make audit-mechanics    # 一次性/弹道/tag 分类覆盖率与 world 分派
 make verify-levels      # 297 关构建 + 1800 tick
 make verify             # 交付前全量（含 audits / test-match）
 ```

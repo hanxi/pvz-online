@@ -319,7 +319,20 @@ test: host-lua
 	$(HOST_LUA) tests/host.lua
 	$(HOST_LUA) tests/stream.lua
 	$(HOST_LUA) tests/ui.lua
+	$(HOST_LUA) tests/render.lua
 	$(HOST_LUA) tests/audio.lua
+	$(HOST_LUA) tests/mechanics_instant.lua
+	$(HOST_LUA) tests/mechanics_projectiles.lua
+	$(HOST_LUA) tests/mechanics_sleep.lua
+	$(HOST_LUA) tests/mechanics_tags.lua
+	$(HOST_LUA) tests/mechanics_cold.lua
+	$(HOST_LUA) tests/interaction.lua
+	$(HOST_LUA) tests/meta.lua
+	$(HOST_LUA) tests/match_scene.lua
+
+# 机制覆盖率：一次性效果族、弹道族、tag 消费与 world 分派必须 0 未覆盖。
+audit-mechanics: host-lua
+	$(HOST_LUA) tools/audit_mechanics.lua
 
 # 297 关构建 + 各跑 1800 tick（零 GUI）；目标 ≤ 2s，实测约 1.3s
 verify-levels: host-lua
@@ -332,6 +345,7 @@ verify:
 	$(MAKE) audit-font
 	$(MAKE) font
 	$(MAKE) test
+	$(MAKE) audit-mechanics
 	$(MAKE) verify-levels
 	$(MAKE) audit-content
 	$(MAKE) audit-assets

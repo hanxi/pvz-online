@@ -4,6 +4,7 @@ local quad = require "soluna.material.quad"
 local config = require "src.config"
 local text = require "src.ui.text"
 local sprites = require "src.view.sprites"
+local pq_stream = require "src.view.pq_stream"
 local audio = require "src.audio.audio"
 local Scenes = require "src.core.scenes"
 local World = require "src.battle.world"
@@ -21,6 +22,8 @@ local assets = require "src.boot.assets"
 local sun_art = require "src.view.sun"
 local perf = require "src.core.perf"
 local i18n = require "src.ui.i18n"
+local Tips = require "src.ui.tips"
+local Achievements = require "src.data.achievements"
 -- 世界层裁剪：贴片锚点在网格上，等比放大后背景会向上溢出画布（露在顶栏上方）。
 local has_clip, matclip = pcall(require, "soluna.material.clip")
 -- 背景纵向拉伸用（见 draw_background 的泳池说明）；单测/无 side module 时退 1.8。
@@ -38,6 +41,9 @@ local HOVER_BAD = 0x55ff4444
 local MOWER_ART = "fx_mower"
 -- 阳光是三层叠图（Sun3+Sun2+Sun1），缩放按外层星芒直径算，见 src/view/sun.lua。
 local SUN_SIZE = 96
+-- 收阳光：从原位置沿弧线飞向 HUD 太阳图标，落地后才把数字补上。
+local SUN_FLY_TIME = 0.55
+local SUN_FLY_ARC = -90
 -- 种植崩土：客户端没有植物入土动画，靠 ParticleType.Dirt 粒子（CreatePlant.CreatePlantParticle）
 -- 在格子底部崩一把土，贴图只有 dirtsmall / dirtbig 两族。尺寸按 APK 截图反推：豌豆射手
 -- 按 1.9x 量时土块 14~20px → 设计 8~11px，正是 dirtsmall（8×7~19×17）；dirtbig 是 28~38px，
@@ -57,8 +63,9 @@ local PROJ_ART = {
 }
 -- 命中/枪口/爆炸特效帧（atlas 名与 assets/fx/particles 一致）
 local FX_FRAMES = {
-	pea = { "fx_particles_splat_0", "fx_particles_splat_1", "fx_particles_splat_2",
-		"fx_particles_splat_3", "fx_particles_splat_4" },
+	-- 豌豆命中用 APK 的 PeaSplat 帧（绿色汁液）；旧映射的 splat_0..4 是橙色爆炸帧。
+	pea = { "fx_particles_peaSplat_0", "fx_particles_peaSplat_1",
+		"fx_particles_peaSplat_2", "fx_particles_peaSplat_3" },
 	snow = { "fx_particles_SnowPea_splats_0", "fx_particles_SnowPea_splats_1",
 		"fx_particles_SnowPea_splats_2", "fx_particles_SnowPea_splats_3" },
 	zpea = { "fx_particles_RedSplat_0", "fx_particles_RedSplat_1", "fx_particles_RedSplat_2",
@@ -66,6 +73,16 @@ local FX_FRAMES = {
 	muzzle = { "fx_particles_muzzle" },
 	explode = { "fx_particles_ExplosionPowie", "fx_particles_ExplosionSpudow",
 		"fx_particles_ExplosionCloud" },
+	-- 阶段 5 表现层：冻/榨/魅惑/溅水/升级/瓜类命中都用现成粒子，不新增美术。
+	-- 产阳光不在这里做特效：客户端是 Producer.SunBright 让花盘发亮（骨架只有 idle，
+	-- 没法重放），旧实现拿 sun.webp 黄球盖在植物脚底，既错位又把三层太阳遮住，已删。
+	freeze = { "fx_particles_freeze" },
+	chomp = { "fx_particles_splat_1" },
+	charm = { "fx_particles_RedSplat_5", "fx_particles_RedSplat_6" },
+	splash = { "fx_particles_splash_2" },
+	flash = { "fx_particles_SunExplosionPowie" },
+	melon = { "fx_particles_melonSplat" },
+	spike = { "fx_particles_hit" },
 }
 -- 入场：先左右扫一遍草坪，再播「准备 / 安放 / 开战」大字。
 -- PVZ_SKIP_INTRO=1 或自动打法（autotest/bench）下直接进入可操作状态。
@@ -135,6 +152,9 @@ end
 
 -- 暂停 / 结算共用同一张卡片：位置和尺寸只在这里算，别在几处各写一份。
 local PANEL_W, PANEL_H = 780, 400
+-- tips 面板比暂停卡片宽一些，正文用 22px 左对齐。
+local TIP_W, TIP_H = 980, 470
+local TIP_X, TIP_Y = (config.design.w - TIP_W) / 2, (config.design.h - TIP_H) / 2
 local function panel_pos()
 	return (config.design.w - PANEL_W) / 2, (config.design.h - PANEL_H) / 2
 end
@@ -193,8 +213,12 @@ end
 function M:enter(app, params)
 	-- 关卡来源：调用方传 stage_id（选关页）或 PVZ_STAGE 环境变量（调试/验收）
 	self.stage_id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
+	-- 联机：Match 实例随参数带进来，seed/stage 来自房间服的 start 消息。
+	self.match = params and params.match_client or nil
+	self.match_waiting = false
+	self.match_exit = nil
 	if self.stage_id then
-		local level, err = Build.plan(self.stage_id)
+		local level, err = Build.plan(self.stage_id, params and params.seed)
 		if not level then
 			print("[BATTLE] 关卡构建失败: " .. tostring(err))
 			self.stage_id = nil
@@ -202,16 +226,42 @@ function M:enter(app, params)
 		self.level = level
 	end
 	self.level = self.level or Day.level_1_1()
+	-- 自动拾取阳光是玩家设置；写进 level 后由 World.tick 结算。
+	-- 联机两端必须同值，否则 World:hash 会因阳光/事件分叉；联机时统一关掉。
+	self.level.auto_sun = (not self.match) and (Save.get("auto_sun", false) and true or false) or false
 	self.board = self.level.board or require("src.core.board").legacy()
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
 	local board = self.board
 
-	-- 输入统一走 Host：单机是 loopback（slots=1 delay=0），与直调 World 等价；
+	-- 输入统一走 Host：单机是 loopback（slots=1 delay=0），与直调 World 等 价；
 	-- PVZ_LEGACY_BATTLE=1 时退回旧路径（排查回归用）。
 	self.legacy = os.getenv("PVZ_LEGACY_BATTLE") ~= nil
 	if not self.legacy then
-		self.host = Host.new(self.world, { slots = 1, delay = 0, dt = 1 / 60 })
+		local host_opts = { slots = 1, delay = 0, dt = 1 / 60 }
+		if self.match then
+			-- 联机用房间服下发的槽位/延迟；coop 让 Host 拦住跨半场的种植。
+			host_opts = {
+				slots = self.match.slots or 2,
+				slot = self.match.slot or 1,
+				delay = self.match.delay or 3,
+				coop = true,
+				dt = 1 / 60,
+			}
+		end
+		self.host = Host.new(self.world, host_opts)
+		if self.match then
+			self.match:bind(self.host)
+			self.match:ready()
+			-- 断线/对端离开不在网络回调里直接切场景：打标记，帧末统一退出。
+			self.match.opts.on_peer_left = function()
+				self.match_waiting = false
+				self.match_exit = i18n.t "match.peer_left"
+			end
+			self.match.opts.on_error = function(reason)
+				self.match_exit = i18n.t("match.error") .. ": " .. tostring(reason)
+			end
+		end
 	end
 
 	-- 压测入口（PVZ_BENCH_SPAWN=N）：右侧铺 N 个普僵，供 tools/bench.py 取样
@@ -228,6 +278,8 @@ function M:enter(app, params)
 	self.actors = Actors.new({ cell_h = board.ch })
 	self.hud = Hud.new(self.level)
 	self.selected = nil
+	self.tool = nil          -- nil / "shovel" / "glove"
+	self.glove_from = nil    -- 手套第一次点击选中的格
 	self.paused = false
 	self.mx, self.my = config.design.w / 2, config.design.h / 2
 	self.toast = nil
@@ -242,6 +294,8 @@ function M:enter(app, params)
 	self.rewarded = false
 	self.fx = {}          -- 枪口/命中/爆炸的短命特效
 	self.fx_art = {}
+	self.sun_fly = {}     -- 收阳光的飞行表现（纯表现层，不参与帧同步）
+	self.sun_shown = self.world.sun   -- HUD 数字：飞行落地后再追上真实值
 	self.dirt = {}        -- 种植破土甩出的土块（抛物落地）
 	self.intro_t = 0
 	self.intro_active = not (self.autoplay or os.getenv("PVZ_SKIP_INTRO")
@@ -255,6 +309,20 @@ function M:enter(app, params)
 	self.overlay = quad.quad(config.design.w, config.design.h, 0x993a1b0c)
 	local px, py = panel_pos()
 	self.panel = theme.card(px, py, PANEL_W, PANEL_H)
+
+	-- 铲子/手套光标：正式切片由 battle_00 预载保证；缺图就是资源事故，不再画自绘替代品。
+
+	-- 关卡 tips：只在首次进入时弹；清完富文本后分页。
+	self.tips = nil
+	self.tips_t = 0
+	if not (params and params.skip_tips) and self.stage_id and self.level.tips
+		and not Save.tip_seen(self.stage_id) then
+		local pages = Tips.pages(self.level.tips, 300)
+		if #pages > 0 then
+			self.tips = { pages = pages, page = 1 }
+			self.tips_panel = theme.card(TIP_X, TIP_Y, TIP_W, TIP_H)
+		end
+	end
 	-- 暂停按钮随场景重建一起造，标签按当前语言定（切语言会重建场景）
 	self.pause_buttons = make_pause_buttons(self, app)
 	-- 真缺美术的实体（aliases.json 的 known gap）用一块草绿占位 + 名字，
@@ -267,6 +335,17 @@ function M:enter(app, params)
 	self.bullet_glow_pea = quad.quad(10, 10, 0xffa8e878)
 	self.bullet_glow_snow = quad.quad(10, 10, 0xffd8f4ff)
 	self.sun_bg = quad.quad(52, 52, 0x33ffe066)
+	-- 寒冷/冻结的状态罩：客户端是骨架蓝染与冰块，这里用低透明度圆角罩标记，
+	-- 只读 World 状态，不参与锁步。尺寸跟着格高走（泳池/大地图一起缩）。
+	local zh = config.entity.zombie_h * board.ch / config.entity.base_cell_h
+	self.cold_w = math.floor(zh * 0.52)
+	self.cold_h = math.floor(zh * 0.96)
+	self.ice_w = math.floor(zh * 0.58)
+	self.ice_h = math.floor(zh * 1.02)
+	self.cold_aura = theme.chunk(self.cold_w, self.cold_h, 0x147fd4ff, math.floor(zh * 0.1),
+		{ rim = 2, rim_color = 0x99bfefff })
+	self.ice_block = theme.chunk(self.ice_w, self.ice_h, 0x55bfeaff, math.floor(zh * 0.1),
+		{ rim = 3, rim_color = 0xddffffff })
 
 	audio.battle_music(self.level.sceneKey)
 
@@ -352,6 +431,10 @@ end
 
 function M:leave(app)
 	audio.play "click"
+	if self.match then
+		self.match:close()
+		self.match = nil
+	end
 	if self.debug_client then
 		self.debug_client:close()
 		self.debug_client = nil
@@ -477,6 +560,10 @@ function M:handle_events()
 			if ev.col and ev.row then
 				self:spawn_dirt(self.board:col_center(ev.col), self.board:row_bottom(ev.row))
 			end
+		elseif kind == "upgrade" then
+			audio.play "plant"
+		elseif kind == "grave_clear" then
+			audio.play "select"
 		elseif kind == "shoot" then
 			audio.play "shoot"
 		elseif kind == "explode" then
@@ -526,18 +613,11 @@ end
 -- 按「锚点到底边 = rows 行」反推：sy = rows*ch/(贴片高-锚点y) ≈ 1.96；
 -- 横向仍用 1.8（列距 153 对齐）。核心 batch 只有单标量缩放，纵向拉伸走
 -- extlua 的 perspective_quad（骨骼的非均匀部件也走它）。
-local function bg_stream(self, name, id, fy)
-	self.bg_streams = self.bg_streams or {}
-	local key = name .. "#" .. fy
-	local got = self.bg_streams[key]
-	if got == nil then
-		local ok, stream = pcall(pqmat.sprite, id, {
-			sin_angle = 0, cos_angle = 1, scale_x = 1, scale_y = fy,
-		})
-		got = ok and stream or false
-		self.bg_streams[key] = got
-	end
-	return got or nil
+local function bg_stream(id, fy)
+	-- stream 缓存与失效统一在 pq_stream（换关重排末页会改背景贴片 uv）
+	return pq_stream.sprite(id, {
+		sin_angle = 0, cos_angle = 1, scale_x = 1, scale_y = fy,
+	})
 end
 
 local function draw_background(self, batch)
@@ -562,7 +642,7 @@ local function draw_background(self, batch)
 	end
 	-- 材质里的 scale_y 按 1% 量化，取整后的水带误差 < 2px。
 	local fy = math.floor((sy / sx) * 100 + 0.5) / 100
-	local stream = (fy ~= 1) and bg_stream(self, name, bg, fy) or nil
+	local stream = (fy ~= 1) and bg_stream(bg, fy) or nil
 	batch:layer(sx, b.x - anchor.x * sx, b.y - anchor.y * sy)
 	if stream then
 		batch:add(stream, 0, 0)
@@ -633,7 +713,108 @@ local function draw_suns(self, batch, world)
 	end
 end
 
+-- 收阳光的表现：逻辑层立即入账，这里只负责从原地飞回 HUD。
+local function spawn_sun_fly(self, x, y, value)
+	local tx, ty = Hud.sun_target()
+	self.sun_fly[#self.sun_fly + 1] = {
+		x = x, y = y, tx = tx, ty = ty, t = 0, value = value or 25,
+	}
+end
+
+local function update_sun_fly(self, dt)
+	for i = #self.sun_fly, 1, -1 do
+		local f = self.sun_fly[i]
+		f.t = f.t + dt
+		if f.t >= SUN_FLY_TIME then
+			-- 每一颗落地就补自己那份；飞行期间花钱时用 min 夹住，不能显示超过实有值。
+			self.sun_shown = math.min(self.world.sun, self.sun_shown + f.value)
+			table.remove(self.sun_fly, i)
+		end
+	end
+	-- 全部落地后才让 HUD 数字追上真实值；飞行中种植物花钱也不会把旧数字回退。
+	if #self.sun_fly == 0 then
+		self.sun_shown = self.world.sun
+	end
+end
+
+local function draw_sun_fly(self, batch)
+	for _, f in ipairs(self.sun_fly) do
+		local u = math.min(1, f.t / SUN_FLY_TIME)
+		local e = u * u * (3 - 2 * u)
+		local x = f.x + (f.tx - f.x) * e
+		local y = f.y + (f.ty - f.y) * e + SUN_FLY_ARC * math.sin(u * math.pi)
+		local size = SUN_SIZE * (1 - 0.5 * e)
+		if not sun_art.draw(batch, x, y, size) then
+			batch:add(self.sun_bg, x - 26, y - 26)
+		end
+	end
+end
+
+local function draw_tool_cursor(self, batch, sprite, offset_y)
+	local id = sprites.get(sprite)
+	if not id then
+		return
+	end
+	local w, h = sprites.size(sprite)
+	local s = 70 / h
+	batch:layer(s, self.mx - w * s / 2, self.my - h * s + (offset_y or 0))
+	batch:add(id, 0, 0)
+	batch:layer()
+end
+
+local function draw_tool_cursor_screen(self, batch)
+	if self.tool == "shovel" then
+		draw_tool_cursor(self, batch, "fx_shovel", 16)
+	elseif self.tool == "glove" then
+		draw_tool_cursor(self, batch, "fx_glove", 0)
+	end
+end
+
+local function draw_zombie_status(self, batch, world)
+	for _, z in ipairs(world.zombies) do
+		if z.state ~= "die" then
+			local y = z.y - (z.flying and 26 * self.actors.cell_scale or 0)
+			if (z.freeze_timer or 0) > 0 then
+				self.ice_block:draw(batch, z.x - self.ice_w / 2, y - self.ice_h)
+			elseif z.cold and (z.slow_timer or 0) > 0 then
+				self.cold_aura:draw(batch, z.x - self.cold_w / 2, y - self.cold_h)
+			end
+		end
+	end
+end
+
 local function draw_hover(self, batch)
+	if self.tool == "shovel" then
+		local col, row = self.board:cell_at(self.mx, self.my)
+		if col then
+			local x, y = self.board:cell_rect(col, row)
+			local ok = self.world:plant_at(col, row) ~= nil
+			batch:add(ok and self.hover or self.hover_bad, x + 3, y + 3)
+		end
+		return
+	end
+	if self.tool == "glove" then
+		local col, row = self.board:cell_at(self.mx, self.my)
+		if col then
+			local x, y = self.board:cell_rect(col, row)
+			local ok
+			if self.glove_from then
+				ok = self.world:can_move_plant(self.glove_from.col, self.glove_from.row, col, row)
+			else
+				ok = self.world:plant_at(col, row) ~= nil
+			end
+			batch:add(ok and self.hover or self.hover_bad, x + 3, y + 3)
+		end
+		if self.glove_from then
+			local planted = self.world:plant_at(self.glove_from.col, self.glove_from.row)
+			if planted then
+				local def = Rules.plants[planted.kind]
+				local lift = self.actors:height_for(planted.kind, def and def.layer)
+				self.actors:draw_ghost(batch, planted.kind, self.mx, self.my + lift * 0.35, false, lift)
+			end
+		end
+		return
+	end
 	if not self.selected then
 		return
 	end
@@ -818,9 +999,28 @@ function M:fx_from_event(ev)
 		self:spawn_fx("muzzle", ev.x, ev.y, 1.0)
 	elseif ev.type == "hit" then
 		local kind = FX_FRAMES[ev.kind] and ev.kind or "pea"
-		self:spawn_fx(kind, ev.x, ev.y, 1.0, 0.26)
+		-- 寒冰命中的原图只有 14~21px，按 2.4x 画才看得见；豌豆帧本身已是设计尺寸。
+		local scale = kind == "snow" and 2.4 or 1.0
+		self:spawn_fx(kind, ev.x, ev.y, scale, 0.3)
 	elseif ev.type == "explode" then
 		self:spawn_fx("explode", ev.x, ev.y, 2.2, 0.5)
+	elseif ev.type == "freeze" then
+		self:spawn_fx("freeze", ev.x, ev.y, 2.0, 0.4)
+	elseif ev.type == "chew" then
+		self:spawn_fx("chomp", ev.x, ev.y, 1.3, 0.3)
+	elseif ev.type == "squash" then
+		self:spawn_fx("explode", ev.x, ev.y, 1.6, 0.4)
+	elseif ev.type == "mine" then
+		self:spawn_fx("explode", ev.x, ev.y, 1.4, 0.4)
+	elseif ev.type == "pull" then
+		self:spawn_fx("splash", ev.x, ev.y, 0.9, 0.4)
+	elseif ev.type == "charm" then
+		self:spawn_fx("charm", ev.x, ev.y, 1.6, 0.45)
+	elseif ev.type == "sun_collect" then
+		spawn_sun_fly(self, ev.x, ev.y, ev.value)
+	elseif ev.type == "upgrade" then
+		self:spawn_fx("flash", ev.col and self.board:col_center(ev.col) or ev.x,
+			ev.row and self.board:row_bottom(ev.row) or ev.y, 1.0, 0.45)
 	end
 end
 
@@ -853,6 +1053,25 @@ local function draw_intro(self, batch)
 			break
 		end
 	end
+end
+
+local function draw_tips(self, batch)
+	if not self.tips or self.intro_active or self.paused or not self.tips_panel then
+		return
+	end
+	batch:add(self.overlay, 0, 0)
+	self.tips_panel.draw(batch)
+	local c = theme.colors
+	local page = self.tips.pages[self.tips.page] or ""
+	text.draw(batch, 4, i18n.t "battle.tips_title", TIP_X, TIP_Y + 24, TIP_W, 60, c.text_ink)
+	text.draw(batch, 7, page, TIP_X + 44, TIP_Y + 100, TIP_W - 88, TIP_H - 210, c.text_ink, "l")
+	local footer
+	if self.tips.page < #self.tips.pages then
+		footer = i18n.t("battle.tips_page", self.tips.page, #self.tips.pages)
+	else
+		footer = i18n.t "battle.tips_close"
+	end
+	text.draw(batch, 7, footer, TIP_X, TIP_Y + TIP_H - 54, TIP_W, 34, c.text_dim)
 end
 
 local function draw_overlay(self, batch, t)
@@ -905,16 +1124,29 @@ function M:ensure_result(app)
 	end
 	local px, py = panel_pos()
 	local won = self.world.state == "won"
-	local nxt = won and self.stage_id and next_stage_id(self.stage_id, self.level.kind) or nil
+	-- 联机局不提供「下一关」：两端同一局打完就回联机页，避免单端重开跑偏。
+	local nxt = won and not self.match and self.stage_id
+		and next_stage_id(self.stage_id, self.level.kind) or nil
+	local first_label
+	if self.match then
+		first_label = i18n.t "battle.match_back"
+	else
+		first_label = won and (nxt and i18n.t "battle.next" or i18n.t "battle.levels")
+			or i18n.t "battle.retry"
+	end
 	self.result_buttons = {
 		Button.new {
 			x = px + 40,
 			y = py + 300,
 			w = 320,
 			h = 76,
-			label = won and (nxt and i18n.t "battle.next" or i18n.t "battle.levels") or i18n.t "battle.retry",
+			label = first_label,
 			on_click = function()
 				audio.play "click"
+				if self.match then
+					app:switch "match"
+					return
+				end
 				if won and nxt then
 					local level = Build.plan(nxt)
 					if level then
@@ -951,6 +1183,22 @@ function M:frame(app, t)
 	local dt = self.dt
 	local steps = self.time_scale
 	perf.begin "logic"
+	-- 联机断线/对端离开：网络回调只打标记，这里统一收尾再切回联机页。
+	if self.match_exit then
+		local reason = self.match_exit
+		self.match_exit = nil
+		self.match_waiting = false
+		if self.match then
+			self.match:close()
+			self.match = nil
+		end
+		toast(self, reason)
+		app:switch "match"
+		return
+	end
+	if self.match then
+		self.match:update(dt)
+	end
 	-- 入场只挡输入和 HUD，不冻结世界：否则传送带/计时类关卡会晚开局，
 	-- 结算（state 已不是 playing）时立即结束入场，按钮才可点。
 	if self.intro_active then
@@ -959,10 +1207,23 @@ function M:frame(app, t)
 			self.intro_active = false
 		end
 	end
+	-- tips 等入场大字播完再计时；教程关停 12s，普通关 8s。
+	if self.tips and not self.intro_active then
+		if self.world.state ~= "playing" then
+			self:close_tips()
+		else
+			self.tips_t = self.tips_t + dt
+			if self.tips_t >= (self.level.tutorial and 12 or 8) then
+				self:close_tips()
+			end
+		end
+	end
 	if not self.paused and self.world.state == "playing" then
 		for _ = 1, steps do
 			if self.host then
-				self.host:advance()
+				local progressed = self.host:advance()
+				-- 联机缺对端输入时不推进世界，给玩家一个明确提示。
+				self.match_waiting = self.match ~= nil and progressed == false
 			else
 				self.world:tick(dt)
 			end
@@ -975,6 +1236,7 @@ function M:frame(app, t)
 	if not self.paused then
 		update_fx(self, dt * steps)
 		update_dirt(self, dt * steps)
+		update_sun_fly(self, dt * steps)
 	end
 
 	-- 结算：胜利用一次就记档（星星 = 3 - 用掉的割草机）
@@ -987,7 +1249,17 @@ function M:frame(app, t)
 					used = used + 1
 				end
 			end
-			Save.mark_cleared(self.stage_id, self.world.time, math.max(1, 3 - used))
+			Save.mark_cleared(self.stage_id, self.world.time, math.max(1, 3 - used), {
+				iz = self.world.iz and true or false,
+				mowers_used = used,
+				planted = self.world.stats.planted or 0,
+			})
+			local fresh = Achievements.refresh()
+			if #fresh > 0 then
+				local a = fresh[1]
+				local name = (i18n.lang() == "en" and a.name_en) or a.name
+				toast(self, i18n.t("achievements.unlocked", name))
+			end
 		end
 	end
 	if self.world.state ~= "playing" then
@@ -1059,6 +1331,7 @@ function M:frame(app, t)
 		draw_placeholder(self, b, plant)
 	end, self.board.cw)
 	self.actors:draw_zombies(batch, self.world)
+	draw_zombie_status(self, batch, self.world)
 	draw_dirt(self, batch)
 	draw_projectiles(self, batch, self.world)
 	draw_suns(self, batch, self.world)
@@ -1067,6 +1340,11 @@ function M:frame(app, t)
 		draw_hover(self, batch)
 	end
 	batch:layer()
+	if not self.intro_active then
+		-- 飞行阳光与工具光标都在屏幕空间：不能跟着世界层的入场相机缩放/平移。
+		draw_sun_fly(self, batch)
+		draw_tool_cursor_screen(self, batch)
+	end
 	if has_clip then
 		batch:add(matclip.rect())
 	end
@@ -1075,6 +1353,7 @@ function M:frame(app, t)
 		self.hud:draw_wave(batch, self.world)
 	end
 	draw_intro(self, batch)
+	draw_tips(self, batch)
 	draw_overlay(self, batch, t)
 	if self.result_buttons then
 		for _, b in ipairs(self.result_buttons) do
@@ -1085,12 +1364,34 @@ function M:frame(app, t)
 	if self.toast and self.toast_t > 0 then
 		text.draw(batch, 5, self.toast, 0, config.design.h - 150, config.design.w, 50)
 	end
+	if self.match_waiting then
+		text.draw(batch, 4, i18n.t "match.waiting", 0, 152, config.design.w, 44,
+			theme.colors.text_yellow)
+	end
 	perf.finish "draw"
 end
 
 function M:toggle_pause()
 	self.paused = not self.paused
 	audio.play "pause"
+end
+
+function M:close_tips()
+	if self.tips and self.stage_id then
+		Save.mark_tip_seen(self.stage_id)
+	end
+	self.tips = nil
+end
+
+function M:advance_tips()
+	if not self.tips then
+		return
+	end
+	if self.tips.page < #self.tips.pages then
+		self.tips.page = self.tips.page + 1
+	else
+		self:close_tips()
+	end
 end
 
 function M:mouse_move(app, x, y)
@@ -1138,6 +1439,43 @@ function M:mouse_button(app, button, state, x, y)
 	end
 	self.mx, self.my = x, y
 
+	-- tips 盖在最上层：点一下翻页/关闭，不误种植物。
+	if self.tips and not self.paused then
+		self:advance_tips()
+		audio.play "select"
+		return
+	end
+
+	-- 铲子/手套按钮必须在暂停胶囊之前判，避免被当成“继续”。
+	if self.hud:shovel_at(x, y) then
+		if self.tool == "shovel" then
+			self.tool = nil
+		else
+			self.tool = "shovel"
+		end
+		self.glove_from = nil
+		self.selected = nil
+		audio.play "select"
+		return
+	end
+	if self.hud:glove_at(x, y) then
+		if (self.world.glove_timer or 0) > 0 then
+			toast(self, "手套冷却中")
+			audio.play "error"
+			return
+		end
+		if self.tool == "glove" then
+			self.tool = nil
+		else
+			self.tool = "glove"
+			toast(self, i18n.t "battle.glove_hint")
+		end
+		self.glove_from = nil
+		self.selected = nil
+		audio.play "select"
+		return
+	end
+
 	if self.hud:pause_at(x, y) and self.world.state == "playing" then
 		self:toggle_pause()
 		return
@@ -1154,12 +1492,69 @@ function M:mouse_button(app, button, state, x, y)
 
 	local _, kind = self.hud:card_at(x, y, self.world)
 	if kind then
+		self.tool = nil
+		self.glove_from = nil
 		if self.selected == kind then
 			self.selected = nil
 		else
 			self.selected = kind
 		end
 		audio.play "select"
+		return
+	end
+
+	-- 铲子：点有植物的格就铲；没有就提示，不退出铲除态。
+	if self.tool == "shovel" then
+		local col, row = self.board:cell_at(x, y)
+		if not col then
+			return
+		end
+		if not self.world:plant_at(col, row) then
+			toast(self, "这里没有植物")
+			audio.play "error"
+			return
+		end
+		self:do_cmd { k = "shovel", col = col, row = row }
+		audio.play "select"
+		return
+	end
+
+	-- 手套：第一次点选源格，第二次点目标格。
+	if self.tool == "glove" then
+		local col, row = self.board:cell_at(x, y)
+		if not col then
+			return
+		end
+		if not self.glove_from then
+			if not self.world:plant_at(col, row) then
+				toast(self, "这里没有植物")
+				audio.play "error"
+				return
+			end
+			self.glove_from = { col = col, row = row }
+			audio.play "select"
+			return
+		end
+		if col == self.glove_from.col and row == self.glove_from.row then
+			self.glove_from = nil
+			return
+		end
+		local ok, reason = self.world:can_move_plant(
+			self.glove_from.col, self.glove_from.row, col, row)
+		if not ok then
+			toast(self, reason)
+			audio.play "error"
+			return
+		end
+		if self:do_cmd {
+			k = "move",
+			from = { col = self.glove_from.col, row = self.glove_from.row },
+			to = { col = col, row = row },
+		} then
+			self.tool = nil
+			self.glove_from = nil
+			audio.play "select"
+		end
 		return
 	end
 
@@ -1196,6 +1591,15 @@ function M:key(app, keycode, state)
 	if keycode == 256 then -- ESC
 		if self.intro_active then
 			self.intro_active = false
+			return
+		end
+		if self.tips then
+			self:advance_tips()
+			return
+		end
+		if self.tool then
+			self.tool = nil
+			self.glove_from = nil
 			return
 		end
 		if self.selected then

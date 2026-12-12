@@ -145,6 +145,16 @@ while (a.host.lockstep.tick < FRAMES or b.host.lockstep.tick < FRAMES) and guard
 		b.planted = b.host:submit { k = "plant", col = cols, row = 5, p = "PeaShooter" }
 		submitted = submitted + 1
 	end
+	-- 手势/铲子也要进帧同步：slot1 把左侧向日葵往右挪一格，
+	-- slot2 把自己那棵铲掉；两端各自应用同一份命令包。
+	if ta == 80 and not a.moved then
+		a.moved = a.host:submit { k = "move", from = { col = 1, row = 2 }, to = { col = 2, row = 2 } }
+		submitted = submitted + 1
+	end
+	if tb == 130 and not b.shoveled then
+		b.shoveled = b.host:submit { k = "shovel", col = cols, row = 5 }
+		submitted = submitted + 1
+	end
 
 	local ok_a = ta < FRAMES and a.host:advance()
 	local ok_b = tb < FRAMES and b.host:advance()
@@ -156,19 +166,22 @@ while (a.host.lockstep.tick < FRAMES or b.host.lockstep.tick < FRAMES) and guard
 	end
 end
 
-check("提交了 2 条命令", submitted == 2, tostring(submitted))
+check("提交了 4 条命令", submitted == 4, tostring(submitted))
 check("两端都种下了自己的植物", a.planted and b.planted,
 	("%s/%s"):format(tostring(a.planted), tostring(b.planted)))
+check("铲子/手套命令被接受", a.moved and b.shoveled,
+	("%s/%s"):format(tostring(a.moved), tostring(b.shoveled)))
 check("两端都恰好 300 帧", a.host.lockstep.tick == FRAMES and b.host.lockstep.tick == FRAMES,
 	("%d/%d"):format(a.host.lockstep.tick, b.host.lockstep.tick))
 check("没有 desync", a.host.lockstep.desync_tick == nil and b.host.lockstep.desync_tick == nil,
 	("%s/%s"):format(tostring(a.host.lockstep.desync_tick), tostring(b.host.lockstep.desync_tick)))
 
 -- 对端命令在两端都生效（帧同步的意义就在这里）
-local pa, pb = a.world:plant_at(1, 2), b.world:plant_at(1, 2)
+local pa, pb = a.world:plant_at(2, 2), b.world:plant_at(2, 2)
+check("手套移动在两端都生效", pa ~= nil and pb ~= nil, ("%s/%s"):format(tostring(pa), tostring(pb)))
+check("移动后原格清空", a.world:plant_at(1, 2) == nil and b.world:plant_at(1, 2) == nil)
 local qa, qb = a.world:plant_at(cols, 5), b.world:plant_at(cols, 5)
-check("A 的植物在两端都出现", pa ~= nil and pb ~= nil, ("%s/%s"):format(tostring(pa), tostring(pb)))
-check("B 的植物在两端都出现", qa ~= nil and qb ~= nil, ("%s/%s"):format(tostring(qa), tostring(qb)))
+check("铲子在两端都生效", qa == nil and qb == nil, ("%s/%s"):format(tostring(qa), tostring(qb)))
 check("两端植物总数一致", #a.world.plants == #b.world.plants,
 	("%d vs %d（基数 %d/%d）"):format(#a.world.plants, #b.world.plants, base_a, base_b))
 check("两端世界哈希相同", a.world:hash() == b.world:hash(),

@@ -180,10 +180,28 @@ function M.level_need(stage_id)
 			end
 		end
 	end
+
+	local ok_rules, Rules = pcall(require, "src.battle.rules")
+	-- 客户端教程关 / 空卡池会走 Build 的起步卡组；need 必须跟同一份卡组对齐，
+	-- 否则起步卡组里的向日葵、寒冰射手（部件在 battle_01）不会被装载。
+	local playable = false
+	for _, id in ipairs(detail.usePlant or {}) do
+		if ok_rules and Rules.plants and Rules.plants[id] then
+			playable = true
+			break
+		end
+	end
+	if not playable and (not stage or stage.kind ~= "customIZ") then
+		local ok_build, Build = pcall(require, "src.modes.build")
+		if ok_build and Build.starter_deck then
+			for _, id in ipairs(Build.starter_deck()) do
+				ids[#ids + 1] = id
+			end
+		end
+	end
 	-- 关卡数据里只列地面僵尸，World 进关后会把下水的换成 waterForm（*Duck）。
 	-- 这些形态的部件挂在独立图集包（如 battle_08）；不提前算进 need 的话，
 	-- 流式下确保不了包，rig 永远建不出来，只能退成立绘：站着不动、腿还在。
-	local ok_rules, Rules = pcall(require, "src.battle.rules")
 	if ok_rules and type(Rules.zombies) == "table" then
 		local seen = {}
 		local n = #ids

@@ -8,6 +8,15 @@ local Rules = require "src.battle.rules"
 local Board = require "src.core.board"
 local config = require "src.config"
 
+-- 升级关系由 gen/data/evolve.lua 生成（客户端进化路线 + 原版经典升级对）。
+-- 数据未生成时退化成空表，不影响老关卡开跑。
+local ok_evolve, EvolveData = pcall(require, "gen.data.evolve")
+local EVOLVE_NEXT = (ok_evolve and type(EvolveData) == "table" and EvolveData.next) or {}
+
+local function lower(s)
+	return type(s) == "string" and string.lower(s) or ""
+end
+
 -- 未在 Rules.plants[kind].muzzle 里声明的射手，退回到豌豆射手的嘴管开口位置。
 -- 与 gen/rigs.lua 的 muzzle 同一口径：设计像素，按 118px 株高标定。
 local MUZZLE_FALLBACK = { x = 40, y = -94 }
@@ -42,6 +51,48 @@ end
 -- 「吃掉向日葵/双子向日葵可以获取额外阳光」方向一致，也不会让高价值植物直接送超额阳光。
 -- PVZ_IZ_DROP_FACTOR 仅用于调平衡时扫描参数，不参与常规玩法。
 local IZ_DROP_FACTOR = math.max(0, tonumber(os.getenv("PVZ_IZ_DROP_FACTOR") or "") or 0.5)
+
+-- 召唤/亡语的显式映射；未列出的实体用普通僵尸/小范围爆炸兜底，
+-- 但 audit-mechanics 会要求每个带 tag 的实体至少能命中这两张表之一。
+local SUMMON_TABLE = {
+	PresentZombie = { land = "NormalZombie", water = "ConeZombieDuck" },
+	HypnoEmperor = { land = "Gargantuar", water = "ZombieDuck" },
+	IceHypno = { land = "NormalZombie", water = "ZombieDuck" },
+}
+
+-- 僵尸召唤/亡语：只列有明确产物的实体，其余走普通僵尸兜底（数量有上限）。
+local ZOMBIE_SUMMON_TABLE = {
+	UltimateJacksonDriver = { land = "JacksonDriver", water = "JacksonDriver" },
+	BossJacksonDriver = { land = "JacksonDriver", water = "JacksonDriver" },
+	JacksonDriver = { land = "NormalZombie", water = "ZombieDuck" },
+}
+
+local function zombie_death_kind(id)
+	local s = lower(id)
+	if string.find(s, "jackson", 1, true) or string.find(s, "driver", 1, true) then
+		return "NormalZombie"
+	elseif string.find(s, "jackbox", 1, true) or string.find(s, "kirov", 1, true) then
+		return nil
+	end
+	return "NormalZombie"
+end
+
+local function plant_death_effect(id)
+	local s = lower(id)
+	if string.find(s, "doom", 1, true) or string.find(s, "cherry", 1, true)
+		or string.find(s, "jala", 1, true) or string.find(s, "mine", 1, true) then
+		return "bomb"
+	elseif string.find(s, "ice", 1, true) or string.find(s, "freeze", 1, true) then
+		return "freeze"
+	elseif string.find(s, "sun", 1, true) then
+		return "sun"
+	end
+	return "splash"
+end
+
+local function is_water_row(self, row)
+	return self:row_all_water(row)
+end
 
 local function iz_plant_sun(level, kind)
 	local custom = level.dropSunPerPlant or 0
@@ -82,6 +133,12 @@ function World.new(level)
 		next_wave = 1,
 		state = "playing",      -- playing / won / lost
 		events = {},
+		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
+		features = {},
+		glove_timer = 0,
+		-- 自动拾取阳光：设置页开关，建关时写入 level.auto_sun。
+		-- 必须在 World.tick 内结算，联机/回放才能得到同一份状态与哈希。
+		auto_sun = level.auto_sun and true or false,
 		sun_timer = Rules.sky_sun_interval,
 		rng = make_rng(level.seed),
 		stats = { planted = 0, killed = 0, sun = 0 },
@@ -98,6 +155,9 @@ function World.new(level)
 	end
 	for _, item in ipairs(level.pre or {}) do
 		self:place_preplant(item)
+	end
+	for _, feature in ipairs(level.features or {}) do
+		self:set_feature(feature.col, feature.row, feature.kind, feature.timer)
 	end
 
 	-- 我是僵尸：没有割草机，防守方植物是预置的，玩家花阳光放僵尸
@@ -208,6 +268,8 @@ function World:place_preplant(item)
 		fuse = def.fuse,
 		layer = def.layer or "Default",
 		dense = def.dense == true,
+		-- 白天场景的蘑菇睡觉；夜间场景与咖啡豆唤醒后正常。
+		asleep = def.nocturnal and not self.board.nightTint or false,
 		pre = true,
 	}
 	self.next_id = self.next_id + 1
@@ -279,7 +341,97 @@ local function chain_layer_counts(plant, layer)
 	return dense, solid
 end
 
-function World:can_plant(col, row, kind)
+function World:feature_at(col, row)
+	return self.features[col * 100 + row]
+end
+
+-- 格子特性：grave 永久，crater/ice 默认 30s。墓碑不被冰道覆盖。
+function World:set_feature(col, row, kind, timer)
+	if not col or not row then
+		return
+	end
+	local key = col * 100 + row
+	local current = self.features[key]
+	if current and current.kind == "grave" and kind ~= "grave" then
+		return
+	end
+	self.features[key] = {
+		kind = kind,
+		col = col,
+		row = row,
+		timer = timer or (kind == "grave" and nil or 30),
+	}
+end
+
+function World:clear_feature(col, row)
+	local key = col * 100 + row
+	local current = self.features[key]
+	self.features[key] = nil
+	return current
+end
+
+function World:update_features(dt)
+	for key, feature in pairs(self.features) do
+		if feature.timer then
+			feature.timer = feature.timer - dt
+			if feature.timer <= 0 then
+				self.features[key] = nil
+			end
+		end
+	end
+end
+
+-- 地形判定（不含已有植物）：水路/坚实地面/厚实土壤/空中层。
+local function terrain_ok(self, col, row, def, carrier)
+	local layer = def.layer or "Default"
+	local water = self.board:is_water(row, col)
+	if water and def.ground then
+		return false, "地刺不能种在水里"
+	end
+	if water and def.soil then
+		return false, "需要种在土壤上"
+	end
+	if def.air then
+		-- 空中层悬空，水面/裸地都能放
+	elseif water then
+		-- 水路植物可以直接下水；本作数据里也存在垫在睡莲上的写法，不额外禁
+		if not (def.water or layer == "Lily") and not carrier then
+			return false, "水里需要睡莲"
+		end
+	elseif def.water or layer == "Lily" then
+		return false, "只能种在水里"
+	end
+	if def.ground and carrier then
+		return false, "地刺要种在地面"
+	end
+	if def.soil and carrier and carrier.layer == "Lily" then
+		return false, "需要种在土壤上"
+	end
+	return true
+end
+
+-- 两格植物：优先占右边，右边不可用再占左边。两格都必须空且地形合法。
+local function span_partner(self, col, row, def)
+	local function usable(c)
+		if c < 1 or c > self.board.cols then
+			return false
+		end
+		if self.grid[c * 100 + row] or self.features[c * 100 + row] then
+			return false
+		end
+		return terrain_ok(self, c, row, def, nil) == true
+	end
+	if usable(col + 1) then
+		return col + 1
+	end
+	if usable(col - 1) then
+		return col - 1
+	end
+	return nil
+end
+
+-- free=true 时跳过阳光/冷却/传送带：只校验格子与层叠（手套移动用）。
+function World:can_plant(col, row, kind, free)
 	local def = Rules.plants[kind]
 	if not def then
 		return false, "未知植物"
@@ -297,44 +449,42 @@ function World:can_plant(col, row, kind)
 	--   厚实土壤（土豆雷类）要裸土，不能垫睡莲；
 	--   南瓜/浮空层可以压在已有植物上，同一层每格只一株；
 	--   合理密植（小喷菇家族）同层每格最多 3 株，且不和普通植物混种。
-	-- 不照抄的部分：墓地/弹坑/冰道、屋顶强制花盆——本版没有这些实体或格子，
-	-- 其中屋顶硬加会让 35 张不带花盆的屋顶卡池无解。
+	-- 不照抄的部分：屋顶强制花盆——本版 35 张不带花盆的屋顶卡池会无解。
 	local key = col * 100 + row
 	local existing = self.grid[key]
 	local layer = def.layer or "Default"
-	local water = self.board:is_water(row, col)
 	-- 空着的承托层（睡莲/花盆）：这一格还能再站一株
 	local carrier = existing and PLATFORM_LAYER[existing.layer] and not existing.occupant and existing or nil
 
-	if water and def.ground then
-		return false, "地刺不能种在水里"
-	end
-	if water and def.soil then
-		return false, "需要种在土壤上"
-	end
-
-	if def.air then
-		-- 空中层悬空，水面/裸地都能放
-	elseif water then
-		-- 水路植物可以直接下水；本作数据里也存在垫在睡莲上的写法，不额外禁
-		if not (def.water or layer == "Lily") and not carrier then
-			return false, "水里需要睡莲"
+	local feature = self.features[key]
+	if feature then
+		if feature.kind == "grave" then
+			if kind ~= "Gravebuster" and kind ~= "GraveBuster" then
+				return false, "先清除墓碑"
+			end
+		elseif feature.kind == "crater" then
+			return false, "弹坑不能种植"
+		else
+			return false, "冰道不能种植"
 		end
-	elseif def.water or layer == "Lily" then
-		return false, "只能种在水里"
-	end
-	if def.ground and carrier then
-		return false, "地刺要种在地面"
-	end
-	if def.soil and carrier and carrier.layer == "Lily" then
-		return false, "需要种在土壤上"
+	elseif kind == "Gravebuster" or kind == "GraveBuster" then
+		return false, "只能种在墓碑上"
 	end
 
+	local ok, reason = terrain_ok(self, col, row, def, carrier)
+	if not ok then
+		return false, reason
+	end
+
+	local upgrade = existing and EVOLVE_NEXT[existing.kind] and EVOLVE_NEXT[existing.kind][kind] or false
 	if existing then
-		if PLATFORM_LAYER[layer] then
+		if upgrade then
+			if (existing.layer or "Default") ~= layer then
+				return false, "升级植物层不一致"
+			end
+		elseif PLATFORM_LAYER[layer] then
 			return false, "这里有植物了"
-		end
-		if def.dense then
+		elseif def.dense then
 			-- 密植株只往同层（或承托层上）续种，不能被南瓜/浮空层压在下面后又夹一层
 			if existing.layer ~= layer and not carrier then
 				return false, "这里有植物了"
@@ -350,6 +500,14 @@ function World:can_plant(col, row, kind)
 		elseif not carrier then
 			return false, "这里有植物了"
 		end
+	end
+
+	if def.span == 2 and not upgrade and not span_partner(self, col, row, def) then
+		return false, "需要相邻的空格"
+	end
+
+	if free then
+		return true
 	end
 	if self.conveyor then
 		if not self:conveyor_has(kind) then
@@ -409,14 +567,66 @@ function World:plant(col, row, kind)
 		return false, reason
 	end
 	local def = Rules.plants[kind]
+	local key = col * 100 + row
+
+	-- 咖啡豆：不占格，只唤醒同格最上层的睡眠蘑菇。
+	if kind == "CoffeeBean" then
+		local target = self.grid[key]
+		if not (target and target.asleep) then
+			return false, "只能对睡眠植物使用"
+		end
+		if self.conveyor then
+			self:take_conveyor(kind)
+		else
+			self.sun = self.sun - def.cost
+			self.cooldowns[kind] = def.cd
+		end
+		target.asleep = false
+		emit(self, { type = "wake", kind = target.kind, col = col, row = row })
+		return true
+	end
+
 	if self.conveyor then
 		self:take_conveyor(kind)
 	else
 		self.sun = self.sun - def.cost
 		self.cooldowns[kind] = def.cd
 	end
-	local key = col * 100 + row
 	local existing = self.grid[key]
+	local upgrade = existing and EVOLVE_NEXT[existing.kind] and EVOLVE_NEXT[existing.kind][kind] or false
+
+	-- 升级：保留格子坐标与链底，换成新植物并重置 hp；不算死亡（不触发亡语）。
+	if upgrade then
+		local on = existing.on
+		self:remove_plant(existing, "upgrade")
+		local plant = {
+			id = self.next_id,
+			kind = kind,
+			col = col,
+			row = row,
+			x = self.board:col_center(col),
+			y = self.board:row_bottom(row),
+			hp = def.hp,
+			max_hp = def.hp,
+			timer = def.first or (def.interval or 0),
+			anim = "idle",
+			anim_timer = 0,
+			fuse = def.fuse,
+			layer = existing.layer or def.layer or "Default",
+			dense = def.dense == true,
+			on = on,
+			asleep = existing.asleep == true,
+		}
+		self.next_id = self.next_id + 1
+		self.plants[#self.plants + 1] = plant
+		if on then
+			on.occupant = plant
+		end
+		self.grid[key] = plant
+		emit(self, { type = "upgrade", from = existing.kind, to = kind, col = col, row = row })
+		return true
+	end
+
 	-- 承托层（睡莲/花盆）垫在空位上；南瓜/浮空层压在当前最上面那株。
 	-- 链底到链顶由 plant.on 串起来，grid 只暴露最上面那株（与 place_preplant 同口径）。
 	local carrier = (existing and PLATFORM_LAYER[existing.layer] and not existing.occupant) and existing or nil
@@ -437,15 +647,27 @@ function World:plant(col, row, kind)
 		layer = def.layer or "Default",
 		dense = def.dense == true,
 		on = on,
+		asleep = def.nocturnal and not self.board.nightTint or false,
+		clear_timer = (kind == "Gravebuster" or kind == "GraveBuster") and 4 or nil,
 	}
+	if def.span == 2 then
+		local partner = span_partner(self, col, row, def)
+		if partner then
+			plant.span_cells = { key, partner * 100 + row }
+		end
+	end
 	self.next_id = self.next_id + 1
 	self.plants[#self.plants + 1] = plant
 	if on then
 		on.occupant = plant
 	end
 	self.grid[key] = plant
+	if plant.span_cells then
+		self.grid[plant.span_cells[2]] = plant
+	end
 	self.stats.planted = self.stats.planted + 1
 	emit(self, { type = "plant", kind = kind, col = col, row = row })
+	self:trigger_battlecry(plant, def)
 	return true
 end
 
@@ -453,14 +675,102 @@ function World:plant_at(col, row)
 	return self.grid[col * 100 + row]
 end
 
-function World:remove_plant(plant)
+-- 手套移动：只校验目标格，不耗阳光、不进卡片冷却。
+-- 两格植物（加农炮）不参与移动，避免一半身体留在原位。
+function World:can_move_plant(from_col, from_row, to_col, to_row)
+	if (self.glove_timer or 0) > 0 then
+		return false, "手套冷却中"
+	end
+	local plant = from_col and self:plant_at(from_col, from_row)
+	if not plant then
+		return false, "这里没有植物"
+	end
+	if plant.span_cells then
+		return false, "占两格的植物不能移动"
+	end
+	if from_col == to_col and from_row == to_row then
+		return false, "已经在目标格"
+	end
+	local target = to_col and self:plant_at(to_col, to_row)
+	if target and EVOLVE_NEXT[target.kind] and EVOLVE_NEXT[target.kind][plant.kind] then
+		return false, "目标格是升级底座，请直接种植升级"
+	end
+	return self:can_plant(to_col, to_row, plant.kind, true)
+end
+
+function World:move_plant(from_col, from_row, to_col, to_row)
+	local ok, reason = self:can_move_plant(from_col, from_row, to_col, to_row)
+	if not ok then
+		return false, reason
+	end
+	local plant = self:plant_at(from_col, from_row)
+	local from_key = from_col * 100 + from_row
+	local to_key = to_col * 100 + to_row
+
+	-- 从源格链上摘下来：下面是承托层/底座时，把 grid 让给它。
+	local below = plant.on
+	if below then
+		below.occupant = nil
+		self.grid[from_key] = below
+	else
+		self.grid[from_key] = nil
+	end
+	plant.on = nil
+
+	-- 挂到目标格：与 plant() 同一套承托层/叠层规则。
+	local existing = self.grid[to_key]
+	local carrier = (existing and PLATFORM_LAYER[existing.layer] and not existing.occupant) and existing or nil
+	local attach = carrier or existing
+	plant.on = attach
+	if attach then
+		attach.occupant = plant
+	end
+	plant.col = to_col
+	plant.row = to_row
+	plant.x = self.board:col_center(to_col)
+	plant.y = self.board:row_bottom(to_row)
+	self.grid[to_key] = plant
+	if (self.level.glove_cd or 0) > 0 then
+		self.glove_timer = self.level.glove_cd
+	end
+	emit(self, {
+		type = "move",
+		kind = plant.kind,
+		from_col = from_col, from_row = from_row,
+		to_col = to_col, to_row = to_row,
+	})
+	return true
+end
+
+function World:remove_plant(plant, reason)
+	if not plant then
+		return
+	end
+	-- 两格植物：两格的 grid 都指向同一株，移除时一起释放。
+	if plant.span_cells then
+		for _, key in ipairs(plant.span_cells) do
+			if self.grid[key] == plant then
+				self.grid[key] = nil
+			end
+		end
+		plant.span_cells = nil
+	end
+	-- 亡语：铲除/升级不算死亡；自爆/被吃/被子弹打死才触发。
+	if not plant._rattle_done and reason ~= "shovel" and reason ~= "upgrade"
+		and reason ~= "graveyard" then
+		local def = Rules.plants[plant.kind]
+		if def and def.deathrattle then
+			plant._rattle_done = true
+			self:trigger_plant_deathrattle(plant, def)
+		end
+	end
 	local key = plant.col * 100 + plant.row
 	-- 兜底：睡莲被直接移除时，上面的植物一起移除，避免“悬空植物”。
 	-- 正常战斗/铲子只会先移除最上面那株，睡莲会留到底座。
 	if plant.occupant then
 		local top = plant.occupant
 		plant.occupant = nil
-		self:remove_plant(top)
+		self:remove_plant(top, reason)
 	end
 	for i = #self.plants, 1, -1 do
 		if self.plants[i] == plant then
@@ -490,6 +800,23 @@ function World:spawn_sun(x, y, ty, value)
 	}
 	self.next_id = self.next_id + 1
 	self.suns[#self.suns + 1] = sun
+	return sun
+end
+
+-- 植物产出的阳光（向日葵、爆炸产阳光）：客户端不是原地刷一颗，而是给 CoinSun 一个
+-- 向上初速，靠重力落回（CoinSun.Start 的 (Random.Range(-1.5,1.5), 4.0)，
+-- CoinSun.PositionUpdate 里 velocity.y -= 12*dt，落到出生点下方 0.5 格才停）。
+-- 出生点取格子中心（客户端 SetCoin 按 col/row 定位），所以阳光从花盘附近弹出、
+-- 升到略高于株顶再落回脚边。横向抖动用 id 派生，不额外消耗世界 rng，
+-- 否则每多一株向日葵都会把后续波次的随机序列推走。
+function World:spawn_plant_sun(plant, value)
+	local ch, cw = self.board.ch, self.board.cw
+	local y = self.board:row_bottom(plant.row) - ch * 0.5
+	local sun = self:spawn_sun(plant.x, y, y + ch * Rules.sun_pop_drop,
+		value or Rules.sky_sun_value)
+	local sway = ((sun.id * 1103515245 + 12345) % 2001) / 1000 - 1   -- [-1, 1]
+	sun.vx = sway * Rules.sun_pop_sway * cw
+	sun.vy = -Rules.sun_pop_up * ch
 	return sun
 end
 
@@ -539,7 +866,8 @@ end
 function World:alive_zombies()
 	local n = 0
 	for _, z in ipairs(self.zombies) do
-		if z.state ~= "die" then
+		-- 魅惑僵尸不再算敌人：否则最后一只被魅惑会卡住胜负结算
+		if z.state ~= "die" and not z.charmed then
 			n = n + 1
 		end
 	end
@@ -640,14 +968,311 @@ end
 local VAULT_BLOCK_HP = 3000
 
 local function kill_zombie(self, zombie, reason)
-	if zombie.state == "die" then
+	if zombie.state == "die" or zombie._death_done then
 		return
 	end
+	zombie._death_done = true
 	zombie.state = "die"
 	zombie.hp = 0
 	zombie.die_timer = 1.3
 	self.stats.killed = self.stats.killed + 1
 	emit(self, { type = "zombie_die", kind = zombie.kind, row = zombie.row, x = zombie.x, reason = reason })
+	local def = Rules.zombies[zombie.kind]
+	if def then
+		if def.cherry_bomb then
+			self:zombie_explode(zombie, "cherry")
+		end
+		if def.deathrattle then
+			self:summon_deathrattle(zombie, def)
+		end
+	end
+end
+
+-- 伤害结算统一入口：命中事件、死亡与后续亡语都从里走，避免各分支漏结算。
+local function damage_zombie(self, zombie, amount, reason)
+	if not zombie or zombie.state == "die" then
+		return false
+	end
+	zombie.hp = zombie.hp - amount
+	if zombie.hp <= 0 then
+		kill_zombie(self, zombie, reason or "hit")
+		return true
+	end
+	emit(self, { type = "hit", kind = zombie.kind, x = zombie.x, y = zombie.y })
+	return false
+end
+
+-- 寒冷：移动与攻击速度都减半，持续 10s（客户端 0 级寒冷 coldSpeed = 0.5）。
+-- 冻结期间寒冷计时不流失；冻结值也不累计（客户端 freezeSpeed = 0）。
+local COLD_SPEED = 0.5
+local COLD_TIME = 10
+local FREEZE_TIME = 4
+local FREEZE_CAP_START = 100
+local FREEZE_CAP_STEP = 100
+local FREEZE_CAP_MAX = 400
+local ICE_PEA_FREEZE_VALUE = 10
+
+local function freeze_zombie(self, zombie, seconds)
+	if zombie.state == "die" then
+		return
+	end
+	zombie.freeze_timer = math.max(zombie.freeze_timer or 0, seconds or FREEZE_TIME)
+	zombie.slow_timer = math.max(zombie.slow_timer or 0, seconds or FREEZE_TIME)
+	zombie.cold = true
+	emit(self, { type = "freeze", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
+end
+
+local function apply_cold(zombie, seconds)
+	if zombie.state == "die" then
+		return
+	end
+	zombie.cold = true
+	zombie.slow_timer = math.max(zombie.slow_timer or 0, seconds or COLD_TIME)
+end
+
+-- 冻结值：每次达到上限触发 4s 冻结，随后上限 +100（最高 400）。
+-- 冻结由冻结值触发时先清零；冻结结束后的清零靠这次清零 + 上限提升表达。
+local function add_freeze_value(self, zombie, amount)
+	if not zombie or zombie.state == "die" or (zombie.freeze_timer or 0) > 0 then
+		return
+	end
+	zombie.freeze_cap = zombie.freeze_cap or FREEZE_CAP_START
+	zombie.freeze_value = (zombie.freeze_value or 0) + amount
+	if zombie.freeze_value >= zombie.freeze_cap then
+		zombie.freeze_value = 0
+		freeze_zombie(self, zombie, FREEZE_TIME)
+		zombie.freeze_cap = math.min(FREEZE_CAP_MAX, zombie.freeze_cap + FREEZE_CAP_STEP)
+	end
+end
+
+-- 冰豆对冻结目标造成 4 倍伤害（客户端图鉴「对冻住的僵尸造成4倍伤害」）。
+local function projectile_damage(p, zombie)
+	if p.kind == "snow" and (zombie.freeze_timer or 0) > 0 then
+		return p.dmg * 4
+	end
+	return p.dmg
+end
+
+local function charm_zombie(self, zombie)
+	if not zombie or zombie.state == "die" or zombie.charmed then
+		return false
+	end
+	zombie.charmed = true
+	zombie.state = "walk"
+	zombie.anim = "walk"
+	zombie.freeze_timer = 0
+	zombie.slow_timer = 0
+	zombie.cold = false
+	zombie.hp = math.max(zombie.hp, 1)
+	emit(self, { type = "charm", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
+	return true
+end
+
+local function hostile(zombie)
+	return zombie.state ~= "die" and not zombie.charmed
+end
+
+local function zombies_in_rect(self, x, y, rx, ry)
+	local out = {}
+	for _, z in ipairs(self.zombies) do
+		if hostile(z) and math.abs(z.x - x) <= rx and math.abs(z.y - y) <= ry then
+			out[#out + 1] = z
+		end
+	end
+	return out
+end
+
+local function zombies_in_row(self, row, min_x, max_x)
+	local out = {}
+	for _, z in ipairs(self.zombies) do
+		if hostile(z) and z.row == row
+			and (not min_x or z.x >= min_x) and (not max_x or z.x <= max_x) then
+			out[#out + 1] = z
+		end
+	end
+	return out
+end
+
+local function nearest_in_row(self, row, x, min_x, max_x)
+	local best
+	for _, z in ipairs(self.zombies) do
+		if hostile(z) and z.row == row
+			and z.x >= (min_x or -math.huge) and z.x <= (max_x or math.huge) then
+			if not best or z.x < best.x then
+				best = z
+			end
+		end
+	end
+	return best
+end
+
+-- 射手索敌：只认前方同一行的敌对目标（允许半个格的贴身容差）；
+-- 飞行僵尸只有带 air_target 的植物能打，否则豌豆会对着气球空放。
+local function target_in_row(self, row, x, def)
+	local min_x = x - self.board.cw * 0.2
+	local max_x = self.board.right + 80
+	for _, z in ipairs(self.zombies) do
+		if hostile(z) and z.row == row and z.x >= min_x and z.x <= max_x
+			and (not z.flying or def.air_target) then
+			return true
+		end
+	end
+	return false
+end
+
+local function target_anywhere(self, def)
+	for _, z in ipairs(self.zombies) do
+		if hostile(z) and (not z.flying or def.air_target) then
+			return true
+		end
+	end
+	return false
+end
+
+-- 一次性植物的额外效果：冻结/魅惑/产阳光。targets 是主效果命中的僵尸表。
+function World:apply_instant_extra(plant, def, targets)
+	for _, extra in ipairs(def.extra or {}) do
+		if extra == "freeze" then
+			if def.effect == "global" then
+				for _, z in ipairs(self.zombies) do
+					if hostile(z) then
+						freeze_zombie(self, z, 4)
+					end
+				end
+			else
+				for _, z in ipairs(targets or {}) do
+					freeze_zombie(self, z, 4)
+				end
+			end
+		elseif extra == "charm" then
+			for _, z in ipairs(targets or {}) do
+				charm_zombie(self, z)
+			end
+		elseif extra == "sun" then
+			self:spawn_plant_sun(plant, def.sun)
+		end
+	end
+end
+
+function World:trigger_instant(plant, def)
+	local effect = def.effect or "bomb"
+	local targets = {}
+	local damage = def.explode or 1800
+	if effect == "row" then
+		targets = zombies_in_row(self, plant.row)
+	elseif effect == "global" then
+		for _, z in ipairs(self.zombies) do
+			if hostile(z) then
+				targets[#targets + 1] = z
+			end
+		end
+	elseif effect == "freeze" then
+		for _, z in ipairs(self.zombies) do
+			if hostile(z) then
+				targets[#targets + 1] = z
+			end
+		end
+		damage = 0
+	elseif effect == "charm" then
+		targets = zombies_in_rect(self, plant.x, plant.y, self.board.cw * 1.5, self.board.ch * 1.5)
+		damage = 0
+	else
+		-- bomb / mine / sun 都是本格 1.5 格矩形
+		targets = zombies_in_rect(self, plant.x, plant.y, self.board.cw * 1.5, self.board.ch * 1.5)
+		if effect == "mine" then
+			targets = zombies_in_rect(self, plant.x, plant.y, self.board.cw * 0.6, self.board.ch * 0.6)
+		end
+	end
+
+	for _, z in ipairs(targets) do
+		if damage > 0 then
+			damage_zombie(self, z, damage, effect)
+		end
+	end
+	if effect == "freeze" then
+		for _, z in ipairs(targets) do
+			freeze_zombie(self, z, 4)
+		end
+	elseif effect == "charm" then
+		for _, z in ipairs(targets) do
+			charm_zombie(self, z)
+		end
+	end
+	self:apply_instant_extra(plant, def, targets)
+	if effect == "sun" then
+		self:spawn_plant_sun(plant, def.sun)
+	end
+	if effect ~= "freeze" and effect ~= "charm" then
+		emit(self, { type = "explode", x = plant.x, y = plant.y })
+	end
+	-- 原版毁灭菇留弹坑；火爆辣椒清掉整行冰道。
+	if effect == "global" and plant.kind == "DoomShroom" then
+		self:set_feature(plant.col, plant.row, "crater", 30)
+		emit(self, { type = "crater", col = plant.col, row = plant.row })
+	elseif effect == "row" then
+		for col = 1, self.board.cols do
+			local feature = self.features[col * 100 + plant.row]
+			if feature and feature.kind == "ice" then
+				self.features[col * 100 + plant.row] = nil
+			end
+		end
+	end
+	emit(self, { type = "instant", effect = effect, kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+	self:remove_plant(plant)
+end
+
+function World:zombie_explode(zombie, reason)
+	emit(self, { type = "explode", x = zombie.x, y = zombie.y })
+	for i = #self.plants, 1, -1 do
+		local plant = self.plants[i]
+		if math.abs(plant.x - zombie.x) <= self.board.cw * 1.5
+			and math.abs(plant.y - zombie.y) <= self.board.ch * 1.5 then
+			plant.hp = plant.hp - 1800
+			if plant.hp <= 0 then
+				self:remove_plant(plant, reason or "zombie_explode")
+			end
+		end
+	end
+end
+
+function World:summon_deathrattle(zombie, def)
+	local entry = ZOMBIE_SUMMON_TABLE[zombie.kind]
+	local kind = entry and (is_water_row(self, zombie.row) and entry.water or entry.land)
+		or zombie_death_kind(zombie.kind)
+	if not kind or not Rules.zombies[kind] then
+		return
+	end
+	local z = self:spawn_zombie(kind, zombie.row)
+	if not z then
+		return
+	end
+	z.x = zombie.x
+	z.summoned = true
+	emit(self, { type = "summon", kind = zombie.kind, row = zombie.row, x = z.x })
+end
+
+function World:summon_zombie_minion(zombie, def)
+	local n = 0
+	for _, z in ipairs(self.zombies) do
+		if z.summoned then
+			n = n + 1
+		end
+	end
+	if n >= 3 then
+		return
+	end
+	local entry = ZOMBIE_SUMMON_TABLE[zombie.kind]
+	local kind = entry and (is_water_row(self, zombie.row) and entry.water or entry.land) or "NormalZombie"
+	if not Rules.zombies[kind] then
+		kind = "NormalZombie"
+	end
+	local z = self:spawn_zombie(kind, zombie.row)
+	if not z then
+		return
+	end
+	z.x = zombie.x + 20
+	z.summoned = true
+	emit(self, { type = "summon", kind = zombie.kind, row = zombie.row, x = z.x })
 end
 
 function World:spawn_zombie(kind, row)
@@ -682,6 +1307,18 @@ function World:spawn_zombie(kind, row)
 		in_water = wet_row,
 		die_timer = 0,
 		slow_timer = 0,
+		cold = false,            -- 寒冰施加的寒冷标记；战吼等普通减速不会点亮状态罩
+		freeze_value = 0,       -- 冻结值：冰豆每次 +10，满上限触发冻结
+		freeze_cap = FREEZE_CAP_START,
+		-- 冻结/魅惑/沉默/铁器：机制层字段，渲染层只读。
+		freeze_timer = 0,
+		charmed = false,
+		silenced = 0,
+		armor_hp = def.armor or 0,
+		metal = def.metal == true,
+		flying = def.flying == true,
+		summon_timer = 12,
+		jackbox_timer = 4,
 		shoot_timer = 0,
 		vaulted = false,
 	}
@@ -774,6 +1411,352 @@ local function row_has_zombie(self, row, min_x, rows)
 	return false
 end
 
+function World:update_effect_plant(plant, def, dt)
+	local effect = def.effect
+	if effect == "chew" then
+		if (plant.chew_cd or 0) > 0 then
+			plant.chew_cd = plant.chew_cd - dt
+			return
+		end
+		local z = nearest_in_row(self, plant.row, plant.x,
+			plant.x - self.board.cw * 0.2, plant.x + self.board.cw * 1.2)
+		if z then
+			plant.anim = "shoot"
+			plant.anim_timer = 0.5
+			plant.chew_cd = 20
+			emit(self, { type = "chew", kind = plant.kind, row = plant.row, x = z.x, y = z.y })
+			local targets = { z }
+			if z.max_hp < 3000 then
+				kill_zombie(self, z, "chew")
+			else
+				damage_zombie(self, z, def.explode or 1800, "chew")
+			end
+			self:apply_instant_extra(plant, def, targets)
+		end
+	elseif effect == "squash" then
+		if plant.lunge then
+			plant.lunge = plant.lunge - dt
+			if plant.lunge <= 0 then
+				local targets = zombies_in_rect(self, plant.target_x or plant.x, plant.y,
+					self.board.cw * 0.7, self.board.ch * 0.6)
+				emit(self, { type = "squash", kind = plant.kind, row = plant.row, x = plant.target_x or plant.x, y = plant.y })
+				emit(self, { type = "explode", x = plant.target_x or plant.x, y = plant.y })
+				for _, z in ipairs(targets) do
+					damage_zombie(self, z, def.explode or 1800, "squash")
+				end
+				self:apply_instant_extra(plant, def, targets)
+				self:remove_plant(plant)
+			end
+		else
+			local z = nearest_in_row(self, plant.row, plant.x,
+				plant.x - self.board.cw * 0.2, plant.x + self.board.cw * 1.1)
+			if z then
+				plant.lunge = 0.4
+				plant.target_x = z.x
+				plant.anim = "shoot"
+				plant.anim_timer = 0.4
+			end
+		end
+	elseif effect == "mine" then
+		if not plant.armed then
+			plant.arm_timer = (plant.arm_timer or 15) - dt
+			if plant.arm_timer <= 0 then
+				plant.armed = true
+			end
+		else
+			local targets = zombies_in_rect(self, plant.x, plant.y,
+				self.board.cw * 0.6, self.board.ch * 0.6)
+			if #targets > 0 then
+				emit(self, { type = "mine", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+				emit(self, { type = "explode", x = plant.x, y = plant.y })
+				for _, z in ipairs(targets) do
+					damage_zombie(self, z, def.explode or 1800, "mine")
+				end
+				self:apply_instant_extra(plant, def, targets)
+				self:remove_plant(plant)
+			end
+		end
+	elseif effect == "pull" then
+		if self.board:is_water(plant.row, plant.col) then
+			local z = nearest_in_row(self, plant.row, plant.x,
+				plant.x - self.board.cw * 0.2, plant.x + self.board.cw * 1.5)
+			if z then
+				emit(self, { type = "pull", kind = plant.kind, row = plant.row, x = z.x, y = z.y })
+				kill_zombie(self, z, "pull")
+				self:apply_instant_extra(plant, def, { z })
+				self:remove_plant(plant)
+			end
+		end
+	end
+end
+
+local function nearest_any(self, x)
+	local best
+	for _, z in ipairs(self.zombies) do
+		if hostile(z) and z.x >= x then
+			if not best or z.x < best.x then
+				best = z
+			end
+		end
+	end
+	return best
+end
+
+-- 射手开火：按 projectile 族生成子弹，或直接结算喷菇/地刺。
+function World:fire_projectile(plant, def)
+	local proj = def.projectile or "pea"
+	local mx, my = muzzle_at(self, plant, def)
+	local kind = proj == "snow" and "snow" or "pea"
+	local muzzle_dy = my - plant.y
+	local function add(row, opts)
+		if row < 1 or row > self.board.rows then
+			return nil
+		end
+		opts = opts or {}
+		local p = {
+			id = self.next_id,
+			kind = kind,
+			row = row,
+			x = mx,
+			-- 跨行弹道要跟着目标行走：只改 row 不改 y 会把三发豌豆叠在同一行。
+			y = self.board:row_bottom(row) + muzzle_dy,
+			dmg = def.dmg,
+			slow = def.slow,
+			-- 冰豆每次命中累计 10 点冻结值；其他弹道不参与。
+			freeze_value = kind == "snow" and ICE_PEA_FREEZE_VALUE or nil,
+			dir = opts.dir or 1,
+			splash = opts.splash,
+			splash_radius = opts.splash_radius,
+			pierce = opts.pierce,
+			arc = opts.arc,
+			target_x = opts.target_x,
+			homing = opts.homing,
+			air_target = opts.air_target or def.air_target,
+			charm = def.charm == true,
+		}
+		self.next_id = self.next_id + 1
+		self.projectiles[#self.projectiles + 1] = p
+		return p
+	end
+
+	local fired = false
+	if proj == "fume" then
+		local rows = { plant.row }
+		if def.aoe then
+			rows[2] = plant.row - 1
+			rows[3] = plant.row + 1
+		end
+		for _, row in ipairs(rows) do
+			if row >= 1 and row <= self.board.rows then
+				for _, z in ipairs(self.zombies) do
+					if hostile(z) and z.row == row
+						and z.x >= plant.x - self.board.cw * 0.2
+						and z.x <= plant.x + self.board.cw * 4
+						and (not z.flying or def.air_target) then
+						damage_zombie(self, z, def.dmg, "fume")
+						fired = true
+					end
+				end
+			end
+		end
+	elseif proj == "lob" or proj == "cannon" then
+		local z = proj == "cannon" and nearest_any(self, plant.x)
+			or nearest_in_row(self, plant.row, plant.x, plant.x, self.board.right + 80)
+		if z then
+			fired = add(z.row, {
+				arc = true,
+				target_x = z.x,
+				splash = true,
+				splash_radius = proj == "cannon" and self.board.cw * 1.5 or self.board.cw * 1.0,
+			}) ~= nil
+		end
+	elseif proj == "multi" then
+		-- 三线射手：三行里任意一路有目标才开火，不能空放三发。
+		local any = false
+		for r = plant.row - 1, plant.row + 1 do
+			if r >= 1 and r <= self.board.rows and target_in_row(self, r, plant.x, def) then
+				any = true
+			end
+		end
+		if any then
+			for r = plant.row - 1, plant.row + 1 do
+				if r >= 1 and r <= self.board.rows then
+					fired = add(r) ~= nil or fired
+				end
+			end
+		end
+	elseif proj == "star" then
+		-- 五向：任意一行有目标才发；五个方向在当前可用的行里各发一发。
+		if target_anywhere(self, def) then
+			for r = 1, self.board.rows do
+				fired = add(r) ~= nil or fired
+			end
+		end
+	elseif proj == "split" then
+		-- 分裂：前向只打前方，后向只打背后；两边分别判断，不能无目标空放。
+		if target_in_row(self, plant.row, plant.x, def) then
+			fired = add(plant.row, { dir = 1 }) ~= nil or fired
+		end
+		for _, z in ipairs(self.zombies) do
+			if hostile(z) and z.row == plant.row and z.x < plant.x
+				and (not z.flying or def.air_target) then
+				fired = add(plant.row, { dir = -1 }) ~= nil or fired
+				break
+			end
+		end
+	elseif proj == "homing" then
+		local z = nearest_any(self, plant.x)
+		if z then
+			fired = add(z.row, { homing = true }) ~= nil
+		end
+	else
+		-- 直线射手：本行前方必须有目标。
+		if target_in_row(self, plant.row, plant.x, def) then
+			fired = add(plant.row) ~= nil
+		end
+	end
+
+	if fired then
+		plant.anim = "shoot"
+		plant.anim_timer = 0.5
+		emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my })
+	end
+	return fired
+end
+
+function World:summon_ally(plant, def)
+	local n = 0
+	for _, z in ipairs(self.zombies) do
+		if z.charmed and z.summoned then
+			n = n + 1
+		end
+	end
+	if n >= 2 then
+		return false
+	end
+	local entry = SUMMON_TABLE[plant.kind]
+	local kind = entry and (is_water_row(self, plant.row) and entry.water or entry.land) or "NormalZombie"
+	if not Rules.zombies[kind] then
+		kind = "NormalZombie"
+	end
+	local z = self:spawn_zombie(kind, plant.row)
+	if not z then
+		return false
+	end
+	z.x = plant.x + self.board.cw * 0.5
+	z.charmed = true
+	z.summoned = true
+	z.state = "walk"
+	z.anim = "walk"
+	emit(self, { type = "summon", kind = plant.kind, row = plant.row, x = z.x })
+	return true
+end
+
+function World:update_plant_tags(plant, def, dt)
+	if plant.asleep then
+		return
+	end
+	if (plant.silenced or 0) > 0 then
+		plant.silenced = plant.silenced - dt
+		return
+	end
+	if def.magnet then
+		plant.magnet_timer = (plant.magnet_timer or 12) - dt
+		if plant.magnet_timer <= 0 then
+			plant.magnet_timer = 12
+			local best
+			for _, z in ipairs(self.zombies) do
+				if hostile(z) and z.metal and (z.armor_hp or 0) > 0
+					and math.abs(z.row - plant.row) <= 1
+					and math.abs(z.x - plant.x) <= self.board.cw * 3.5 then
+					if not best or math.abs(z.x - plant.x) < math.abs(best.x - plant.x) then
+						best = z
+					end
+				end
+			end
+			if best then
+				best.hp = best.hp - (best.armor_hp or 0)
+				best.armor_hp = 0
+				best.metal = false
+				emit(self, { type = "magnet", kind = best.kind, row = best.row, x = best.x, y = best.y })
+				if best.hp <= 0 then
+					kill_zombie(self, best, "magnet")
+				end
+			end
+		end
+	end
+	if def.summon then
+		plant.summon_timer = (plant.summon_timer or 15) - dt
+		if plant.summon_timer <= 0 then
+			plant.summon_timer = 15
+			self:summon_ally(plant, def)
+		end
+	end
+	if def.heal then
+		plant.heal_timer = (plant.heal_timer or 3) - dt
+		if plant.heal_timer <= 0 then
+			plant.heal_timer = 3
+			local best
+			for _, other in ipairs(self.plants) do
+				if other ~= plant and (other.hp or 0) < (other.max_hp or 0)
+					and math.abs(other.row - plant.row) <= 1
+					and math.abs(other.col - plant.col) <= 1 then
+					if not best or other.hp / other.max_hp < best.hp / best.max_hp then
+						best = other
+					end
+				end
+			end
+			if best then
+				best.hp = math.min(best.max_hp, best.hp + 50)
+				emit(self, { type = "heal", kind = best.kind, row = best.row, x = best.x, y = best.y })
+			end
+		end
+	end
+	if def.ultimate then
+		plant.ult_timer = (plant.ult_timer or 30) - dt
+		if plant.ult_timer <= 0 then
+			plant.ult_timer = 30
+			local targets = zombies_in_rect(self, plant.x, plant.y,
+				self.board.cw * 1.5, self.board.ch * 1.5)
+			for _, z in ipairs(targets) do
+				damage_zombie(self, z, 1800, "ultimate")
+			end
+			emit(self, { type = "ultimate", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+		end
+	end
+end
+
+function World:trigger_battlecry(plant, def)
+	if not def.battlecry or plant.asleep then
+		return
+	end
+	local targets = zombies_in_row(self, plant.row)
+	for _, z in ipairs(targets) do
+		if not z.freeze_timer or z.freeze_timer <= 0 then
+			z.slow_timer = math.max(z.slow_timer or 0, 3)
+		end
+	end
+	emit(self, { type = "battlecry", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+end
+
+function World:trigger_plant_deathrattle(plant, def)
+	local effect = plant_death_effect(plant.kind)
+	local targets = zombies_in_rect(self, plant.x, plant.y, self.board.cw * 1.5, self.board.ch * 1.5)
+	if effect == "freeze" then
+		for _, z in ipairs(targets) do
+			freeze_zombie(self, z, 4)
+		end
+	elseif effect == "sun" then
+		self:spawn_plant_sun(plant)
+	else
+		local amount = effect == "bomb" and 1800 or 300
+		for _, z in ipairs(targets) do
+			damage_zombie(self, z, amount, "deathrattle")
+		end
+	end
+	emit(self, { type = "deathrattle", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+end
+
 function World:update_plants(dt)
 	local zombie_rows = row_buckets(self, "_zombie_rows", self.zombies)
 	for i = #self.plants, 1, -1 do
@@ -781,33 +1764,48 @@ function World:update_plants(dt)
 		local def = Rules.plants[plant.kind]
 		if not def then
 			self:remove_plant(plant)
+		elseif plant.clear_timer then
+			-- 墓碑吞噬者：在墓地停 4s 后清掉墓碑并消耗自身。
+			plant.clear_timer = plant.clear_timer - dt
+			if plant.clear_timer <= 0 then
+				local feature = self:clear_feature(plant.col, plant.row)
+				if feature then
+					emit(self, { type = "grave_clear", col = plant.col, row = plant.row })
+				end
+				self:remove_plant(plant, "graveyard")
+			end
+		elseif plant.asleep then
+			-- 白天睡觉的蘑菇：不射击、不生产、不跑 tag 周期。
+			plant.anim = "idle"
+		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
+			or def.effect == "pull" then
+			self:update_effect_plant(plant, def, dt)
 		elseif plant.fuse then
 			plant.fuse = plant.fuse - dt
 			if plant.fuse <= 0 then
-				self:explode(plant, def)
+				self:trigger_instant(plant, def)
 			end
-		elseif def.bullet then
+		elseif def.spike then
+			-- 地刺类不发射子弹：每 interval 对踩在本格上的僵尸结算一次伤害。
 			plant.timer = plant.timer - dt
-			if plant.timer <= 0 and row_has_zombie(self, plant.row, plant.x, zombie_rows) then
-				plant.timer = def.interval
-				plant.anim = "shoot"
-				plant.anim_timer = 0.5
-				-- 子弹从嘴管开口冒出（而不是脚下），偏移见 Rules.plants[kind].muzzle
-				local mx, my = muzzle_at(self, plant, def)
-				self.projectiles[#self.projectiles + 1] = {
-					id = self.next_id,
-					kind = def.bullet,
-					row = plant.row,
-					x = mx,
-					y = my,
-					dmg = def.dmg,
-					slow = def.slow,
-				}
-				self.next_id = self.next_id + 1
-				-- 事件里也带上枪口坐标：表现层要在嘴管处画一发火光，不能画在脚下。
-				emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my })
-			elseif plant.timer <= 0 then
-				plant.timer = 0.2    -- 没目标时每 0.2s 再看一眼
+			if plant.timer <= 0 then
+				plant.timer = def.interval or 1
+				for _, z in ipairs(self.zombies) do
+					if hostile(z) and z.row == plant.row
+						and not z.flying
+						and math.abs(z.x - plant.x) <= self.board.cw * 0.6 then
+						damage_zombie(self, z, def.dmg, "spike")
+					end
+				end
+			end
+		elseif def.projectile then
+			plant.timer = plant.timer - dt
+			if plant.timer <= 0 then
+				if self:fire_projectile(plant, def) then
+					plant.timer = def.interval
+				else
+					plant.timer = 0.2    -- 没目标时每 0.2s 再看一眼
+				end
 			end
 		elseif def.sun and not self.iz then
 			-- IZ 里防守方的向日葵不产阳光：玩家只能靠啃掉植物拿阳光
@@ -816,8 +1814,7 @@ function World:update_plants(dt)
 				plant.timer = def.interval
 				plant.anim = "shoot"
 				plant.anim_timer = 0.5
-				self:spawn_sun(plant.x, plant.y - 70, plant.y - 70, def.sun)
-				emit(self, { type = "sun", kind = plant.kind, x = plant.x, y = plant.y })
+				self:spawn_plant_sun(plant, def.sun)
 			end
 		end
 		if plant.anim_timer and plant.anim_timer > 0 then
@@ -826,6 +1823,7 @@ function World:update_plants(dt)
 				plant.anim = "idle"
 			end
 		end
+		self:update_plant_tags(plant, def, dt)
 	end
 end
 
@@ -849,17 +1847,47 @@ function World:explode(plant, def)
 end
 
 function World:update_projectiles(dt)
-	local zombie_rows = row_buckets(self, "_zombie_rows", self.zombies)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	for i = #self.projectiles, 1, -1 do
 		local p = self.projectiles[i]
 		local dir = p.dir or 1
-		p.x = p.x + Rules.pea_speed * dir * dt
-		if dir < 0 then
+
+		-- 抛物线（西瓜/卷心菜/玉米/玉米炮）：飞到落点后溅射
+		if p.arc then
+			local tx = p.target_x or p.x
+			local step = Rules.pea_speed * dt
+			if tx > p.x then
+				p.x = math.min(tx, p.x + step)
+			else
+				p.x = math.max(tx, p.x - step)
+			end
+			if p.x == tx then
+				local radius = p.splash_radius or self.board.cw
+				for _, z in ipairs(self.zombies) do
+					if hostile(z) and math.abs(z.x - p.x) <= radius
+						and math.abs(z.y - self.board:row_bottom(p.row)) <= self.board.ch * 1.1
+						and (not z.flying or p.air_target) then
+						local was_frozen = (z.freeze_timer or 0) > 0
+						damage_zombie(self, z, projectile_damage(p, z), "lob")
+						if z.state ~= "die" then
+							if p.slow then
+								apply_cold(z, p.slow)
+							end
+							if p.freeze_value and not was_frozen then
+								add_freeze_value(self, z, p.freeze_value)
+							end
+						end
+					end
+				end
+				emit(self, { type = "explode", x = p.x, y = p.y })
+				table.remove(self.projectiles, i)
+			end
+		elseif p.zombie_bullet then
+			p.x = p.x + Rules.pea_speed * dir * dt
 			-- 僵尸子弹（植物僵尸）：向左飞，打中该行最靠右的植物
 			local hit
-			for i = 1, (plant_rows[p.row] and plant_rows[p.row].n or 0) do
-				local plant = plant_rows[p.row][i]
+			for j = 1, (plant_rows[p.row] and plant_rows[p.row].n or 0) do
+				local plant = plant_rows[p.row][j]
 				if plant.hp > 0 and targetable(plant)
 					and p.x <= plant.x + 26 and p.x >= plant.x - 26 then
 					if not hit or higher(plant, hit) then
@@ -872,6 +1900,13 @@ function World:update_projectiles(dt)
 				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 				if hit.hp <= 0 then
 					emit(self, { type = "plant_eaten", kind = hit.kind, x = hit.x, y = hit.y })
+					-- 魅惑陷阱：被子弹打掉时也要翻转开火者
+					if p.owner then
+						local hd = Rules.plants[hit.kind]
+						if hd and hd.effect == "charm" then
+							charm_zombie(self, p.owner)
+						end
+					end
 					if self.iz then
 						self.sun = self.sun + iz_plant_sun(self.level, hit.kind)
 					end
@@ -882,28 +1917,64 @@ function World:update_projectiles(dt)
 				table.remove(self.projectiles, i)
 			end
 		else
+			p.x = p.x + Rules.pea_speed * dir * dt
 			local hit
-			for i = 1, (zombie_rows[p.row] and zombie_rows[p.row].n or 0) do
-				local z = zombie_rows[p.row][i]
-				if z.state ~= "die" then
-					if p.x >= z.x - 14 and p.x <= z.x + 34 then
-						if not hit or z.x < hit.x then
-							hit = z
-						end
+			for _, z in ipairs(self.zombies) do
+				if hostile(z) and z.row == p.row and not (p.hits and p.hits[z.id])
+					and (not z.flying or p.air_target)
+					and p.x >= z.x - 14 and p.x <= z.x + 34 then
+					if not hit or z.x < hit.x then
+						hit = z
 					end
 				end
 			end
 			if hit then
-				hit.hp = hit.hp - p.dmg
-				if p.slow then
-					hit.slow_timer = p.slow
+				p.hits = p.hits or {}
+				p.hits[hit.id] = true
+				if p.splash then
+					local radius = p.splash_radius or self.board.cw * 0.6
+					for _, z in ipairs(self.zombies) do
+						if hostile(z) and math.abs(z.x - hit.x) <= radius
+							and math.abs(z.y - hit.y) <= self.board.ch * 0.75 then
+							local was_frozen = (z.freeze_timer or 0) > 0
+							if p.charm and z.hp - p.dmg <= 0 then
+								z.hp = 1
+								charm_zombie(self, z)
+							else
+								damage_zombie(self, z, projectile_damage(p, z), p.kind)
+							end
+							if z.state ~= "die" then
+								if p.slow then
+									apply_cold(z, p.slow)
+								end
+								if p.freeze_value and not was_frozen then
+									add_freeze_value(self, z, p.freeze_value)
+								end
+							end
+						end
+					end
+				else
+					local was_frozen = (hit.freeze_timer or 0) > 0
+					if p.charm and hit.hp - p.dmg <= 0 then
+						hit.hp = 1
+						charm_zombie(self, hit)
+					else
+						damage_zombie(self, hit, projectile_damage(p, hit), p.kind)
+					end
+					if hit.state ~= "die" then
+						if p.slow then
+							apply_cold(hit, p.slow)
+						end
+						if p.freeze_value and not was_frozen then
+							add_freeze_value(self, hit, p.freeze_value)
+						end
+					end
+					emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 				end
-				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
-				if hit.hp <= 0 then
-					kill_zombie(self, hit, "shot")
+				if not p.pierce then
+					table.remove(self.projectiles, i)
 				end
-				table.remove(self.projectiles, i)
-			elseif p.x > self.board.right + 80 then
+			elseif p.x > self.board.right + 80 or p.x < self.board.left - 80 then
 				table.remove(self.projectiles, i)
 			end
 		end
@@ -921,77 +1992,156 @@ function World:update_zombies(dt)
 				table.remove(self.zombies, i)
 			end
 		elseif def then
-			if z.slow_timer > 0 then
-				z.slow_timer = z.slow_timer - dt
-			end
-			local target = find_target(self, z, plant_rows)
-			if target and def.vault and not z.vaulted and target.max_hp < VAULT_BLOCK_HP then
-				-- 撑杆僵尸：跳过第一棵普通植物，落到它左侧（高坚果挡不住）
-				z.vaulted = true
-				z.x = math.min(z.x, target.x - self.board.cw * 0.7)
-				emit(self, { type = "vault", kind = z.kind, row = z.row, x = z.x })
-				target = nil
-			end
-			-- 植物僵尸：边走边朝左开火（与行走/啃咬独立，所以被坚果墙挡住时也能隔墙打）
-			if def.shooter then
-				z.shoot_timer = z.shoot_timer - dt
-				if z.shoot_timer <= 0 and find_shoot_target(self, z, plant_rows) then
-					z.shoot_timer = def.interval or 1.4
-					self.projectiles[#self.projectiles + 1] = {
-						id = self.next_id,
-						kind = "zpea",
-						row = z.row,
-						x = z.x - 18,
-						y = z.y - 60,
-						dmg = def.dmg,
-						dir = -1,          -- 向左飞，打植物
-					}
-					self.next_id = self.next_id + 1
-					emit(self, { type = "zombie_shoot", kind = z.kind, row = z.row, x = z.x, y = z.y })
-				end
-			end
-			if target then
-				z.state = "attack"
-				target.hp = target.hp - def.dps * dt
-				if target.hp <= 0 then
-					emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
-					-- IZ：啃掉植物换阳光。客户端大多把 dropSunPerPlant 填 0，
-					-- 此时按植物自身价值结算（吃掉向日葵/双子向日葵自然更多），
-					-- 否则 IZ 关就只有开场那点固定阳光，绝大多数关卡不可能通关。
-					if self.iz then
-						self.sun = self.sun + iz_plant_sun(self.level, target.kind)
+			if (z.freeze_timer or 0) > 0 then
+				-- 冻结：停止移动与啃咬，寒冷计时也不流失（客户端 freezeSpeed = 0），
+				-- 冻结值在此期间不累计。
+				z.freeze_timer = z.freeze_timer - dt
+			elseif z.charmed then
+				-- 魅惑僵尸：向右走，遇到敌对僵尸就开打；走到右边界后离场。
+				local target
+				for _, other in ipairs(self.zombies) do
+					if other ~= z and hostile(other) and other.row == z.row
+						and math.abs(other.x - z.x) <= Rules.zombie_attack_range + 10 then
+						if not target or math.abs(other.x - z.x) < math.abs(target.x - z.x) then
+							target = other
+						end
 					end
-					self:remove_plant(target)
-					z.state = "walk"
+				end
+				if target then
+					damage_zombie(self, target, def.dps * dt, "charmed")
+				else
+					local cells = def.speedCells or 0.13
+					z.x = z.x + cells * self.board.cw * dt
+					if z.x > self.board.right + 40 then
+						table.remove(self.zombies, i)
+					end
 				end
 			else
-				z.state = "walk"
-				-- zombieSpeedAdder 是"速度加成"（0 = 基础速度，1.0 = 再快一倍），
-				-- 不是每秒加 1 格：按格/秒直接相加会让 1.0 的关卡僵尸快到没法玩。
-				local cells = (def.speedCells or 0.13) * (1 + (self.level.speed_adder or 0))
-				local speed = cells * self.board.cw * (z.slow_timer > 0 and 0.5 or 1)
-				z.x = z.x - speed * dt
-			end
-			-- 到家门口：IZ 是吃脑子（玩家的目标），普通关是割草机/失败
-			if self.iz then
-				if z.x <= self.board.left - 12 then
-					if not self.brain_rows[z.row] then
-						self.brain_rows[z.row] = true
-						self.brains = (self.brains or 0) + 1
-						emit(self, { type = "brain", row = z.row, kind = z.kind })
-					end
-					table.remove(self.zombies, i)
+				if z.silenced > 0 then
+					z.silenced = z.silenced - dt
 				end
-			elseif z.x <= self.board.left + 8 then
-				local mower = self.mowers[z.row]
-				if mower and not mower.used then
-					mower.used = true
-					mower.active = true
-					emit(self, { type = "mower", row = z.row })
-				elseif z.x <= self.board.left - 30 then
-					self.state = "lost"
-					emit(self, { type = "lose" })
-					return
+				if def.summoner and not z.summoned then
+					z.summon_timer = (z.summon_timer or 12) - dt
+					if z.summon_timer <= 0 then
+						z.summon_timer = 12
+						self:summon_zombie_minion(z, def)
+					end
+				end
+				if def.jackbox then
+					z.jackbox_timer = (z.jackbox_timer or 4) - dt
+					if z.jackbox_timer <= 0 then
+						self:zombie_explode(z, "jackbox")
+						kill_zombie(self, z, "jackbox")
+					end
+				end
+				if z.state ~= "die" then
+					if z.slow_timer > 0 then
+						z.slow_timer = z.slow_timer - dt
+						if z.slow_timer <= 0 then
+							z.cold = false
+						end
+					end
+					-- 雪橇车沿路铺冰道（30s 后化掉）；墓碑格不覆盖。
+					if def.lays_ice then
+						z.ice_timer = (z.ice_timer or 0.5) - dt
+						if z.ice_timer <= 0 then
+							z.ice_timer = 0.5
+							local ice_col = math.floor((z.x - self.board.x) / self.board.cw) + 1
+							if ice_col >= 1 and ice_col <= self.board.cols then
+								self:set_feature(ice_col, z.row, "ice", 30)
+							end
+						end
+					end
+					local target = find_target(self, z, plant_rows)
+					if target and def.vault and not z.vaulted and target.max_hp < VAULT_BLOCK_HP then
+						-- 撑杆僵尸：跳过第一棵普通植物，落到它左侧（高坚果挡不住）
+						z.vaulted = true
+						z.x = math.min(z.x, target.x - self.board.cw * 0.7)
+						emit(self, { type = "vault", kind = z.kind, row = z.row, x = z.x })
+						target = nil
+					end
+					-- 植物僵尸：边走边朝左开火（与行走/啃咬独立，所以被坚果墙挡住时也能隔墙打）
+					local cold = ((z.slow_timer or 0) > 0) and COLD_SPEED or 1
+					if def.shooter then
+						z.shoot_timer = z.shoot_timer - dt
+						if z.shoot_timer <= 0 and find_shoot_target(self, z, plant_rows) then
+							z.shoot_timer = (def.interval or 1.4) / cold
+							self.projectiles[#self.projectiles + 1] = {
+								id = self.next_id,
+								kind = "zpea",
+								row = z.row,
+								x = z.x - 18,
+								y = z.y - 60,
+								dmg = def.dmg,
+								dir = -1,          -- 向左飞，打植物
+								owner = z,         -- 魅惑陷阱被子弹打死时翻转开火者
+								zombie_bullet = true,
+							}
+							self.next_id = self.next_id + 1
+							emit(self, { type = "zombie_shoot", kind = z.kind, row = z.row, x = z.x, y = z.y })
+						end
+					end
+					-- 暴怒：半血以下移速与啃咬伤害各 ×1.5
+					local rage = def.rage and z.hp < z.max_hp * 0.5 and 1.5 or 1
+					if target then
+						z.state = "attack"
+						-- 寒冷同时降低啃咬速度（客户端 0 级寒冷攻击速度减半）。
+						target.hp = target.hp - def.dps * rage * cold * dt
+						local target_def = Rules.plants[target.kind]
+						if target_def and target_def.thorns then
+							damage_zombie(self, z, 20 * dt, "thorns")
+						end
+						if def.silence then
+							target.silenced = 5
+						end
+						if target.hp <= 0 then
+							emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
+							-- 魅惑菇/魅惑陷阱：被啃掉时翻转啃食者，植物本身仍被吃掉。
+							if target_def and target_def.effect == "charm" then
+								charm_zombie(self, z)
+							end
+							-- IZ：啃掉植物换阳光。客户端大多把 dropSunPerPlant 填 0，
+							-- 此时按植物自身价值结算（吃掉向日葵/双子向日葵自然更多），
+							-- 否则 IZ 关就只有开场那点固定阳光，绝大多数关卡不可能通关。
+							if self.iz then
+								self.sun = self.sun + iz_plant_sun(self.level, target.kind)
+							end
+							self:remove_plant(target)
+							z.state = "walk"
+						end
+					else
+						z.state = "walk"
+						-- zombieSpeedAdder 是"速度加成"（0 = 基础速度，1.0 = 再快一倍），
+						-- 不是每秒加 1 格：按格/秒直接相加会让 1.0 的关卡僵尸快到没法玩。
+						local cells = (def.speedCells or 0.13) * (1 + (self.level.speed_adder or 0))
+						local foot_col = math.floor((z.x - self.board.x) / self.board.cw) + 1
+						local ice = def.ice_rider and self.features[foot_col * 100 + z.row]
+						local ice_boost = (ice and ice.kind == "ice") and 1.5 or 1
+						local speed = cells * self.board.cw * (z.slow_timer > 0 and COLD_SPEED or 1) * rage * ice_boost
+						z.x = z.x - speed * dt
+					end
+					-- 到家门口：IZ 是吃脑子（玩家的目标），普通关是割草机/失败
+					if self.iz then
+						if z.x <= self.board.left - 12 then
+							if not self.brain_rows[z.row] then
+								self.brain_rows[z.row] = true
+								self.brains = (self.brains or 0) + 1
+								emit(self, { type = "brain", row = z.row, kind = z.kind })
+							end
+							table.remove(self.zombies, i)
+						end
+					elseif z.x <= self.board.left + 8 then
+						local mower = self.mowers[z.row]
+						if mower and not mower.used then
+							mower.used = true
+							mower.active = true
+							emit(self, { type = "mower", row = z.row })
+						elseif z.x <= self.board.left - 30 then
+							self.state = "lost"
+							emit(self, { type = "lose" })
+							return
+						end
+					end
 				end
 			end
 		end
@@ -1001,7 +2151,16 @@ end
 function World:update_suns(dt)
 	for i = #self.suns, 1, -1 do
 		local sun = self.suns[i]
-		if sun.y < sun.ty then
+		if sun.vy then
+			-- 产出型阳光：客户端 CoinSun 的抛物线，落到落点（出生点下方半格）就定住
+			sun.vy = sun.vy + Rules.sun_pop_gravity * self.board.ch * dt
+			sun.x = sun.x + sun.vx * dt
+			sun.y = sun.y + sun.vy * dt
+			if sun.y >= sun.ty then
+				sun.y = sun.ty
+				sun.vx, sun.vy = nil, nil
+			end
+		elseif sun.y < sun.ty then
 			sun.y = math.min(sun.ty, sun.y + 200 * dt)
 		else
 			sun.life = sun.life - dt
@@ -1069,6 +2228,22 @@ function World:hash()
 		mix(code_of(p.kind))
 		mix(p.col * 100 + p.row)
 		mix(q(p.hp))
+		mix(p.armed and 1 or 0)
+		mix(q(p.chew_cd))
+		mix(q(p.lunge))
+	end
+	mix(q(self.glove_timer))
+	local feature_keys = {}
+	for key in pairs(self.features) do
+		feature_keys[#feature_keys + 1] = key
+	end
+	table.sort(feature_keys)
+	mix(#feature_keys)
+	for _, key in ipairs(feature_keys) do
+		local feature = self.features[key]
+		mix(key)
+		mix(code_of(feature.kind))
+		mix(q(feature.timer))
 	end
 	mix(#self.zombies)
 	for _, z in ipairs(self.zombies) do
@@ -1078,6 +2253,13 @@ function World:hash()
 		mix(q(z.hp))
 		mix(code_of(z.state))
 		mix(q(z.slow_timer))
+		mix(q(z.freeze_timer))
+		mix(z.cold and 1 or 0)
+		mix(q(z.freeze_value))
+		mix(q(z.freeze_cap))
+		mix(z.charmed and 1 or 0)
+		mix(q(z.armor_hp))
+		mix(z.flying and 1 or 0)
 	end
 	mix(#self.projectiles)
 	for _, p in ipairs(self.projectiles) do
@@ -1111,6 +2293,10 @@ function World:tick(dt)
 			self.cooldowns[kind] = math.max(0, cd - dt)
 		end
 	end
+	if self.glove_timer > 0 then
+		self.glove_timer = math.max(0, self.glove_timer - dt)
+	end
+	self:update_features(dt)
 
 	-- 传送带关没有阳光经济，不天降阳光；IZ 也一样（只能靠啃植物拿阳光）
 	if not self.conveyor and not self.iz then
@@ -1140,6 +2326,15 @@ function World:tick(dt)
 	self:update_suns(dt)
 	self:update_mowers(dt)
 
+	-- 自动拾取：每帧收走场上当前阳光。倒序删除，collect 自己会从表里移除。
+	if self.auto_sun then
+		for i = #self.suns, 1, -1 do
+			if self.suns[i] then
+				self:collect(self.suns[i])
+			end
+		end
+	end
+
 	if self.state == "playing" then
 		if self.iz then
 			-- IZ：吃掉所有脑子就赢；没阳光且场上没僵尸就输（已经打不下去了）
@@ -1151,8 +2346,7 @@ function World:tick(dt)
 				emit(self, { type = "lose" })
 			end
 		elseif self.next_wave > #self.level.waves
-			and self:alive_zombies() == 0
-			and #self.zombies == 0 then
+			and self:alive_zombies() == 0 then
 			self.state = "won"
 			emit(self, { type = "win" })
 		end

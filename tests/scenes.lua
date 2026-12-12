@@ -3,6 +3,13 @@
 -- （引擎在无 GUI 会话下不出日志，只能靠这种进程内冒烟）。
 package.path = "./?.lua;" .. package.path
 
+-- 场景冒烟会触发成就/商店/花园的存档读写；统一落到临时文件，不碰仓库里的 save.json。
+local Save = require "src.save"
+local TMP_SAVE = "tmp/agent-scenes-save.json"
+os.remove(TMP_SAVE)
+Save.PATH = TMP_SAVE
+Save.reset()
+
 local failures = 0
 local function check(name, ok, detail)
 	if ok then
@@ -74,7 +81,11 @@ package.loaded["src.audio.audio"] = {
 	is_muted = function() return false end,
 }
 package.loaded["src.view.sprites"] = {
-	get = function()
+	get = function(name)
+		-- 工具图标走真实绘制分支（图集加载后不再退回文字）。
+		if name == "fx_shovel" or name == "fx_glove" then
+			return 1
+		end
 		return nil
 	end,
 	size = function()
@@ -122,7 +133,7 @@ do
 		end
 	end)
 	check("主菜单 enter+frame 不崩", ok, tostring(err))
-	check("主菜单只有三个按钮（退出挪到设置页）", ok and #scene.buttons == 3,
+	check("主菜单 2×4 共八个入口", ok and #scene.buttons == 8,
 		ok and tostring(#scene.buttons) or "")
 	check("主菜单播 menu BGM", AUDIO.track == "menu", tostring(AUDIO.track))
 
@@ -144,9 +155,149 @@ do
 		check("开始游戏 -> level_select", SWITCH and SWITCH.name == "level_select",
 			SWITCH and SWITCH.name or "nil")
 	end
+
+	-- 其余入口：图鉴/商店/花园/成就/联机/设置
+	if ok then
+		local expect = { "almanac", "shop", "garden", "achievements", "match", "settings" }
+		for i, name in ipairs(expect) do
+			local b = scene.buttons[i + 2]
+			SWITCH = nil
+			scene:mouse_move(app, b.x + 10, b.y + 10)
+			scene:mouse_button(app, 0, 1, b.x + 10, b.y + 10)
+			scene:mouse_button(app, 0, 0, b.x + 10, b.y + 10)
+			check(("入口 %d -> %s"):format(i + 2, name), SWITCH and SWITCH.name == name,
+				SWITCH and SWITCH.name or "nil")
+		end
+	end
 end
 
--- 2) 选关页
+-- 2) 元游戏场景：图鉴/商店/花园/成就/联机页冒烟
+local function click_button(scene, b)
+	scene:mouse_move(app, b.x + 8, b.y + 8)
+	scene:mouse_button(app, 0, 1, b.x + 8, b.y + 8)
+	scene:mouse_button(app, 0, 0, b.x + 8, b.y + 8)
+end
+
+do
+	SWITCH = nil
+	local almanac = require "src.scenes.almanac"
+	local scene = setmetatable({ name = "almanac" }, { __index = almanac })
+	local ok, err = pcall(function()
+		scene:enter(app)
+		scene:frame(app, 0)
+	end)
+	check("图鉴 enter+frame 不崩", ok, tostring(err))
+	check("图鉴 preload 可调用", select(1, pcall(scene.preload, scene)) == true)
+	check("图鉴首屏 24 张卡", ok and #scene:page_rows() == 24, ok and tostring(#scene:page_rows()) or "")
+	if ok then
+		scene.filter = 2 -- 输出 tag
+		scene.page = 1
+		scene:frame(app, 0)
+		check("图鉴 tag 筛选生效", #scene:rows() > 0 and #scene:rows() < 482, tostring(#scene:rows()))
+		scene.filter = 1
+		scene:mouse_button(app, 0, 1, 257, 392)
+		scene:mouse_button(app, 0, 0, 257, 392)
+		check("图鉴点卡选中", scene.selected ~= nil, tostring(scene.selected))
+		scene.next_btn.on_click()
+		check("图鉴可翻页", scene.page == 2, tostring(scene.page))
+	end
+end
+
+do
+	local shop = require "src.scenes.shop"
+	local scene = setmetatable({ name = "shop" }, { __index = shop })
+	local ok, err = pcall(function()
+		scene:enter(app)
+		scene:frame(app, 0)
+	end)
+	check("商店 enter+frame 不崩", ok, tostring(err))
+	if ok then
+		check("商店 4 个商品 + 返回", #scene.buttons == 5, tostring(#scene.buttons))
+		Save.add_coins(100)
+		local before_coins = Save.coins()
+		local before_item = Save.inventory("fertilizer")
+		click_button(scene, scene.rows[1].buy)
+		check("商店购买扣金币", Save.coins() == before_coins - (scene.rows[1].item.cost or 0),
+			tostring(Save.coins()))
+		check("商店购买加库存", Save.inventory("fertilizer") > before_item,
+			tostring(Save.inventory("fertilizer")))
+		scene:frame(app, 0)
+	end
+end
+
+do
+	local garden = require "src.scenes.garden"
+	local scene = setmetatable({ name = "garden" }, { __index = garden })
+	local ok, err = pcall(function()
+		scene:enter(app)
+		scene:frame(app, 0)
+	end)
+	check("花园 enter+frame 不崩", ok, tostring(err))
+	if ok then
+		check("花园 6 盆", #scene.pots == 6, tostring(#scene.pots))
+		scene:mouse_button(app, 0, 1, 300, 350)
+		scene:mouse_button(app, 0, 0, 300, 350)
+		check("花园选盆", scene.selected == 1, tostring(scene.selected))
+		scene.pots[1].growth = 0
+		click_button(scene, scene.buttons[1])
+		check("花园浇水生效", scene.pots[1].growth >= 1, tostring(scene.pots[1].growth))
+		scene:frame(app, 0)
+		scene:leave(app)
+	end
+end
+
+do
+	Save.add_stat("wins", 1)
+	local achievements = require "src.scenes.achievements"
+	local scene = setmetatable({ name = "achievements" }, { __index = achievements })
+	local ok, err = pcall(function()
+		scene:enter(app)
+		scene:frame(app, 0)
+	end)
+	check("成就 enter+frame 不崩", ok, tostring(err))
+	if ok then
+		check("成就 8 行", #scene.rows == 8, tostring(#scene.rows))
+		check("成就页有返回按钮", #scene.buttons == 9, tostring(#scene.buttons))
+		check("首胜自动解锁", Save.achievement("first_win") ~= nil)
+		local before = Save.coins()
+		click_button(scene, scene.rows[1].btn)
+		check("领取成就发金币", Save.coins() == before + scene.rows[1].item.reward,
+			tostring(Save.coins()))
+		click_button(scene, scene.rows[1].btn)
+		check("成就奖励不重复", Save.coins() == before + scene.rows[1].item.reward,
+			tostring(Save.coins()))
+		scene:frame(app, 0)
+		SWITCH = nil
+		click_button(scene, scene.buttons[#scene.buttons])
+		check("成就返回主菜单", SWITCH and SWITCH.name == "main_menu",
+			SWITCH and SWITCH.name or "nil")
+	end
+end
+
+do
+	SWITCH = nil
+	local match = require "src.scenes.match"
+	local scene = setmetatable({ name = "match" }, { __index = match })
+	local ok, err = pcall(function()
+		scene:enter(app)
+		scene:frame(app, 0)
+	end)
+	check("联机页 enter+frame 不崩", ok, tostring(err))
+	if ok then
+		scene.room = ""
+		scene:key(app, 65, 1)
+		scene:key(app, 66, 1)
+		scene:key(app, 49, 1)
+		scene:key(app, 50, 1)
+		check("联机页键盘录房间码", scene.room == "AB12", scene.room)
+		scene:key(app, 256, 1)
+		check("联机页 ESC 返回", SWITCH and SWITCH.name == "main_menu",
+			SWITCH and SWITCH.name or "nil")
+		scene:leave(app)
+	end
+end
+
+-- 3) 选关页
 do
 	SWITCH = nil
 	local sel = require "src.scenes.level_select"
@@ -195,7 +346,7 @@ do
 	local battle = require "src.scenes.battle"
 	local scene = setmetatable({ name = "battle" }, { __index = battle })
 	local ok, err = pcall(function()
-		scene:enter(app, { stage_id = 1018 })
+		scene:enter(app, { stage_id = 1018, skip_tips = true })
 		for _ = 1, 5 do
 			scene:frame(app, 0)
 		end
@@ -208,6 +359,34 @@ do
 			scene.board and tostring(scene.board.key) or "nil")
 		check("预置植物落地", #scene.world.plants > 0, tostring(#scene.world.plants))
 		check("有绘制调用", draws > 0, tostring(draws))
+
+		-- 收阳光：逻辑立即入账，表现层先飞回 HUD，落地后才把数字补上。
+		scene.intro_active = false
+		local sun = scene.world:spawn_sun(520, 420, 0, 25)
+		local base = scene.world.sun
+		scene.sun_shown = base
+		check("能下收集命令", scene:do_cmd { k = "collect", id = sun.id } == true)
+		ok, err = pcall(function()
+			scene:frame(app, 0)
+		end)
+		check("飞行阳光绘制不崩", ok, tostring(err))
+		check("生成飞回动画", #scene.sun_fly == 1, tostring(#scene.sun_fly))
+		check("飞行中数字不跳", scene.sun_shown == base, tostring(scene.sun_shown))
+		for _ = 1, 40 do
+			scene:frame(app, 0)
+		end
+		check("阳光落地清空", #scene.sun_fly == 0, tostring(#scene.sun_fly))
+		check("落地后数字同步", scene.sun_shown == scene.world.sun,
+			tostring(scene.sun_shown) .. "/" .. tostring(scene.world.sun))
+
+		-- 命中特效：寒冰必须走 snow 帧并放大，不能再小到看不见。
+		scene.fx = {}
+		scene:fx_from_event({ type = "hit", kind = "snow", x = 500, y = 400 })
+		check("寒冰命中生成特效", #scene.fx == 1 and scene.fx[1].kind == "snow",
+			tostring(#scene.fx))
+		check("寒冰命中特效放大", scene.fx[1] and scene.fx[1].scale >= 2,
+			tostring(scene.fx[1] and scene.fx[1].scale))
+		scene.fx = {}
 
 		-- 选卡后鼠标移动：手上实体要跟着光标画预览（骨架/立绘缺图时不能崩）
 		local deck = scene.world.level.deck or {}
@@ -267,6 +446,58 @@ do
 		check("命令路径种植也能崩土", first == 9, tostring(first))
 		-- 事件只能被消费一次：整表搬会让上一帧的 plant 事件每帧重放，土块越积越多
 		check("种植事件不重复触发", second <= first, first .. " -> " .. second)
+
+		-- 铲子按钮：点按钮进铲除态，点植物格提交命令；再点按钮退出。
+		scene.intro_active = false
+		scene:mouse_button(app, 0, 1, 1730, 54)
+		check("点铲子进入铲除态", scene.tool == "shovel", tostring(scene.tool))
+		local sh_col, sh_row
+		for col = 1, scene.board.cols do
+			for row = 1, scene.board.rows do
+				if not sh_col and scene.world:plant_at(col, row) then
+					sh_col, sh_row = col, row
+				end
+			end
+		end
+		if sh_col then
+			scene:mouse_button(app, 0, 1, scene.board:col_center(sh_col), scene.board:row_bottom(sh_row) - 10)
+			scene:frame(app, 0)
+			check("铲子命令生效", scene.world:plant_at(sh_col, sh_row) == nil,
+				sh_col .. "," .. sh_row)
+		end
+		scene:mouse_button(app, 0, 1, 1730, 54)
+		check("再点铲子退出铲除态", scene.tool == nil, tostring(scene.tool))
+
+		-- 手套按钮：1018 有 10s 手套冷却。点源格再点目标格，命令下一帧落地。
+		scene:mouse_button(app, 0, 1, 1614, 54)
+		check("点手套进入移动态", scene.tool == "glove", tostring(scene.tool))
+		local src_c, src_r, dst_c, dst_r
+		for col = 1, scene.board.cols do
+			for row = 1, scene.board.rows do
+				local p = scene.world:plant_at(col, row)
+				if not src_c and p and not p.span_cells then
+					src_c, src_r = col, row
+				end
+			end
+		end
+		if src_c then
+			for col = 1, scene.board.cols do
+				for row = 1, scene.board.rows do
+					if not dst_c and scene.world:can_move_plant(src_c, src_r, col, row) then
+						dst_c, dst_r = col, row
+					end
+				end
+			end
+		end
+		if src_c and dst_c then
+			scene:mouse_button(app, 0, 1, scene.board:col_center(src_c), scene.board:row_bottom(src_r) - 10)
+			scene:mouse_button(app, 0, 1, scene.board:col_center(dst_c), scene.board:row_bottom(dst_r) - 10)
+			scene:frame(app, 0)
+			check("手套移动生效", scene.world:plant_at(dst_c, dst_r) ~= nil and scene.world:plant_at(src_c, src_r) == nil,
+				("%d,%d -> %d,%d"):format(src_c, src_r, dst_c, dst_r))
+			check("手套进入冷却", scene.world.glove_timer > 0, tostring(scene.world.glove_timer))
+		end
+		scene.tool = nil
 
 		-- 暂停面板：继续 / 重开本关 / 退出战斗三个按钮。以前暂停只有标题，
 		-- 想回选关只能打到胜负结算，这里锁住三个按钮的行为。
@@ -340,7 +571,7 @@ do
 	if conveyor_level then
 		local scene = setmetatable({ name = "battle" }, { __index = battle })
 		local ok, err = pcall(function()
-			scene:enter(app, { stage_id = conveyor_level.id })
+			scene:enter(app, { stage_id = conveyor_level.id, skip_tips = true })
 			scene.world.conveyor.timer = 0
 			for _ = 1, 3 do
 				scene:frame(app, 0)
@@ -350,6 +581,45 @@ do
 		check("带子上有卡", ok and #scene.world.conveyor.items > 0,
 			ok and tostring(#scene.world.conveyor.items) or "")
 	end
+end
+
+-- 4b) 关卡 tips 浮层：首次弹出、翻页、关闭后不再弹
+-- 用独立存档，避免测试写脏工作区的 save.json。
+do
+	local Save = require "src.save"
+	local old_path = Save.PATH
+	local tmp = "/tmp/pvz-scenes-tips.json"
+	os.remove(tmp)
+	Save.PATH = tmp
+	Save.reset()
+
+	local battle = require "src.scenes.battle"
+	local scene = setmetatable({ name = "battle" }, { __index = battle })
+	scene:enter(app, { stage_id = 1018 })
+	check("首次进入弹出 tips", scene.tips ~= nil)
+	check("tips 已分页", scene.tips and #scene.tips.pages >= 1,
+		scene.tips and tostring(#scene.tips.pages) or "nil")
+
+	scene.intro_active = false
+	local page = scene.tips and scene.tips.page
+	scene:mouse_button(app, 0, 1, 10, 10)
+	if page and page < #scene.tips.pages then
+		check("点击 tips 翻页", scene.tips.page == page + 1, tostring(scene.tips.page))
+	else
+		check("点击最后一页关闭", scene.tips == nil)
+	end
+	while scene.tips do
+		scene:advance_tips()
+	end
+	check("关闭后记录已看", Save.tip_seen(1018) == true)
+
+	local again = setmetatable({ name = "battle" }, { __index = battle })
+	again:enter(app, { stage_id = 1018 })
+	check("再次进入不再弹 tips", again.tips == nil)
+
+	Save.PATH = old_path
+	Save.reset()
+	os.remove(tmp)
 end
 
 -- 5) 设置页：语言切换入口、滑条、返回
@@ -401,6 +671,20 @@ do
 		end)
 		_G.print = quiet
 		check("外链点击不崩", ok3, tostring(err3))
+
+		-- 存档：清除进度要二次确认（第一次只进确认态），且只清进度、保留设置
+		check("设置页有清除进度按钮", scene.clear_btn ~= nil, "nil")
+		Save.set("auto_sun", true)
+		Save.mark_cleared(1018, 60, 3)
+		Save.add_coins(25)
+		click_button(scene, scene.clear_btn)
+		check("清除进度第一次只进确认态", Save.cleared(1018) == true
+			and scene.clear_armed_until ~= nil, tostring(scene.clear_armed_until))
+		click_button(scene, scene.clear_btn)
+		check("清除进度第二次生效", Save.cleared(1018) == false)
+		check("清除进度清掉金币", Save.coins() == 0, tostring(Save.coins()))
+		check("清除进度保留设置", Save.get("auto_sun") == true,
+			tostring(Save.get("auto_sun")))
 
 		-- 退出游戏：native 关窗口（替身只管记住 quit 被调过）
 		QUIT = false
@@ -506,6 +790,29 @@ do
 	check("无水中状态的僵尸涉水走 walk",
 		Actors.state_for({ state = "walk", in_water = true }, plain) == "walk")
 end
+
+-- 工具入口：移动植物不只限有 gloveCD 的关卡；IZ 不显示。
+do
+	local Hud = require "src.ui.hud"
+	local normal = Hud.new({ mode = "level", deck = { "PeaShooter" } })
+	check("无 gloveCD 也显示移动工具", normal.show_glove == true)
+	local iz = Hud.new({ mode = "iz", izZombies = {} })
+	check("IZ 不显示移动工具", iz.show_glove == false)
+	-- 阳光数字：战利品动画里 sun_shown 是浮点，显示必须取整，否则 "5090.0"
+	-- 会折行到第二行、溢出胶囊。
+	local sun_style, sun_str = Hud.sun_label(5090.4)
+	check("阳光数字取整", sun_str == "5090", sun_str)
+	check("四位数仍用大字号", sun_style == 6, tostring(sun_style))
+	local _, short_str = Hud.sun_label(25)
+	check("短数字原样", short_str == "25", short_str)
+	-- 正式切片必须由构建期打进图集；不再保留自绘/文字回退。
+	local atlas = require "gen.data.atlas"
+	check("图集含官方铲子", atlas.fx_shovel ~= nil)
+	check("图集含官方手套", atlas.fx_glove ~= nil)
+end
+
+os.remove(TMP_SAVE)
+Save.reset()
 
 if failures == 0 then
 	print("\nSCENES OK")

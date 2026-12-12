@@ -1,0 +1,281 @@
+-- 战斗交互与格子：铲子、手套移动、墓碑/弹坑/冰道、升级与两格植物。
+package.path = "./?.lua;" .. package.path
+
+local H = require "tests.lib.harness"
+local Rules = require "src.battle.rules"
+local Host = require "src.battle.host"
+local Build = require "src.modes.build"
+local Catalog = require "src.data.catalog"
+
+H.section("手套入口缺省")
+do
+	-- 客户端关卡未填或填 0 时，Build 都补 10s。
+	local none_id, zero_id
+	for _, st in ipairs(Catalog.stages("level") or {}) do
+		local d = Catalog.stage_detail(st.id) or {}
+		if d.gloveCD == nil and not none_id then
+			none_id = st.id
+		elseif d.gloveCD == 0 and not zero_id then
+			zero_id = st.id
+		end
+		if none_id and zero_id then
+			break
+		end
+	end
+	if none_id then
+		H.eq("未填 gloveCD 默认 10s", Build.plan(none_id).glove_cd, 10)
+	end
+	if zero_id then
+		H.eq("填 0 也按缺省 10s", Build.plan(zero_id).glove_cd, 10)
+	end
+end
+
+H.section("铲子")
+do
+	local w = H.world({ scene = "Day", deck = { "SunFlower" } })
+	H.plant(w, "SunFlower", 2, 1)
+	H.check("Host 铲除成功", Host.apply_cmd(w, { k = "shovel", col = 2, row = 1 }) == true)
+	H.check("铲后格子为空", w:plant_at(2, 1) == nil)
+	H.eq("植物列表同步移除", #w.plants, 0)
+	H.check("空铲返回 false", Host.apply_cmd(w, { k = "shovel", col = 2, row = 1 }) == false)
+end
+
+H.section("手套移动")
+do
+	local w = H.world({ scene = "Day", deck = { "PeaShooter" }, glove_cd = 5 })
+	local plant = H.plant(w, "PeaShooter", 2, 1)
+	plant.hp = 123
+	H.check("目标格可移动", w:can_move_plant(2, 1, 4, 2) == true)
+	H.check("移动成功", w:move_plant(2, 1, 4, 2) == true)
+	local moved = w:plant_at(4, 2)
+	H.check("源格清空", w:plant_at(2, 1) == nil)
+	H.check("目标格是同一株", moved == plant)
+	H.eq("保留血量", moved.hp, 123)
+	H.eq("更新列", moved.col, 4)
+	H.eq("更新行", moved.row, 2)
+	H.near("更新 x", moved.x, w.board:col_center(4), 1e-6)
+	H.near("更新 y", moved.y, w.board:row_bottom(2), 1e-6)
+	H.eq("进入手套冷却", w.glove_timer, 5)
+	H.check("冷却中不能再移", w:can_move_plant(4, 2, 5, 1) == false)
+	H.tick(w, 5.1)
+	H.check("冷却结束可再移", w:can_move_plant(4, 2, 5, 1) == true)
+end
+
+do
+	-- 关卡未填 gloveCD：移动功能仍可用，且不产生冷却（build 层缺省时才补 10s）。
+	local w = H.world({ scene = "Day", deck = { "PeaShooter" } })
+	H.plant(w, "PeaShooter", 2, 1)
+	H.check("无 gloveCD 也能移动", w:move_plant(2, 1, 3, 1) == true)
+	H.eq("无冷却不写 timer", w.glove_timer or 0, 0)
+	H.check("移动后位置更新", w:plant_at(3, 1) ~= nil and w:plant_at(2, 1) == nil)
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "PeaShooter", "WallNut" } })
+	H.plant(w, "PeaShooter", 2, 1)
+	H.plant(w, "WallNut", 3, 1)
+	H.check("目标格有植物时拒绝", w:can_move_plant(2, 1, 3, 1) == false)
+	H.check("移出草坪拒绝", w:can_move_plant(2, 1, 99, 1) == false)
+	H.check("空格不能移动", w:can_move_plant(5, 5, 6, 5) == false)
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "PineFurnace", "SunFlower" } })
+	H.plant(w, "SunFlower", 2, 1)
+	H.plant(w, "PineFurnace", 3, 1)
+	H.check("空中层可移到植物上", w:move_plant(3, 1, 2, 1) == true)
+	local top = w:plant_at(2, 1)
+	H.eq("目标格顶是空中层", top.kind, "PineFurnace")
+	H.eq("下层仍是原植物", top.on and top.on.kind, "SunFlower")
+	H.check("源格清空", w:plant_at(3, 1) == nil)
+end
+
+do
+	local level = H.level({ scene = "Day", deck = { "PeaShooter" } })
+	local cmds = {
+		{ tick = 0, cmd = { k = "plant", col = 2, row = 1, p = "PeaShooter" } },
+		{ tick = 2, cmd = { k = "move", from = { col = 2, row = 1 }, to = { col = 5, row = 3 } } },
+	}
+	local a = H.replay(level, cmds, 30)
+	local b = H.replay(level, cmds, 30)
+	H.eq("移动回放哈希一致", a:hash(), b:hash())
+	H.eq("回放后植物在目标格", a:plant_at(5, 3) and a:plant_at(5, 3).kind, "PeaShooter")
+	H.check("回放后源格为空", a:plant_at(2, 1) == nil)
+end
+
+H.section("墓碑")
+do
+	local w = H.world({
+		scene = "Night",
+		deck = { "Gravebuster", "SunFlower" },
+		features = { { kind = "grave", col = 5, row = 2 } },
+	})
+	H.check("墓碑格不能种普通植物", w:can_plant(5, 2, "SunFlower") == false)
+	H.check("墓碑格可以种吞噬者", w:can_plant(5, 2, "Gravebuster") == true)
+	H.check("吞噬者落格", w:plant(5, 2, "Gravebuster") == true)
+	H.check("吞噬者不占普通格", w:plant_at(5, 2) ~= nil)
+	H.tick(w, 4.1)
+	H.check("4s 后墓碑清除", w:feature_at(5, 2) == nil)
+	H.check("吞噬者自身消失", w:plant_at(5, 2) == nil)
+end
+
+do
+	local w = H.world({ scene = "Night", deck = { "Gravebuster" } })
+	H.check("非墓碑格不能种吞噬者", w:can_plant(3, 1, "Gravebuster") == false)
+end
+
+do
+	local a = Build.plan(1171)
+	local b = Build.plan(1171)
+	local n = a.features and #a.features or 0
+	H.check("墓碑关生成 2~4 个墓碑", n >= 2 and n <= 4, tostring(n))
+	local same = n == (b.features and #b.features or -1)
+	if same then
+		for i = 1, n do
+			if a.features[i].col ~= b.features[i].col or a.features[i].row ~= b.features[i].row then
+				same = false
+			end
+		end
+	end
+	H.check("同 seed 墓碑位置一致", same)
+	local blocked = {}
+	for _, item in ipairs(a.pre or {}) do
+		blocked[item.col * 100 + item.row] = true
+	end
+	local bad = 0
+	for _, f in ipairs(a.features or {}) do
+		if blocked[f.col * 100 + f.row] or a.board:is_water(f.row, f.col) then
+			bad = bad + 1
+		end
+	end
+	H.eq("墓碑避开预置与水面", bad, 0)
+end
+
+H.section("弹坑与冰道")
+do
+	local w = H.world({ scene = "Day", deck = { "SunFlower" } })
+	w:set_feature(3, 1, "crater", 1)
+	H.check("弹坑格不能种植", w:can_plant(3, 1, "SunFlower") == false)
+	H.tick(w, 1.1)
+	H.check("弹坑到期清除", w:feature_at(3, 1) == nil)
+	H.check("清除后可以种植", w:can_plant(3, 1, "SunFlower") == true)
+end
+
+do
+	local w = H.world({ scene = "Night", deck = { "DoomShroom" } })
+	H.plant(w, "DoomShroom", 4, 2)
+	H.tick(w, 1.3)
+	H.check("毁灭菇留下弹坑", w:feature_at(4, 2) and w:feature_at(4, 2).kind == "crater")
+	H.check("毁灭菇本体消失", w:plant_at(4, 2) == nil)
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "SunFlower" } })
+	w:set_feature(5, 1, "ice", 5)
+	H.check("冰道格不能种植", w:can_plant(5, 1, "SunFlower") == false)
+	H.tick(w, 5.1)
+	H.check("冰道到期清除", w:feature_at(5, 1) == nil)
+end
+
+do
+	local w = H.world({ scene = "Day" })
+	local z = H.spawn(w, "DriverZombie", 2)
+	z.x = w.board:col_center(8)
+	H.tick(w, 0.6)
+	local ice
+	for _, f in pairs(w.features) do
+		if f.kind == "ice" then
+			ice = f
+		end
+	end
+	H.check("雪橇车铺冰道", ice ~= nil, ice and (ice.col .. "," .. ice.row) or "nil")
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "Jalapeno" } })
+	w:set_feature(2, 1, "ice", 30)
+	w:set_feature(4, 1, "ice", 30)
+	w:set_feature(3, 2, "ice", 30)
+	H.plant(w, "Jalapeno", 3, 1)
+	H.tick(w, 1.3)
+	H.check("辣椒清掉整行冰道", w:feature_at(2, 1) == nil and w:feature_at(4, 1) == nil)
+	H.check("辣椒不清其他行", w:feature_at(3, 2) ~= nil)
+	H.check("辣椒不留下弹坑", w:feature_at(3, 1) == nil)
+end
+
+do
+	local function run(ice)
+		local w = H.world({ scene = "Day", features = ice and { { kind = "ice", col = 8, row = 2 } } or nil })
+		local z = H.spawn(w, "DriverZombie", 2)
+		z.x = w.board:col_center(8)
+		z.ice_timer = 999
+		local x0 = z.x
+		H.tick(w, 0.2)
+		return x0 - z.x
+	end
+	local normal = run(false)
+	local fast = run(true)
+	H.check("冰道让雪橇车提速", fast > normal + 0.5, ("%.2f vs %.2f"):format(fast, normal))
+end
+
+H.section("升级")
+do
+	local w = H.world({
+		scene = "Day",
+		deck = { "SunFlower", "TwinFlower", "WallNut", "TallNut" },
+	})
+	local base = H.plant(w, "SunFlower", 2, 1)
+	base.hp = 10
+	H.check("向日葵可升级双子", w:can_plant(2, 1, "TwinFlower") == true)
+	H.check("升级落格", w:plant(2, 1, "TwinFlower") == true)
+	local up = w:plant_at(2, 1)
+	H.eq("格上换成新植物", up.kind, "TwinFlower")
+	H.eq("等级重置血量", up.hp, Rules.plants.TwinFlower.hp)
+	H.eq("旧植物已移除", #w.plants, 1)
+	H.check("发出 upgrade 事件", (function()
+		for _, ev in ipairs(w.events) do
+			if ev.type == "upgrade" and ev.from == "SunFlower" and ev.to == "TwinFlower" then
+				return true
+			end
+		end
+		return false
+	end)())
+	H.check("升级不适用错误组合", w:can_plant(2, 1, "GatlingPea") == false)
+
+	local nut = H.plant(w, "WallNut", 3, 1)
+	nut.hp = 5
+	H.check("坚果升级高坚果", w:plant(3, 1, "TallNut") == true)
+	H.eq("高坚果满血", w:plant_at(3, 1).hp, Rules.plants.TallNut.hp)
+end
+
+H.section("两格植物")
+do
+	local w = H.world({ scene = "Day", deck = { "CobCannon", "SunFlower", "PeaShooter" } })
+	H.check("加农炮需要两格", w:can_plant(5, 2, "CobCannon") == true)
+	H.check("加农炮落格", w:plant(5, 2, "CobCannon") == true)
+	local cannon = w:plant_at(5, 2)
+	H.check("锚点格有植物", cannon ~= nil)
+	H.check("相邻格也被占用", w:plant_at(6, 2) == cannon)
+	H.eq("场上只算一株", #w.plants, 1)
+	H.check("另一格不能再种", w:can_plant(6, 2, "SunFlower") == false)
+	H.check("两格植物不能移动", w:can_move_plant(5, 2, 8, 2) == false)
+	H.check("从相邻格也能铲", Host.apply_cmd(w, { k = "shovel", col = 6, row = 2 }) == true)
+	H.check("铲后两格都空", w:plant_at(5, 2) == nil and w:plant_at(6, 2) == nil)
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "CobCannon", "PeaShooter" } })
+	H.plant(w, "PeaShooter", 6, 2)
+	H.check("右侧被占时占左边", w:can_plant(5, 2, "CobCannon") == true)
+	H.check("左侧落格", w:plant(5, 2, "CobCannon") == true)
+	H.check("两格连在一起", w:plant_at(4, 2) == w:plant_at(5, 2))
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "CobCannon", "PeaShooter", "WallNut" } })
+	H.plant(w, "PeaShooter", 4, 2)
+	H.plant(w, "WallNut", 6, 2)
+	H.check("两侧都占时拒绝", w:can_plant(5, 2, "CobCannon") == false)
+end
+
+H.finish()

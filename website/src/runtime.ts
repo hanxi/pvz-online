@@ -7,7 +7,11 @@
 export interface SolunaModule {
   FS: {
     mkdir: (path: string) => void
-    writeFile: (path: string, data: Uint8Array, options?: { canOwn?: boolean }) => void
+    writeFile: (path: string, data: Uint8Array | string, options?: { canOwn?: boolean }) => void
+    /** 存档镜像用（website/src/save.ts）：读回 Lua 刚写的 save.json */
+    readFile: (path: string, options?: { encoding?: 'utf8' }) => string | Uint8Array
+    /** 只查存在性，不读文件；save.json 可能还没被写过 */
+    analyzePath: (path: string) => { exists: boolean }
   }
 }
 

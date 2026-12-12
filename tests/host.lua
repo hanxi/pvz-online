@@ -75,6 +75,49 @@ do
 		("%d vs %d（基数 %d）"):format(#replayed.plants, #world.plants, base_plants))
 end
 
+-- 2b) 铲子/手套命令：回放与实机哈希一致
+-- 这两个命令只动 World，不经过 UI；场景层只负责把点击翻译成 cmd。
+do
+	local world = World.new(level)
+	local host = Host.new(world, { slots = 1, delay = 0 })
+	local from_col, from_row, to_col, to_row
+	for col = 1, world.board.cols do
+		for row = 1, world.board.rows do
+			local plant = world:plant_at(col, row)
+			if not from_col and plant and not plant.span_cells then
+				from_col, from_row = col, row
+			end
+		end
+	end
+	if from_col then
+		for col = 1, world.board.cols do
+			for row = 1, world.board.rows do
+				if not to_col and world:can_move_plant(from_col, from_row, col, row) then
+					to_col, to_row = col, row
+				end
+			end
+		end
+	end
+	check("找到可移动的预置植物", from_col ~= nil and to_col ~= nil)
+	if from_col and to_col then
+		check("提交 move", host:submit {
+			k = "move",
+			from = { col = from_col, row = from_row },
+			to = { col = to_col, row = to_row },
+		})
+		host:advance()
+		check("move 下一帧落地", world:plant_at(to_col, to_row) ~= nil
+			and world:plant_at(from_col, from_row) == nil)
+		check("提交 shovel", host:submit { k = "shovel", col = to_col, row = to_row })
+		host:advance()
+		check("shovel 下一帧落地", world:plant_at(to_col, to_row) == nil)
+
+		local replayed = Host.replay(level, host.log, 1 / 60, host.lockstep.tick)
+		check("铲子/手套回放哈希一致", replayed:hash() == world:hash(),
+			("%s vs %s"):format(tostring(replayed:hash()), tostring(world:hash())))
+	end
+end
+
 -- 3) 双实例 lockstep：各自只提交自己那半边，两端哈希必须逐点相同
 do
 	local la, lb = Build.plan(1018), Build.plan(1018)

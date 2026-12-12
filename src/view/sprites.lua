@@ -33,6 +33,11 @@ local M = {
 	atlas = nil,    -- name -> { bundle, w, h }；false 表示加载失败
 	order = ORDER,
 	boot = BOOT,
+	-- 图集代数：每成功装入一个包 +1。引擎每次 load_sprites 都会把最后一页重排，
+	-- 已注册 sprite 的 rect/uv 随之改变；把 uv 烘进外部材质 stream 的缓存
+	-- （rig.lua 的 ext_streams、battle 的 bg_streams）必须按这个代数失效，
+	-- 否则换关/补包后继续用旧 uv，会采样到图集别处（植物周围多一块淡色矩形）。
+	epoch = 0,
 	-- PROBE: PVZ_ATLAS_ONLY=battle 时只加载一个包
 	warned = {},
 }
@@ -74,6 +79,7 @@ function M.ensure(name)
 	end
 	if ok and type(bundle) == "table" then
 		M.bundles[name] = bundle
+		M.epoch = M.epoch + 1
 		return bundle
 	end
 	if not M.warned[name] then

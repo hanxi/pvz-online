@@ -546,12 +546,12 @@ def export_rig(key, rig_file, kind, index, plan):
             if not meta:
                 continue
             trim = plan.get(str(sid)) or {}
-            pad = trim.get("pad", 0)
             w = trim.get("w", meta["width"])
             h = trim.get("h", meta["height"])
             f = trim.get("f", 1.0)
-            # atlas_plan 给部件四周 extrude 了 pad 像素，pivot 要换算到补边后的贴图：
+            # atlas_plan 给独立贴图四周留了 pad 像素空白，pivot 要换算到留白后的贴图：
             # 内容左边多了 pad 列，所以 pivot 的像素位置 = pad + px0 * 内容宽。
+            pad = trim.get("pad", 0)
             cw, ch = w - 2 * pad, h - 2 * pad
             px = (pad + meta["pivot"][0] * cw) / float(w) if w else meta["pivot"][0]
             py = (pad + meta["pivot"][1] * ch) / float(h) if h else meta["pivot"][1]

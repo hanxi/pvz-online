@@ -166,6 +166,50 @@ local function plan_waves(stage, rules, seed)
 	return waves
 end
 
+-- 墓碑：原版 Night 关的卡池带墓碑吞噬者时，右侧列会预置 2~4 个墓碑。
+-- 按关卡 seed 确定性生成，避开预置植物格与水面，保证联机/回放两端一致。
+local function plan_graves(level, board, seed)
+	local deck = level.deck or {}
+	local has_buster = false
+	for _, id in ipairs(deck) do
+		if string.find(string.lower(id), "gravebuster", 1, true) then
+			has_buster = true
+			break
+		end
+	end
+	if not has_buster or not string.find(string.lower(level.sceneKey or ""), "night", 1, true) then
+		return nil
+	end
+
+	local blocked = {}
+	for _, item in ipairs(level.pre or {}) do
+		blocked[item.col * 100 + item.row] = true
+	end
+	local s = (seed or 1) % 2147483647
+	if s <= 0 then
+		s = 1
+	end
+	local function rnd(n)
+		s = (s * 16807) % 2147483647
+		return (s % n) + 1
+	end
+
+	local want = 1 + rnd(3)
+	local out, used = {}, {}
+	local tries = 0
+	while #out < want and tries < 200 do
+		tries = tries + 1
+		local col = math.min(board.cols, 5 + rnd(4))    -- 6..9 列
+		local row = rnd(board.rows)
+		local key = col * 100 + row
+		if not blocked[key] and not used[key] and not board:is_water(row, col) then
+			used[key] = true
+			out[#out + 1] = { kind = "grave", col = col, row = row }
+		end
+	end
+	return out
+end
+
 local function trim_pre(pre, board)
 	local out = {}
 	local dropped = 0
@@ -241,10 +285,15 @@ function M.plan(stage_id, seed_override)
 		pre = pre,
 		pre_dropped = pre_dropped,
 		tips = detail.tips,
-		glove_cd = detail.gloveCD,
+		-- 手套移动：客户端未填/填 0 都按缺省处理，统一 10s 冷却；
+		-- 否则 0 值关卡会变成无限免费搬植物，锁步下也难与回放对齐。
+		glove_cd = (tonumber(detail.gloveCD) or 0) > 0 and tonumber(detail.gloveCD) or 10,
+		-- levelType 11 是教程关（仅 level1）；提示浮层停得更久一些。
+		tutorial = detail.levelType == 11 or nil,
 		hp_mult = 1 + (detail.zombieHealthMultiplier or 0),
 		speed_adder = detail.zombieSpeedAdder or 0,
 	}
+	level.features = plan_graves(level, board, seed)
 
 	if detail.convay then
 		level.conveyor = {

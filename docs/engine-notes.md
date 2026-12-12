@@ -76,7 +76,10 @@ GPU 资源只在整体退出时释放（`entry.c` 的 `app_cleanup` → `sg_shut
 `load_sprites` 的代价在最后一页：`texture_n` 是最后一页的页号（不是页数），再次 `pack` 时
 `texid == texture_n` 的 rect 与新精灵一起重排、整页重传（2048² = 16MB）；更早的页冻结，
 页数只在装不下时增长。因此装载放在进关/进选关前，不在战斗中途补包；末页 UV 每次装载都会变，
-缓存必须用 sprite id。构建期按包序累积装箱估算页数，不是「包数 × 16MB」。
+**按 sprite id 缓存只是必要条件**：同一个 id 的 rect 也会变，所以任何把 uv 烘进实例的缓存
+（外部材质 command stream、`batch:add` 之外的预烘焙数据）都必须按图集代数失效
+（`src/view/sprites.lua` 的 `epoch`，`make test` 的 `tests/render.lua` 锁这条）。
+构建期按包序累积装箱估算页数，不是「包数 × 16MB」。
 
 加卸载要同时处理：bank 的失效语义（`drawmgr` 只校验 `id < bank_n`）、页号回收与 target
 页号（0xffff 倒序）的冲突、`STATE.textures/views` 与材质纹理槽的同步失效。

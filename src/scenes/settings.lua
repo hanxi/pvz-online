@@ -10,6 +10,7 @@ local Link = require "src.ui.link"
 local Slider = require "src.ui.slider"
 local theme = require "src.ui.theme"
 local audio = require "src.audio.audio"
+local Save = require "src.save"
 local i18n = require "src.ui.i18n"
 local platform = require "src.platform"
 
@@ -139,6 +140,7 @@ function M:enter(app, params)
 		end,
 	}
 
+	-- 静音与自动拾取阳光同排：左侧静音，右侧自动拾取，不拆新分区。
 	self.mute_btn = Button.new {
 		x = 1000, y = 662, w = 220, h = 56,
 		label = "",
@@ -153,6 +155,52 @@ function M:enter(app, params)
 				audio.set_muted(not (audio.is_muted and audio.is_muted()))
 			end
 			audio.play "click"
+		end,
+	}
+
+	self.auto_sun_btn = Button.new {
+		x = 1410, y = 662, w = 190, h = 56,
+		label = "",
+		style = 2,
+		color = c.mint_hi,
+		hover = c.cream,
+		press = c.mint_lo,
+		active_color = c.lime,
+		active_text = c.text_ink,
+		on_click = function()
+			Save.set("auto_sun", not Save.get("auto_sun", false))
+			audio.play "click"
+		end,
+	}
+
+	-- 存档：清进度保留设置（见 src/save.lua 的 clear_progress）。
+	-- 清除是破坏性动作，所以按钮要点两次：第一次只把文案切成「确认清除？」（3 秒有效），
+	-- 第二次才真清。清完只有进度变了，语言/音量本来就没动，不用重载字体和音频。
+	self.clear_armed_until = nil
+	self.cleared_until = nil
+	self.now = 0
+	self.clear_btn = Button.new {
+		x = 1310,
+		y = 790,
+		w = 250,
+		h = 52,
+		label = i18n.t "settings.save.clear",
+		style = 4,
+		color = c.peach,
+		hover = c.peach_hi,
+		press = c.peach_lo,
+		-- 确认态用更深的桃色：色块差异 + 文案变化两重提示，不只靠颜色（见 theme 对比度口径）
+		active_color = c.peach_lo,
+		on_click = function()
+			audio.play "click"
+			local t = self.now or 0
+			if self.clear_armed_until and t < self.clear_armed_until then
+				Save.clear_progress()
+				self.clear_armed_until = nil
+				self.cleared_until = t + 1.5
+				return
+			end
+			self.clear_armed_until = t + 3
 		end,
 	}
 
@@ -176,7 +224,7 @@ function M:enter(app, params)
 	-- 返回与退出并排：两个按钮合计 840，在卡片里居中（300..1620）
 	self.back_btn = Button.new {
 		x = 540,
-		y = 840,
+		y = 886,
 		w = 400,
 		h = 68,
 		label = i18n.t "settings.back",
@@ -190,7 +238,7 @@ function M:enter(app, params)
 	-- 退出游戏：native 直接关窗口；Web 由站点壳尝试关标签页（见 src/platform.lua）
 	self.quit_btn = Button.new {
 		x = 980,
-		y = 840,
+		y = 886,
 		w = 400,
 		h = 68,
 		label = i18n.t "settings.quit",
@@ -241,6 +289,8 @@ function M:mouse_move(app, x, y)
 	self.sfx_minus:mouse_move(x, y)
 	self.sfx_plus:mouse_move(x, y)
 	self.mute_btn:mouse_move(x, y)
+	self.auto_sun_btn:mouse_move(x, y)
+	self.clear_btn:mouse_move(x, y)
 	self.back_btn:mouse_move(x, y)
 	self.quit_btn:mouse_move(x, y)
 	local on_link = false
@@ -270,7 +320,7 @@ function M:mouse_button(app, button, state, x, y)
 	end
 	for _, b in ipairs({
 		self.music_minus, self.music_plus, self.sfx_minus, self.sfx_plus,
-		self.mute_btn, self.back_btn, self.quit_btn,
+		self.mute_btn, self.auto_sun_btn, self.clear_btn, self.back_btn, self.quit_btn,
 	}) do
 		if b:mouse_button(button, state, x, y) then
 			return
@@ -295,6 +345,7 @@ function M:key(app, keycode, state)
 end
 
 function M:frame(app, t)
+	self.now = t or self.now or 0
 	local batch = app.batch
 	local c = theme.colors
 
@@ -341,6 +392,13 @@ function M:frame(app, t)
 	self.mute_btn.label = i18n.t(muted and "settings.on" or "settings.off")
 	self.mute_btn.active = muted
 	self.mute_btn:draw(batch, t)
+
+	-- 自动拾取阳光：默认关（与原版手动点击一致），开启后 World.tick 收走场上阳光
+	text.draw(batch, 1, i18n.t "settings.auto_sun", 1240, 660, 170, ROW_H, c.text_ink, "l")
+	local auto_sun = Save.get("auto_sun", false) and true or false
+	self.auto_sun_btn.label = i18n.t(auto_sun and "settings.on" or "settings.off")
+	self.auto_sun_btn.active = auto_sun
+	self.auto_sun_btn:draw(batch, t)
 	self.music_minus:draw(batch, t)
 	self.music_plus:draw(batch, t)
 	self.sfx_minus:draw(batch, t)
@@ -355,7 +413,24 @@ function M:frame(app, t)
 		link:draw(batch)
 	end
 
-	text.draw(batch, 2, i18n.t "settings.hint", LABEL_X, 808, CARD_W - 120, 26, c.text_dim, "l")
+	-- 存档：清进度保留设置。确认态有时限（见 enter 的 on_click），过时自动退回。
+	local now = self.now
+	local armed = self.clear_armed_until and now < self.clear_armed_until or false
+	if self.clear_armed_until and not armed then
+		self.clear_armed_until = nil
+	end
+	local cleared = self.cleared_until and now < self.cleared_until or false
+	if self.cleared_until and not cleared then
+		self.cleared_until = nil
+	end
+	text.draw(batch, 1, i18n.t "settings.save", LABEL_X, 792, LABEL_W, 52, c.text_ink, "l")
+	text.draw(batch, 8, i18n.t "settings.save.desc", 940, 798, 350, 40, c.text_dim, "l")
+	self.clear_btn.label = armed and i18n.t "settings.save.confirm"
+		or (cleared and i18n.t "settings.save.done" or i18n.t "settings.save.clear")
+	self.clear_btn.active = armed
+	self.clear_btn:draw(batch, t)
+
+	text.draw(batch, 2, i18n.t "settings.hint", LABEL_X, 852, CARD_W - 120, 26, c.text_dim, "l")
 	self.back_btn.label = i18n.t "settings.back"
 	self.back_btn:draw(batch, t)
 	self.quit_btn.label = i18n.t "settings.quit"

@@ -114,19 +114,20 @@ end
 
 -- 空中层（浮空植物）：可以悬在水面，也可以叠在已有植物上
 -- 同一种卡有冷却，水面与叠层用两个世界，避免被“冷却中”掩护。
+-- 不用咖啡豆：它现在只对睡眠蘑菇生效（原版行为），回归在 mechanics_sleep。
 do
-	local def = Rules.plants.CoffeeBean
-	check("咖啡豆是空中层", def.air == true and def.layer == "Fly")
+	local def = Rules.plants.PineFurnace
+	check("小松炉是空中层", def.air == true and def.layer == "Fly")
 
-	local water_world = world_for({ "CoffeeBean" })
-	check("空中层可悬在水面", water_world:can_plant(1, 3, "CoffeeBean") == true)
-	check("空中层落格", water_world:plant(1, 3, "CoffeeBean") == true)
+	local water_world = world_for({ "PineFurnace" })
+	check("空中层可悬在水面", water_world:can_plant(1, 3, "PineFurnace") == true)
+	check("空中层落格", water_world:plant(1, 3, "PineFurnace") == true)
 
-	local w = world_for({ "CoffeeBean", "SunFlower" })
+	local w = world_for({ "PineFurnace", "SunFlower" })
 	check("向日葵落格", w:plant(2, 1, "SunFlower") == true)
-	check("空中层可叠在植物上", w:can_plant(2, 1, "CoffeeBean") == true)
-	check("空中层叠落格", w:plant(2, 1, "CoffeeBean") == true)
-	check("空中层每格一株", w:can_plant(2, 1, "CoffeeBean") == false)
+	check("空中层可叠在植物上", w:can_plant(2, 1, "PineFurnace") == true)
+	check("空中层叠落格", w:plant(2, 1, "PineFurnace") == true)
+	check("空中层每格一株", w:can_plant(2, 1, "PineFurnace") == false)
 	check("空中层下仍是原植物", w:plant_at(2, 1).on and w:plant_at(2, 1).on.kind == "SunFlower")
 end
 

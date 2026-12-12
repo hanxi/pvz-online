@@ -238,17 +238,20 @@ function Actors:draw_zombies(batch, world)
 	for _, zombie in ipairs(list) do
 		local actor = self.zombies[zombie.id]
 		if actor then
-			local flip = zombie.flip
+			-- 魅惑后的僵尸向右走，骨架默认朝左，这里强制镜像。
+			local flip = zombie.charmed and true or zombie.flip
+			-- 飞行僵尸抬高一点，和地面单位拉开层次。
+			local zy = zombie.y - (zombie.flying and 26 * self.cell_scale or 0)
 			if FLIP_TEST == 1 then
 				flip = true
 			elseif FLIP_TEST == 2 then
 				flip = (zombie.id % 2 == 0)
 			elseif FLIP_TEST == 3 then
 				-- 同一姿态并排画两遍：左正常、右镜像，用于直接比像素（texquad vs perspective_quad）
-				actor.rig:draw(batch, zombie.x - 90, zombie.y, nil, false)
-				actor.rig:draw(batch, zombie.x + 90, zombie.y, nil, true)
+				actor.rig:draw(batch, zombie.x - 90, zy, nil, false)
+				actor.rig:draw(batch, zombie.x + 90, zy, nil, true)
 			else
-				actor.rig:draw(batch, zombie.x, zombie.y, nil, flip)
+				actor.rig:draw(batch, zombie.x, zy, nil, flip)
 			end
 		else
 			-- 立绘兜底不处理镜像：客户端僵尸立绘本身朝左，与 walk 默认朝向一致

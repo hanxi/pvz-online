@@ -19,7 +19,7 @@ local TUNED_PLANTS = {
 	CherryBomb = { cost = 150, cd = 50, hp = 300, explode = 1800, fuse = 1.2 },
 	SnowPea = {
 		cost = 175, cd = 7.5, hp = 300, dmg = 20, interval = 1.4, first = 0.8,
-		bullet = "snow", slow = 3, muzzle = { x = 36, y = -87 },
+		bullet = "snow", slow = 10, muzzle = { x = 36, y = -87 },
 	},
 }
 
@@ -36,6 +36,35 @@ if Units.rebuild() then
 	Rules.plants = Units.plants
 	Rules.zombies = Units.zombies
 	Rules.unit = Units
+
+	-- 卡片冷却按原版三档校准：fast=7.5s、slow=30s、very slow=50s。
+	-- 客户端数据（融合版）在部分基础植物上把档位写错，例如高坚果 50s、
+	-- 海蘑菇 7.5s、路灯花 15s、三叶草 15s、咖啡豆 30s、忧郁菇 30s、
+	-- 机枪射手/吸金磁/双子向日葵 7.5s、金盏花 7.5s、模仿者 300s。
+	-- 只修这些基础植物，融合体仍用客户端自己的冷却；新增基础植物走同一张表。
+	local CLASSIC_RECHARGE = {
+		-- very slow 50s
+		GloomShroom = 50,
+		GatlingPea = 50,    -- 升级植物在原版是 very slow
+		TwinFlower = 50,    -- 双子向日葵，升级植物
+		GoldMagnet = 50,    -- 吸金磁，升级植物
+		-- 原版模仿者的冷却与所模仿植物相同；本作没有实现模仿，
+		-- 按 very slow 兜底，避免 300s 的客户端占位值。
+		Imitater = 50,
+		-- slow 30s
+		TallNut = 30,       -- 与坚果同档（slow），原版明确写 identical recharge time
+		SeaShroom = 30,     -- 免费但 slow
+		Plantern = 30,      -- slow
+		Marigold = 30,      -- 金盏花在原版是 slow
+		-- fast 7.5s
+		Blover = 7.5,       -- fast
+		CoffeeBean = 7.5,   -- fast
+	}
+	for id, cd in pairs(CLASSIC_RECHARGE) do
+		if Rules.plants[id] then
+			Rules.plants[id].cd = cd
+		end
+	end
 else
 	Rules.plants = {}
 	for id, def in pairs(TUNED_PLANTS) do
@@ -68,6 +97,13 @@ end
 Rules.sky_sun_interval = 7.5
 Rules.sky_sun_value = 25
 Rules.sun_life = 12
+-- 产出型阳光（向日葵等）的弹道，照客户端 CoinSun.Start / PositionUpdate 的常量抄：
+-- 初速是 (Random.Range(-1.5, 1.5), 4.0)，每帧 velocity.y -= 12 * dt，
+-- 落到出生点下方 0.5 才停住。单位是格，用到时再乘 board.ch / board.cw。
+Rules.sun_pop_up = 4            -- 向上初速（格/秒）
+Rules.sun_pop_gravity = 12      -- 重力（格/秒²）
+Rules.sun_pop_sway = 1.5        -- 横向初速上限（格/秒，正负对称）
+Rules.sun_pop_drop = 0.5        -- 比出生点低多少格停住
 Rules.pea_speed = 320
 Rules.mower_speed = 620
 Rules.zombie_attack_range = 26

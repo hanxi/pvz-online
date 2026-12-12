@@ -225,6 +225,40 @@ do
 		check("本关需求含下水换形（*Duck）的包", #missing == 0, table.concat(missing, ","))
 	end
 
+	-- 教程关 usePlant 为空，Build 会退回起步卡组（向日葵/寒冰射手等）；
+	-- need 必须按同一份卡组收集包，否则它们的头/射击部件（battle_01）不会装。
+	do
+		local Catalog = require "src.data.catalog"
+		local tutorial
+		for _, st in ipairs(Catalog.stages("level") or {}) do
+			if st.file == "level1.txt" then
+				tutorial = st.id
+			end
+		end
+		check("找到教程关", tutorial ~= nil)
+		if tutorial then
+			local need = assets.level_need(tutorial)
+			local have = {}
+			for _, name in ipairs(need and need.bundles or {}) do
+				have[name] = true
+			end
+			local miss = {}
+			local ids = { "SunFlower", "SnowPeaShooter", "PeaShooter", "WallNut", "CherryBomb" }
+			local ok_build, Build = pcall(require, "src.modes.build")
+			if ok_build and Build.starter_deck then
+				ids = Build.starter_deck()
+			end
+			for _, id in ipairs(ids) do
+				for _, name in ipairs((stream.entities[id] or {}).bundles or {}) do
+					if not have[name] then
+						miss[#miss + 1] = id .. "->" .. name
+					end
+				end
+			end
+			check("起步卡组资源进 need", #miss == 0, table.concat(miss, ","))
+		end
+	end
+
 	local gate = assets.gate(assets.make_need({ "a", "b" }, { "battle_00" }, "测试"))
 	check("缺文件时挂起", gate ~= nil)
 	if gate then

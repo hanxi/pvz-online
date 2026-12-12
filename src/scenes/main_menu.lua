@@ -28,55 +28,61 @@ function M:enter(app)
 	self.rule_hero = theme.rule(110, 540, 980)
 	self.rule_card = theme.rule(CARD_X + 40, 202, CARD_W - 80)
 
-	local bw, bh, gap = CARD_W - 80, 62, 12
+	local bw, bh, gap_x, gap_y = (CARD_W - 80 - 14) // 2, 56, 14, 10
 	local bx = CARD_X + 40
-	-- 三个按钮在卡片下半区（note 下沿 652 到卡片内边 948）居中
-	local by = 710
+	-- 2×4 网格：开始/继续、图鉴/商店、花园/成就、联机/设置。
+	-- 卡片下半区从 note 下沿 652 到内边 948，四行按钮刚好落在 664..918。
+	local by = 664
+	local function menu_button(col, row, label, color, hover, action)
+		return Button.new {
+			x = bx + col * (bw + gap_x),
+			y = by + row * (bh + gap_y),
+			w = bw,
+			h = bh,
+			label = label,
+			color = color,
+			hover = hover,
+			on_click = action,
+		}
+	end
 	self.buttons = {
-		Button.new {
-			x = bx,
-			y = by,
-			w = bw,
-			h = bh,
-			label = i18n.t "menu.start",
-			color = c.lime,
-			on_click = function()
-				audio.play "click"
-				app:switch "level_select"
-			end,
-		},
-		Button.new {
-			x = bx,
-			y = by + (bh + gap),
-			w = bw,
-			h = bh,
-			label = i18n.t "menu.continue",
-			color = c.yellow,
-			hover = c.yellow_hi,
-			on_click = function()
-				audio.play "click"
-				local last = Save.last_stage()
-				if last then
-					app:switch("battle", { stage_id = last })
-				else
-					self.toast = i18n.t "menu.no_record"
-				end
-			end,
-		},
-		Button.new {
-			x = bx,
-			y = by + (bh + gap) * 2,
-			w = bw,
-			h = bh,
-			label = i18n.t "menu.settings",
-			color = c.mint,
-			hover = c.mint_hi,
-			press = c.mint_lo,
-			on_click = function()
-				audio.play "click"
-				app:switch("settings", { return_to = "main_menu" })
-			end,
-		},
+		menu_button(0, 0, i18n.t "menu.start", c.lime, c.lime_hi, function()
+			audio.play "click"
+			app:switch "level_select"
+		end),
+		menu_button(1, 0, i18n.t "menu.continue", c.yellow, c.yellow_hi, function()
+			audio.play "click"
+			local last = Save.last_stage()
+			if last then
+				app:switch("battle", { stage_id = last })
+			else
+				self.toast = i18n.t "menu.no_record"
+			end
+		end),
+		menu_button(0, 1, i18n.t "menu.almanac", c.mint, c.mint_hi, function()
+			audio.play "click"
+			app:switch "almanac"
+		end),
+		menu_button(1, 1, i18n.t "menu.shop", c.mint, c.mint_hi, function()
+			audio.play "click"
+			app:switch "shop"
+		end),
+		menu_button(0, 2, i18n.t "menu.garden", c.lime, c.lime_hi, function()
+			audio.play "click"
+			app:switch "garden"
+		end),
+		menu_button(1, 2, i18n.t "menu.achievements", c.yellow, c.yellow_hi, function()
+			audio.play "click"
+			app:switch "achievements"
+		end),
+		menu_button(0, 3, i18n.t "menu.match", c.peach, c.peach_hi, function()
+			audio.play "click"
+			app:switch "match"
+		end),
+		menu_button(1, 3, i18n.t "menu.settings", c.mint, c.mint_hi, function()
+			audio.play "click"
+			app:switch("settings", { return_to = "main_menu" })
+		end),
 	}
 
 	self.stats = i18n.t("menu.stats",

@@ -187,6 +187,18 @@ tools/match_server.py   WS 房间服（房间码、满 2 人、转发、desync �
 5. 种子来自房间服 `start.seed`，两端必须一致。
 6. `Host.replay(level, log, dt, until_tick)` 用同一份命令日志复现。
 
+菜单入口是 `src/scenes/match.lua`：4 位房间码走键盘输入，连接地址优先
+`PVZ_MATCH_WS`，其次 `save.settings.match_url`，默认 `ws://127.0.0.1:9600`。
+收到 `start` 后带 `match_client` 切到 `battle`（同时传 `seed/stage`，`skip_tips=true`）。
+
+战斗侧接入口：
+
+- `Build.plan(stage_id, seed)`：两端用服务端种子生成同一份波次。
+- `Host.new` 用 `slots/slot/delay` 并按 `coop=true` 拦跨半场种植。
+- `match:bind(host)` 把 lockstep 输入/哈希接到房间，`match:ready()` 报准备。
+- 每帧先 `match:update(dt)` 再 `host:advance()`；缺对端输入时界面显示「等待对端」。
+- `on_peer_left` / `on_error` 只打标记，帧末 `match:close()` 并回联机页；结算不提供下一关。
+
 已知边界：合作只做「两人共享阳光 + 各自半场」校验；断线重连目前只能重新开局
 （命令日志已录制，接上回放即可续局）。
 
@@ -198,7 +210,8 @@ make test-ws     # 控制帧 / 分片 / 大包 / 坏握手 / 背压
 make test-tls    # 自签 CA：https/wss / 校验失败 / 降级拦截
 make test-web    # Web 桥 Lua 适配层（假 soluna.netjs）
 make test-hub    # hub HTTP 端点 + WS 双向链路
-make test-match  # 房间服协议 + 双客户端对打 300 帧
+make test-match  # 房间服协议 + 双客户端对打 300 帧（含 shovel/move 命令一致性）
+make test        # 含 tests/match_scene.lua：假 Match 验状态机/Host 绑定/断线收尾
 ```
 
 浏览器侧 EM_JS / C 队列不在 Node 单测范围内，由 `make web-ext` 产物与 Docker 启动日志验证。

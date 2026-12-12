@@ -113,7 +113,7 @@ def pick_fields(rows, fields):
 STAGE_DETAIL_FIELDS = (
     "firstWaveCountdown", "nextWaveInterval",
     "zombieHealthMultiplier", "zombieSpeedAdder",
-    "convayTimer", "gloveCD",
+    "convayTimer", "gloveCD", "levelType",
     "redlineColumn", "dropSunPerPlant", "tips",
 )
 
@@ -439,6 +439,72 @@ def gen_units():
     }, "units: %d plants, %d zombies, %d missing art" % (len(plants), len(zombies), len(missing)))
 
 
+# 经典升级对：数据里的进化路线只覆盖 14 个基础植物，补齐原版升级关系。
+# 客户端 id 与 wiki 叫法不同（双发射手/地刺/双子向日葵），这里用生成物 id。
+CLASSIC_EVOLVE = (
+    ("DoubleShooter", "GatlingPea"),
+    ("Caltrop", "SpikeRock"),
+    ("SunFlower", "TwinFlower"),
+    ("WallNut", "TallNut"),
+    ("FumeShroom", "GloomShroom"),
+)
+
+
+def gen_evolve():
+    raw = load_json("data/client/plant-evolution.json")
+    if raw is None:
+        return
+    pairs = set()
+    for entry in (raw.get("data") or {}).get("plants") or []:
+        routes = (entry.get("value") or {}).get("routes") or []
+        for route in routes:
+            stages = route.get("stages") or []
+            for a, b in zip(stages, stages[1:]):
+                frm, to = a.get("plantType"), b.get("plantType")
+                if frm and to and frm != to:
+                    pairs.add((frm, to))
+    pairs.update(CLASSIC_EVOLVE)
+    # 客户端进化数据的首字母大小写与 units 的生成物 id 不一致。
+    aliases = {"Peashooter": "PeaShooter"}
+    next_map = {}
+    for frm, to in sorted(pairs):
+        frm = aliases.get(frm, frm)
+        to = aliases.get(to, to)
+        next_map.setdefault(frm, {})[to] = True
+    dump("evolve", {
+        "meta": {
+            "source": "data/client/plant-evolution.json + 原版升级对",
+            "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        },
+        "count": len(pairs),
+        "next": next_map,
+    }, "evolve: %d pairs" % len(pairs))
+
+
+def gen_goods():
+    raw = load_json("data/client/goods.json")
+    if raw is None:
+        return
+    items = raw.get("items") or []
+    dump("goods", {
+        "meta": {"source": "data/client/goods.json"},
+        "count": len(items),
+        "items": items,
+    }, "goods: %d items" % len(items))
+
+
+def gen_menu_match():
+    raw = load_json("data/client/menu-match.json")
+    if raw is None:
+        return
+    rows = raw if isinstance(raw, list) else (raw.get("items") or [])
+    dump("menu_match", {
+        "meta": {"source": "data/client/menu-match.json"},
+        "count": len(rows),
+        "items": rows,
+    }, "menu_match: %d rects" % len(rows))
+
+
 def gen_scenes():
     raw = load_json("tools/manifest/scenes.json")
     if raw is None:
@@ -506,6 +572,9 @@ def main():
     print("gen_data:")
     gen_stages()
     gen_units()
+    gen_evolve()
+    gen_goods()
+    gen_menu_match()
     gen_scenes()
     gen_wiki_table("plants", "plants", [
         "id", "name", "en", "codeName", "cost", "cooldown", "hp", "attack",

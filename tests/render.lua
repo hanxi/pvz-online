@@ -1,0 +1,91 @@
+-- 骨骼外部材质（perspective_quad）stream 缓存的口径。
+--
+-- 背景：pqmat.sprite() 在创建时就把 sprite 的 uv 烘进 command stream，rig 按
+-- (sprite id, 量化缩放) 缓存它以免逐帧重编。但引擎每次 load_sprites 都会把图集
+-- 最后一页重排，已注册 sprite 的 rect/uv 随之改变；缓存不失效就会继续用旧坐标，
+-- 采样到图集别处（实机表现为换过关卡后植物周围多出一块淡色矩形）。
+-- 口径：缓存必须按 src/view/sprites.lua 的 epoch 整体失效。
+package.path = "./?.lua;" .. package.path
+
+local failures = 0
+local function check(name, ok, detail)
+	if ok then
+		print(("  ok    %s"):format(name))
+	else
+		failures = failures + 1
+		print(("  FAIL  %s  %s"):format(name, detail or ""))
+	end
+end
+
+-- 假材质：rig 只用到 .sprite(id, opts)，返回值当 command stream 用
+local calls = 0
+package.loaded["ext.material.perspective_quad"] = {
+	sprite = function(id, opts)
+		calls = calls + 1
+		return { id = id, opts = opts }
+	end,
+}
+
+-- 假图集：epoch 手动推进；bundle 永远就绪，隔离掉流式门控
+local fake = {
+	epoch = 0,
+	get = function()
+		return 1
+	end,
+	bundle = function()
+		return {}
+	end,
+}
+package.loaded["src.view.sprites"] = fake
+package.loaded["src.view.rig"] = nil
+
+local rig = require "src.view.rig"
+local rigs = require "gen.rigs"
+local pq_stream = require "src.view.pq_stream"
+
+if not rigs.SunShroom then
+	print("  skip  gen.rigs 缺 SunShroom（先运行 make rigs）")
+	os.exit(0)
+end
+
+local batch = {
+	layer = function() end,
+	add = function() end,
+}
+
+local r = rig.new("SunShroom", { unit = 100 })
+check("骨架可创建", r ~= nil)
+if r then
+	r:play "idle"
+	r:update(0)
+	r.blend_from = nil
+	-- 蘑菇头部在 idle 里有轻微的挤压缩放；直接摆一个确定非均匀的姿势，
+	-- 让绘制走外部材质，不依赖动画数据的具体数值。
+	r.scale_c[2] = { 1.0, 0.8 }
+	r.world_cache = {}
+	r:draw(batch, 0, 0)
+	local first = calls
+	check("非均匀部件走外部材质", first > 0, tostring(first))
+
+	r:draw(batch, 0, 0)
+	check("同代图集复用 stream", calls == first, ("%d -> %d"):format(first, calls))
+
+	-- 新包装入 → 末页重排 → uv 变化：缓存必须重建
+	fake.epoch = fake.epoch + 1
+	r:draw(batch, 0, 0)
+	check("图集代数变化后重建 stream", calls > first, ("%d -> %d"):format(first, calls))
+
+	-- 缓存层本身的口径：代一变旧条目全丢，不会留着旧 uv 的 stream
+	check("stream 缓存有条目", pq_stream.count() > 0, tostring(pq_stream.count()))
+	fake.epoch = fake.epoch + 1
+	local stream = pq_stream.sprite(1, { sin_angle = 0, cos_angle = 1, scale_x = 1, scale_y = 1 })
+	check("图集代数变化后缓存重置",
+		stream ~= nil and pq_stream.count() == 1, tostring(pq_stream.count()))
+end
+
+print("")
+if failures > 0 then
+	print(("FAILED: %d"):format(failures))
+	os.exit(1)
+end
+print "ALL OK"

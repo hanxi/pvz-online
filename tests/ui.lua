@@ -558,6 +558,34 @@ do
 	text.clear()
 end
 
+-- 关卡 tips：Unity 富文本必须清干净，分页不能超宽。
+-- 这里不依赖字体/渲染，纯字符串口径。
+do
+	local Tips = require "src.ui.tips"
+	local raw = "<size=18>标题</size><br><color=#ff0000>红色</color> &amp; <u>下划线</u>\n\n\n\n第二段"
+	local clean = Tips.clean(raw)
+	check("tips 去掉富文本标签", not clean:find("<", 1, true), clean)
+	check("tips 还原实体", not clean:find("&amp;", 1, true) and clean:find(" & ", 1, true) ~= nil, clean)
+	check("tips 保留换行", clean:find("\n", 1, true) ~= nil, clean)
+	check("tips 压缩空行", not clean:find("\n\n\n", 1, true), clean)
+
+	local pages = Tips.pages(raw, 20)
+	check("tips 分页非空", #pages >= 1, tostring(#pages))
+	local oversize = 0
+	for _, page in ipairs(pages) do
+		if #page > 20 then
+			oversize = oversize + 1
+		end
+	end
+	check("tips 每页不超长", oversize == 0, tostring(oversize))
+
+	check("空 tips 返回空页", #Tips.pages(nil, 20) == 0 and #Tips.pages("  ", 20) == 0)
+
+	local long = string.rep("僵尸来了。", 30)
+	local many = Tips.pages(long, 40)
+	check("长文自动分多页", #many > 1, tostring(#many))
+end
+
 if failures == 0 then
 	print("\nUI OK")
 else

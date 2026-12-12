@@ -12,6 +12,7 @@ local function check(name, ok, detail)
 end
 
 local Save = require "src.save"
+local json = require "3rd.jsonlua.json"
 local TMP = "/tmp/pvz-save-test.json"
 os.remove(TMP)
 Save.PATH = TMP
@@ -55,6 +56,100 @@ do
 	local ok, d = pcall(Save.load)
 	check("坏档不抛错", ok, tostring(d))
 	check("坏档退空", ok and Save.cleared_count() == 0)
+end
+
+do
+	-- v2：旧档缺字段补齐；坏字段描0；往返一致。
+	local f = io.open(TMP, "wb")
+	f:write([[{"cleared":{"1018":{}},"last_stage":"1018",
+		"coins":"oops","inventory":{"fertilizer":"x"},"stats":{"wins":"bad"}}]])
+	f:close()
+	Save.reset()
+	local d = Save.load()
+	check("旧档升级到 v2", d.version == 2, tostring(d.version))
+	check("坏金币退 0", Save.coins() == 0, tostring(Save.coins()))
+	check("坏库存退 0", Save.inventory("fertilizer") == 0, tostring(Save.inventory("fertilizer")))
+	check("坏统计退 0", d.stats.wins == 0 and d.stats.planted == 0,
+		("%s/%s"):format(tostring(d.stats.wins), tostring(d.stats.planted)))
+
+	Save.add_coins(12)
+	Save.add_item("herbicide", 3)
+	Save.mark_tip_seen(1018)
+	Save.reset()
+	check("v2 金币往返", Save.coins() == 12, tostring(Save.coins()))
+	check("v2 库存往返", Save.inventory("herbicide") == 3, tostring(Save.inventory("herbicide")))
+	check("v2 tips 往返", Save.tip_seen(1018) == true)
+end
+
+do
+	-- 回归：cleared 的数字 id 不能落成稀疏数组。旧版本按数字键写成
+	-- [null … null, 记录]，回读时 null 变 json.null，被当成一条通关记录，
+	-- 结果赢一关（level1 的 id 是 100093）就让所有更小的 id 都显示已通关。
+	os.remove(TMP)
+	Save.reset()
+	Save.mark_cleared(100093, 60, 3)
+	local f = io.open(TMP, "rb")
+	local raw = f:read("a")
+	f:close()
+	local at = raw:find('"cleared"', 1, true) or 1
+	check("cleared 落盘是对象", raw:find('"cleared":{', 1, true) ~= nil, raw:sub(at, at + 40))
+	check("落盘没有 null 占位", #raw < 1024, tostring(#raw))
+	Save.reset()
+	check("回读只记一关", Save.cleared_count() == 1, tostring(Save.cleared_count()))
+	check("回读未通关的 1018", Save.cleared(1018) == false, tostring(Save.cleared(1018)))
+	check("回读那关本身", Save.cleared(100093) == true and Save.stars(100093) == 3)
+end
+
+do
+	-- 旧档兼容：数组形式带 null 占位（数字 id 当键被写成稀疏数组）
+	local f = io.open(TMP, "wb")
+	f:write(json.encode({ cleared = { [1018] = { stars = 2, time = 30 } } }))
+	f:close()
+	Save.reset()
+	check("旧数组档只认记录", Save.cleared_count() == 1 and Save.cleared(1018) == true,
+		tostring(Save.cleared_count()))
+	check("旧数组档 null 不算通关", Save.cleared(1017) == false)
+end
+
+do
+	-- 回归：旧 bug 还会把 null 占位回收成密集的 {stars=1,time=0}，只滤 null 不够。
+	-- 0 秒记录和不存在的关卡 id 都要丢掉；真记录（level1 的 id 是 100093）保留。
+	local f = io.open(TMP, "wb")
+	f:write([[{"cleared":{"1":{"stars":1,"time":0},"1018":{"stars":1,"time":0},]]
+		.. [["999999":{"stars":2,"time":12},"100093":{"stars":3,"time":60.5}}}]])
+	f:close()
+	Save.reset()
+	check("假通关只留真记录", Save.cleared_count() == 1, tostring(Save.cleared_count()))
+	check("0 秒假通关不算", Save.cleared(1018) == false, tostring(Save.cleared(1018)))
+	check("非法关卡 id 不算", Save.cleared(999999) == false)
+	check("真记录保留", Save.cleared(100093) == true and Save.stars(100093) == 3)
+	-- 读档时就地清洗并写回，否则 Web 关页时壳会把旧档又镜像回 localStorage
+	local rf = io.open(TMP, "rb")
+	local raw = rf:read("a")
+	rf:close()
+	check("坏档加载后自愈", raw:find('"cleared":{"100093"', 1, true) ~= nil, raw:sub(1, 120))
+end
+
+do
+	-- 清进度保留设置：通关/金币/成就/tips 归零，语言与音量这类 settings 不动
+	Save.mark_cleared(1018, 100, 3)
+	Save.add_coins(40)
+	Save.unlock_achievement("first_win")
+	Save.mark_tip_seen(1018)
+	Save.set("auto_sun", true)
+	Save.clear_progress()
+	check("清进度后无通关", Save.cleared_count() == 0)
+	check("清进度后星星 0", Save.stars(1018) == 0, tostring(Save.stars(1018)))
+	check("清进度后金币 0", Save.coins() == 0, tostring(Save.coins()))
+	check("清进度后无成就", Save.achievement("first_win") == nil)
+	check("清进度后 tips 重弹", Save.tip_seen(1018) == false)
+	check("清进度后无上一关", Save.last_stage() == nil, tostring(Save.last_stage()))
+	check("清进度保留设置", Save.get("auto_sun") == true, tostring(Save.get("auto_sun")))
+
+	-- 回读：清进度也要落到文件，不是只改内存
+	Save.reset()
+	check("清进度落盘", Save.cleared_count() == 0 and Save.get("auto_sun") == true,
+		tostring(Save.get("auto_sun")))
 end
 
 os.remove(TMP)

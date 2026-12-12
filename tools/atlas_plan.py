@@ -73,21 +73,25 @@ DPR_MIN, DPR_MAX = 0.25, 1.0
 # 裁剪前的安全余量（缩放动画、特写镜头）
 DPR_HEADROOM = 1.25
 
-# 部件贴图四周留白，单位：打包后的像素。
+# 源图四周留 1px 透明空白，所有独立贴图都要留（背景贴片除外，见 apply_size）。
 #
-# 作用：把「内容边缘」和「sprite 矩形边界」解耦。矩形最外圈片元的采样点会越出
-# 半个 texel，如果内容正好贴着矩形边，越界取样就把描边糊成一条直边（实机上表现为
-# 贴着矩形的一条 1px 暗线 / L 角）。留一圈空白后，越界取到的是我们自己的空白，
-# 内容边缘不再与矩形边重合。
+# 原因：引擎装箱只给每个 sprite 预留 1px（spritemgr 的 sr->w = w+1），而 uv 是
+# [x+1, x+1+w]，最外圈片元的采样中心落在 x+w+0.5 —— 压在矩形外紧邻的下一张图上，
+# 双线性过滤会混进邻居的像素。整个 sprite 四边因此各有一圈 1px 杂色线，被放大几倍
+# 的部件（Shadow 拉 7.16 倍）会让整块矩形显形。留 1px 空白后，末片元混进来的是
+# 双方各自那 1px 透明边，线就没了。
 #
-# PAD_COPY=True 改成复制边缘像素（extrude）：只适用于「内容压满矩形、边缘 alpha=1」
-# 的硬边贴图。对紧裁软边美术（本项目的部件）会把描边沿矩形拉直，反而画出一圈可见
-# 的矩形框（同关同帧 A/B：0.30% 像素不同、全部落在四边、最大差 202）。
+# 背景贴片同样留白，但填的是复制来的边缘（extrude）：它们是连续图像切块，透明
+# 空白会在拼接处露出 1px 缝，复制边缘既无缝又同样能隔开邻居。
 #
-# 打开后 sprite 矩形宽高各 +2，pivot 由 parts_plan 的 pad 字段交给 export_rig 换算
-# （对称留白时仍是 0.5）；内容尺寸不变，所以 `scale`（=屏上尺寸/贴图像素）不受影响。
-PAD = 0
-PAD_COPY = False
+# 注意别只给骨骼部件留白：fx（阳光）、卡面、工具图标、立绘都会出现同样的贴边线，
+# 背景（唯一没留白的邻居）也会把内容混给邻近的部件。
+#
+# 不要改用 .dl 的 solid : true：引擎对 solid 走 noalpha 管线（material_default.c），
+# 透明区域会被画成黑块。
+#
+# 改了必须重跑 `make assets rigs`：矩形宽高变了，rig 的部件 pivot 要跟着重算。
+PAD = 1
 
 # 流式分包：每个战斗包的像素预算（≈1 页原始像素）。超出就切下一个包。
 # 包越小，进关要下的字节越少；页尾重排重传的次数变多（每次进关 1~2 次，毫秒级）。
@@ -102,11 +106,6 @@ ENTITY_BUNDLES = OUT / "entity_bundles.json"
 # 内置 Noto 小字库随站点 boot 一起交付（make font），不占图集。
 DEFER_FONTS = []
 _STAGE_REQUESTS = None
-
-# 试上游 76ebe61 的 solid 机制（issue #127）：.dl 里给每个部件标 solid : true，
-# 引擎负责在装箱时四边各留 1px 并从源页复制边缘（相当于引擎版 extrude）。
-# 打开时 PAD 失效（矩形尺寸不变，边框由引擎管理），两边别同时开。
-SOLID = False
 
 # 自绘 UI 不再打包客户端 UI 切片；图集只剩 cards + battle_*
 # 投影用的僵尸名启发式（骨架 JSON 里没有 kind 字段）
@@ -130,15 +129,7 @@ def image_size(path):
 
 
 def pad_image(im, pad):
-    """四周各加 pad 像素空白（PAD_COPY=True 时改为复制边缘），返回放大后的图。
-
-    默认的「留空白」和「复制边缘」都能让矩形边与内容解耦，但后果相反：
-    留空白只把矩形撑大；复制边缘会把最外一行像素的画布拉直成一条直线。
-    """
-    if not pad:
-        return im
-    if PAD_COPY:
-        return extrude(im, pad)
+    """四周各加 pad 像素空白，返回放大后的图。"""
     w, h = im.size
     out = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
     out.paste(im, (pad, pad))
@@ -146,9 +137,11 @@ def pad_image(im, pad):
 
 
 def extrude(im, pad):
-    """四周各复制 pad 像素（等价 numpy.pad 的 mode='edge'），返回放大后的图。"""
-    if not pad:
-        return im
+    """四周各复制 pad 像素（等价 numpy.pad 的 mode='edge'）。
+
+    背景贴片用：它们拼接成一张连续图像，四周若是透明空白会在拼接处露出 1px 缝；
+    复制自己的边缘既不会缝，也能让邻居采样到的仍是本图的边缘色。
+    """
     w, h = im.size
     out = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
     out.paste(im, (pad, pad))
@@ -688,16 +681,13 @@ def apply_size(it):
     # 降采样比只按内容算：补边进来的那几列不属于「屏上尺寸 / 贴图像素」
     it["scale"] = it["w"] / float(w)
     it["src_w"], it["src_h"] = w, h
-    if "sid" in it:
-        if SOLID:
-            # 边界交给引擎的 solid 机制（四边各 1px + 复制边缘）
-            it["solid"] = True
-            it["pad"] = 0
-        else:
-            # 骨骼部件：四周留 1px 空白（原因见 PAD）
-            it["pad"] = PAD
-            it["w"] += 2 * PAD
-            it["h"] += 2 * PAD
+    # 所有贴图都留白：邻居若是没留白的贴图，越界取样会混到它的内容（见 PAD）。
+    # 背景自己也留，但填的是复制过来的边缘（extrude），避免拼接处露 1px 缝。
+    it["pad"] = PAD
+    it["w"] += 2 * PAD
+    it["h"] += 2 * PAD
+    if str(it["name"]).startswith("bg_"):
+        it["extrude"] = True
     return it
 
 
@@ -714,9 +704,10 @@ def write_group(group, pages, out_dir):
                 cw, ch = it["w"] - 2 * pad, it["h"] - 2 * pad
                 if (cw, ch) != im.size:
                     im = im.resize((cw, ch), Image.LANCZOS)
-                canvas.paste(pad_image(im, pad), (it["x"], it["y"]))
+                canvas.paste(extrude(im, pad) if it.get("extrude") else pad_image(im, pad),
+                             (it["x"], it["y"]))
             entries.append((it["name"], "%s/p%02d.png" % (group, pi),
-                            it["x"], it["y"], it["w"], it["h"], it.get("solid", False)))
+                            it["x"], it["y"], it["w"], it["h"]))
         canvas.save(bundle_dir / ("p%02d.png" % pi), "PNG", optimize=True)
         canvas.close()
     # 上一次打包留下的多余页（页数变少时）要清掉，免得 build/ 里越积越多
@@ -725,12 +716,9 @@ def write_group(group, pages, out_dir):
             stale.unlink()
     dl = out_dir / (group + ".dl")
     with dl.open("w", encoding="utf-8", newline="\n") as f:
-        for name, rel, x, y, w, h, solid in entries:
-            f.write("--\nname : %s\nfilename : %s\ncx : %d\ncy : %d\ncw : %d\nch : %d\n"
+        for name, rel, x, y, w, h in entries:
+            f.write("--\nname : %s\nfilename : %s\ncx : %d\ncy : %d\ncw : %d\nch : %d\n\n"
                     % (name, rel, x, y, w, h))
-            if solid:
-                f.write("solid : true\n")
-            f.write("\n")
     return entries
 
 
@@ -779,7 +767,8 @@ def summarize(groups, order=None):
     rows = []
     for group in sorted(groups, key=lambda g: (rank.get(g, 10 ** 6), g)):
         items = groups[group]
-        texels = sum(it["w"] * it["h"] for it in items)
+        # 引擎装箱另给每个 sprite 预留 1px 边界（spritemgr 的 sr->w = w+1）
+        texels = sum((it["w"] + 1) * (it["h"] + 1) for it in items)
         # battle_* 同 bank（引擎里是一个 sprite_bank 连续装）；其他包各自独立
         bank = "battle" if group.startswith("battle") else group
         before = banks.get(bank, 0)
@@ -881,11 +870,10 @@ def main():
             meta = index.get(sid)
             if not meta:
                 continue
-            _pad = 0 if SOLID else PAD
             it = {"name": "p" + sid, "src_w": meta["width"], "src_h": meta["height"],
-                  "scale": s, "pad": _pad, "solid": SOLID}
-            it["w"] = max(1, int(round(meta["width"] * s))) + 2 * _pad
-            it["h"] = max(1, int(round(meta["height"] * s))) + 2 * _pad
+                  "scale": s, "pad": PAD}
+            it["w"] = max(1, int(round(meta["width"] * s))) + 2 * PAD
+            it["h"] = max(1, int(round(meta["height"] * s))) + 2 * PAD
             groups["battle"].append(it)
 
     rows, total_pages = summarize(groups, order)

@@ -1,0 +1,232 @@
+-- 弹道族回归：直线/三行/五向/分裂/喷菇/抛物线/地刺/追踪/玉米炮/防空。
+package.path = "./?.lua;" .. package.path
+
+local H = require "tests.lib.harness"
+local Rules = require "src.battle.rules"
+
+local function world(deck)
+	return H.world({ scene = "Day", deck = deck or {} })
+end
+
+local function night(deck)
+	return H.world({ scene = "Night", deck = deck or {} })
+end
+
+local function z(w, kind, row, col)
+	local zombie = H.spawn(w, kind, row)
+	zombie.x = w.board:col_center(col)
+	return zombie
+end
+
+local function hp_lost(zombie)
+	return zombie.max_hp - zombie.hp
+end
+
+H.section("直线射手索敌")
+do
+	local w = world({ "PeaShooter" })
+	H.plant(w, "PeaShooter", 3, 3)
+	H.tick(w, 2.0)
+	H.check("无僵尸不开火", #w.projectiles == 0, tostring(#w.projectiles))
+
+	local front = z(w, "NormalZombie", 3, 8)
+	H.tick(w, 3.0)
+	H.check("前方有僵尸才开火", hp_lost(front) > 0, tostring(hp_lost(front)))
+end
+
+do
+	-- 背后的僵尸不触发前向射击（防止直线射手向后空放）。
+	local w = world({ "PeaShooter" })
+	H.plant(w, "PeaShooter", 3, 5)
+	local back = z(w, "NormalZombie", 3, 2)
+	H.tick(w, 3.0)
+	H.check("背后僵尸不触发", hp_lost(back) == 0, tostring(hp_lost(back)))
+end
+
+H.section("无目标不开火")
+do
+	local w = world({ "ThreePeater" })
+	H.plant(w, "ThreePeater", 3, 3)
+	H.tick(w, 1.0)
+	H.check("三线射手不空放", #w.projectiles == 0, tostring(#w.projectiles))
+end
+
+do
+	local w = world({ "StarFruit" })
+	H.plant(w, "StarFruit", 3, 3)
+	H.tick(w, 1.0)
+	H.check("五向射手不空放", #w.projectiles == 0, tostring(#w.projectiles))
+end
+
+do
+	local w = world({ "SplitPea" })
+	H.plant(w, "SplitPea", 3, 3)
+	H.tick(w, 1.0)
+	H.check("分裂射手不空放", #w.projectiles == 0, tostring(#w.projectiles))
+end
+
+H.section("三行")
+do
+	local w = world({ "ThreePeater" })
+	H.plant(w, "ThreePeater", 2, 3)
+	local a, b, c = z(w, "NormalZombie", 2, 8), z(w, "NormalZombie", 3, 8), z(w, "NormalZombie", 4, 8)
+	H.tick(w, 5.0)
+	H.check("上行受伤", hp_lost(a) > 0)
+	H.check("本行受伤", hp_lost(b) > 0)
+	H.check("下行受伤", hp_lost(c) > 0)
+end
+
+do
+	-- 跨行弹道的 y 必须跟着行走；只改 row 不改 y 会让三发叠在同一高度。
+	local w = world({ "ThreePeater" })
+	H.plant(w, "ThreePeater", 2, 3)
+	z(w, "NormalZombie", 2, 8)
+	z(w, "NormalZombie", 3, 8)
+	z(w, "NormalZombie", 4, 8)
+	for _ = 1, 120 do
+		H.tick(w, 1 / 60)
+		if #w.projectiles > 0 then
+			break
+		end
+	end
+	local y_of = {}
+	for _, p in ipairs(w.projectiles) do
+		y_of[p.row] = p.y
+	end
+	H.check("三发覆盖 2/3/4 行", y_of[2] and y_of[3] and y_of[4],
+		tostring(#w.projectiles))
+	H.check("跨行弹道高度按行错开",
+		y_of[2] and y_of[3] and y_of[4] and y_of[2] ~= y_of[3] and y_of[3] ~= y_of[4],
+		tostring(y_of[2]) .. "/" .. tostring(y_of[3]) .. "/" .. tostring(y_of[4]))
+end
+
+H.section("五向")
+do
+	local w = world({ "StarFruit" })
+	H.plant(w, "StarFruit", 2, 3)
+	local a = z(w, "NormalZombie", 1, 8)
+	local b = z(w, "NormalZombie", 5, 8)
+	H.tick(w, 5.0)
+	H.check("最上行受伤", hp_lost(a) > 0)
+	H.check("最下行受伤", hp_lost(b) > 0)
+end
+
+H.section("分裂")
+do
+	local w = world({ "SplitPea" })
+	H.plant(w, "SplitPea", 5, 3)
+	local back = z(w, "NormalZombie", 3, 2)
+	local front = z(w, "NormalZombie", 3, 8)
+	H.tick(w, 3.0)
+	H.check("前向命中", hp_lost(front) > 0)
+	H.check("后向命中", hp_lost(back) > 0)
+end
+
+H.section("喷菇")
+do
+	local w = night({ "FumeShroom" })
+	H.plant(w, "FumeShroom", 2, 2)
+	local near = z(w, "NormalZombie", 2, 4)
+	local far = z(w, "NormalZombie", 2, 9)
+	H.tick(w, 1.0)
+	H.check("4 格内命中", hp_lost(near) > 0)
+	H.check("4 格外不命中", hp_lost(far) == 0)
+end
+
+H.section("忧郁菇 3x3")
+do
+	local w = night({ "GloomShroom" })
+	H.plant(w, "GloomShroom", 2, 3)
+	local up = z(w, "NormalZombie", 2, 4)
+	local mid = z(w, "NormalZombie", 3, 4)
+	local down = z(w, "NormalZombie", 4, 4)
+	local outside = z(w, "NormalZombie", 1, 4)
+	H.tick(w, 1.0)
+	H.check("上行受伤", hp_lost(up) > 0)
+	H.check("本行受伤", hp_lost(mid) > 0)
+	H.check("下行受伤", hp_lost(down) > 0)
+	H.check("3x3 外不命中", hp_lost(outside) == 0)
+end
+
+H.section("抛物线溅射")
+do
+	local w = world({ "Melonpult" })
+	H.plant(w, "Melonpult", 2, 3)
+	local same = z(w, "NormalZombie", 3, 5)
+	local adj = z(w, "NormalZombie", 4, 5)
+	H.tick(w, 4.0)
+	H.check("落点本行受伤", hp_lost(same) > 0)
+	H.check("落点邻行溅射", hp_lost(adj) > 0)
+end
+
+H.section("追踪")
+do
+	local w = H.world({ scene = "Pool", deck = { "CattailPlant" } })
+	H.plant(w, "CattailPlant", 2, 3)
+	local far = z(w, "NormalZombie", 5, 8)
+	H.tick(w, 4.5)
+	H.check("跨行命中", hp_lost(far) > 0)
+end
+
+H.section("玉米炮")
+do
+	local w = world({ "CobCannon" })
+	H.plant(w, "CobCannon", 2, 1)
+	local a = z(w, "NormalZombie", 5, 8)
+	local b = z(w, "NormalZombie", 4, 8)
+	H.tick(w, 4.5)
+	H.check("主目标受伤", hp_lost(a) > 0)
+	H.check("溅射邻行受伤", hp_lost(b) > 0)
+end
+
+H.section("地刺")
+do
+	local w = world({ "SpikeRock" })
+	H.plant(w, "SpikeRock", 3, 2)
+	local walker = z(w, "NormalZombie", 2, 3)
+	H.tick(w, 2.0)
+	H.check("踩上持续受伤", hp_lost(walker) > 0)
+	H.check("地刺不生成子弹", #w.projectiles == 0, tostring(#w.projectiles))
+end
+
+H.section("防空")
+do
+	local w = world({ "PeaShooter" })
+	H.plant(w, "PeaShooter", 2, 1)
+	local balloon = z(w, "BalloonZombie", 1, 8)
+	H.tick(w, 3.0)
+	H.check("普通豌豆打不到飞行", hp_lost(balloon) == 0, tostring(hp_lost(balloon)))
+
+	local w2 = world({ "Cactus" })
+	H.plant(w2, "Cactus", 2, 1)
+	local balloon2 = z(w2, "BalloonZombie", 1, 8)
+	H.tick(w2, 3.0)
+	H.check("防空植物能命中飞行", hp_lost(balloon2) > 0, tostring(hp_lost(balloon2)))
+end
+
+H.section("子弹清理")
+do
+	local w = world({ "StarFruit" })
+	H.plant(w, "StarFruit", 2, 3)
+	z(w, "NormalZombie", 1, 9)
+	H.tick(w, 8.0)
+	w:remove_plant(w:plant_at(2, 3))
+	H.tick(w, 6.0)
+	H.check("离场子弹被清理", #w.projectiles == 0, tostring(#w.projectiles))
+end
+
+H.section("分类投影")
+do
+	H.eq("三线射手 multi", Rules.plants.ThreePeater.projectile, "multi")
+	H.eq("杨桃 star", Rules.plants.StarFruit.projectile, "star")
+	H.eq("裂荚 split", Rules.plants.SplitPea.projectile, "split")
+	H.eq("大喷菇 fume", Rules.plants.FumeShroom.projectile, "fume")
+	H.eq("忧郁菇 aoe", Rules.plants.GloomShroom.aoe, true)
+	H.eq("西瓜 lob", Rules.plants.Melonpult.projectile, "lob")
+	H.eq("猫尾草 homing", Rules.plants.CattailPlant.projectile, "homing")
+	H.eq("玉米炮 cannon", Rules.plants.CobCannon.projectile, "cannon")
+	H.eq("地刺 spike", Rules.plants.SpikeRock.projectile, "spike")
+	H.eq("仙人掌防空", Rules.plants.Cactus.air_target, true)
+end
+
+H.finish()

@@ -15,6 +15,8 @@
 --   support   其余                           静态阻挡（未知机制的最小可玩兜底）
 local M = {}
 
+local Traits = require "src.battle.traits"
+
 M.plants = {}
 M.zombies = {}
 
@@ -43,6 +45,10 @@ local ALIASES = {
 
 local function lower(s)
 	return type(s) == "string" and string.lower(s) or ""
+end
+
+local function contains_id(id, word)
+	return string.find(lower(id), word, 1, true) ~= nil
 end
 
 local function has_tag(tags, want)
@@ -182,6 +188,67 @@ local function project_plant(id, p)
 		dense = env["合理密植"] == true,
 	}
 
+	-- 机制分类：一次性植物的效果族、射手弹道族、夜间植物。
+	-- 这些字段只描述行为族，具体数值仍用上面的客户端数据。
+	local tp = {
+		id = id, name = p.name, en = p.en,
+		tags = p.tags, categories = p.categories, kinds = p.kinds,
+		archetype = arch,
+	}
+	def.effect = Traits.effect_of(id, tp)
+	def.extra = Traits.extra_of(id)
+	def.span = Traits.span(id)
+	def.nocturnal = Traits.nocturnal(id, tp)
+	def.air_target = Traits.air_target(tp)
+	def.control = Traits.control(tp)
+	def.magnet = has_tag(p.tags, "磁力")
+	def.charm = has_tag(p.tags, "魅惑")
+	def.summon = has_tag(p.tags, "召唤")
+	def.thorns = has_tag(p.tags, "反伤")
+	def.heal = has_tag(p.tags, "治疗")
+	def.deathrattle = has_tag(p.tags, "亡语")
+	def.battlecry = has_tag(p.tags, "战吼")
+	def.ultimate = has_tag(p.tags, "大招")
+
+	if arch == "shooter" then
+		def.projectile = Traits.projectile_of(id, tp) or def.bullet or "pea"
+		if def.projectile == "snow" then
+			def.bullet = "snow"
+			def.slow = 3
+		end
+		if def.control and not def.slow then
+			def.slow = 3
+		end
+		if def.projectile == "lob" then
+			def.splash = true
+			def.air_target = true
+		elseif def.projectile == "fume" then
+			def.pierce = true
+			def.aoe = contains_id(id, "gloom")
+		elseif def.projectile == "multi" then
+			def.rows_span = 1
+		elseif def.projectile == "star" then
+			def.dirs = 5
+		elseif def.projectile == "split" then
+			def.split = true
+		elseif def.projectile == "homing" then
+			def.homing = true
+			def.air_target = true
+		elseif def.projectile == "spike" then
+			def.spike = true
+			def.bullet = nil
+		elseif def.projectile == "cannon" then
+			def.splash = true
+			def.cannon = true
+			def.air_target = true
+		end
+	end
+
+	-- 特殊非 instant 植物：寒冰菇/魅惑菇/咖啡豆仍走 effect 字段，但不进 explode。
+	if def.effect == "freeze" and arch ~= "instant" then
+		def.fuse = 1.5
+	end
+
 	if arch == "producer" then
 		def.sun = def.produce
 		def.interval = 24
@@ -194,7 +261,8 @@ local function project_plant(id, p)
 		def.first = math.min(0.8, def.interval)
 		def.bullet = looks_snow(p) and "snow" or "pea"
 		if def.bullet == "snow" then
-			def.slow = 3
+			-- 0 级寒冷一般持续 10s；移动与攻击速度都减半（见 world 的 COLD_SPEED）。
+			def.slow = 10
 		end
 		-- 骨骼里的枪口（Shoot/mouth 部件）→ 子弹出生点，按 118px 植物高度归一。
 		local rigs = rig_index()
@@ -254,6 +322,20 @@ local function project_zombie(id, z)
 		-- 「植物僵尸」会边走向左开火；「冲刺」遇到普通植物可以翻越一次
 		shooter = has_tag(tags, "植物僵尸"),
 		vault = has_tag(tags, "冲刺"),
+		-- tag 消费：磁力吸铁、召唤/亡语、玩偶匣/樱桃爆炸、暴怒、沉默。
+		metal = has_tag(tags, "铁器僵尸"),
+		summoner = has_tag(tags, "召唤"),
+		deathrattle = has_tag(tags, "亡语"),
+		jackbox = has_tag(tags, "玩偶匣爆炸"),
+		cherry_bomb = has_tag(tags, "樱桃爆炸"),
+		rage = has_tag(tags, "暴怒"),
+		silence = has_tag(tags, "沉默"),
+		summon_level = num(z.summonLevel, 1),
+		-- 飞行（气球僵尸）：普通子弹打不到，防空/抛物线/猫尾草可以。
+		flying = contains_id(id, "balloon") or contains_id(z.name, "气球"),
+		-- 雪橇车/冰车：沿路铺冰道，自己踩在冰道上时提速。
+		lays_ice = Traits.ice_rider(id),
+		ice_rider = Traits.ice_rider(id),
 		art = z.art,
 	}
 end

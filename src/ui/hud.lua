@@ -33,6 +33,10 @@ local TOP_BAR_H = 138
 local PANEL_R = 22
 local PANEL_TAIL = 26
 local SUN = { x = 24, y = 16, w = 252, h = 104 }
+-- 铲子/手套在暂停胶囊左侧；卡槽最多 11 张（到 x=1456）不打架。
+-- 图标用 APK 解包的正式切片（assets/fx/shovel、assets/fx/glove），由 battle_00 预载。
+local GLOVE = { x = 1564, y = 22, w = 100, h = 64 }
+local SHOVEL = { x = 1680, y = 22, w = 100, h = 64 }
 local PAUSE = { x = 1796, y = 22, w = 100, h = 64 }
 local BAR = { x = 1240, y = 1028, w = 380, h = 28 }
 local WAVE = { w = 216, h = 44, dx = 0, dy = -62 }
@@ -81,6 +85,18 @@ function Hud.new(level)
 
 	-- 暂停胶囊：青柠底
 	self.pause = theme.frame(PAUSE.x, PAUSE.y, PAUSE.w, PAUSE.h, c.lime, PAUSE.h / 2)
+
+	-- 铲子/手套：未选中用奶油底，选中换成青柠；手套冷却时压半透明遮罩。
+	-- 移动植物不只限有 gloveCD 的关卡：缺省冷却按 10s 算（build.lua），
+	-- 所以除 IZ 外都显示手套入口。
+	self.shovel_btn = theme.frame(SHOVEL.x, SHOVEL.y, SHOVEL.w, SHOVEL.h, c.cream, SHOVEL.h / 2)
+	self.shovel_on = theme.frame(SHOVEL.x, SHOVEL.y, SHOVEL.w, SHOVEL.h, c.lime, SHOVEL.h / 2)
+	self.show_glove = not self.iz
+	if self.show_glove then
+		self.glove_btn = theme.frame(GLOVE.x, GLOVE.y, GLOVE.w, GLOVE.h, c.cream, GLOVE.h / 2)
+		self.glove_on = theme.frame(GLOVE.x, GLOVE.y, GLOVE.w, GLOVE.h, c.lime, GLOVE.h / 2)
+		self.glove_dim = theme.chunk(GLOVE.w, GLOVE.h, MASK_COLOR, GLOVE.h / 2)
+	end
 
 	-- 种子卡：薄荷圆角卡 + 奶油立绘槽 + 黄色价签胶囊
 	self.card_shadow = theme.chunk(CARD_W + 4, CARD_H + 4, 0x33000000, CARD_R + 2)
@@ -199,6 +215,20 @@ function Hud:pause_at(x, y)
 	return x >= PAUSE.x and x < PAUSE.x + PAUSE.w and y >= PAUSE.y and y < PAUSE.y + PAUSE.h
 end
 
+function Hud:shovel_at(x, y)
+	if self.iz then
+		return false
+	end
+	return x >= SHOVEL.x and x < SHOVEL.x + SHOVEL.w and y >= SHOVEL.y and y < SHOVEL.y + SHOVEL.h
+end
+
+function Hud:glove_at(x, y)
+	if not self.show_glove then
+		return false
+	end
+	return x >= GLOVE.x and x < GLOVE.x + GLOVE.w and y >= GLOVE.y and y < GLOVE.y + GLOVE.h
+end
+
 -- 顶栏底色：底板只覆盖阳光胶囊与卡槽（APK 的种子槽是 804×88 的圆角木板）。
 -- 世界实体要比这一层更上：原版僵尸头会压过种子槽，见 src/scenes/battle.lua。
 function Hud:draw_band(batch)
@@ -209,6 +239,44 @@ end
 
 -- 阳光/卡片/暂停：画在世界实体之下（原版僵尸在 HUD 上层），棋盘上的
 -- 僵尸/植物/弹道会压过它们。波次进度单独留在上层，见 draw_wave。
+-- 阳光飞回动画的终点（HUD 太阳图标中心）；场景层用它做目标点，避免另写一份坐标。
+function Hud.sun_target()
+	return SUN.x + 22 + SUN_SIZE / 2, SUN.y + SUN.h / 2
+end
+
+-- 工具按钮内容：官方铲子/手套切片（battle_00 预载），不再做自绘/文字回退。
+local function draw_tool_button(batch, sprite, box)
+	local id = sprites.get(sprite)
+	if not id then
+		return
+	end
+	local w, h = sprites.size(sprite)
+	local s = math.min((box.w - 20) / w, (box.h - 14) / h)
+	batch:layer(s, box.x + (box.w - w * s) / 2, box.y + (box.h - h * s) / 2)
+	batch:add(id, 0, 0)
+	batch:layer()
+end
+
+-- 阳光数字的候选字号：从大往小挑，保证位数变多时仍然单行、不溢出胶囊。
+-- 3 号是 128px 标题，越降越大，不能进候选表。
+local SUN_STYLES = { 6, 5, 4, 2 }
+
+-- 战利品动画里 scene.sun_shown 是浮点（world.sun + f.value 累加），直接 tostring 会
+-- 显示成 "5090.0"，多一个后缀就折行到第二行、溢出胶囊。这里先取整，再按量宽挑字号。
+function Hud.sun_label(sun)
+	local str = tostring(math.floor((sun or 0) + 0.5))
+	local avail = SUN.w - 110
+	local style = SUN_STYLES[1]
+	for i = 1, #SUN_STYLES do
+		style = SUN_STYLES[i]
+		local wpx = text.measure(style, str)
+		if not wpx or wpx <= avail then
+			break
+		end
+	end
+	return style, str
+end
+
 function Hud:draw_top(batch, world, scene)
 	local c = theme.colors
 
@@ -217,7 +285,8 @@ function Hud:draw_top(batch, world, scene)
 	if not sun_art.draw(batch, SUN.x + 22 + SUN_SIZE / 2, SUN.y + SUN.h / 2, SUN_SIZE) then
 		batch:add(self.sun_fallback, SUN.x + 24, SUN.y + (SUN.h - 56) / 2)
 	end
-	text.draw(batch, 6, tostring(world.sun), SUN.x + 88, SUN.y, SUN.w - 110, SUN.h, c.text_ink, "l")
+	local sun_style, sun_str = Hud.sun_label(scene.sun_shown or world.sun)
+	text.draw(batch, sun_style, sun_str, SUN.x + 88, SUN.y, SUN.w - 110, SUN.h, c.text_ink, "l")
 
 	for _, card in ipairs(self:card_list(world)) do
 		local def = self:def_of(card.kind)
@@ -270,6 +339,21 @@ function Hud:draw_top(batch, world, scene)
 			self.dim:draw(batch, x, y)
 		end
 		::continue::
+	end
+
+	-- 铲子/手套（IZ 不显示铲子；移动工具除 IZ 外都显示）
+	if not self.iz then
+		local active = scene.tool == "shovel"
+		;(active and self.shovel_on or self.shovel_btn):draw(batch)
+		draw_tool_button(batch, "fx_shovel", SHOVEL)
+	end
+	if self.show_glove then
+		local active = scene.tool == "glove"
+		;(active and self.glove_on or self.glove_btn):draw(batch)
+		if (world.glove_timer or 0) > 0 then
+			self.glove_dim:draw(batch, GLOVE.x, GLOVE.y)
+		end
+		draw_tool_button(batch, "fx_glove", GLOVE)
 	end
 
 	-- 暂停胶囊
