@@ -251,7 +251,7 @@ do
 	app.cb.touch_begin(640, 360)
 	check("触摸按下：先移到落点，再按下",
 		log_count("move") == 1 and log_count("input") == 1, table.concat(LOG, ","))
-	check("触点按 framebuffer → 设计坐标换算",
+	check("触点按窗口 → 设计坐标换算",
 		math.abs(app.mouse.dx - 960) < 1e-6 and math.abs(app.mouse.dy - 540) < 1e-6,
 		("%s,%s"):format(tostring(app.mouse.dx), tostring(app.mouse.dy)))
 
@@ -266,6 +266,41 @@ do
 	app.cb.touch_begin(700, 300)
 	app.cb.touch_cancelled(700, 300)
 	check("触摸被系统打断也补松开", log_count("input") == 4, table.concat(LOG, ","))
+end
+
+-- 只统计回调次数会漏掉状态类型错误：用真实按钮验证按下和点击。
+do
+	package.loaded["soluna.material.quad"] = {}
+	package.loaded["src.ui.text"] = {}
+	local Button = require "src.ui.button"
+	local clicks = 0
+	local button = Button.new {
+		x = 400, y = 240, w = 160, h = 80,
+		on_click = function() clicks = clicks + 1 end,
+	}
+	local app = new_app()
+	local scene = app:switch("__probe")
+	function scene:mouse_button(_, key, state, x, y)
+		return button:mouse_button(key, state, x, y)
+	end
+
+	local cb = app:callbacks()
+	cb.touch_begin(320, 180)
+	check("手指落在按钮上时进入按下态", button.pressed and clicks == 0)
+	cb.touch_end(320, 180)
+	check("原地抬手只点击一次", not button.pressed and clicks == 1)
+	clicks = 0
+	cb.touch_begin(320, 180)
+	cb.touch_end(640, 360)
+	check("在按钮外抬手不点击", not button.pressed and clicks == 0)
+	cb.touch_begin(320, 180)
+	cb.touch_cancelled(320, 180)
+	check("系统取消清除按下态且不点击", not button.pressed and clicks == 0)
+	clicks = 0
+	cb.mouse_move(320, 180)
+	cb.mouse_button(0, 1)
+	cb.mouse_button(0, 0)
+	check("鼠标仍可正常点击", clicks == 1)
 end
 
 -- 7) 帧任务给 audio 的 dt 必须是「每帧步长」：Clock:tick() 返回的是累计时间，

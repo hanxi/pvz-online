@@ -159,29 +159,23 @@ function App:bind()
 	-- 触屏：sokol 把单指触摸单独发成 touch_begin/moved/end，且已经 preventDefault 掉
 	-- （浏览器不会再补发兼容鼠标事件），而场景只认鼠标。移动端没有 hover，手指第一次
 	-- 落点就是「移到这里」：按下前补一次 move，抬起时再 move 一次（松手位置可能和最后
-	-- 一次 moved 不同）。坐标已经是 framebuffer 物理像素，与 mouse_* 同一套坐标系
-	-- （见 3rd/soluna/src/appevent.h 的 get_xy / touch_message）。
-	local function touch_move(x, y)
-		self:mouse_move(x, y)
-	end
+	-- 一次 moved 不同）。Soluna 两种输入都用窗口逻辑坐标，按键状态用整数 1/0。
 	self.cb.touch_begin = function(x, y)
-		touch_move(x, y)
-		self.cb.mouse_button(0, true)
+		self:mouse_move(x, y)
+		self.cb.mouse_button(0, 1)
 	end
-	self.cb.touch_moved = function(x, y)
-		touch_move(x, y)
-	end
+	self.cb.touch_moved = self.cb.mouse_move
 	self.cb.touch_end = function(x, y)
-		touch_move(x, y)
-		self.cb.mouse_button(0, false)
+		self:mouse_move(x, y)
+		self.cb.mouse_button(0, 0)
 	end
 	self.cb.touch_cancelled = function()
-		-- 被系统手势打断（来电、切后台）：按松开处理，别让按钮卡在 pressed
-		self.cb.mouse_button(0, false)
+		-- 系统中断时在界面外松开，避免触发点击或把拖动中的滑条移到最左端。
+		top_call("mouse_button", 0, 0, -1, -1)
 	end
 
 	self.cb.window_resize = function(w, h)
-		-- Web 端 high_dpi 下这里是 framebuffer（物理）像素，与 Canvas.scale 同一坐标系
+		-- Soluna 的窗口尺寸与输入坐标都已换算为逻辑像素。
 		self.canvas:resize(w, h)
 		top_call("window_resize", w, h)
 	end
