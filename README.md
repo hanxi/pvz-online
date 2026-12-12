@@ -226,6 +226,9 @@ make audit-visuals   # src 里彩色 quad 占位计数（基线只减不增）
 
 ## 图集与流式资源
 
+图集按缩放后的内容尺寸打包，保留原始 pivot，不额外补边。Soluna `bf26cfc` 创建图集页时
+可能残留旧像素，缩放后可见矩形暗边。详见[原因和复测步骤](docs/issue-texquad-uv-bleed.md)。
+
 图集不能卸载：页只增不减，`load_sprites` 会重排并整页重传最后一页，所以资源在构建期按
 「装载时机」分包（机制与各类资源口径见 [docs/engine-notes.md](docs/engine-notes.md) 第 5 节）：
 

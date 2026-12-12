@@ -171,7 +171,7 @@ gen/ build/    管线生成物
 | `subprocess::spawn: No such file or directory` | 缺 ninja：Linux `apt install ninja-build`，macOS `brew install ninja` |
 | `make rigs` 报 `anim-rigs/Xxx.json` 不存在 | 清单文件名要与 `assets/anim-rigs/*.json` 对齐；从外部快照刷新用 `ASSET_SRC=...` |
 | `gen/rigs/tier_*.lua` 被离线工具当骨架 | `audit_rigs.lua` / `seam_scan.py` 已跳过 `tier_` 前缀；新增工具同样过滤 |
-| 植物/阳光/卡面/图标周围出现贴边的矩形亮线或方块 | 图集 sprite 之间没留白：引擎采样 uv 是 `[x+1, x+1+w]`，最外圈片元会越界取到邻居的像素（被放大几倍的部件如 `Shadow` 7.16 倍会让整块矩形显形）。`tools/atlas_plan.py` 的 `PAD = 1` 必须作用于**所有独立贴图**（部件/fx/cards/立绘，只有 `bg_*` 背景贴片除外，留白会在拼接处露缝），改完重跑 `make assets rigs`。**不要用 `.dl` 的 `solid : true`**：引擎对 solid 走 `noalpha` 管线，透明区会画成黑块 |
+| 植物/阳光/卡面/图标周围出现矩形亮线或半透明暗边 | 等待 Soluna 上游修复图集初始化，项目侧不包装 `image.new`。按内容尺寸打包，保留原始 pivot，不恢复补边、RGB 扩散、低 alpha 角点或原点补偿。从选关页进入 `100093`，复测 1366×768 DPR 2 和 1280×720 DPR 1。[原因和验收步骤](docs/issue-texquad-uv-bleed.md) |
 | 换关后植物/背景周围多出一块淡色矩形 | 外部材质 stream 缓存没按图集代数失效：`load_sprites` 重排末页会改同一 sprite 的 uv，把 uv 烘进 stream 的缓存（`rig.lua` 的 `ext_streams`、`battle.lua` 的 `bg_streams`）必须比较 `sprites.epoch` 后整体重建。回归在 `tests/render.lua` |
 | 显存暴涨 | 图集总量在构建期定死；看 `build/atlas/budget.json` 与 `make atlas-report`，不要恢复“每实体一个 .dl” |
 | `make audit-assets` 报闭包外文件 / 指纹不一致 | 前者 `make assets-prune` 确认后 `--write`；后者 `make assets-update`；两者都要重跑 `make verify` |

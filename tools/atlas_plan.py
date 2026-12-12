@@ -28,7 +28,7 @@ build/atlas/<group>.dl          soluna sprite bundle
 gen/data/atlas.lua              name -> { bundle, w, h }（sprites.size 查表用）
 gen/data/stream.lua             流式加载：包顺序 / 每包文件 / 实体 -> 包（运行时门控用）
 build/stream_plan.json          同一份数据的 JSON（website 生成分层 manifest 用）
-build/atlas/parts_plan.json     部件 sid -> { w, h, f, pad, file }（export_rig  用）
+build/atlas/parts_plan.json     部件 sid -> { w, h, f, file }（export_rig 用）
 build/atlas/entity_bundles.json 实体 id -> { bundles, rig }（export_rig 写 bundle 字段用）
 build/atlas/budget.json         每组页数 / 像素 / 显存
 
@@ -73,26 +73,6 @@ DPR_MIN, DPR_MAX = 0.25, 1.0
 # 裁剪前的安全余量（缩放动画、特写镜头）
 DPR_HEADROOM = 1.25
 
-# 源图四周留 1px 透明空白，所有独立贴图都要留（背景贴片除外，见 apply_size）。
-#
-# 原因：引擎装箱只给每个 sprite 预留 1px（spritemgr 的 sr->w = w+1），而 uv 是
-# [x+1, x+1+w]，最外圈片元的采样中心落在 x+w+0.5 —— 压在矩形外紧邻的下一张图上，
-# 双线性过滤会混进邻居的像素。整个 sprite 四边因此各有一圈 1px 杂色线，被放大几倍
-# 的部件（Shadow 拉 7.16 倍）会让整块矩形显形。留 1px 空白后，末片元混进来的是
-# 双方各自那 1px 透明边，线就没了。
-#
-# 背景贴片同样留白，但填的是复制来的边缘（extrude）：它们是连续图像切块，透明
-# 空白会在拼接处露出 1px 缝，复制边缘既无缝又同样能隔开邻居。
-#
-# 注意别只给骨骼部件留白：fx（阳光）、卡面、工具图标、立绘都会出现同样的贴边线，
-# 背景（唯一没留白的邻居）也会把内容混给邻近的部件。
-#
-# 不要改用 .dl 的 solid : true：引擎对 solid 走 noalpha 管线（material_default.c），
-# 透明区域会被画成黑块。
-#
-# 改了必须重跑 `make assets rigs`：矩形宽高变了，rig 的部件 pivot 要跟着重算。
-PAD = 1
-
 # 流式分包：每个战斗包的像素预算（≈1 页原始像素）。超出就切下一个包。
 # 包越小，进关要下的字节越少；页尾重排重传的次数变多（每次进关 1~2 次，毫秒级）。
 BUNDLE_TEXEL = int(PAGE * PAGE * FILL_EST)
@@ -126,33 +106,6 @@ def load_json(path):
 def image_size(path):
     with Image.open(path) as im:
         return im.size
-
-
-def pad_image(im, pad):
-    """四周各加 pad 像素空白，返回放大后的图。"""
-    w, h = im.size
-    out = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
-    out.paste(im, (pad, pad))
-    return out
-
-
-def extrude(im, pad):
-    """四周各复制 pad 像素（等价 numpy.pad 的 mode='edge'）。
-
-    背景贴片用：它们拼接成一张连续图像，四周若是透明空白会在拼接处露出 1px 缝；
-    复制自己的边缘既不会缝，也能让邻居采样到的仍是本图的边缘色。
-    """
-    w, h = im.size
-    out = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
-    out.paste(im, (pad, pad))
-    out.paste(im.crop((0, 0, w, 1)).resize((w, pad), Image.NEAREST), (pad, 0))
-    out.paste(im.crop((0, h - 1, w, h)).resize((w, pad), Image.NEAREST), (pad, pad + h))
-    out.paste(im.crop((0, 0, 1, h)).resize((pad, h), Image.NEAREST), (0, pad))
-    out.paste(im.crop((w - 1, 0, w, h)).resize((pad, h), Image.NEAREST), (pad + w, pad))
-    for sx, sy, dx, dy in ((0, 0, 0, 0), (w - 1, 0, pad + w, 0),
-                           (0, h - 1, 0, pad + h), (w - 1, h - 1, pad + w, pad + h)):
-        out.paste(im.crop((sx, sy, sx + 1, sy + 1)).resize((pad, pad), Image.NEAREST), (dx, dy))
-    return out
 
 
 # ---------------------------------------------------------------- 骨骼部件
@@ -678,16 +631,8 @@ def apply_size(it):
             scale = min(scale, cap / float(longest))
     it["w"] = max(1, int(round(w * scale)))
     it["h"] = max(1, int(round(h * scale)))
-    # 降采样比只按内容算：补边进来的那几列不属于「屏上尺寸 / 贴图像素」
     it["scale"] = it["w"] / float(w)
     it["src_w"], it["src_h"] = w, h
-    # 所有贴图都留白：邻居若是没留白的贴图，越界取样会混到它的内容（见 PAD）。
-    # 背景自己也留，但填的是复制过来的边缘（extrude），避免拼接处露 1px 缝。
-    it["pad"] = PAD
-    it["w"] += 2 * PAD
-    it["h"] += 2 * PAD
-    if str(it["name"]).startswith("bg_"):
-        it["extrude"] = True
     return it
 
 
@@ -700,12 +645,10 @@ def write_group(group, pages, out_dir):
         for it in pg["items"]:
             with Image.open(it["src"]) as im:
                 im = im.convert("RGBA")
-                pad = it.get("pad", 0)
-                cw, ch = it["w"] - 2 * pad, it["h"] - 2 * pad
+                cw, ch = it["w"], it["h"]
                 if (cw, ch) != im.size:
                     im = im.resize((cw, ch), Image.LANCZOS)
-                canvas.paste(extrude(im, pad) if it.get("extrude") else pad_image(im, pad),
-                             (it["x"], it["y"]))
+                canvas.paste(im, (it["x"], it["y"]))
             entries.append((it["name"], "%s/p%02d.png" % (group, pi),
                             it["x"], it["y"], it["w"], it["h"]))
         canvas.save(bundle_dir / ("p%02d.png" % pi), "PNG", optimize=True)
@@ -871,9 +814,9 @@ def main():
             if not meta:
                 continue
             it = {"name": "p" + sid, "src_w": meta["width"], "src_h": meta["height"],
-                  "scale": s, "pad": PAD}
-            it["w"] = max(1, int(round(meta["width"] * s))) + 2 * PAD
-            it["h"] = max(1, int(round(meta["height"] * s))) + 2 * PAD
+                  "scale": s}
+            it["w"] = max(1, int(round(meta["width"] * s)))
+            it["h"] = max(1, int(round(meta["height"] * s)))
             groups["battle"].append(it)
 
     rows, total_pages = summarize(groups, order)
@@ -906,12 +849,12 @@ def main():
     for group in order:
         items = groups[group]
         for it in items:
-            atlas.append((it["name"], group, it["w"], it["h"]))
+            w, h = it["w"], it["h"]
+            atlas.append((it["name"], group, w, h))
             if "sid" in it:
                 f = 1.0 / it["scale"]
                 parts_plan[it["sid"]] = {
-                    "w": it["w"], "h": it["h"], "f": round(f, 6),
-                    "pad": it.get("pad", 0),
+                    "w": w, "h": h, "f": round(f, 6),
                     "file": "%s/p%02d.png" % (group, it["page"]),
                 }
     # 上一次打包留下、这次不再产出的包（目录与 .dl）要清掉：

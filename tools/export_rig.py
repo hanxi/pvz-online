@@ -549,12 +549,7 @@ def export_rig(key, rig_file, kind, index, plan):
             w = trim.get("w", meta["width"])
             h = trim.get("h", meta["height"])
             f = trim.get("f", 1.0)
-            # atlas_plan 给独立贴图四周留了 pad 像素空白，pivot 要换算到留白后的贴图：
-            # 内容左边多了 pad 列，所以 pivot 的像素位置 = pad + px0 * 内容宽。
-            pad = trim.get("pad", 0)
-            cw, ch = w - 2 * pad, h - 2 * pad
-            px = (pad + meta["pivot"][0] * cw) / float(w) if w else meta["pivot"][0]
-            py = (pad + meta["pivot"][1] * ch) / float(h) if h else meta["pivot"][1]
+            px, py = meta["pivot"]
             lines.append("\t\t[%d] = { %d, %d, %s, %s, %s }," % (
                 sid, w, h, num(px), num(py), num(f)))
         lines.append("\t},")

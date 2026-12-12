@@ -43,10 +43,6 @@ ROOT = Path(__file__).resolve().parent.parent
 PARTS_DIR = ROOT / "build/parts"
 SRC_PARTS_DIR = ROOT / "assets/anim-parts"   # 原始部件贴图（atlas_plan 会再按屏占比裁一份进 battle.dl）
 
-# 留白用打包侧的同一份实现：gen/rigs 的 w/h 里已经含了那 2px，
-# 离线工具必须复刻同样的像素，否则会与图集差 2px（历史踩点：f 因子漏乘同理）。
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from atlas_plan import pad_image  # noqa: E402
 DEFAULT_OUT = ROOT / "build/review"
 BG = (34, 40, 32, 255)          # 展示用底色（深草绿），接近战斗场景
 ALPHA_ON = 64                   # alpha >= 该值视为不透明（部件边缘有抗锯齿）
@@ -169,13 +165,9 @@ def load_part_images(key, frames):
             if not path.exists():
                 sys.exit(f"缺少部件贴图 {PARTS_DIR / key}/*.png 与 {path}（先跑 make assets）")
             img = Image.open(path).convert("RGBA")
-            # 统一压到元数据里的屏上像素尺寸（w,h），与运行时用的图集格子一致；
-            # 其中四周各 pad 像素是 atlas_plan 留的白（或复制的边缘），这里同样要留
-            pad = max(0, (p["sw"] - img.width) // 2)
-            cw, ch = p["sw"] - 2 * pad, p["sh"] - 2 * pad
+            cw, ch = p["sw"], p["sh"]
             if img.size != (cw, ch):
                 img = img.resize((cw, ch), Image.LANCZOS)
-            img = pad_image(img, pad)
             cache[p["sid"]] = img
     return cache
 

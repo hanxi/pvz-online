@@ -307,6 +307,7 @@ audit-atlas:
 		$(ATLAS_BUILD_ARGS) $(ARGS)
 
 test: host-lua
+	$(PYTHON) tests/atlas.py
 	$(HOST_LUA) tests/run.lua
 	$(HOST_LUA) tests/content.lua
 	$(HOST_LUA) tests/modes.lua
