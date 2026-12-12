@@ -102,11 +102,10 @@ function App:gate_frame(scene)
 			local degraded = assets.note_timeout()
 			print(("[ASSETS] 等待超时（%s），先按缺资源进场景%s"):format(
 				tostring(gate.label), degraded and "，已降级" or ""))
-			self:run_enter(scene)
-			return true
+		else
+			assets.note_ready()
 		end
-		-- 就绪：图集刚 ensure，页上传在下一帧 render.frame 开头，隔一帧再进场景
-		assets.note_ready()
+		-- 超时也可能装了部分已就绪的包，等下一帧上传完图集页再进场景。
 		scene.settle = true
 		return true
 	end

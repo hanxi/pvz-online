@@ -249,17 +249,18 @@ function M.hub_need()
 	return make_need(files, { "cards" }, "正在准备关卡列表")
 end
 
--- 所有文件都到本地了吗（到了就不用挂起场景）
-function M.all_ready(need)
-	if not need then
-		return true
-	end
-	for _, path in ipairs(need.files or {}) do
+local function files_ready(files)
+	for _, path in ipairs(files) do
 		if not M.ready(path) then
 			return false
 		end
 	end
 	return true
+end
+
+-- 所有文件都到本地了吗（到了就不用挂起场景）
+function M.all_ready(need)
+	return not need or files_ready(need.files or {})
 end
 
 local Gate = {}
@@ -307,7 +308,8 @@ function Gate:update(dt)
 	return "waiting"
 end
 
--- 就绪后把包装进引擎、按需导入字体。
+-- 超时或降级时也会进场景，只把清单和页图都到齐的包装进引擎。
+-- 否则引擎读不到文件，sprites.ensure 还会把这次失败记到本次运行结束。
 -- 图集页上传发生在下一帧 render.frame 开头，所以调用方要隔一帧再进场景
 -- （见 src/app.lua 的 settle 分支）。
 function M.install(need)
@@ -316,7 +318,7 @@ function M.install(need)
 	end
 	local sprites = require "src.view.sprites"
 	for _, name in ipairs(need.bundles or {}) do
-		if sprites.ensure then
+		if sprites.ensure and files_ready(M.bundle_files(name)) then
 			sprites.ensure(name)
 		end
 	end

@@ -72,7 +72,7 @@ Web 端的开关分两类：
 | `M.ready(path)` | 文件是否存在（`soluna.lfs.attributes`，结果 memo） |
 | `M.gate(need)` | 有缺文件返回挂起门，否则 nil |
 | `Gate:update(dt)` | `waiting` / `ready` / `timeout`；每 `M.poll`（默认 6）帧查一次 |
-| `M.install(need)` | 就绪后 `sprites.ensure` + `fonts.ensure` |
+| `M.install(need)` | `sprites.ensure` 只装清单和页图齐备的包，另按需 `fonts.ensure` |
 | `M.note_timeout()` | 连续 `strikes` 次超时才降级 |
 | `M.tick()` | 启动 2s 后检查站点壳写的跨线程探针 |
 
@@ -81,6 +81,9 @@ Web 端的开关分两类：
 `load_sprites` 会让出，回调里让出会让主循环跑到还没 `enter` 的场景帧（nil 字段）。
 `pending` / `entering` / `settle` 期间丢弃输入；装包后隔一帧再 `enter`
 （图集页上传发生在下一帧开头）。回归在 `tests/app.lua`。
+
+超时或全局降级时仍可进入场景。未下载齐备的图集包留到下次进场景时装载，
+晚到的骨架聚合表也能继续加载。回归在 `tests/stream.lua`。
 
 ## 站点壳
 

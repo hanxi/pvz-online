@@ -11,6 +11,7 @@
 -- soluna 的变换只有「单标量缩放 + 旋转 + 平移」，非均匀缩放取 (sx+sy)/2；
 -- 镜像（僵尸掉头）走 extlua 外部材质 perspective_quad（见 src/material/perspective_quad.lua）。
 local rigs = require "gen.rigs"
+local assets = require "src.boot.assets"
 local sprites = require "src.view.sprites"
 local pq_stream = require "src.view.pq_stream"
 
@@ -104,7 +105,8 @@ local function load_data(key)
 	-- 别退回逐实体文件（那会把站点请求数从 40 个拉到 600+）。
 	if info.tier then
 		local cached = tier_cache[info.tier]
-		if cached == nil then
+		-- 弱网下页图可能先到，骨架聚合表晚到时保留下一次加载的机会。
+		if cached == nil and (not assets.enabled or assets.ready(info.tier:gsub("%.", "/") .. ".lua")) then
 			local ok, data = pcall(require, info.tier)
 			cached = (ok and type(data) == "table") and data or false
 			tier_cache[info.tier] = cached
@@ -214,6 +216,10 @@ function M.available(key)
 end
 
 function M.new(key, opts)
+	local bundle = rigs[key] and ensure_bundle(key)
+	if not bundle then
+		return nil
+	end
 	local data = load_data(key)
 	if not data then
 		return nil
@@ -223,10 +229,6 @@ function M.new(key, opts)
 		data.prepared = true
 	end
 	-- 构造期把 sid 解析成全局 sprite id，绘制循环里不再拼 "p"..sid
-	local bundle = ensure_bundle(key)
-	if not bundle then
-		return nil      -- battle 图集还没轮到本帧上传，下一帧再建
-	end
 	if not data.sids then
 		data.sids = {}
 		for sid in pairs(data.sprites or {}) do

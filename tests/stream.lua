@@ -348,6 +348,73 @@ do
 	check("enter 后不再挂起", app:top().gate == nil and not app:top().settle)
 end
 
+-- 超时和全局降级都允许进场景，后台继续送到的资源应能在之后使用。
+do
+	local name = stream.common
+	local dl = "build/atlas/" .. name .. ".dl"
+	local files = assets.bundle_files(name)
+	local present = {}
+	local attempts = 0
+	package.loaded["soluna"].load_sprites = function(path)
+		if path == dl then
+			attempts = attempts + 1
+			for _, file in ipairs(files) do
+				assert(present[file], "缺少图集文件 " .. file)
+			end
+		end
+		return {}
+	end
+	package.loaded["src.view.sprites"] = nil
+	local sprites = require "src.view.sprites"
+	local rig = require "src.view.rig"
+	local key = "LateStreamRig"
+	local tier = "gen.rigs.tier_late_test"
+	local tier_path = "gen/rigs/tier_late_test.lua"
+	require("gen.rigs")[key] = { tier = tier }
+	stream.entities[key] = { bundles = { name } }
+	package.preload[tier] = function()
+		assert(present[tier_path], "骨架文件尚未到达")
+		return { [key] = { clips = {}, parts = {} } }
+	end
+
+	assets.reset()
+	assets.check = function(path) return present[path] == true end
+	assets.timeout = 0
+	local App = require "src.app"
+	local app = App.new({ batch = { layer = function() end }, width = 1280, height = 720 })
+	package.loaded["src.scenes.late_stream_test"] = {
+		preload = function()
+			return assets.make_need(files, { "cards", name }, "测试")
+		end,
+		enter = function(self) self.entered = true end,
+		frame = function() end,
+	}
+	for _, path in ipairs(assets.bundle_files("cards")) do
+		present[path] = true
+	end
+	local scene = app:switch "late_stream_test"
+	app:frame()
+	check("超时只装齐备的图集包", attempts == 0 and sprites.bundle("cards") ~= nil)
+	check("超时装包后也隔一帧再进场景", not scene.entered)
+	app:frame()
+	check("资源晚到时仍能进场景", scene.entered == true)
+
+	assets.degraded = true
+	present[dl] = true
+	app:switch "late_stream_test"
+	app:frame()
+	check("只有 .dl 时不装图集包", attempts == 0 and sprites.bundle(name) == nil)
+	for _, path in ipairs(files) do
+		present[path] = true
+	end
+	app:switch "late_stream_test"
+	app:frame()
+	check("图集补齐后重新进场会装包", attempts == 1 and sprites.bundle(name) ~= nil)
+	check("骨架文件晚到时暂用兜底", rig.new(key) == nil)
+	present[tier_path] = true
+	check("骨架文件到达后可以创建实例", rig.new(key) ~= nil)
+end
+
 print("")
 if failures > 0 then
 	print(("FAILED: %d"):format(failures))
