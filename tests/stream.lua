@@ -294,6 +294,19 @@ do
 		end
 	end
 
+	do
+		local Adventure = require "src.modes.adventure"
+		local level = assert(Adventure.plan(7, 6, { 1, 3, 13 }))
+		local files = {}
+		for _, file in ipairs(assets.level_need(nil, Adventure.assets(level)).files) do
+			files[file] = true
+		end
+		for _, kind in ipairs({ "DollDiamond", "DollGold", "DollSilver", "Present", "Chomper" }) do
+			local unit = stream.entities[kind]
+			check("第 7 关预载换形与礼盒产物 " .. kind, unit and unit.rig and files[unit.rig] == true)
+		end
+	end
+
 	-- 教程关 usePlant 为空，Build 会退回起步卡组（向日葵/寒冰射手等）；
 	-- need 必须按同一份卡组收集包，否则它们的头/射击部件（battle_01）不会装。
 	do

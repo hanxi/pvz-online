@@ -22,6 +22,26 @@ local function hp_lost(zombie)
 	return zombie.max_hp - zombie.hp
 end
 
+H.section("套娃脱甲")
+do
+	local w = world()
+	local target = z(w, "DollDiamond", 3, 6)
+	local id, x = target.id, target.x
+	target.wave = 2
+	for _, expected in ipairs({ "DollGold", "DollSilver", "ConeZombie" }) do
+		w.projectiles[1] = { kind = "pea", row = 3, x = x - 16, y = target.y - 40, dmg = target.armor_hp }
+		w:update_projectiles(1 / 60)
+		H.check("脱甲换成 " .. expected, target.kind == expected and target.hp == Rules.zombies[expected].hp)
+		H.check("换形保持位置和所属波次", #w.zombies == 1 and target.id == id and target.x == x
+			and target.wave == 2 and w.stats.killed == 0)
+	end
+	local lethal = z(w, "DollDiamond", 4, 6)
+	w.projectiles[1] = { kind = "pea", row = 4, x = lethal.x - 16, y = lethal.y - 40, dmg = lethal.hp }
+	w:update_projectiles(1 / 60)
+	H.check("致死伤害不生成下一层套娃", lethal.state == "die" and lethal.kind == "DollDiamond"
+		and #w.zombies == 2 and w.stats.killed == 1)
+end
+
 H.section("直线射手索敌")
 for _, lethal in ipairs({ false, true }) do
 	local w = world()

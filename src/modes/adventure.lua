@@ -5,6 +5,7 @@ local Rules = require "src.battle.rules"
 
 local M = { max_cards = 10 }
 local GLOVE_UNLOCK_STAGE = 3
+local PRESENT_PLANTS = { "PeaShooter", "SunFlower", "WallNut", "PotatoMine", "CherryBomb", "Chomper" }
 
 local function second_lawn()
 	return {
@@ -73,13 +74,71 @@ local function fifth_lawn()
 	}
 end
 
+local function sixth_lawn()
+	return {
+		sun = 500,
+		seed = 20261214,
+		waves = {
+			{ at = 19, list = { "NormalZombie" }, rows = { 2 } },
+			{ at = 37, list = { "ConeZombie", "NormalZombie" }, rows = { 5, 1 } },
+			{ at = 58, list = { "BucketZombie", "NormalZombie" }, rows = { 3, 4 } },
+			{ at = 81, list = { "FlagZombie", "ConeZombie", "ConeZombie", "NormalZombie" },
+				rows = { 2, 3, 5, 1 }, big = true },
+			{ at = 102, list = { "DollDiamond", "NormalZombie" }, rows = { 2, 4 } },
+			{ at = 137, list = { "FlagZombie", "BucketZombie", "ConeZombie", "BucketZombie", "NormalZombie" },
+				rows = { 5, 1, 3, 4, 2 }, big = true, final = true },
+		},
+	}
+end
+
+local function seventh_lawn()
+	return {
+		sun = 500,
+		seed = 20261215,
+		waves = {
+			{ at = 15, list = { "NormalZombie" }, rows = { 5 } },
+			{ at = 35, list = { "ConeZombie", "NormalZombie" }, rows = { 4, 2 } },
+			{ at = 60, list = { "FlagZombie", "ConeZombie", "BucketZombie" }, rows = { 5, 1, 3 }, big = true },
+			{ at = 83, list = { "CherryPaperZombie", "NormalZombie" }, rows = { 2, 4 } },
+			{ at = 108, list = { "FlagZombie", "BucketZombie", "DollDiamond" }, rows = { 3, 5, 1 }, big = true },
+			{ at = 132, list = { "ConeZombie", "CherryPaperZombie", "NormalZombie" }, rows = { 3, 4, 2 } },
+			{ at = 164, list = { "FlagZombie", "BucketZombie", "ConeZombie", "CherryPaperZombie", "ConeZombie" },
+				rows = { 1, 2, 5, 3, 4 }, big = true, final = true },
+		},
+	}
+end
+
+local function eighth_lawn()
+	return {
+		sun = 500,
+		seed = 20261216,
+		waves = {
+			{ at = 18, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 40, list = { "NormalZombie", "BucketZombie" }, rows = { 5, 2 } },
+			{ at = 64, list = { "FlagZombie", "DoorZombie", "NormalZombie" }, rows = { 4, 1, 3 }, big = true },
+			{ at = 85, list = { "IronPeaZombie", "DoorZombie" }, rows = { 5, 2 } },
+			{ at = 110, list = { "FlagZombie", "BucketNutZombie", "BucketZombie" }, rows = { 1, 3, 4 }, big = true },
+			{ at = 134, list = { "IronPeaZombie", "NormalZombie", "BucketNutZombie" }, rows = { 2, 3, 5 } },
+			{ at = 166, list = { "FlagZombie", "DoorZombie", "IronPeaZombie", "BucketNutZombie", "BucketZombie" },
+				rows = { 5, 2, 1, 4, 3 }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, reward = "CherryBomb", wave_start_plant = "SunFlower" },
 	{ level = second_lawn, reward = "WallNut" },
 	{ level = third_lawn, reward = "glove" },
 	{ level = fourth_lawn, reward = "PotatoMine" },
 	{ level = fifth_lawn, reward = "Chomper" },
+	{ level = sixth_lawn, reward = "Present" },
+	{ level = seventh_lawn, wave_start_present = true },
+	{ level = eighth_lawn, reward = "TallNut" },
 }
+
+function M.can_enter(stage, cleared)
+	return stages[stage] ~= nil and stage <= cleared + 1
+end
 
 function M.resume(cleared)
 	return math.min(cleared + 1, #stages)
@@ -93,8 +152,9 @@ function M.reward(stage)
 	return stages[stage] and stages[stage].reward or nil
 end
 
-function M.wave_start_plant(stage)
-	return stages[stage] and stages[stage].wave_start_plant or nil
+function M.required_plant(stage)
+	local spec = stages[stage]
+	return spec and (spec.wave_start_plant or spec.wave_start_present and "Present") or nil
 end
 
 function M.cards(cleared)
@@ -114,7 +174,7 @@ function M.cards(cleared)
 end
 
 function M.plan(stage, cleared, picks)
-	if not stages[stage] or stage > cleared + 1 or type(picks) ~= "table"
+	if not M.can_enter(stage, cleared) or type(picks) ~= "table"
 		or #picks == 0 or #picks > M.max_cards then
 		return nil
 	end
@@ -137,16 +197,19 @@ function M.plan(stage, cleared, picks)
 			return nil
 		end
 	end
-	local wave_start_plant = M.wave_start_plant(stage)
-	if wave_start_plant and not mains[wave_start_plant] then
+	local required = M.required_plant(stage)
+	if required and not mains[required] then
 		return nil
 	end
-	local level = stages[stage].level()
+	local spec = stages[stage]
+	local level = spec.level()
 	level.board = Board.of("Day")
 	level.sceneKey = "Day"
 	level.deck = deck
 	level.card_slots = slots
-	level.wave_start_plant = wave_start_plant
+	level.wave_start_plant = spec.wave_start_plant
+	level.wave_start_present = spec.wave_start_present
+	level.present_plants = mains.Present and PRESENT_PLANTS or nil
 	level.glove_enabled = cleared >= GLOVE_UNLOCK_STAGE
 	level.glove_cd = 10
 	return level
@@ -167,6 +230,7 @@ function M.assets(level)
 		sceneKey = level.sceneKey,
 		usePlant = level.deck,
 		prePlant = level.pre,
+		presentPlants = level.present_plants,
 		zombiesToAppear = zombies,
 	}
 end

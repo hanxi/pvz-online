@@ -874,12 +874,33 @@ do
 	local SeedSelect = require "src.scenes.seed_select"
 	local Battle = require "src.scenes.battle"
 	local Adventure = require "src.modes.adventure"
+	local function active_defense(w)
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and zombie.hp <= 1800
+				and (zombie.kind == "CherryPaperZombie" or zombie.kind == "IronPeaZombie") then
+				local col, row = w.board:cell_at(zombie.x, zombie.y - 1)
+				if col and (w:plant(col, row, "CherryBomb") or w:plant(col - 1, row, "CherryBomb")) then
+					return true
+				end
+			end
+		end
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and zombie.x > w.board:col_center(4) + 30
+				and zombie.x < w.board:col_center(9) + 30 then
+				if w:plant(5, zombie.row, "WallNut") or w:plant(6, zombie.row, "PotatoMine") then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
 	local function finish_adventure(battle)
 		battle.intro_active = false
 		local w = battle.world
 		w.auto_sun = true
-		for tick = 1, 60 * 250 do
-			if tick % 15 == 0 then
+		for tick = 1, 60 * 310 do
+			if tick % 15 == 0 and not (battle.adventure_stage >= 7 and active_defense(w)) then
 				for row = 1, w.board.rows do
 					if not w:plant_at(2, row) and w:plant(2, row, "PeaShooter") then
 						break
@@ -1101,7 +1122,7 @@ do
 	local replay = setmetatable({}, { __index = SeedSelect })
 	replay:enter(app)
 	replay:frame(app, 0)
-	check("通关后重开可在六种植物中选卡", replay.stage == 5 and #replay.panels == 6
+	check("旧档打完第 5 关后接续第 6 关", replay.stage == 6 and #replay.panels == 6
 		and replay.cards[11].kind == "Chomper"
 		and replay.options[1].x >= 132 and replay.options[12].x + replay.options[12].w <= 1788)
 	for index = 1, 12 do
@@ -1112,6 +1133,69 @@ do
 	click_button(replay, replay.options[1])
 	click_button(replay, replay.options[11])
 	check("取消主副卡后能换入新解锁植物", replay:chosen_count() == 9 and replay.options[11].active)
+
+	local sixth_battle = setmetatable({}, { __index = Battle })
+	sixth_battle:enter(app, { adventure_stage = 6, picks = { 1, 3, 5, 11 } })
+	finish_adventure(sixth_battle)
+	check("第 6 关打完套娃波次并解锁礼盒", sixth_battle.adventure_reward == "Present"
+		and Save.adventure_cleared() == 6)
+	click_button(sixth_battle, sixth_battle.result_buttons[1])
+	check("第 6 关结算进入没有植物奖励的第 7 关", SWITCH and SWITCH.name == "seed_select"
+		and SWITCH.params.adventure_stage == 7)
+	local gift_picker = setmetatable({}, { __index = SeedSelect })
+	gift_picker:enter(app, SWITCH.params)
+	check("第 7 关选卡识别新增礼盒", gift_picker.stage == 7 and gift_picker.required_index == 13
+		and gift_picker.cards[13].kind == "Present")
+	for _, index in ipairs({ 1, 3, 5, 7, 9 }) do
+		click_button(gift_picker, gift_picker.options[index])
+	end
+	SWITCH = nil
+	click_button(gift_picker, gift_picker.buttons[#gift_picker.buttons])
+	check("第 7 关缺礼盒时留在选卡页", not SWITCH and not Adventure.plan(7, 6, { 1, 3 }))
+	click_button(gift_picker, gift_picker.options[13])
+	click_button(gift_picker, gift_picker.buttons[#gift_picker.buttons])
+	local seventh_battle = setmetatable({}, { __index = Battle })
+	seventh_battle:enter(app, SWITCH.params)
+	local lesson = seventh_battle.world
+	for _ = 1, 60 * 16 do
+		lesson:tick(1 / 60)
+	end
+	check("开礼盒前天降阳光且首波等待", lesson.next_wave == 1 and lesson.wave_start_time == nil
+		and #lesson.suns > 0)
+	assert(lesson:plant(2, 3, "PeaShooter"))
+	local before_gift = lesson.sun
+	check("在已有植物上放礼盒不会扣费或放行", not lesson:plant(2, 3, "Present")
+		and lesson.sun == before_gift and not lesson.wave_start_time)
+	seventh_battle:do_cmd { k = "plant", p = "Present", col = 7, row = 3, card = 6 }
+	seventh_battle.host:advance()
+	local revealed = lesson:plant_at(7, 3)
+	check("礼盒按卡槽扣费冷却并原地生成候选植物", revealed
+		and lesson.sun == before_gift - 100 and lesson:cooldown_left("Present", 6) > 14
+		and lesson.wave_start_time and lesson.next_wave == 1
+		and revealed.kind ~= "Present" and lesson:cooldown_left(revealed.kind) == 0)
+	for _ = 1, 898 do
+		lesson:tick(1 / 60)
+	end
+	check("礼盒放行后完整等待首波倒计时", lesson.next_wave == 1)
+	lesson:tick(1 / 60)
+	check("礼盒开出植物满 15 秒后刷怪", lesson.next_wave == 2)
+	finish_adventure(seventh_battle)
+	check("第 7 关结算保存且植物卡池数量不变", lesson.state == "won" and not seventh_battle.adventure_reward
+		and Save.adventure_cleared() == 7 and #Adventure.cards(7) == #Adventure.cards(6))
+	Save.reset()
+	local eighth_battle = setmetatable({}, { __index = Battle })
+	eighth_battle:enter(app, { adventure_stage = 8, picks = { 1, 3, 5, 7, 9 } })
+	finish_adventure(eighth_battle)
+	check("第 8 关通关解锁高坚果", eighth_battle.adventure_reward == "TallNut" and Save.adventure_cleared() == 8)
+	local veteran = setmetatable({}, { __index = SeedSelect })
+	veteran:enter(app)
+	veteran:frame(app, 0)
+	check("八种植物的卡牌都在选择区域内", #veteran.panels == 8 and veteran.cards[15].kind == "TallNut"
+		and veteran.options[16].x + veteran.options[16].w <= 1788)
+	local upgraded = require("src.battle.world").new(assert(Adventure.plan(8, 8, { 7, 15 })))
+	check("冒险高坚果需要坚果底座", not upgraded:can_plant(2, 1, "TallNut")
+		and upgraded:plant(2, 1, "WallNut") and upgraded:plant(2, 1, "TallNut")
+		and upgraded:plant_at(2, 1).kind == "TallNut")
 
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)

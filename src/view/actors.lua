@@ -145,14 +145,15 @@ M.state_for = Actors.state_for   -- 给单测用（模块返回的是 M，不是
 
 function Actors:zombie_actor(zombie)
 	local actor = self.zombies[zombie.id]
-	if not actor then
+	if not actor or actor.kind ~= zombie.kind then
 		local r = make_rig(zombie.kind, self.zombie_h)
 		if not r then
+			self.zombies[zombie.id] = nil
 			return nil
 		end
 		local state, once = Actors.state_for(zombie, r)
 		r:play(state, once)
-		actor = { rig = r, entity = zombie }
+		actor = { rig = r, entity = zombie, kind = zombie.kind }
 		self.zombies[zombie.id] = actor
 	end
 	return actor

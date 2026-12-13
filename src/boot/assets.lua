@@ -129,7 +129,7 @@ function M.bundle_bytes(name)
 	return info and info.bytes or 0
 end
 
-local ENTITY_LISTS = { "usePlant", "zombiesToAppear", "izZombies" }
+local ENTITY_LISTS = { "usePlant", "zombiesToAppear", "izZombies", "presentPlants" }
 local PLACEMENT_LISTS = { "prePlant", "izPlants" }
 
 local function make_need(files, bundles, label, fonts)
@@ -223,21 +223,23 @@ function M.level_need(stage_id, authored)
 			end
 		end
 	end
-	-- 关卡数据里只列地面僵尸，World 进关后会把下水的换成 waterForm（*Duck）。
-	-- 这些形态的部件挂在独立图集包（如 battle_08）；不提前算进 need 的话，
-	-- 流式下确保不了包，rig 永远建不出来，只能退成立绘：站着不动、腿还在。
+	-- 地面僵尸可能换成泳圈形态，套娃脱甲还会继续换形。提前收齐这些图集和骨架。
 	if ok_rules and type(Rules.zombies) == "table" then
 		local seen = {}
-		local n = #ids
-		for i = 1, n do
-			seen[ids[i]] = true
+		for _, id in ipairs(ids) do
+			seen[id] = true
 		end
-		for i = 1, n do
-			local def = Rules.zombies[ids[i]]
+		for _, id in ipairs(ids) do
+			local def = Rules.zombies[id]
 			local form = def and def.water_form
 			if form and not seen[form] then
 				seen[form] = true
 				ids[#ids + 1] = form
+			end
+			local next_doll = Rules.doll_next[id]
+			if next_doll and not seen[next_doll] then
+				seen[next_doll] = true
+				ids[#ids + 1] = next_doll
 			end
 		end
 	end

@@ -66,11 +66,11 @@ function M:enter(app, params)
 	local cleared = Save.adventure_cleared()
 	local resume = Adventure.resume(cleared)
 	local stage = params and params.adventure_stage
-	self.stage = Adventure.reward(stage) and stage <= resume and stage or resume
+	self.stage = Adventure.can_enter(stage, cleared) and stage or resume
 	self.title = i18n.t("adventure.stage", self.stage)
 	self.cards = Adventure.cards(cleared)
 	self.options, self.panels = {}, {}
-	local required = Adventure.wave_start_plant(self.stage)
+	local required = Adventure.required_plant(self.stage)
 	if required then
 		self.required_note = i18n.t("adventure.requires_plant", i18n.unit_name(required, Rules.plants[required].name))
 	end
@@ -113,14 +113,15 @@ function M:frame(app, t)
 	if self.required_note then
 		text.draw(batch, 2, self.required_note, 1032, 270, 754, 38, c.text_dim, "r")
 	end
+	local title_style = self.panel_w < 224 and 2 or 5
 	for _, panel in ipairs(self.panels) do
 		panel.shape.draw(batch)
 		local name = i18n.unit_name(panel.kind, Rules.plants[panel.kind].name)
-		text.draw(batch, 5, name, panel.x, PANEL_Y + 28, self.panel_w, 48, c.text_ink)
+		text.draw(batch, title_style, name, panel.x, PANEL_Y + 28, self.panel_w, 48, c.text_ink)
 		local art = sprites.get(panel.kind)
 		if art then
 			local w, h = sprites.size(panel.kind)
-			local scale = math.min(198 / w, 168 / h)
+			local scale = math.min(math.min(198, self.panel_w - 32) / w, 168 / h)
 			batch:layer(scale, panel.x + (self.panel_w - w * scale) / 2, PANEL_Y + 80 + (168 - h * scale) / 2)
 			batch:add(art, 0, 0)
 			batch:layer()

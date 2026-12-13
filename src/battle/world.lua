@@ -119,7 +119,7 @@ function World.new(level)
 		cooldowns = {},
 		next_id = 1,
 		next_wave = 1,
-		wave_start_time = not (level.wave_start_plant or level.wave_start_move) and 0 or nil,
+		wave_start_time = not (level.wave_start_plant or level.wave_start_move or level.wave_start_present) and 0 or nil,
 		state = "playing",      -- playing / won / lost
 		events = {},
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
@@ -479,6 +479,9 @@ function World:can_plant(col, row, kind, free, slot)
 	local layer = def.layer or "Default"
 	-- 空着的承托层（睡莲/花盆）：这一格还能再站一株
 	local carrier = existing and PLATFORM_LAYER[existing.layer] and not existing.occupant and existing or nil
+	if kind == "Present" and self.level.present_plants and existing then
+		return false, "礼盒需放在空格"
+	end
 
 	local feature = self.features[key]
 	if feature then
@@ -501,6 +504,9 @@ function World:can_plant(col, row, kind, free, slot)
 	end
 
 	local upgrade = existing and EVOLVE_NEXT[existing.kind] and EVOLVE_NEXT[existing.kind][kind] or false
+	if self.level.card_slots and not free and kind == "TallNut" and not upgrade then
+		return false, "高坚果需要坚果底座"
+	end
 	if existing then
 		if upgrade then
 			if (existing.layer or "Default") ~= layer then
@@ -620,6 +626,11 @@ function World:plant(col, row, kind, slot)
 		self.sun = self.sun - cost
 	self.cooldowns[cooldown_key] = def.cd
 	end
+	local opened = kind == "Present" and self.level.present_plants
+	if opened then
+		kind = opened[self.rng(#opened)]
+		def = Rules.plants[kind]
+	end
 	local existing = self.grid[key]
 	local upgrade = existing and EVOLVE_NEXT[existing.kind] and EVOLVE_NEXT[existing.kind][kind] or false
 
@@ -694,6 +705,9 @@ function World:plant(col, row, kind, slot)
 		self.grid[plant.span_cells[2]] = plant
 	end
 	self.stats.planted = self.stats.planted + 1
+	if opened and self.level.wave_start_present and not self.wave_start_time then
+		self.wave_start_time = self.time
+	end
 	emit(self, { type = "plant", kind = kind, col = col, row = row })
 	self:trigger_battlecry(plant, def)
 	return true
@@ -1024,10 +1038,19 @@ local function kill_zombie(self, zombie, reason)
 		if def.cherry_bomb then
 			self:zombie_explode(zombie, "cherry")
 		end
-		if def.deathrattle then
+		if def.deathrattle and not Rules.doll_next[zombie.kind] then
 			self:summon_deathrattle(zombie, def)
 		end
 	end
+end
+
+local function zombie_health(self, def)
+	-- 客户端分别缩放本体与两层护甲，再把每个血池截成整数。
+	local mult = self.level.hp_mult or 1
+	local body = def.body or (def.hp - (def.armor or 0))
+	local armor2 = math.floor((def.armor2 or 0) * mult)
+	local armor = math.floor((def.armor1 or def.armor or 0) * mult) + armor2
+	return math.floor(body * mult) + armor, armor, armor2
 end
 
 -- 伤害结算统一入口：命中事件、死亡与后续亡语都从里走，避免各分支漏结算。
@@ -1043,6 +1066,8 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if not zombie or zombie.state == "die" then
 		return false
 	end
+	local next_doll = Rules.doll_next[zombie.kind]
+	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
 	reduce_zombie_hp(zombie, amount, bypass_second)
 	-- 直射命中使用子弹的落点，避免给同一发子弹额外生成脚底特效。
 	if impact then
@@ -1051,6 +1076,18 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if zombie.hp <= 0 then
 		kill_zombie(self, zombie, reason or "hit")
 		return true
+	end
+	if next_doll and first_armor > 0 and zombie.armor_hp == zombie.armor2_hp then
+		-- 套娃脱甲后换形。沿用实体 id 和波次，单发穿透与波次计数不会多记一只。
+		local def = Rules.zombies[next_doll]
+		if zombie.in_water and def.water_form then
+			next_doll = def.water_form
+			def = Rules.zombies[next_doll]
+		end
+		zombie.kind = next_doll
+		zombie.hp, zombie.armor_hp, zombie.armor2_hp = zombie_health(self, def)
+		zombie.max_hp = zombie.hp
+		zombie.metal = def.metal == true
 	end
 	if not impact then
 		emit(self, { type = "hit", kind = zombie.kind, x = zombie.x, y = zombie.y })
@@ -1353,12 +1390,7 @@ function World:spawn_zombie(kind, row)
 			def = wet
 		end
 	end
-	-- 客户端分别缩放本体与两层护甲，再把每个血池截成整数。
-	local mult = self.level.hp_mult or 1
-	local body = def.body or (def.hp - (def.armor or 0))
-	local armor2 = math.floor((def.armor2 or 0) * mult)
-	local armor = math.floor((def.armor1 or def.armor or 0) * mult) + armor2
-	local hp = math.floor(body * mult) + armor
+	local hp, armor, armor2 = zombie_health(self, def)
 	local zombie = {
 		id = self.next_id,
 		kind = kind,
@@ -2383,7 +2415,7 @@ function World:hash()
 			mix(q(self.cooldowns[index]))
 		end
 	end
-	if self.level.wave_start_plant or self.level.wave_start_move then
+	if self.level.wave_start_plant or self.level.wave_start_move or self.level.wave_start_present then
 		mix(q(self.wave_start_time or -1))
 	end
 	local clock = self.wave_clock
