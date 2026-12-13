@@ -996,6 +996,24 @@ do
 	check("海豚骑士翻越前骑乘，翻越后游泳",
 		Actors.state_for({ kind = "Dolphinrider", state = "walk", in_water = true }, dolphin) == "ride"
 		and Actors.state_for({ kind = "Dolphinrider", state = "walk", in_water = true, vaulted = true }, dolphin) == "swim")
+	local giant = rig_with { throw = true }
+	local imp = rig_with { thrown = true, land = true }
+	check("巨人投掷与小鬼腾空、落地使用各自的动画",
+		Actors.state_for({ state = "throw" }, giant) == "throw"
+		and Actors.state_for({ state = "thrown" }, imp) == "thrown"
+		and Actors.state_for({ state = "land" }, imp) == "land")
+	local actors = Actors.new()
+	local carried = { kind = "Gargantuar", id = 1, state = "throw" }
+	giant.play, giant.update = function() end, function() end
+	local actor = { rig = giant }
+	actors.zombie_actor = function() return actor end
+	local world = { plants = {}, zombies = { carried } }
+	actors:update(world, 1 / 60)
+	check("小鬼离手前保留巨人背上的部件", not giant.sprite_overrides)
+	carried.imp_thrown = true
+	actors:update(world, 1 / 60)
+	check("小鬼离手后隐藏巨人背上的小鬼和白绳", giant.sprite_overrides[18613] == 0
+		and giant.sprite_overrides[9290] == 0 and giant.sprite_overrides[7608] == nil)
 end
 
 -- 工具入口：移动植物不只限有 gloveCD 的关卡；IZ 不显示。
@@ -2708,11 +2726,33 @@ do
 			local nearby = w:spawn_zombie("NormalZombie", 4)
 			local distant = w:spawn_zombie("NormalZombie", 5)
 			for _, zombie in ipairs({ giant, nearby, distant }) do
-				zombie.x, zombie.freeze_timer = w.board:col_center(7), 6
+				zombie.x, zombie.freeze_timer = w.board:col_center(9), 6
 			end
 			for _ = 1, 300 do battle.host:advance() end
 			check("第 43 关西瓜命中巨人并溅射相邻行，隔行无伤",
 				giant.hp == giant.max_hp - 80 and nearby.hp == nearby.max_hp - 26 and distant.hp == distant.max_hp)
+			giant.hp = giant.max_hp / 2 + 25
+			for _ = 1, 300 do
+				battle.host:advance()
+				if giant.state == "throw" then
+					break
+				end
+			end
+			check("第 43 关西瓜使巨人跌破半血并开始投掷", giant.state == "throw" and #w.zombies == 3)
+			for _ = 1, 30 do battle.host:advance() end
+			check("第 43 关巨人解冻前暂停投掷动作", giant.freeze_timer > 0
+				and giant.imp_throw_elapsed == 0 and #w.zombies == 3)
+			for _ = 1, 160 do
+				battle.host:advance()
+				if w.zombies[4] then
+					break
+				end
+			end
+			local imp = w.zombies[4]
+			check("第 43 关小鬼从屋顶空中入场", imp and imp.kind == "ImpZombie"
+				and imp.state == "thrown" and imp.imp_height == 1.5 and imp.row == 3)
+			for _ = 1, 100 do battle.host:advance() end
+			check("第 43 关小鬼越过屋顶斜坡并恢复行进", imp and imp.state == "walk" and imp.x < giant.x)
 			battle:enter(app, params)
 			w = battle.world
 		end

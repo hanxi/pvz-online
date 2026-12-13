@@ -28,6 +28,12 @@ local FLIP_TEST = tonumber(os.getenv("PVZ_FLIP_TEST") or "")
 
 -- 铁门被拆掉后，原版也移除握门用的三块手臂部件。
 local HIDE_DOOR = { [15974] = 0, [15804] = 0, [16433] = 0, [16595] = 0 }
+-- 离手后移除巨人骨架上原先挂着的小鬼和白绳，罐子继续留在身上。
+local HIDE_CARRIED_IMP = {
+	[7966] = 0, [22033] = 0, [7959] = 0, [9290] = 0, [13247] = 0,
+	[18613] = 0, [9595] = 0, [9617] = 0, [11562] = 0, [7879] = 0,
+	[13512] = 0, [10624] = 0, [8085] = 0, [7413] = 0, [18535] = 0,
+}
 
 local MACHINE_SPRITES = {
 	yellow = { 11441, 22001, 7431 },
@@ -160,6 +166,11 @@ function Actors.state_for(zombie, rig)
 			return "drowning", true
 		end
 		return "die", true
+	elseif zombie.state == "throw" or zombie.state == "thrown" or zombie.state == "land" then
+		if rig:has_state(zombie.state) then
+			return zombie.state, true
+		end
+		return "idle"
 	elseif zombie.ladder_target and rig:has_state("set") then
 		return "set", true
 	elseif zombie.state == "attack" then
@@ -286,6 +297,8 @@ function Actors:update(world, dt)
 			actor.entity = zombie
 			if zombie.machine_type then
 				actor.rig.sprite_overrides = machine_palette(zombie.machine_type, zombie.hp, zombie.max_hp)
+			elseif zombie.kind == "Gargantuar" then
+				actor.rig.sprite_overrides = zombie.imp_thrown and HIDE_CARRIED_IMP or nil
 			elseif Rules.magnet_second_items[zombie.kind] == "door" then
 				actor.rig.sprite_overrides = zombie.armor2_hp == 0 and HIDE_DOOR or nil
 			end
@@ -302,7 +315,15 @@ function Actors:update(world, dt)
 				end
 			end
 			actor.rig:play(state, once)
-			actor.rig:update(zombie.state ~= "die" and (zombie.butter_timer or 0) > 1e-9 and 0 or dt)
+			local anim_dt = zombie.state ~= "die" and (zombie.butter_timer or 0) > 1e-9 and 0 or dt
+			if zombie.state == "throw" then
+				if (zombie.freeze_timer or 0) > 0 then
+					anim_dt = 0
+				elseif (zombie.slow_timer or 0) > 0 then
+					anim_dt = anim_dt * 0.5
+				end
+			end
+			actor.rig:update(anim_dt)
 		end
 	end
 	for id in pairs(self.zombies) do
@@ -354,6 +375,8 @@ function Actors:draw_zombies(batch, world)
 		local foot = world.board:screen_y(zombie.x, zombie.y)
 		if zombie.state ~= "die" and zombie.big_jump_height then
 			foot = foot - zombie.big_jump_height * world.board.ch / 1.5
+		elseif zombie.state == "thrown" then
+			foot = foot - zombie.imp_height * world.board.ch / 1.5
 		end
 		if actor then
 			-- 魅惑后的僵尸向右走，骨架默认朝左，这里强制镜像。

@@ -26,6 +26,11 @@ local MACHINE_TYPES = { "red", "blue", "yellow" }
 local ROLLING_SPEED_SCALE = 100 / 135
 local LADDER_CLIMB_SPEED = 100 / 135
 local CORN_PULTS = { Cornpult = 40, SilverCorn = 60, GoldCorn = 80 }
+local IMP_THROW_MIN_COLUMN = (3 + 5.6) / 1.35 -- 原版 Unity 横坐标须大于 3，首列左边界为 −5.6。
+local IMP_THROW_OFFSET = 8.15 * 0.38 / 1.35 -- 巨人的 Shoot 挂点按骨架根节点比例换算。
+local IMP_RELEASE_TIME = 135 / 60
+local GARGANTUAR_THROW_TIME = 170 / 60
+local IMP_LAND_TIME = 20 / 60
 local TORCH_PEAS = {
 	PeaShooter = true, ThreePeater = true, DoubleShooter = true, GatlingPea = true,
 	SplitPea = true, SnowPea = true, PeaSunflower = true,
@@ -1721,6 +1726,11 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		kill_zombie(self, zombie, reason or "hit")
 		return true
 	end
+	if zombie.kind == "Gargantuar" and not zombie.imp_thrown and not zombie.imp_throw_elapsed and not zombie.charmed
+		and zombie.hp < zombie.max_hp / 2 and zombie.x > self.board.left + IMP_THROW_MIN_COLUMN * self.board.cw then
+		-- 受伤时锁定投掷动作，小鬼留在背上直到动画的离手帧。
+		zombie.imp_throw_elapsed, zombie.state = 0, "throw"
+	end
 	if zombie.kind == Rules.zombie_gift.land then
 		local max_hp, armor = zombie_health(self, Rules.zombies[zombie.kind])
 		if zombie.armor_hp == zombie.armor2_hp
@@ -1773,19 +1783,8 @@ end
 
 local function can_butter(zombie)
 	return not (pogo_armed(zombie) or zombie.underground or zombie.bungi_timer
+		or zombie.state == "thrown" or zombie.state == "land"
 		or zombie.kind == "MachineNutZombie" or zombie.kind == "IronGargantuar")
-end
-
-local function freeze_zombie(self, zombie, seconds)
-	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie" or zombie.kind == "KirovZombie"
-		or zombie.kind == "IronGargantuar"
-		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
-		return
-	end
-	zombie.freeze_timer = math.max(zombie.freeze_timer or 0, seconds or FREEZE_TIME)
-	zombie.slow_timer = math.max(zombie.slow_timer or 0, seconds or FREEZE_TIME)
-	zombie.cold = true
-	emit(self, { type = "freeze", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
 end
 
 local function apply_cold(zombie, seconds)
@@ -1794,6 +1793,22 @@ local function apply_cold(zombie, seconds)
 	end
 	zombie.cold = true
 	zombie.slow_timer = math.max(zombie.slow_timer or 0, seconds or COLD_TIME)
+end
+
+local function freeze_zombie(self, zombie, seconds)
+	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie" or zombie.kind == "KirovZombie"
+		or zombie.kind == "IronGargantuar"
+		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
+		return
+	end
+	if zombie.state == "thrown" or zombie.state == "land" then
+		apply_cold(zombie, (seconds or FREEZE_TIME) + COLD_TIME)
+		return
+	end
+	zombie.freeze_timer = math.max(zombie.freeze_timer or 0, seconds or FREEZE_TIME)
+	zombie.slow_timer = math.max(zombie.slow_timer or 0, seconds or FREEZE_TIME)
+	zombie.cold = true
+	emit(self, { type = "freeze", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
 end
 
 -- 冻结值：每次达到上限触发 4s 冻结，随后上限 +100（最高 400）。
@@ -1833,6 +1848,7 @@ local function charm_zombie(self, zombie)
 	zombie.state = "walk"
 	zombie.anim = "walk"
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
+	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
 	zombie.freeze_timer = 0
 	zombie.slow_timer = 0
 	zombie.cold = false
@@ -1854,7 +1870,8 @@ local function submerged(self, zombie)
 end
 
 local function flat_target(self, zombie, air_target)
-	return hostile(zombie) and not zombie.underground and (not zombie.flying or air_target) and not submerged(self, zombie)
+	return hostile(zombie) and zombie.state ~= "thrown" and not zombie.underground
+		and (not zombie.flying or air_target) and not submerged(self, zombie)
 end
 
 local function in_circle(self, plant, zombie, radius)
@@ -2951,7 +2968,7 @@ function World:fire_projectile(plant, def)
 			if row >= 1 and row <= self.board.rows then
 				for i = 1, zombie_count do
 					local z = self.zombies[i]
-					if hostile(z) and z.row == row
+					if hostile(z) and z.state ~= "thrown" and z.row == row
 						and z.x >= plant.x - self.board.cw * 0.2
 						and z.x <= plant.x + self.board.cw * 4
 						and (not z.flying or def.air_target) then
@@ -2968,7 +2985,8 @@ function World:fire_projectile(plant, def)
 		local target
 		local melon = plant.kind == "Melonpult"
 		for _, zombie in ipairs(self.zombies) do
-			if hostile(zombie) and not zombie.flying and not zombie.underground and zombie.row == plant.row
+			if hostile(zombie) and zombie.state ~= "thrown"
+				and not zombie.flying and not zombie.underground and zombie.row == plant.row
 				and (not melon or (melon_splash_target(zombie) and not submerged(self, zombie)))
 				and zombie.x >= plant.x and (not target or zombie.x < target.x) then
 				target = zombie
@@ -3748,7 +3766,8 @@ end
 local function melon_impact(self, p, landing)
 	local direct, distance
 	for _, zombie in ipairs(self.zombies) do
-		if zombie.row == landing.row and melon_splash_target(zombie) and not submerged(self, zombie) then
+		if zombie.row == landing.row and zombie.state ~= "thrown"
+			and melon_splash_target(zombie) and not submerged(self, zombie) then
 			local gap = landing.x - zombie.x
 			if gap >= -14 and gap <= 34 and (not direct or math.abs(gap) < distance) then
 				direct, distance = zombie, math.abs(gap)
@@ -3847,7 +3866,7 @@ function World:update_projectiles(dt)
 						end
 					end
 					emit(self, { type = "explode", x = p.x, y = p.y })
-				elseif hostile(target) and not target.flying then
+				elseif hostile(target) and target.state ~= "thrown" and not target.flying then
 					local damage = p.execution and target.hp - target.armor2_hp <= p.execution and 1000000 or p.dmg
 					local killed = damage_zombie(self, target, damage, "lob", true, p)
 					if not killed and p.kind == "butter" and can_butter(target) then
@@ -3873,7 +3892,7 @@ function World:update_projectiles(dt)
 				-- 记录落点结算前的数量，避免刚开出的盲盒产物被同一发击中。
 				for index = 1, #self.zombies do
 					local z = self.zombies[index]
-					if hostile(z) and math.abs(z.x - p.x) <= radius
+					if hostile(z) and z.state ~= "thrown" and math.abs(z.x - p.x) <= radius
 						and math.abs(z.y - self.board:row_bottom(p.row)) <= self.board.ch * 1.1
 						and (not z.flying or p.air_target) then
 						local was_frozen = (z.freeze_timer or 0) > 0
@@ -4302,7 +4321,7 @@ local function check_lawn_edge(self, zombie)
 	end
 end
 
-local function pogo_ground_height(board, x)
+local function roof_ground_height(board, x)
 	if (board.slope_columns or 0) > 0 then
 		local x_from_slope = (x - board:col_center(5)) * 1.35 / board.cw
 		return math.min(0, x_from_slope) * 0.22
@@ -4317,7 +4336,7 @@ local function update_pogo_big_jump(self, zombie, dt)
 		local start_x, start_height = zombie.x, zombie.big_jump_height
 		local end_x = start_x - board.cw * (4.25 / 1.35) * dt
 		local height = start_height + vy * dt - 5 * dt * dt
-			+ pogo_ground_height(board, start_x) - pogo_ground_height(board, end_x)
+			+ roof_ground_height(board, start_x) - roof_ground_height(board, end_x)
 		zombie.big_jump_vy = vy - 10 * dt
 		if zombie.big_jump_vy < 0 and height <= 1e-9 then
 			-- 在帧内落地时只推进到轨迹与地面的交点。
@@ -4343,6 +4362,51 @@ local function update_pogo_big_jump(self, zombie, dt)
 		emit(self, { type = "vault", kind = zombie.kind, row = zombie.row, x = zombie.x })
 	end
 	return true
+end
+
+local function update_gargantuar_throw(self, zombie, dt)
+	local before = zombie.imp_throw_elapsed
+	local elapsed = before + dt
+	if before < IMP_RELEASE_TIME - 1e-9 and elapsed >= IMP_RELEASE_TIME - 1e-9 then
+		zombie.imp_thrown = true
+		local child = self:spawn_zombie("ImpZombie", zombie.row)
+		child.x = zombie.x - IMP_THROW_OFFSET * self.board.cw
+		local col = math.floor((child.x - self.board.left) / self.board.cw) + 1
+		child.wave, child.state = zombie.wave, "thrown"
+		child.imp_height, child.imp_vy = 1.5, 1
+		child.imp_vx = col <= 6 and -2 or -3
+	end
+	if elapsed >= GARGANTUAR_THROW_TIME - 1e-9 then
+		zombie.imp_throw_elapsed, zombie.state = nil, "walk"
+	else
+		zombie.imp_throw_elapsed = elapsed
+	end
+end
+
+local function update_thrown_imp(self, zombie, dt)
+	local board = self.board
+	if zombie.state == "land" then
+		local travel = math.min(dt, zombie.imp_land_left)
+		zombie.x = zombie.x - 1.5 / 1.35 * board.cw * travel
+		zombie.imp_land_left = zombie.imp_land_left - travel
+		if zombie.imp_land_left <= 1e-9 then
+			zombie.imp_land_left, zombie.state = nil, "walk"
+		end
+		return
+	end
+	local next_x = zombie.x + zombie.imp_vx / 1.35 * board.cw * dt
+	local height = zombie.imp_height + zombie.imp_vy * dt - 2.25 * dt * dt
+		+ roof_ground_height(board, zombie.x) - roof_ground_height(board, next_x)
+	zombie.imp_vy = zombie.imp_vy - 4.5 * dt
+	if height <= 0 and zombie.imp_vy < 0 then
+		-- 斜坡上用本帧的交点校正横坐标，落地动作从接触地面开始。
+		local fraction = zombie.imp_height / (zombie.imp_height - height)
+		zombie.x = zombie.x + (next_x - zombie.x) * fraction
+		zombie.state, zombie.imp_land_left = "land", IMP_LAND_TIME
+		zombie.imp_height, zombie.imp_vx, zombie.imp_vy = nil, nil, nil
+	else
+		zombie.x, zombie.imp_height = next_x, height
+	end
 end
 
 function World:update_zombies(dt)
@@ -4419,6 +4483,10 @@ function World:update_zombies(dt)
 					goto continue
 				end
 			end
+			if z.state == "thrown" or z.state == "land" then
+				update_thrown_imp(self, z, dt)
+				goto continue
+			end
 			if z.bungi_timer then
 				if update_bungi(self, z, dt) then
 					table.remove(self.zombies, i)
@@ -4428,12 +4496,11 @@ function World:update_zombies(dt)
 			if z.roll_stopped then
 				goto continue
 			end
-			if z.kind == "Gargantuar" and not z.imp_thrown and z.hp < z.max_hp / 2
-				and z.x >= self.board:col_center(7) - self.board.cw / 2 then
-				z.imp_thrown = true
-				local child = self:spawn_zombie("ImpZombie", z.row)
-				child.x = z.x - self.board.cw * 650 / 135
-				child.charmed, child.wave = z.charmed, z.wave
+			if z.state == "throw" then
+				if not (frozen or buttered) then
+					update_gargantuar_throw(self, z, dt * cold)
+				end
+				goto continue
 			end
 			if z.underground then
 				z.x = z.x - zombie_move_cells(self, z, def) * self.board.cw * dt
@@ -5019,9 +5086,19 @@ function World:hash()
 		end
 		if z.kind == "Gargantuar" then
 			mix(z.imp_thrown and 1 or 0)
+			if z.imp_throw_elapsed then
+				mix(q(z.imp_throw_elapsed))
+			end
 		elseif z.kind == "IronGargantuar" then
 			mix(z.metal and 1 or 0)
 			mix(z.crush_tile or 0)
+		end
+		if z.imp_height then
+			mix(q(z.imp_height))
+			mix(q(z.imp_vx))
+			mix(q(z.imp_vy))
+		elseif z.imp_land_left then
+			mix(q(z.imp_land_left))
 		end
 		if z.kind == "MachineNutZombie" then
 			mix(code_of(z.machine_type))

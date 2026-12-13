@@ -1435,6 +1435,63 @@ do
 	H.eq("同关同指令保留相同状态哈希", a:hash(), b:hash())
 end
 
+H.section("巨人投掷小鬼")
+do
+	local function pea(w, zombie, damage)
+		w.projectiles[1] = { kind = "pea", row = zombie.row, x = zombie.x - 16, y = zombie.y - 65, dmg = damage }
+		w:update_projectiles(1 / 60)
+		w.projectiles[1] = nil
+	end
+	local w = H.world { scene = "Day" }
+	local giant = H.spawn(w, "Gargantuar", 3)
+	giant.x = w.board:col_center(9)
+	giant.wave = 3
+	pea(w, giant, giant.max_hp / 2)
+	H.check("恰好半血时巨人仍然携带小鬼", not giant.imp_thrown and #w.zombies == 1)
+	pea(w, giant, 1)
+	local x = giant.x
+	H.check("右侧巨人跌破半血进入投掷动作", giant.state == "throw" and #w.zombies == 1)
+	for _ = 1, 134 do w:update_zombies(1 / 60) end
+	H.check("巨人停步蓄势，出手前没有生成小鬼", giant.x == x and #w.zombies == 1)
+	w:update_zombies(1 / 60)
+	local imp = w.zombies[2]
+	H.check("第 135 帧同一行的小鬼离手并继承波次",
+		giant.imp_thrown and imp and imp.kind == "ImpZombie" and imp.state == "thrown" and imp.row == 3 and imp.wave == 3)
+	if imp then
+		local start_x = imp.x
+		H.near("离手位置采用巨人的 Shoot 挂点", start_x, x - 3.097 / 1.35 * w.board.cw)
+		pea(w, imp, 20)
+		H.eq("普通子弹穿过腾空的小鬼", imp.hp, imp.max_hp)
+		for _ = 1, 30 do w:update_zombies(1 / 60) end
+		H.near("右侧起抛的小鬼半秒前移 1.5 Unity 单位", imp.x, start_x - 1.5 / 1.35 * w.board.cw)
+		H.near("小鬼腾空高度按发射初速和重力推进", imp.imp_height, 1.4375)
+		for _ = 1, 34 do w:update_zombies(1 / 60) end
+		H.eq("仍在空中时小鬼不开始落地动作", imp.state, "thrown")
+		w:update_zombies(1 / 60)
+		H.check("小鬼下降触地后切换落地动作", imp.state == "land" and not imp.imp_height)
+		local land_x = imp.x
+		pea(w, imp, 20)
+		H.eq("落地动作期间普通子弹可以击中小鬼", imp.hp, imp.max_hp - 20)
+		for _ = 1, 20 do w:update_zombies(1 / 60) end
+		H.check("落地趔趄 20 帧后恢复行走", imp.state == "walk"
+			and math.abs(imp.x - (land_x - 0.5 / 1.35 * w.board.cw)) < 1e-6)
+	end
+	pea(w, giant, 20)
+	for _ = 1, 180 do w:update_zombies(1 / 60) end
+	H.eq("巨人继续受伤时只投掷一次", #w.zombies, 2)
+
+	local left = H.spawn(w, "Gargantuar", 2)
+	left.x = w.board.left + 6.25 * w.board.cw
+	pea(w, left, left.max_hp / 2 + 1)
+	H.check("第七列未越过原版起抛边界的巨人仍携带小鬼", not left.imp_thrown and left.state == "walk")
+	local dead = H.spawn(w, "Gargantuar", 4)
+	dead.x = w.board:col_center(9)
+	pea(w, dead, dead.max_hp / 2 + 1)
+	pea(w, dead, dead.hp)
+	for _ = 1, 180 do w:update_zombies(1 / 60) end
+	H.eq("蓄势中死亡的巨人不会生成小鬼", #w.zombies, 3)
+end
+
 H.section("屋顶玉米炮")
 do
 	local Adventure = require "src.modes.adventure"
