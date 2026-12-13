@@ -98,7 +98,7 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 
 磁力菇与三叶草可双向融合。`MagnetBlover.Start`（`0x214ac08`）把首次吸取的倒计时设为 0.5 秒，并将后续消化时间设为 1 秒。APK 中控制器 `MagnetBlover` 的 `blow` 动画（pathId 3990）在 0.383333 秒调用 `AnimBlow`。该方法调用 `FogMgr.Blown`，对飞行中的僵尸添加吹风效果，并安排吹风后 10 秒退场。Lua 在第 23 帧触发吹风，僵尸的吹风反应沿用当前三叶草的结算方式。 [磁力三叶草](https://wiki.biligame.com/pvzrh/磁力三叶草)
 
-`SearchZombieWithIron`（`0x214b03c`）按战场僵尸列表顺序寻找第一件可吸取的敌方装备，列表中无目标时搜索已架设的扶梯。Lua 的梯子以格号从小到大选取。目标充足且不加速时，可在 0.5、1.5 至 9.5 秒共吸十次。`ConsumeIron`（`0x214b3f4`）调用 `Bucket.DropFromMagnet` 将吸附的铁器放回战场，Lua 已接入其中的铁桶和普通扶梯。
+`SearchZombieWithIron`（`0x214b03c`）按战场僵尸列表顺序寻找第一件可吸取的敌方装备，列表中无目标时搜索已架设的扶梯。Lua 的梯子以格号从小到大选取。目标充足且不加速时，可在 0.5、1.5 至 9.5 秒共吸十次。`ConsumeIron`（`0x214b3f4`）调用 `Bucket.DropFromMagnet` 将吸附的铁器放回战场，Lua 已接入其中的铁桶、铁门和普通扶梯。
 
 ### 铁桶的掉落和使用
 
@@ -135,6 +135,14 @@ Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体�
 `Magnetshroom.TryAttrackZombie` 在 `0x214e4a4–0x214e4e4` 对手持的普通扶梯写入 `BucketType.Ladder=7`，调用 `LoseLadder` 并转交装备。`SearchZombieWithIron` 在 `0x214e164–0x214e1e4` 移除已架设的普通扶梯并复制道具，红梯在此前的 `0x214e0bc–0x214e0c0` 被排除。两条普通扶梯路径均可拾取，磁力菇消化后销毁，磁力三叶草消化后释放到场上。Lua 复用现有的铁器拾取和过期计时，红梯行为待单独核对。 [扶梯](https://wiki.biligame.com/pvzrh/扶梯)
 
 `Bucket.Recipes` 中没有普通扶梯配方。`Plant.UseItem` 在 `0x20df8f0–0x20df970` 进入通用修补分支，对铁桶坚果、铁桶南瓜等符合条件的植物回复 500 韧性，铁桶道具才会对这两种植物回复最大韧性的 50%。Lua 的拾取操作沿用项目已有的点击交互，点到不可修补的植物时保留手中的扶梯。
+
+### 铁门防具、火焰溅射与磁吸
+
+普通铁门僵尸的本体为 270 韧性，铁门提供 1100 二类防具韧性。`DoorZombie.SecondArmorFall`（`0x225f724`）在铁门被打碎时移除门及握门部件。静态分析与拾取回归均把破碎和磁吸视为两条路径，只有磁吸会产生可用铁门。Lua 使用现有铁门贴图和卸门步态。防具的裂纹阶段与吸附动画仍待核对。 [铁门](https://wiki.biligame.com/pvzrh/铁门) · [铁门僵尸](https://wiki.biligame.com/pvzrh/铁门僵尸)
+
+`Bullet.FireZombie`（`0x26b1344`）先结算直击并解除冻结、寒冷，再由 `AllowSputter`（`0x26b14f0`）按剩余防具判断是否进入溅射。铁门被同一发打碎时可以溅射，背面直击绕过仍完好的铁门时依然阻止溅射。`FireOtherZombie`（`0x26b1628`）检查约 100 像素距离内的目标。普通火焰豌豆在 `0x26b194c–0x26b19a8` 用直击伤害除以合格目标数，整数商至少为 1，并受直击伤害的 33% 上限约束，最终向下取整。直击为 40 时，一名合格的附近目标受 13 点溅射，四名时每名受 10 点。Lua 以项目棋盘的 100/135 格距离检测，其他二类防具的溅射筛选及其朝向判定仍待逐项复核。 [黄色火焰豌豆](https://wiki.biligame.com/pvzrh/黄色火焰豌豆子弹)
+
+`Magnetshroom.TryAttrackZombie` 在 `0x214e314–0x214e3b0` 清空铁门的二类防具池，将门转交为 `BucketType.Door=10`，并调用 `DestoryHand` 切换失门状态。兼有铁桶和铁门的铁桶豌豆铁门僵尸先失去铁桶，再失去铁门。磁力菇可供玩家拾取，磁力三叶草也可把铁门释放到场上。`Bucket.Recipes` 无铁门配方，`Plant.UseItem` 的通用修补分支给符合条件的植物回复 500 韧性。 [铁门](https://wiki.biligame.com/pvzrh/铁门)
 
 ## 冒险机械保龄球与机械坚果
 

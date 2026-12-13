@@ -95,6 +95,27 @@ if rigs.MagnetBlover then
 	check("吹风动作播完后循环播放", wind.state == "blowloop" and not wind.once)
 end
 
+local actors = require("src.view.actors").new()
+for index, kind in ipairs({ "DoorZombie", "IronPeaDoorZombie" }) do
+	if rigs[kind] then
+		local zombie = { id = index, kind = kind, state = "walk", armor2_hp = 1100 }
+		local world = { plants = {}, zombies = { zombie } }
+		actors:update(world, 0)
+		check(kind .. " 持门时使用原步态并保留铁门", actors.zombies[index].rig.state == "walk"
+			and not actors.zombies[index].rig.sprite_overrides)
+		zombie.armor2_hp = 0
+		actors:update(world, 0)
+		local actor = actors.zombies[index].rig
+		check(kind .. " 失去铁门后切到无门步态",
+			actor.state == (kind == "DoorZombie" and "losewalk" or "walk2"))
+		zombie.state = "attack"
+		actors:update(world, 0)
+		check(kind .. " 失去铁门后啃咬也不会绘制铁门和持盾手臂",
+			actor.state == "attack" and actor.sprite_overrides and actor.sprite_overrides[15974] == 0
+			and actor.sprite_overrides[15804] == 0)
+	end
+end
+
 print("")
 if failures > 0 then
 	print(("FAILED: %d"):format(failures))

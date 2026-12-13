@@ -95,7 +95,7 @@ local ROLLING_ART = {
 	ice = "fx_projectiles_Bullet_ultimateStar_lunar_fire",
 }
 local LADDER_ART = "p24022"
-local EQUIPMENT_ART = { machine = "p11441", bucket = "p16386", ladder = LADDER_ART }
+local EQUIPMENT_ART = { machine = "p11441", bucket = "p16386", ladder = LADDER_ART, door = "p15974" }
 -- 命中/枪口/爆炸特效帧（atlas 名与 assets/fx/particles 一致）
 local FX_FRAMES = {
 	-- 豌豆命中用 APK 的 PeaSplat 帧（绿色汁液）；旧映射的 splat_0..4 是橙色爆炸帧。

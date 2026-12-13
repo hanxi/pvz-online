@@ -211,6 +211,8 @@ local DICT = {
 		["battle.bucket_target"] = "这里的植物无法使用铁桶",
 		["battle.ladder_hint"] = "用回收的扶梯修补铁桶坚果等植物",
 		["battle.ladder_target"] = "这里的植物无法用扶梯修补",
+		["battle.door_hint"] = "用回收的铁门修补铁桶坚果等植物",
+		["battle.door_target"] = "这里的植物无法用铁门修补",
 		["adventure.save_failed"] = "进度保存失败",
 		["adventure.save_retry"] = "重试保存",
 
@@ -486,6 +488,8 @@ local DICT = {
 		["battle.bucket_target"] = "Plants here cannot use the bucket",
 		["battle.ladder_hint"] = "Use the recovered ladder to repair an Iron-nut or another compatible plant",
 		["battle.ladder_target"] = "Plants here cannot be repaired with the ladder",
+		["battle.door_hint"] = "Use the recovered screen door to repair an Iron-nut or another compatible plant",
+		["battle.door_target"] = "Plants here cannot be repaired with the screen door",
 		["adventure.save_failed"] = "Could not save progress",
 		["adventure.save_retry"] = "Retry saving",
 

@@ -947,6 +947,41 @@ do
 	H.check("两侧都占时拒绝", w:can_plant(5, 2, "CobCannon") == false)
 end
 
+H.section("铁门道具")
+do
+	local w = H.world({ scene = "NightPool", deck = { "MagnetBlover", "WallNut" } })
+	local wind = H.plant(w, "MagnetBlover", 2, 1)
+	local armed = H.spawn(w, "IronPeaDoorZombie", 6)
+	armed.x = w.board:col_center(8)
+	local body = armed.hp - armed.armor_hp
+	H.tick(w, 0.5)
+	H.check("磁力三叶草先吸走武装铁桶豌豆的铁桶", wind.magnet_item and wind.magnet_item.kind == "bucket"
+		and armed.armor_hp == armed.armor2_hp and armed.armor2_hp > 0)
+	H.tick(w, 1)
+	local door = wind.magnet_item
+	H.check("接着单独吸走铁门并保留同一只僵尸的本体",
+		door and door.kind == "door" and armed.armor2_hp == 0 and armed.hp == body)
+	H.tick(w, 1)
+	H.check("磁力三叶草释放铁门后可拾取", door and not door.magnet and w:pick_equipment(door.id, 1))
+	H.plant(w, "WallNut", 5, 2)
+	H.check("铁门无法把普通坚果融合为铁桶坚果", door and not w:use_equipment(5, 2, 1)
+		and w.held_equipment[1] == door and w:plant_at(5, 2).kind == "WallNut")
+	local nut = w:place_preplant { id = "IronNut", col = 5, row = 1 }
+	nut.hp = 300
+	H.check("铁门作为修补道具回复 500 韧性", w:use_equipment(5, 1, 1) and not w.held_equipment[1]
+		and nut.hp == 800)
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	local zombie = H.spawn(w, "DoorZombie", 2)
+	zombie.x = w.board:col_center(5)
+	w.projectiles = { { kind = "pea", row = 2, x = zombie.x - 14, y = zombie.y - 45, dmg = zombie.armor2_hp } }
+	w:update_projectiles(1 / 60)
+	H.check("直接打碎铁门只解除护甲，不生成拾取道具",
+		zombie.armor2_hp == 0 and zombie.hp == 270 and #w.equipment == 0)
+end
+
 H.section("屋顶僵尸与防御")
 do
 	local Rules = require "src.battle.rules"

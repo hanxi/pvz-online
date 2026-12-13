@@ -533,7 +533,7 @@ do
 	shoot_through_torch(w, shooter)
 	H.eq("经过两株树桩的普通豌豆只点燃一次", hp_lost(target), 40)
 	H.check("火焰直击解除冻结和寒冷", target.freeze_timer == 0 and target.slow_timer == 0 and not target.cold)
-	H.near("近邻受到三分之一溅射伤害", hp_lost(nearby), 40 / 3)
+	H.eq("40 伤害的火焰豌豆对近邻溅射 13 点", hp_lost(nearby), 13)
 	H.check("溅射解除寒冷且跳过雪橇车", not nearby.cold and hp_lost(excluded) == 0)
 end
 do
@@ -548,6 +548,29 @@ do
 	behind.x = shield.x + 30
 	shoot_through_torch(w, shooter)
 	H.check("火焰豌豆命中铁门时没有溅射", hp_lost(shield) == 40 and hp_lost(behind) == 0)
+end
+do
+	local w, shooter, shield = torch_lane("PeaShooter", "DoorZombie")
+	local body = shield.hp - shield.armor2_hp
+	shield.armor2_hp, shield.armor_hp, shield.hp = 20, 20, body + 20
+	local nearby = {}
+	for i = 1, 4 do
+		nearby[i] = H.spawn(w, "NormalZombie", 3)
+		nearby[i].x = shield.x + i * 16
+	end
+	shoot_through_torch(w, shooter)
+	H.check("同一发火焰豌豆打碎铁门后产生溅射", shield.hp == body - 20 and shield.armor2_hp == 0
+		and hp_lost(nearby[1]) == 10 and hp_lost(nearby[4]) == 10)
+end
+do
+	local w, _, shield = torch_lane("PeaShooter", "DoorZombie")
+	local behind = H.spawn(w, "NormalZombie", 3)
+	behind.x = shield.x + 60
+	local armor = shield.armor2_hp
+	w.projectiles = { { kind = "firepea", row = 3, x = shield.x + 37, y = shield.y - 45, dir = -1, dmg = 40 } }
+	w:update_projectiles(1 / 60)
+	H.check("背后火豆绕过铁门，但尚存的铁门仍阻止溅射",
+		hp_lost(shield) == 40 and shield.armor2_hp == armor and hp_lost(behind) == 0)
 end
 
 H.section("雾夜防空")

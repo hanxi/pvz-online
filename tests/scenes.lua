@@ -2560,6 +2560,25 @@ do
 				battle.host:advance()
 				check("第 40 关可通过鼠标用扶梯修补铁桶坚果", repair_target.hp == 600 and not w.held_equipment[1])
 			end
+			local door_magnet = w:place_preplant { id = "Magnetshroom", col = 5, row = 5 }
+			door_magnet.asleep = false
+			local carrier = w:spawn_zombie("DoorZombie", 5)
+			carrier.x = w.board:col_center(6)
+			battle.host:advance()
+			local door = door_magnet.magnet_item
+			check("第 40 关磁力菇把铁门变为可拾取道具",
+				door and door.kind == "door" and carrier.hp == 270 and carrier.armor2_hp == 0)
+			if door then
+				local repair_target = w:place_preplant { id = "IronNut", col = 5, row = 4 }
+				repair_target.hp = 100
+				battle:mouse_button(app, 0, 1, door.x, w.board:screen_y(door.x, door.y))
+				battle.host:advance()
+				check("第 40 关可通过鼠标拾取磁力菇上的铁门", w.held_equipment[1] == door)
+				local x, y, cw, ch = w.board:screen_cell_rect(5, 4)
+				battle:mouse_button(app, 0, 1, x + cw / 2, y + ch / 2)
+				battle.host:advance()
+				check("第 40 关可通过鼠标用铁门修补铁桶坚果", repair_target.hp == 600 and not w.held_equipment[1])
+			end
 			battle:enter(app, params)
 			w = battle.world
 		end

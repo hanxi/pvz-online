@@ -5,6 +5,7 @@ local rig = require "src.view.rig"
 local sprites = require "src.view.sprites"
 local rigs = require "gen.rigs"
 local config = require "src.config"
+local Rules = require "src.battle.rules"
 
 local M = {}
 local Actors = {}
@@ -24,6 +25,9 @@ local REF_HEIGHT = (rigs.PeaShooter and rigs.PeaShooter.height) or 1.1958
 -- 调试：PVZ_FLIP_TEST=1 强制全部僵尸水平镜像；=2 隔一个镜像（同屏正常/镜像对照）
 -- 正常游戏里朝向由 zombie.flip 控制
 local FLIP_TEST = tonumber(os.getenv("PVZ_FLIP_TEST") or "")
+
+-- 铁门被拆掉后，原版也移除握门用的三块手臂部件。
+local HIDE_DOOR = { [15974] = 0, [15804] = 0, [16433] = 0, [16595] = 0 }
 
 local MACHINE_SPRITES = {
 	yellow = { 11441, 22001, 7431 },
@@ -169,6 +173,13 @@ function Actors.state_for(zombie, rig)
 	if zombie.underground and rig:has_state("dig") then
 		return "dig"
 	end
+	if zombie.armor2_hp == 0 and Rules.magnet_second_items[zombie.kind] == "door" then
+		if rig:has_state("losewalk") then
+			return "losewalk"
+		elseif rig:has_state("walk2") then
+			return "walk2"
+		end
+	end
 	if (zombie.kind == "PogoZombie" or zombie.kind == "SuperPogoZombie") and zombie.metal then
 		return "walk"
 	end
@@ -267,6 +278,8 @@ function Actors:update(world, dt)
 			actor.entity = zombie
 			if zombie.machine_type then
 				actor.rig.sprite_overrides = machine_palette(zombie.machine_type, zombie.hp, zombie.max_hp)
+			elseif Rules.magnet_second_items[zombie.kind] == "door" then
+				actor.rig.sprite_overrides = zombie.armor2_hp == 0 and HIDE_DOOR or nil
 			end
 			local state, once = Actors.state_for(zombie, actor.rig)
 			if zombie.state ~= "die" then

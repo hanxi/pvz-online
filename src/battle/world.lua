@@ -3085,8 +3085,7 @@ local function magnet_equipment(zombie)
 	if Rules.bucket_carriers[kind] and zombie.armor_hp > zombie.armor2_hp then
 		return "first"
 	end
-	if (kind == "DoorZombie" or kind == "LadderZombie" or kind == "IronPeaDoorZombie")
-		and zombie.armor2_hp > 0 then
+	if Rules.magnet_second_items[kind] and zombie.armor2_hp > 0 then
 		return "second"
 	end
 	if not zombie.metal then
@@ -3182,8 +3181,9 @@ local function update_magnet(self, plant, dt, basic)
 		best.armor_hp = best.armor_hp - best.armor2_hp
 		best.armor2_hp = 0
 	end
-	if basic and not self.iz and (ladder_key or equipment == "second" and best.kind == "LadderZombie") then
-		spawn_equipment(self, "ladder", plant, plant)
+	local second_item = ladder_key and "ladder" or equipment == "second" and Rules.magnet_second_items[best.kind]
+	if basic and not self.iz and second_item then
+		spawn_equipment(self, second_item, plant, plant)
 	end
 	local target = ladder_id or best
 	if light and light >= 2 then
@@ -3520,8 +3520,8 @@ local function pass_torchwood(projectile, row, start_x, end_x, direction)
 	end
 end
 
-local function fire_splash_immune(zombie, bypass_second)
-	return (not bypass_second and zombie.armor2_hp > 0) or Rules.zombies[zombie.kind].ice_rider
+local function fire_splash_immune(zombie)
+	return zombie.armor2_hp > 0 or Rules.zombies[zombie.kind].ice_rider
 		or zombie.kind == "LadderZombie" or zombie.kind == "SuperLadderZombie" or zombie.kind == "MachineNutZombie"
 end
 
@@ -3534,22 +3534,26 @@ end
 
 local function hit_firepea(self, projectile, hit)
 	-- 开盒等亡语生成的新单位不计入这次溅射。
+	local count = #self.zombies
+	damage_zombie(self, hit, projectile.dmg, "firepea", (projectile.dir or 1) < 0, projectile)
+	thaw_zombie(hit)
+	-- 原版先扣除直击伤害，再用目标此时的防具决定是否溅射。
+	if fire_splash_immune(hit) then
+		return
+	end
 	local nearby = {}
-	local bypass_second = (projectile.dir or 1) < 0
-	if not fire_splash_immune(hit, bypass_second) then
-		for _, z in ipairs(self.zombies) do
-			if z ~= hit and flat_target(self, z, false) and not fire_splash_immune(z)
-				and in_circle(self, hit, z, 100 / 135) then
-				nearby[#nearby + 1] = z
-			end
+	for index = 1, count do
+		local z = self.zombies[index]
+		if z ~= hit and flat_target(self, z, false) and not fire_splash_immune(z)
+			and in_circle(self, hit, z, 100 / 135) then
+			nearby[#nearby + 1] = z
 		end
 	end
-	thaw_zombie(hit)
-	damage_zombie(self, hit, projectile.dmg, "firepea", bypass_second, projectile)
-	local damage = projectile.dmg / math.max(3, #nearby + 1)
+	local split = math.max(1, projectile.dmg // math.max(1, #nearby))
+	local damage = math.min(split, math.floor(projectile.dmg * 0.33))
 	for _, z in ipairs(nearby) do
-		thaw_zombie(z)
 		damage_zombie(self, z, damage, "firepea")
+		thaw_zombie(z)
 	end
 end
 
