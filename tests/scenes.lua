@@ -2872,10 +2872,27 @@ do
 	local fog_belt = setmetatable({}, { __index = Battle })
 	fog_belt:enter(app, { adventure_stage = 36 })
 	local belt = assert(fog_belt.world)
-	check("第 36 关直入四旗雾夜传送带，没有卡槽和初始阳光", flag_count(belt) == 4
-		and belt.board.key == "NightPool" and not belt.level.card_slots and belt.sun == 0)
-	belt:tick(1 / 60)
-	check("第 36 关战斗首帧发出第一张卡", #belt.conveyor.items == 1)
+	check("第 36 关空草坪直入四旗雾夜传送带", flag_count(belt) == 4
+		and belt.board.key == "NightPool" and belt.board.rows == 6 and belt.board.cols == 10
+		and not belt.level.card_slots and not fog_belt.tips and #belt.plants == 0 and belt.sun == 0
+		and #belt.conveyor.items == 0)
+	local belt_enemies = {}
+	for _, wave in ipairs(belt.level.waves) do
+		for _, kind in ipairs(wave.list) do
+			belt_enemies[kind] = true
+		end
+	end
+	local enemy_count = 0
+	for _ in pairs(belt_enemies) do enemy_count = enemy_count + 1 end
+	check("第 36 关四旗编队覆盖取证的十类常规僵尸",
+		enemy_count == 11 and belt_enemies.FlagZombie and belt_enemies.NormalZombie
+		and belt_enemies.ConeZombie and belt_enemies.JackboxZombie and belt_enemies.SnowDolphinrider
+		and belt_enemies.BalloonZombie and belt_enemies.BucketZombie and belt_enemies.MinerZombie
+		and belt_enemies.IronBalloonZombie and belt_enemies.SuperJackboxZombie and belt_enemies.KirovZombie)
+	fog_belt.intro_active = false
+	fog_belt:frame(app, 0)
+	check("第 36 关战斗首帧发出第一张能从 HUD 选中的卡",
+		#belt.conveyor.items == 1 and fog_belt.hud:card_at(305, 40, belt) == 1)
 	for _ = 1, 239 do belt:tick(1 / 60) end
 	check("第 36 关四秒前保留一张卡", #belt.conveyor.items == 1)
 	belt:tick(1 / 60)
@@ -2883,6 +2900,23 @@ do
 	check("第 36 关的路灯花和杨桃各占两个抽卡位置",
 		table.concat(belt.level.conveyor.list, ",")
 		== "LilyPad,SeaShroom,StarFruit,StarFruit,Cactus,Plantern,Plantern,Blover,Pumpkin,IceShroom,Magnetshroom")
+
+	local full_belt = World.new(belt.level)
+	for _ = 1, 1 + 12 * 4 * 60 do full_belt:tick(1 / 60) end
+	check("第 36 关传送带共容纳十三张卡", #full_belt.conveyor.items == 13)
+	local held_timer = full_belt.conveyor.timer
+	for _ = 1, 5 * 60 do full_belt:tick(1 / 60) end
+	check("第 36 关满带暂停补卡且没有天降阳光",
+		#full_belt.conveyor.items == 13 and full_belt.conveyor.timer == held_timer and #full_belt.suns == 0)
+	full_belt:take_conveyor(full_belt.conveyor.items[1], 1)
+	for _ = 1, 239 do full_belt:tick(1 / 60) end
+	check("第 36 关取卡后继续等待余下的四秒", #full_belt.conveyor.items == 12)
+	full_belt:tick(1 / 60)
+	check("第 36 关等足四秒后补回十三张", #full_belt.conveyor.items == 13)
+	local replay_belt = World.new(assert(Adventure.plan(36, 80, nil)))
+	check("第 36 关二周目增加一旗并沿用四秒传送带",
+		flag_count(replay_belt) == 5 and replay_belt.conveyor.interval == 4
+		and replay_belt.level.conveyor.capacity == 13 and not replay_belt.level.card_slots)
 
 	local function play_spare_belt_card()
 		for _, kind in ipairs(belt.conveyor.items) do
@@ -2906,8 +2940,6 @@ do
 		end
 		belt:tick(1 / 60)
 	end
-	fog_belt.intro_active = false
-	fog_belt:close_tips()
 	local function plant_belt_fusion_card(kind)
 		for _, card in ipairs(fog_belt.hud:card_list(belt)) do
 			if card.kind == kind then

@@ -1911,7 +1911,8 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		-- 原版离散伤害取整，保留 Lua 按固定帧结算的连续伤害精度。
 		amount = math.tointeger(amount) and math.floor(amplified) or amplified
 	end
-	if BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying then
+	local ground_armor = BALLOON_GROUND_ARMOR[zombie.kind]
+	if ground_armor and zombie.flying then
 		if zombie.kind == "IronBalloonZombie" and (reason == "bomb" or reason == "row") and amount >= 1800 then
 			kill_zombie(self, zombie, reason)
 			return true
@@ -1922,13 +1923,19 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		end
 		if zombie.armor_hp <= 0 then
 			zombie.flying = false
-			if self:row_all_water(zombie.row) then
+			-- 原版用坠落位置的格子，草坪外沿用最近一列的地形。
+			local board = self.board
+			local col = math.floor((zombie.x - board.left) / board.cw) + 1
+			col = math.max(1, math.min(col, board.cols))
+			if board:is_water(zombie.row, col) then
 				kill_zombie(self, zombie, "drown")
 				return true
 			end
-			if zombie.kind == "IronBalloonZombie" then
-				zombie.armor_hp = math.floor(BALLOON_GROUND_ARMOR[zombie.kind] * (self.level.hp_mult or 1))
-				zombie.hp = zombie.hp + zombie.armor_hp
+			zombie.balloon_fall_at = self.time
+			if ground_armor > 0 then
+				-- 坠落时写入固定的新防具，初始韧性倍率只作用于原来的血池。
+				zombie.armor_hp = ground_armor
+				zombie.hp = zombie.hp + ground_armor
 				zombie.max_hp = zombie.hp
 			end
 		end

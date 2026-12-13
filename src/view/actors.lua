@@ -17,6 +17,7 @@ Actors.__index = Actors
 local BASE_CELL_H = config.entity.base_cell_h
 local PLANT_HEIGHT = config.entity.plant_h
 local ZOMBIE_HEIGHT = config.entity.zombie_h
+local BALLOON_FALL_LENGTH = 63 / 60
 -- 承托层（睡莲/花盆）不按 118px 归一：这两类骨架本来就矮/扁，拉齐到普通植物的
 -- 高度会把睡莲放大到 1.35 格宽，相邻两格的荷叶会叠在一起。按参考植物（豌豆射手）
 -- 算出的全局单位画，保持骨架原始比例（花盆约 1.2u、荷叶约 0.96u）。
@@ -373,8 +374,11 @@ function Actors:update(world, dt)
 				actor.rig.sprite_overrides = zombie.armor_hp == 0 and HIDE_FOOTBALL_HELMET or nil
 			end
 			local state, once = Actors.state_for(zombie, actor.rig)
+			local fall_at = zombie.balloon_fall_at
 			if zombie.state ~= "die" then
-				if zombie.ladder_until and zombie.ladder_until > world.time then
+				if fall_at and world.time + 1e-9 < fall_at + BALLOON_FALL_LENGTH and actor.rig:has_state("fall") then
+					state, once = "fall", true
+				elseif zombie.ladder_until and zombie.ladder_until > world.time then
 					state, once = "set", true
 				elseif zombie.basketballs and zombie.state == "shoot" then
 					if (zombie.catapult_shot_until or 0) > world.time then
@@ -408,6 +412,10 @@ function Actors:update(world, dt)
 				anim_dt = time - actor.rig.time
 			elseif state == "crash" and zombie.kirov_crash_at then
 				anim_dt = Rules.kirov.crash - (zombie.kirov_crash_at - world.time) - actor.rig.time
+			elseif state == "fall" and fall_at then
+				actor.rig.time = world.time - fall_at
+				actor.rig.blend_from = nil
+				anim_dt = 0
 			elseif zombie.miner_phase and state == Rules.miner[zombie.miner_phase].clip then
 				anim_dt = zombie.miner_clip_time - actor.rig.time
 			elseif state == "dolphinjump" and zombie.whale_jump then

@@ -1187,6 +1187,40 @@ do
 	H.check("铁桶坚果气球坠入水路时溺亡", not iron.flying and iron.state == "die" and iron.armor_hp == 0)
 end
 
+do
+	local w = H.world({ scene = "River", hp_mult = 2 })
+	local water = H.spawn(w, "IronBalloonZombie", 1)
+	water.x = w.board:col_center(5)
+	w.projectiles[1] = { kind = "cactus", row = 1, x = water.x - 14, y = water.y - 45,
+		dmg = 2000, air_target = true }
+	w:update_projectiles(1 / 60)
+	H.check("铁桶坚果气球在混合地形按当前落点水格溺亡",
+		water.state == "die" and not water.flying and not water.balloon_fall_at)
+
+	local land = H.spawn(w, "IronBalloonZombie", 1)
+	land.x = w.board:col_center(7)
+	w.projectiles[1] = { kind = "cactus", row = 1, x = land.x - 14, y = land.y - 45,
+		dmg = 2000, air_target = true }
+	w:update_projectiles(1 / 60)
+	H.check("落地防具固定换成 2200，空中溢出伤害保留本体韧性",
+		land.state == "walk" and not land.flying and land.balloon_fall_at == w.time
+		and land.armor_hp == 2200 and land.hp == 2740 and land.max_hp == 2740)
+end
+
+do
+	local w = H.world({ scene = "NightPool", deck = { "MagnetCactus" } })
+	H.plant(w, "MagnetCactus", 3, 2)
+	local ground = H.spawn(w, "NormalZombie", 2)
+	local flying = H.spawn(w, "IronBalloonZombie", 2)
+	ground.x, flying.x = w.board:col_center(6), w.board:col_center(8)
+	for _ = 1, 240 do
+		H.tick_once(w)
+		if not flying.flying then break end
+	end
+	H.check("种下的磁力仙人掌越过地面僵尸优先击落铁桶坚果气球",
+		ground.hp == ground.max_hp and not flying.flying and flying.hp == 2470 and flying.armor_hp == 2200)
+end
+
 H.section("屋顶花盆")
 do
 	local level = H.level({ scene = "Roof", deck = { "Pot", "PeaShooter", "Pumpkin", "Caltrop" } })

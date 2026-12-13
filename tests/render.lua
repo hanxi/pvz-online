@@ -226,6 +226,26 @@ if rigs.KirovZombie then
 		and actor.once and actor.time == 0.75 and zombie.state ~= "die")
 end
 
+if rigs.IronBalloonZombie then
+	local zombie = { id = 1, kind = "IronBalloonZombie", state = "walk", flying = true }
+	local world = { plants = {}, zombies = { zombie }, time = 2 }
+	actors:update(world, 1 / 60)
+	local actor = actors.zombies[1].rig
+	check("铁桶坚果气球还在飞行时使用飞行动作", actor.state == "walk" and not actor.once)
+	zombie.flying, zombie.balloon_fall_at = false, world.time
+	actors:update(world, 1 / 60)
+	check("地面换甲时播放坠落片段首帧", actor.state == "fall" and actor.once and actor.time == 0)
+	world.time = 2.5
+	actors:update(world, 1 / 60)
+	check("坠落片段使用击落后的逻辑时间", actor.state == "fall" and actor.time == 0.5)
+	world.time = 3.05
+	actors:update(world, 1 / 60)
+	check("坠落片段结束后切换地面步态", actor.state == "walk2" and not actor.once)
+	zombie.state, world.time = "die", 2.5
+	actors:update(world, 1 / 60)
+	check("坠落期间死亡立即显示死亡动作", actor.state == "die" and actor.once)
+end
+
 if rigs.MinerZombie then
 	local zombie = { id = 1, kind = "MinerZombie", state = "walk", underground = true, metal = true }
 	local world = { plants = {}, zombies = { zombie } }
