@@ -3068,10 +3068,27 @@ do
 					w:fertilize(4, row)
 					return
 				end
-				if zombie.metal and (zombie.kind == "PogoZombie" or zombie.kind == "LadderZombie"
-					or zombie.kind == "IronGargantuar") then
+				if (stage == 40 or stage == 41) and zombie.x < w.board:col_center(front + 1)
+					and (w.mowers[row].used or stage == 41 and zombie.armor_hp >= 500) then
+					for col = front, 1, -1 do
+						if w:plant(col, row, "Jalapeno") then
+							return
+						end
+					end
+					if w.sun >= 150 and not w:plant_at(supply, row) and w:plant(supply, row, "Pot") then
+						return
+					end
+				end
+				local first_armor = zombie.armor_hp - zombie.armor2_hp
+				local shielded = zombie.kind == "LadderZombie" and zombie.armor2_hp > 0
+					or zombie.kind == "BucketNutZombie" and first_armor > 0
+				if shielded or zombie.metal and (zombie.kind == "PogoZombie" or zombie.kind == "IronGargantuar") then
 					if w:plant(front, row, "Magnetshroom")
-						or stage == 44 and w:plant(front - 1, row, "Magnetshroom") then
+						or (stage == 40 or stage == 44) and w:plant(front - 1, row, "Magnetshroom") then
+						return
+					end
+					if stage == 40 and w.sun >= 125 and not w:plant_at(front - 1, row)
+						and w:plant(front - 1, row, "Pot") then
 						return
 					end
 				end
@@ -3107,7 +3124,7 @@ do
 		select:enter(app)
 		select:frame(app, 0)
 		local want = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true, Cornpult = true,
-			Garlic = stage < 44, Umbrellaleaf = true, Marigold = stage < 44, Jalapeno = stage >= 41,
+			Garlic = stage < 44 and stage ~= 40, Umbrellaleaf = true, Marigold = stage < 44, Jalapeno = stage >= 40,
 			Melonpult = stage >= 43, CobCannon = stage == 44, WallNut = stage == 44 }
 		for i, card in ipairs(select.cards) do
 			if want[card.kind] and not card.secondary then
@@ -3131,21 +3148,63 @@ do
 		check(("第 %d 关屋顶地形、300 阳光、旗数符合配置"):format(stage), w.board.key == "Roof" and w.level.roof_rules
 			and w.board.cols == 10 and w.board.rows == 5 and w.sun == 300 and flag_count(w) == (stage >= 43 and 4 or stage >= 41 and 3 or stage >= 39 and 2 or 1))
 		if stage == 37 then
+			local pot_rows = {}
+			for _, plant in ipairs(w.plants) do
+				if plant.kind == "Pot" then
+					pot_rows[plant.row] = (pot_rows[plant.row] or 0) + 1
+				end
+			end
+			check("第 37 关开局每行有五个花盆承托，上场没有额外弹窗",
+				#w.plants == 25 and table.concat(pot_rows, ",") == "5,5,5,5,5" and not battle.tips)
+			local available_pot = false
+			for _, card in ipairs(select.cards) do
+				available_pot = available_pot or card.kind == "Pot"
+			end
+			check("第 37 关首通前选卡池还没有花盆", not available_pot)
+			local pool = {}
+			for _, wave in ipairs(w.level.waves) do
+				for _, kind in ipairs(wave.list) do pool[kind] = true end
+			end
+			local enemy_count = 0
+			for _ in pairs(pool) do enemy_count = enemy_count + 1 end
+			check("第 37 关的出怪只包含普僵、路障与随末波入场的旗帜",
+				enemy_count == 3 and pool.NormalZombie and pool.ConeZombie and pool.FlagZombie)
+			local picks = { 1 }
+			local replay = World.new(assert(Adventure.plan(37, 81, picks, false)))
+			check("第 37 关二周目保留花盆开局并增加一旗",
+				#replay.plants == 25 and flag_count(replay) == 2 and replay.sun == 300)
+
 			battle.intro_active = false
-			battle:close_tips()
 			local cabbage_slot
 			for i, card in ipairs(w.level.card_slots) do
 				if card.kind == "Cabbagepult" then
 					cabbage_slot = i
 				end
 			end
+			local function click_roof_cell(col, row)
+				local x, y, width, height = w.board:screen_cell_rect(col, row)
+				battle:mouse_button(app, 0, 1, x + width / 2, y + height / 2)
+			end
+			if battle.tips then battle:close_tips() end
 			battle:key(app, 48 + cabbage_slot, 1)
-			local x = w.board:col_center(2)
-			local y = w.board:screen_y(x, w.board:row_bottom(3) - w.board.ch / 2)
-			battle:mouse_button(app, 0, 1, x, y)
+			click_roof_cell(8, 3)
 			battle.host:advance()
-			check("点击屋顶斜坡上的花盆，经输入入口落在正确的第三行第二列",
-				w:plant_at(2, 3).kind == "Cabbagepult" and w:plant_at(2, 3).on.kind == "Pot")
+			check("第 37 关点击裸瓦不消耗卷心菜卡阳光或冷却",
+				w.sun == 300 and not w:plant_at(8, 3) and w.cooldowns[cabbage_slot] == 0)
+			battle:key(app, 48 + cabbage_slot, 1)
+			click_roof_cell(2, 3)
+			battle.host:advance()
+			local cabbage = w:plant_at(2, 3)
+			check("点击屋顶斜坡的花盆，100 阳光种下卷心菜投手",
+				cabbage and cabbage.kind == "Cabbagepult" and cabbage.on.kind == "Pot"
+				and w.sun == 200 and math.abs(w.cooldowns[cabbage_slot] - 7.5) < 0.02)
+			local cone = w:spawn_zombie("ConeZombie", 3)
+			cone.x, cone.freeze_timer = w.board:col_center(8), 8
+			for _ = 1, 360 do
+				battle.host:advance()
+				if cone.hp < cone.max_hp then break end
+			end
+			check("第 37 关卷心菜从斜坡抛到平顶并结算 40 伤害", cone.hp == cone.max_hp - 40)
 			battle:frame(app, 0)
 			battle:enter(app, params)
 			w = battle.world
@@ -3429,7 +3488,20 @@ do
 		check(("第 %d 关清场并结算奖励"):format(stage),
 			w.state == "won" and first_reward(battle) == (reward or nil)
 			and Save.adventure_cleared() == stage, w.state)
+		if stage == 37 and w.state == "won" then
+			SWITCH = nil
+			click_button(battle, battle.result_buttons[1])
+			check("领取花盆后接续第 38 关战前选卡",
+				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 38)
+		end
 		Save.reset()
+		if stage == 37 then
+			local unlocked = Adventure.cards(37)
+			local primary, secondary = unlocked[#unlocked - 1], unlocked[#unlocked]
+			check("第 37 关读档保留花盆主副卡与基础冷却",
+				Save.adventure_cleared() == 37 and primary.kind == "Pot" and not primary.secondary
+				and primary.cost == 25 and secondary.kind == "Pot" and secondary.secondary and secondary.cost == 50)
+		end
 	end
 	cards = Adventure.cards(44)
 	check("读档保留第 44 关通关与玉米加农炮主副卡", Save.adventure_cleared() == 44

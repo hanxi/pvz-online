@@ -736,11 +736,12 @@ local function thirty_sixth_lawn()
 	}
 end
 
-local function roof_pots(first, second)
-	local pre = {}
+local function roof_pots(...)
+	local pre, columns = {}, { ... }
 	for row = 1, 5 do
-		pre[#pre + 1] = { id = "Pot", col = first, row = row }
-		pre[#pre + 1] = { id = "Pot", col = second, row = row }
+		for _, col in ipairs(columns) do
+			pre[#pre + 1] = { id = "Pot", col = col, row = row }
+		end
 	end
 	return pre
 end
@@ -749,8 +750,8 @@ local function thirty_seventh_lawn()
 	return {
 		sun = 300,
 		seed = 20270114,
-		-- 玩家这时还没有花盆卡，开局提供两道承托格让每一行都能防守。
-		pre = roof_pots(2, 4),
+		-- 首通前还没有花盆卡，每行预置五盆，含一处平顶种植位。
+		pre = roof_pots(2, 4, 1, 3, 6),
 		waves = {
 			{ at = 24, list = { "NormalZombie" }, rows = { 3 } },
 			{ at = 49, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 4 } },
@@ -945,7 +946,7 @@ local stages = {
 	{ level = thirty_fourth_lawn, scene = "NightPool", rewards = { "Magnetshroom" } },
 	{ level = thirty_fifth_lawn, scene = "NightPool", rewards = { "CattailPlant" }, magnet_lesson = true },
 	{ level = thirty_sixth_lawn, scene = "NightPool", conveyor = true, rewards = { "Cabbagepult" } },
-	{ level = thirty_seventh_lawn, scene = "Roof", rewards = { "Pot" }, hint = "adventure.roof_lesson" },
+	{ level = thirty_seventh_lawn, scene = "Roof", rewards = { "Pot" } },
 	{ level = thirty_eighth_lawn, scene = "Roof", rewards = { "Cornpult" }, hint = "adventure.pogo_lesson" },
 	{ level = thirty_ninth_lawn, scene = "Roof", rewards = { "Garlic" }, hint = "adventure.corn_lesson" },
 	{ level = fortieth_lawn, scene = "Roof", rewards = { "Umbrellaleaf" }, hint = "adventure.ladder_lesson" },

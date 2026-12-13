@@ -1250,6 +1250,62 @@ do
 	H.check("底部花盆被毁后，上层射手和南瓜一起移除", not w:plant_at(2, 3) and #w.plants == 0)
 end
 
+do
+	local w = H.world({ scene = "Roof", deck = { "Cabbagepult" } })
+	local plant = H.plant(w, "Cabbagepult", 2, 3)
+	local walker = H.spawn(w, "NormalZombie", 3)
+	walker.x = w.board:col_center(8)
+	w:fire_projectile(plant, Rules.plants.Cabbagepult)
+	local shot = w.projectiles[1]
+	local predicted_x = shot.arc_target.x
+	H.check("远距离卷心菜以 1.5 秒预判移动目标的落点",
+		shot.travel == 1.5 and predicted_x < walker.x)
+	walker.x = w.board:col_center(9)
+	local door = H.spawn(w, "DoorZombie", 3)
+	door.x = predicted_x
+	local adjacent = H.spawn(w, "NormalZombie", 4)
+	adjacent.x = predicted_x
+	local armor = door.armor2_hp
+	for _ = 1, 89 do w:update_projectiles(1 / 60) end
+	H.check("远距投掷在第 90 帧前仍未命中",
+		#w.projectiles == 1 and door.hp == door.max_hp and door.armor2_hp == armor)
+	w:update_projectiles(1 / 60)
+	H.check("卷心菜落点固定，命中同路铁门后方的本体并保留二类防具",
+		#w.projectiles == 0 and door.hp == door.max_hp - 40 and door.armor2_hp == armor
+		and walker.hp == walker.max_hp and adjacent.hp == adjacent.max_hp)
+end
+
+do
+	local w = H.world({ scene = "Roof", deck = { "Cabbagepult" } })
+	local plant = H.plant(w, "Cabbagepult", 5, 3)
+	local target = H.spawn(w, "NormalZombie", 3)
+	target.x, target.freeze_timer = plant.x + w.board.cw * 0.4, 1
+	w:fire_projectile(plant, Rules.plants.Cabbagepult)
+	local shot = w.projectiles[1]
+	for _ = 1, 5 do w:update_projectiles(1 / 60) end
+	H.check("近身卷心菜缩短至 0.1 秒，前五帧不结算",
+		shot.travel == 0.1 and #w.projectiles == 1 and target.hp == target.max_hp)
+	w:update_projectiles(1 / 60)
+	H.check("第六帧结算近身投掷", #w.projectiles == 0 and target.hp == target.max_hp - 40)
+end
+
+do
+	local w = H.world({ scene = "Roof", deck = { "Cabbagepult" } })
+	local cabbage = H.plant(w, "Cabbagepult", 2, 3)
+	local target = H.spawn(w, "NormalZombie", 3)
+	target.x, target.freeze_timer = w.board:col_center(8), 3
+	cabbage.timer = 1 / 60
+	H.tick_once(w)
+	H.check("卷心菜进入投掷动画时还没有离膛", cabbage.anim == "shoot" and #w.projectiles == 0)
+	H.tick(w, 18 / 60)
+	H.check("投掷动画第十九帧之前保持持球", #w.projectiles == 0)
+	target.x = w.board:col_center(9)
+	H.tick_once(w)
+	local shot = w.projectiles[1]
+	H.check("第十九帧按出手时的目标位置发射", shot and shot.kind == "cabbage"
+		and shot.arc_target.x == target.x and cabbage.anim == "shoot")
+end
+
 H.section("跳跳和大蒜")
 do
 	local w = H.world({ scene = "Night", deck = { "WallNut", "TallNut", "Magnetshroom", "IceShroom" } })

@@ -33,6 +33,7 @@ local FALLBACK_ZOMBIES = {
 local Rules = {}
 Rules.bungi_grab_time = 41 / 60
 Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }
+Rules.cabbage = { release = 19 / 60, shoot_exit = 62 / 60 }
 Rules.snorkel_bites = { 40 / 60, 90 / 60 }
 Rules.trident = { release = 41 / 60, gravity = 9.81, row_height = 1.56 }
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }

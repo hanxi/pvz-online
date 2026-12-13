@@ -2052,7 +2052,7 @@ local FREEZE_CAP_STEP = 100
 local FREEZE_CAP_MAX = 400
 local ICE_PEA_FREEZE_VALUE = 10
 local MELON_RADIUS = 150 / 135
-local MELON_GRAVITY = 9.81 * 1.5 / 1.35 -- Unity 重力换算成格/秒²。
+local THROW_GRAVITY = 9.81 * 1.5 / 1.35 -- Unity 重力换算成格/秒²。
 
 local function pogo_armed(zombie)
 	return POGO_ZOMBIES[zombie.kind] and zombie.metal
@@ -2388,7 +2388,7 @@ function World:spread_red_heat(source)
 	end
 end
 
-local function melon_splash_target(zombie)
+local function lob_target(zombie)
 	return hostile(zombie) and not zombie.flying and not zombie.underground
 		and not zombie.big_jump_vy and not zombie.bungi_timer and not zombie.whale_jump
 end
@@ -3355,10 +3355,10 @@ local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
 		* (zombie.roll_factor or 1) * (1 + (zombie.roll_boost or 0))
 end
 
-local function aim_melon(self, shot, plant, target)
+local function aim_lob(self, shot, target)
 	-- 原版取炮口至碰撞体的距离，近身抛投缩短到 0.1 秒。
 	local center = { x = target.x, y = target.y - self.board.ch * 0.45 }
-	local travel = in_circle(self, center, shot, MELON_RADIUS) and 0.1 or 1.5
+	local travel = in_circle(self, center, shot, 1.5 / 1.35) and 0.1 or 1.5
 	local x = target.x
 	if target.state == "walk" and not target.reroute_row and not target.ladder_target
 		and not target.brain_bite_timer and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
@@ -3367,9 +3367,8 @@ local function aim_melon(self, shot, plant, target)
 		local speed = zombie_walk_speed(self, target, def, cold, zombie_rage(target, def))
 		x = x + travel * speed * (target.moving_right and 1 or -1)
 	end
-	-- 以发射时的位置和速度预判落点。击退、冻结或死亡都不会让空中的西瓜重新瞄准。
+	-- 以发射时的位置和速度算落点，后续击退或冻结只影响僵尸。
 	aim_arc(shot, { id = target.id, x = x, y = target.y, row = target.row }, travel)
-	shot.melon_pot = plant.on and plant.on.kind == "MelonPot"
 end
 
 local function launch_arc(self, kind, source, target, damage)
@@ -3671,7 +3670,7 @@ local function gloom_pulse(self, plant, def)
 end
 
 -- 射手开火：按 projectile 族生成子弹，或直接结算喷菇/地刺。
-function World:fire_projectile(plant, def, threepeater_phase)
+function World:fire_projectile(plant, def, phase)
 	local proj = def.projectile or "pea"
 	local mx, my = muzzle_at(self, plant, def)
 	local kind = plant.kind == "Threekelp" and "kelp" or plant.kind == "CherrySplit" and "cherry"
@@ -3767,10 +3766,17 @@ function World:fire_projectile(plant, def, threepeater_phase)
 		for _, zombie in ipairs(self.zombies) do
 			if hostile(zombie) and zombie.state ~= "thrown"
 				and not zombie.flying and not zombie.underground and zombie.row == plant.row
-				and (not melon or (melon_splash_target(zombie) and not submerged(self, zombie)))
+				and (not melon or (lob_target(zombie) and not submerged(self, zombie)))
 				and zombie.x >= plant.x and (not target or zombie.x < target.x) then
 				target = zombie
 			end
+		end
+		if phase == "windup" then
+			if target then
+				plant.cabbage_shot_at = self.time + Rules.cabbage.release
+				plant.anim, plant.anim_timer = "shoot", Rules.cabbage.shoot_exit
+			end
+			return target ~= nil
 		end
 		if target then
 			local corn = CORN_PULTS[plant.kind]
@@ -3783,12 +3789,18 @@ function World:fire_projectile(plant, def, threepeater_phase)
 			end
 			local shot = add(plant.row, { kind = kind, dmg = butter and corn or def.dmg })
 			shot.coin_on_hit = butter and plant.kind == "GoldCorn" and self.money and 100 or nil
-			if melon then
-				aim_melon(self, shot, plant, target)
+			if melon or kind == "cabbage" then
+				aim_lob(self, shot, target)
+				shot.melon_pot = melon and plant.on and plant.on.kind == "MelonPot" or nil
 			else
 				aim_arc(shot, target)
 			end
 			shot_anim = butter and "shoot2" or "shoot"
+			fired = true
+		elseif phase == "cabbage_release" then
+			local shot = add(plant.row, { kind = "cabbage" })
+			local x = self.board:col_center(self.board.cols)
+			aim_arc(shot, { id = 0, x = x, y = plant.y, row = plant.row }, 1.5)
 			fired = true
 		end
 	elseif proj == "lob" or proj == "cannon" then
@@ -3833,10 +3845,10 @@ function World:fire_projectile(plant, def, threepeater_phase)
 		end
 	elseif plant.kind == "ThreePeater" then
 		local unit = self.board.cw / 1.35
-		if threepeater_phase == "extra" then
+		if phase == "extra" then
 			add(plant.row, { x_offset = unit * 0.1 })
 			return true
-		elseif threepeater_phase == "volley" then
+		elseif phase == "volley" then
 			add(plant.row)
 			for row = plant.row - 1, plant.row + 1, 2 do
 				if row >= 1 and row <= self.board.rows then
@@ -3950,8 +3962,10 @@ function World:fire_projectile(plant, def, threepeater_phase)
 	end
 
 	if fired then
-		plant.anim = shot_anim
-		plant.anim_timer = plant.kind == "GloomShroom" and def.interval or 0.5
+		if phase ~= "cabbage_release" then
+			plant.anim = shot_anim
+			plant.anim_timer = plant.kind == "GloomShroom" and def.interval or 0.5
+		end
 		if plant.kind ~= "GloomShroom" then
 			emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my })
 		end
@@ -4424,6 +4438,9 @@ function World:update_plants(dt)
 			if plant.threepeater_extra_at then
 				plant.threepeater_extra_at = plant.threepeater_extra_at + slowed
 			end
+			if plant.cabbage_shot_at then
+				plant.cabbage_shot_at = plant.cabbage_shot_at + slowed
+			end
 			if self.time + 1e-9 >= plant.wet_until then
 				plant.wet_until = nil
 			end
@@ -4490,6 +4507,15 @@ function World:update_plants(dt)
 		elseif plant.kind == "ScaredyShroom" and scares_plant(self, plant) then
 			plant.anim = "scaredidle"
 			plant.anim_timer = 0
+		elseif plant.kind == "Cabbagepult" then
+			if plant.cabbage_shot_at and self.time + 1e-9 >= plant.cabbage_shot_at then
+				plant.cabbage_shot_at = nil
+				self:fire_projectile(plant, def, "cabbage_release")
+			end
+			plant.timer = plant.timer - dt
+			if plant.timer <= 1e-9 then
+				plant.timer = self:fire_projectile(plant, def, "windup") and def.interval or 0.2
+			end
 		elseif plant.kind == "ThreePeater" then
 			if plant.threepeater_shot_at and self.time + 1e-9 >= plant.threepeater_shot_at then
 				plant.threepeater_shot_at = nil
@@ -4775,11 +4801,11 @@ do
 	end
 end
 
-local function melon_impact(self, p, landing)
+function World:hit_lob_landing(p, landing)
 	local direct, distance
 	for _, zombie in ipairs(self.zombies) do
-		if zombie.row == landing.row and zombie.state ~= "thrown"
-			and melon_splash_target(zombie) and not submerged(self, zombie) then
+		if zombie.row == landing.row and zombie.state ~= "thrown" and lob_target(zombie)
+			and (p.kind == "cabbage" or not submerged(self, zombie)) then
 			local gap = landing.x - zombie.x
 			if gap >= -14 and gap <= 34 and (not direct or math.abs(gap) < distance) then
 				direct, distance = zombie, math.abs(gap)
@@ -4791,13 +4817,17 @@ local function melon_impact(self, p, landing)
 	else
 		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 	end
+	return direct
+end
 
+local function melon_impact(self, p, landing)
+	local direct = self:hit_lob_landing(p, landing)
 	-- 原版按碰撞查询回报的总数衰减，再筛选可受溅射的目标。每次查询最多 50 个碰撞体。
 	local nearby, overlaps = {}, 0
 	for _, zombie in ipairs(self.zombies) do
 		if zombie.state ~= "die" and in_circle(self, landing, zombie, MELON_RADIUS) then
 			overlaps = overlaps + 1
-			if zombie ~= direct and math.abs(zombie.row - landing.row) <= 1 and melon_splash_target(zombie) then
+			if zombie ~= direct and math.abs(zombie.row - landing.row) <= 1 and lob_target(zombie) then
 				nearby[#nearby + 1] = zombie
 			end
 			if overlaps == 50 then
@@ -4873,8 +4903,10 @@ function World:update_projectiles(dt)
 			else
 				p.x = p.start_x + (target.x - p.start_x) * t
 				local ty = target.y - self.board.ch * 0.45
-				local lift = p.kind == "melon" and MELON_GRAVITY / 2 * p.travel^2 or 4
-				if p.kind == "trident" then
+				local lift = 4
+				if p.kind == "melon" or p.kind == "cabbage" then
+					lift = THROW_GRAVITY / 2 * p.travel^2
+				elseif p.kind == "trident" then
 					lift = Rules.trident.gravity / (2 * Rules.trident.row_height) * p.travel^2
 				end
 				p.y = p.start_y + (ty - p.start_y) * t - self.board.ch * lift * t * (1 - t)
@@ -4891,6 +4923,8 @@ function World:update_projectiles(dt)
 					basketball_impact(self, p, target)
 				elseif p.kind == "melon" then
 					melon_impact(self, p, target)
+				elseif p.kind == "cabbage" then
+					self:hit_lob_landing(p, target)
 				elseif p.kind == "cannon" then
 					for index = 1, #self.zombies do
 						local zombie = self.zombies[index]
@@ -6490,6 +6524,9 @@ function World:hash()
 			mix(q(p.timer))
 			mix(q(p.threepeater_shot_at))
 			mix(q(p.threepeater_extra_at))
+		elseif p.kind == "Cabbagepult" then
+			mix(q(p.timer))
+			mix(q(p.cabbage_shot_at))
 		end
 		if p.squash_started then
 			mix(q(p.squash_started))
@@ -6800,7 +6837,7 @@ function World:hash()
 			end
 			if p.kind == "cannon" then
 				mix(q(p.arc_target.y))
-			elseif p.kind == "melon" or p.kind == "trident" then
+			elseif p.kind == "melon" or p.kind == "cabbage" or p.kind == "trident" then
 				mix(q(p.arc_target.x))
 				mix(q(p.arc_target.y))
 				if p.kind == "melon" then

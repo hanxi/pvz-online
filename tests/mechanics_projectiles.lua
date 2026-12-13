@@ -315,11 +315,14 @@ do
 	w:update_projectiles(1 / 60)
 	H.check("已经飞出的豌豆穿过潜水僵尸", snorkel.hp == snorkel.max_hp and #w.projectiles == 1)
 	local lob = H.plant(w, "Cabbagepult", 1, 3)
+	-- 这一段只推进子弹，瞄准时也将目标视作静止。
+	snorkel.freeze_timer = 2
 	H.check("投手可以索敌潜水僵尸", w:fire_projectile(lob, Rules.plants.Cabbagepult))
 	for _ = 1, 180 do
 		w:update_projectiles(1 / 60)
 	end
 	H.check("投掷可以命中潜水目标", snorkel.hp < snorkel.max_hp)
+	snorkel.freeze_timer = 0
 
 	snorkel.x = pea.x + 20
 	w:update_zombies(1 / 60)
@@ -533,8 +536,9 @@ do
 	local neighbor = z(w, "NormalZombie", 4, 5)
 	local behind = z(w, "NormalZombie", 3, 6)
 	local shield = target.armor2_hp
+	target.freeze_timer = 2
 	H.check("卷心菜投手锁定本行最前方的地面目标", w:fire_projectile(cabbage, Rules.plants.Cabbagepult)
-		and #w.projectiles == 1 and w.projectiles[1].arc_target == target)
+		and #w.projectiles == 1 and w.projectiles[1].arc_target.id == target.id)
 	for _ = 1, 90 do
 		w:update_projectiles(1 / 60)
 	end
@@ -564,6 +568,7 @@ do
 	local plateau = w:place_preplant { id = "PeaShooter", col = 7, row = 5 }
 	local too_far = z(w, "NormalZombie", 3, 5)
 	local across = z(w, "NormalZombie", 4, 6)
+	across.freeze_timer = 2
 	z(w, "NormalZombie", 5, 10)
 	H.check("斜坡射手不瞄准 1.2 格外，投手与平面射手仍可索敌",
 		not w:fire_projectile(flat, Rules.plants.PeaShooter)
