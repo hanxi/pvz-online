@@ -413,12 +413,12 @@ local function twenty_second_lawn()
 		seed = 20261230,
 		waves = {
 			{ at = 18, list = { "NormalZombie", "NormalZombie" }, rows = { 2, 4 } },
-			{ at = 40, list = { "Dolphinrider", "ConeZombie" }, rows = { 3, 6 } },
+			{ at = 40, list = { "SubmarineZombie", "ConeZombie" }, rows = { 3, 6 } },
 			{ at = 64, list = { "PolevaulterZombie", "PaperZombie" }, rows = { 1, 5 } },
-			{ at = 90, list = { "FlagZombie", "Dolphinrider", "ConeZombie", "NormalZombie" },
+			{ at = 90, list = { "FlagZombie", "SubmarineZombie", "ConeZombie", "NormalZombie" },
 				rows = { 2, 4, 3, 6 }, big = true },
 			{ at = 123, list = { "PaperZombie", "PolevaulterZombie", "ConeZombie" }, rows = { 5, 6, 3 } },
-			{ at = 161, list = { "FlagZombie", "Dolphinrider", "PolevaulterZombie", "PaperZombie", "ConeZombie" },
+			{ at = 161, list = { "FlagZombie", "SubmarineZombie", "PolevaulterZombie", "PaperZombie", "ConeZombie" },
 				rows = { 1, 3, 5, 2, 4 }, big = true, final = true },
 		},
 	}
@@ -892,7 +892,7 @@ local stages = {
 	{ level = nineteenth_lawn, scene = "Pool", rewards = { "Squash" }, hint = "adventure.pool_lesson", pause_for_hint = true },
 	{ level = twentieth_lawn, scene = "Pool", rewards = { "ThreePeater" } },
 	{ level = twenty_first_lawn, scene = "Pool", rewards = { "Tanglekelp" } },
-	{ level = twenty_second_lawn, scene = "Pool", rewards = { "Jalapeno" }, hint = "adventure.kelp_lesson" },
+	{ level = twenty_second_lawn, scene = "Pool", rewards = { "Jalapeno" }, kelp_lesson = true },
 	{ level = twenty_third_lawn, scene = "Pool", rewards = { "Caltrop" }, hint = "adventure.ice_trail_lesson" },
 	{ level = twenty_fourth_lawn, scene = "Pool", rewards = { "TorchWood" }, hint = "adventure.spike_lesson" },
 	{ level = twenty_fifth_lawn, scene = "Pool", rewards = { "SpikeRock" }, hint = "adventure.torch_lesson" },
@@ -1109,6 +1109,13 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.adventure_hint = cleared < stage and spec.hint or nil
 	level.pause_for_hint = stage == 35 or spec.gold_lesson or spec.pause_for_hint
 	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
+	if spec.kelp_lesson and cleared < stage then
+		level.kelp_lesson = 4
+		level.pre = {
+			{ id = "Threekelp", col = 2, row = 3 }, { id = "Threekelp", col = 5, row = 3 },
+			{ id = "Threekelp", col = 3, row = 4 }, { id = "Threekelp", col = 5, row = 4 },
+		}
+	end
 	if spec.gold_lesson and cleared < stage then
 		level.gold_lesson = true
 		level.money = level.money + 1000
@@ -1155,6 +1162,9 @@ function M.assets(level)
 	end
 	if available.FumeShroom and available.DoomShroom then
 		plants[#plants + 1] = "DoomFume"
+	end
+	if available.Tanglekelp and available.ThreePeater then
+		plants[#plants + 1] = "Threekelp"
 	end
 	for _, recipe in ipairs(Rules.lily_fusions) do
 		local result = recipe[3]

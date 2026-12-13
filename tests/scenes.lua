@@ -5,6 +5,7 @@ package.path = "./?.lua;" .. package.path
 
 -- 场景冒烟会触发成就/商店/花园的存档读写；统一落到临时文件，不碰仓库里的 save.json。
 local Save = require "src.save"
+local World = require "src.battle.world"
 local TMP_SAVE = "tmp/agent-scenes-save.json"
 os.remove(TMP_SAVE)
 Save.PATH = TMP_SAVE
@@ -1975,6 +1976,9 @@ do
 	check("重启后缠绕水草仍在可选卡池", Save.adventure_cleared() == 21 and Adventure.cards(21)[43].kind == "Tanglekelp")
 
 	local function late_pool_defense(w)
+		if w.kelp_demo or w.kelp_lesson_until then
+			return
+		end
 		local car_in_play = false
 		for _, zombie in ipairs(w.zombies) do
 			local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
@@ -1989,7 +1993,7 @@ do
 							return
 						end
 					end
-				elseif col and (zombie.kind == "Dolphinrider" or col <= 4 and zombie.in_water)
+				elseif col and (zombie.kind == "SubmarineZombie" or zombie.kind == "Dolphinrider" or col <= 4 and zombie.in_water)
 					and w:plant(col, row, "Tanglekelp") then
 					return
 				elseif col and zombie.kind == "PolevaulterZombie" and w:plant(col, row, "Squash") then
@@ -2019,6 +2023,31 @@ do
 		local world = battle.world
 		check(("第 %d 关初始 300 阳光并按计划刷旗"):format(stage), world.board.key == "Pool"
 			and world.sun == 300 and flag_count(world) == (offset == 1 and 2 or 3))
+		local demo = world.kelp_demo
+		if stage == 22 then
+			check("第 22 关开场展示百万韧性的水路载具并暂停出波", demo and demo.kind == "SubmarineZombie"
+				and demo.hp == 1000000 and #world.plants == 4 and not world.wave_start_time and battle.lesson_panel)
+			local replay = World.new(assert(Adventure.plan(22, 22, { 1, 37, 41, 43 })))
+			check("重玩第 22 关直接进入守关", not replay.kelp_demo and #replay.plants == 0 and replay.wave_start_time == 0)
+			assert(replay:plant(2, 3, "Tanglekelp", 4))
+			assert(replay:plant(2, 3, "ThreePeater", 3))
+			check("水路按水草为底座叠种可得三线水草射手", replay:plant_at(2, 3).kind == "Threekelp")
+			if demo then
+				for _ = 1, 45 * 60 do
+					battle.host:advance()
+					if world.kelp_lesson_until then
+						break
+					end
+				end
+				check("教学由第三十一次水草弹演示完成并等待退场", demo.kelp_hits == 31 and demo.state == "die"
+					and demo.die_timer <= 0 and world.kelp_lesson_until and world.next_wave == 1)
+				for _ = 1, 4 * 60 + 5 * 60 - 1 do battle.host:advance() end
+				check("收尾四秒加五秒准备，前一帧仍未出波", world.next_wave == 1)
+				battle.host:advance()
+				check("等待结束后出现第一波，普通敌人池使用机械海豚", world.next_wave == 2
+					and world.level.waves[2].list[1] == "SubmarineZombie")
+			end
+		end
 		if stage == 24 then
 			check("第 24 关带入一株演示用地刺", world:plant_at(7, 2).kind == "Caltrop")
 		end

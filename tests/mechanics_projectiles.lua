@@ -202,6 +202,61 @@ do
 	H.check("三线不被贴在身后的僵尸触发", not w:fire_projectile(plant, Rules.plants.ThreePeater))
 end
 
+H.section("水草弹")
+do
+	local w = H.world({ scene = "Pool", deck = { "Threekelp" } })
+	local plant = H.plant(w, "Threekelp", 2, 3)
+	local demo = z(w, "SubmarineZombie", 3, 8)
+	local other_lane = z(w, "SubmarineZombie", 4, 8)
+	local dry = z(w, "NormalZombie", 1, 8)
+	demo.hp, demo.max_hp = 1000000, 1000000
+	H.check("三线水草向本行和两条相邻行射水草弹", w:fire_projectile(plant, Rules.plants.Threekelp)
+		and #w.projectiles == 3 and w.projectiles[1].kind == "kelp" and w.projectiles[1].row == 2
+		and w.projectiles[2].kind == "kelp" and w.projectiles[2].row == 3
+		and w.projectiles[3].kind == "kelp" and w.projectiles[3].row == 4)
+	if H.check("水草弹有独立的命中结算", w.hit_kelp) then
+		local pellet = { kind = "kelp", dmg = 30, x = demo.x, y = demo.y }
+		w.projectiles = {}
+		for _ = 1, 6 do
+			w:hit_kelp(pellet, demo)
+		end
+		H.check("头六发只扣直接伤害并叠加减速时间", demo.kelp_hits == 6 and demo.hp == 999820
+			and demo.kelp_until == 12 and not demo.cold)
+		local x = demo.x
+		w:update_zombies(1 / 60)
+		H.near("水草把移速降为一半", x - demo.x, (x - other_lane.x) / 2)
+		w:hit_kelp(pellet, demo)
+		H.eq("第七发追加 1% 的上限伤害", demo.hp, 989790)
+		for _ = 8, 30 do
+			w:hit_kelp(pellet, demo)
+		end
+		H.check("三十次命中时目标仍有韧性", demo.kelp_hits == 30 and demo.hp == 759100)
+		w:hit_kelp(pellet, demo)
+		H.check("第三十一次命中追加一倍上限伤害", demo.state == "die" and demo.kelp_hits == 31)
+		w:hit_kelp(pellet, dry)
+		H.check("岸上只结算弹丸的直接伤害", hp_lost(dry) == 30 and not dry.kelp_hits and not dry.kelp_until)
+	end
+end
+
+H.section("机械海豚碾压")
+do
+	local w = H.world({ scene = "Pool", deck = { "LilyPad", "WallNut", "UltimateSeaShroom-3" } })
+	H.plant(w, "LilyPad", 4, 3)
+	local nut = H.plant(w, "WallNut", 4, 3)
+	local armored = H.plant(w, "UltimateSeaShroom-3", 4, 4)
+	local first = z(w, "SubmarineZombie", 3, 4)
+	local second = z(w, "SubmarineZombie", 4, 4)
+	first.x = nut.x + 20
+	second.x = armored.x + 20
+	local before = second.x
+	w:update_zombies(1 / 60)
+	H.check("机械海豚碾碎普通植物和睡莲后继续移动",
+		not w:plant_at(4, 3) and first.state == "walk" and first.x < nut.x + 20)
+	H.check("抗碾压植物损失 500 韧性并使机械海豚后退",
+		armored.hp == armored.max_hp - 500 and w:plant_at(4, 4) == armored and second.x > before)
+	H.near("后退距离为 1 Unity 单位", second.x - first.x, w.board.cw / 1.35)
+end
+
 H.section("潜水")
 do
 	local w = H.world({ scene = "Pool", deck = { "LilyPad", "PeaShooter", "Cabbagepult" },
@@ -636,7 +691,7 @@ do
 end
 
 do
-	for _, kind in ipairs({ "CatapultZombie", "CherryCatapultZombie" }) do
+	for _, kind in ipairs({ "CatapultZombie", "CherryCatapultZombie", "SubmarineZombie" }) do
 		local w, shooter, truck = torch_lane("PeaShooter", kind)
 		local nearby = z(w, "NormalZombie", 3, 6)
 		nearby.x = truck.x + 50

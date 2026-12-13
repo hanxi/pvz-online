@@ -167,7 +167,7 @@ function World.new(level)
 		next_id = 1,
 		next_wave = 1,
 		wave_start_time = not (level.wave_start_plant or level.wave_start_move or level.wave_start_present
-			or level.gold_lesson) and 0 or nil,
+			or level.gold_lesson or level.kelp_lesson) and 0 or nil,
 		state = "playing",      -- playing / won / lost
 		events = {},
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
@@ -206,6 +206,11 @@ function World.new(level)
 	end
 	for _, item in ipairs(level.pre or {}) do
 		self:place_preplant(item)
+	end
+	if level.kelp_lesson then
+		local demo = self:spawn_zombie("SubmarineZombie", level.kelp_lesson)
+		demo.hp, demo.max_hp = 1000000, 1000000
+		self.kelp_demo = demo
 	end
 	for _, feature in ipairs(level.features or {}) do
 		self:set_feature(feature.col, feature.row, feature.kind, feature.timer)
@@ -575,6 +580,9 @@ local function upgrade_result(level, existing, kind)
 		if (existing.kind == "WallNut" and kind == "Squash")
 			or (existing.kind == "Squash" and kind == "WallNut") then
 			return "SquashNut"
+		end
+		if existing.kind == "Tanglekelp" and kind == "ThreePeater" then
+			return "Threekelp"
 		end
 		local pea_recipe = Rules.pea_fusions[existing.kind]
 		if pea_recipe and pea_recipe[kind] and Rules.plants[pea_recipe[kind]] then
@@ -1933,18 +1941,40 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		zombie.max_hp = zombie.hp
 		zombie.metal = def.metal == true
 	end
-	if not impact and reason ~= "melon_splash" then
+	if not impact and reason ~= "melon_splash" and reason ~= "kelp" then
 		emit(self, { type = "hit", kind = zombie.kind, x = zombie.x, y = zombie.y })
 	end
 	return false
 end
 
-local function damage_fume(self, zombie, amount)
+local function damage_fume(self, zombie, amount, reason)
 	-- 贯穿喷击分别伤害二类防具和其后的护甲或本体。
 	if zombie.armor2_hp > 0 then
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
 	end
-	damage_zombie(self, zombie, amount, "fume", true)
+	damage_zombie(self, zombie, amount, reason or "fume", true)
+end
+
+function World:hit_kelp(projectile, zombie)
+	if damage_zombie(self, zombie, projectile.dmg, "kelp", false, projectile) then
+		return
+	end
+	local def = Rules.zombies[zombie.kind]
+	local col = math.floor((zombie.x - self.board.left) / self.board.cw) + 1
+	if def.leader or not (zombie.in_water or self.board:is_water(zombie.row, col)) then
+		return
+	end
+	zombie.kelp_until = math.max(self.time, zombie.kelp_until or self.time) + 2
+	local hits = zombie.kelp_hits or 0
+	zombie.kelp_hits = hits + 1
+	-- 水草按命中前的层数结算，伤害基数不包含二类防具。
+	if hits >= 6 then
+		local upper = zombie.max_hp - math.floor((def.armor2 or 0) * (self.level.hp_mult or 1))
+		damage_fume(self, zombie, upper // 100, "kelp")
+		if hits >= 30 and zombie.state ~= "die" then
+			damage_fume(self, zombie, upper, "kelp")
+		end
+	end
 end
 
 -- 寒冷：移动与攻击速度都减半，持续 10s（客户端 0 级寒冷 coldSpeed = 0.5）。
@@ -2824,6 +2854,23 @@ function World:spawn_wave(wave)
 end
 
 function World:update_waves(dt)
+	if self.kelp_demo then
+		for _, zombie in ipairs(self.zombies) do
+			if zombie == self.kelp_demo then
+				return
+			end
+		end
+		self.kelp_demo = nil
+		self.kelp_lesson_until = self.time + 4
+	end
+	if self.kelp_lesson_until then
+		if self.time + 1e-9 < self.kelp_lesson_until then
+			return
+		end
+		-- 收尾后首波等待 5 秒，接续本关编排中的波次间隔。
+		self.wave_start_time = self.time + 5 - self.level.waves[1].at
+		self.kelp_lesson_until = nil
+	end
 	if self.pea_lesson and self.pea_lesson < 4 then
 		for _, plant in ipairs(self.plants) do
 			if plant.kind == "SunFlower" and self.pea_lesson == 1 then
@@ -3061,7 +3108,8 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 	elseif zombie.kind == "MinerZombie" and not zombie.underground then
 		speed = 0.13
 	end
-	return speed * (self.level.speed_mult or 1)
+	local kelped = (zombie.kelp_until or 0) > self.time and 0.5 or 1
+	return speed * kelped * (self.level.speed_mult or 1)
 end
 
 local function zombie_rage(zombie, def)
@@ -3396,7 +3444,7 @@ end
 function World:fire_projectile(plant, def, threepeater_phase)
 	local proj = def.projectile or "pea"
 	local mx, my = muzzle_at(self, plant, def)
-	local kind = proj == "snow" and "snow" or plant.kind == "SeaShroom" and "spore"
+	local kind = plant.kind == "Threekelp" and "kelp" or proj == "snow" and "snow" or plant.kind == "SeaShroom" and "spore"
 		or plant.kind == "PeaSunflower" and "sun_pea" or "pea"
 	local muzzle_dy = my - plant.y
 	local function add(row, opts)
@@ -3591,11 +3639,17 @@ function World:fire_projectile(plant, def, threepeater_phase)
 			end
 		end
 		if any then
+			local unit = self.board.cw / 1.35
 			for r = first_row, last_row do
-				fired = add(r) ~= nil or fired
+				if plant.kind == "Threekelp" and r ~= plant.row then
+					fired = add(r, { y = my, threepeater_y = self.board:row_bottom(r) - unit }) ~= nil or fired
+				else
+					fired = add(r) ~= nil or fired
+				end
 			end
 			for extra = 1, 2 - (last_row - first_row) do
-				add(plant.row, { x_offset = -18 * extra })
+				local offset = plant.kind == "Threekelp" and unit * 0.5 or -18 * extra
+				add(plant.row, { x_offset = offset })
 			end
 		end
 	elseif plant.kind == "StarFruit" or plant.kind == "MagnetStar" then
@@ -4080,7 +4134,7 @@ function World:update_plants(dt)
 		elseif plant.kind == "CornUmbrella" then
 			update_corn_umbrella(self, plant)
 		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
-			or def.effect == "pull" then
+			or def.effect == "pull" and plant.kind ~= "Threekelp" then
 			self:update_effect_plant(plant, def, dt)
 		elseif plant.fuse then
 			plant.fuse = plant.fuse - dt
@@ -4119,6 +4173,12 @@ function World:update_plants(dt)
 				self:fire_projectile(plant, def)
 			end
 		elseif def.projectile then
+			if plant.kind == "Threekelp" then
+				self:update_effect_plant(plant, def, dt)
+				if plant._removed then
+					goto continue
+				end
+			end
 			if def.sun_interval and not self.iz then
 				-- 混合植物用独立计时器，开火或没有目标都不会重置生产倒计时。
 				plant.production_timer = (plant.production_timer or 7) - dt
@@ -4233,7 +4293,7 @@ local function fire_splash_immune(zombie)
 	return zombie.armor2_hp > 0 or Rules.zombies[zombie.kind].ice_rider
 		or zombie.kind == "CatapultZombie" or zombie.kind == "CherryCatapultZombie"
 		or zombie.kind == "LadderZombie" or zombie.kind == "SuperLadderZombie" or zombie.kind == "MachineNutZombie"
-		or zombie.kind == "IronGargantuar"
+		or zombie.kind == "IronGargantuar" or zombie.kind == "SubmarineZombie"
 end
 
 local function thaw_zombie(zombie)
@@ -4610,6 +4670,8 @@ function World:update_projectiles(dt)
 				end
 				if p.kind == "firepea" then
 					hit_firepea(self, p, hit)
+				elseif p.kind == "kelp" then
+					self:hit_kelp(p, hit)
 				elseif p.splash then
 					local radius = p.splash_radius or self.board.cw * 0.6
 					for index = 1, #self.zombies do
@@ -5131,8 +5193,9 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 	return true
 end
 
-local function iron_gargantuar_contact(self, zombie, row)
+local function crush_plants_in_contact(self, zombie, row)
 	local contacts
+	local submarine = zombie.kind == "SubmarineZombie"
 	local x = zombie.x
 	local reach = Rules.zombie_attack_range + 14
 	for i = row and row.n or 0, 1, -1 do
@@ -5143,7 +5206,7 @@ local function iron_gargantuar_contact(self, zombie, row)
 			if plant.span_cells and (gap < -20 or gap > reach) then
 				gap = x - self.board:col_center(plant.span_cells[2] // 100)
 			end
-			if not def.air and gap >= -20 and gap <= reach then
+			if not def.air and (not submarine or not def.caltrop) and gap >= -20 and gap <= reach then
 				local damage
 				if def.spike_rock then
 					-- 地刺王伤害发生在进入碰撞范围的那一帧，重新接触才能再受伤。
@@ -5178,7 +5241,7 @@ local function iron_gargantuar_contact(self, zombie, row)
 	zombie.spike_contacts = contacts
 end
 
-local function iron_gargantuar_duel(self, zombie, row, dt)
+local function crush_duel_targets(self, zombie, row, dt)
 	if not row then
 		return
 	end
@@ -5331,13 +5394,14 @@ function World:update_zombies(dt)
 					rage = 2
 				end
 			end
-				if z.kind == "IronGargantuar" then
-					iron_gargantuar_duel(self, z, duel_rows and duel_rows[z.row], dt)
+				local contact_crusher = z.kind == "IronGargantuar" or z.kind == "SubmarineZombie"
+				if contact_crusher then
+					crush_duel_targets(self, z, duel_rows and duel_rows[z.row], dt)
 					if z.state == "die" then
 						goto continue
 					end
 				end
-				local target = z.kind ~= "Gargantuar" and z.kind ~= "IronGargantuar" and find_duel_target(z, duel_rows)
+				local target = z.kind ~= "Gargantuar" and not contact_crusher and find_duel_target(z, duel_rows)
 				if target then
 					z.state = "attack"
 					z.brain_bite_timer = nil
@@ -5404,8 +5468,8 @@ function World:update_zombies(dt)
 						end
 					end
 					local target
-					if z.kind == "IronGargantuar" then
-						iron_gargantuar_contact(self, z, plant_rows[z.row])
+					if contact_crusher then
+						crush_plants_in_contact(self, z, plant_rows[z.row])
 						if z.state == "die" then
 							goto continue
 						end
@@ -5757,6 +5821,11 @@ function World:hash()
 	if self.level.wave_start_plant or self.level.wave_start_move or self.level.wave_start_present or self.level.gold_lesson then
 		mix(q(self.wave_start_time or -1))
 	end
+	if self.level.kelp_lesson then
+		mix(self.kelp_demo and self.kelp_demo.id or 0)
+		mix(q(self.kelp_lesson_until))
+		mix(q(self.wave_start_time or -1))
+	end
 	local clock = self.wave_clock
 	if clock then
 		mix(q(clock.countdown))
@@ -5881,6 +5950,10 @@ function World:hash()
 		mix(code_of(z.state))
 		mix(q(z.slow_timer))
 		mix(q(z.freeze_timer))
+		if z.kelp_hits then
+			mix(z.kelp_hits)
+			mix(q(z.kelp_until))
+		end
 		if z.snorkel_phase then
 			mix(code_of(z.snorkel_phase))
 			mix(q(z.snorkel_time))

@@ -511,6 +511,7 @@ do
 	do
 		local Adventure = require "src.modes.adventure"
 		local scenarios = {
+			{ level = assert(Adventure.plan(22, 21, { 1 })), kinds = { "SubmarineZombie" } },
 			{ level = assert(Adventure.plan(26, 25, { 1 })), kinds = { "Caltrop", "SpikeRock" } },
 			{ level = assert(Adventure.plan(27, 26)), kinds = { "ThreePeater", "TorchWood", "LilyPad", "Tanglekelp" } },
 			{ level = assert(Adventure.plan(36, 35)), kinds = { "Plantern", "Magnetshroom", "LaternMagnet", "MagnetBlover" } },

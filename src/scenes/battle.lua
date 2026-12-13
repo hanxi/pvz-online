@@ -87,9 +87,9 @@ local PROJ_ART = {
 	zpea = "fx_projectiles_ProjectileZombie",
 }
 local PEA_LESSON_TEXT = { "adventure.pea_plant_sun", "adventure.pea_fuse_sun", "adventure.pea_practice" }
-local PEA_LESSON_W = 1170
-local PEA_LESSON_X = (config.design.w - PEA_LESSON_W) / 2
-local PEA_LESSON_Y = config.design.h - 94
+local LESSON_W = 1170
+local LESSON_X = (config.design.w - LESSON_W) / 2
+local LESSON_Y = config.design.h - 94
 local ROLLING_ART = {
 	fire = "fx_projectiles_Bullet_ultimateStar_solar_fire",
 	ice = "fx_projectiles_Bullet_ultimateStar_lunar_fire",
@@ -291,8 +291,8 @@ function M:enter(app, params)
 	self.board = self.level.board or require("src.core.board").legacy()
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
-	self.pea_lesson_panel = self.level.pea_lesson
-		and theme.frame(PEA_LESSON_X, PEA_LESSON_Y, PEA_LESSON_W, 48, theme.colors.cream, 18) or nil
+	self.lesson_panel = (self.level.pea_lesson or self.level.kelp_lesson)
+		and theme.frame(LESSON_X, LESSON_Y, LESSON_W, 48, theme.colors.cream, 18) or nil
 	self.hammer_marker = self.level.hammer_enabled and theme.pill(28, 28, 0xcff8cb47) or nil
 	self.coin_marker = self.level.money and theme.pill(62, 34, theme.colors.yellow) or nil
 	local board = self.board
@@ -990,6 +990,10 @@ local function draw_zombie_status(self, batch, world)
 	for _, z in ipairs(world.zombies) do
 		if z.state ~= "die" then
 			local y = self.board:screen_y(z.x, z.y) - (z.flying and 26 * self.actors.cell_scale or 0)
+			if z == world.kelp_demo then
+				text.draw(batch, 4, tostring(math.ceil(z.hp)), z.x - 96, y - self.actors.zombie_h - 45,
+					192, 34, theme.colors.text_ink)
+			end
 			if (z.freeze_timer or 0) > 0 then
 				self.ice_block:draw(batch, z.x - self.ice_w / 2, y - self.ice_h)
 			elseif z.cold and (z.slow_timer or 0) > 0 then
@@ -1725,6 +1729,11 @@ function M:frame(app, t)
 	end
 	-- 波次进度留在实体之上：它贴在最后一行地面，被僵尸脚踩住就读不出来了。
 	local lesson_text = PEA_LESSON_TEXT[self.world.pea_lesson]
+	if self.world.kelp_demo then
+		lesson_text = "adventure.kelp_lesson"
+	elseif self.world.kelp_lesson_until then
+		lesson_text = "adventure.kelp_lesson_end"
+	end
 	if not self.intro_active and not lesson_text then
 		self.hud:draw_wave(batch, self.world)
 	end
@@ -1741,9 +1750,9 @@ function M:frame(app, t)
 		text.draw(batch, 5, self.toast, 0, config.design.h - 150, config.design.w, 50)
 	end
 	if lesson_text and not self.intro_active and not self.paused and self.world.state == "playing" then
-		self.pea_lesson_panel:draw(batch)
-		text.draw(batch, 4, i18n.t(lesson_text), PEA_LESSON_X, PEA_LESSON_Y,
-			PEA_LESSON_W, 48, theme.colors.text_ink)
+		self.lesson_panel:draw(batch)
+		text.draw(batch, 4, i18n.t(lesson_text), LESSON_X, LESSON_Y,
+			LESSON_W, 48, theme.colors.text_ink)
 	end
 	if self.match_waiting then
 		text.draw(batch, 4, i18n.t "match.waiting", 0, 152, config.design.w, 44,
