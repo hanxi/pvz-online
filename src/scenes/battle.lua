@@ -292,7 +292,7 @@ function M:enter(app, params)
 	self.actors = Actors.new({ cell_h = board.ch })
 	self.hud = Hud.new(self.level)
 	self.selected = nil
-	self.tool = nil          -- nil / "shovel" / "glove"
+	self.tool = nil
 	self.glove_from = nil    -- 手套第一次点击选中的格
 	self.paused = false
 	self.mx, self.my = config.design.w / 2, config.design.h / 2
@@ -789,11 +789,16 @@ local function draw_zombie_status(self, batch, world)
 end
 
 local function draw_hover(self, batch)
-	if self.tool == "shovel" then
+	if self.tool == "shovel" or self.tool == "fertilizer" then
 		local col, row = self.board:cell_at(self.mx, self.my)
 		if col then
 			local x, y = self.board:cell_rect(col, row)
-			local ok = self.world:plant_at(col, row) ~= nil
+			local ok
+			if self.tool == "fertilizer" then
+				ok = self.world:can_fertilize(col, row)
+			else
+				ok = self.world:plant_at(col, row) ~= nil
+			end
 			batch:add(ok and self.hover or self.hover_bad, x + 3, y + 3)
 		end
 		return
@@ -1101,6 +1106,8 @@ local function draw_overlay(self, batch, t)
 		local rewards = self.adventure_rewards
 		if rewards and rewards[1] == "glove" then
 			message = i18n.t "adventure.glove_unlocked"
+		elseif rewards and rewards[1] == "fertilizer" then
+			message = i18n.t "adventure.fertilizer_unlocked"
 		elseif rewards then
 			local names = {}
 			for i, reward in ipairs(rewards) do
@@ -1544,6 +1551,23 @@ function M:mouse_button(app, button, state, x, y)
 	if self.paused or self.world.state ~= "playing" then
 		return
 	end
+	if self.hud:fertilizer_at(x, y) then
+		if self.world.fertilizer_stock <= 0 then
+			toast(self, i18n.t "battle.fertilizer_wait")
+			audio.play "error"
+			return
+		end
+		if self.tool == "fertilizer" then
+			self.tool = nil
+		else
+			self.tool = "fertilizer"
+			toast(self, i18n.t "battle.fertilizer_hint")
+		end
+		self.glove_from = nil
+		self.selected, self.selected_slot = nil, nil
+		audio.play "select"
+		return
+	end
 
 	if self.world:sun_at(x, y) then
 		self:do_cmd { k = "collect", id = self.world:sun_at(x, y).id }
@@ -1564,6 +1588,21 @@ function M:mouse_button(app, button, state, x, y)
 			self.selected_slot = slot
 		end
 		audio.play "select"
+		return
+	end
+
+	if self.tool == "fertilizer" then
+		local col, row = self.board:cell_at(x, y)
+		if col then
+			if self.world:can_fertilize(col, row) then
+				self:do_cmd { k = "fertilize", col = col, row = row }
+				self.tool = nil
+				audio.play "select"
+			else
+				toast(self, i18n.t "battle.fertilizer_target")
+				audio.play "error"
+			end
+		end
 		return
 	end
 

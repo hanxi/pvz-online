@@ -193,6 +193,22 @@ do
 	H.check("4 格外不命中", hp_lost(far) == 0)
 end
 
+do
+	local w = night({ "FumeShroom" })
+	local fume = H.plant(w, "FumeShroom", 2, 2)
+	local door = z(w, "DoorZombie", 2, 4)
+	local shield = door.armor2_hp
+	local body = door.hp - shield
+	local def = Rules.plants.FumeShroom
+	w:fire_projectile(fume, def)
+	H.eq("同一喷同时伤害铁门", door.armor2_hp, shield - def.dmg)
+	H.eq("同一喷同时伤害铁门后的本体", door.hp - door.armor2_hp, body - def.dmg)
+	for _ = 2, math.ceil(body / def.dmg) do
+		w:fire_projectile(fume, def)
+	end
+	H.check("本体先归零时铁门僵尸死亡", door.state == "die")
+end
+
 H.section("忧郁菇 3x3")
 do
 	local w = night({ "GloomShroom" })

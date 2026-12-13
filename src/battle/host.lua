@@ -20,6 +20,8 @@ function Host.apply_cmd(world, cmd)
 		return world:place_zombie(cmd.p, cmd.row, cmd.col)
 	elseif cmd.k == "collect" then
 		return world:collect_id(cmd.id)
+	elseif cmd.k == "fertilize" then
+		return world:fertilize(cmd.col, cmd.row)
 	elseif cmd.k == "shovel" then
 		local plant = world:plant_at(cmd.col, cmd.row)
 		if plant then

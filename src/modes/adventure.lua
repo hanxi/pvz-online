@@ -5,6 +5,7 @@ local Rules = require "src.battle.rules"
 
 local M = { max_cards = 10 }
 local GLOVE_UNLOCK_STAGE = 3
+local FERTILIZER_UNLOCK_STAGE = 12
 local PRESENT_PLANTS = { "PeaShooter", "SunFlower", "WallNut", "PotatoMine", "CherryBomb", "Chomper" }
 
 local function second_lawn()
@@ -165,6 +166,68 @@ local function tenth_lawn()
 	}
 end
 
+local function eleventh_lawn()
+	return {
+		sun = 150,
+		seed = 20261219,
+		features = {
+			{ kind = "grave", col = 9, row = 1 },
+			{ kind = "grave", col = 8, row = 4 },
+		},
+		waves = {
+			{ at = 16, list = { "NormalZombie" }, rows = { 2 } },
+			{ at = 37, list = { "NormalZombie", "ConeZombie" }, rows = { 4, 2 } },
+			{ at = 63, list = { "DoorZombie", "NormalZombie" }, rows = { 4, 5 } },
+			{ at = 89, list = { "ConeZombie", "DoorZombie" }, rows = { 1, 2 } },
+			{ at = 123, list = { "FlagZombie", "DoorZombie", "ConeZombie", "NormalZombie" },
+				rows = { 3, 4, 5, 2 }, grave_pool = { "NormalZombie" }, big = true, final = true },
+		},
+	}
+end
+
+local function twelfth_lawn()
+	return {
+		sun = 150,
+		seed = 20261220,
+		features = {
+			{ kind = "grave", col = 6, row = 2 },
+			{ kind = "grave", col = 7, row = 3 },
+			{ kind = "grave", col = 8, row = 5 },
+		},
+		waves = {
+			{ at = 18, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 40, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 5 } },
+			{ at = 68, list = { "PaperZombie", "NormalZombie" }, rows = { 2, 4 } },
+			{ at = 96, list = { "FootballZombie", "ConeZombie" }, rows = { 3, 5 } },
+			{ at = 133, list = { "FlagZombie", "PaperZombie", "ConeZombie", "NormalZombie" },
+				rows = { 4, 2, 5, 3 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
+		},
+	}
+end
+
+local function thirteenth_lawn()
+	return {
+		sun = 150,
+		seed = 20261221,
+		fertilizer_start = 1,
+		pre = { { id = "WallNut", col = 5, row = 3 } },
+		features = {
+			{ kind = "grave", col = 8, row = 2 },
+			{ kind = "grave", col = 9, row = 4 },
+		},
+		waves = {
+			{ at = 19, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 40, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 5 } },
+			{ at = 64, list = { "PolevaulterZombie", "PaperZombie" }, rows = { 3, 2 } },
+			{ at = 92, list = { "FlagZombie", "ConeZombie", "NormalZombie" }, rows = { 4, 3, 5 }, big = true },
+			{ at = 118, list = { "FootballZombie", "ConeZombie" }, rows = { 3, 1 } },
+			{ at = 147, list = { "PaperZombie", "PolevaulterZombie", "NormalZombie" }, rows = { 5, 2, 4 } },
+			{ at = 183, list = { "FlagZombie", "FootballZombie", "PaperZombie", "ConeZombie", "NormalZombie" },
+				rows = { 4, 3, 5, 1, 2 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
@@ -176,6 +239,9 @@ local stages = {
 	{ level = eighth_lawn, rewards = { "TallNut" } },
 	{ level = ninth_lawn, rewards = { "EndoFlame", "SmallPuff" } },
 	{ level = tenth_lawn, scene = "Night", rewards = { "FumeShroom" }, wave_start_plant = "SmallPuff" },
+	{ level = eleventh_lawn, scene = "Night", rewards = { "HypnoShroom", "Gravebuster" } },
+	{ level = twelfth_lawn, scene = "Night", rewards = { "fertilizer" } },
+	{ level = thirteenth_lawn, scene = "Night", rewards = { "ScaredyShroom" } },
 }
 
 function M.can_enter(stage, cleared)
@@ -256,6 +322,9 @@ function M.plan(stage, cleared, picks)
 	level.present_plants = mains.Present and PRESENT_PLANTS or nil
 	level.glove_enabled = cleared >= GLOVE_UNLOCK_STAGE
 	level.glove_cd = 10
+	if stage > FERTILIZER_UNLOCK_STAGE then
+		level.fertilizer_interval = 70
+	end
 	return level
 end
 
@@ -275,10 +344,17 @@ function M.assets(level)
 			add_zombies(wave.grave_pool)
 		end
 	end
+	local plants = level.deck
+	if level.fertilizer_interval then
+		-- 施肥升级不要求把进阶植物放进卡槽，仍须提前下载外观。
+		plants = table.move(plants, 1, #plants, 1, {})
+		plants[#plants + 1] = "TallNut"
+		plants[#plants + 1] = "GloomShroom"
+	end
 	return {
 		kind = "adventure",
 		sceneKey = level.sceneKey,
-		usePlant = level.deck,
+		usePlant = plants,
 		prePlant = level.pre,
 		presentPlants = level.present_plants,
 		zombiesToAppear = zombies,

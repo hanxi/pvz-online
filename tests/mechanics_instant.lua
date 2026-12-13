@@ -197,13 +197,28 @@ end
 -- 11) charm：魅惑菇被吃后翻转啃食者
 H.section("charm")
 do
+	local w = night()
+	local z = zombie_at(w, "NormalZombie", 1, 2)
+	put(w, "HypnoShroom", 2, 1)
+	w:tick(1 / 60)
+	H.check("魅惑菇被一口吃掉", w:plant_at(2, 1) == nil)
+	H.check("啃食者被魅惑", z.charmed == true)
+	H.check("魅惑僵尸不再算敌人", w:alive_zombies() == 0)
+end
+do
 	local w = world()
 	local z = zombie_at(w, "NormalZombie", 1, 2)
 	put(w, "HypnoShroom", 2, 1)
 	H.tick(w, 4.0)
-	H.check("魅惑菇被吃掉", w:plant_at(2, 1) == nil)
-	H.check("啃食者被魅惑", z.charmed == true)
-	H.check("魅惑僵尸不再算敌人", w:alive_zombies() == 0)
+	H.check("吃掉睡着的魅惑菇时保持敌对", w:plant_at(2, 1) == nil and not z.charmed)
+end
+do
+	local w = night()
+	local shooter = zombie_at(w, "PeaShooterZombie", 1, 9)
+	local mushroom = put(w, "HypnoShroom", 2, 1)
+	mushroom.hp = 1
+	H.tick(w, 4.0)
+	H.check("射死清醒的魅惑菇时保持敌对", w:plant_at(2, 1) == nil and not shooter.charmed)
 end
 
 -- 12) sun：爆炸产阳光

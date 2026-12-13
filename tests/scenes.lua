@@ -917,12 +917,13 @@ do
 		return false
 	end
 
-	local function finish_adventure(battle)
+	local function finish_adventure(battle, extra_defense)
 		battle.intro_active = false
 		local w = battle.world
 		w.auto_sun = true
 		for tick = 1, 60 * 310 do
-			if tick % 15 == 0 and not (w.board.nightTint and night_defense(w))
+			if tick % 15 == 0 and not (extra_defense and extra_defense(w))
+				and not (w.board.nightTint and night_defense(w))
 				and not (battle.adventure_stage >= 7 and active_defense(w)) then
 				for row = 1, w.board.rows do
 					if not w:plant_at(2, row) and w:plant(2, row, "PeaShooter") then
@@ -1278,6 +1279,91 @@ do
 	finish_adventure(night_battle)
 	check("第 10 关通关解锁大喷菇", first_reward(night_battle) == "FumeShroom"
 		and Save.adventure_cleared() == 10 and Adventure.cards(10)[21].kind == "FumeShroom")
+
+	local function armor_defense(w)
+		for _, zombie in ipairs(w.zombies) do
+			local col, row = w.board:cell_at(zombie.x - 64, zombie.y - 1)
+			if col and zombie.state ~= "die" and not zombie.charmed then
+				if zombie.kind == "DoorZombie" and w:plant(3, row, "FumeShroom") then
+					return true
+				elseif zombie.kind == "FootballZombie" and w:plant(col, row, "HypnoShroom") then
+					return true
+				end
+			end
+		end
+	end
+
+	local eleventh_battle = setmetatable({}, { __index = Battle })
+	eleventh_battle:enter(app, { adventure_stage = 11, picks = { 1, 3, 5, 7, 9, 19, 21 } })
+	check("第 11 关从合法存档进入夜晚草坪且可以携带大喷菇",
+		eleventh_battle.adventure_stage == 11 and eleventh_battle.world.board.key == "Night"
+		and eleventh_battle.world.sun == 150 and not eleventh_battle.hud.fertilizer_btn)
+	finish_adventure(eleventh_battle, armor_defense)
+	check("第 11 关通关解锁魅惑菇与墓碑吞噬者", eleventh_battle.world.state == "won"
+		and table.concat(eleventh_battle.adventure_rewards or {}, ",") == "HypnoShroom,Gravebuster")
+
+	Save.reset()
+	local twelfth_battle = setmetatable({}, { __index = Battle })
+	twelfth_battle:enter(app, { adventure_stage = 12, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 25 } })
+	local graveyard = twelfth_battle.world
+	check("第 12 关可携带两种新植物，吞噬者只在墓碑格上种植",
+		twelfth_battle.adventure_stage == 12 and twelfth_battle.hud.cards[8].kind == "HypnoShroom"
+		and not graveyard:can_plant(5, 2, "Gravebuster") and graveyard:can_plant(6, 2, "Gravebuster"))
+	twelfth_battle:do_cmd { k = "plant", p = "Gravebuster", col = 6, row = 2, card = 9 }
+	for _ = 1, 300 do
+		twelfth_battle.host:advance()
+	end
+	check("墓碑吞噬者消失后可在原格种植", not graveyard:feature_at(6, 2)
+		and not graveyard:plant_at(6, 2) and graveyard:can_plant(6, 2, "SmallPuff"))
+	finish_adventure(twelfth_battle, armor_defense)
+	check("第 12 关解锁肥料工具且卡池不增加", first_reward(twelfth_battle) == "fertilizer"
+		and #Adventure.cards(12) == #Adventure.cards(11) and not twelfth_battle.hud.fertilizer_btn)
+	click_button(twelfth_battle, twelfth_battle.result_buttons[1])
+	check("下一关按钮打开第 13 关选卡", SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 13)
+
+	Save.reset()
+	local thirteenth_battle = setmetatable({}, { __index = Battle })
+	thirteenth_battle:enter(app, { adventure_stage = 13, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 25 } })
+	thirteenth_battle.intro_active = false
+	local lesson13 = thirteenth_battle.world
+	local board13 = lesson13.board
+	local function click_tile(col, row)
+		thirteenth_battle:mouse_button(app, 0, 1, board13:col_center(col), board13:row_bottom(row) - 4)
+	end
+	local function click_fertilizer()
+		thirteenth_battle:mouse_button(app, 0, 1, 1498, 54)
+	end
+	thirteenth_battle:frame(app, 0)
+	check("第 13 关有一袋肥料和练习用的坚果", Save.adventure_cleared() == 12
+		and lesson13.fertilizer_stock == 1 and thirteenth_battle.hud:fertilizer_at(1498, 54)
+		and lesson13:plant_at(5, 3).kind == "WallNut")
+	click_fertilizer()
+	click_tile(2, 2)
+	check("点空格保留工具和库存", thirteenth_battle.tool == "fertilizer" and lesson13.fertilizer_stock == 1)
+	click_tile(5, 3)
+	thirteenth_battle.host:advance()
+	check("施肥走战斗命令并将坚果升为高坚果", lesson13:plant_at(5, 3).kind == "TallNut"
+		and lesson13.sun == 150 and lesson13.fertilizer_stock == 0 and not thirteenth_battle.tool)
+	while lesson13.time < 70 - 1.5 / 60 and lesson13.state == "playing" do
+		lesson13:tick(1 / 60)
+	end
+	check("未到 70 秒时肥料库存仍为零", lesson13.fertilizer_stock == 0)
+	lesson13:tick(1 / 60)
+	check("70 秒时补充一袋肥料", lesson13.fertilizer_stock == 1)
+	local tall13 = lesson13:plant_at(5, 3)
+	tall13.hp = 1
+	check("补充的肥料可回满已有植物的韧性", lesson13:fertilize(5, 3)
+		and tall13.hp == tall13.max_hp and lesson13.fertilizer_stock == 0)
+
+	-- 在新开的一局验证整关难度，避免计时探针改变开局防守。
+	thirteenth_battle:enter(app, { adventure_stage = 13, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 25 } })
+	thirteenth_battle.intro_active = false
+	click_fertilizer()
+	click_tile(5, 3)
+	thirteenth_battle.host:advance()
+	finish_adventure(thirteenth_battle, armor_defense)
+	check("第 13 关通关解锁胆小菇", first_reward(thirteenth_battle) == "ScaredyShroom"
+		and Save.adventure_cleared() == 13 and Adventure.cards(13)[27].kind == "ScaredyShroom")
 
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)

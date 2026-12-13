@@ -117,8 +117,10 @@ do
 	H.check("墓碑格可以种吞噬者", w:can_plant(5, 2, "Gravebuster") == true)
 	H.check("吞噬者落格", w:plant(5, 2, "Gravebuster") == true)
 	H.check("吞噬者不占普通格", w:plant_at(5, 2) ~= nil)
-	H.tick(w, 4.1)
-	H.check("4s 后墓碑清除", w:feature_at(5, 2) == nil)
+	H.tick(w, 4.9)
+	H.check("吞噬未满 5 秒时仍有墓碑", w:feature_at(5, 2) ~= nil)
+	H.tick(w, 0.2)
+	H.check("5 秒后墓碑清除", w:feature_at(5, 2) == nil)
 	H.check("吞噬者自身消失", w:plant_at(5, 2) == nil)
 end
 

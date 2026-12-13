@@ -34,6 +34,7 @@ local TOP_BAR_H = 138
 local PANEL_R = 22
 local PANEL_TAIL = 26
 local SUN = { x = 24, y = 16, w = 252, h = 104 }
+local FERTILIZER = { x = 1448, y = 22, w = 100, h = 64 }
 -- 铲子/手套在暂停胶囊左侧；卡槽最多 11 张（到 x=1456）不打架。
 -- 图标用 APK 解包的正式切片（assets/fx/shovel、assets/fx/glove），由 battle_00 预载。
 local GLOVE = { x = 1564, y = 22, w = 100, h = 64 }
@@ -96,6 +97,11 @@ function Hud.new(level)
 		self.glove_btn = theme.frame(GLOVE.x, GLOVE.y, GLOVE.w, GLOVE.h, c.cream, GLOVE.h / 2)
 		self.glove_on = theme.frame(GLOVE.x, GLOVE.y, GLOVE.w, GLOVE.h, c.lime, GLOVE.h / 2)
 		self.glove_dim = theme.chunk(GLOVE.w, GLOVE.h, MASK_COLOR, GLOVE.h / 2)
+	end
+	if level.fertilizer_interval then
+		local b = FERTILIZER
+		self.fertilizer_btn = theme.frame(b.x, b.y, b.w, b.h, c.cream, b.h / 2)
+		self.fertilizer_on = theme.frame(b.x, b.y, b.w, b.h, c.lime, b.h / 2)
 	end
 
 	-- 种子卡：薄荷圆角卡 + 奶油立绘槽 + 黄色价签胶囊
@@ -236,6 +242,11 @@ function Hud:glove_at(x, y)
 	return x >= GLOVE.x and x < GLOVE.x + GLOVE.w and y >= GLOVE.y and y < GLOVE.y + GLOVE.h
 end
 
+function Hud:fertilizer_at(x, y)
+	local b = FERTILIZER
+	return self.fertilizer_btn and x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h
+end
+
 -- 顶栏底色：底板只覆盖阳光胶囊与卡槽（APK 的种子槽是 804×88 的圆角木板）。
 -- 世界实体要比这一层更上：原版僵尸头会压过种子槽，见 src/scenes/battle.lua。
 function Hud:draw_band(batch)
@@ -368,6 +379,16 @@ function Hud:draw_top(batch, world, scene)
 			self.glove_dim:draw(batch, GLOVE.x, GLOVE.y)
 		end
 		draw_tool_button(batch, "fx_glove", GLOVE)
+	end
+
+	if self.fertilizer_btn then
+		local b = FERTILIZER
+		local count = world.fertilizer_stock
+		local frame = scene.tool == "fertilizer" and self.fertilizer_on or self.fertilizer_btn
+		frame:draw(batch)
+		text.draw(batch, 2, i18n.t "battle.fertilizer", b.x, b.y + 5, b.w, 25, c.text_ink)
+		local remaining = count > 0 and tostring(count) or ("%ds"):format(math.ceil(world.fertilizer_due - world.time))
+		text.draw(batch, 2, remaining, b.x, b.y + 29, b.w, 28, c.text_dim)
 	end
 
 	-- 暂停胶囊

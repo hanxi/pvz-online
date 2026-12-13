@@ -12,6 +12,7 @@ local config = require "src.config"
 -- 数据未生成时退化成空表，不影响老关卡开跑。
 local ok_evolve, EvolveData = pcall(require, "gen.data.evolve")
 local EVOLVE_NEXT = (ok_evolve and type(EvolveData) == "table" and EvolveData.next) or {}
+local FERTILIZER_UPGRADES = { WallNut = "TallNut", FumeShroom = "GloomShroom" }
 
 local function lower(s)
 	return type(s) == "string" and string.lower(s) or ""
@@ -125,6 +126,8 @@ function World.new(level)
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
 		features = {},
 		glove_timer = 0,
+		fertilizer_stock = level.fertilizer_interval and (level.fertilizer_start or 0),
+		fertilizer_due = level.fertilizer_interval,
 		-- 自动拾取阳光：设置页开关，建关时写入 level.auto_sun。
 		-- 必须在 World.tick 内结算，联机/回放才能得到同一份状态与哈希。
 		auto_sun = level.auto_sun and true or false,
@@ -598,6 +601,40 @@ function World:conveyor_add()
 	self.conveyor.items[#self.conveyor.items + 1] = kind
 end
 
+-- 升级保留链底，换成新植物并回满韧性。
+local function upgrade_plant(self, existing, kind)
+	local col, row = existing.col, existing.row
+	local key = col * 100 + row
+	local def = Rules.plants[kind]
+	local on = existing.on
+	self:remove_plant(existing, "upgrade")
+	local plant = {
+		id = self.next_id,
+		kind = kind,
+		col = col,
+		row = row,
+		x = self.board:col_center(col),
+		y = self.board:row_bottom(row),
+		hp = def.hp,
+		max_hp = def.hp,
+		timer = def.first or (def.interval or 0),
+		anim = "idle",
+		anim_timer = 0,
+		fuse = def.fuse,
+		layer = existing.layer or def.layer or "Default",
+		dense = def.dense == true,
+		on = on,
+		asleep = existing.asleep == true,
+	}
+	self.next_id = self.next_id + 1
+	self.plants[#self.plants + 1] = plant
+	if on then
+		on.occupant = plant
+	end
+	self.grid[key] = plant
+	emit(self, { type = "upgrade", from = existing.kind, to = kind, col = col, row = row })
+end
+
 function World:plant(col, row, kind, slot)
 	local ok, reason, cost, cooldown_key = self:can_plant(col, row, kind, false, slot)
 	if not ok then
@@ -627,7 +664,7 @@ function World:plant(col, row, kind, slot)
 		self:take_conveyor(kind)
 	else
 		self.sun = self.sun - cost
-	self.cooldowns[cooldown_key] = def.cd
+		self.cooldowns[cooldown_key] = def.cd
 	end
 	local opened = kind == "Present" and self.level.present_plants
 	if opened then
@@ -637,35 +674,8 @@ function World:plant(col, row, kind, slot)
 	local existing = self.grid[key]
 	local upgrade = existing and EVOLVE_NEXT[existing.kind] and EVOLVE_NEXT[existing.kind][kind] or false
 
-	-- 升级：保留格子坐标与链底，换成新植物并重置 hp；不算死亡（不触发亡语）。
 	if upgrade then
-		local on = existing.on
-		self:remove_plant(existing, "upgrade")
-		local plant = {
-			id = self.next_id,
-			kind = kind,
-			col = col,
-			row = row,
-			x = self.board:col_center(col),
-			y = self.board:row_bottom(row),
-			hp = def.hp,
-			max_hp = def.hp,
-			timer = def.first or (def.interval or 0),
-			anim = "idle",
-			anim_timer = 0,
-			fuse = def.fuse,
-			layer = existing.layer or def.layer or "Default",
-			dense = def.dense == true,
-			on = on,
-			asleep = existing.asleep == true,
-		}
-		self.next_id = self.next_id + 1
-		self.plants[#self.plants + 1] = plant
-		if on then
-			on.occupant = plant
-		end
-		self.grid[key] = plant
-		emit(self, { type = "upgrade", from = existing.kind, to = kind, col = col, row = row })
+		upgrade_plant(self, existing, kind)
 		return true
 	end
 
@@ -690,7 +700,7 @@ function World:plant(col, row, kind, slot)
 		dense = def.dense == true,
 		on = on,
 		asleep = def.nocturnal and not self.board.nightTint or false,
-		clear_timer = (kind == "Gravebuster" or kind == "GraveBuster") and 4 or nil,
+		clear_timer = (kind == "Gravebuster" or kind == "GraveBuster") and 5 or nil,
 	}
 	if def.span == 2 then
 		local partner = span_partner(self, col, row, def)
@@ -718,6 +728,51 @@ end
 
 function World:plant_at(col, row)
 	return self.grid[col * 100 + row]
+end
+
+function World:can_fertilize(col, row)
+	if not self.fertilizer_stock or self.fertilizer_stock <= 0 or self.state ~= "playing" then
+		return false
+	end
+	if type(col) ~= "number" or col % 1 ~= 0 or col < 1 or col > self.board.cols
+		or type(row) ~= "number" or row % 1 ~= 0 or row < 1 or row > self.board.rows then
+		return false
+	end
+	local top = self:plant_at(col, row)
+	local plant = top
+	while plant do
+		if plant.hp < plant.max_hp or (plant.chew_cd or 0) > 0
+			or (plant.kind == "PotatoMine" and not plant.armed)
+			or (plant == top and FERTILIZER_UPGRADES[plant.kind]) then
+			return true
+		end
+		plant = plant.on
+	end
+	return false
+end
+
+function World:fertilize(col, row)
+	if not self:can_fertilize(col, row) then
+		return false
+	end
+	local top = self:plant_at(col, row)
+	local plant = top
+	while plant do
+		plant.hp = plant.max_hp
+		if plant.chew_cd then
+			plant.chew_cd = 0
+		end
+		if plant.kind == "PotatoMine" then
+			plant.armed = true
+		end
+		plant = plant.on
+	end
+	local upgrade = FERTILIZER_UPGRADES[top.kind]
+	if upgrade then
+		upgrade_plant(self, top, upgrade)
+	end
+	self.fertilizer_stock = self.fertilizer_stock - 1
+	return true
 end
 
 -- 手套移动：只校验目标格，不耗阳光、不进卡片冷却。
@@ -1071,12 +1126,13 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	end
 	local next_doll = Rules.doll_next[zombie.kind]
 	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
+	local bypassed_hp = bypass_second and zombie.armor2_hp or 0
 	reduce_zombie_hp(zombie, amount, bypass_second)
 	-- 直射命中使用子弹的落点，避免给同一发子弹额外生成脚底特效。
 	if impact then
 		emit(self, { type = "hit", kind = impact.kind, x = impact.x, y = impact.y })
 	end
-	if zombie.hp <= 0 then
+	if zombie.hp <= bypassed_hp then
 		kill_zombie(self, zombie, reason or "hit")
 		return true
 	end
@@ -1720,6 +1776,7 @@ function World:fire_projectile(plant, def)
 
 	local fired = false
 	if proj == "fume" then
+		local through_shield = plant.kind == "FumeShroom"
 		local rows = { plant.row }
 		if def.aoe then
 			rows[2] = plant.row - 1
@@ -1732,7 +1789,10 @@ function World:fire_projectile(plant, def)
 						and z.x >= plant.x - self.board.cw * 0.2
 						and z.x <= plant.x + self.board.cw * 4
 						and (not z.flying or def.air_target) then
-						damage_zombie(self, z, def.dmg, "fume")
+						if through_shield and z.armor2_hp > 0 then
+							reduce_zombie_hp(z, math.min(def.dmg, z.armor2_hp))
+						end
+						damage_zombie(self, z, def.dmg, "fume", through_shield)
 						fired = true
 					end
 				end
@@ -1951,9 +2011,9 @@ function World:update_plants(dt)
 		if not def then
 			self:remove_plant(plant)
 		elseif plant.clear_timer then
-			-- 墓碑吞噬者：在墓地停 4s 后清掉墓碑并消耗自身。
+			-- 墓碑吞噬者完成 5 秒吞噬后清除墓碑并消耗自身。
 			plant.clear_timer = plant.clear_timer - dt
-			if plant.clear_timer <= 0 then
+			if plant.clear_timer <= 1e-9 then
 				local feature = self:clear_feature(plant.col, plant.row)
 				if feature then
 					emit(self, { type = "grave_clear", col = plant.col, row = plant.row })
@@ -2090,7 +2150,7 @@ function World:update_projectiles(dt)
 				if hit.hp <= 0 then
 					emit(self, { type = "plant_eaten", kind = hit.kind, x = hit.x, y = hit.y })
 					-- 魅惑陷阱：被子弹打掉时也要翻转开火者
-					if p.owner then
+					if p.owner and hit.kind ~= "HypnoShroom" then
 						local hd = Rules.plants[hit.kind]
 						if hd and hd.effect == "charm" then
 							charm_zombie(self, p.owner)
@@ -2305,7 +2365,12 @@ function World:update_zombies(dt)
 						z.state = "attack"
 						z.brain_bite_timer = nil
 						-- 寒冷同时降低啃咬速度（客户端 0 级寒冷攻击速度减半）。
-						target.hp = target.hp - def.dps * rage * cold * dt
+						local hypnotized = target.kind == "HypnoShroom" and not target.asleep
+						if hypnotized then
+							target.hp = 0
+						else
+							target.hp = target.hp - def.dps * rage * cold * dt
+						end
 						local target_def = Rules.plants[target.kind]
 						if target_def and target_def.thorns then
 							damage_zombie(self, z, 20 * dt, "thorns")
@@ -2316,7 +2381,8 @@ function World:update_zombies(dt)
 						if target.hp <= 0 and not target._removed then
 							emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
 							-- 魅惑菇/魅惑陷阱：被啃掉时翻转啃食者，植物本身仍被吃掉。
-							if target_def and target_def.effect == "charm" then
+							if hypnotized or (target.kind ~= "HypnoShroom"
+								and target_def and target_def.effect == "charm") then
 								charm_zombie(self, z)
 							end
 							self:remove_plant(target, "zombie_damage")
@@ -2461,6 +2527,10 @@ function World:hash()
 		mix(q(p.lunge))
 	end
 	mix(q(self.glove_timer))
+	if self.fertilizer_due then
+		mix(self.fertilizer_stock)
+		mix(q(self.fertilizer_due))
+	end
 	local feature_keys = {}
 	for key in pairs(self.features) do
 		feature_keys[#feature_keys + 1] = key
@@ -2540,6 +2610,10 @@ function World:tick(dt)
 	end
 	if self.glove_timer > 0 then
 		self.glove_timer = math.max(0, self.glove_timer - dt)
+	end
+	if self.fertilizer_due and self.time >= self.fertilizer_due - 1e-9 then
+		self.fertilizer_stock = self.fertilizer_stock + 1
+		self.fertilizer_due = self.fertilizer_due + self.level.fertilizer_interval
 	end
 	self:update_features(dt)
 
