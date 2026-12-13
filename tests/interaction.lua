@@ -605,6 +605,59 @@ do
 	end
 end
 
+H.section("磁力三叶草")
+do
+	for _, recipe in ipairs({ { "Blover", "Magnetshroom" }, { "Magnetshroom", "Blover" } }) do
+		local level = H.level({ scene = "NightPool", deck = recipe, sun = 250 })
+		level.adventure = true
+		local w = require("src.battle.world").new(level)
+		local base = H.plant(w, recipe[1], 2, 1)
+		local ok = w:plant(2, 1, recipe[2])
+		H.check("三叶草和磁力菇支持双向叠种",
+			ok and base._removed and w:plant_at(2, 1).kind == "MagnetBlover" and w.sun == 50)
+	end
+end
+
+do
+	local w = H.world({ scene = "NightPool", deck = { "MagnetBlover" } })
+	local ally = H.spawn(w, "BucketZombie", 1)
+	ally.charmed = true
+	local far = H.spawn(w, "BucketZombie", 6)
+	local near = H.spawn(w, "BucketZombie", 1)
+	far.x, near.x = w.board:col_center(9), w.board:col_center(4)
+	local buckets = { far, near }
+	for _ = 1, 9 do
+		buckets[#buckets + 1] = H.spawn(w, "BucketZombie", 6)
+	end
+	local balloon = H.spawn(w, "BalloonZombie", 2)
+	local iron_balloon = H.spawn(w, "IronBalloonZombie", 5)
+	local ground = H.spawn(w, "NormalZombie", 5)
+	local plant = H.plant(w, "MagnetBlover", 2, 1)
+	H.tick(w, 22 / 60)
+	H.check("吹风事件前保持迷雾与敌人的装备", not w.fog.blown_at and far.armor_hp > 0 and balloon.flying)
+	H.tick_once(w)
+	H.check("第 23 帧吹走普通气球和迷雾，地面僵尸与铁气球保留韧性",
+		w.fog.blown_at and balloon.state == "die" and ground.hp == ground.max_hp
+		and iron_balloon.flying and iron_balloon.armor_hp == 500)
+	H.tick(w, 6 / 60)
+	H.check("首件铁器在半秒前仍留在僵尸身上", far.armor_hp > 0)
+	H.tick_once(w)
+	H.check("半秒时先吸走出场较早的远处敌人铁桶", far.armor_hp == 0 and near.armor_hp > 0
+		and ally.armor_hp > 0)
+	H.tick(w, 59 / 60)
+	H.check("一次消化期间仍可见下一件铁器", near.armor_hp > 0)
+	H.tick_once(w)
+	H.check("一秒消化结束后再吸下一件", near.armor_hp == 0 and buckets[3].armor_hp > 0)
+	H.tick(w, 8)
+	H.check("正常寿命内按秒吸取十件，后续铁器留在场上",
+		buckets[10].armor_hp == 0 and buckets[11].armor_hp > 0 and not plant._removed)
+	H.tick(w, 52 / 60)
+	H.check("吹风后未满十秒仍保留植物", w:plant_at(2, 1) == plant)
+	H.tick_once(w)
+	H.check("吹风后满十秒腾出格子，迷雾仍处于驱散期间",
+		not w:plant_at(2, 1) and plant._removed and w.fog.offset == 10 and buckets[11].armor_hp > 0)
+end
+
 H.section("小丑王和铁桶坚果气球")
 do
 	local w = H.world({ scene = "Night", deck = { "WallNut" } })

@@ -83,6 +83,18 @@ if r then
 		stream ~= nil and pq_stream.count() == 1, tostring(pq_stream.count()))
 end
 
+if rigs.MagnetBlover then
+	local actors = require("src.view.actors").new()
+	local plant = { id = 1, kind = "MagnetBlover" }
+	local world = { plants = { plant }, zombies = {} }
+	actors:update(world, 1 / 60)
+	local wind = actors.plants[plant.id].rig
+	check("磁力三叶草入场播放吹风动作", wind.state == "blow" and wind.once)
+	actors:update(world, wind:clip_length())
+	actors:update(world, 0)
+	check("吹风动作播完后循环播放", wind.state == "blowloop" and not wind.once)
+end
+
 print("")
 if failures > 0 then
 	print(("FAILED: %d"):format(failures))

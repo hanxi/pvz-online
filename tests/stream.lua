@@ -415,7 +415,7 @@ do
 		local scenarios = {
 			{ level = assert(Adventure.plan(26, 25, { 1 })), kinds = { "Caltrop", "SpikeRock" } },
 			{ level = assert(Adventure.plan(27, 26)), kinds = { "ThreePeater", "TorchWood", "LilyPad", "Tanglekelp" } },
-			{ level = assert(Adventure.plan(36, 35)), kinds = { "Plantern", "Magnetshroom", "LaternMagnet" } },
+			{ level = assert(Adventure.plan(36, 35)), kinds = { "Plantern", "Magnetshroom", "LaternMagnet", "MagnetBlover" } },
 		}
 		for _, spec in ipairs(scenarios) do
 			local need = assets.level_need(nil, Adventure.assets(spec.level))

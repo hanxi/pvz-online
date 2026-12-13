@@ -2270,6 +2270,50 @@ do
 		table.concat(belt.level.conveyor.list, ",")
 		== "LilyPad,SeaShroom,StarFruit,StarFruit,Cactus,Plantern,Plantern,Blover,Pumpkin,IceShroom,Magnetshroom")
 
+	local function play_spare_belt_card()
+		for _, kind in ipairs(belt.conveyor.items) do
+			if kind ~= "Blover" and kind ~= "Magnetshroom" then
+				for row = 1, belt.board.rows do
+					for col = 3, belt.board.cols do
+						if belt:plant(col, row, kind) then
+							return true
+						end
+					end
+				end
+			end
+		end
+	end
+	for _ = 1, 60 * 90 do
+		if belt:conveyor_has("Blover") and belt:conveyor_has("Magnetshroom") then
+			break
+		end
+		if #belt.conveyor.items == belt.level.conveyor.capacity then
+			assert(play_spare_belt_card())
+		end
+		belt:tick(1 / 60)
+	end
+	fog_belt.intro_active = false
+	fog_belt:close_tips()
+	local function plant_belt_fusion_card(kind)
+		for _, card in ipairs(fog_belt.hud:card_list(belt)) do
+			if card.kind == kind then
+				fog_belt:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
+				fog_belt:mouse_button(app, 0, 1, belt.board:col_center(2), belt.board:row_bottom(2) - belt.board.ch / 2)
+				fog_belt.host:advance()
+				return true
+			end
+		end
+	end
+	local count = #belt.conveyor.items
+	check("第 36 关用实际发出的两张传送带卡完成磁力三叶草融合",
+		plant_belt_fusion_card("Magnetshroom") and plant_belt_fusion_card("Blover")
+		and belt:plant_at(2, 2).kind == "MagnetBlover" and #belt.conveyor.items == count - 2 and belt.sun == 0)
+	local armor = assert(belt:spawn_zombie("BucketZombie", 6))
+	armor.x = belt.board:col_center(9)
+	for _ = 1, 30 do belt:tick(1 / 60) end
+	fog_belt:frame(app, 0)
+	check("第 36 关融合株吹走迷雾并吸掉远处铁桶", belt.fog.offset > 0 and armor.armor_hp == 0)
+
 	local function fog_belt_defense(w)
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and not zombie.underground then

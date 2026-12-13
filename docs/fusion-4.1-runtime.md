@@ -94,6 +94,12 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 
 `AttrackItem`（`0x21416bc`）在二级光照起以铁器吸取位置为中心，查询半径 1 Unity 单位，向同一行可攻击的地面敌人造成 200 点穿过二类防具的伤害。Lua 以僵尸或梯子的棋盘坐标为中心，并用已有闪光表现光爆。流光磁力菇的关卡资源使用 `LaternMagnet`，APK 类型名为 `LanternMagnet`。它按小路灯分类照亮本格及上下左右，附近的路灯花提供吸取所需的光照等级。 [流光磁力菇](https://wiki.biligame.com/pvzrh/流光磁力菇)
 
+### 磁力三叶草的吹风和全场吸取
+
+磁力菇与三叶草可双向融合。`MagnetBlover.Start`（`0x214ac08`）把首次吸取的倒计时设为 0.5 秒，并将后续消化时间设为 1 秒。APK 中控制器 `MagnetBlover` 的 `blow` 动画（pathId 3990）在 0.383333 秒调用 `AnimBlow`。该方法调用 `FogMgr.Blown`，对飞行中的僵尸添加吹风效果，并安排吹风后 10 秒退场。Lua 在第 23 帧触发吹风，僵尸的吹风反应沿用当前三叶草的结算方式。 [磁力三叶草](https://wiki.biligame.com/pvzrh/磁力三叶草)
+
+`SearchZombieWithIron`（`0x214b03c`）按战场僵尸列表顺序寻找第一件可吸取的敌方装备，列表中无目标时搜索已架设的扶梯。Lua 的梯子以格号从小到大选取。目标充足且不加速时，可在 0.5、1.5 至 9.5 秒共吸十次。`ConsumeIron`（`0x214b3f4`）在原版中调用 `Bucket.DropFromMagnet` 生成可拾取的铁器，Lua 目前结算装备拆除，掉落和道具融合待接入。
+
 ## 冒险机械保龄球与机械坚果
 
 下列数值来自 4.1 ARM64 指令，地址为相对 `libil2cpp.so` 的 RVA。本轮复核采用静态分析。原版的碰撞体尺寸、屋顶落点和动画时序仍需实机测量。

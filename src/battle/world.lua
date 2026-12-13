@@ -1892,18 +1892,24 @@ local function apply_bowling_element(self, kind, row)
 	end
 end
 
-function World:trigger_instant(plant, def)
-	if plant.kind == "Blover" then
-		if self.fog then
-			Fog.blow(self.fog, self.time)
-		end
-		for _, z in ipairs(self.zombies) do
-			if hostile(z) and z.kind == "BalloonZombie" and z.flying then
+local function blow_field(self, include_charmed)
+	if self.fog then
+		Fog.blow(self.fog, self.time)
+	end
+	for _, z in ipairs(self.zombies) do
+		if z.state ~= "die" and z.flying and (include_charmed or not z.charmed) then
+			if z.kind == "BalloonZombie" then
 				kill_zombie(self, z, "wind")
-			elseif hostile(z) and z.kind == "KirovZombie" then
+			elseif z.kind == "KirovZombie" then
 				z.x = z.x + self.board.cw * (29.5 / 135)
 			end
 		end
+	end
+end
+
+function World:trigger_instant(plant, def)
+	if plant.kind == "Blover" then
+		blow_field(self, false)
 		self:remove_plant(plant)
 		return
 	end
@@ -2979,6 +2985,8 @@ end
 
 local MAGNET_RADIUS_SQ = (400 / 135) ^ 2
 local MAGNET_FATAL_ARMOR = { BucketNutZombie = true, IronBalloonZombie = true, TallNutFootballZombie = true }
+local MAGNET_BLOWER_WIND_AT = 23 / 60
+local MAGNET_BLOWER_EXPIRES_AT = MAGNET_BLOWER_WIND_AT + 10
 local LUMOS_MAGNET = {
 	[0] = { radius_sq = (200 / 135) ^ 2, rows = 2, digest = 15 },
 	[1] = { radius_sq = (500 / 135) ^ 2, rows = 3, digest = 11 },
@@ -3016,9 +3024,10 @@ local function update_magnet(self, plant, dt, basic)
 	if plant.kind == "SeaMagnet" and (plant.magnet_timer or 0) > 0 then
 		plant.magnet_digested = math.min((plant.magnet_digested or 0) + 1, 3)
 	end
+	local whole_lawn = plant.kind == "MagnetBlover"
 	local light = plant.kind == "LaternMagnet" and Fog.light_at(self.plants, plant.col, plant.row)
 	local radius_sq, rows = MAGNET_RADIUS_SQ, 2
-	local digest = plant.magnet_digested == 3 and 10 or 15
+	local digest = whole_lawn and 1 or plant.magnet_digested == 3 and 10 or 15
 	if light then
 		local params = LUMOS_MAGNET[math.min(3, light)]
 		radius_sq, rows, digest = params.radius_sq, params.rows, params.digest
@@ -3027,6 +3036,10 @@ local function update_magnet(self, plant, dt, basic)
 	for _, zombie in ipairs(self.zombies) do
 		local item = hostile(zombie) and magnet_equipment(zombie)
 		if item and (not zombie.flying or not basic and zombie.kind ~= "IronBalloonZombie") then
+			if whole_lawn then
+				best, equipment = zombie, item
+				break
+			end
 			local dx = (zombie.x - plant.x) / self.board.cw
 			local dy = (zombie.y - plant.y) / self.board.ch
 			local gap = basic and dx * dx + dy * dy or math.abs(dx)
@@ -3038,11 +3051,12 @@ local function update_magnet(self, plant, dt, basic)
 		end
 	end
 	local ladder_key, ladder_id
-	if basic then
+	if basic and (not whole_lawn or not best) then
 		for key, ladder in pairs(self.ladders) do
 			local dy = ladder.row - plant.row
-			local gap = (ladder.col - plant.col) ^ 2 + dy ^ 2
-			if gap <= radius_sq and math.abs(dy) <= rows and
+			-- 全场吸取优先找僵尸。格上梯子用格号确定顺序。
+			local gap = whole_lawn and 0 or (ladder.col - plant.col) ^ 2 + dy ^ 2
+			if (whole_lawn or gap <= radius_sq and math.abs(dy) <= rows) and
 				(not distance or gap < distance or (gap == distance and ladder_key and key < ladder_key)) then
 				ladder_key, distance, ladder_id = key, gap, ladder
 			end
@@ -3095,15 +3109,36 @@ local function update_magnet(self, plant, dt, basic)
 	end
 end
 
+local function update_magnet_blover(self, plant, dt)
+	local age = plant.magnet_blover_age or 0
+	if not plant.magnet_blover_age then
+		plant.magnet_timer = 0.5
+	end
+	local elapsed = age + dt
+	if elapsed >= MAGNET_BLOWER_EXPIRES_AT - 1e-9 then
+		self:remove_plant(plant)
+		return false
+	end
+	plant.magnet_blover_age = elapsed
+	if age < MAGNET_BLOWER_WIND_AT - 1e-9 and elapsed >= MAGNET_BLOWER_WIND_AT - 1e-9 then
+		blow_field(self, true)
+	end
+	return true
+end
+
 function World:update_plant_tags(plant, def, dt)
 	if plant.asleep then
+		return
+	end
+	local magnet_blover = plant.kind == "MagnetBlover"
+	if magnet_blover and not update_magnet_blover(self, plant, dt) then
 		return
 	end
 	if (plant.silenced or 0) > 0 then
 		plant.silenced = plant.silenced - dt
 		return
 	end
-	if plant.kind == "Magnetshroom" or plant.kind == "SeaMagnet" or plant.kind == "LaternMagnet" then
+	if magnet_blover or plant.kind == "Magnetshroom" or plant.kind == "SeaMagnet" or plant.kind == "LaternMagnet" then
 		update_magnet(self, plant, dt, true)
 	elseif def.magnet and plant.kind ~= "MagnetStar" and plant.kind ~= "MagnetCactus" then
 		-- 其他磁力分支沿用原有吸取周期，等单株规则核对后再细分。
@@ -4485,6 +4520,9 @@ function World:hash()
 		if p.magnet_timer then
 			mix(q(p.magnet_timer))
 			mix(p.magnet_digested or 0)
+		end
+		if p.magnet_blover_age then
+			mix(q(p.magnet_blover_age))
 		end
 		mix(q(p.lunge))
 		if p.machine_element then

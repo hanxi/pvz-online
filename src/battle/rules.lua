@@ -133,6 +133,7 @@ Rules.magnet_fusions = {
 	SeaShroom = "SeaMagnet",
 	Cactus = "MagnetCactus",
 	Plantern = "LaternMagnet",
+	Blover = "MagnetBlover",
 }
 Rules.zombie_gift = {
 	land = "RandomPlusZombie",
