@@ -2808,7 +2808,7 @@ do
 				local y = w.board:screen_y(x, w.board:row_bottom(row) - w.board.ch / 2)
 				battle:mouse_button(app, 0, 1, x, y)
 			end
-			for _ = 1, 36 * 60 + 64 do battle.host:advance() end
+			for _ = 1, 35 * 60 + 64 do battle.host:advance() end
 			click_cell(4, 3)
 			check("第 44 关入膛完成前点炮身不会瞄准", battle.tool ~= "cannon")
 			battle.host:advance()

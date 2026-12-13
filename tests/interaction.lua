@@ -1738,7 +1738,7 @@ do
 		end
 	end
 	H.check("冒险玉米炮刚融合时不能瞄准", not w:cannon_is_ready(4, 3))
-	advance_plants(36 * 60)
+	advance_plants(35 * 60)
 	H.check("首轮倒计时结束后开始推弹入膛", cannon.anim == "charge" and not w:cannon_is_ready(4, 3))
 	advance_plants(64)
 	H.check("入膛事件前一帧仍不可瞄准", not w:cannon_is_ready(4, 3))
@@ -1760,7 +1760,7 @@ do
 	H.check("可点击玉米炮任意一格，再经 Host 指定落点",
 		Host.apply_cmd(w, { k = "fire_cannon", from_col = 5, from_row = 3, col = 8, row = 3 }))
 	H.check("瞄准确认后立刻锁定炮位并开始下一轮装填",
-		math.abs(cannon.cannon_ready_at - aimed_at - 36 - 65 / 60) < 1e-9 and not w:cannon_is_ready(4, 3))
+		math.abs(cannon.cannon_ready_at - aimed_at - 35 - 65 / 60) < 1e-9 and not w:cannon_is_ready(4, 3))
 	H.eq("确认落点时炮弹尚未离膛", #w.projectiles, 0)
 	advance_plants(113)
 	H.eq("等待入膛状态退出且到离膛事件前一帧", #w.projectiles, 0)

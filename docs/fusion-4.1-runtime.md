@@ -199,7 +199,8 @@ Lua 按 60 Hz 推进抛物线，使用草坪坐标估算命中和溅射范围。
 
 | 4.1 APK 入口 | 行为 |
 | --- | --- |
-| `CobCannonPrefab` 34360 的组件 209385、`CobCannon.Start` `0x2123884`、`StartShoot` `0x21238e4` | 普通预制体的 `firstLoad` 和 `avaliable` 初值均为 0，战斗攻击间隔为 36 秒。`Start` 读该间隔启动首次倒计时，确认发射时立刻重置同样的倒计时。图鉴表另记 35 秒，战斗路径读取预制体上的字段。 |
+| `CobCannonPrefab` 34360 的组件 209385、数据资产 195517、`CreatePlant.SetPlant` `0x205fbcc–0x205fbf8` | 普通预制体的 `firstLoad` 和 `avaliable` 初值均为 0，攻击间隔初值为 36 秒。冒险融合经 `CreatePlant.CheckMix` 创建新植株，`SetPlant` 将配置中的 35 秒写入实例。 |
+| `CobCannon.Start` `0x2123884`、`StartShoot` `0x21238e4` | `Start` 读取实例上的 35 秒启动首次装填，确认发射时重置同样的倒计时。计入推弹后，无施肥时约在 36.08 秒可瞄准。 |
 | `CobCannon.AttributeEvent` `0x212394c`、控制器 6482 的 `charge` 片段 4189、`Shoop` `0x2123b64` | 倒计时结束后以 1.2 倍速推弹。片段 1.3 秒的事件开放瞄准，换算为实际 65 帧。约第 75 帧开始切到待发动作。 |
 | 控制器 6482 的 `shooting` 片段 4192、`CobCannon.AnimShoot` `0x21239a0` | 射击从待发状态进入，片段第 77 帧播放炮声，第 104 帧生成炮弹，第 135 帧开始回到待机。离膛前移除炮身会取消发射。 |
 | `Fertilize.Upgrade` `0x230bdf0` 和 `0x230bec8–0x230bee0` | 普通肥料把正值属性倒计时压到最多 0.5 秒。之后仍须经过推弹动画事件才可瞄准。 |

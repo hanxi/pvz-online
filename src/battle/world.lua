@@ -26,7 +26,6 @@ local MACHINE_TYPES = { "red", "blue", "yellow" }
 local ROLLING_SPEED_SCALE = 100 / 135
 local LADDER_CLIMB_SPEED = 100 / 135
 local CORN_PULTS = { Cornpult = 40, SilverCorn = 60, GoldCorn = 80 }
-local CANNON_RELOAD = 36
 local CANNON_PUSH_READY = 65 / 60
 local CANNON_PUSH_EXIT = 75 / 60
 local CANNON_RELEASE = 104 / 60
@@ -1075,7 +1074,7 @@ function World:plant(col, row, kind, slot)
 	if partner then
 		plant.span_cells = { key, partner.col * 100 + row }
 		plant.span_on = second_pot
-		plant.cannon_ready_at = self.time + CANNON_RELOAD + CANNON_PUSH_READY
+		plant.cannon_ready_at = self.time + def.interval + CANNON_PUSH_READY
 		if second_pot then
 			second_pot.occupant = plant
 		end
@@ -2814,7 +2813,7 @@ function World:fire_cannon(from_col, from_row, col, row, x, y)
 		target = { id = 0, x = x, y = y + board.ch / 2, row = row },
 		start_at = math.max(self.time, push_exit_at),
 	}
-	plant.cannon_ready_at = self.time + CANNON_RELOAD + CANNON_PUSH_READY
+	plant.cannon_ready_at = self.time + Rules.plants[plant.kind].interval + CANNON_PUSH_READY
 	return true
 end
 
