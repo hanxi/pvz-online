@@ -273,6 +273,8 @@ function Actors:update(world, dt)
 				if pushing then
 					anim_dt = dt * 1.2
 				end
+			elseif plant.doom_fume_ready_at then
+				rig:play(plant.anim, plant.anim == "shoot")
 			elseif plant.anim == "scaredidle" and rig:has_state("scaredidle") then
 				rig:play("scaredidle")
 			elseif is_shoot_state(plant.anim) and rig:has_state(plant.anim) then

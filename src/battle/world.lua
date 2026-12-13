@@ -33,6 +33,9 @@ local CANNON_RELEASE = 104 / 60
 local CANNON_SHOOT_EXIT = 135 / 60
 local CANNON_ASCENT_TIME = 1
 local CANNON_TIP_LENGTH = 3.24 * 0.842775 * 0.4
+local DOOM_FUME_RELOAD = 30
+local DOOM_FUME_HIT = 21 / 60
+local DOOM_FUME_SHOOT_TIME = 1.55 * 0.8773655
 local IMP_THROW_MIN_COLUMN = (3 + 5.6) / 1.35 -- 原版 Unity 横坐标须大于 3，首列左边界为 −5.6。
 local IMP_THROW_OFFSET = 8.15 * 0.38 / 1.35 -- 巨人的 Shoot 挂点按骨架根节点比例换算。
 local IMP_RELEASE_TIME = 135 / 60
@@ -555,6 +558,10 @@ local function upgrade_result(level, existing, kind)
 		return "LanternCactus"
 	end
 	if level.adventure then
+		if (existing.kind == "FumeShroom" and kind == "DoomShroom")
+			or (existing.kind == "DoomShroom" and kind == "FumeShroom") then
+			return "DoomFume"
+		end
 		local pea_recipe = Rules.pea_fusions[existing.kind]
 		if pea_recipe and pea_recipe[kind] and Rules.plants[pea_recipe[kind]] then
 			return pea_recipe[kind]
@@ -1140,6 +1147,7 @@ function World:can_fertilize(col, row)
 	while plant do
 		if plant.hp < plant.max_hp or (plant.chew_cd or 0) > 0 or (plant.magnet_timer or 0) > 0
 			or (plant.cannon_ready_at and plant.cannon_ready_at > self.time + CANNON_PUSH_READY + 1e-9)
+			or (plant.doom_fume_ready_at or 0) > self.time + 1e-9
 			or can_fertilize_cattail(self, plant)
 			or (plant.kind == "PotatoMine" and not plant.armed)
 			or (plant == top and FERTILIZER_UPGRADES[plant.kind]) then
@@ -1170,6 +1178,9 @@ function World:fertilize(col, row)
 				charge_at = math.max(charge_at, plant.cannon_shot.start_at + CANNON_SHOOT_EXIT)
 			end
 			plant.cannon_ready_at = math.min(plant.cannon_ready_at, charge_at + CANNON_PUSH_READY)
+		end
+		if plant.doom_fume_ready_at then
+			plant.doom_fume_ready_at = math.min(plant.doom_fume_ready_at, self.time + 0.5)
 		end
 		if plant.kind == "PotatoMine" then
 			plant.armed = true
@@ -1783,6 +1794,14 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		emit(self, { type = "hit", kind = zombie.kind, x = zombie.x, y = zombie.y })
 	end
 	return false
+end
+
+local function damage_fume(self, zombie, amount)
+	-- 贯穿喷击分别伤害二类防具和其后的护甲或本体。
+	if zombie.armor2_hp > 0 then
+		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
+	end
+	damage_zombie(self, zombie, amount, "fume", true)
 end
 
 -- 寒冷：移动与攻击速度都减半，持续 10s（客户端 0 级寒冷 coldSpeed = 0.5）。
@@ -2799,6 +2818,61 @@ function World:fire_cannon(from_col, from_row, col, row, x, y)
 	return true
 end
 
+function World:ready_doom_fume(col, row)
+	if not self.level.adventure or self.state ~= "playing" then
+		return nil
+	end
+	col, row = math.tointeger(col), math.tointeger(row)
+	if not col or not row or col < 1 or col > self.board.cols or row < 1 or row > self.board.rows then
+		return nil
+	end
+	local plant = self:plant_at(col, row)
+	while plant and plant.kind ~= "DoomFume" do
+		plant = plant.on
+	end
+	if plant and plant.hp > 0 and not plant.asleep
+		and (plant.doom_fume_ready_at or 0) <= self.time + 1e-9
+		and (plant.doom_fume_shoot_until or 0) <= self.time + 1e-9 then
+		return plant
+	end
+	return nil
+end
+
+function World:fire_doom_fume(col, row)
+	local plant = self:ready_doom_fume(col, row)
+	if not plant then
+		return false
+	end
+	plant.doom_fume_ready_at = self.time + DOOM_FUME_RELOAD
+	plant.doom_fume_hit_at = self.time + DOOM_FUME_HIT
+	plant.doom_fume_shoot_until = self.time + DOOM_FUME_SHOOT_TIME
+	plant.anim = "shoot"
+	return true
+end
+
+local function update_doom_fume(self, plant, def)
+	if plant.doom_fume_hit_at and self.time >= plant.doom_fume_hit_at - 1e-9 then
+		plant.doom_fume_hit_at = nil
+		-- 动画事件发生时才查找目标。倒序遍历，避免同一喷击命中新生成的敌人。
+		for index = #self.zombies, 1, -1 do
+			local zombie = self.zombies[index]
+			if zombie.row == plant.row and zombie.x >= plant.x and flat_target(self, zombie, false)
+				and not zombie.big_jump_vy and not zombie.bungi_timer then
+				damage_fume(self, zombie, def.dmg)
+			end
+		end
+		local x, y = muzzle_at(self, plant, def)
+		emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = x, y = y })
+	end
+	if (plant.doom_fume_shoot_until or 0) > self.time + 1e-9 then
+		plant.anim = "shoot"
+	elseif (plant.doom_fume_ready_at or 0) > self.time + 1e-9 then
+		plant.anim = "rest"
+	else
+		plant.anim = "idle"
+	end
+end
+
 local function launch_cannon(self, plant, target, damage)
 	local board = self.board
 	local p = launch_arc(self, "cannon", plant, target, damage)
@@ -3061,10 +3135,11 @@ function World:fire_projectile(plant, def)
 						and z.x >= plant.x - self.board.cw * 0.2
 						and z.x <= plant.x + self.board.cw * 4
 						and (not z.flying or def.air_target) then
-						if through_shield and z.armor2_hp > 0 then
-							reduce_zombie_hp(z, math.min(def.dmg, z.armor2_hp))
+						if through_shield then
+							damage_fume(self, z, def.dmg)
+						else
+							damage_zombie(self, z, def.dmg, "fume")
 						end
-						damage_zombie(self, z, def.dmg, "fume", through_shield)
 						fired = true
 					end
 				end
@@ -3625,6 +3700,8 @@ function World:update_plants(dt)
 			plant.anim = "idle"
 		elseif plant.cannon_ready_at then
 			update_cannon(self, plant, def)
+		elseif self.level.adventure and plant.kind == "DoomFume" then
+			update_doom_fume(self, plant, def)
 		elseif plant.kind == "CornUmbrella" then
 			update_corn_umbrella(self, plant)
 		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
@@ -5289,6 +5366,11 @@ function World:hash()
 					mix(q(target.y))
 				end
 			end
+		end
+		if p.doom_fume_ready_at then
+			mix(q(p.doom_fume_ready_at))
+			mix(q(p.doom_fume_hit_at))
+			mix(q(p.doom_fume_shoot_until))
 		end
 		if self.money then
 			mix(q(p.coin_timer))

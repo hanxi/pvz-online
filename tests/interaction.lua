@@ -1654,6 +1654,61 @@ do
 		opponent.hp == 1700 and opponent.armor2_hp == shield)
 end
 
+H.section("毁灭大喷菇")
+do
+	local w = H.world({ scene = "Night", deck = { "FumeShroom", "DoomShroom" } })
+	w.level.adventure = true
+	assert(w:plant(2, 3, "FumeShroom"))
+	H.check("在大喷菇上叠种毁灭菇可融合", w:plant(2, 3, "DoomShroom"))
+	local fume = w:plant_at(2, 3)
+	H.eq("融合得到毁灭大喷菇", fume.kind, "DoomFume")
+	w.cooldowns.FumeShroom, w.cooldowns.DoomShroom = 0, 0
+	assert(w:plant(3, 4, "DoomShroom"))
+	H.check("在毁灭菇上叠种大喷菇也可融合",
+		w:plant(3, 4, "FumeShroom") and w:plant_at(3, 4).kind == "DoomFume")
+	local front = H.spawn(w, "DoorZombie", 3)
+	front.x = w.board:col_center(9)
+	front.hp, front.armor_hp, front.armor2_hp = 4700, 2200, 2200
+	local behind = H.spawn(w, "NormalZombie", 3)
+	behind.x = w.board:col_center(1)
+	local flank = H.spawn(w, "NormalZombie", 2)
+	flank.x = front.x
+	local balloon = H.spawn(w, "BalloonZombie", 3)
+	balloon.x = front.x
+	local friendly = H.spawn(w, "NormalZombie", 3)
+	friendly.x, friendly.charmed = front.x, true
+	local function advance_plants(frames)
+		for _ = 1, frames do
+			w.time = w.time + 1 / 60
+			w:update_plants(1 / 60)
+		end
+	end
+	advance_plants(120)
+	H.eq("等待时不会自动喷击同行", front.hp, 4700)
+	local fire = { k = "fire_doom_fume", col = 2, row = 3 }
+	H.check("融合后可通过战斗命令手动喷击", Host.apply_cmd(w, fire))
+	H.check("重复点击不会排入第二次喷击", not Host.apply_cmd(w, fire))
+	advance_plants(20)
+	H.eq("喷击事件前一帧尚未造成伤害", front.hp, 4700)
+	advance_plants(1)
+	H.check("第 21 帧同时对铁门和本体各造成 1800 点伤害",
+		front.hp == 1100 and front.armor2_hp == 400)
+	H.check("喷击跳过后方、邻行、空中和魅惑目标", behind.hp == behind.max_hp
+		and flank.hp == flank.max_hp and balloon.hp == balloon.max_hp and friendly.hp == friendly.max_hp)
+	H.check("喷击后植株留场且不留下弹坑", w:plant_at(2, 3) == fume and not w:feature_at(2, 3))
+	advance_plants(1778)
+	H.check("第 30 秒前一帧仍未装填", not Host.apply_cmd(w, fire))
+	advance_plants(1)
+	H.check("满 30 秒可再次手动喷击", Host.apply_cmd(w, fire))
+	advance_plants(100)
+	w.fertilizer_stock = 1
+	H.check("可以给满血且正在冷却的毁灭大喷菇施肥", w:fertilize(2, 3))
+	advance_plants(29)
+	H.check("施肥后仍等待半秒", not Host.apply_cmd(w, fire))
+	advance_plants(1)
+	H.check("施肥后可在半秒时再次点击喷击", Host.apply_cmd(w, fire))
+end
+
 H.section("屋顶玉米炮")
 do
 	local Adventure = require "src.modes.adventure"

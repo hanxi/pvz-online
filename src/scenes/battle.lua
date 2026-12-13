@@ -2075,6 +2075,10 @@ function M:mouse_button(app, button, state, x, y)
 			audio.play "select"
 			return
 		end
+		if col and self.world:ready_doom_fume(col, row) then
+			self:do_cmd { k = "fire_doom_fume", col = col, row = row }
+			return
+		end
 	end
 
 	if self.selected then

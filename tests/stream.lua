@@ -367,6 +367,24 @@ do
 
 	do
 		local Adventure = require "src.modes.adventure"
+		local level = assert(Adventure.plan(16, 15, { 21, 31 }))
+		local need = assets.level_need(nil, Adventure.assets(level))
+		local doom_fume = assert(stream.entities.DoomFume)
+		local files, bundles = {}, {}
+		for _, path in ipairs(need.files) do
+			files[path] = true
+		end
+		for _, name in ipairs(need.bundles) do
+			bundles[name] = true
+		end
+		check("第 16 关携带融合材料时预载毁灭大喷菇骨架", doom_fume.rig and files[doom_fume.rig])
+		for _, name in ipairs(doom_fume.bundles) do
+			check("第 16 关预载毁灭大喷菇贴图包 " .. name, bundles[name])
+		end
+	end
+
+	do
+		local Adventure = require "src.modes.adventure"
 		local level = assert(Adventure.plan(15, 14, { 19, 29 }))
 		local files = {}
 		for _, file in ipairs(assets.level_need(nil, Adventure.assets(level)).files) do

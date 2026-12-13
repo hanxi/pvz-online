@@ -1695,11 +1695,40 @@ do
 
 	Save.reset()
 	local sixteenth_battle = setmetatable({}, { __index = Battle })
-	sixteenth_battle:enter(app, { adventure_stage = 16, picks = { 1, 3, 5, 7, 19, 21, 23, 27, 31 } })
+	local sixteenth = { adventure_stage = 16, picks = { 1, 3, 5, 7, 19, 21, 23, 27, 31 } }
+	sixteenth_battle:enter(app, sixteenth)
 	local night16 = sixteenth_battle.world
 	check("第 16 关初始 150 阳光，三旗并可带毁灭菇",
 		night16.sun == 150 and night16.board.key == "Night" and flag_count(night16) == 3
 		and sixteenth_battle.hud.cards[9].kind == "DoomShroom")
+	sixteenth_battle.intro_active = false
+	sixteenth_battle:frame(app, 0.25)
+	check("第 16 关首次查看融合提示时战斗暂停",
+		sixteenth_battle.tips and night16.time == 0)
+	sixteenth_battle:mouse_button(app, 0, 1, 960, 540)
+	night16.sun = 200
+	local plant_x, plant_y = night16.board:col_center(3), night16.board:row_bottom(4) - night16.board.ch / 2
+	for _, kind in ipairs({ "FumeShroom", "DoomShroom" }) do
+		for _, card in ipairs(sixteenth_battle.hud.cards) do
+			if card.kind == kind then
+				sixteenth_battle:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
+				break
+			end
+		end
+		sixteenth_battle:mouse_button(app, 0, 1, plant_x, plant_y)
+		sixteenth_battle.host:advance()
+	end
+	local doom_fume = night16:plant_at(3, 4)
+	check("第 16 关从卡槽叠种后得到毁灭大喷菇", doom_fume and doom_fume.kind == "DoomFume"
+		and night16.sun == 0)
+	local practice = night16:spawn_zombie("ConeZombie", 4)
+	practice.x = night16.board:col_center(9)
+	sixteenth_battle:mouse_button(app, 0, 1, plant_x, plant_y)
+	for _ = 1, 20 do sixteenth_battle.host:advance() end
+	check("点击第 16 关毁灭大喷菇后先播放动作", practice.hp == practice.max_hp)
+	sixteenth_battle.host:advance()
+	check("第 16 关手动喷击击中远处同行目标", practice.state == "die" and night16:plant_at(3, 4) == doom_fume)
+	sixteenth_battle:enter(app, sixteenth)
 	finish_adventure(sixteenth_battle, nil, late_night_defense)
 	check("通关第 16 关可选择僵尸盲盒主副卡", first_reward(sixteenth_battle) == "PresentZombie"
 		and Save.adventure_cleared() == 16 and Adventure.cards(16)[33].cost == -100

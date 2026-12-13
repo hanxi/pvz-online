@@ -885,7 +885,8 @@ local stages = {
 	{ level = thirteenth_lawn, scene = "Night", rewards = { "ScaredyShroom" } },
 	{ level = fourteenth_lawn, scene = "Night", rewards = { "IceShroom" } },
 	{ level = fifteenth_lawn, scene = "Night", rewards = { "DoomShroom" }, hint = "adventure.freeze_lesson" },
-	{ level = sixteenth_lawn, scene = "Night", rewards = { "PresentZombie" }, hint = "adventure.doom_lesson" },
+	{ level = sixteenth_lawn, scene = "Night", rewards = { "PresentZombie" },
+		hint = "adventure.doom_lesson", pause_for_hint = true },
 	{ level = seventeenth_lawn, scene = "Night", rewards = { "GloomShroom" }, hint = "adventure.gift_lesson" },
 	{ level = eighteenth_lawn, scene = "Night", rewards = { "LilyPad" }, hint = "adventure.gloom_lesson" },
 	{ level = nineteenth_lawn, scene = "Pool", rewards = { "Squash" }, hint = "adventure.pool_lesson" },
@@ -1106,7 +1107,7 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.hammer_enabled = (replay or stage > 30) and cleared >= 30
 	level.cattail_unlocked = cleared >= 35
 	level.adventure_hint = cleared < stage and spec.hint or nil
-	level.pause_for_hint = stage == 35 or spec.gold_lesson
+	level.pause_for_hint = stage == 35 or spec.gold_lesson or spec.pause_for_hint
 	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
 	if spec.gold_lesson and cleared < stage then
 		level.gold_lesson = true
@@ -1151,6 +1152,9 @@ function M.assets(level)
 	end
 	for _, kind in ipairs(level.deck) do
 		available[kind] = true
+	end
+	if available.FumeShroom and available.DoomShroom then
+		plants[#plants + 1] = "DoomFume"
 	end
 	for _, kind in ipairs(level.deck) do
 		if kind == "PeaShooter" then
