@@ -237,8 +237,29 @@ do
 	local first = assert(Adventure.plan(43, 42, { 1 }))
 	local second = assert(Adventure.plan(43, 87, { 1 }, false))
 	local third = assert(Adventure.plan(43, 132, { 1 }, false))
-	check("冒险第 43 关首轮 40 波，后续每轮 50 波",
-		#first.waves == 40 and #second.waves == 50 and #third.waves == 50)
+	local function check_roof_waves(stage, round, level)
+		local waves = level.waves
+		local count = round == 1 and 40 or 50
+		local valid = #waves == count and level.wave_interval == 30
+		for number, wave in ipairs(waves) do
+			local flag = number % 10 == 0
+			valid = valid and wave.at == 15 + (number - 1) * 30
+				and (wave.big == true) == flag and (wave.list[1] == "FlagZombie") == flag
+				and (wave.final == true) == (number == count)
+				and wave.budget == (5 * number // 3) * (flag and 2 or 1)
+		end
+		check(("冒险第 %d 关第 %d 周目有 %d 波，预算和旗波随波号推进"):format(stage, round, count), valid)
+	end
+	check_roof_waves(43, 1, first)
+	check_roof_waves(43, 2, second)
+	check_roof_waves(43, 3, third)
+	for stage = 44, 45 do
+		local picks
+		if stage == 44 then picks = { 1 } end
+		for round = 1, 3 do
+			check_roof_waves(stage, round, assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), picks, false)))
+		end
+	end
 
 	local budgets, flags, early_pool = true, true, true
 	for i, wave in ipairs(first.waves) do

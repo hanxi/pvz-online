@@ -3030,45 +3030,19 @@ do
 				return
 			end
 		end
-		if stage == 44 then
-			for _, row in ipairs({ 1, 2, 3 }) do
-				local plant = w:plant_at(4, row)
-				if plant and plant.kind == "WallNut" and w:fertilize(4, row) then
-					return
-				end
-			end
-			for _, row in ipairs({ 2, 4 }) do
-				if w:plant(3, row, "Umbrellaleaf")
-					or w.sun >= 125 and not w:plant_at(3, row) and w:plant(3, row, "Pot") then
-					return
-				end
-			end
-			for _, zombie in ipairs(w.zombies) do
-				local emergency = zombie.x < w.board:col_center(4) and w.mowers[zombie.row].used
-				local armed_pogo = zombie.kind == "PogoZombie" and zombie.metal and zombie.x < w.board:col_center(front)
-				if zombie.state ~= "die" and (emergency or armed_pogo or zombie.kind == "CherryCatapultZombie")
-					and w:hammer(math.floor(zombie.x), math.floor(zombie.y - w.board.ch * 0.45)) then
-					return
-				end
-			end
-		elseif w:plant(3, 3, "Umbrellaleaf") then
+		if w:plant(3, 3, "Umbrellaleaf") then
 			return
 		end
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and not zombie.charmed then
 				local row = zombie.row
-				if zombie.kind == "ImpZombie" or (stage == 44 and zombie.x < w.board:col_center(4)) then
+				if zombie.kind == "ImpZombie" then
 					for col = w.board.cols, 1, -1 do
 						if w:plant(col, row, "Jalapeno")
 							or w.sun >= 150 and not w:plant_at(col, row) and w:plant(col, row, "Pot") then
 							return
 						end
 					end
-				end
-				if stage == 44 and zombie.kind == "PogoZombie" and zombie.metal
-					and w:plant(4, row, "WallNut") then
-					w:fertilize(4, row)
-					return
 				end
 				if (stage == 40 or stage == 41) and zombie.x < w.board:col_center(front + 1)
 					and (w.mowers[row].used or stage == 41 and zombie.armor_hp >= 500) then
@@ -3086,7 +3060,7 @@ do
 					or zombie.kind == "BucketNutZombie" and first_armor > 0
 				if shielded or zombie.metal and (zombie.kind == "PogoZombie" or zombie.kind == "IronGargantuar") then
 					if w:plant(front, row, "Magnetshroom")
-						or (stage == 40 or stage == 44) and w:plant(front - 1, row, "Magnetshroom") then
+						or stage == 40 and w:plant(front - 1, row, "Magnetshroom") then
 						return
 					end
 					if stage == 40 and w.sun >= 125 and not w:plant_at(front - 1, row)
@@ -3094,7 +3068,7 @@ do
 						return
 					end
 				end
-				if (stage ~= 44 and (zombie.x < w.board:col_center(2) or zombie.kind == "PogoZombie" or zombie.kind == "BucketZombie")
+				if (zombie.x < w.board:col_center(2) or zombie.kind == "PogoZombie" or zombie.kind == "BucketZombie"
 					or zombie.kind == "CatapultZombie" or zombie.kind == "CherryCatapultZombie"
 					or zombie.kind == "MachineNutZombie" or zombie.kind == "SuperPogoZombie"
 					or zombie.kind == "Gargantuar" or zombie.kind == "IronGargantuar")
@@ -3104,7 +3078,7 @@ do
 				if w:plant(front, row, "Cabbagepult") then
 					return
 				end
-				if (stage == 41 or stage == 44) and w.time > 110 and w.sun < 260 then
+				if stage == 41 and w.time > 110 and w.sun < 260 then
 					goto next_zombie
 				end
 				for col = front + 1, front + 2 do
@@ -3120,7 +3094,7 @@ do
 		end
 	end
 
-	local function defend_four_flags(w)
+	local function defend_four_flags(w, target_catapults)
 		local board = w.board
 		local rows, melon_rows = { 3, 2, 4, 1, 5 }, { 2, 4, 3, 1, 5 }
 		local nearest, populations, weak = {}, {}, 0
@@ -3135,6 +3109,30 @@ do
 		for _, row in ipairs(melon_rows) do
 			local plant = w:plant_at(5, row)
 			if plant and plant.kind == "Melonpult" and w:plant(5, row, "IceShroom") then return end
+		end
+		if target_catapults then
+			local aim, best = nil, 0
+			for _, zombie in ipairs(w.zombies) do
+				if zombie.kind == "CherryCatapultZombie" and zombie.state == "shoot" then
+					local weight = 2
+					for _, other in ipairs(w.zombies) do
+						if other ~= zombie and other.state ~= "die" and other.row == zombie.row
+							and math.abs(other.x - zombie.x) < board.cw * 0.65 then weight = weight + 1 end
+					end
+					if weight > best then aim, best = zombie, weight end
+				end
+			end
+			-- 优先清掉开始投篮的车，给后排双子向日葵留下产阳光的时间。
+			if aim and (aim.basketballs < 23 or best > 2) then
+				if w:hammer(math.floor(math.min(aim.x, board.right - 2)), math.floor(aim.y - board.ch * 0.45)) then return end
+				if w.sun >= 150 then
+					for col = 8, 3, -1 do
+						if w:plant(col, aim.row, "Jalapeno") then return end
+						if col >= 7 and w.sun >= 160 and not w:plant_at(col, aim.row)
+							and w:plant(col, aim.row, "Pot") then return end
+					end
+				end
+			end
 		end
 		local threatened = 0
 		for _, row in ipairs(rows) do
@@ -3257,6 +3255,18 @@ do
 		check(("第 %d 关出怪覆盖 APK 敌人池"):format(stage), table.concat(kinds, ",") == expected_pool)
 	end
 
+	local function choose_roof_cards(select, want)
+		for i, card in ipairs(select.cards) do
+			if want[card.kind] and not card.secondary then
+				click_button(select, select.options[i])
+			end
+		end
+		SWITCH = nil
+		click_button(select, select.buttons[#select.buttons])
+	end
+
+	local roof_wave_cards = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true,
+		Marigold = true, Melonpult = true, Jalapeno = true, DoomShroom = true, CherryBomb = true, IceShroom = true }
 	for offset, reward in ipairs({ "Pot", "Cornpult", "Garlic", "Umbrellaleaf", "Marigold", "Melonpult", "CobCannon", false }) do
 		local stage = 36 + offset
 		local select = setmetatable({}, { __index = SeedSelect })
@@ -3265,17 +3275,7 @@ do
 		local want = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true, Cornpult = true,
 			Garlic = stage < 44, Umbrellaleaf = true, Marigold = stage < 44, Jalapeno = stage >= 40,
 			Melonpult = stage >= 43, CobCannon = stage == 44, WallNut = stage == 44 }
-		if stage == 43 then
-			want.Cornpult, want.Garlic, want.Umbrellaleaf = nil, nil, nil
-			want.DoomShroom, want.CherryBomb, want.IceShroom = true, true, true
-		end
-		for i, card in ipairs(select.cards) do
-			if want[card.kind] and not card.secondary then
-				click_button(select, select.options[i])
-			end
-		end
-		SWITCH = nil
-		click_button(select, select.buttons[#select.buttons])
+		choose_roof_cards(select, stage == 43 and roof_wave_cards or want)
 		check(("第 %d 关可从读档后的选卡入口进入"):format(stage),
 			SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage
 			and #SWITCH.params.picks == (stage == 44 and 10 or 2 + offset + (stage >= 40 and 1 or 0)))
@@ -3795,10 +3795,22 @@ do
 			battle.host:advance()
 			check("第 44 关从玉米炮左侧副格碾压时释放两格占用",
 				cannon._removed and w:plant_at(5, 3).kind == "Pot" and not w:plant_at(4, 3))
-			battle:enter(app, params)
+			local defense_select = setmetatable({}, { __index = SeedSelect })
+			defense_select:enter(app)
+			defense_select:frame(app, 0)
+			choose_roof_cards(defense_select, roof_wave_cards)
+			check("第 44 关重新选卡后从完整开局进入四旗战斗", SWITCH and SWITCH.name == "battle"
+				and SWITCH.params.adventure_stage == 44 and #SWITCH.params.picks == 10)
+			battle:enter(app, assert(SWITCH).params)
 			w = battle.world
 		end
-		finish_adventure(battle, nil, stage == 43 and defend_four_flags or function(world) roof_defense(world, stage) end)
+		finish_adventure(battle, nil, function(world)
+			if stage >= 43 then
+				defend_four_flags(world, stage == 44)
+			else
+				roof_defense(world, stage)
+			end
+		end)
 		check(("第 %d 关清场并结算奖励"):format(stage),
 			w.state == "won" and first_reward(battle) == (reward or nil)
 			and Save.adventure_cleared() == stage, w.state)
@@ -3916,33 +3928,99 @@ do
 	check("第 45 关满 13 张时暂停发卡，期间没有天降阳光",
 		#full_belt.conveyor.items == 13 and full_belt.conveyor.timer == full_timer and #full_belt.suns == 0)
 	local function final_belt_defense(w)
-		for _, z in ipairs(w.zombies) do
-			if z.state ~= "die" and (z.kind == "IronGargantuar" or z.kind == "Gargantuar"
-				or z.kind == "CherryCatapultZombie" or z.kind == "SuperPogoZombie"
-				or z.x < w.board:col_center(3)) then
-				if w:hammer(math.floor(z.x), math.floor(z.y - w.board.ch * 0.45)) then
-					return
+		local rows, defense_cols = { 3, 2, 4, 1, 5 }, { 2, 4, 6, 1, 3, 5 }
+		local nearest, count, pressure = {}, {}, {}
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and not zombie.charmed and not zombie.bungi_timer then
+				local row = zombie.row
+				count[row] = (count[row] or 0) + 1
+				pressure[row] = (pressure[row] or 0) + math.min(1800, zombie.hp)
+				if not nearest[row] or zombie.x < nearest[row].x then nearest[row] = zombie end
+			end
+		end
+		local function plant_in_row(row, kind, columns)
+			for _, col in ipairs(columns) do
+				if w:plant(col, row, kind) then return true end
+			end
+		end
+		for _, plant in ipairs(w.plants) do
+			if (plant.kind == "Umbrellaleaf" or plant.kind == "CornUmbrella") and plant.hp <= 350
+				and w:fertilize(plant.col, plant.row) then return end
+		end
+		for _, row in ipairs(rows) do
+			local zombie = nearest[row]
+			if zombie and zombie.x < w.board:col_center(4.2)
+				and (pressure[row] >= 2800 and (count[row] >= 3 or zombie.hp > 950)
+					or zombie.x < w.board:col_center(2.8)) then
+				if plant_in_row(row, "Jalapeno", { 7, 2, 4, 6, 1, 3, 5, 8 }) then return end
+				if w:conveyor_has("Jalapeno") then
+					for _, col in ipairs({ 7, 8, 6, 5, 4, 3, 2, 1 }) do
+						local plant = w:shovel_target(col, row)
+						if plant and plant.on then
+							w:remove_plant(plant, "shovel")
+							if w:plant(col, row, "Jalapeno") then return end
+						end
+					end
+				end
+				if zombie.x < w.board:col_center(3.5)
+					and w:hammer(math.floor(zombie.x), math.floor(zombie.y - w.board.ch * 0.45)) then return end
+			end
+		end
+		for _, col in ipairs(defense_cols) do
+			for _, row in ipairs(rows) do
+				local plant = w:plant_at(col, row)
+				if plant and plant.kind == "Melonpult" and w:plant(col, row, "IceShroom") then return end
+			end
+		end
+		for _, col in ipairs({ 6, 4, 2, 5, 3, 1, 8 }) do
+			for _, row in ipairs(rows) do
+				local plant = w:plant_at(col, row)
+				if plant and (plant.kind == "Umbrellaleaf" and w:plant(col, row, "Cornpult")
+					or plant.kind == "Cornpult" and w:plant(col, row, "Umbrellaleaf")) then return end
+			end
+		end
+		for _, col in ipairs({ 2, 4, 6, 1, 3, 5, 7, 8 }) do
+			for _, row in ipairs(rows) do
+				if not w:plant_at(col, row) and w:plant(col, row, "Pot") then return end
+			end
+		end
+		-- 后场两把伞覆盖五行，靠前的花盆留作辣椒落点。
+		for _, row in ipairs({ 2, 4 }) do
+			local covered
+			for col = 1, 3 do
+				local plant = w:plant_at(col, row)
+				covered = covered or plant and (plant.kind == "CornUmbrella" or plant.kind == "Umbrellaleaf")
+			end
+			if not covered and plant_in_row(row, "Umbrellaleaf", { 2, 1, 3 }) then return end
+		end
+		local belt_count = #w.conveyor.items
+		if (w.time > 100 or belt_count >= 8) and w:conveyor_has("Melonpult") then
+			for _, col in ipairs(defense_cols) do
+				for _, row in ipairs(rows) do
+					local plant = w:shovel_target(col, row)
+					if plant and plant.on and (plant.kind == "Cabbagepult" or plant.kind == "Cornpult" and belt_count >= 9) then
+						w:remove_plant(plant, "shovel")
+						if w:plant(col, row, "Melonpult") then return end
+					end
 				end
 			end
 		end
-		-- 先用靠后列的花盆守住所有行，再补前列，避免某一路只剩空花盆。
-		for _, col in ipairs({ 2, 4, 3, 5, 6 }) do
-			for _, row in ipairs({ 3, 2, 4, 1, 5 }) do
-				if not w:plant_at(col, row) then
-					if col > 2 and col ~= 4 and w:plant(col, row, "Pot") then
-						return
-					end
-				elseif w:plant_at(col, row).kind == "Pot" then
-					for _, kind in ipairs({ "Melonpult", "Cabbagepult", "Cornpult" }) do
-						if w:plant(col, row, kind) then return end
-					end
-					if #w.conveyor.items > 3 and w:plant(col, row, "Umbrellaleaf") then return end
-					for _, zombie in ipairs(w.zombies) do
-						if zombie.row == row and zombie.state ~= "die" and zombie.x < w.board:col_center(7)
-							and w:plant(col, row, "Jalapeno") then return end
-					end
-					if #w.conveyor.items >= 5 and w:plant(col, row, "IceShroom") then return end
+		for _, columns in ipairs({ { 2 }, { 4 }, { 6 }, { 1, 3, 5, 8 } }) do
+			for _, row in ipairs(rows) do
+				if plant_in_row(row, "Melonpult", columns) then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			if nearest[row] or w.time >= 35 then
+				for _, kind in ipairs({ "Cabbagepult", "Cornpult" }) do
+					if plant_in_row(row, kind, { 2, 4, 6, 3, 5, 1, 8 }) then return end
 				end
+			end
+		end
+		if belt_count >= 8 then
+			for _, row in ipairs(rows) do
+				if plant_in_row(row, "Umbrellaleaf", { 2, 4, 6, 1, 3, 5, 8 })
+					or plant_in_row(row, "IceShroom", { 7, 2, 4, 6, 1, 3, 5, 8 }) then return end
 			end
 		end
 	end

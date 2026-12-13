@@ -1748,6 +1748,39 @@ end
 
 H.section("瓜跳蓄力、运动与断杆")
 do
+	local w = H.world({ scene = "Roof" })
+	local nut = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+	local tall = w:place_preplant { id = "TallNut", col = 2, row = 3 }
+	local jumper = H.spawn(w, "SuperPogoZombie", 3)
+	jumper.x = nut.x + 10
+	local x = jumper.x
+	w:update_zombies(1 / 60)
+	H.check("瓜跳在大跳区间外遇到普通植物时等待小跳动画", jumper.x == x and jumper.pogo_paused)
+	H.tick(w, 7)
+	H.check("瓜跳通过小跳越过普通植物，遇高坚果断杆并保留西瓜防具",
+		jumper.x < nut.x and jumper.x > tall.x and nut.hp == nut.max_hp
+		and not jumper.metal and not jumper.big_jump_done and jumper.armor_hp == 1100)
+end
+
+do
+	local Adventure = require "src.modes.adventure"
+	local World = require "src.battle.world"
+	local level = assert(Adventure.plan(45, 44))
+	local w = World.new(level)
+	w.conveyor.items = { "Cornpult", "Umbrellaleaf", "Umbrellaleaf", "Cornpult" }
+	local pot1, pot2 = w:plant_at(4, 2), w:plant_at(4, 4)
+	H.check("第 45 关的资产计划包含黄油保护伞",
+		table.concat(Adventure.assets(level).usePlant, ","):find("CornUmbrella", 1, true) ~= nil)
+	H.check("玉米投手和叶子保护伞可从传送带双向叠种",
+		w:plant(4, 2, "Cornpult") and w:plant(4, 2, "Umbrellaleaf")
+		and w:plant(4, 4, "Umbrellaleaf") and w:plant(4, 4, "Cornpult"))
+	local left, right = w:plant_at(4, 2), w:plant_at(4, 4)
+	H.check("融合产物继承花盆并只消耗叠种所用的卡",
+		left.kind == "CornUmbrella" and left.on == pot1 and right.kind == "CornUmbrella"
+		and right.on == pot2 and #w.conveyor.items == 0 and w.sun == 0)
+end
+
+do
 	local w = H.world({ scene = "Day" })
 	local high = w:place_preplant { id = "TallNut", col = 6, row = 1 }
 	local leaf = w:place_preplant { id = "Umbrellaleaf", col = 4, row = 2 }

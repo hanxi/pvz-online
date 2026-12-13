@@ -861,17 +861,8 @@ end
 local function forty_fourth_lawn()
 	return {
 		sun = 300, seed = 20270121, pre = roof_pots(2, 4, 5),
-		waves = {
-			{ at = 24, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 3 } },
-			{ at = 51, list = { "PogoZombie", "NormalZombie" }, rows = { 1, 4 } },
-			{ at = 77, list = { "FlagZombie", "CherryCatapultZombie", "ConeZombie" }, rows = { 5, 4, 3 }, big = true },
-			{ at = 104, list = { "BucketZombie", "NormalZombie" }, rows = { 5, 2 } },
-			{ at = 133, list = { "FlagZombie", "IronGargantuar", "PogoZombie" }, rows = { 2, 4, 3 }, big = true },
-			{ at = 166, list = { "FlagZombie", "CherryCatapultZombie", "PogoZombie" }, rows = { 1, 5, 2 }, big = true },
-			{ at = 191, list = { "BucketZombie", "ConeZombie" }, rows = { 3, 4 } },
-			{ at = 222, list = { "FlagZombie", "IronGargantuar", "CherryCatapultZombie", "BucketZombie", "ConeZombie" },
-				rows = { 4, 2, 3, 1, 5 }, big = true, final = true },
-		},
+		wave_count = 40,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "IronGargantuar", "CherryCatapultZombie", "PogoZombie" },
 	}
 end
 
@@ -883,16 +874,10 @@ local function forty_fifth_lawn()
 			"Pot", "Cornpult", "Melonpult", "Cabbagepult", "Umbrellaleaf",
 			"Pot", "Melonpult", "IceShroom", "Jalapeno",
 		} },
-		waves = {
-			{ at = 41, list = { "NormalZombie", "ConeZombie" }, rows = { 3, 1 } },
-			{ at = 64, list = { "PogoZombie", "NormalZombie", "LadderZombie" }, rows = { 2, 4, 5 } },
-			{ at = 87, list = { "FlagZombie", "CatapultZombie", "BungiZombie" }, rows = { 2, 3, 4 }, big = true },
-			{ at = 118, list = { "Gargantuar", "SuperPogoZombie", "ConeZombie" }, rows = { 1, 5, 2 } },
-			{ at = 147, list = { "FlagZombie", "MachineNutZombie", "CherryCatapultZombie" }, rows = { 4, 5, 2 }, big = true },
-			{ at = 174, list = { "LadderZombie", "PogoZombie", "NormalZombie" }, rows = { 4, 3, 1 } },
-			{ at = 200, list = { "FlagZombie", "IronGargantuar", "BungiZombie" }, rows = { 1, 2, 4 }, big = true },
-			{ at = 226, list = { "FlagZombie", "Gargantuar", "CherryCatapultZombie", "SuperPogoZombie", "NormalZombie" },
-				rows = { 2, 4, 3, 1, 5 }, big = true, final = true },
+		wave_count = 40,
+		wave_pool = {
+			"NormalZombie", "ConeZombie", "PogoZombie", "LadderZombie", "CatapultZombie", "CherryCatapultZombie",
+			"Gargantuar", "IronGargantuar", "SuperPogoZombie", "MachineNutZombie", "BungiZombie",
 		},
 	}
 end
@@ -1256,6 +1241,9 @@ function M.assets(level)
 	end
 	if available.Melonpult and available.IceShroom then
 		plants[#plants + 1] = "WinterMelon"
+	end
+	if available.Cornpult and available.Umbrellaleaf then
+		plants[#plants + 1] = "CornUmbrella"
 	end
 	for _, recipe in ipairs(Rules.lily_fusions) do
 		local result = recipe[3]

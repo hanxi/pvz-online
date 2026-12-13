@@ -600,6 +600,10 @@ local function upgrade_result(level, existing, kind)
 			or (existing.kind == "IceShroom" and kind == "Melonpult") then
 			return "WinterMelon"
 		end
+		if (existing.kind == "Umbrellaleaf" and kind == "Cornpult")
+			or (existing.kind == "Cornpult" and kind == "Umbrellaleaf") then
+			return "CornUmbrella"
+		end
 		if (existing.kind == "FumeShroom" and kind == "DoomShroom")
 			or (existing.kind == "DoomShroom" and kind == "FumeShroom") then
 			return "DoomFume"
@@ -2917,8 +2921,8 @@ function World:spawn_zombie(kind, row)
 		armor_hp = armor,
 		armor2_hp = armor2,
 		metal = def.metal == true or POGO_ZOMBIES[kind] == true,
-		pogo_speed = kind == "PogoZombie" and (1.1 + (self.rng(301) - 1) / 1000) or nil,
-		pogo_clip_time = kind == "PogoZombie" and 0 or nil,
+		pogo_speed = POGO_ZOMBIES[kind] and (1.1 + (self.rng(301) - 1) / 1000) or nil,
+		pogo_clip_time = POGO_ZOMBIES[kind] and 0 or nil,
 		flying = def.flying == true,
 		machine_type = kind == "MachineNutZombie" and
 			MACHINE_TYPES[self.rng(self.iz and 2 or 3)] or nil,
@@ -3441,7 +3445,7 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		pole_lost = not pogo_armed(zombie)
 	end
 	local speed = dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
-	if zombie.kind == "PogoZombie" and zombie.metal then
+	if pogo_armed(zombie) then
 		if zombie.pogo_paused then
 			return 0
 		elseif (zombie.pogo_wait or 0) > 0 then
@@ -6348,8 +6352,12 @@ function World:update_zombies(dt)
 			if whale_riding and self:try_whale_jump(z, plant_rows[z.row]) then
 				goto continue
 			end
-			local pogo_bouncing = z.kind == "PogoZombie" and z.metal
+			local pogo_bouncing = pogo_armed(z)
 			if pogo_bouncing then
+				-- 瓜跳只在蓄力和大跳时接管移动，落地后继续使用小跳事件。
+				if z.kind == "SuperPogoZombie" and not z.charmed and update_pogo_big_jump(self, z, dt) then
+					goto continue
+				end
 				self:update_pogo_jump(z, plant_rows[z.row], dt * cold)
 				if not z.metal then
 					goto continue
@@ -6423,9 +6431,6 @@ function World:update_zombies(dt)
 					if z.basketballs and catapult_fire(self, z, plant_rows[z.row], dt * cold * (self.level.speed_mult or 1)) then
 						goto continue
 					end
-					if z.kind == "SuperPogoZombie" and pogo_armed(z) and update_pogo_big_jump(self, z, dt) then
-						goto continue
-					end
 					if z.kind == "MachineNutZombie" then
 						z.roll_boost = self.board:slope_offset(z.x) > 0 and (z.roll_boost or 0) + dt or nil
 					end
@@ -6483,13 +6488,10 @@ function World:update_zombies(dt)
 					if def.dance_minion then
 						dancing_speed = dance_speed(self, z, def, target, dt * cold)
 					end
-					if target and def.vault and z.kind ~= "SnowDolphinrider"
-						and not z.vault_blocked and (not z.vaulted or pogo_armed(z)) then
+					if target and def.vault and z.kind ~= "SnowDolphinrider" and not POGO_ZOMBIES[z.kind]
+						and not z.vault_blocked and not z.vaulted then
 						if blocks_vault(target) then
 							z.vault_blocked = true
-							if POGO_ZOMBIES[z.kind] then
-								lose_pogo_jumper(z)
-							end
 						else
 							z.vaulted = true
 							z.x = math.min(z.x, target.x - self.board.cw * 0.7)
@@ -7030,6 +7032,11 @@ function World:hash()
 		end
 		if POGO_ZOMBIES[z.kind] then
 			mix(z.metal and 1 or 0)
+			mix(q(z.pogo_speed))
+			mix(q(z.pogo_clip_time))
+			mix(z.pogo_wait or 0)
+			mix(z.pogo_paused and 1 or 0)
+			mix(z.pogo_started and 1 or 0)
 			if z.kind == "SuperPogoZombie" then
 				mix(q(z.big_jump_left))
 				mix(z.big_jump_done and 1 or 0)
@@ -7038,11 +7045,6 @@ function World:hash()
 					mix(q(z.big_jump_height))
 				end
 			else
-				mix(q(z.pogo_speed))
-				mix(q(z.pogo_clip_time))
-				mix(z.pogo_wait or 0)
-				mix(z.pogo_paused and 1 or 0)
-				mix(z.pogo_started and 1 or 0)
 				mix(z.pogo_headless and 1 or 0)
 			end
 		end
