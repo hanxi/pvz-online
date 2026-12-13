@@ -69,6 +69,7 @@ local DIRT_GRAVITY = 900      -- 设计 px/s²（120 格高基准），随株高
 -- 子弹贴图按弹族分：僵尸子弹也是 pea，但外形不同，不能一律画成豌豆。
 local PROJ_ART = {
 	pea = "fx_projectiles_ProjectilePea",
+	sun_pea = "fx_sun_Sun1_19523",
 	snow = "fx_projectiles_ProjectileSnowPea",
 	spore = "fx_projectiles_PuffShroom_puff1_15072",
 	star = "fx_projectiles_Projectile_star",
@@ -85,6 +86,10 @@ local PROJ_ART = {
 	firepea = "fx_particles_splat_0",
 	zpea = "fx_projectiles_ProjectileZombie",
 }
+local PEA_LESSON_TEXT = { "adventure.pea_plant_sun", "adventure.pea_fuse_sun", "adventure.pea_practice" }
+local PEA_LESSON_W = 1170
+local PEA_LESSON_X = (config.design.w - PEA_LESSON_W) / 2
+local PEA_LESSON_Y = config.design.h - 94
 local ROLLING_ART = {
 	fire = "fx_projectiles_Bullet_ultimateStar_solar_fire",
 	ice = "fx_projectiles_Bullet_ultimateStar_lunar_fire",
@@ -285,6 +290,8 @@ function M:enter(app, params)
 	self.board = self.level.board or require("src.core.board").legacy()
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
+	self.pea_lesson_panel = self.level.pea_lesson
+		and theme.frame(PEA_LESSON_X, PEA_LESSON_Y, PEA_LESSON_W, 48, theme.colors.cream, 18) or nil
 	self.hammer_marker = self.level.hammer_enabled and theme.pill(28, 28, 0xcff8cb47) or nil
 	self.coin_marker = self.level.money and theme.pill(62, 34, theme.colors.yellow) or nil
 	local board = self.board
@@ -592,6 +599,29 @@ function M:autoplay_step()
 	if world.iz then
 		self:autoplay_iz()
 		return
+	end
+	if world.pea_lesson == 2 then
+		for _, plant in ipairs(world.plants) do
+			if plant.kind == "SunFlower" and world:can_plant(plant.col, plant.row, "PeaShooter") then
+				self:do_cmd { k = "plant", col = plant.col, row = plant.row, p = "PeaShooter" }
+				return
+			end
+		end
+	elseif world.pea_lesson == 3 then
+		local slot
+		for i, card in ipairs(world.level.card_slots) do
+			if card.lesson and world:card_active(i) then
+				slot = i
+				break
+			end
+		end
+		for _, plant in ipairs(world.plants) do
+			if (plant.kind == "PeaShooter" or plant.kind == "DoubleShooter" or plant.kind == "SplitPea")
+				and world:can_plant(plant.col, plant.row, "PeaShooter", false, slot) then
+				self:do_cmd { k = "plant", col = plant.col, row = plant.row, p = "PeaShooter", card = slot }
+				return
+			end
+		end
 	end
 
 	local cards = ap_cards(world)
@@ -1692,7 +1722,8 @@ function M:frame(app, t)
 		batch:add(matclip.rect())
 	end
 	-- 波次进度留在实体之上：它贴在最后一行地面，被僵尸脚踩住就读不出来了。
-	if not self.intro_active then
+	local lesson_text = PEA_LESSON_TEXT[self.world.pea_lesson]
+	if not self.intro_active and not lesson_text then
 		self.hud:draw_wave(batch, self.world)
 	end
 	draw_intro(self, batch)
@@ -1706,6 +1737,11 @@ function M:frame(app, t)
 
 	if self.toast and self.toast_t > 0 then
 		text.draw(batch, 5, self.toast, 0, config.design.h - 150, config.design.w, 50)
+	end
+	if lesson_text and not self.intro_active and not self.paused and self.world.state == "playing" then
+		self.pea_lesson_panel:draw(batch)
+		text.draw(batch, 4, i18n.t(lesson_text), PEA_LESSON_X, PEA_LESSON_Y,
+			PEA_LESSON_W, 48, theme.colors.text_ink)
 	end
 	if self.match_waiting then
 		text.draw(batch, 4, i18n.t "match.waiting", 0, 152, config.design.w, 44,

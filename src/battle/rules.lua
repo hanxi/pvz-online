@@ -30,6 +30,13 @@ local FALLBACK_ZOMBIES = {
 }
 
 local Rules = {}
+Rules.pea_fusions = {
+	PeaShooter = { PeaShooter = "DoubleShooter", SunFlower = "PeaSunflower",
+		DoubleShooter = "SplitPea", SplitPea = "GatlingPea" },
+	SunFlower = { PeaShooter = "PeaSunflower" },
+	DoubleShooter = { PeaShooter = "SplitPea", DoubleShooter = "GatlingPea" },
+	SplitPea = { PeaShooter = "GatlingPea" },
+}
 
 if Units.rebuild() then
 	Units.override(TUNED_PLANTS, nil)

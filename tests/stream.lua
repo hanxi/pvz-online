@@ -264,6 +264,15 @@ do
 	-- 冒险关没有 Catalog id，门控用所选植物与本关波次计算资源闭包。
 	do
 		local Adventure = require "src.modes.adventure"
+		local lesson = assert(Adventure.plan(1, 0, { 1, 3 }))
+		local lesson_files = {}
+		for _, file in ipairs(assets.level_need(nil, Adventure.assets(lesson)).files) do
+			lesson_files[file] = true
+		end
+		for _, kind in ipairs({ "PeaSunflower", "DoubleShooter", "SplitPea", "GatlingPea" }) do
+			check("冒险第 1 关提前装载 " .. kind .. " 的融合骨架",
+				lesson_files[assert(stream.entities[kind].rig)] == true)
+		end
 		local level = assert(Adventure.plan(2, 1, { 1, 3, 5 }))
 		local need = assets.level_need(nil, Adventure.assets(level))
 		local files, bundles = {}, {}

@@ -264,8 +264,15 @@ local function project_plant(id, p)
 
 	if arch == "producer" then
 		def.sun = def.produce
-		def.interval = 24
-		def.first = 7
+		if id == "PeaSunflower" then
+			def.projectile = "pea"
+			def.interval = interval > 0 and interval or DEFAULT.plant_interval
+			def.first = math.min(0.8, def.interval)
+			def.sun_interval = def.produce
+		else
+			def.interval = 24
+			def.first = 7
+		end
 	elseif arch == "instant" then
 		def.explode = dmg > 0 and dmg or 1800
 		def.fuse = 1.2

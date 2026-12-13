@@ -265,6 +265,43 @@ do
 	H.check("后向命中", hp_lost(back) > 0)
 end
 
+H.section("入门豌豆融合的弹道")
+do
+	for _, spec in ipairs({ { "DoubleShooter", 2 }, { "GatlingPea", 4 } }) do
+		local w = world { spec[1] }
+		local plant = H.plant(w, spec[1], 3, 3)
+		local zombie = z(w, "NormalZombie", 3, 7)
+		w:fire_projectile(plant, Rules.plants[spec[1]])
+		H.eq(spec[1] .. " 一轮连发数", #w.projectiles, spec[2])
+		for _ = 1, 180 do w:update_projectiles(1 / 60) end
+		H.eq(spec[1] .. " 连发分别命中", hp_lost(zombie), 20 * spec[2])
+	end
+	local w = world { "SplitPea" }
+	local plant = H.plant(w, "SplitPea", 3, 3)
+	local zombie = z(w, "NormalZombie", 3, 7)
+	w:fire_projectile(plant, Rules.plants.SplitPea)
+	H.check("裂荚射手见到前方目标时发 1 颗正向和 2 颗可回弹豌豆",
+		#w.projectiles == 3 and w.projectiles[1].dir == 1
+		and w.projectiles[2].rebound and w.projectiles[3].rebound)
+	for _ = 1, 540 do w:update_projectiles(1 / 60) end
+	H.eq("两发反向豌豆折回击中正面的目标", hp_lost(zombie), 60)
+
+	w = world { "PeaSunflower" }
+	plant = H.plant(w, "PeaSunflower", 3, 3)
+	zombie = z(w, "NormalZombie", 3, 7)
+	w:update_plants(7.01)
+	H.check("豌豆向日葵有独立的 25 阳光生产和 30 伤害射击",
+		w.suns[1] and w.suns[1].value == 25 and #w.projectiles == 1 and w.projectiles[1].dmg == 30)
+	H.check("生产的下一轮按 25 秒上下浮动 2 秒", plant.production_timer >= 22.9 and plant.production_timer <= 27)
+	w:fire_projectile(plant, Rules.plants.PeaSunflower)
+	w:fire_projectile(plant, Rules.plants.PeaSunflower)
+	H.check("只给第三发阳光豌豆标记阳光收益", not w.projectiles[1].sun_on_hit
+		and not w.projectiles[2].sun_on_hit and w.projectiles[3].sun_on_hit)
+	for _ = 1, 180 do w:update_projectiles(1 / 60) end
+	H.check("三发造成 90 伤害且只额外掉落一次 5 阳光",
+		hp_lost(zombie) == 90 and #w.suns == 2 and w.suns[2].value == 5)
+end
+
 H.section("喷菇")
 do
 	local w = night({ "FumeShroom" })

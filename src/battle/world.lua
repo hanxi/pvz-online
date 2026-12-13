@@ -27,8 +27,9 @@ local ROLLING_SPEED_SCALE = 100 / 135
 local CORN_PULTS = { Cornpult = 40, SilverCorn = 60, GoldCorn = 80 }
 local TORCH_PEAS = {
 	PeaShooter = true, ThreePeater = true, DoubleShooter = true, GatlingPea = true,
-	SplitPea = true, SnowPea = true,
+	SplitPea = true, SnowPea = true, PeaSunflower = true,
 }
+local PEA_VOLLEY = { DoubleShooter = 2, GatlingPea = 4 }
 
 local function lower(s)
 	return type(s) == "string" and string.lower(s) or ""
@@ -163,6 +164,8 @@ function World.new(level)
 		auto_sun = level.auto_sun and true or false,
 		sun_timer = Rules.sky_sun_interval,
 		rng = make_rng(level.seed),
+		pea_lesson = level.pea_lesson and 1 or nil,
+		lesson_used = level.pea_lesson and {} or nil,
 		stats = { planted = 0, killed = 0, sun = 0 },
 	}, World)
 
@@ -351,6 +354,11 @@ function World:cooldown_left(kind, slot)
 	return self.cooldowns[key] or 0
 end
 
+function World:card_active(slot)
+	local card = self.level.card_slots and self.level.card_slots[slot]
+	return not card or not card.lesson or (self.pea_lesson >= 3 and not self.lesson_used[slot])
+end
+
 function World:plant_price(kind, slot)
 	local cards = self.level.card_slots
 	if not cards then
@@ -359,14 +367,14 @@ function World:plant_price(kind, slot)
 	end
 	if slot then
 		local card = cards[slot]
-		if card and card.kind == kind then
+		if card and card.kind == kind and self:card_active(slot) then
 			return card.cost, slot
 		end
 		return nil
 	end
 	-- 自动打法与旧命令不指定卡槽时走主卡，仍受本局所选卡组约束。
 	for index, card in ipairs(cards) do
-		if card.kind == kind and not card.secondary then
+		if card.kind == kind and not card.secondary and not card.lesson then
 			return card.cost, index
 		end
 	end
@@ -527,6 +535,10 @@ local function upgrade_result(level, existing, kind)
 		return "LanternCactus"
 	end
 	if level.adventure then
+		local pea_recipe = Rules.pea_fusions[existing.kind]
+		if pea_recipe and pea_recipe[kind] and Rules.plants[pea_recipe[kind]] then
+			return pea_recipe[kind]
+		end
 		if kind == "Magnetshroom" and Rules.magnet_fusions[existing.kind] then
 			return Rules.magnet_fusions[existing.kind]
 		elseif kind == "Cactus" and existing.kind == "Magnetshroom" then
@@ -889,7 +901,12 @@ function World:plant(col, row, kind, slot)
 		self:take_conveyor(kind)
 	else
 		self.sun = self.sun - cost
-		self.cooldowns[cooldown_key] = (self.level.adventure and kind == "Marigold") and 7.5 or def.cd
+		local card = self.level.card_slots and self.level.card_slots[cooldown_key]
+		if card and card.lesson then
+			self.lesson_used[cooldown_key] = true
+		else
+			self.cooldowns[cooldown_key] = (self.level.adventure and kind == "Marigold") and 7.5 or def.cd
+		end
 	end
 	if kind == "PresentZombie" then
 		if self.conveyor then
@@ -2285,6 +2302,21 @@ function World:spawn_wave(wave)
 end
 
 function World:update_waves(dt)
+	if self.pea_lesson and self.pea_lesson < 4 then
+		for _, plant in ipairs(self.plants) do
+			if plant.kind == "SunFlower" and self.pea_lesson == 1 then
+				self.pea_lesson = 2
+			elseif plant.kind == "PeaSunflower" and self.pea_lesson < 3 then
+				self.pea_lesson = 3
+			elseif plant.kind == "GatlingPea" and self.pea_lesson == 3 then
+				self.pea_lesson, self.wave_start_time = 4, self.time
+				break
+			end
+		end
+		if self.pea_lesson < 4 then
+			return
+		end
+	end
 	if self.gold_lesson then
 		if self.gold_lesson < 3 then
 			for _, plant in ipairs(self.plants) do
@@ -2672,7 +2704,8 @@ end
 function World:fire_projectile(plant, def)
 	local proj = def.projectile or "pea"
 	local mx, my = muzzle_at(self, plant, def)
-	local kind = proj == "snow" and "snow" or (plant.kind == "SeaShroom" and "spore" or "pea")
+	local kind = proj == "snow" and "snow" or plant.kind == "SeaShroom" and "spore"
+		or plant.kind == "PeaSunflower" and "sun_pea" or "pea"
 	local muzzle_dy = my - plant.y
 	local function add(row, opts)
 		if row < 1 or row > self.board.rows then
@@ -2696,6 +2729,7 @@ function World:fire_projectile(plant, def)
 			-- 冰豆每次命中累计 10 点冻结值；其他弹道不参与。
 			freeze_value = kind == "snow" and ICE_PEA_FREEZE_VALUE or nil,
 			dir = opts.dir or 1,
+			rebound = opts.rebound,
 			vx = opts.vx,
 			vy = opts.vy,
 			splash = opts.splash,
@@ -2853,15 +2887,24 @@ function World:fire_projectile(plant, def)
 			end
 		end
 	elseif proj == "split" then
-		-- 分裂：前向只打前方，后向只打背后；两边分别判断，不能无目标空放。
-		if target_in_row(self, plant.row, plant.x, def) then
-			fired = add(plant.row, { dir = 1 }) ~= nil or fired
-		end
+		local front = target_in_row(self, plant.row, plant.x, def)
+		local back = false
 		for _, z in ipairs(self.zombies) do
 			if z.row == plant.row and z.x < plant.x and flat_target(self, z, def.air_target) then
-				fired = add(plant.row, { dir = -1 }) ~= nil or fired
+				back = true
 				break
 			end
+		end
+		if front then
+			fired = add(plant.row, { dir = 1 }) ~= nil
+		end
+		if plant.kind == "SplitPea" and (front or back) then
+			-- 两发向后的豌豆可以在画面左侧折回，有机会再次经过正面。
+			add(plant.row, { x = plant.x, dir = -1, rebound = true })
+			add(plant.row, { x = plant.x + 18, dir = -1, rebound = true })
+			fired = true
+		elseif back then
+			fired = add(plant.row, { dir = -1 }) ~= nil or fired
 		end
 	elseif plant.kind == "CattailPlant" then
 		local target = cattail_target(self)
@@ -2878,7 +2921,14 @@ function World:fire_projectile(plant, def)
 	else
 		-- 直线射手：本行前方必须有目标。
 		if target_in_row(self, plant.row, plant.x, def) then
-			fired = add(plant.row) ~= nil
+			for shot = 1, PEA_VOLLEY[plant.kind] or 1 do
+				local p = add(plant.row, { x_offset = -18 * (shot - 1) })
+				if p and plant.kind == "PeaSunflower" then
+					plant.sun_shots = ((plant.sun_shots or 0) + 1) % 3
+					p.sun_on_hit = plant.sun_shots == 0
+				end
+				fired = p ~= nil or fired
+			end
 		end
 	end
 
@@ -3155,6 +3205,14 @@ function World:update_plants(dt)
 			plant.anim = "scaredidle"
 			plant.anim_timer = 0
 		elseif def.projectile and not plant.cannon_ready_at then
+			if def.sun_interval and not self.iz then
+				-- 混合植物用独立计时器，开火或没有目标都不会重置生产倒计时。
+				plant.production_timer = (plant.production_timer or 7) - dt
+				if plant.production_timer <= 1e-9 then
+					plant.production_timer = plant.production_timer + def.sun_interval + self.rng(5) - 3
+					self:spawn_plant_sun(plant, def.sun)
+				end
+			end
 			if plant.gloom_left then
 				plant.gloom_wait = plant.gloom_wait - dt
 				if plant.gloom_wait <= 1e-9 then
@@ -3535,7 +3593,7 @@ function World:update_projectiles(dt)
 					and flat_target(self, z, p.air_target) and not (p.hits and p.hits[z.id])
 					and (not p.end_x or z.x <= p.end_x)
 					and p.x >= z.x - 14 and p.x <= z.x + 34 then
-					if not hit or z.x < hit.x then
+					if not hit or (z.x - hit.x) * dir < 0 then
 						hit = z
 					end
 				end
@@ -3552,6 +3610,10 @@ function World:update_projectiles(dt)
 			if hit then
 				p.hits = p.hits or {}
 				p.hits[hit.id] = true
+				if p.sun_on_hit then
+					self:spawn_sun(p.x, p.y, hit.y - self.board.ch * 0.25, 5)
+					p.sun_on_hit = nil
+				end
 				if p.kind == "firepea" then
 					hit_firepea(self, p, hit)
 				elseif p.splash then
@@ -3600,7 +3662,13 @@ function World:update_projectiles(dt)
 				elseif p.pierce_left then
 					p.pierce_left = p.pierce_left - 1
 				end
-			elseif (p.end_x and p.x >= p.end_x) or p.x > self.board.right + 80 or p.x < self.board.left - 80 then
+			elseif p.rebound and dir < 0 and p.x <= 0 then
+				p.x, p.dir = -p.x, 1
+			elseif (p.end_x and p.x >= p.end_x) or p.x > self.board.right + 80
+				or (not p.rebound and p.x < self.board.left - 80) then
+				if p.sun_on_hit then
+					self:spawn_sun(math.min(p.x, self.board.right), p.y, self.board:row_bottom(p.row), 5)
+				end
 				table.remove(self.projectiles, i)
 			end
 		end
@@ -4320,7 +4388,13 @@ function World:hash()
 	if self.level.card_slots then
 		for index = 1, #self.level.card_slots do
 			mix(q(self.cooldowns[index]))
+			if self.level.card_slots[index].lesson then
+				mix(self.lesson_used[index] and 1 or 0)
+			end
 		end
+	end
+	if self.pea_lesson then
+		mix(self.pea_lesson)
 	end
 	if self.level.wave_start_plant or self.level.wave_start_move or self.level.wave_start_present or self.level.gold_lesson then
 		mix(q(self.wave_start_time or -1))
@@ -4361,6 +4435,10 @@ function World:hash()
 		if p.gloom_left then
 			mix(p.gloom_left)
 			mix(q(p.gloom_wait))
+		end
+		if p.kind == "PeaSunflower" then
+			mix(p.sun_shots or 0)
+			mix(q(p.production_timer))
 		end
 	end
 	mix(q(self.glove_timer))
@@ -4548,6 +4626,12 @@ function World:hash()
 			mix(q(p.y))
 			mix(q(p.vx))
 			mix(q(p.vy))
+		end
+		if p.kind == "sun_pea" or p.sun_on_hit then
+			mix(p.sun_on_hit and 1 or 0)
+		end
+		if p.rebound then
+			mix(p.dir or 1)
 		end
 		if p.end_x then
 			mix(q(p.end_x))

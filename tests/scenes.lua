@@ -1197,15 +1197,32 @@ do
 			waiting:tick(1 / 60)
 		end
 		check("教学等待期间天降阳光且不出怪", #waiting.suns > 0 and waiting.next_wave == 1)
+		waiting:plant(2, 3, "PeaShooter")
 		waiting:plant(1, 3, "SunFlower")
 		waiting:tick(1 / 60)
-		waiting:remove_plant(waiting:plant_at(1, 3), "shovel")
-		for _ = 1, 599 do
+		for _ = 1, 660 do
 			waiting:tick(1 / 60)
 		end
-		check("种下向日葵后尚未走满 10 秒时仍不出怪", waiting.next_wave == 1)
+		check("种下向日葵后等待融合，练习卡还不能使用",
+			waiting.next_wave == 1 and waiting.pea_lesson == 2 and not waiting:card_active(3))
+		waiting:plant(1, 3, "PeaShooter")
 		waiting:tick(1 / 60)
-		check("教学放行后完整倒计时且移除向日葵也继续", waiting.next_wave == 2)
+		check("融合成功后出现三张练习卡，首波仍暂停",
+			waiting:plant_at(1, 3).kind == "PeaSunflower" and waiting.next_wave == 1
+			and waiting:card_active(3) and waiting:card_active(4) and waiting:card_active(5))
+		check("错误落点不会消耗练习卡", not waiting:plant(0, 3, "PeaShooter", 3) and waiting:card_active(3))
+		for card = 3, 5 do
+			assert(waiting:plant(2, 3, "PeaShooter", card))
+			assert(not waiting:plant(3, 3, "PeaShooter", card))
+		end
+		waiting:tick(1 / 60)
+		check("机枪融合完成后才开启首波计时", waiting.pea_lesson == 4 and waiting.next_wave == 1
+			and waiting:plant_at(2, 3).kind == "GatlingPea")
+		waiting:remove_plant(waiting:plant_at(2, 3), "shovel")
+		for _ = 1, 599 do waiting:tick(1 / 60) end
+		check("教学放行后不足 10 秒不会出怪", waiting.next_wave == 1)
+		waiting:tick(1 / 60)
+		check("教学放行后完整倒计时且移除机枪也继续", waiting.next_wave == 2)
 	end
 	scene:mouse_button(app, 0, 1, second.x + 8, second.y + 8)
 	check("同种副卡点中自己的卡槽", scene.selected == "PeaShooter" and scene.selected_slot == 2)
@@ -1217,6 +1234,23 @@ do
 		and not world:can_plant(2, 1, "SunFlower", false, 2))
 	check("豌豆副卡使用后只冷却自己的卡槽", world:can_plant(2, 1, "PeaShooter", false, 1)
 		and world:cooldown_left("PeaShooter", 1) == 0 and world:cooldown_left("PeaShooter", 2) > 0)
+
+	local function plant_from_hud(slot, col, row)
+		local card = scene.hud.cards[slot]
+		scene:mouse_button(app, 0, 1, card.x + 8, card.y + 8)
+		scene:mouse_button(app, 0, 1, world.board:col_center(col), world.board:row_bottom(row) - world.board.ch / 2)
+		scene.host:advance()
+	end
+	plant_from_hud(3, 1, 3)
+	plant_from_hud(1, 1, 3)
+	check("实战输入完成豌豆向日葵融合并展示三张售价 1 的练习卡",
+		world.sun == 150 and world:plant_at(1, 3).kind == "PeaSunflower"
+		and #scene.hud:card_list(world) == 6 and world:plant_price("PeaShooter", 4) == 1)
+	plant_from_hud(4, 2, 3)
+	plant_from_hud(5, 2, 3)
+	plant_from_hud(6, 2, 3)
+	check("练习卡各扣 1 阳光并移出战斗卡槽，彼此无需等冷却",
+		world.sun == 147 and #scene.hud:card_list(world) == 3 and world:plant_at(2, 3).kind == "GatlingPea")
 
 	finish_adventure(scene)
 	check("打完第 1 关显示已解锁樱桃炸弹", world.state == "won" and first_reward(scene) == "CherryBomb")
@@ -1691,10 +1725,11 @@ do
 			if zombie.state ~= "die" and not zombie.charmed then
 				local row = zombie.row
 				for col = 2, 4 do
-					if not w:plant_at(col, row) and w.board:is_water(row, col) and w:plant(col, row, "LilyPad") then
+					local existing = w:plant_at(col, row)
+					if not existing and w.board:is_water(row, col) and w:plant(col, row, "LilyPad") then
 						return
 					end
-					if w:plant(col, row, "PeaShooter") then
+					if (not existing or existing.layer == "Lily") and w:plant(col, row, "PeaShooter") then
 						return
 					end
 				end

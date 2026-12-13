@@ -149,6 +149,7 @@ function Hud.new(level)
 			kind = kind,
 			slot = slot,
 			secondary = slot and entry.secondary,
+			lesson = slot and entry.lesson,
 			x = x,
 			y = CARD_Y,
 			w = CARD_W,
@@ -212,7 +213,8 @@ function Hud:card_at(x, y, world)
 		return nil
 	end
 	for i, card in ipairs(self.cards) do
-		if x >= card.x and x < card.x + card.w and y >= card.y and y < card.y + card.h then
+		if (not card.lesson or world:card_active(i))
+			and x >= card.x and x < card.x + card.w and y >= card.y and y < card.y + card.h then
 			return i, card.kind
 		end
 	end
@@ -221,7 +223,16 @@ end
 
 function Hud:card_list(world)
 	if not world.conveyor then
-		return self.cards
+		if not world.pea_lesson then
+			return self.cards
+		end
+		local shown = {}
+		for _, card in ipairs(self.cards) do
+			if not card.lesson or world:card_active(card.slot) then
+				shown[#shown + 1] = card
+			end
+		end
+		return shown
 	end
 	local out = {}
 	for i, kind in ipairs(world.conveyor.items) do

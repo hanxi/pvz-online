@@ -9,6 +9,19 @@ local GLOVE_UNLOCK_STAGE = 3
 local FERTILIZER_UNLOCK_STAGE = 12
 local PRESENT_PLANTS = { "PeaShooter", "SunFlower", "WallNut", "PotatoMine", "CherryBomb", "Chomper" }
 
+local function first_lawn()
+	local level = Day.level_1_1()
+	-- 冒险首关的敌人预览只有普通僵尸和旗帜僵尸，路障从下一关引入。
+	for _, wave in ipairs(level.waves) do
+		for index, kind in ipairs(wave.list) do
+			if kind == "ConeZombie" then
+				wave.list[index] = "NormalZombie"
+			end
+		end
+	end
+	return level
+end
+
 local function second_lawn()
 	return {
 		sun = 500,
@@ -851,7 +864,7 @@ local function forty_fifth_lawn()
 end
 
 local stages = {
-	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
+	{ level = first_lawn, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
 	{ level = third_lawn, rewards = { "glove" } },
 	{ level = fourth_lawn, rewards = { "PotatoMine" } },
@@ -1064,6 +1077,12 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.deck = level.conveyor and level.conveyor.list or deck
 	level.card_slots = slots
 	level.wave_start_plant = not replay and spec.wave_start_plant or nil
+	if stage == 1 and cleared == 0 and mains.PeaShooter then
+		level.pea_lesson = true
+		for _ = 1, 3 do
+			slots[#slots + 1] = { kind = "PeaShooter", cost = 1, lesson = true }
+		end
+	end
 	level.wave_start_present = not replay and spec.wave_start_present or nil
 	level.present_plants = mains and mains.Present and PRESENT_PLANTS or nil
 	level.glove_enabled = cleared >= GLOVE_UNLOCK_STAGE
@@ -1109,10 +1128,17 @@ function M.assets(level)
 	if seen.Gargantuar or seen.IronGargantuar then
 		add_zombies({ "ImpZombie" })
 	end
-	local plants = level.deck
+	local plants = table.move(level.deck, 1, #level.deck, 1, {})
+	for _, kind in ipairs(level.deck) do
+		if kind == "PeaShooter" then
+			for _, fusion in ipairs({ "PeaSunflower", "DoubleShooter", "SplitPea", "GatlingPea" }) do
+				plants[#plants + 1] = fusion
+			end
+			break
+		end
+	end
 	if level.fertilizer_interval then
 		-- 施肥升级不要求把进阶植物放进卡槽，仍须提前下载外观。
-		plants = table.move(plants, 1, #plants, 1, {})
 		plants[#plants + 1] = "TallNut"
 		plants[#plants + 1] = "GloomShroom"
 		local available = {}
