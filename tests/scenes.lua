@@ -194,6 +194,8 @@ do
 	check("图鉴 preload 可调用", select(1, pcall(scene.preload, scene)) == true)
 	check("图鉴首屏 24 张卡", ok and #scene:page_rows() == 24, ok and tostring(#scene:page_rows()) or "")
 	if ok then
+		local cards = scene:page_rows()
+		check("图鉴首页优先展示冒险初始牌", cards[1].order == 0 and cards[2].order == 0 and cards[3].order == 1)
 		scene.filter = 2 -- 输出 tag
 		scene.page = 1
 		scene:frame(app, 0)
@@ -201,9 +203,52 @@ do
 		scene.filter = 1
 		scene:mouse_button(app, 0, 1, 257, 392)
 		scene:mouse_button(app, 0, 0, 257, 392)
-		check("图鉴点卡选中", scene.selected ~= nil, tostring(scene.selected))
+		check("图鉴点卡打开详情", scene.detail and scene.selected == scene.detail.id, tostring(scene.selected))
+		click_button(scene, scene.detail_back)
 		scene.next_btn.on_click()
 		check("图鉴可翻页", scene.page == 2, tostring(scene.page))
+		click_button(scene, scene.filter_btn)
+		check("图鉴可以打开筛选面板", scene.filter_open)
+		click_button(scene, scene.filter_buttons.plant[6])
+		check("图鉴可直接选择分类并回到第一页", scene.filter == 2 and scene.page == 1 and not scene.filter_open)
+		scene.filter = 1
+		local function open_unit(id)
+			for _, row in ipairs(scene:rows()) do
+				if row.id == id then
+					scene:open_detail(row)
+					return
+				end
+			end
+			error("图鉴缺条目 " .. id)
+		end
+		open_unit("GloomShroom")
+		local i18n = require "src.ui.i18n"
+		local facts = table.concat(scene.facts, "\n")
+		check("图鉴展示忧郁菇实际冷却与冒险解锁", facts:find(i18n.t("almanac.cooldown", "50"), 1, true)
+			and facts:find(i18n.t("almanac.adventure_reward", 17), 1, true))
+		check("图鉴展示忧郁菇的叠种与 Wiki 配方", #scene.obtain >= 2
+			and scene.obtain[1].note == i18n.t "almanac.upgrade"
+			and scene.obtain[2].note == i18n.t "almanac.ordered")
+		click_button(scene, scene.obtain_btn)
+		scene:frame(app, 0)
+		check("图鉴可查看获取配方", scene.detail_section == "obtain")
+		click_button(scene, scene.detail_back)
+		open_unit("PeaShooter")
+		local found_snow = false
+		for _, recipe in ipairs(scene.combine) do
+			found_snow = found_snow or recipe.title:find("寒冰射手", 1, true) ~= nil
+		end
+		check("图鉴可从材料反查寒冰射手", found_snow)
+		click_button(scene, scene.detail_back)
+		click_button(scene, scene.tab_zombies)
+		open_unit("BucketZombie")
+		check("僵尸图鉴区分本体与防具", scene.facts[1] == i18n.t("almanac.hp", "270")
+			and scene.facts[2] == i18n.t("almanac.armor", "1100", "0"))
+		check("僵尸图鉴优先推荐可操纵该僵尸的关卡", scene.example_role == "izZombies"
+			and scene.example and scene.example.id == 104)
+		click_button(scene, scene.play_btn)
+		check("图鉴从真实关卡入口进入战斗", SWITCH and SWITCH.name == "battle"
+			and SWITCH.params.stage_id == 104 and Save.last_stage() == 104)
 	end
 end
 

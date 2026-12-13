@@ -102,7 +102,7 @@ docker_dev() {
 }
 
 has_gen_data() {
-	[ -f gen/data/stages.lua ] && [ -f gen/data/plants.lua ] && [ -f gen/data/zombies.lua ]
+	[ -f gen/data/stages.lua ] && [ -f gen/data/plants.lua ] && [ -f gen/data/zombies.lua ] && [ -f gen/data/almanac.lua ]
 }
 
 has_full_resources() {

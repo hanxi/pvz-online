@@ -362,6 +362,7 @@ def gen_units():
     cz_lower, cz_norm = lower_index(client_zombies), norm_index(client_zombies)
     wp_lower, wp_norm = lower_index(wiki_plants), norm_index(wiki_plants)
     wz_lower, wz_norm = lower_index(wiki_zombies), norm_index(wiki_zombies)
+    wiki_by_unit = {"plant": {}, "zombie": {}}
 
     def build(kind, uid):
         alias_map = aliases.get(kind + "s") or {}
@@ -372,6 +373,7 @@ def gen_units():
         if kind == "plant":
             cp = client_plants.get(resolve(uid, client_plants, cp_lower, cp_norm, alias_map) or "") or {}
             wp = wiki_plants.get(resolve(uid, wiki_plants, wp_lower, wp_norm, alias_map) or "") or {}
+            wiki_by_unit[kind][uid] = wp
             return {
                 "id": uid,
                 "kind": "plant",
@@ -396,6 +398,7 @@ def gen_units():
             }
         cz = client_zombies.get(resolve(uid, client_zombies, cz_lower, cz_norm, alias_map) or "") or {}
         wz = wiki_zombies.get(resolve(uid, wiki_zombies, wz_lower, wz_norm, alias_map) or "") or {}
+        wiki_by_unit[kind][uid] = wz
         return {
             "id": uid,
             "kind": "zombie",
@@ -438,6 +441,44 @@ def gen_units():
         "plants": plants,
         "zombies": zombies,
     }, "units: %d plants, %d zombies, %d missing art" % (len(plants), len(zombies), len(missing)))
+    return wiki_by_unit
+
+
+def gen_almanac(wiki_by_unit):
+    """图鉴需要分类和配方索引，战斗数值与美术仍走现有单位表。"""
+    fields = {
+        "plant": "aliases rarity fusionTier kinds bodySize planting damageType targetRange damageArea resist",
+        "zombie": "aliases fusionTier kinds bodySize environment attackType specialDamage resist",
+    }
+    entries = {kind: {} for kind in wiki_by_unit}
+    project_ids = {}
+    for kind, units in wiki_by_unit.items():
+        for uid, wiki in units.items():
+            entries[kind][uid] = {field: wiki[field] for field in fields[kind].split() if wiki.get(field)}
+            if wiki.get("id"):
+                project_ids.setdefault((kind, wiki["id"]), []).append(uid)
+
+    def entity(kind, source_id, name):
+        ids = project_ids.get((kind, source_id), [])
+        return {"kind": kind, "name": name, "id": ids[0] if len(ids) == 1 else None}
+
+    snapshot = load_json("data/pvzrh/4.1/fusions.json") or {}
+    recipes = []
+    for row in snapshot.get("recipes", []):
+        if row["kind"] != "fusion" or row["fuzzy"] or row["unresolved"] or row["materialCount"] < 2:
+            continue
+        result = entity(row["resultType"], row["result"], row["resultName"])
+        materials = [entity(kind, source_id, name) for kind, source_id, name in
+                     zip(row["materialTypes"], row["materials"], row["materialNames"], strict=True)]
+        participants = {(unit["kind"], unit["id"]) for unit in [result, *materials] if unit["id"]}
+        if not participants:
+            continue
+        recipes.append({"result": result, "materials": materials, "ordered": row["ordered"]})
+        for kind, uid in sorted(participants):
+            entries[kind][uid].setdefault("recipes", []).append(len(recipes))
+
+    dump("almanac", {"plants": entries["plant"], "zombies": entries["zombie"], "recipes": recipes},
+         "almanac: %d units, %d community recipes" % (sum(map(len, entries.values())), len(recipes)))
 
 
 # 经典升级对：数据里的进化路线只覆盖 14 个基础植物，补齐原版升级关系。
@@ -572,7 +613,7 @@ def gen_fonts():
 def main():
     print("gen_data:")
     gen_stages()
-    gen_units()
+    gen_almanac(gen_units())
     gen_evolve()
     gen_goods()
     gen_menu_match()
