@@ -169,13 +169,64 @@ end
 H.section("squash")
 do
 	local w = world()
-	put(w, "Squash", 2, 1)
+	local squash = put(w, "Squash", 2, 1)
 	H.tick(w, 1.0)
-	H.check("无目标不消耗", w:plant_at(2, 1) ~= nil)
+	H.check("无目标不消耗", w:plant_at(2, 1) == squash)
 	local z = zombie_at(w, "NormalZombie", 1, 3)
-	H.tick(w, 1.0)
-	H.check("有目标后跳砸", z.state == "die")
-	H.check("跳砸后消耗", w:plant_at(2, 1) == nil)
+	local other_row = zombie_at(w, "NormalZombie", 2, 3)
+	H.tick(w, 1 / 60)
+	H.tick(w, 107 / 60)
+	H.check("观察到起跳前原格仍被占用", w:plant_at(2, 1) == squash and z.state ~= "die")
+	H.tick(w, 1 / 60)
+	H.check("起跳释放原格且伤害尚未结算", w:plant_at(2, 1) == nil and not squash._removed and z.state ~= "die")
+	local replacement = w:place_preplant { id = "WallNut", col = 2, row = 1 }
+	H.tick(w, 48 / 60)
+	H.check("落地攻击事件前一帧不打伤害", z.state ~= "die")
+	H.tick(w, 1 / 60)
+	H.check("落地攻击事件只打同行且只触发一次", z.state == "die" and other_row.state ~= "die"
+		and #H.events(w, "squash") == 1 and #H.events(w, "explode") == 0)
+	H.check("伤害结算后继续显示落地动作", not squash._removed)
+	H.tick(w, 70 / 60)
+	H.check("落地片段结束才移除窝瓜，原格补种保留", squash._removed and w:plant_at(2, 1) == replacement)
+end
+
+do
+	local w = world { scene = "Pool", deck = { "LilyPad", "Squash" } }
+	local lily = put(w, "LilyPad", 3, 3)
+	local squash = put(w, "Squash", 3, 3)
+	local snorkel = zombie_at(w, "SnorkleZombie", 3, 4)
+	H.tick(w, 2)
+	H.check("泳池窝瓜起跳后保留睡莲承托", w:plant_at(3, 3) == lily and not lily.occupant and not squash._removed)
+	H.tick(w, 0.7)
+	H.check("窝瓜可以砸中水下潜水僵尸", snorkel.state == "die")
+end
+
+do
+	local w = world { deck = { "SquashNut" }, speed_mult = 0 }
+	local nut = put(w, "SquashNut", 3, 1)
+	local door = zombie_at(w, "DoorZombie", 1, 3)
+	local other_row = zombie_at(w, "NormalZombie", 2, 3)
+	local hp, shield = door.hp, door.armor2_hp
+	H.tick(w, 30 / 60)
+	H.check("窝瓜坚果预备时仍阻挡僵尸", not nut.squash_airborne and door.state == "attack")
+	H.tick(w, 1 / 60)
+	H.check("窝瓜坚果离地仍占格但停止阻挡", nut.squash_airborne
+		and w:plant_at(3, 1) == nut and door.state == "walk")
+	H.tick(w, 39 / 60)
+	H.check("窝瓜坚果在第 70 帧事件前不扣血", door.hp == hp)
+	H.tick(w, 1 / 60)
+	H.check("窝瓜坚果砸击恢复碰撞，分别伤害盾牌和本体并抛起幸存者", not nut.squash_airborne
+		and door.hp == hp - 320 and door.armor2_hp == shield - 160 and door.squash_launch_vy
+		and other_row.hp == other_row.max_hp and #H.events(w, "squash") == 1)
+	local x = door.x
+	H.tick(w, 0.25)
+	H.check("抛起期间僵尸离地且不行走", door.squash_launch_height and door.squash_launch_height > 0 and door.x == x)
+	door.freeze_timer = 2
+	H.tick(w, 0.5)
+	H.check("击飞期间被冻结也能落回地面", not door.squash_launch_height and door.freeze_timer > 0)
+	H.tick(w, 1.5)
+	H.check("僵尸回到地面后被同一株窝瓜坚果再次砸击，压扁阈值不计铁门",
+		door.state == "die" and door.armor2_hp == shield - 160 and w:plant_at(3, 1) == nut)
 end
 
 -- 9) mine：武装前后

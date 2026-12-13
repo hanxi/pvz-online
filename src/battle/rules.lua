@@ -31,6 +31,17 @@ local FALLBACK_ZOMBIES = {
 
 local Rules = {}
 Rules.bungi_grab_time = 41 / 60
+-- 4.1 动画控制器的退出时间及片段事件，均从当前片段开始计。
+Rules.squash = {
+	look = 1.5 * 5 / 6,
+	takeoff = 0.55,
+	pop = (70 / 60) * 0.875,
+	hit = 20 / 60,
+	finish = 1.5,
+	nut_takeoff = 0.5,
+	nut_hit = 70 / 60,
+	nut_finish = 100 / 60,
+}
 Rules.pea_fusions = {
 	PeaShooter = { PeaShooter = "DoubleShooter", SunFlower = "PeaSunflower",
 		DoubleShooter = "SplitPea", SplitPea = "GatlingPea" },

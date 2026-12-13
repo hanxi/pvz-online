@@ -1918,10 +1918,29 @@ do
 
 	Save.reset()
 	local twentieth_battle = setmetatable({}, { __index = Battle })
-	twentieth_battle:enter(app, { adventure_stage = 20, picks = { 1, 3, 5, 37, 39 } })
+	local pool20_params = { adventure_stage = 20, picks = { 1, 3, 5, 37, 39, 7 } }
+	twentieth_battle:enter(app, pool20_params)
 	local pool20 = twentieth_battle.world
 	check("第 20 关泳池一旗，读档可带窝瓜", pool20.board.key == "Pool" and pool20.sun == 300
 		and flag_count(pool20) == 1 and twentieth_battle.hud.cards[5].kind == "Squash")
+	for _, card_index in ipairs({ 4, 5, 6 }) do
+		local card = twentieth_battle.hud.cards[card_index]
+		twentieth_battle:do_cmd { k = "plant", p = card.kind, col = 4, row = 3, card = card_index }
+		twentieth_battle.host:advance()
+	end
+	local nut20 = pool20:plant_at(4, 3)
+	check("第 20 关实战睡莲上叠种窝瓜和坚果，融合体保留睡莲", nut20 and nut20.kind == "SquashNut"
+		and nut20.hp == 4000 and nut20.on and nut20.on.kind == "LilyPad" and nut20.on.occupant == nut20)
+	twentieth_battle:enter(app, pool20_params)
+	pool20 = twentieth_battle.world
+	for _, card_index in ipairs({ 6, 5 }) do
+		local card = twentieth_battle.hud.cards[card_index]
+		twentieth_battle:do_cmd { k = "plant", p = card.kind, col = 4, row = 1, card = card_index }
+		twentieth_battle.host:advance()
+	end
+	check("第 20 关陆地上先种坚果再种窝瓜也能融合", pool20:plant_at(4, 1)
+		and pool20:plant_at(4, 1).kind == "SquashNut")
+	twentieth_battle:enter(app, pool20_params)
 	finish_adventure(twentieth_battle, nil, pool_defense)
 	check("第 20 关通关解锁三线射手", first_reward(twentieth_battle) == "ThreePeater" and Save.adventure_cleared() == 20)
 

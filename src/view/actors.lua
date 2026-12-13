@@ -276,6 +276,23 @@ function Actors:update(world, dt)
 				end
 			elseif plant.doom_fume_ready_at then
 				rig:play(plant.anim, plant.anim == "shoot")
+			elseif plant.kind == "Squash" then
+				local age = plant.squash_started and world.time - plant.squash_started or 0
+				local jump_age = age - Rules.squash.look
+				if jump_age >= Rules.squash.pop then
+					rig:play("jumppop", true)
+					rig.time = math.min(1, (jump_age - Rules.squash.pop) / Rules.squash.hit) * rig:clip_length()
+				else
+					rig:play("jump", true)
+					rig.time = math.max(0, jump_age) / Rules.squash.pop * rig:clip_length()
+				end
+				rig.blend_from = nil
+				anim_dt = 0
+			elseif plant.kind == "SquashNut" and plant.squash_started then
+				rig:play("jump", true)
+				rig.time = math.min(rig:clip_length(), world.time - plant.squash_started)
+				rig.blend_from = nil
+				anim_dt = 0
 			elseif plant.kind == "GloomShroom" and plant.anim == "attack" then
 				rig:play("attack", true)
 				rig.time = math.max(0, Rules.plants.GloomShroom.interval - plant.anim_timer)
@@ -367,13 +384,24 @@ end
 function Actors:draw_plants(batch, world, placeholder, cw)
 	for _, plant in ipairs(world.plants) do
 		local actor = self.plants[plant.id]
-		local y = world.board:screen_y(plant.x, plant.y)
+		local x, y = plant.x, plant.y
+		local flight = plant.squash_flight
+		if flight then
+			local air_age = world.time - plant.squash_started - Rules.squash.look - Rules.squash.takeoff
+			local t = math.max(0, math.min(1, air_age / flight.duration))
+			local eased = t < 0.5 and 2 * t * t or 1 - 2 * (1 - t) ^ 2
+			local pop_age = world.time - plant.squash_started - Rules.squash.look - Rules.squash.pop
+			local lift = 1.75 * cw / 1.35 * eased * (1 - math.max(0, math.min(1, pop_age / Rules.squash.hit)))
+			x = x + (flight.x - x) * eased
+			y = y + (flight.y - y) * eased - lift
+		end
+		y = world.board:screen_y(x, y)
 		if actor then
-			actor.rig:draw(batch, plant.x, y)
+			actor.rig:draw(batch, x, y)
 		else
 			local look = self:appearance(plant.kind)
 			if look and look.sprite then
-				draw_portrait(batch, look, plant.x, y, self.plant_h)
+				draw_portrait(batch, look, x, y, self.plant_h)
 			elseif placeholder then
 				-- 真缺美术的实体（aliases.json 里记的 known gap）至少画个占位，
 				-- 否则玩家花了阳光却看不到自己种了什么。
@@ -410,6 +438,8 @@ function Actors:draw_zombies(batch, world)
 			foot = foot - zombie.big_jump_height * world.board.ch / 1.5
 		elseif zombie.state == "thrown" then
 			foot = foot - zombie.imp_height * world.board.ch / 1.5
+		elseif zombie.state ~= "die" and zombie.squash_launch_height then
+			foot = foot - zombie.squash_launch_height * world.board.cw / 1.35
 		end
 		if actor then
 			-- 魅惑后的僵尸向右走，骨架默认朝左，这里强制镜像。

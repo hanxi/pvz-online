@@ -572,6 +572,10 @@ local function upgrade_result(level, existing, kind)
 			or (existing.kind == "DoomShroom" and kind == "FumeShroom") then
 			return "DoomFume"
 		end
+		if (existing.kind == "WallNut" and kind == "Squash")
+			or (existing.kind == "Squash" and kind == "WallNut") then
+			return "SquashNut"
+		end
 		local pea_recipe = Rules.pea_fusions[existing.kind]
 		if pea_recipe and pea_recipe[kind] and Rules.plants[pea_recipe[kind]] then
 			return pea_recipe[kind]
@@ -1434,7 +1438,9 @@ function World:remove_plant(plant, reason, keep_occupant)
 	end
 	local key = plant.col * 100 + plant.row
 	-- 扶梯挂在格子上。任意一层植物死亡或融合都会清除本格扶梯。
-	self.ladders[key] = nil
+	if not plant.squash_flight then
+		self.ladders[key] = nil
+	end
 	-- 兜底：睡莲被直接移除时，上面的植物一起移除，避免“悬空植物”。
 	-- 巨人逐层结算同格伤害，被压碎的下层只移除自身，由上层自己的判定决定是否保留。
 	if plant.occupant then
@@ -1572,9 +1578,10 @@ local function zombie_contact(zombie)
 end
 
 -- 承托层（睡莲/花盆）上有植物时，僵尸/子弹先打上面那株；承托层在载荷死掉前不可被选中。
-local function targetable(plant)
+local function targetable(plant, include_platform)
 	return not plant._removed and plant.lily_crop ~= "DoomShroom"
-		and not (PLATFORM_LAYER[plant.layer] and plant.occupant)
+		and not plant.squash_airborne and not (plant.kind == "Squash" and plant.squash_started)
+		and (include_platform or not (PLATFORM_LAYER[plant.layer] and plant.occupant))
 end
 
 -- 同一格层叠时按 x 相等比 id：后放的在上层，先被攻击。
@@ -1726,7 +1733,7 @@ end
 
 -- 受伤和被移除分开，调用方可先处理魅惑、啃咬事件和攻击状态。
 local function damage_plant(self, plant, damage, reason)
-	if plant.lily_crop == "DoomShroom" then
+	if plant.lily_crop == "DoomShroom" or plant.kind == "Squash" and plant.squash_started then
 		return
 	end
 	local guard
@@ -2056,7 +2063,133 @@ end
 
 local function flat_target(self, zombie, air_target)
 	return hostile(zombie) and zombie.state ~= "thrown" and not zombie.underground
-		and (not zombie.flying or air_target) and not submerged(self, zombie)
+		and (air_target or not zombie.flying and not zombie.squash_launch_vy) and not submerged(self, zombie)
+end
+
+do
+	local timing = Rules.squash
+
+	local function squash_target(self, zombie, row, dives)
+		return zombie.row == row and hostile(zombie) and not zombie.flying
+			and not zombie.squash_launch_vy and not zombie.underground and not zombie.big_jump_vy
+			and not zombie.bungi_timer and zombie.state ~= "thrown"
+			and (dives or not submerged(self, zombie))
+	end
+
+	local function squash_damage(self, zombie, amount)
+		-- 压扁阈值只计本体和一类护甲。达到阈值时按 NormalAll 分别结算两套血池。
+		if zombie.hp - zombie.armor2_hp < amount then
+			kill_zombie(self, zombie, "squash")
+		else
+			reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
+			damage_zombie(self, zombie, amount, "squash", true)
+		end
+	end
+
+	local function squash_impact(self, plant, x, row, radius, amount, launches)
+		emit(self, { type = "squash", kind = plant.kind, row = row, x = x, y = self.board:row_bottom(row) })
+		for i = 1, #self.zombies do
+			local zombie = self.zombies[i]
+			if squash_target(self, zombie, row, not launches) and math.abs(zombie.x - x) <= radius then
+				squash_damage(self, zombie, amount)
+				local def = Rules.zombies[zombie.kind]
+				if launches and hostile(zombie) and not def.vehicle and not def.leader then
+					local giant = zombie.kind == "Gargantuar" or zombie.kind == "IronGargantuar"
+					zombie.squash_launch_vy = giant and 1.5 or 3.5
+					zombie.squash_launch_height = 0
+					zombie.ladder_climb_left = nil
+				end
+			end
+		end
+	end
+
+	local function detach_squash(self, plant)
+		local key = plant.col * 100 + plant.row
+		local below, above = plant.on, plant.occupant
+		if below then
+			below.occupant = above
+		end
+		if above then
+			above.on = below
+		end
+		if self.grid[key] == plant then
+			self.grid[key] = below
+		end
+		plant.on, plant.occupant = nil, nil
+	end
+
+	function World:update_squash(plant, def)
+		local unit = self.board.cw / 1.35
+		local started = plant.squash_started
+		if not started then
+			local nearest, distance = nil, math.huge
+			for _, zombie in ipairs(self.zombies) do
+				local dx = zombie.x - plant.x
+				if dx >= -unit and dx <= 2 * unit and math.abs(dx) < distance
+					and squash_target(self, zombie, plant.row, true) then
+					nearest, distance = zombie, math.abs(dx)
+				end
+			end
+			if nearest then
+				plant.squash_started, plant.squash_target, plant.squash_target_x = self.time, nearest, nearest.x
+			end
+			return
+		end
+
+		local elapsed = self.time - started
+		if not plant.squash_flight and elapsed + 1e-9 >= timing.look + timing.takeoff then
+			local zombie = plant.squash_target
+			local x, row = plant.squash_target_x, plant.row
+			if hostile(zombie) then
+				-- 用观察开始和起跳两次采样估计目标再走半秒的位置。
+				x = zombie.x + (zombie.x - x) * 0.5 / elapsed
+				row = zombie.row
+			end
+			local y = self.board:row_bottom(row)
+			local dx, dy = (x - plant.x) / unit, (plant.y - y) / unit + 1.75
+			plant.squash_flight = {
+				x = x, y = y, row = row,
+				duration = math.max(1 / 60, math.min(2, math.sqrt(dx * dx + dy * dy)) / 8),
+			}
+			plant.squash_target, plant.squash_target_x = nil, nil
+			detach_squash(self, plant)
+		end
+
+		local pop_age = elapsed - timing.look - timing.pop
+		local flight = plant.squash_flight
+		if flight and not flight.hit and pop_age + 1e-9 >= timing.hit then
+			flight.hit = true
+			squash_impact(self, plant, flight.x, flight.row, 0.5 * unit, def.explode or 1800)
+		end
+		if pop_age + 1e-9 >= timing.finish then
+			self:remove_plant(plant)
+		end
+	end
+
+	function World:update_squash_nut(plant, def)
+		local radius = self.board.cw / 1.35
+		if plant.squash_started then
+			local age = self.time - plant.squash_started
+			if age + 1e-9 < timing.nut_finish then
+				if age + 1e-9 >= timing.nut_hit then
+					if plant.squash_airborne then
+						plant.squash_airborne = nil
+						squash_impact(self, plant, plant.x, plant.row, radius, def.dmg, true)
+					end
+				elseif age + 1e-9 >= timing.nut_takeoff then
+					plant.squash_airborne = true
+				end
+				return
+			end
+			plant.squash_started = nil
+		end
+		for _, zombie in ipairs(self.zombies) do
+			if math.abs(zombie.x - plant.x) <= radius and squash_target(self, zombie, plant.row, false) then
+				plant.squash_started = self.time
+				break
+			end
+		end
+	end
 end
 
 local function in_circle(self, plant, zombie, radius)
@@ -3862,6 +3995,10 @@ function World:update_plants(dt)
 			update_doom_fume(self, plant, def)
 		elseif self.level.adventure and plant.kind == "LilyPad" then
 			self:update_lily(plant, dt)
+		elseif plant.kind == "Squash" then
+			self:update_squash(plant, def)
+		elseif plant.kind == "SquashNut" then
+			self:update_squash_nut(plant, def)
 		elseif plant.kind == "CornUmbrella" then
 			update_corn_umbrella(self, plant)
 		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
@@ -4809,7 +4946,7 @@ local function gargantuar_plant_cells(self, zombie, reach, hits)
 			local has_target, keep_lily = false, false
 			while plant do
 				local def = Rules.plants[plant.kind]
-				if plant.hp > 0 and plant.lily_crop ~= "DoomShroom" and not def.air and not def.pickaxe_star then
+				if plant.hp > 0 and targetable(plant, true) and not def.air and not def.pickaxe_star then
 					has_target = true
 					if not hits then
 						return true
@@ -4822,7 +4959,7 @@ local function gargantuar_plant_cells(self, zombie, reach, hits)
 				-- 落锤取受影响格的各层。格内有抗压植物时，原版跳过该格的睡莲。
 				plant = top
 				while plant do
-					if plant.hp > 0 and plant.lily_crop ~= "DoomShroom" and not Rules.plants[plant.kind].air and not seen[plant]
+					if plant.hp > 0 and targetable(plant, true) and not Rules.plants[plant.kind].air and not seen[plant]
 						and not (keep_lily and plant.layer == "Lily") then
 						hits[#hits + 1] = plant
 						seen[plant] = true
@@ -4892,7 +5029,7 @@ local function iron_gargantuar_contact(self, zombie, row)
 	local reach = Rules.zombie_attack_range + 14
 	for i = row and row.n or 0, 1, -1 do
 		local plant = row[i]
-		if not plant._removed and plant.hp > 0 and plant.lily_crop ~= "DoomShroom" then
+		if plant.hp > 0 and targetable(plant, true) then
 			local def = Rules.plants[plant.kind]
 			local gap = x - plant.x
 			if plant.span_cells and (gap < -20 or gap > reach) then
@@ -5001,6 +5138,20 @@ function World:update_zombies(dt)
 						z.cold = false
 					end
 				end
+			end
+			if z.squash_launch_vy then
+				local gravity = 9.81
+				local height = z.squash_launch_height + dt * (z.squash_launch_vy - gravity * dt / 2)
+				local velocity = z.squash_launch_vy - gravity * dt
+				if height > 0.01 or velocity > 0 then
+					z.squash_launch_height, z.squash_launch_vy = height, velocity
+					goto continue
+				end
+				z.squash_launch_height, z.squash_launch_vy = nil, nil
+			end
+			if frozen or buttered then
+				goto continue
+			end
 			if z.reroute_row then
 				z.reroute_left = math.max(0, z.reroute_left - dt)
 				local from = self.board:row_bottom(z.row)
@@ -5281,7 +5432,6 @@ function World:update_zombies(dt)
 						return
 					end
 				end
-			end
 		end
 		::continue::
 	end
@@ -5511,6 +5661,17 @@ function World:hash()
 			mix(q(p.magnet_blover_age))
 		end
 		mix(q(p.lunge))
+		if p.squash_started then
+			mix(q(p.squash_started))
+			mix(p.squash_target and p.squash_target.id or 0)
+			mix(q(p.squash_target_x))
+			mix(p.squash_airborne and 1 or 0)
+			if p.squash_flight then
+				mix(q(p.squash_flight.x))
+				mix(p.squash_flight.row)
+				mix(p.squash_flight.hit and 1 or 0)
+			end
+		end
 		if p.machine_element then
 			mix(code_of(p.machine_element))
 		end
@@ -5594,6 +5755,10 @@ function World:hash()
 		mix(code_of(z.state))
 		mix(q(z.slow_timer))
 		mix(q(z.freeze_timer))
+		if z.squash_launch_vy then
+			mix(q(z.squash_launch_vy))
+			mix(q(z.squash_launch_height))
+		end
 		if z.butter_timer then
 			mix(q(z.butter_timer))
 		end

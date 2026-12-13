@@ -1156,11 +1156,11 @@ function M.assets(level)
 	if available.FumeShroom and available.DoomShroom then
 		plants[#plants + 1] = "DoomFume"
 	end
-	if available.LilyPad then
-		for _, recipe in ipairs(Rules.lily_fusions) do
-			if available[recipe[1]] and available[recipe[2]] and Rules.plants[recipe[3]] then
-				plants[#plants + 1] = recipe[3]
-			end
+	for _, recipe in ipairs(Rules.lily_fusions) do
+		local result = recipe[3]
+		if (available.LilyPad or result == "SquashNut")
+			and available[recipe[1]] and available[recipe[2]] and Rules.plants[result] then
+			plants[#plants + 1] = result
 		end
 	end
 	if available.PeaShooter then

@@ -454,6 +454,24 @@ do
 
 	do
 		local Adventure = require "src.modes.adventure"
+		local level = assert(Adventure.plan(20, 19, { 7, 39 }))
+		local unit = assert(stream.entities.SquashNut)
+		local need = assets.level_need(nil, Adventure.assets(level))
+		local files, bundles = {}, {}
+		for _, path in ipairs(need.files) do
+			files[path] = true
+		end
+		for _, name in ipairs(need.bundles) do
+			bundles[name] = true
+		end
+		check("第 20 关未选睡莲也提前装载窝瓜坚果骨架", unit.rig and files[unit.rig])
+		for _, name in ipairs(unit.bundles) do
+			check("第 20 关提前装载窝瓜坚果贴图包 " .. name, bundles[name])
+		end
+	end
+
+	do
+		local Adventure = require "src.modes.adventure"
 		local level = assert(Adventure.plan(21, 20, { 1, 37, 41 }))
 		local files, bundles = {}, {}
 		local need = assets.level_need(nil, Adventure.assets(level))
