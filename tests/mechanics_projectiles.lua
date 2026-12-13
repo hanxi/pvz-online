@@ -350,6 +350,49 @@ do
 	H.check("离场子弹被清理", #w.projectiles == 0, tostring(#w.projectiles))
 end
 
+H.section("火炬树桩")
+local function torch_lane(kind, enemy)
+	local w = world({ kind, "TorchWood" })
+	local shooter = H.plant(w, kind, 2, 3)
+	H.plant(w, "TorchWood", 4, 3)
+	local target = H.spawn(w, enemy, 3)
+	target.x = w.board:col_center(6)
+	return w, shooter, target
+end
+local function shoot_through_torch(w, shooter)
+	w:fire_projectile(shooter, Rules.plants[shooter.kind])
+	for _ = 1, 120 do
+		w:update_projectiles(1 / 60)
+	end
+end
+do
+	local w, shooter, target = torch_lane("PeaShooter", "NormalZombie")
+	w:place_preplant({ id = "TorchWood", col = 5, row = 3 })
+	local nearby = H.spawn(w, "NormalZombie", 3)
+	local excluded = H.spawn(w, "DriverZombie", 3)
+	nearby.x, excluded.x = target.x + 30, target.x + 40
+	target.slow_timer, target.freeze_timer, target.cold = 5, 4, true
+	nearby.slow_timer, nearby.cold = 5, true
+	shoot_through_torch(w, shooter)
+	H.eq("经过两株树桩的普通豌豆只点燃一次", hp_lost(target), 40)
+	H.check("火焰直击解除冻结和寒冷", target.freeze_timer == 0 and target.slow_timer == 0 and not target.cold)
+	H.near("近邻受到三分之一溅射伤害", hp_lost(nearby), 40 / 3)
+	H.check("溅射解除寒冷且跳过雪橇车", not nearby.cold and hp_lost(excluded) == 0)
+end
+do
+	local w, shooter, target = torch_lane("SnowPea", "NormalZombie")
+	shoot_through_torch(w, shooter)
+	H.check("冰豆通过单株树桩变成 20 伤害普通豌豆", hp_lost(target) == 20
+		and not target.cold and target.freeze_value == 0)
+end
+do
+	local w, shooter, shield = torch_lane("PeaShooter", "DoorZombie")
+	local behind = H.spawn(w, "NormalZombie", 3)
+	behind.x = shield.x + 30
+	shoot_through_torch(w, shooter)
+	H.check("火焰豌豆命中铁门时没有溅射", hp_lost(shield) == 40 and hp_lost(behind) == 0)
+end
+
 H.section("分类投影")
 do
 	H.eq("三线射手 multi", Rules.plants.ThreePeater.projectile, "multi")

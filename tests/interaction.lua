@@ -250,6 +250,28 @@ end
 
 H.section("升级")
 do
+	local level = H.level({ scene = "Day", deck = { "Caltrop", "SpikeRock" } })
+	level.card_slots = { { kind = "Caltrop", cost = 100 }, { kind = "SpikeRock", cost = 125 } }
+	level.fertilizer_interval, level.fertilizer_start = 70, 1
+	local w = require("src.battle.world").new(level)
+	H.check("冒险地刺王不能种在裸地", not w:can_plant(5, 2, "SpikeRock", false, 2))
+	H.check("卡片可以升级地刺", w:plant(5, 2, "Caltrop", 1) and w:plant(5, 2, "SpikeRock", 2))
+	local spikes = assert(w:plant_at(5, 2))
+	local walker = H.spawn(w, "NormalZombie", 2)
+	walker.x = spikes.x + 5
+	H.tick(w, 1.1)
+	H.check("普通僵尸走过地刺王，受到地刺伤害", walker.state == "walk"
+		and walker.max_hp - walker.hp == 40 and spikes.hp == 450)
+	local car = H.spawn(w, "DriverZombie", 2)
+	car.x = spikes.x + 5
+	H.tick_once(w)
+	H.check("地刺王炸毁雪橇车后韧性减少 50", car.state == "die" and spikes.hp == 400)
+	w:place_preplant({ id = "Caltrop", col = 5, row = 4 })
+	H.check("肥料把地刺原位升为地刺王", w:fertilize(5, 4)
+		and w:plant_at(5, 4).kind == "SpikeRock" and w.fertilizer_stock == 0)
+end
+
+do
 	local w = H.world({
 		scene = "Day",
 		deck = { "SunFlower", "TwinFlower", "WallNut", "TallNut" },

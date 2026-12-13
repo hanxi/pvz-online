@@ -446,6 +446,67 @@ local function twenty_fourth_lawn()
 	}
 end
 
+local function twenty_fifth_lawn()
+	return {
+		sun = 300,
+		seed = 20270102,
+		pre = { { id = "PeaShooter", col = 3, row = 2 }, { id = "TorchWood", col = 5, row = 2 } },
+		waves = {
+			{ at = 17, list = { "ConeZombie" }, rows = { 2 } },
+			{ at = 39, list = { "NormalZombie", "NormalZombie" }, rows = { 3, 6 } },
+			{ at = 62, list = { "FlagZombie", "DoorZombie", "ConeZombie" }, rows = { 1, 2, 4 }, big = true },
+			{ at = 86, list = { "Dolphinrider", "NormalZombie" }, rows = { 3, 5 } },
+			{ at = 111, list = { "FlagZombie", "BucketZombie", "NormalZombie" }, rows = { 5, 4, 1 }, big = true },
+			{ at = 135, list = { "DriverZombie", "ConeZombie" }, rows = { 6, 4 } },
+			{ at = 158, list = { "FlagZombie", "DoorZombie", "BucketZombie" }, rows = { 6, 2, 1 }, big = true },
+			{ at = 187, list = { "Dolphinrider", "ConeZombie" }, rows = { 4, 5 } },
+			{ at = 220, list = { "FlagZombie", "Dolphinrider", "BucketZombie", "NormalZombie", "DoorZombie" },
+				rows = { 1, 3, 6, 4, 2 }, big = true, final = true },
+		},
+	}
+end
+
+local function twenty_sixth_lawn()
+	return {
+		sun = 300,
+		seed = 20270103,
+		pre = { { id = "Caltrop", col = 6, row = 5 } },
+		waves = {
+			{ at = 19, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 3 } },
+			{ at = 42, list = { "DriverZombie", "ConeZombie" }, rows = { 5, 1 } },
+			{ at = 69, list = { "FlagZombie", "NormalZombie", "BucketZombie" }, rows = { 2, 4, 6 }, big = true },
+			{ at = 95, list = { "DriverZombie", "NormalZombie" }, rows = { 5, 3 } },
+			{ at = 121, list = { "FlagZombie", "Dolphinrider", "ConeZombie" }, rows = { 1, 4, 2 }, big = true },
+			{ at = 146, list = { "DriverZombie", "ConeZombie" }, rows = { 2, 4 } },
+			{ at = 168, list = { "FlagZombie", "BucketZombie", "Dolphinrider" }, rows = { 6, 5, 3 }, big = true },
+			{ at = 194, list = { "DriverZombie", "NormalZombie" }, rows = { 5, 1 } },
+			{ at = 226, list = { "FlagZombie", "Dolphinrider", "ConeZombie", "BucketZombie" },
+				rows = { 2, 4, 3, 6 }, big = true, final = true },
+		},
+	}
+end
+
+local function twenty_seventh_lawn()
+	return {
+		sun = 0,
+		seed = 20270104,
+		conveyor = { interval = 3, first_delay = 3, capacity = 8, list = {
+			"PeaShooter", "LilyPad", "ThreePeater", "WallNut",
+			"Tanglekelp", "Squash", "Jalapeno", "TorchWood",
+		} },
+		waves = {
+			{ at = 27, list = { "NormalZombie" }, rows = { 2 } },
+			{ at = 48, list = { "ConeZombie", "NormalZombie" }, rows = { 3, 4 } },
+			{ at = 71, list = { "DriverZombie", "NormalZombie" }, rows = { 5, 6 } },
+			{ at = 97, list = { "FlagZombie", "SnorkleZombie", "NormalZombie" }, rows = { 2, 4, 1 }, big = true },
+			{ at = 126, list = { "Dolphinrider", "BucketZombie" }, rows = { 3, 5 } },
+			{ at = 153, list = { "DriverZombie", "ConeZombie", "SnorkleZombie" }, rows = { 6, 2, 3 } },
+			{ at = 185, list = { "FlagZombie", "Dolphinrider", "SnorkleZombie", "ConeZombie", "BucketZombie" },
+				rows = { 5, 4, 3, 6, 1 }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
@@ -471,6 +532,9 @@ local stages = {
 	{ level = twenty_second_lawn, scene = "Pool", rewards = { "Jalapeno" }, hint = "adventure.kelp_lesson" },
 	{ level = twenty_third_lawn, scene = "Pool", rewards = { "Caltrop" }, hint = "adventure.ice_trail_lesson" },
 	{ level = twenty_fourth_lawn, scene = "Pool", rewards = { "TorchWood" }, hint = "adventure.spike_lesson" },
+	{ level = twenty_fifth_lawn, scene = "Pool", rewards = { "SpikeRock" }, hint = "adventure.torch_lesson" },
+	{ level = twenty_sixth_lawn, scene = "Pool", hint = "adventure.spikerock_lesson" },
+	{ level = twenty_seventh_lawn, scene = "Pool", conveyor = true, rewards = { "SeaShroom" }, hint = "adventure.conveyor_lesson" },
 }
 
 function M.can_enter(stage, cleared)
@@ -487,6 +551,10 @@ end
 
 function M.rewards(stage)
 	return stages[stage] and stages[stage].rewards or nil
+end
+
+function M.is_conveyor(stage)
+	return stages[stage] and stages[stage].conveyor
 end
 
 function M.required_plant(stage)
@@ -516,9 +584,8 @@ function M.cards(cleared, stage)
 	return cards
 end
 
-function M.plan(stage, cleared, picks)
-	if not M.can_enter(stage, cleared) or type(picks) ~= "table"
-		or #picks == 0 or #picks > M.max_cards then
+local function choose_cards(stage, cleared, picks)
+	if type(picks) ~= "table" or #picks == 0 or #picks > M.max_cards then
 		return nil
 	end
 	local available = M.cards(cleared, stage)
@@ -544,16 +611,34 @@ function M.plan(stage, cleared, picks)
 	if required and not mains[required] then
 		return nil
 	end
+	return slots, deck, mains
+end
+
+function M.plan(stage, cleared, picks)
+	if not M.can_enter(stage, cleared) then
+		return nil
+	end
 	local spec = stages[stage]
+	local slots, deck, mains
+	if spec.conveyor then
+		if picks ~= nil then
+			return nil
+		end
+	else
+		slots, deck, mains = choose_cards(stage, cleared, picks)
+		if not slots then
+			return nil
+		end
+	end
 	local level = spec.level()
 	level.sceneKey = spec.scene or "Day"
 	level.board = Board.of(level.sceneKey)
 	level.mushrooms_awake = true
-	level.deck = deck
+	level.deck = level.conveyor and level.conveyor.list or deck
 	level.card_slots = slots
 	level.wave_start_plant = spec.wave_start_plant
 	level.wave_start_present = spec.wave_start_present
-	level.present_plants = mains.Present and PRESENT_PLANTS or nil
+	level.present_plants = mains and mains.Present and PRESENT_PLANTS or nil
 	level.glove_enabled = cleared >= GLOVE_UNLOCK_STAGE
 	level.glove_cd = 10
 	level.adventure_hint = cleared < stage and spec.hint or nil
@@ -585,6 +670,16 @@ function M.assets(level)
 		plants = table.move(plants, 1, #plants, 1, {})
 		plants[#plants + 1] = "TallNut"
 		plants[#plants + 1] = "GloomShroom"
+		local has_caltrop = false
+		for _, p in ipairs(level.pre or {}) do
+			has_caltrop = has_caltrop or p.id == "Caltrop"
+		end
+		for _, kind in ipairs(level.deck) do
+			has_caltrop = has_caltrop or kind == "Caltrop"
+		end
+		if has_caltrop then
+			plants[#plants + 1] = "SpikeRock"
+		end
 	end
 	return {
 		kind = "adventure",

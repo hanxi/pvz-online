@@ -1791,6 +1791,120 @@ do
 	check("重启后第 24 关进度和树桩主副卡保留", Save.adventure_cleared() == 24
 		and Adventure.cards(24)[49].kind == "TorchWood" and Adventure.cards(24)[50].secondary)
 
+	for stage = 25, 26 do
+		local select = setmetatable({}, { __index = SeedSelect })
+		select:enter(app)
+		select:frame(app, 0)
+		local picks = { 1, 3, 5, 37, 39, 43, 45, 47, stage == 25 and 49 or 51 }
+		check(("冒险第 %d 关从存档进入选卡"):format(stage),
+			select.stage == stage and Adventure.can_enter(stage, Save.adventure_cleared()))
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, { adventure_stage = stage, picks = picks })
+		local w = assert(battle.world)
+		check(("冒险第 %d 关配置四面旗"):format(stage), flag_count(w) == 4 and w.sun == 300)
+		if stage == 25 then
+			check("第 25 关预置豌豆射手和火炬树桩", w:plant_at(3, 2).kind == "PeaShooter"
+				and w:plant_at(5, 2).kind == "TorchWood")
+		else
+			battle:do_cmd { k = "plant", p = "SpikeRock", col = 6, row = 5, card = 9 }
+			battle.host:advance()
+			check("第 26 关使用解锁卡片升级预置地刺", w:plant_at(6, 5).kind == "SpikeRock" and w.sun == 175)
+		end
+		finish_adventure(battle, nil, late_pool_defense)
+		local reward = stage == 25 and "SpikeRock" or nil
+		check(("冒险第 %d 关清场、奖励及进度结算"):format(stage),
+			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
+		Save.reset()
+	end
+
+	local late_picker = setmetatable({}, { __index = SeedSelect })
+	SWITCH = nil
+	late_picker:enter(app)
+	check("第 27 关从冒险入口直接开启传送带", SWITCH and SWITCH.name == "battle"
+		and SWITCH.params.adventure_stage == 27 and not SWITCH.params.picks
+		and not Adventure.plan(27, 25) and not Adventure.plan(27, 26, { 1 }))
+	local belt_battle = setmetatable({}, { __index = Battle })
+	belt_battle:enter(app, SWITCH.params)
+	local belt_world = belt_battle.world
+	check("第 27 关开场传送带为空", belt_world.sun == 0 and #belt_world.conveyor.items == 0)
+	for _ = 1, 179 do
+		belt_world:tick(1 / 60)
+	end
+	check("传送带满三秒前不送卡", #belt_world.conveyor.items == 0)
+	belt_world:tick(1 / 60)
+	check("传送带满三秒送出第一张卡，HUD 能选中它", #belt_world.conveyor.items == 1
+		and belt_battle.hud:card_at(305, 40, belt_world) == 1)
+	local belt_level = belt_world.level
+	local same_seed = require("src.battle.world").new(belt_level)
+	for _ = 1, 180 do
+		same_seed:tick(1 / 60)
+	end
+	check("传送带同一种子生成同一张卡且散列一致", same_seed:hash() == belt_world:hash())
+	for _ = 1, 60 * 22 do
+		same_seed:tick(1 / 60)
+	end
+	check("传送带停在八张，且没有普通天降阳光",
+		#same_seed.conveyor.items == 8 and #same_seed.suns == 0)
+	for _ = 1, 120 do
+		same_seed:tick(1 / 60)
+	end
+	check("传送带满槽时跳过本次送卡", #same_seed.conveyor.items == 8)
+	local first_card = belt_world.conveyor.items[1]
+	local row = (first_card == "LilyPad" or first_card == "Tanglekelp") and 3 or 2
+	belt_battle:do_cmd { k = "plant", p = first_card, col = 5, row = row }
+	belt_battle.host:advance()
+	check("传送带经正常战斗命令种植，卡牌移除且不扣阳光", #belt_world.conveyor.items == 0
+		and belt_world.sun == 0 and belt_world:plant_at(5, row).kind == first_card)
+	belt_world.state = "lost"
+	belt_battle:frame(app, 0)
+	click_button(belt_battle, belt_battle.result_buttons[1])
+	check("传送带失败重试时仍不选卡且不写通关进度", SWITCH and SWITCH.name == "battle"
+		and SWITCH.params.adventure_stage == 27 and not SWITCH.params.picks and Save.adventure_cleared() == 26)
+	click_button(belt_battle, belt_battle.result_buttons[2])
+	check("传送带失败可返回主菜单", SWITCH and SWITCH.name == "main_menu")
+
+	local function conveyor_defense(w)
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" then
+				local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
+				if zombie.kind == "DriverZombie" and w:plant(1, zombie.row, "Jalapeno") then
+					return
+				elseif col then
+					if zombie.in_water and w:plant(col, row, "Tanglekelp") then
+						return
+					elseif w:plant(col, row, "Squash") then
+						return
+					end
+				end
+			end
+		end
+		for _, row in ipairs({ 2, 3, 4, 5, 6, 1 }) do
+			for col = 2, 4 do
+				if w:plant(col, row, "ThreePeater") or w:plant(col, row, "PeaShooter") then
+					return
+				elseif w:plant(col, row, "LilyPad") then
+					return
+				end
+			end
+		end
+		if #w.conveyor.items == w.level.conveyor.capacity then
+			for _, kind in ipairs(w.conveyor.items) do
+				for row = 1, w.board.rows do
+					if w:plant(7, row, kind) or w:plant(8, row, kind) then
+						return
+					end
+				end
+			end
+		end
+	end
+	belt_battle:enter(app, { adventure_stage = 27 })
+	finish_adventure(belt_battle, nil, conveyor_defense)
+	check("第 27 关用传送带通关并解锁海蘑菇", belt_battle.world.state == "won"
+		and first_reward(belt_battle) == "SeaShroom" and Save.adventure_cleared() == 27, belt_battle.world.state)
+	Save.reset()
+	check("重启后保留第 27 关进度和海蘑菇主副卡", Save.adventure_cleared() == 27
+		and Adventure.cards(27)[53].kind == "SeaShroom" and Adventure.cards(27)[54].secondary)
+
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
 

@@ -69,6 +69,7 @@ local DIRT_GRAVITY = 900      -- 设计 px/s²（120 格高基准），随株高
 local PROJ_ART = {
 	pea = "fx_projectiles_ProjectilePea",
 	snow = "fx_projectiles_ProjectileSnowPea",
+	firepea = "fx_particles_splat_0",
 	zpea = "fx_projectiles_ProjectileZombie",
 }
 -- 命中/枪口/爆炸特效帧（atlas 名与 assets/fx/particles 一致）
@@ -76,6 +77,8 @@ local FX_FRAMES = {
 	-- 豌豆命中用 APK 的 PeaSplat 帧（绿色汁液）；旧映射的 splat_0..4 是橙色爆炸帧。
 	pea = { "fx_particles_peaSplat_0", "fx_particles_peaSplat_1",
 		"fx_particles_peaSplat_2", "fx_particles_peaSplat_3" },
+	firepea = { "fx_particles_splat_1", "fx_particles_splat_2",
+		"fx_particles_splat_3", "fx_particles_splat_4" },
 	snow = { "fx_particles_SnowPea_splats_0", "fx_particles_SnowPea_splats_1",
 		"fx_particles_SnowPea_splats_2", "fx_particles_SnowPea_splats_3" },
 	zpea = { "fx_particles_RedSplat_0", "fx_particles_RedSplat_1", "fx_particles_RedSplat_2",
@@ -1253,7 +1256,8 @@ function M:ensure_result(app)
 		if self.adventure_save_failed then
 			first_label = i18n.t "adventure.save_retry"
 		end
-		back_label = next_adventure and i18n.t "adventure.back" or i18n.t "adventure.reselect"
+		back_label = (next_adventure or self.world.conveyor)
+			and i18n.t "adventure.back" or i18n.t "adventure.reselect"
 	else
 		first_label = won and (nxt and i18n.t "battle.next" or i18n.t "battle.levels")
 			or i18n.t "battle.retry"
@@ -1310,7 +1314,7 @@ function M:ensure_result(app)
 			on_click = function()
 				audio.play "click"
 				if self.adventure_stage then
-					if next_adventure then
+					if next_adventure or self.world.conveyor then
 						app:switch "main_menu"
 					else
 						app:switch("seed_select", { adventure_stage = self.adventure_stage })

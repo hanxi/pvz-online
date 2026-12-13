@@ -136,6 +136,9 @@ local DICT = {
 		["adventure.kelp_lesson"] = "在海豚骑士前方的水格种缠绕水草，就能把靠近的僵尸拖下水。",
 		["adventure.ice_trail_lesson"] = "雪橇车会碾压植物并留下冰道。用火爆辣椒可以融化整行的冰。",
 		["adventure.spike_lesson"] = "第二行已经铺好了地刺。雪橇车压到地刺时会爆胎，地刺也会消耗。",
+		["adventure.torch_lesson"] = "观察第二行。豌豆经过火炬树桩会被点燃，命中时还能伤到附近的僵尸。",
+		["adventure.spikerock_lesson"] = "把地刺王卡片放到地刺上，或用肥料升级。地刺王每扎破一个轮胎会损失 50 韧性。",
+		["adventure.conveyor_lesson"] = "每三秒有机会送来一张植物卡。使用传送带上的卡片无需阳光，种下后该卡会移出传送带。",
 		["adventure.save_failed"] = "进度保存失败",
 		["adventure.save_retry"] = "重试保存",
 
@@ -303,6 +306,9 @@ local DICT = {
 		["adventure.kelp_lesson"] = "Plant Tangle Kelp ahead of a Dolphin Rider. It pulls an approaching zombie underwater.",
 		["adventure.ice_trail_lesson"] = "Zombonis crush plants and leave ice trails. Jalapeno clears the ice across its lane.",
 		["adventure.spike_lesson"] = "There is Spikeweed in lane two. It bursts a Zomboni's tires and is used up in the process.",
+		["adventure.torch_lesson"] = "Watch lane two. Torchwood ignites passing peas, which can damage nearby zombies on impact.",
+		["adventure.spikerock_lesson"] = "Upgrade Spikeweed with a Spikerock card or fertilizer. Spikerock loses 50 toughness each time it punctures a tire.",
+		["adventure.conveyor_lesson"] = "The conveyor can deliver a plant every three seconds. These cards cost no sun and are used up when planted.",
 		["adventure.save_failed"] = "Could not save progress",
 		["adventure.save_retry"] = "Retry saving",
 

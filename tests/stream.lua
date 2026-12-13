@@ -401,6 +401,29 @@ do
 		end
 	end
 
+	do
+		local Adventure = require "src.modes.adventure"
+		local scenarios = {
+			{ level = assert(Adventure.plan(26, 25, { 1 })), kinds = { "Caltrop", "SpikeRock" } },
+			{ level = assert(Adventure.plan(27, 26)), kinds = { "ThreePeater", "TorchWood", "LilyPad", "Tanglekelp" } },
+		}
+		for _, spec in ipairs(scenarios) do
+			local need = assets.level_need(nil, Adventure.assets(spec.level))
+			local files = {}
+			for _, path in ipairs(need.files) do
+				files[path] = true
+			end
+			for _, kind in ipairs(spec.kinds) do
+				local unit = assert(stream.entities[kind])
+				check("冒险预载由肥料或传送带带入的骨架 " .. kind, unit.rig and files[unit.rig] == true)
+				for _, pack in ipairs(unit.bundles) do
+					check("冒险预载由肥料或传送带带入的素材 " .. kind .. " " .. pack,
+						files[("build/atlas/%s.dl"):format(pack)] == true)
+				end
+			end
+		end
+	end
+
 	-- 教程关 usePlant 为空，Build 会退回起步卡组（向日葵/寒冰射手等）；
 	-- need 必须按同一份卡组收集包，否则它们的头/射击部件（battle_01）不会装。
 	do

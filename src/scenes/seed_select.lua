@@ -71,6 +71,9 @@ function M:enter(app, params)
 	local resume = Adventure.resume(cleared)
 	local stage = params and params.adventure_stage
 	self.stage = Adventure.can_enter(stage, cleared) and stage or resume
+	if Adventure.is_conveyor(self.stage) then
+		return app:switch("battle", { adventure_stage = self.stage })
+	end
 	self.title = i18n.t("adventure.stage", self.stage)
 	self.cards = Adventure.cards(cleared, self.stage)
 	self.options, self.panels = {}, {}

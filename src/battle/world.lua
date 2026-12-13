@@ -12,7 +12,11 @@ local config = require "src.config"
 -- 数据未生成时退化成空表，不影响老关卡开跑。
 local ok_evolve, EvolveData = pcall(require, "gen.data.evolve")
 local EVOLVE_NEXT = (ok_evolve and type(EvolveData) == "table" and EvolveData.next) or {}
-local FERTILIZER_UPGRADES = { WallNut = "TallNut", FumeShroom = "GloomShroom" }
+local FERTILIZER_UPGRADES = { WallNut = "TallNut", FumeShroom = "GloomShroom", Caltrop = "SpikeRock" }
+local TORCH_PEAS = {
+	PeaShooter = true, ThreePeater = true, DoubleShooter = true, GatlingPea = true,
+	SplitPea = true, SnowPea = true,
+}
 
 local function lower(s)
 	return type(s) == "string" and string.lower(s) or ""
@@ -151,7 +155,7 @@ function World.new(level)
 		self.wave_clock = { countdown = level.waves[1].at, held = 0, sample = 0 }
 	end
 	if level.conveyor then
-		self.conveyor = { timer = 1, interval = level.conveyor.interval or 5, items = {} }
+		self.conveyor = { timer = level.conveyor.first_delay or 1, interval = level.conveyor.interval or 5, items = {} }
 	end
 	for _, item in ipairs(level.pre or {}) do
 		self:place_preplant(item)
@@ -521,6 +525,8 @@ function World:can_plant(col, row, kind, free, slot)
 			return false, "高坚果需要坚果底座"
 		elseif kind == "GloomShroom" then
 			return false, "忧郁菇需要大喷菇底座"
+		elseif kind == "SpikeRock" then
+			return false, "地刺王需要地刺底座"
 		end
 	end
 	if existing then
@@ -604,7 +610,8 @@ function World:conveyor_add()
 		return
 	end
 	local list = self.level.conveyor.list
-	if not list or #list == 0 then
+	local capacity = self.level.conveyor.capacity
+	if not list or #list == 0 or (capacity and #self.conveyor.items >= capacity) then
 		return
 	end
 	local kind = list[self.rng(#list)]
@@ -1057,7 +1064,7 @@ local function row_buckets(world, key, list)
 	return idx
 end
 
-local function find_target(self, zombie, rows)
+local function find_target(zombie, rows, crushes)
 	-- 同行的植物里，挡住僵尸去路（植物中心在僵尸左侧 30px 内）的那个
 	local b = rows[zombie.row]
 	if not b then
@@ -1066,7 +1073,8 @@ local function find_target(self, zombie, rows)
 	local best
 	for i = 1, b.n do
 		local plant = b[i]
-		if plant.hp > 0 and targetable(plant) then
+		if plant.hp > 0 and targetable(plant)
+			and (crushes or plant.kind ~= "Caltrop" and plant.kind ~= "SpikeRock") then
 			local gap = zombie.x - plant.x
 			if gap >= -20 and gap <= Rules.zombie_attack_range + 14 then
 				if not best or higher(plant, best) then
@@ -1934,6 +1942,7 @@ function World:fire_projectile(plant, def)
 			homing = opts.homing,
 			air_target = opts.air_target or def.air_target,
 			charm = def.charm == true,
+			can_ignite = TORCH_PEAS[plant.kind],
 		}
 		self.next_id = self.next_id + 1
 		self.projectiles[#self.projectiles + 1] = p
@@ -2230,7 +2239,8 @@ function World:update_plants(dt)
 					if hostile(z) and z.row == plant.row
 						and not z.flying
 						and math.abs(z.x - plant.x) <= self.board.cw * 0.6 then
-						damage_zombie(self, z, def.dmg, "spike")
+						local damage = plant.kind == "SpikeRock" and def.dmg * 2 or def.dmg
+						damage_zombie(self, z, damage, "spike")
 					end
 				end
 			end
@@ -2297,6 +2307,70 @@ function World:explode(plant, def)
 		end
 	end
 	self:remove_plant(plant)
+end
+
+local function pass_torchwood(projectile, row, start_x, end_x, direction)
+	if not row or not projectile.can_ignite or projectile.kind == "firepea" then
+		return
+	end
+	-- 同一小步内离枪口最近的树桩先处理，保留冰豆融化与过第二株点燃的顺序。
+	local first, second
+	for j = 1, row.n do
+		local plant = row[j]
+		local offset = (plant.x - start_x) * direction
+		if plant.kind == "TorchWood" and not plant._removed and plant.hp > 0
+			and offset > 0 and (end_x - plant.x) * direction >= 0 then
+			if not first or offset < first then
+				first, second = offset, first
+			elseif offset ~= first and (not second or offset < second) then
+				second = offset
+			end
+		end
+	end
+	if first and projectile.kind == "snow" then
+		projectile.kind = "pea"
+		projectile.dmg = 20
+		projectile.slow = nil
+		projectile.freeze_value = nil
+		first = second
+	end
+	if first and projectile.kind == "pea" then
+		projectile.kind = "firepea"
+		projectile.dmg = projectile.dmg + 20
+	end
+end
+
+local function fire_splash_immune(zombie, bypass_second)
+	return (not bypass_second and zombie.armor2_hp > 0) or Rules.zombies[zombie.kind].ice_rider
+		or zombie.kind == "LadderZombie" or zombie.kind == "SuperLadderZombie"
+end
+
+local function thaw_zombie(zombie)
+	zombie.freeze_timer = 0
+	zombie.freeze_value = 0
+	zombie.slow_timer = 0
+	zombie.cold = false
+end
+
+local function hit_firepea(self, projectile, hit)
+	-- 开盒等亡语生成的新单位不计入这次溅射。
+	local nearby = {}
+	local bypass_second = (projectile.dir or 1) < 0
+	if not fire_splash_immune(hit, bypass_second) then
+		for _, z in ipairs(self.zombies) do
+			if z ~= hit and flat_target(self, z, false) and not fire_splash_immune(z)
+				and in_circle(self, hit, z, 100 / 135) then
+				nearby[#nearby + 1] = z
+			end
+		end
+	end
+	thaw_zombie(hit)
+	damage_zombie(self, hit, projectile.dmg, "firepea", bypass_second, projectile)
+	local damage = projectile.dmg / math.max(3, #nearby + 1)
+	for _, z in ipairs(nearby) do
+		thaw_zombie(z)
+		damage_zombie(self, z, damage, "firepea")
+	end
 end
 
 function World:update_projectiles(dt)
@@ -2369,6 +2443,7 @@ function World:update_projectiles(dt)
 				table.remove(self.projectiles, i)
 			end
 		else
+			local start_x = p.x
 			p.x = p.x + Rules.pea_speed * dir * dt
 			if p.end_x then
 				p.x = math.min(p.x, p.end_x)
@@ -2383,10 +2458,17 @@ function World:update_projectiles(dt)
 					end
 				end
 			end
+			local end_x = p.x
+			if hit then
+				end_x = dir > 0 and math.min(end_x, hit.x - 14) or math.max(end_x, hit.x + 34)
+			end
+			pass_torchwood(p, plant_rows[p.row], start_x, end_x, dir)
 			if hit then
 				p.hits = p.hits or {}
 				p.hits[hit.id] = true
-				if p.splash then
+				if p.kind == "firepea" then
+					hit_firepea(self, p, hit)
+				elseif p.splash then
 					local radius = p.splash_radius or self.board.cw * 0.6
 					for index = 1, #self.zombies do
 						local z = self.zombies[index]
@@ -2569,12 +2651,17 @@ function World:update_zombies(dt)
 							end
 						end
 					end
-					local target = find_target(self, z, plant_rows)
+					local target = find_target(z, plant_rows, def.crushes)
 					if target and def.crushes then
-						local punctured = target.kind == "Caltrop"
-						emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
-						self:remove_plant(target, "zombie_damage")
-						if punctured then
+						local spikes = target.kind == "Caltrop" or target.kind == "SpikeRock"
+						if target.kind == "SpikeRock" then
+							target.hp = target.hp - 50
+						end
+						if target.kind ~= "SpikeRock" or target.hp <= 0 then
+							emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
+							self:remove_plant(target, "zombie_damage")
+						end
+						if spikes then
 							kill_zombie(self, z, "spike")
 						end
 						if z.state == "die" then
@@ -2758,6 +2845,13 @@ function World:hash()
 	mix(q(self.time))
 	mix(q(self.sun))
 	mix(self.next_wave or 0)
+	if self.conveyor then
+		mix(q(self.conveyor.timer))
+		mix(#self.conveyor.items)
+		for _, kind in ipairs(self.conveyor.items) do
+			mix(code_of(kind))
+		end
+	end
 	if self.level.card_slots then
 		for index = 1, #self.level.card_slots do
 			mix(q(self.cooldowns[index]))
@@ -2844,6 +2938,9 @@ function World:hash()
 		mix(code_of(p.kind))
 		mix(p.row)
 		mix(q(p.x))
+		if p.kind == "firepea" then
+			mix(q(p.dmg))
+		end
 		if p.end_x then
 			mix(q(p.end_x))
 		end
@@ -2907,7 +3004,7 @@ function World:tick(dt)
 
 	if self.conveyor then
 		self.conveyor.timer = self.conveyor.timer - dt
-		if self.conveyor.timer <= 0 then
+		if self.conveyor.timer <= 1e-9 then
 			self.conveyor.timer = self.conveyor.interval
 			self:conveyor_add()
 		end
