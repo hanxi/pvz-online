@@ -2235,6 +2235,89 @@ do
 	check("读档保留第 36 关通关和卷心菜主副卡",
 		Save.adventure_cleared() == 36 and cards[#cards - 1].kind == "Cabbagepult" and cards[#cards].secondary)
 
+	local function roof_defense(w)
+		local supply, front = w.level.pre[1].col, w.level.pre[2].col
+		for _, row in ipairs({ 3, 2, 4, 1, 5 }) do
+			if w:plant(supply, row, "SunFlower") then
+				return
+			end
+		end
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and not zombie.charmed then
+				local row = zombie.row
+				if zombie.kind == "PogoZombie" and zombie.metal and w:plant(front, row, "Magnetshroom") then
+					return
+				end
+				if (zombie.x < w.board:col_center(2) or zombie.kind == "PogoZombie" or zombie.kind == "BucketZombie")
+					and w:hammer(math.floor(zombie.x), math.floor(zombie.y - w.board.ch * 0.45)) then
+					return
+				end
+				if w:plant(front, row, "Cabbagepult") then
+					return
+				end
+				for col = front + 1, front + 2 do
+					if w:plant(col, row, "Cornpult") or w:plant(col, row, "Cabbagepult") then
+						return
+					end
+					if not w:plant_at(col, row) and w.sun >= 125 and w:plant(col, row, "Pot") then
+						return
+					end
+				end
+			end
+		end
+	end
+
+	for offset, reward in ipairs({ "Pot", "Cornpult", "Garlic" }) do
+		local stage = 36 + offset
+		local select = setmetatable({}, { __index = SeedSelect })
+		select:enter(app)
+		select:frame(app, 0)
+		local want = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true, Cornpult = true }
+		for i, card in ipairs(select.cards) do
+			if want[card.kind] and not card.secondary then
+				click_button(select, select.options[i])
+			end
+		end
+		SWITCH = nil
+		click_button(select, select.buttons[#select.buttons])
+		check(("第 %d 关可从读档后的选卡入口进入"):format(stage),
+			SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage
+			and #SWITCH.params.picks == 2 + offset)
+		local params = assert(SWITCH).params
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, params)
+		local w = assert(battle.world)
+		check(("第 %d 关屋顶地形、300 阳光、旗数符合配置"):format(stage), w.board.key == "Roof" and w.level.roof_rules
+			and w.board.cols == 10 and w.board.rows == 5 and w.sun == 300 and flag_count(w) == (stage == 39 and 2 or 1))
+		if stage == 37 then
+			battle.intro_active = false
+			battle:close_tips()
+			local cabbage_slot
+			for i, card in ipairs(w.level.card_slots) do
+				if card.kind == "Cabbagepult" then
+					cabbage_slot = i
+				end
+			end
+			battle:key(app, 48 + cabbage_slot, 1)
+			local x = w.board:col_center(2)
+			local y = w.board:screen_y(x, w.board:row_bottom(3) - w.board.ch / 2)
+			battle:mouse_button(app, 0, 1, x, y)
+			battle.host:advance()
+			check("点击屋顶斜坡上的花盆，经输入入口落在正确的第三行第二列",
+				w:plant_at(2, 3).kind == "Cabbagepult" and w:plant_at(2, 3).on.kind == "Pot")
+			battle:frame(app, 0)
+			battle:enter(app, params)
+			w = battle.world
+		end
+		finish_adventure(battle, nil, roof_defense)
+		check(("第 %d 关清场并解锁 %s"):format(stage, reward),
+			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
+		Save.reset()
+	end
+	cards = Adventure.cards(39)
+	check("读档保留第 39 关通关与大蒜主副卡", Save.adventure_cleared() == 39
+		and cards[#cards - 1].kind == "Garlic" and cards[#cards].secondary)
+
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
 

@@ -139,10 +139,11 @@
     "Roof": {
       "label": "屋顶",
       "rows": 5,
-      "grid": { "x": 294, "y": 180, "cw": 153, "ch": 160 },
-      "art": { "x": 205, "y": 120 },
+      "grid": { "x": 294, "y": 144, "cw": 153, "ch": 144 },
+      "art": { "x": 254, "y": 91, "cw": 81, "ch": 83 },
       "waterRows": [],
-      "slope": -8,
+      "slope": -35,
+      "slopeColumns": 5,
       "nightTint": false,
       "fog": false,
       "geometry": "roof"

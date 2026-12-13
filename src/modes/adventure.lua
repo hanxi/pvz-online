@@ -677,6 +677,66 @@ local function thirty_sixth_lawn()
 	}
 end
 
+local function roof_pots(first, second)
+	local pre = {}
+	for row = 1, 5 do
+		pre[#pre + 1] = { id = "Pot", col = first, row = row }
+		pre[#pre + 1] = { id = "Pot", col = second, row = row }
+	end
+	return pre
+end
+
+local function thirty_seventh_lawn()
+	return {
+		sun = 300,
+		seed = 20270114,
+		-- 玩家这时还没有花盆卡，开局提供两道承托格让每一行都能防守。
+		pre = roof_pots(2, 4),
+		waves = {
+			{ at = 24, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 49, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 4 } },
+			{ at = 77, list = { "ConeZombie", "NormalZombie" }, rows = { 2, 5 } },
+			{ at = 108, list = { "NormalZombie", "ConeZombie", "NormalZombie" }, rows = { 3, 4, 1 } },
+			{ at = 141, list = { "FlagZombie", "ConeZombie", "NormalZombie", "ConeZombie" },
+				rows = { 1, 2, 3, 5 }, big = true, final = true },
+		},
+	}
+end
+
+local function thirty_eighth_lawn()
+	return {
+		sun = 300,
+		seed = 20270115,
+		pre = roof_pots(2, 5),
+		waves = {
+			{ at = 22, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 47, list = { "ConeZombie", "NormalZombie" }, rows = { 2, 5 } },
+			{ at = 72, list = { "PogoZombie", "NormalZombie" }, rows = { 2, 4 } },
+			{ at = 103, list = { "NormalZombie", "ConeZombie", "NormalZombie" }, rows = { 1, 3, 5 } },
+			{ at = 134, list = { "FlagZombie", "PogoZombie", "ConeZombie", "NormalZombie" },
+				rows = { 4, 5, 2, 1 }, big = true, final = true },
+		},
+	}
+end
+
+local function thirty_ninth_lawn()
+	return {
+		sun = 300,
+		seed = 20270116,
+		pre = roof_pots(3, 4),
+		waves = {
+			{ at = 23, list = { "NormalZombie" }, rows = { 1 } },
+			{ at = 46, list = { "ConeZombie", "NormalZombie" }, rows = { 3, 4 } },
+			{ at = 73, list = { "BucketZombie", "NormalZombie" }, rows = { 4, 5 } },
+			{ at = 100, list = { "FlagZombie", "ConeZombie", "BucketZombie" }, rows = { 4, 1, 2 }, big = true },
+			{ at = 127, list = { "NormalZombie", "BucketZombie" }, rows = { 2, 3 } },
+			{ at = 159, list = { "BucketZombie", "ConeZombie", "NormalZombie" }, rows = { 5, 4, 1 } },
+			{ at = 190, list = { "FlagZombie", "ConeZombie", "BucketZombie", "NormalZombie", "ConeZombie" },
+				rows = { 5, 2, 3, 4, 1 }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
@@ -715,6 +775,9 @@ local stages = {
 	{ level = thirty_fifth_lawn, scene = "NightPool", rewards = { "CattailPlant" }, hint = "adventure.magnet_lesson" },
 	{ level = thirty_sixth_lawn, scene = "NightPool", conveyor = true, rewards = { "Cabbagepult" },
 		hint = "adventure.fog_belt_lesson" },
+	{ level = thirty_seventh_lawn, scene = "Roof", rewards = { "Pot" }, hint = "adventure.roof_lesson" },
+	{ level = thirty_eighth_lawn, scene = "Roof", rewards = { "Cornpult" }, hint = "adventure.pogo_lesson" },
+	{ level = thirty_ninth_lawn, scene = "Roof", rewards = { "Garlic" }, hint = "adventure.corn_lesson" },
 }
 
 function M.can_enter(stage, cleared)
@@ -813,6 +876,7 @@ function M.plan(stage, cleared, picks)
 	local level = spec.level()
 	level.adventure = true
 	level.sceneKey = spec.scene or "Day"
+	level.roof_rules = level.sceneKey == "Roof"
 	level.board = Board.of(level.sceneKey)
 	level.mushrooms_awake = true
 	level.deck = level.conveyor and level.conveyor.list or deck

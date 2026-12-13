@@ -73,6 +73,9 @@ local PROJ_ART = {
 	spore = "fx_projectiles_PuffShroom_puff1_15072",
 	star = "fx_projectiles_Projectile_star",
 	cactus = "fx_projectiles_ProjectileCactus",
+	cabbage = "p20800", -- 卷心菜投手手里的菜球
+	kernel = "p9930",  -- 玉米投手的玉米粒
+	butter = "p9304",
 	firepea = "fx_particles_splat_0",
 	zpea = "fx_projectiles_ProjectileZombie",
 }
@@ -99,6 +102,7 @@ local FX_FRAMES = {
 	splash = { "fx_particles_splash_2" },
 	flash = { "fx_particles_SunExplosionPowie" },
 	melon = { "fx_particles_melonSplat" },
+	butter = { "fx_particles_Cornpult_butter_splat" },
 	spike = { "fx_particles_hit" },
 }
 -- 入场：先左右扫一遍草坪，再播「准备 / 安放 / 开战」大字。
@@ -614,7 +618,8 @@ function M:handle_events()
 			audio.play "plant"
 			-- 破土：植株头顶出土那一下再甩一把土块（落点用格子锚定）
 			if ev.col and ev.row then
-				self:spawn_dirt(self.board:col_center(ev.col), self.board:row_bottom(ev.row))
+				local x = self.board:col_center(ev.col)
+				self:spawn_dirt(x, self.board:screen_y(x, self.board:row_bottom(ev.row)))
 			end
 		elseif kind == "upgrade" then
 			audio.play "plant"
@@ -688,7 +693,7 @@ local function draw_graves(self, batch, world)
 	for _, feature in pairs(world.features) do
 		if feature.kind == "grave" then
 			local x = self.board:col_center(feature.col)
-			local bottom = self.board:row_bottom(feature.row) - self.board.ch * 0.12
+			local bottom = self.board:screen_y(x, self.board:row_bottom(feature.row)) - self.board.ch * 0.12
 			local stone, base = self.grave_stone, self.grave_base
 			stone:draw(batch, x - stone.w * 0.5, bottom - stone.h)
 			base:draw(batch, x - base.w * 0.5, bottom - base.h)
@@ -764,7 +769,7 @@ local function draw_mowers(self, batch, world)
 			local art = water and POOL_CLEANER_ART or MOWER_ART
 			local icon = sprites.get(art)
 			local iw, ih = sprites.size(art)
-			local bottom = board:row_bottom(row)
+			local bottom = board:screen_y(mower.x, board:row_bottom(row))
 			local slot = mower_slot(self, row, water)
 			if slot then
 				-- 骨骼按脚底中心对齐：陆路压 6px 贴地，水路在格内垂直居中。
@@ -789,6 +794,7 @@ end
 
 local function draw_projectiles(self, batch, world)
 	for _, p in ipairs(world.projectiles) do
+		local y = world.board:screen_y(p.x, p.y)
 		local name = PROJ_ART[p.kind] or PROJ_ART.pea
 		local icon = sprites.get(name)
 		local iw, ih = sprites.size(name)
@@ -796,24 +802,25 @@ local function draw_projectiles(self, batch, world)
 			-- 飞行中的轻微缩放呼吸：豌豆不是完全静止的贴图，射出去能看出在飞。
 			local base = p.kind == "zpea" and 30 or 26
 			local s = (base / math.max(iw, ih)) * (1 + 0.06 * math.sin(p.x * 0.11 + p.row))
-			batch:layer(s, p.x - iw * s / 2, p.y - ih * s / 2)
+			batch:layer(s, p.x - iw * s / 2, y - ih * s / 2)
 			batch:add(icon, 0, 0)
 			batch:layer()
 		elseif p.kind == "snow" then
-			batch:add(self.bullet_snow, p.x - 10, p.y - 10)
-			batch:add(self.bullet_glow_snow, p.x - 5, p.y - 5)
+			batch:add(self.bullet_snow, p.x - 10, y - 10)
+			batch:add(self.bullet_glow_snow, p.x - 5, y - 5)
 		else
-			batch:add(self.bullet_pea, p.x - 10, p.y - 10)
-			batch:add(self.bullet_glow_pea, p.x - 5, p.y - 5)
+			batch:add(self.bullet_pea, p.x - 10, y - 10)
+			batch:add(self.bullet_glow_pea, p.x - 5, y - 5)
 		end
 	end
 end
 
 local function draw_suns(self, batch, world)
 	for _, sun in ipairs(world.suns) do
+		local y = world.board:screen_y(sun.x, sun.y)
 		-- 三层星芒太阳；图集本帧还没到时退回一个黄圆，别让阳光隐形
-		if not sun_art.draw(batch, sun.x, sun.y, SUN_SIZE) then
-			batch:add(self.sun_bg, sun.x - 26, sun.y - 26)
+		if not sun_art.draw(batch, sun.x, y, SUN_SIZE) then
+			batch:add(self.sun_bg, sun.x - 26, y - 26)
 		end
 	end
 end
@@ -822,7 +829,7 @@ end
 local function spawn_sun_fly(self, x, y, value)
 	local tx, ty = Hud.sun_target()
 	self.sun_fly[#self.sun_fly + 1] = {
-		x = x, y = y, tx = tx, ty = ty, t = 0, value = value or 25,
+		x = x, y = self.board:screen_y(x, y), tx = tx, ty = ty, t = 0, value = value or 25,
 	}
 end
 
@@ -872,19 +879,27 @@ local function draw_tool_cursor_screen(self, batch)
 		draw_tool_cursor(self, batch, "fx_shovel", 16)
 	elseif self.tool == "glove" then
 		draw_tool_cursor(self, batch, "fx_glove", 0)
-	elseif self.tool == "hammer" and self.board:cell_at(self.mx, self.my) then
+	elseif self.tool == "hammer" and self.board:screen_cell_at(self.mx, self.my) then
 		self.hammer_marker:draw(batch, self.mx - 14, self.my - 14)
 	end
 end
 
 local function draw_zombie_status(self, batch, world)
+	local butter = sprites.get(PROJ_ART.butter)
 	for _, z in ipairs(world.zombies) do
 		if z.state ~= "die" then
-			local y = z.y - (z.flying and 26 * self.actors.cell_scale or 0)
+			local y = self.board:screen_y(z.x, z.y) - (z.flying and 26 * self.actors.cell_scale or 0)
 			if (z.freeze_timer or 0) > 0 then
 				self.ice_block:draw(batch, z.x - self.ice_w / 2, y - self.ice_h)
 			elseif z.cold and (z.slow_timer or 0) > 0 then
 				self.cold_aura:draw(batch, z.x - self.cold_w / 2, y - self.cold_h)
+			end
+			if butter and (z.butter_timer or 0) > 1e-9 then
+				local w, h = sprites.size(PROJ_ART.butter)
+				local scale = w > 0 and 34 / w or 1
+				batch:layer(scale, z.x - w * scale / 2, y - self.actors.zombie_h * 0.76 - h * scale / 2)
+				batch:add(butter, 0, 0)
+				batch:layer()
 			end
 		end
 	end
@@ -892,9 +907,9 @@ end
 
 local function draw_hover(self, batch)
 	if self.tool == "shovel" or self.tool == "fertilizer" then
-		local col, row = self.board:cell_at(self.mx, self.my)
+		local col, row = self.board:screen_cell_at(self.mx, self.my)
 		if col then
-			local x, y = self.board:cell_rect(col, row)
+			local x, y = self.board:screen_cell_rect(col, row)
 			local ok
 			if self.tool == "fertilizer" then
 				ok = self.world:can_fertilize(col, row)
@@ -906,9 +921,9 @@ local function draw_hover(self, batch)
 		return
 	end
 	if self.tool == "glove" then
-		local col, row = self.board:cell_at(self.mx, self.my)
+		local col, row = self.board:screen_cell_at(self.mx, self.my)
 		if col then
-			local x, y = self.board:cell_rect(col, row)
+			local x, y = self.board:screen_cell_rect(col, row)
 			local ok
 			if self.glove_from then
 				ok = self.world:can_move_plant(self.glove_from.col, self.glove_from.row, col, row)
@@ -930,7 +945,7 @@ local function draw_hover(self, batch)
 	if not self.selected then
 		return
 	end
-	local col, row = self.board:cell_at(self.mx, self.my)
+	local col, row = self.board:screen_cell_at(self.mx, self.my)
 	if col then
 		local ok
 		if self.world.iz then
@@ -940,7 +955,7 @@ local function draw_hover(self, batch)
 		else
 			ok = self.world:can_plant(col, row, self.selected, false, self.selected_slot)
 		end
-		local x, y = self.board:cell_rect(col, row)
+		local x, y = self.board:screen_cell_rect(col, row)
 		batch:add(ok and self.hover or self.hover_bad, x + 3, y + 3)
 	end
 	-- 手上那张卡对应实体跟着鼠标走（和客户端一致），格线高亮的是松手后的落点。
@@ -983,7 +998,7 @@ function M:spawn_fx(kind, x, y, scale, life)
 		return
 	end
 	self.fx[#self.fx + 1] = {
-		kind = kind, x = x, y = y, t = 0,
+		kind = kind, x = x, y = self.board:screen_y(x, y), t = 0,
 		life = life or (kind == "muzzle" and 0.12 or 0.28),
 		scale = scale or 1,
 	}
@@ -1140,10 +1155,10 @@ function M:fx_from_event(ev)
 end
 
 -- 真缺美术的实体：草绿占位块 + 名字，至少看得见种在哪一格。
-local function draw_placeholder(self, batch, plant)
+local function draw_placeholder(self, batch, plant, foot)
 	local p = self.placeholder
 	local x = plant.x - p.w / 2
-	local y = plant.y - p.h
+	local y = foot - p.h
 	p:draw(batch, x, y)
 	local def = Rules.plants[plant.kind]
 	local name = i18n.unit_name(plant.kind, def and def.name or plant.kind)
@@ -1505,14 +1520,16 @@ function M:frame(app, t)
 	draw_graves(self, batch, self.world)
 	draw_mowers(self, batch, self.world)
 	self.world:magnet_links(function(a, b)
-		local dx, dy = b.x - a.x, b.y - a.y
-		local line = self.magnet_line[dy == 0 and 1 or dx == 0 and 2 or 3]
-		batch:layer(1, math.atan(dy, dx), a.x, a.y - self.board.ch * 0.44)
+		local sy = self.board:screen_y(a.x, a.y)
+		local dx, dy = b.x - a.x, self.board:screen_y(b.x, b.y) - sy
+		local line = self.magnet_line[a.row == b.row and 1 or dx == 0 and 2 or 3]
+		local scale = math.sqrt(dx * dx + dy * dy) / line.w
+		batch:layer(scale, math.atan(dy, dx), a.x, sy - self.board.ch * 0.44)
 		line:draw(batch, 0, -1.5)
 		batch:layer()
 	end)
-	self.actors:draw_plants(batch, self.world, function(b, plant)
-		draw_placeholder(self, b, plant)
+	self.actors:draw_plants(batch, self.world, function(b, plant, foot)
+		draw_placeholder(self, b, plant, foot)
 	end, self.board.cw)
 	self.actors:draw_zombies(batch, self.world)
 	draw_zombie_status(self, batch, self.world)
@@ -1695,8 +1712,9 @@ function M:mouse_button(app, button, state, x, y)
 		self:toggle_hammer()
 		return
 	end
-	if self.tool == "hammer" and self.board:cell_at(x, y) then
-		if self:do_cmd { k = "hammer", x = math.floor(x), y = math.floor(y) } then
+	if self.tool == "hammer" and self.board:screen_cell_at(x, y) then
+		local board_y = y - self.board:slope_offset(x)
+		if self:do_cmd { k = "hammer", x = math.floor(x), y = math.floor(board_y) } then
 			self.tool = nil
 		end
 		return
@@ -1719,8 +1737,9 @@ function M:mouse_button(app, button, state, x, y)
 		return
 	end
 
-	if self.world:sun_at(x, y) then
-		self:do_cmd { k = "collect", id = self.world:sun_at(x, y).id }
+	local sun = self.world:sun_at(x, y - self.board:slope_offset(x))
+	if sun then
+		self:do_cmd { k = "collect", id = sun.id }
 		audio.play "select"
 		return
 	end
@@ -1742,7 +1761,7 @@ function M:mouse_button(app, button, state, x, y)
 	end
 
 	if self.tool == "fertilizer" then
-		local col, row = self.board:cell_at(x, y)
+		local col, row = self.board:screen_cell_at(x, y)
 		if col then
 			if self.world:can_fertilize(col, row) then
 				self:do_cmd { k = "fertilize", col = col, row = row }
@@ -1758,7 +1777,7 @@ function M:mouse_button(app, button, state, x, y)
 
 	-- 铲子：点有植物的格就铲；没有就提示，不退出铲除态。
 	if self.tool == "shovel" then
-		local col, row = self.board:cell_at(x, y)
+		local col, row = self.board:screen_cell_at(x, y)
 		if not col then
 			return
 		end
@@ -1774,7 +1793,7 @@ function M:mouse_button(app, button, state, x, y)
 
 	-- 手套：第一次点选源格，第二次点目标格。
 	if self.tool == "glove" then
-		local col, row = self.board:cell_at(x, y)
+		local col, row = self.board:screen_cell_at(x, y)
 		if not col then
 			return
 		end
@@ -1812,7 +1831,7 @@ function M:mouse_button(app, button, state, x, y)
 	end
 
 	if self.selected then
-		local col, row = self.board:cell_at(x, y)
+		local col, row = self.board:screen_cell_at(x, y)
 		if col then
 			if self.world.iz then
 				local ok, reason = self.world:can_place_zombie(self.selected, row, col)

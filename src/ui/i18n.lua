@@ -187,6 +187,9 @@ local DICT = {
 		["adventure.whale_lesson"] = "白鲸骑士会从水路冲来，翻过植物后转身。高坚果也挡不住这次跳跃。",
 		["adventure.magnet_lesson"] = "相邻八格的磁力植物会用白线连成一组。试着在两组之间补种磁力植物，把它们连起来。磁力菇吸走铁器后需要消化，肥料可立即结束消化。",
 		["adventure.fog_belt_lesson"] = "传送带每 4 秒送来一张卡。铁桶坚果气球不怕三叶草，可以用磁力仙人掌击落，再让磁力菇吸走防具。",
+		["adventure.roof_lesson"] = "裸屋瓦先放花盆才能种地面植物。这一关已经备好花盆。左侧斜坡会挡住平射子弹，卷心菜投手可以抛过斜坡。",
+		["adventure.pogo_lesson"] = "跳跳僵尸能连续越过普通植物。高坚果可以挡掉他的弹跳杆，磁力菇也能把杆吸走。",
+		["adventure.corn_lesson"] = "玉米投手有四分之一的机会投出黄油，让僵尸定住 4 秒。遇到铁桶僵尸时，可以先用磁力菇吸走铁桶。",
 		["adventure.save_failed"] = "进度保存失败",
 		["adventure.save_retry"] = "重试保存",
 
@@ -437,6 +440,9 @@ local DICT = {
 		["adventure.whale_lesson"] = "Beluga riders charge through the pool, leap over plants, and turn around. Even a Tall-nut cannot stop the leap.",
 		["adventure.magnet_lesson"] = "Neighboring magnetic plants link into a network. Add magnetic plants between the groups to connect them. Magnet-shrooms digest the metal they collect. Fertilizer ends digestion immediately.",
 		["adventure.fog_belt_lesson"] = "The belt delivers a card every 4 seconds. Use a Magnet Cactus to bring down Bucknut-copters, then a Magnet-shroom to take their armor. Blover cannot blow them away.",
+		["adventure.roof_lesson"] = "Plant in the pots already on the roof. The slope blocks most straight shots, so use Cabbage-pults to lob over it.",
+		["adventure.pogo_lesson"] = "Pogo Zombies can jump over several plants. A Tall-nut stops them, and a Magnet-shroom can take their pogo sticks.",
+		["adventure.corn_lesson"] = "Kernel-pults have a one-in-four chance to throw butter that stops a zombie for four seconds. Magnet-shrooms can remove buckets.",
 		["adventure.save_failed"] = "Could not save progress",
 		["adventure.save_retry"] = "Retry saving",
 

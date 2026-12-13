@@ -143,6 +143,12 @@ function Actors.state_for(zombie, rig)
 	if zombie.underground and rig:has_state("dig") then
 		return "dig"
 	end
+	if zombie.kind == "PogoZombie" and zombie.metal then
+		return "walk"
+	end
+	if zombie.kind == "PogoZombie" and rig:has_state("walk2") then
+		return "walk2"
+	end
 	if (zombie.kind == "BalloonZombie" or zombie.kind == "IronBalloonZombie")
 		and not zombie.flying and rig:has_state("walk2") then
 		return "walk2"
@@ -223,7 +229,7 @@ function Actors:update(world, dt)
 			actor.entity = zombie
 			local state, once = Actors.state_for(zombie, actor.rig)
 			actor.rig:play(state, once)
-			actor.rig:update(dt)
+			actor.rig:update(zombie.state ~= "die" and (zombie.butter_timer or 0) > 1e-9 and 0 or dt)
 		end
 	end
 	for id in pairs(self.zombies) do
@@ -237,16 +243,17 @@ end
 function Actors:draw_plants(batch, world, placeholder, cw)
 	for _, plant in ipairs(world.plants) do
 		local actor = self.plants[plant.id]
+		local y = world.board:screen_y(plant.x, plant.y)
 		if actor then
-			actor.rig:draw(batch, plant.x, plant.y)
+			actor.rig:draw(batch, plant.x, y)
 		else
 			local look = self:appearance(plant.kind)
 			if look and look.sprite then
-				draw_portrait(batch, look, plant.x, plant.y, self.plant_h)
+				draw_portrait(batch, look, plant.x, y, self.plant_h)
 			elseif placeholder then
 				-- 真缺美术的实体（aliases.json 里记的 known gap）至少画个占位，
 				-- 否则玩家花了阳光却看不到自己种了什么。
-				placeholder(batch, plant)
+				placeholder(batch, plant, y)
 			end
 		end
 	end
@@ -268,11 +275,12 @@ function Actors:draw_zombies(batch, world)
 	table.sort(list, zombie_sort)
 	for _, zombie in ipairs(list) do
 		local actor = self.zombies[zombie.id]
+		local foot = world.board:screen_y(zombie.x, zombie.y)
 		if actor then
 			-- 魅惑后的僵尸向右走，骨架默认朝左，这里强制镜像。
 			local flip = zombie.charmed and true or zombie.flip
 			-- 飞行僵尸抬高一点，和地面单位拉开层次。
-			local zy = zombie.y - (zombie.flying and 26 * self.cell_scale or 0)
+			local zy = foot - (zombie.flying and 26 * self.cell_scale or 0)
 			if FLIP_TEST == 1 then
 				flip = true
 			elseif FLIP_TEST == 2 then
@@ -286,7 +294,7 @@ function Actors:draw_zombies(batch, world)
 			end
 		else
 			-- 立绘兜底不处理镜像：客户端僵尸立绘本身朝左，与 walk 默认朝向一致
-			draw_portrait(batch, self:appearance(zombie.kind), zombie.x, zombie.y, self.zombie_h)
+			draw_portrait(batch, self:appearance(zombie.kind), zombie.x, foot, self.zombie_h)
 		end
 	end
 end

@@ -502,6 +502,78 @@ do
 	H.check("铁桶坚果气球坠入水路时溺亡", not iron.flying and iron.state == "die" and iron.armor_hp == 0)
 end
 
+H.section("屋顶花盆")
+do
+	local level = H.level({ scene = "Roof", deck = { "Pot", "PeaShooter", "Pumpkin", "Caltrop" } })
+	level.roof_rules = true
+	local w = require("src.battle.world").new(level)
+	local board = w.board
+	for row = 1, board.rows do
+		for col = 1, board.cols do
+			local x = board:col_center(col)
+			local y = board:screen_y(x, board:row_bottom(row) - board.ch / 2)
+			local picked_col, picked_row = board:screen_cell_at(x, y)
+			assert(col == picked_col and row == picked_row)
+		end
+	end
+	H.check("屋顶斜坡五列连续上升并在第六列进入平面",
+		board:slope_offset(board:col_center(1)) > board:slope_offset(board:col_center(5))
+		and board:slope_offset(board:col_center(5)) > 0 and board:slope_offset(board:col_center(6)) == 0)
+	H.check("裸屋瓦拒绝地面植物和地刺，但允许花盆",
+		not w:can_plant(2, 3, "PeaShooter") and not w:can_plant(2, 3, "Caltrop") and w:can_plant(2, 3, "Pot"))
+	local pot = H.plant(w, "Pot", 2, 3)
+	H.check("花盆仍不能承托地刺", not w:can_plant(2, 3, "Caltrop"))
+	local pea = H.plant(w, "PeaShooter", 2, 3)
+	H.check("手套不能绕过屋顶承托规则", not w:can_move_plant(2, 3, 3, 3))
+	local shell = H.plant(w, "Pumpkin", 2, 3)
+	H.check("南瓜、射手和花盆在同一格正确叠层", shell.on == pea and pea.on == pot)
+	w:remove_plant(pot, "zombie_damage")
+	H.check("底部花盆被毁后，上层射手和南瓜一起移除", not w:plant_at(2, 3) and #w.plants == 0)
+end
+
+H.section("跳跳和大蒜")
+do
+	local w = H.world({ scene = "Night", deck = { "WallNut", "TallNut", "Magnetshroom", "IceShroom" } })
+	local first = H.plant(w, "WallNut", 8, 2)
+	local second = w:place_preplant { id = "WallNut", col = 7, row = 2 }
+	local tall = H.plant(w, "TallNut", 6, 2)
+	local pogo = H.spawn(w, "PogoZombie", 2)
+	pogo.x = first.x + 10
+	for _ = 1, 40 do
+		w:update_zombies(1 / 60)
+		if not pogo.metal then
+			break
+		end
+	end
+	H.check("两道普通坚果均被跳过，只有高坚果拦下并打掉弹跳杆",
+		pogo.x < second.x and pogo.x >= tall.x and not pogo.metal and pogo.vault_blocked
+		and first.hp == first.max_hp and second.hp == second.max_hp and tall.hp < tall.max_hp)
+	local magnet = H.plant(w, "Magnetshroom", 6, 4)
+	local armed = H.spawn(w, "PogoZombie", 4)
+	armed.x = magnet.x + w.board.cw
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
+	H.check("磁力菇能吸走跳杆，保留跳跳僵尸全部本体韧性",
+		not armed.metal and armed.vault_blocked and armed.hp == 720)
+	local untouched = H.spawn(w, "PogoZombie", 1)
+	local ice = H.plant(w, "IceShroom", 4, 3)
+	w:trigger_instant(ice, Rules.plants.IceShroom)
+	H.check("寒冰菇冻结失去跳杆的跳跳，持杆者只减速", armed.freeze_timer == 4
+		and untouched.metal and untouched.freeze_timer == 0 and untouched.cold)
+end
+do
+	local w = H.world({ scene = "Roof", deck = { "Garlic" } })
+	local garlic = H.plant(w, "Garlic", 5, 1)
+	local z = H.spawn(w, "NormalZombie", 1)
+	z.x = garlic.x + 10
+	w:update_zombies(1 / 60)
+	H.check("啃大蒜伤害按 15 结算并发起换行", garlic.hp == garlic.max_hp - 15 and z.reroute_row == 2)
+	for _ = 1, 30 do
+		w:update_zombies(1 / 60)
+	end
+	H.check("边行大蒜只向唯一相邻行改道，一次不会重复扣血",
+		z.row == 2 and z.y == w.board:row_bottom(2) and garlic.hp == garlic.max_hp - 15)
+end
+
 H.section("升级")
 do
 	local level = H.level({ scene = "Day", deck = { "Caltrop", "SpikeRock" } })

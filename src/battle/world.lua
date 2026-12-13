@@ -431,6 +431,14 @@ end
 local function terrain_ok(self, col, row, def, carrier)
 	local layer = def.layer or "Default"
 	local water = self.board:is_water(row, col)
+	if self.level.roof_rules and not def.air and layer ~= "Pot" then
+		if def.ground or def.soil then
+			return false, "屋顶没有土壤"
+		end
+		if not carrier or carrier.layer ~= "Pot" then
+			return false, "屋顶需要花盆"
+		end
+	end
 	if water and def.ground then
 		return false, "地刺不能种在水里"
 	end
@@ -514,7 +522,7 @@ function World:can_plant(col, row, kind, free, slot)
 	--   厚实土壤（土豆雷类）要裸土，不能垫睡莲；
 	--   南瓜/浮空层可以压在已有植物上，同一层每格只一株；
 	--   合理密植（小喷菇家族）同层每格最多 3 株，且不和普通植物混种。
-	-- 不照抄的部分：屋顶强制花盆——本版 35 张不带花盆的屋顶卡池会无解。
+	-- 屋顶冒险启用花盆约束，配方关由各关自己的卡池和地形决定。
 	local key = col * 100 + row
 	local existing = self.grid[key]
 	local layer = def.layer or "Default"
@@ -523,6 +531,13 @@ function World:can_plant(col, row, kind, free, slot)
 	local carrier = existing and PLATFORM_LAYER[existing.layer] and not existing.occupant and existing or nil
 	if upgrade and existing.on and PLATFORM_LAYER[existing.on.layer] then
 		carrier = existing.on
+	end
+	if self.level.roof_rules and def.stack and not carrier then
+		local lower = existing
+		while lower and lower.layer ~= "Pot" do
+			lower = lower.on
+		end
+		carrier = lower
 	end
 	if existing and ((kind == "Present" and self.level.present_plants) or kind == "PresentZombie") then
 		return false, "礼盒需放在空格"
@@ -1355,9 +1370,13 @@ local FREEZE_CAP_STEP = 100
 local FREEZE_CAP_MAX = 400
 local ICE_PEA_FREEZE_VALUE = 10
 
+local function pogo_armed(zombie)
+	return zombie.kind == "PogoZombie" and zombie.metal
+end
+
 local function freeze_zombie(self, zombie, seconds)
 	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie" or zombie.kind == "KirovZombie"
-		or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
+		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
 	end
 	zombie.freeze_timer = math.max(zombie.freeze_timer or 0, seconds or FREEZE_TIME)
@@ -1380,7 +1399,8 @@ local function add_freeze_value(self, zombie, amount)
 	if not zombie or zombie.state == "die" or zombie.kind == "DriverZombie" or (zombie.freeze_timer or 0) > 0 then
 		return
 	end
-	if zombie.underground or zombie.kind == "KirovZombie" or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
+	if zombie.underground or zombie.kind == "KirovZombie" or pogo_armed(zombie)
+		or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
 	end
 	zombie.freeze_cap = zombie.freeze_cap or FREEZE_CAP_START
@@ -1507,9 +1527,17 @@ end
 
 -- 射手索敌：只认前方同一行的敌对目标（允许半个格的贴身容差）；
 -- 飞行僵尸只有带 air_target 的植物能打，否则豌豆会对着气球空放。
+local function flat_range(self, x, def, range, air)
+	if self.level.roof_rules and self.board:slope_offset(x) > 0 then
+		local cap = air and 1.5 or def.id == "SmallPuff" and 1 or 1.2
+		return math.min(range or math.huge, cap)
+	end
+	return range
+end
+
 local function target_in_row(self, row, x, def)
 	local min_x = x - self.board.cw * 0.2
-	local sight = def.sight_cells or def.range_cells
+	local sight = flat_range(self, x, def, def.sight_cells or def.range_cells, false)
 	local max_x = sight and x + self.board.cw * sight or self.board.right + 80
 	for _, z in ipairs(self.zombies) do
 		if z.row == row and z.x >= min_x and z.x <= max_x and flat_target(self, z, def.air_target) then
@@ -1856,7 +1884,7 @@ function World:spawn_zombie(kind, row)
 		silenced = 0,
 		armor_hp = armor,
 		armor2_hp = armor2,
-		metal = def.metal == true,
+		metal = def.metal == true or kind == "PogoZombie",
 		flying = def.flying == true,
 		underground = kind == "MinerZombie",
 		kirov_bomb_timer = kind == "KirovZombie" and 3 or nil,
@@ -2182,12 +2210,16 @@ function World:fire_projectile(plant, def)
 			return nil
 		end
 		opts = opts or {}
+		local range = def.range_cells
+		if not (opts.arc or opts.arc_target or opts.homing or opts.cattail_target or opts.vx or opts.dir == -1) then
+			range = flat_range(self, plant.x, def, range, opts.air_only)
+		end
 		local p = {
 			id = self.next_id,
 			kind = opts.kind or kind,
 			row = row,
 			x = opts.x or (mx + (opts.x_offset or 0)),
-			end_x = def.range_cells and plant.x + self.board.cw * def.range_cells,
+			end_x = range and plant.x + self.board.cw * range,
 			-- 跨行弹道要跟着目标行走：只改 row 不改 y 会把三发豌豆叠在同一行。
 			y = opts.y or (self.board:row_bottom(row) + muzzle_dy),
 			dmg = opts.dmg or def.dmg,
@@ -2250,7 +2282,7 @@ function World:fire_projectile(plant, def)
 				end
 			end
 		end
-	elseif plant.kind == "Cabbagepult" then
+	elseif plant.kind == "Cabbagepult" or plant.kind == "Cornpult" then
 		local target
 		for _, zombie in ipairs(self.zombies) do
 			if hostile(zombie) and not zombie.flying and not zombie.underground and zombie.row == plant.row
@@ -2259,10 +2291,17 @@ function World:fire_projectile(plant, def)
 			end
 		end
 		if target then
-			local shot = add(plant.row, { arc_target = target })
+			local corn = plant.kind == "Cornpult"
+			local butter = corn and self.rng(4) == 1
+			local shot = add(plant.row, {
+				kind = corn and (butter and "butter" or "kernel") or "cabbage",
+				dmg = butter and 40 or def.dmg,
+				arc_target = target,
+			})
 			shot.travel = math.max(0.35, math.abs(target.x - shot.x) / Rules.pea_speed)
 			shot.progress = 0
 			shot.start_x, shot.start_y = shot.x, shot.y
+			shot_anim = butter and "shoot2" or "shoot"
 			fired = true
 		end
 	elseif proj == "lob" or proj == "cannon" then
@@ -2278,8 +2317,10 @@ function World:fire_projectile(plant, def)
 		end
 	elseif plant.kind == "Cactus" or plant.kind == "LanternCactus" or plant.kind == "MagnetCactus" then
 		local air = false
+		local range = flat_range(self, plant.x, def, def.range_cells, true)
+		local limit = range and plant.x + range * self.board.cw or math.huge
 		for _, z in ipairs(self.zombies) do
-			if hostile(z) and z.flying and z.row == plant.row and z.x >= plant.x then
+			if hostile(z) and z.flying and z.row == plant.row and z.x >= plant.x and z.x <= limit then
 				air = true
 				break
 			end
@@ -2415,7 +2456,7 @@ local function update_magnet(self, plant, dt, basic)
 	local best, distance
 	for _, zombie in ipairs(self.zombies) do
 		if hostile(zombie) and zombie.metal and (not zombie.flying or not basic and zombie.kind ~= "IronBalloonZombie")
-			and (zombie.armor_hp > 0 or has_jackbox(zombie.kind) or zombie.underground) then
+			and (zombie.armor_hp > 0 or has_jackbox(zombie.kind) or zombie.underground or pogo_armed(zombie)) then
 			local dx = (zombie.x - plant.x) / self.board.cw
 			local dy = (zombie.y - plant.y) / self.board.ch
 			local gap = basic and dx * dx + dy * dy or math.abs(dx)
@@ -2441,6 +2482,9 @@ local function update_magnet(self, plant, dt, basic)
 	best.hp = best.hp - best.armor_hp
 	best.armor_hp, best.armor2_hp = 0, 0
 	best.metal, best.underground = false, false
+	if best.kind == "PogoZombie" then
+		best.vault_blocked = true
+	end
 	emit(self, { type = "magnet", kind = best.kind, row = best.row, x = best.x, y = best.y })
 	if best.hp <= 0 or best.kind == "IronBalloonZombie" then
 		kill_zombie(self, best, "magnet")
@@ -2739,7 +2783,10 @@ function World:update_projectiles(dt)
 			p.y = p.start_y + (ty - p.start_y) * t - self.board.ch * 4 * t * (1 - t)
 			if t == 1 then
 				if hostile(target) and not target.flying then
-					damage_zombie(self, target, p.dmg, "lob", true, p)
+					local killed = damage_zombie(self, target, p.dmg, "lob", true, p)
+					if not killed and p.kind == "butter" and not (pogo_armed(target) or target.underground) then
+						target.butter_timer = 4
+					end
 				end
 				table.remove(self.projectiles, i)
 			end
@@ -2843,6 +2890,10 @@ function World:update_projectiles(dt)
 			p.x = p.x + Rules.pea_speed * dir * dt
 			if p.end_x then
 				p.x = math.min(p.x, p.end_x)
+			end
+			if self.level.roof_rules then
+				-- 斜坡移动的是地面投影，平射弹在屏幕上保持出膛时的高度。
+				p.y = p.y + self.board:slope_offset(start_x) - self.board:slope_offset(p.x)
 			end
 			local hit
 			for _, z in ipairs(self.zombies) do
@@ -2969,6 +3020,9 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		return self.time < zombie.driver_charge_until and def.speedCells or 0.15
 	end
 	local pole_lost = zombie.vaulted or zombie.vault_blocked
+	if zombie.kind == "PogoZombie" then
+		pole_lost = not pogo_armed(zombie)
+	end
 	local speed = dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
 	if BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and not zombie.flying then
 		speed = 0.1
@@ -2999,6 +3053,22 @@ local function drop_kirov_bomb(self, zombie, row, damage, dt)
 	end
 end
 
+local GARLIC_TURN_TIME = 0.5
+
+local function garlic_lane(self, plant)
+	local board, row, col = self.board, plant.row, plant.col
+	local wet = board:is_water(row, col)
+	local before = row > 1 and board:is_water(row - 1, col) == wet
+	local after = row < board.rows and board:is_water(row + 1, col) == wet
+	if before and after then
+		return row + (self.rng(2) == 1 and -1 or 1)
+	elseif before then
+		return row - 1
+	elseif after then
+		return row + 1
+	end
+end
+
 function World:update_zombies(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	local duel_rows
@@ -3018,17 +3088,32 @@ function World:update_zombies(dt)
 				table.remove(self.zombies, i)
 			end
 		elseif def then
+			local buttered = (z.butter_timer or 0) > 1e-9
+			if buttered then
+				z.butter_timer = math.max(0, z.butter_timer - dt)
+			end
 			if (z.freeze_timer or 0) > 0 then
 				-- 冻结：停止移动与啃咬，寒冷计时也不流失（客户端 freezeSpeed = 0），
 				-- 冻结值在此期间不累计。
 				z.freeze_timer = z.freeze_timer - dt
-			else
+			elseif not buttered then
 				if z.slow_timer > 0 then
 					z.slow_timer = math.max(0, z.slow_timer - dt)
 					if z.slow_timer == 0 then
 						z.cold = false
 					end
 				end
+			if z.reroute_row then
+				z.reroute_left = math.max(0, z.reroute_left - dt)
+				local from = self.board:row_bottom(z.row)
+				local to = self.board:row_bottom(z.reroute_row)
+				z.y = to + (from - to) * (z.reroute_left / GARLIC_TURN_TIME)
+				if z.reroute_left <= 1e-9 then
+					z.row, z.y = z.reroute_row, to
+					z.reroute_row, z.reroute_left = nil, nil
+				end
+				goto continue
+			end
 				local cold = z.slow_timer > 0 and COLD_SPEED or 1
 			local rage = z.jackbox_rage and 2 or (def.rage and z.hp < z.max_hp * 0.5 and 1.5 or 1)
 			if z.underground then
@@ -3124,10 +3209,13 @@ function World:update_zombies(dt)
 					if def.dance_minion then
 						dancing_speed = dance_speed(self, z, def, target, dt * cold)
 					end
-					if target and def.vault and not (z.vaulted or z.vault_blocked) then
+					if target and def.vault and not z.vault_blocked and (not z.vaulted or pogo_armed(z)) then
 						local whale = z.kind == "SnowDolphinrider"
 						if not whale and blocks_vault(target) then
 							z.vault_blocked = true
+							if z.kind == "PogoZombie" then
+								z.metal = false
+							end
 						else
 							z.vaulted = true
 							if whale then
@@ -3170,6 +3258,13 @@ function World:update_zombies(dt)
 						local hypnotized = target.kind == "HypnoShroom" and not target.asleep
 						if hypnotized then
 							target.hp = 0
+						elseif target.kind == "Garlic" then
+							local reroute = garlic_lane(self, target)
+							target.hp = target.hp - (reroute and 15 or 30 * rage * cold * dt)
+							if reroute then
+								z.reroute_row, z.reroute_left = reroute, GARLIC_TURN_TIME
+								z.state = "walk"
+							end
 						else
 							target.hp = target.hp - def.dps * rage * cold * dt
 						end
@@ -3380,6 +3475,13 @@ function World:hash()
 		mix(code_of(z.state))
 		mix(q(z.slow_timer))
 		mix(q(z.freeze_timer))
+		if z.butter_timer then
+			mix(q(z.butter_timer))
+		end
+		if z.reroute_row then
+			mix(z.reroute_row)
+			mix(q(z.reroute_left))
+		end
 		mix(z.cold and 1 or 0)
 		mix(q(z.freeze_value))
 		mix(q(z.freeze_cap))
@@ -3403,6 +3505,9 @@ function World:hash()
 		if z.kind == "MinerZombie" or z.kind == "SnowDolphinrider" then
 			mix(z.underground and 1 or 0)
 			mix(z.moving_right and 1 or 0)
+		end
+		if z.kind == "PogoZombie" then
+			mix(z.metal and 1 or 0)
 		end
 		mix(z.vaulted and 1 or z.vault_blocked and 2 or 0)
 		if z.driver_charge_until then

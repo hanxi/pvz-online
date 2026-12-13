@@ -84,6 +84,7 @@ function Board.of(key)
 		y = y,
 		art = scene.art,   -- 背景贴图的网格锚点与可选的草纹格距
 		slope = scene.slope or 0,
+		slope_columns = scene.slopeColumns or 0,
 		nightTint = scene.nightTint and true or false,
 		fog = scene.fog and true or false,
 		waterRows = scene.waterRows or {},
@@ -112,6 +113,28 @@ function Board:cell_at(x, y)
 		return col, row
 	end
 	return nil
+end
+
+-- 战斗逻辑仍在等距的行内结算，屋顶的前五列在屏幕上往左下方延伸。
+function Board:slope_offset(x)
+	local cols = self.slope_columns or 0
+	if cols == 0 then
+		return 0
+	end
+	return -self.slope * math.max(0, math.min(cols, cols - (x - self.left) / self.cw))
+end
+
+function Board:screen_y(x, y)
+	return y + self:slope_offset(x)
+end
+
+function Board:screen_cell_at(x, y)
+	return self:cell_at(x, y - self:slope_offset(x))
+end
+
+function Board:screen_cell_rect(col, row)
+	local x, y, w, h = self:cell_rect(col, row)
+	return x, self:screen_y(x + w / 2, y), w, h
 end
 
 -- 水面判定：整行水（泳池）或逐格水（River 竖向河道）

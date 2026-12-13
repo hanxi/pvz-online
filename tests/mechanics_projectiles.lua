@@ -350,6 +350,69 @@ do
 	H.check("落点邻行溅射", hp_lost(adj) > 0)
 end
 
+H.section("斜坡弹道")
+do
+	local level = H.level({ scene = "Roof", deck = { "Pot", "PeaShooter", "Cabbagepult" } })
+	level.roof_rules = true
+	local w = require("src.battle.world").new(level)
+	for _, pos in ipairs({ { 2, 3 }, { 2, 4 }, { 7, 5 } }) do
+		w:place_preplant { id = "Pot", col = pos[1], row = pos[2] }
+	end
+	local flat = H.plant(w, "PeaShooter", 2, 3)
+	local lob = H.plant(w, "Cabbagepult", 2, 4)
+	local plateau = w:place_preplant { id = "PeaShooter", col = 7, row = 5 }
+	local too_far = z(w, "NormalZombie", 3, 5)
+	local across = z(w, "NormalZombie", 4, 6)
+	z(w, "NormalZombie", 5, 10)
+	H.check("斜坡射手不瞄准 1.2 格外，投手与平面射手仍可索敌",
+		not w:fire_projectile(flat, Rules.plants.PeaShooter)
+		and w:fire_projectile(lob, Rules.plants.Cabbagepult)
+		and w:fire_projectile(plateau, Rules.plants.PeaShooter))
+	local close = z(w, "NormalZombie", 3, 3)
+	assert(w:fire_projectile(flat, Rules.plants.PeaShooter))
+	local pea = w.projectiles[#w.projectiles]
+	H.near("斜坡豌豆最多前进 1.2 格", pea.end_x, flat.x + w.board.cw * 1.2, 1e-6)
+	local screen_y = w.board:screen_y(pea.x, pea.y)
+	w:update_projectiles(1 / 60)
+	H.near("斜坡豌豆出膛后保持水平", w.board:screen_y(pea.x, pea.y), screen_y, 1e-6)
+	for _ = 1, 180 do
+		w:update_projectiles(1 / 60)
+	end
+	H.check("斜坡近处命中，远处豌豆未误伤且投掷越过斜坡", hp_lost(close) == 20
+		and hp_lost(too_far) == 0 and hp_lost(across) == 40)
+end
+
+H.section("玉米粒和黄油")
+do
+	local w = world({ "Cornpult" })
+	local plant = H.plant(w, "Cornpult", 3, 2)
+	local target = z(w, "DoorZombie", 2, 6)
+	local other = z(w, "NormalZombie", 3, 6)
+	local shield = target.armor2_hp
+	w.rng = function(n) assert(n == 4); return 4 end
+	assert(w:fire_projectile(plant, Rules.plants.Cornpult))
+	w:update_projectiles(3)
+	H.check("玉米粒单体造成 20 伤害并越过铁门", hp_lost(target) == 20 and target.armor2_hp == shield
+		and hp_lost(other) == 0 and not target.butter_timer)
+	w.rng = function(n) assert(n == 4); return 1 end
+	assert(w:fire_projectile(plant, Rules.plants.Cornpult))
+	w:update_projectiles(3)
+	H.check("黄油额外造成 40 伤害，定身 4 秒但不冻结", hp_lost(target) == 60 and target.butter_timer == 4
+		and target.freeze_timer == 0 and not target.cold)
+	local x = target.x
+	for _ = 1, 240 do
+		w:update_zombies(1 / 60)
+	end
+	H.eq("四秒内僵尸不会移动", target.x, x)
+	w:update_zombies(1 / 60)
+	H.check("黄油结束后恢复移动", target.x < x)
+
+	local pogo = z(w, "PogoZombie", 2, 5)
+	assert(w:fire_projectile(plant, Rules.plants.Cornpult))
+	w:update_projectiles(3)
+	H.check("持杆跳跳承受黄油伤害但免疫定身", hp_lost(pogo) == 40 and not pogo.butter_timer)
+end
+
 H.section("追踪")
 do
 	local w = H.world({ scene = "Pool", deck = { "CattailPlant", "LilyPad" } })
