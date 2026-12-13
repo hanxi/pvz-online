@@ -506,8 +506,8 @@ local function twenty_seventh_lawn()
 		sun = 0,
 		seed = 20270104,
 		conveyor = { interval = 3, first_delay = 3, capacity = 8, list = {
-			"PeaShooter", "LilyPad", "ThreePeater", "WallNut",
-			"Tanglekelp", "Squash", "Jalapeno", "TorchWood",
+			"LilyPad", "LilyPad", "Squash", "ThreePeater", "ThreePeater",
+			"TorchWood", "Jalapeno", "Caltrop", "Tanglekelp", "WallNut",
 		} },
 		waves = {
 			{ at = 27, list = { "NormalZombie" }, rows = { 2 } },
@@ -515,9 +515,14 @@ local function twenty_seventh_lawn()
 			{ at = 71, list = { "DriverZombie", "NormalZombie" }, rows = { 5, 6 } },
 			{ at = 97, list = { "FlagZombie", "SnorkleZombie", "NormalZombie" }, rows = { 2, 4, 1 }, big = true },
 			{ at = 126, list = { "Dolphinrider", "BucketZombie" }, rows = { 3, 5 } },
-			{ at = 153, list = { "DriverZombie", "ConeZombie", "SnorkleZombie" }, rows = { 6, 2, 3 } },
-			{ at = 185, list = { "FlagZombie", "Dolphinrider", "SnorkleZombie", "ConeZombie", "BucketZombie" },
-				rows = { 5, 4, 3, 6, 1 }, big = true, final = true },
+			{ at = 153, list = { "FlagZombie", "DriverZombie", "ConeZombie", "SnorkleZombie" },
+				rows = { 1, 6, 2, 3 }, big = true },
+			{ at = 182, list = { "Dolphinrider", "NormalZombie" }, rows = { 4, 2 } },
+			{ at = 210, list = { "FlagZombie", "Dolphinrider", "SnorkleZombie", "ConeZombie", "BucketZombie" },
+				rows = { 5, 4, 3, 6, 1 }, big = true },
+			{ at = 235, list = { "ConeZombie", "SnorkleZombie", "DriverZombie" }, rows = { 2, 4, 1 } },
+			{ at = 267, list = { "FlagZombie", "DriverZombie", "Dolphinrider", "SnorkleZombie", "ConeZombie" },
+				rows = { 2, 5, 3, 4, 6 }, big = true, final = true },
 		},
 	}
 end

@@ -1909,6 +1909,12 @@ do
 	local belt_battle = setmetatable({}, { __index = Battle })
 	belt_battle:enter(app, SWITCH.params)
 	local belt_world = belt_battle.world
+	check("第 27 关有四次旗波且最后一次收官", flag_count(belt_world) == 4
+		and belt_world.level.waves[#belt_world.level.waves].big
+		and belt_world.level.waves[#belt_world.level.waves].final)
+	local belt_pool = belt_world.level.conveyor.list
+	check("第 27 关睡莲和三线射手各占两个抽卡位置，地刺可抽取",
+		table.concat(belt_pool, ",") == "LilyPad,LilyPad,Squash,ThreePeater,ThreePeater,TorchWood,Jalapeno,Caltrop,Tanglekelp,WallNut")
 	check("第 27 关开场传送带为空", belt_world.sun == 0 and #belt_world.conveyor.items == 0)
 	for _ = 1, 179 do
 		belt_world:tick(1 / 60)
@@ -1950,7 +1956,8 @@ do
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" then
 				local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
-				if zombie.kind == "DriverZombie" and w:plant(1, zombie.row, "Jalapeno") then
+				if zombie.kind == "DriverZombie"
+					and (col and w:plant(col, row, "Caltrop") or w:plant(1, zombie.row, "Jalapeno")) then
 					return
 				elseif col then
 					if zombie.in_water and w:plant(col, row, "Tanglekelp") then
@@ -1963,7 +1970,7 @@ do
 		end
 		for _, row in ipairs({ 2, 3, 4, 5, 6, 1 }) do
 			for col = 2, 4 do
-				if w:plant(col, row, "ThreePeater") or w:plant(col, row, "PeaShooter") then
+				if w:plant(col, row, "ThreePeater") then
 					return
 				elseif w:plant(col, row, "LilyPad") then
 					return
