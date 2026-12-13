@@ -126,7 +126,11 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)
 
-`Plant.Die` 在 `0x20da468–0x20da4b0` 查询并移除本格扶梯。Lua 移除同格任意一层植物时也会清梯，融合替换则经由移除旧植株触发。`Zombie.GetLadder`（`0x22e12c8`）在首次接触同一架扶梯时写入 1 秒的攀爬计时。Lua 目前仍按棋盘格绕过障碍，保留已有的体型过滤，单独的攀爬计时和动画待核对接入。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)
+`Plant.Die` 在 `0x20da468–0x20da4b0` 查询并移除本格扶梯。Lua 移除同格任意一层植物时也会清梯，融合替换则经由移除旧植株触发。
+
+`Zombie.CanAttack` 在 `0x22e0f04–0x22e0f1c` 调用 `GetLadder`，梯子生效时跳过对该格植物的啃咬。`GetLadder`（`0x22e12c8`）按列、行记录上次触发位置，开始计时后持续 1 秒。计时期间接触另一架梯子不会重置，结束后也不会在原格重复触发。`Zombie.OnAnimatorMove`（`0x22dc7e4–0x22dc830`）每帧将 `deltaTime` 从横向根运动量中扣除，`OnFixedUpdate`（`0x22dcd90–0x22dcdc8`）将累计位移施加到刚体。完整计时额外向左移动 1 Unity 单位，即约 0.741 格。扶梯加成沿水平方向施加，地面子弹仍能命中。
+
+Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体型和小鬼可以通行，巨型僵尸继续受该格阻挡。`Gargantuar.GetLadder`（`0x226bf28`）固定返回假。拆掉扶梯不会中途清空计时。原版代码在 `OnAnimatorMove` 中只因击飞效果跳过这段根运动。Lua 让已启动的扶梯位移在冻结和黄油期间继续推进，普通步行与啃咬照常受控。这两种控制叠加的结论来自静态分析与 Lua 回归，待实机复测。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸) · [Unity 动画位移回调](https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/monobehaviour/onanimatormove)
 
 `Magnetshroom.TryAttrackZombie` 在 `0x214e4a4–0x214e4e4` 对手持的普通扶梯写入 `BucketType.Ladder=7`，调用 `LoseLadder` 并转交装备。`SearchZombieWithIron` 在 `0x214e164–0x214e1e4` 移除已架设的普通扶梯并复制道具，红梯在此前的 `0x214e0bc–0x214e0c0` 被排除。两条普通扶梯路径均可拾取，磁力菇消化后销毁，磁力三叶草消化后释放到场上。Lua 复用现有的铁器拾取和过期计时，红梯行为待单独核对。 [扶梯](https://wiki.biligame.com/pvzrh/扶梯)
 

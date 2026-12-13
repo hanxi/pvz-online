@@ -336,6 +336,7 @@ local function project_zombie(id, z)
 	local tags = z.tags or {}
 	local crushes = id == "DriverZombie" or id == "CatapultZombie" or id == "CherryCatapultZombie"
 		or id == "IronGargantuar"
+	local size = z.bodySize
 	return {
 		id = id,
 		name = z.name or id,
@@ -383,6 +384,9 @@ local function project_zombie(id, z)
 		lays_ice = Traits.ice_rider(id),
 		ice_rider = Traits.ice_rider(id),
 		crushes = crushes,
+		-- 旧配表缺体型时沿用原有的巨人与碾压单位判定。
+		uses_ladders = not crushes and (size == "标准" or size == "小鬼" or size == "标准/低矮"
+			or not size and not id:find("Gargantuar", 1, true)),
 		art = z.art,
 	}
 end

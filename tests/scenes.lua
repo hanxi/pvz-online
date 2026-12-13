@@ -2538,6 +2538,12 @@ do
 			zombie.x = target.x + 10
 			for _ = 1, 31 do battle.host:advance() end
 			check("第 40 关扶梯在放置动画后架到铁桶坚果上", w.ladders[503] == target)
+			battle.host:advance()
+			local start_x = zombie.x
+			for _ = 1, 20 do battle.host:advance() end
+			check("第 40 关的扶梯僵尸架好后加速越过铁桶坚果",
+				zombie.x < target.x and start_x - zombie.x > w.board.cw * 0.25
+				and zombie.ladder_climb_left and target.hp == target.max_hp)
 			local magnet = w:place_preplant { id = "Magnetshroom", col = 4, row = 3 }
 			magnet.asleep = false
 			battle.host:advance()

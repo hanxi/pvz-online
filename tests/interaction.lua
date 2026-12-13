@@ -949,6 +949,64 @@ end
 
 H.section("屋顶僵尸与防御")
 do
+	local Rules = require "src.battle.rules"
+	local w = H.world({ scene = "Roof" })
+	local function ladder_at(col, row)
+		local plant = w:place_preplant { id = "WallNut", col = col, row = row }
+		w.ladders[col * 100 + row] = plant
+		return plant
+	end
+	local nut = ladder_at(5, 2)
+	local second_nut = ladder_at(7, 2)
+	local walker = H.spawn(w, "NormalZombie", 2)
+	walker.x = nut.x + 10
+	H.tick_once(w)
+	local x, y, hp = walker.x, walker.y, walker.hp
+	H.check("走上扶梯触发一秒位移，僵尸留在地面", walker.ladder_climb_left == 1
+		and walker.state == "walk" and not walker.flying)
+	w.projectiles = { { kind = "pea", row = 2, x = x - 14, y = y - 45, dmg = 20 } }
+	w:update_projectiles(1 / 60)
+	H.eq("扶梯上的僵尸仍受地面子弹伤害", walker.hp, hp - 20)
+	H.tick(w, 1)
+	local walk_speed = Rules.zombie_speed(Rules.zombies.NormalZombie, w.board.cw)
+	local ladder_speed = w.board.cw * 100 / 135
+	H.near("一秒内在步速基础上额外推进一个 Unity 单位", x - walker.x, walk_speed + ladder_speed, 1e-6)
+	H.check("攀爬结束时高度不变且坚果未被啃咬", walker.y == y and not walker.ladder_climb_left and nut.hp == nut.max_hp)
+	walker.x = nut.x + 10
+	H.tick_once(w)
+	H.check("同一位置的梯子不会反复启动加速", not walker.ladder_climb_left)
+	walker.x = second_nut.x + 10
+	H.tick_once(w)
+	H.check("另一架梯子可以重新启动加速", walker.ladder_climb_left == 1)
+	H.tick(w, 0.5)
+	w:remove_plant(second_nut, "shovel")
+	x = walker.x
+	walker.freeze_timer = 0.25
+	H.tick(w, 0.25)
+	H.near("冻结停止步行，已经开始的扶梯位移继续", x - walker.x, ladder_speed * 0.25, 1e-6)
+	x = walker.x
+	walker.butter_timer = 0.25
+	H.tick(w, 0.25)
+	H.near("黄油期间完成已拆扶梯的剩余位移", x - walker.x, ladder_speed * 0.25, 1e-6)
+	H.check("该格梯子已清除且位移计时已结束", not w.ladders[702] and not walker.ladder_climb_left)
+
+	local imp_nut, giant_nut, elephant_nut = ladder_at(5, 3), ladder_at(5, 4), ladder_at(5, 5)
+	local imp, giant, elephant = H.spawn(w, "ImpZombie", 3), H.spawn(w, "Gargantuar", 4), H.spawn(w, "ElephantZombie", 5)
+	imp.x, giant.x, elephant.x = imp_nut.x + 10, giant_nut.x + 10, elephant_nut.x + 10
+	H.tick_once(w)
+	H.check("小鬼可以用扶梯，巨人与巨型僵尸继续攻击", imp.ladder_climb_left == 1
+		and giant.state == "attack" and not giant.ladder_climb_left
+		and elephant.state == "attack" and not elephant.ladder_climb_left)
+	local edge_nut = ladder_at(1, 1)
+	local edge_walker = H.spawn(w, "NormalZombie", 1)
+	edge_walker.x = edge_nut.x + 10
+	H.tick_once(w)
+	edge_walker.freeze_timer = 1
+	H.tick(w, 0.85)
+	H.check("冻结中的扶梯位移到达家门口会触发割草机", w.mowers[1].used and edge_walker.state == "die")
+end
+
+do
 	local w = H.world({ scene = "Day", deck = { "WallNut", "Magnetshroom" } })
 	local nut = H.plant(w, "WallNut", 5, 2)
 	local ladder = w:spawn_zombie("LadderZombie", 2)

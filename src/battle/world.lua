@@ -24,6 +24,7 @@ local CAB_PULTS = { Cabbagepult = true, SilverCabbage = true, GoldCabbage = true
 local MACHINE_NUT = "MachineNut-3"
 local MACHINE_TYPES = { "red", "blue", "yellow" }
 local ROLLING_SPEED_SCALE = 100 / 135
+local LADDER_CLIMB_SPEED = 100 / 135
 local CORN_PULTS = { Cornpult = 40, SilverCorn = 60, GoldCorn = 80 }
 local TORCH_PEAS = {
 	PeaShooter = true, ThreePeater = true, DoubleShooter = true, GatlingPea = true,
@@ -1442,28 +1443,37 @@ local function row_buckets(world, key, list)
 	return idx
 end
 
-local function find_target(self, zombie, rows, crushes)
+local function find_target(self, zombie, rows, def)
 	-- 同行的植物里，挡住僵尸去路（植物中心在僵尸左侧 30px 内）的那个
 	local b = rows[zombie.row]
 	if not b then
 		return nil
 	end
 	local best, best_x
+	local ladder_key, ladder_x
 	local facing = zombie.moving_right and -1 or 1
-	local climbs = not crushes and not zombie.kind:find("Gargantuar", 1, true)
+	local climbs = def.uses_ladders and not zombie.flying
 	for i = 1, b.n do
 		local plant = b[i]
 		if plant.hp > 0 and targetable(plant)
-			and not (climbs and self.ladders[plant.col * 100 + plant.row])
-			and (crushes or plant.kind ~= "Caltrop" and plant.kind ~= "SpikeRock") then
+			and (def.crushes or plant.kind ~= "Caltrop" and plant.kind ~= "SpikeRock") then
 			local front = plant.x * facing
 			local gap = zombie.x * facing - front
 			if gap >= -20 and gap <= Rules.zombie_attack_range + 14 then
-				if not best or front > best_x or (front == best_x and plant.id > best.id) then
+				local key = climbs and plant.col * 100 + plant.row
+				if key and self.ladders[key] then
+					if not ladder_x or front > ladder_x then
+						ladder_key, ladder_x = key, front
+					end
+				elseif not best or front > best_x or (front == best_x and plant.id > best.id) then
 					best, best_x = plant, front
 				end
 			end
 		end
+	end
+	if ladder_key and (not best_x or ladder_x > best_x) and not zombie.ladder_climb_left
+		and zombie.last_ladder ~= ladder_key then
+		zombie.last_ladder, zombie.ladder_climb_left = ladder_key, 1
 	end
 	return best
 end
@@ -4085,6 +4095,22 @@ local function roll_collision(self, zombie, target)
 	end
 end
 
+local function check_lawn_edge(self, zombie)
+	if zombie.x > self.board.left + 8 then
+		return
+	end
+	local mower = self.mowers[zombie.row]
+	if mower and not mower.used then
+		mower.used = true
+		mower.active = true
+		emit(self, { type = "mower", row = zombie.row })
+	elseif zombie.x <= self.board.left - 30 then
+		self.state = "lost"
+		emit(self, { type = "lose" })
+		return true
+	end
+end
+
 function World:update_zombies(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	local duel_rows
@@ -4104,12 +4130,25 @@ function World:update_zombies(dt)
 				table.remove(self.zombies, i)
 			end
 		elseif def then
+			local climbing = z.ladder_climb_left
+			if climbing then
+				-- 扶梯的根运动按实际帧时间推进，不乘普通走路的速度倍率。
+				local elapsed = math.min(dt, climbing)
+				z.x = z.x - LADDER_CLIMB_SPEED * self.board.cw * elapsed
+				local left = climbing - elapsed
+				z.ladder_climb_left = left > 1e-9 and left or nil
+			end
 			local buttered = (z.butter_timer or 0) > 1e-9
 			if buttered then
 				z.butter_timer = math.max(0, z.butter_timer - dt)
 			end
-			if (z.freeze_timer or 0) > 0 then
-				-- 冻结：停止移动与啃咬，寒冷计时也不流失（客户端 freezeSpeed = 0），
+			local frozen = (z.freeze_timer or 0) > 0
+			if climbing and (frozen or buttered) and not (self.iz or z.charmed or z.moving_right)
+				and check_lawn_edge(self, z) then
+				return
+			end
+			if frozen then
+				-- 冻结：停止普通移动与啃咬，寒冷计时也不流失（客户端 freezeSpeed = 0），
 				-- 冻结值在此期间不累计。
 				z.freeze_timer = z.freeze_timer - dt
 			elseif not buttered then
@@ -4259,7 +4298,7 @@ function World:update_zombies(dt)
 					end
 					local target
 					if not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
-						target = find_target(self, z, plant_rows, def.crushes)
+						target = find_target(self, z, plant_rows, def)
 					end
 					if target and z.kind == "LadderZombie" and z.armor2_hp > 0 and not z.charmed
 						and Rules.plants[target.kind].ladder_target
@@ -4402,17 +4441,8 @@ function World:update_zombies(dt)
 								table.remove(self.zombies, i)
 							end
 						end
-					elseif z.x <= self.board.left + 8 then
-						local mower = self.mowers[z.row]
-						if mower and not mower.used then
-							mower.used = true
-							mower.active = true
-							emit(self, { type = "mower", row = z.row })
-						elseif z.x <= self.board.left - 30 then
-							self.state = "lost"
-							emit(self, { type = "lose" })
-							return
-						end
+					elseif check_lawn_edge(self, z) then
+						return
 					end
 				end
 			end
@@ -4760,6 +4790,10 @@ function World:hash()
 		if z.ladder_target then
 			mix(z.ladder_target.id)
 			mix(q(z.ladder_left))
+		end
+		if z.last_ladder then
+			mix(z.last_ladder)
+			mix(q(z.ladder_climb_left))
 		end
 		if z.kind == "Gargantuar" then
 			mix(z.imp_thrown and 1 or 0)
