@@ -76,7 +76,7 @@ local PROJECTILE = {
 	Cornpult = "lob", WinterMelon = "lob",
 	FumeShroom = "fume", GloomShroom = "fume",
 	ThreePeater = "multi", Threekelp = "multi", AllPeater = "multi", MultiPeater = "multi",
-	SplitPea = "split",
+	SplitPea = "split", CherrySplit = "split",
 	StarFruit = "star", LanternStar = "star", SuperStar = "star",
 	IFVStar = "star", SwordStar = "star", AbyssSwordStar = "star",
 	CattailPlant = "homing",

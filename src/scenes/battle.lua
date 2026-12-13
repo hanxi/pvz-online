@@ -87,6 +87,7 @@ local PROJ_ART = {
 	zpea = "fx_projectiles_ProjectileZombie",
 }
 local PEA_LESSON_TEXT = { "adventure.pea_plant_sun", "adventure.pea_fuse_sun", "adventure.pea_practice" }
+local HEAT_LESSON_TEXT = { "adventure.heat_intro", "adventure.heat_damage", "adventure.heat_spread" }
 local LESSON_W = 1170
 local LESSON_X = (config.design.w - LESSON_W) / 2
 local LESSON_Y = config.design.h - 94
@@ -291,7 +292,7 @@ function M:enter(app, params)
 	self.board = self.level.board or require("src.core.board").legacy()
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
-	self.lesson_panel = (self.level.pea_lesson or self.level.kelp_lesson)
+	self.lesson_panel = (self.level.pea_lesson or self.level.kelp_lesson or self.level.heat_lesson)
 		and theme.frame(LESSON_X, LESSON_Y, LESSON_W, 48, theme.colors.cream, 18) or nil
 	self.hammer_marker = self.level.hammer_enabled and theme.pill(28, 28, 0xcff8cb47) or nil
 	self.coin_marker = self.level.money and theme.pill(62, 34, theme.colors.yellow) or nil
@@ -424,6 +425,7 @@ function M:enter(app, params)
 	self.bullet_snow = quad.quad(20, 20, 0xff86d8ff)
 	self.bullet_glow_pea = quad.quad(10, 10, 0xffa8e878)
 	self.bullet_glow_snow = quad.quad(10, 10, 0xffd8f4ff)
+	self.bullet_cherry = theme.chunk(22, 22, 0xffc82d4d, 11, { rim = 2, rim_color = 0xffffa8a3 })
 	self.sun_bg = quad.quad(52, 52, 0x33ffe066)
 	-- 寒冷/冻结的状态罩：客户端是骨架蓝染与冰块，这里用低透明度圆角罩标记，
 	-- 只读 World 状态，不参与锁步。尺寸跟着格高走（泳池/大地图一起缩）。
@@ -434,6 +436,8 @@ function M:enter(app, params)
 	self.ice_h = math.floor(zh * 1.02)
 	self.cold_aura = theme.chunk(self.cold_w, self.cold_h, 0x147fd4ff, math.floor(zh * 0.1),
 		{ rim = 2, rim_color = 0x99bfefff })
+	self.heat_aura = theme.chunk(self.cold_w, self.cold_h, 0x30e84528, math.floor(zh * 0.1),
+		{ rim = 2, rim_color = 0xd0ff7951 })
 	self.ice_block = theme.chunk(self.ice_w, self.ice_h, 0x55bfeaff, math.floor(zh * 0.1),
 		{ rim = 3, rim_color = 0xddffffff })
 
@@ -873,6 +877,10 @@ end
 local function draw_projectiles(self, batch, world)
 	for _, p in ipairs(world.projectiles) do
 		local y = world.board:screen_y(p.x, p.y)
+		if p.kind == "cherry" then
+			self.bullet_cherry:draw(batch, p.x - 11, y - 11)
+			goto next_projectile
+		end
 		local name = PROJ_ART[p.kind] or PROJ_ART.pea
 		local icon = sprites.get(name)
 		local iw, ih = sprites.size(name)
@@ -890,6 +898,7 @@ local function draw_projectiles(self, batch, world)
 			batch:add(self.bullet_pea, p.x - 10, y - 10)
 			batch:add(self.bullet_glow_pea, p.x - 5, y - 5)
 		end
+		::next_projectile::
 	end
 end
 
@@ -1020,6 +1029,8 @@ local function draw_zombie_status(self, batch, world)
 				self.ice_block:draw(batch, z.x - self.ice_w / 2, y - self.ice_h)
 			elseif z.cold and (z.slow_timer or 0) > 0 then
 				self.cold_aura:draw(batch, z.x - self.cold_w / 2, y - self.cold_h)
+			elseif z.red_heat then
+				self.heat_aura:draw(batch, z.x - self.cold_w / 2, y - self.cold_h)
 			end
 			if butter and (z.butter_timer or 0) > 1e-9 then
 				local w, h = sprites.size(PROJ_ART.butter)
@@ -1750,7 +1761,7 @@ function M:frame(app, t)
 		batch:add(matclip.rect())
 	end
 	-- 波次进度留在实体之上：它贴在最后一行地面，被僵尸脚踩住就读不出来了。
-	local lesson_text = PEA_LESSON_TEXT[self.world.pea_lesson]
+	local lesson_text = PEA_LESSON_TEXT[self.world.pea_lesson] or HEAT_LESSON_TEXT[self.world.heat_lesson]
 	if self.world.kelp_demo then
 		lesson_text = "adventure.kelp_lesson"
 	elseif self.world.kelp_lesson_until then

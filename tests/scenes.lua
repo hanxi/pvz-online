@@ -1983,7 +1983,7 @@ do
 		for _, zombie in ipairs(w.zombies) do
 			local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
 			if zombie.state ~= "die" then
-				if zombie.kind == "DriverZombie" then
+				if zombie.kind == "DriverZombie" or zombie.kind == "SuperDriver" then
 					if prefer_spikes then
 						for _, plant in ipairs(w.plants) do
 							if (plant.kind == "Caltrop" or plant.kind == "SpikeRock")
@@ -2004,7 +2004,8 @@ do
 				elseif col and (zombie.kind == "SubmarineZombie" or zombie.kind == "Dolphinrider" or col <= 4 and zombie.in_water)
 					and w:plant(col, row, "Tanglekelp") then
 					return
-				elseif col and zombie.kind == "PolevaulterZombie" and w:plant(col, row, "Squash") then
+				elseif col and (zombie.kind == "PolevaulterZombie" or zombie.kind == "DoorZombie")
+					and w:plant(col, row, "Squash") then
 					return
 				end
 			end
@@ -2080,7 +2081,40 @@ do
 			check("第 23 关把相邻两格冰面画成连续冰道", drawn == 1)
 		end
 		if stage == 24 then
-			check("第 24 关带入一株演示用地刺", world:plant_at(7, 2).kind == "Caltrop")
+			for _ = 1, 4 * 60 - 1 do battle.host:advance() end
+			check("第 24 关先展示四秒提示并暂停常规出波",
+				world.heat_lesson == 1 and world.next_wave == 1 and #world.zombies == 0 and battle.lesson_panel)
+			battle.host:advance()
+			check("提示结束后生成对照用的火焰地刺和普通地刺",
+				world.heat_lesson == 2 and world:alive_zombies() == 2
+				and world:plant_at(7, 2).kind == "JalaSpike" and world:plant_at(7, 5).kind == "Caltrop")
+			local changed, infected = false, false
+			for _ = 1, 100 * 60 do
+				battle.host:advance()
+				if world.heat_lesson == 3 and not changed then
+					changed = world:plant_at(4, 2).kind == "CherrySplit"
+						and world:alive_zombies() == 12 and world.next_wave == 1
+				end
+				for _, zombie in ipairs(world.zombies) do
+					if zombie.red_heat and zombie.state ~= "die" then
+						infected = true
+					end
+				end
+				if not world.heat_lesson then break end
+			end
+			check("两段红温对照自动演示并清空教学目标",
+				changed and infected and not world.heat_lesson and world.stats.killed == 14 and world.next_wave == 1)
+			for _ = 1, 5 * 60 - 1 do battle.host:advance() end
+			check("教学清场后保留五秒准备时间", world.next_wave == 1)
+			battle.host:advance()
+			check("准备时间完毕进入第一波", world.next_wave == 2)
+			local replay = World.new(assert(Adventure.plan(24, 24, picks)))
+			check("重玩第 24 关直接守关", #replay.plants == 0 and not replay.heat_lesson and replay.wave_start_time == 0)
+			local vehicle_wave = { list = { "SuperDriver", "SuperDriver" }, rows = { 1, 2 } }
+			replay:set_feature(10, 2, "ice", 30)
+			replay:spawn_wave(vehicle_wave)
+			check("选中有冰道的行才刷雪橇冰车，干地改刷造冰的雪橇车",
+				replay.zombies[1].kind == "DriverZombie" and replay.zombies[2].kind == "SuperDriver")
 		end
 		finish_adventure(battle, nil, late_pool_defense)
 		check(("第 %d 关清场后结算奖励 %s"):format(stage, reward),

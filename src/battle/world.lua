@@ -167,7 +167,7 @@ function World.new(level)
 		next_id = 1,
 		next_wave = 1,
 		wave_start_time = not (level.wave_start_plant or level.wave_start_move or level.wave_start_present
-			or level.gold_lesson or level.kelp_lesson) and 0 or nil,
+			or level.gold_lesson or level.kelp_lesson or level.heat_lesson) and 0 or nil,
 		state = "playing",      -- playing / won / lost
 		events = {},
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
@@ -187,6 +187,7 @@ function World.new(level)
 		sun_timer = Rules.sky_sun_interval,
 		rng = make_rng(level.seed),
 		pea_lesson = level.pea_lesson and 1 or nil,
+		heat_lesson = level.heat_lesson and 1 or nil,
 		lesson_used = level.pea_lesson and {} or nil,
 		stats = { planted = 0, killed = 0, sun = 0 },
 	}, World)
@@ -597,6 +598,9 @@ local function upgrade_result(level, existing, kind)
 		end
 		if existing.kind == "Tanglekelp" and kind == "ThreePeater" then
 			return "Threekelp"
+		end
+		if existing.kind == "Caltrop" and kind == "Jalapeno" then
+			return "JalaSpike"
 		end
 		local pea_recipe = Rules.pea_fusions[existing.kind]
 		if pea_recipe and pea_recipe[kind] and Rules.plants[pea_recipe[kind]] then
@@ -1651,7 +1655,7 @@ local function find_target(self, zombie, rows, def)
 	for i = 1, b.n do
 		local plant = b[i]
 		if plant.hp > 0 and targetable(plant)
-			and (def.crushes or plant.kind ~= "Caltrop" and plant.kind ~= "SpikeRock") then
+			and (def.crushes or plant.kind ~= "Caltrop" and plant.kind ~= "SpikeRock" and plant.kind ~= "JalaSpike") then
 			local front = plant.x * facing
 			local gap = zombie.x * facing - front
 			if gap >= -20 and gap <= Rules.zombie_attack_range + 14 then
@@ -1792,6 +1796,9 @@ local function kill_zombie(self, zombie, reason)
 		self.stats.killed = self.stats.killed + 1
 	end
 	emit(self, { type = "zombie_die", kind = zombie.kind, row = zombie.row, x = zombie.x, reason = reason })
+	if zombie.red_heat and not zombie.charmed then
+		self:spread_red_heat(zombie)
+	end
 	local def = Rules.zombies[zombie.kind]
 	if def then
 		if def.cherry_bomb then
@@ -1860,6 +1867,11 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		if impact.kind == "cactus" and zombie.kind == "KirovZombie" then
 			zombie.interference = (zombie.interference or 0) + 1
 		end
+	end
+	if zombie.red_heat then
+		local amplified = amount * 1.5
+		-- 原版离散伤害取整，保留 Lua 按固定帧结算的连续伤害精度。
+		amount = math.tointeger(amount) and math.floor(amplified) or amplified
 	end
 	if BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying then
 		if zombie.kind == "IronBalloonZombie" and (reason == "bomb" or reason == "row") and amount >= 1800 then
@@ -2018,7 +2030,7 @@ end
 local function can_butter(zombie)
 	return not (pogo_armed(zombie) or zombie.underground or zombie.bungi_timer
 		or zombie.state == "thrown" or zombie.state == "land"
-		or zombie.kind == "MachineNutZombie" or zombie.kind == "IronGargantuar" or zombie.kind == "DriverZombie")
+		or zombie.kind == "MachineNutZombie" or zombie.kind == "IronGargantuar" or Rules.zombies[zombie.kind].ice_rider)
 end
 
 local function thaw_zombie(zombie)
@@ -2029,16 +2041,17 @@ local function thaw_zombie(zombie)
 end
 
 local function apply_cold(zombie, seconds)
-	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie"
+	if zombie.state == "die" or zombie.underground or Rules.zombies[zombie.kind].ice_rider
 		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie" then
 		return
 	end
+	zombie.red_heat = nil
 	zombie.cold = true
 	zombie.slow_timer = math.max(zombie.slow_timer or 0, seconds or COLD_TIME)
 end
 
 local function freeze_zombie(self, zombie, seconds)
-	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie" or zombie.kind == "KirovZombie"
+	if zombie.state == "die" or zombie.underground or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "KirovZombie"
 		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie"
 		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
@@ -2047,6 +2060,7 @@ local function freeze_zombie(self, zombie, seconds)
 		apply_cold(zombie, (seconds or FREEZE_TIME) + COLD_TIME)
 		return
 	end
+	zombie.red_heat = nil
 	zombie.freeze_timer = math.max(zombie.freeze_timer or 0, seconds or FREEZE_TIME)
 	zombie.slow_timer = math.max(zombie.slow_timer or 0, seconds or FREEZE_TIME)
 	zombie.cold = true
@@ -2056,7 +2070,7 @@ end
 -- 冻结值：每次达到上限触发 4s 冻结，随后上限 +100（最高 400）。
 -- 冻结由冻结值触发时先清零；冻结结束后的清零靠这次清零 + 上限提升表达。
 local function add_freeze_value(self, zombie, amount)
-	if not zombie or zombie.state == "die" or zombie.kind == "DriverZombie" or zombie.kind == "IronGargantuar"
+	if not zombie or zombie.state == "die" or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "IronGargantuar"
 		or (zombie.freeze_timer or 0) > 0 then
 		return
 	end
@@ -2296,6 +2310,26 @@ local function in_circle(self, plant, zombie, radius)
 	local dx = (zombie.x - plant.x) / self.board.cw
 	local dy = (zombie.y - plant.y) / self.board.ch
 	return dx * dx + dy * dy <= radius * radius
+end
+
+local function apply_red_heat(zombie)
+	thaw_zombie(zombie)
+	zombie.red_heat = true
+end
+
+function World:spread_red_heat(source)
+	emit(self, { type = "explode", x = source.x, y = source.y })
+	for i = 1, #self.zombies do
+		local target = self.zombies[i]
+		if hostile(target) and not target.flying and not target.underground and not target.bungi_timer
+			and in_circle(self, source, target, 1 / 1.35) then
+			-- 已经红温的目标会放大爆发伤害，幸存的目标在扣血后才承接红温。
+			damage_zombie(self, target, 100, "red_heat", true)
+			if target.state ~= "die" then
+				apply_red_heat(target)
+			end
+		end
+	end
 end
 
 local function melon_splash_target(zombie)
@@ -2848,6 +2882,19 @@ function World:spawn_wave(wave)
 		last = number == #self.level.waves, warned = self.wave_clock and self.wave_clock.warning })
 	local health = 0
 	local function spawn(kind, row, x)
+		if self.level.adventure and kind == "SuperDriver" then
+			local iced = false
+			for col = 1, self.board.cols do
+				local feature = self:feature_at(col, row)
+				if feature and feature.kind == "ice" then
+					iced = true
+					break
+				end
+			end
+			if not iced then
+				kind = "DriverZombie"
+			end
+		end
 		if Rules.zombies[kind] and Rules.zombies[kind].water and not self:row_has_water(row) then
 			row = self:pick_zombie_row(kind)
 		end
@@ -2878,7 +2925,38 @@ function World:spawn_wave(wave)
 	return health
 end
 
+function World:update_heat_lesson()
+	if self.time + 1e-9 < 4 or self:alive_zombies() > 0 then
+		return true
+	end
+	local phase = self.level.heat_lesson[self.heat_lesson]
+	if not phase then
+		self.heat_lesson = nil
+		self.wave_start_time = self.time + 5 - self.level.waves[1].at
+		return false
+	end
+	for _, item in ipairs(phase.plants) do
+		local plant = self:plant_at(item.col, item.row)
+		while plant do
+			self:remove_plant(plant, "upgrade")
+			plant = self:plant_at(item.col, item.row)
+		end
+		self:place_preplant(item)
+	end
+	for _, row in ipairs(phase.rows) do
+		for index = 1, phase.count do
+			local zombie = self:spawn_zombie("NormalZombie", row)
+			zombie.x = self.board:col_center(phase.col) + (index - 1) * phase.spacing * self.board.cw
+		end
+	end
+	self.heat_lesson = self.heat_lesson + 1
+	return true
+end
+
 function World:update_waves(dt)
+	if self.heat_lesson and self:update_heat_lesson() then
+		return
+	end
 	if self.kelp_demo then
 		for _, zombie in ipairs(self.zombies) do
 			if zombie == self.kelp_demo then
@@ -3122,6 +3200,11 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		local age = self.time - zombie.driver_spawn_time
 		return math.max(0.2, 0.8 - 0.05 * age) / 1.35
 	end
+	if zombie.kind == "SuperDriver" then
+		local col = math.min(self.board.cols, math.floor((zombie.x - self.board.left) / self.board.cw) + 1)
+		local feature = self:feature_at(col, zombie.row)
+		return (feature and feature.kind == "ice" and 0.8 or 0.2) / 1.35
+	end
 	local pole_lost = zombie.vaulted or zombie.vault_blocked
 	if POGO_ZOMBIES[zombie.kind] then
 		pole_lost = not pogo_armed(zombie)
@@ -3144,10 +3227,7 @@ end
 
 local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
 	local cells = zombie_move_cells(self, zombie, def, dancing_speed)
-	local foot_col = math.floor((zombie.x - self.board.x) / self.board.cw) + 1
-	local ice = def.ice_rider and not def.crushes and self.features[foot_col * 100 + zombie.row]
-	local ice_boost = (ice and ice.kind == "ice") and 1.5 or 1
-	return cells * self.board.cw * cold * rage * ice_boost
+	return cells * self.board.cw * cold * rage
 		* (zombie.roll_factor or 1) * (1 + (zombie.roll_boost or 0))
 end
 
@@ -3470,7 +3550,8 @@ end
 function World:fire_projectile(plant, def, threepeater_phase)
 	local proj = def.projectile or "pea"
 	local mx, my = muzzle_at(self, plant, def)
-	local kind = plant.kind == "Threekelp" and "kelp" or proj == "snow" and "snow" or plant.kind == "SeaShroom" and "spore"
+	local kind = plant.kind == "Threekelp" and "kelp" or plant.kind == "CherrySplit" and "cherry"
+		or proj == "snow" and "snow" or plant.kind == "SeaShroom" and "spore"
 		or plant.kind == "PeaSunflower" and "sun_pea" or "pea"
 	local muzzle_dy = my - plant.y
 	local function add(row, opts)
@@ -3710,7 +3791,7 @@ function World:fire_projectile(plant, def, threepeater_phase)
 		if front then
 			fired = add(plant.row, { dir = 1 }) ~= nil
 		end
-		if plant.kind == "SplitPea" and (front or back) then
+		if (plant.kind == "SplitPea" or plant.kind == "CherrySplit") and (front or back) then
 			-- 两发向后的豌豆可以在画面左侧折回，有机会再次经过正面。
 			add(plant.row, { x = plant.x, dir = -1, rebound = true })
 			add(plant.row, { x = plant.x + 18, dir = -1, rebound = true })
@@ -4177,7 +4258,11 @@ function World:update_plants(dt)
 						and not z.flying
 						and math.abs(z.x - plant.x) <= self.board.cw * 0.6 then
 						local damage = plant.kind == "SpikeRock" and def.dmg * 2 or def.dmg
-						damage_zombie(self, z, damage, "spike")
+						local searing = plant.kind == "JalaSpike"
+						local killed = damage_zombie(self, z, damage, "spike", searing)
+						if searing and not killed and not z.underground then
+							apply_red_heat(z)
+						end
 					end
 				end
 			end
@@ -5215,7 +5300,8 @@ end
 local function crush_plants_in_contact(self, zombie, row)
 	local contacts
 	local submarine = zombie.kind == "SubmarineZombie"
-	local driver = zombie.kind == "DriverZombie"
+	local driver = Rules.zombies[zombie.kind].ice_rider
+	local bobsled = zombie.kind == "SuperDriver"
 	local x = zombie.x
 	local reach = Rules.zombie_attack_range + 14
 	for i = row and row.n or 0, 1, -1 do
@@ -5228,31 +5314,35 @@ local function crush_plants_in_contact(self, zombie, row)
 			end
 			if not def.air and (not submarine or not def.caltrop) and gap >= -20 and gap <= reach then
 				local damage
-				if driver and def.caltrop then
+				if def.caltrop and (driver or def.spike_rock) then
 					-- 黄油地刺使用独立的接触控制，没有地刺的扎胎事件。
 					if plant.kind == "CornCaltrop" then
 						goto next_plant
 					end
-					kill_zombie(self, zombie, "spike")
-					damage = def.spike_rock and 50 or nil
+					if def.spike_rock then
+						-- 存活的车或地刺王重新接触后才能再次结算。
+						contacts = contacts or {}
+						contacts[#contacts + 1] = plant.id
+						if zombie.spike_contacts then
+							for _, id in ipairs(zombie.spike_contacts) do
+								if id == plant.id then
+									goto next_plant
+								end
+							end
+						end
+						damage = driver and 50 or 150
+					end
+					if bobsled and zombie.hp > zombie.max_hp / 2 then
+						damage_zombie(self, zombie, zombie.max_hp // 2, "spike")
+					elseif driver then
+						kill_zombie(self, zombie, "spike")
+					end
 				elseif plant.kind == "Jalapeno" then
 					self:trigger_instant(plant, def)
 					if zombie.state == "die" then
 						break
 					end
 					goto next_plant
-				elseif def.spike_rock then
-					-- 地刺王伤害发生在进入碰撞范围的那一帧，重新接触才能再受伤。
-					contacts = contacts or {}
-					contacts[#contacts + 1] = plant.id
-					if zombie.spike_contacts then
-						for _, id in ipairs(zombie.spike_contacts) do
-							if id == plant.id then
-								goto next_plant
-							end
-						end
-					end
-					damage = 150
 				elseif def.uncrushable then
 					damage = 500
 					zombie.x = zombie.x + self.board.cw / 1.35
@@ -5427,7 +5517,7 @@ function World:update_zombies(dt)
 					rage = 2
 				end
 			end
-				local contact_crusher = z.kind == "IronGargantuar" or z.kind == "SubmarineZombie" or z.kind == "DriverZombie"
+				local contact_crusher = z.kind == "IronGargantuar" or z.kind == "SubmarineZombie" or def.ice_rider
 				if contact_crusher then
 					crush_duel_targets(self, z, duel_rows and duel_rows[z.row], dt)
 					if z.state == "die" then
@@ -5851,6 +5941,10 @@ function World:hash()
 		mix(q(self.kelp_lesson_until))
 		mix(q(self.wave_start_time or -1))
 	end
+	if self.level.heat_lesson then
+		mix(self.heat_lesson or 0)
+		mix(q(self.wave_start_time or -1))
+	end
 	local clock = self.wave_clock
 	if clock then
 		mix(q(clock.countdown))
@@ -5996,6 +6090,9 @@ function World:hash()
 			mix(q(z.reroute_left))
 		end
 		mix(z.cold and 1 or 0)
+		if z.red_heat then
+			mix(1)
+		end
 		mix(q(z.freeze_value))
 		mix(q(z.freeze_cap))
 		mix(z.charmed and 1 or 0)

@@ -198,10 +198,11 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 
 ### 第 24 关红温教学与雪橇冰车
 
-- 首周目 30 波、三旗。 `InitZombieList.AdvantureZombieTypeSpawn`（`0x2436398–0x243645c`）依次加入普僵、路障、铁桶、铁门、机械海豚和雪橇冰车。图鉴记录雪橇冰车依赖所在行的冰道，常规候选池由此补入造冰用的普通雪橇车。Lua 的第 24 关目前使用项目自编地刺练习和波次。 [第 24 关](https://wiki.biligame.com/pvzrh/冒险模式_第24关)
+- 首周目 30 波、三旗。 `InitZombieList.AdvantureZombieTypeSpawn`（`0x2436398–0x243645c`）依次加入普僵、路障、铁桶、铁门、机械海豚和雪橇冰车。 `BoardSpawner.AdjustRowForSpecialZombies`（`0x20a05e0–0x20a064c`）检查选中行的冰道左缘。冰道边界等于初始位置时，把候选编号 18 改为 16，由普通雪橇车入场造冰。Lua 在冒险波次中使用相同的替换条件。 [第 24 关](https://wiki.biligame.com/pvzrh/冒险模式_第24关)
 - `TutorManager.TutorUpdate24`（`0x22506d0`）先显示 4 秒提示。第二段在第一、二行分别安排火焰地刺和地刺，为两行各放一株豌豆射手，再分别生成一只普僵。教学以场上敌人数归零作为阶段条件。随后第一行后排换入樱桃裂荚射手，第一、二行各刷 15 只普僵作为第二次对照。清完后调用 `TutorOver`，将常规波次倒计时写为 5 秒。 [第 24 关教学](https://wiki.biligame.com/pvzrh/冒险模式_第24关)
-- 火焰地刺的 `JalaSpike.AnimAttack`（`0x2140ba4`）先结算直接伤害，再通过虚函数调用 `Zombie.SetJalaed`（`0x22e2e88`）。红温附加成功后调用 `Warm`。Wiki 给出的常规红温效果为受伤增加 50%，死亡时对邻近目标造成 100 伤害并传递红温。伤害倍率的结算顺序、传播碰撞范围和清除条件待继续核对。 [第 24 关教学](https://wiki.biligame.com/pvzrh/冒险模式_第24关)
-- `SuperDriverZombie.PositionUpdate`（`0x229a6e4`）读取同行冰道左缘并与车体子物件横坐标比较。未到达冰面时取 0.2 Unity 单位/秒，进入冰面后取继承的车辆速度 0.8 Unity 单位/秒，约为每秒 0.148、0.593 格。独立的移动方法没有调用普通雪橇车的铺冰逻辑。 [雪橇冰车僵尸](https://wiki.biligame.com/pvzrh/雪橇冰车僵尸)
+- 火焰地刺的 `JalaSpike.AnimAttack`（`0x2140ba4`）先按无视二类防具的方式结算直接伤害，再通过虚函数调用 `Zombie.SetJalaed`（`0x22e2e88`）。红温附加成功后调用 `Warm`。普通红温在 `Zombie.GetDamage`（`0x22c6378–0x22c63f8`）乘以 1.5，离散伤害结算时向下取整。新的寒冷在 `ColdEffect.OnStart` 移除红温。 `Zombie.Die`（`0x22c9794–0x22c97bc`）对红温目标触发 100 点基础伤害，`JalaedExplode`（`0x22de694`）以 1 Unity 单位为默认碰撞半径，先打伤害，再把状态传给目标。 [红温机制](https://wiki.biligame.com/pvzrh/机制/状态属性)
+- `SuperDriverZombie.PositionUpdate`（`0x229a6e4`）读取同行冰道左缘并与车体子物件横坐标比较。未到达冰面时取 0.2 Unity 单位/秒，进入冰面后取继承的车辆速度 0.8 Unity 单位/秒，约为每秒 0.148、0.593 格。它沿已有冰道行驶。 `KillByCaltrop`（`0x229a830`）以 50% 本体韧性为分界，高于分界时先受本体上限一半的伤害。Lua 以格子与车体位置近似冰面边缘及扎胎碰撞。 [雪橇冰车僵尸](https://wiki.biligame.com/pvzrh/雪橇冰车僵尸)
+- Lua 使用第二、五行的自编对照阵形，两段分别为每行 1 只与 6 只普僵。第一段提示等待 4 秒，第二段清场后等待 5 秒再出波。樱桃裂荚射手发射直行和折返樱桃，红温由火焰地刺及带红温的死亡目标传递。Lua 使用格子中心近似爆发碰撞，红温外观与樱桃弹采用项目自绘，常规出怪时序由项目编排。
 
 ### 普通扶梯的架设、回收和修补
 

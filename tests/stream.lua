@@ -499,7 +499,8 @@ do
 		for _, name in ipairs(need.bundles) do
 			bundles[name] = true
 		end
-		for _, kind in ipairs({ "Caltrop", "Dolphinrider", "DriverZombie", "Jalapeno", "DoorZombie" }) do
+		for _, kind in ipairs({ "Caltrop", "JalaSpike", "CherrySplit", "SubmarineZombie", "SuperDriver",
+			"DriverZombie", "Jalapeno", "DoorZombie" }) do
 			local unit = stream.entities[kind]
 			check("冒险第 24 关装载骨架 " .. kind, unit and unit.rig and files[unit.rig] == true)
 			for _, bundle in ipairs(unit and unit.bundles or {}) do

@@ -446,17 +446,16 @@ local function twenty_fourth_lawn()
 	return {
 		sun = 300,
 		seed = 20270101,
-		pre = { { id = "Caltrop", col = 7, row = 2 } },
 		waves = {
 			{ at = 16, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 4 } },
-			{ at = 39, list = { "DriverZombie", "DoorZombie" }, rows = { 2, 5 } },
-			{ at = 65, list = { "FlagZombie", "Dolphinrider", "BucketZombie" }, rows = { 6, 4, 3 }, big = true },
-			{ at = 93, list = { "DriverZombie", "DoorZombie", "ConeZombie" }, rows = { 6, 1, 4 } },
-			{ at = 127, list = { "FlagZombie", "Dolphinrider", "DriverZombie", "BucketZombie" },
+			{ at = 39, list = { "SuperDriver", "DoorZombie" }, rows = { 2, 5 } },
+			{ at = 65, list = { "FlagZombie", "SubmarineZombie", "BucketZombie" }, rows = { 6, 4, 3 }, big = true },
+			{ at = 93, list = { "SuperDriver", "DoorZombie", "ConeZombie" }, rows = { 6, 1, 4 } },
+			{ at = 127, list = { "FlagZombie", "SubmarineZombie", "SuperDriver", "BucketZombie" },
 				rows = { 5, 3, 2, 6 }, big = true },
 			{ at = 155, list = { "DoorZombie", "ConeZombie", "BucketZombie" }, rows = { 2, 4, 1 } },
-			{ at = 192, list = { "FlagZombie", "DriverZombie", "DoorZombie", "Dolphinrider", "BucketZombie" },
-				rows = { 6, 5, 1, 4, 3 }, big = true, final = true },
+			{ at = 192, list = { "FlagZombie", "SuperDriver", "DoorZombie", "SubmarineZombie", "BucketZombie" },
+				rows = { 6, 6, 1, 4, 3 }, big = true, final = true },
 		},
 	}
 end
@@ -894,7 +893,7 @@ local stages = {
 	{ level = twenty_first_lawn, scene = "Pool", rewards = { "Tanglekelp" } },
 	{ level = twenty_second_lawn, scene = "Pool", rewards = { "Jalapeno" }, kelp_lesson = true },
 	{ level = twenty_third_lawn, scene = "Pool", rewards = { "Caltrop" }, hint = "adventure.ice_trail_lesson" },
-	{ level = twenty_fourth_lawn, scene = "Pool", rewards = { "TorchWood" }, hint = "adventure.spike_lesson" },
+	{ level = twenty_fourth_lawn, scene = "Pool", rewards = { "TorchWood" }, heat_lesson = true },
 	{ level = twenty_fifth_lawn, scene = "Pool", rewards = { "SpikeRock" }, hint = "adventure.torch_lesson" },
 	{ level = twenty_sixth_lawn, scene = "Pool", hint = "adventure.spikerock_lesson" },
 	{ level = twenty_seventh_lawn, scene = "Pool", conveyor = true, rewards = { "SeaShroom" }, hint = "adventure.conveyor_lesson" },
@@ -1116,6 +1115,21 @@ function M.plan(stage, cleared, picks, dave_enabled)
 			{ id = "Threekelp", col = 3, row = 4 }, { id = "Threekelp", col = 5, row = 4 },
 		}
 	end
+	if spec.heat_lesson and cleared < stage then
+		level.heat_lesson = {
+			{
+				rows = { 2, 5 }, col = 8, count = 1, spacing = 0,
+				plants = {
+					{ id = "PeaShooter", col = 4, row = 2 }, { id = "PeaShooter", col = 4, row = 5 },
+					{ id = "JalaSpike", col = 7, row = 2 }, { id = "Caltrop", col = 7, row = 5 },
+				},
+			},
+			{
+				rows = { 2, 5 }, col = 8, count = 6, spacing = 0.16,
+				plants = { { id = "CherrySplit", col = 4, row = 2 } },
+			},
+		}
+	end
 	if spec.gold_lesson and cleared < stage then
 		level.gold_lesson = true
 		level.money = level.money + 1000
@@ -1152,6 +1166,9 @@ function M.assets(level)
 	if seen.Gargantuar or seen.IronGargantuar then
 		add_zombies({ "ImpZombie" })
 	end
+	if seen.SuperDriver then
+		add_zombies({ "DriverZombie" })
+	end
 	local plants = table.move(level.deck, 1, #level.deck, 1, {})
 	local available = {}
 	for _, p in ipairs(level.pre or {}) do
@@ -1159,6 +1176,14 @@ function M.assets(level)
 	end
 	for _, kind in ipairs(level.deck) do
 		available[kind] = true
+	end
+	for _, phase in ipairs(level.heat_lesson or {}) do
+		for _, item in ipairs(phase.plants) do
+			plants[#plants + 1] = item.id
+		end
+	end
+	if available.Caltrop and available.Jalapeno then
+		plants[#plants + 1] = "JalaSpike"
 	end
 	if available.FumeShroom and available.DoomShroom then
 		plants[#plants + 1] = "DoomFume"

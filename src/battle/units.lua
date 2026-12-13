@@ -213,7 +213,7 @@ local function project_plant(id, p)
 	def.magnet = has_tag(p.tags, "磁力")
 	def.umbrella = has_tag(p.categories, "UmbrellaPlants") or id == "Umbrellaleaf"
 	def.spike_rock = has_tag(p.categories, "SpikeRockPlants")
-	def.caltrop = has_tag(p.categories, "CaltropPlants") or def.spike_rock
+	def.caltrop = has_tag(p.categories, "CaltropPlants") or def.spike_rock or id == "JalaSpike"
 	def.pickaxe_star = has_tag(p.categories, "PickaxeStars")
 	def.double_box = has_tag(p.categories, "DoubleBoxPlants")
 	-- 客户端先判小路灯和火炬类，再判可照亮大片迷雾的路灯类。
@@ -338,7 +338,8 @@ local function project_zombie(id, z)
 		cells = DEFAULT.zombie_speed_cells
 	end
 	local tags = z.tags or {}
-	local crushes = id == "DriverZombie" or id == "CatapultZombie" or id == "CherryCatapultZombie" or id == "SubmarineZombie"
+	local crushes = id == "DriverZombie" or id == "SuperDriver" or id == "CatapultZombie"
+		or id == "CherryCatapultZombie" or id == "SubmarineZombie"
 		or id == "IronGargantuar"
 	local size = z.bodySize
 	return {

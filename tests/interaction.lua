@@ -277,6 +277,32 @@ do
 		(x - z.x) / w.board.cw, 0.2 / 1.35)
 end
 
+H.section("雪橇冰车")
+do
+	local w = H.world({ scene = "Pool", speed_mult = 2, pre = {
+		{ id = "Caltrop", col = 6, row = 2 }, { id = "Caltrop", col = 4, row = 2 },
+	} })
+	local first, second = w:plant_at(6, 2), w:plant_at(4, 2)
+	local car = H.spawn(w, "SuperDriver", 2)
+	car.x = w.board:col_center(8)
+	w:set_feature(8, 2, "ice", 30)
+	local x = car.x
+	w:update_zombies(1 / 60)
+	H.near("雪橇冰车在冰面上每秒行进 0.8 Unity 单位", x - car.x, w.board.cw * 0.8 / 1.35 / 60)
+	car.x = w.board:col_center(7)
+	x = car.x
+	w:update_zombies(1 / 60)
+	H.near("驶离冰面后每秒行进 0.2 Unity 单位", x - car.x, w.board.cw * 0.2 / 1.35 / 60)
+	H.check("雪橇冰车经过的陆地保持可种植", not w:feature_at(7, 2))
+	car.x = first.x + 10
+	w:update_zombies(1 / 60)
+	H.check("第一次扎胎只扣韧性上限的一半",
+		car.hp == car.max_hp / 2 and car.state == "walk" and not w:plant_at(6, 2))
+	car.x = second.x + 10
+	w:update_zombies(1 / 60)
+	H.check("到一半韧性后再扎胎会炸毁雪橇冰车", car.state == "die" and not w:plant_at(4, 2))
+end
+
 H.section("迷雾")
 do
 	local fog = require "src.battle.fog"

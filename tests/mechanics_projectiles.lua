@@ -257,6 +257,51 @@ do
 	H.near("后退距离为 1 Unity 单位", second.x - first.x, w.board.cw / 1.35)
 end
 
+H.section("红温")
+do
+	local w = world({ "Caltrop", "Jalapeno" })
+	w.level.adventure = true
+	H.plant(w, "Caltrop", 4, 2)
+	H.check("火爆辣椒叠种在地刺上融合为火焰地刺",
+		w:plant(4, 2, "Jalapeno") and w:plant_at(4, 2).kind == "JalaSpike")
+	local source = z(w, "NormalZombie", 2, 4)
+	w:update_plants(0.8)
+	H.check("火焰地刺先扣 40，再附加红温", hp_lost(source) == 40 and source.red_heat)
+
+	local function hit(target, amount, kind, slow)
+		w.projectiles = { { kind = kind or "pea", row = target.row, x = target.x - 16,
+			y = target.y - 40, dmg = amount, slow = slow } }
+		w:update_projectiles(1 / 60)
+	end
+	hit(source, 21)
+	H.eq("红温放大 21 点离散直伤并向下取整", hp_lost(source), 71)
+	local adjacent = z(w, "NormalZombie", 2, 5)
+	adjacent.x = source.x + 0.55 * w.board.cw
+	local remote = z(w, "NormalZombie", 2, 5)
+	remote.x = source.x + 1.1 * w.board.cw
+	hit(source, 200)
+	H.check("红温亡语先造成 100 点伤害，再标记幸存者",
+		source.state == "die" and hp_lost(adjacent) == 100 and adjacent.red_heat)
+	H.check("爆发以附近碰撞为限", hp_lost(remote) == 0 and not remote.red_heat)
+	hit(adjacent, 200)
+	H.check("传播来的红温也能触发亡语", adjacent.state == "die" and hp_lost(remote) == 100 and remote.red_heat)
+	hit(remote, 20, "snow", 3)
+	H.check("冰豆先结算增伤，再用寒冷覆盖红温",
+		hp_lost(remote) == 130 and not remote.red_heat and remote.cold)
+end
+
+H.section("樱桃裂荚射手")
+do
+	local w = world({ "CherrySplit" })
+	local plant = H.plant(w, "CherrySplit", 4, 3)
+	z(w, "NormalZombie", 3, 8)
+	H.check("樱桃裂荚射出一发正向和两发折返樱桃",
+		w:fire_projectile(plant, Rules.plants.CherrySplit) and #w.projectiles == 3
+		and w.projectiles[1].kind == "cherry" and w.projectiles[1].dir == 1 and w.projectiles[1].dmg == 40
+		and w.projectiles[2].kind == "cherry" and w.projectiles[2].dir == -1 and w.projectiles[2].rebound
+		and w.projectiles[3].kind == "cherry" and w.projectiles[3].dir == -1 and w.projectiles[3].rebound)
+end
+
 H.section("潜水")
 do
 	local w = H.world({ scene = "Pool", deck = { "LilyPad", "PeaShooter", "Cabbagepult" },
