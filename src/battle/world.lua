@@ -487,9 +487,23 @@ function World:update_features(dt)
 	for key, feature in pairs(self.features) do
 		if feature.timer then
 			feature.timer = feature.timer - dt
-			if feature.timer <= 0 then
+			if feature.timer <= 1e-9 then
 				self.features[key] = nil
 			end
+		end
+	end
+end
+
+function World:extend_ice_road(row, x)
+	local board = self.board
+	local first = math.floor((x - board.left) / board.cw + 0.5) + 1
+	-- 冰道从行末铺到车后，同行冰面随在场雪橇车一起续时。
+	for col = 1, board.cols do
+		local feature = self:feature_at(col, row)
+		if feature and feature.kind == "ice" then
+			feature.timer = 30
+		elseif not feature and col >= first then
+			self:set_feature(col, row, "ice", 30)
 		end
 	end
 end
@@ -2004,7 +2018,14 @@ end
 local function can_butter(zombie)
 	return not (pogo_armed(zombie) or zombie.underground or zombie.bungi_timer
 		or zombie.state == "thrown" or zombie.state == "land"
-		or zombie.kind == "MachineNutZombie" or zombie.kind == "IronGargantuar")
+		or zombie.kind == "MachineNutZombie" or zombie.kind == "IronGargantuar" or zombie.kind == "DriverZombie")
+end
+
+local function thaw_zombie(zombie)
+	zombie.freeze_timer = 0
+	zombie.freeze_value = 0
+	zombie.slow_timer = 0
+	zombie.cold = false
 end
 
 local function apply_cold(zombie, seconds)
@@ -2445,7 +2466,8 @@ function World:trigger_instant(plant, def)
 	local effect = def.effect or "bomb"
 	local doom = plant.kind == "DoomShroom"
 	local ice = plant.kind == "IceShroom"
-	if ice or plant.kind == "Jalapeno" then
+	local jalapeno = plant.kind == "Jalapeno"
+	if ice or jalapeno then
 		apply_bowling_element(self, ice and "ice" or "fire", plant.row)
 	end
 	local targets = {}
@@ -2484,12 +2506,15 @@ function World:trigger_instant(plant, def)
 	end
 
 	for _, z in ipairs(targets) do
-		if plant.kind == "Jalapeno" and z.kind == "DriverZombie" then
+		if jalapeno then
+			thaw_zombie(z)
+		end
+		if jalapeno and (z.kind == "DriverZombie" or z.kind == "SuperDriver" or z.kind == "JacksonDriver") then
 			kill_zombie(self, z, "row")
-		elseif plant.kind == "Jalapeno" and z.kind == "TallIceNutZombie" then
+		elseif jalapeno and z.kind == "TallIceNutZombie" then
 			-- 火线对寒冰高坚果僵尸按最大本体与一类防具总和的三分之一结算。
 			damage_zombie(self, z, z.max_hp // 3, effect)
-		elseif doom and z.hp - z.armor_hp <= damage then
+		elseif (doom or jalapeno) and z.hp - z.armor_hp <= damage then
 			kill_zombie(self, z, "ash")
 		elseif damage > 0 and not (ice and z.flying) then
 			damage_zombie(self, z, damage, effect)
@@ -2762,7 +2787,7 @@ function World:spawn_zombie(kind, row)
 		jackbox_duration = kind == "SuperJackboxZombie" and jackbox_timer or nil,
 		shoot_timer = 0,
 		vaulted = false,
-		driver_charge_until = kind == "DriverZombie" and self.time + 3 or nil,
+		driver_spawn_time = kind == "DriverZombie" and self.time or nil,
 	}
 	self.next_id = self.next_id + 1
 	self.zombies[#self.zombies + 1] = zombie
@@ -3093,8 +3118,9 @@ local function aim_arc(p, target, travel)
 end
 
 local function zombie_move_cells(self, zombie, def, dancing_speed)
-	if zombie.driver_charge_until then
-		return self.time < zombie.driver_charge_until and def.speedCells or 0.15
+	if zombie.driver_spawn_time then
+		local age = self.time - zombie.driver_spawn_time
+		return math.max(0.2, 0.8 - 0.05 * age) / 1.35
 	end
 	local pole_lost = zombie.vaulted or zombie.vault_blocked
 	if POGO_ZOMBIES[zombie.kind] then
@@ -4296,13 +4322,6 @@ local function fire_splash_immune(zombie)
 		or zombie.kind == "IronGargantuar" or zombie.kind == "SubmarineZombie"
 end
 
-local function thaw_zombie(zombie)
-	zombie.freeze_timer = 0
-	zombie.freeze_value = 0
-	zombie.slow_timer = 0
-	zombie.cold = false
-end
-
 local function hit_firepea(self, projectile, hit)
 	-- 开盒等亡语生成的新单位不计入这次溅射。
 	local count = #self.zombies
@@ -5196,6 +5215,7 @@ end
 local function crush_plants_in_contact(self, zombie, row)
 	local contacts
 	local submarine = zombie.kind == "SubmarineZombie"
+	local driver = zombie.kind == "DriverZombie"
 	local x = zombie.x
 	local reach = Rules.zombie_attack_range + 14
 	for i = row and row.n or 0, 1, -1 do
@@ -5208,7 +5228,20 @@ local function crush_plants_in_contact(self, zombie, row)
 			end
 			if not def.air and (not submarine or not def.caltrop) and gap >= -20 and gap <= reach then
 				local damage
-				if def.spike_rock then
+				if driver and def.caltrop then
+					-- 黄油地刺使用独立的接触控制，没有地刺的扎胎事件。
+					if plant.kind == "CornCaltrop" then
+						goto next_plant
+					end
+					kill_zombie(self, zombie, "spike")
+					damage = def.spike_rock and 50 or nil
+				elseif plant.kind == "Jalapeno" then
+					self:trigger_instant(plant, def)
+					if zombie.state == "die" then
+						break
+					end
+					goto next_plant
+				elseif def.spike_rock then
 					-- 地刺王伤害发生在进入碰撞范围的那一帧，重新接触才能再受伤。
 					contacts = contacts or {}
 					contacts[#contacts + 1] = plant.id
@@ -5230,9 +5263,9 @@ local function crush_plants_in_contact(self, zombie, row)
 				if not damage or plant.hp <= 0 then
 					emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
 					self:remove_plant(plant, "zombie_damage", true)
-					if zombie.state == "die" then
-						break
-					end
+				end
+				if zombie.state == "die" then
+					break
 				end
 			end
 		end
@@ -5394,7 +5427,7 @@ function World:update_zombies(dt)
 					rage = 2
 				end
 			end
-				local contact_crusher = z.kind == "IronGargantuar" or z.kind == "SubmarineZombie"
+				local contact_crusher = z.kind == "IronGargantuar" or z.kind == "SubmarineZombie" or z.kind == "DriverZombie"
 				if contact_crusher then
 					crush_duel_targets(self, z, duel_rows and duel_rows[z.row], dt)
 					if z.state == "die" then
@@ -5456,16 +5489,8 @@ function World:update_zombies(dt)
 					if z.kind == "MachineNutZombie" then
 						z.roll_boost = self.board:slope_offset(z.x) > 0 and (z.roll_boost or 0) + dt or nil
 					end
-					-- 雪橇车沿路铺冰道（30s 后化掉）；墓碑格不覆盖。
-					if def.lays_ice then
-						z.ice_timer = (z.ice_timer or 0.5) - dt
-						if z.ice_timer <= 0 then
-							z.ice_timer = 0.5
-							local ice_col = math.floor((z.x - self.board.x) / self.board.cw) + 1
-							if ice_col >= 1 and ice_col <= self.board.cols then
-								self:set_feature(ice_col, z.row, "ice", 30)
-							end
-						end
+					if z.kind == "DriverZombie" and not z.moving_right then
+						self:extend_ice_road(z.row, z.x)
 					end
 					local target
 					if contact_crusher then
@@ -6062,8 +6087,8 @@ function World:hash()
 			mix(z.roll_stopped and 1 or 0)
 		end
 		mix(z.vaulted and 1 or z.vault_blocked and 2 or 0)
-		if z.driver_charge_until then
-			mix(q(z.driver_charge_until))
+		if z.driver_spawn_time then
+			mix(q(z.driver_spawn_time))
 		end
 		if z.dance_timer then
 			mix(q(z.dance_timer))

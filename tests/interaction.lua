@@ -187,13 +187,35 @@ do
 	local z = H.spawn(w, "DriverZombie", 2)
 	z.x = w.board:col_center(8)
 	H.tick(w, 0.6)
-	local ice
-	for _, f in pairs(w.features) do
-		if f.kind == "ice" then
-			ice = f
-		end
-	end
-	H.check("雪橇车铺冰道", ice ~= nil, ice and (ice.col .. "," .. ice.row) or "nil")
+	H.check("雪橇车在身后铺出连续冰道", not w:feature_at(7, 2)
+		and w:feature_at(8, 2) and w:feature_at(9, 2) and w:feature_at(10, 2))
+	z.x = w.board:col_center(6)
+	H.tick(w, 0.1)
+	H.check("雪橇车延长冰道时同步刷新同行的消退时间", w:feature_at(6, 2)
+		and w:feature_at(6, 2).timer == 30 and w:feature_at(10, 2).timer == 30)
+	w:update_features(29.99)
+	H.check("整行冰道在最后续时后接近三十秒仍然存在", w:feature_at(6, 2) and w:feature_at(10, 2))
+	w:update_features(0.01)
+	H.check("同行冰道到三十秒同步消退", not w:feature_at(6, 2) and not w:feature_at(10, 2))
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "Bamboo", "Jalapeno", "CornCaltrop" }, hp_mult = 3 })
+	local bamboo = H.plant(w, "Bamboo", 4, 1)
+	local pepper = H.plant(w, "Jalapeno", 4, 2)
+	local butterweed = H.plant(w, "CornCaltrop", 4, 3)
+	local first = H.spawn(w, "DriverZombie", 1)
+	local second = H.spawn(w, "DriverZombie", 2)
+	local third = H.spawn(w, "DriverZombie", 3)
+	first.x, second.x = bamboo.x + 5, pepper.x + 5
+	third.x = butterweed.x + 5
+	local before = first.x
+	w:tick(1 / 60)
+	H.check("抗碾压植物扣除五百韧性并将车推回", w:plant_at(4, 1) == bamboo
+		and bamboo.hp == bamboo.max_hp - 500 and first.x > before)
+	H.check("碾压火爆辣椒时跳过引信并在同一帧炸车", pepper._removed and second.state == "die"
+		and not w:feature_at(8, 2))
+	H.check("黄油地刺与雪橇车接触时保留双方", third.state == "walk" and w:plant_at(4, 3) == butterweed)
 end
 
 do
@@ -223,12 +245,19 @@ do
 	w:set_feature(3, 2, "ice", 30)
 	local car = H.spawn(w, "DriverZombie", 1)
 	car.x = w.board:col_center(8)
+	local bucket = H.spawn(w, "BucketZombie", 1)
+	local frozen = H.spawn(w, "NormalZombie", 1)
+	frozen.hp, frozen.max_hp = 5000, 5000
+	frozen.cold, frozen.slow_timer, frozen.freeze_timer, frozen.freeze_value = true, 10, 4, 99
 	H.plant(w, "Jalapeno", 3, 1)
 	H.tick(w, 1.3)
 	H.check("辣椒清掉整行冰道", w:feature_at(2, 1) == nil and w:feature_at(4, 1) == nil)
 	H.check("辣椒不清其他行", w:feature_at(3, 2) ~= nil)
 	H.check("辣椒不留下弹坑", w:feature_at(3, 1) == nil)
 	H.check("高韧性雪橇车也会被火爆辣椒直接炸毁", car.max_hp > 1800 and car.state == "die")
+	H.check("火线按本体判定灰烬斩杀", bucket.max_hp > 1800 and bucket.state == "die")
+	H.check("火线解除幸存目标的寒冷和冻结", frozen.hp == 3200 and not frozen.cold
+		and frozen.freeze_timer == 0 and frozen.freeze_value == 0)
 end
 
 do
@@ -236,16 +265,16 @@ do
 		{ kind = "ice", col = 8, row = 2 },
 	} })
 	local z = H.spawn(w, "DriverZombie", 2)
-	z.x = w.board:col_center(8)
+	z.x = w.board:col_center(8) + 5 * w.board.cw
 	local x = z.x
-	H.tick(w, 0.5)
-	H.check("雪橇车入场以 0.52 格每秒行进，冰道和关卡倍率不提速",
-		math.abs((x - z.x) / w.board.cw - 0.52 * 0.5) < 1e-6)
-	H.tick(w, 3)
+	H.tick(w, 1)
+	H.near("雪橇车以每秒 0.8 Unity 单位起步并逐帧减速，忽略关卡速度倍率",
+		(x - z.x) / w.board.cw, (0.8 - 0.05 * 61 / 120) / 1.35)
+	H.tick(w, 11)
 	x = z.x
 	H.tick(w, 1)
-	H.check("雪橇车入场三秒后以 0.15 格每秒行进",
-		math.abs((x - z.x) / w.board.cw - 0.15) < 1e-6)
+	H.near("雪橇车约十二秒到达每秒 0.2 Unity 单位的速度下限",
+		(x - z.x) / w.board.cw, 0.2 / 1.35)
 end
 
 H.section("迷雾")

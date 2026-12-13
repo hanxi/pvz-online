@@ -188,6 +188,14 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 - `SubmarineZombie` 通过 `Zombie.CrashEntity` 处理植物碰撞。忽略地刺类，普通植物直接移除，抗碾压植物扣 500 韧性并使机械海豚后退 1 Unity 单位。火豌豆的爆溅无法伤到机械海豚。 [机械海豚僵尸](https://wiki.biligame.com/pvzrh/机械海豚僵尸)
 - Lua 教学阵形为第三行第二、五列和第四行第三、五列，演示目标沿第四行入场。无操作回归中，第 31 次命中击毁演示目标，退场后暂停 4 秒，随后再等 5 秒出第一波。守关波次时间和行号由项目编排。三线水草射手目前使用立绘，水草弹借用豌豆精灵，拖拽沿用现有即时结算。
 
+### 第 23 关雪橇车、冰道与火爆辣椒
+
+- 首周目 30 波、三旗。 `InitZombieList.AdvantureZombieTypeSpawn` 第 23 关分支（`0x24362d0–0x2436394`）加入枚举 0、2、4、5、14、16，依次是普僵、路障、铁桶、读报、机械海豚、雪橇车。首次通关解锁地刺。Lua 的常规出怪时间和行号由项目编排。 [第 23 关](https://wiki.biligame.com/pvzrh/冒险模式_第23关)
+- `DriverZombie..ctor` 在 `0x2260f40–0x2260f50` 把 `startSpeed` 和 `currentSpeed` 都设为 0.8。 `PositionUpdate`（`0x225fd60`）先把当前速度交给刚体，再在值大于 0.2 时加上 `-0.05 × deltaTime`。约 12 秒降到下限，源码所用的 1.35 Unity 单位每格对应起步约 0.593 格/秒和末速约 0.148 格/秒。Lua 用 60 Hz 战斗时钟计算这段速度曲线。 [雪橇车僵尸](https://wiki.biligame.com/pvzrh/雪橇车僵尸)
+- `DriverZombie.CreateIceRoad`（`0x225fe3c`）用车体子物件的横坐标向左延伸同行冰道，每次把同行的 `fadeTimer` 写回 30。 `IceRoad.Update`（`0x207962c`）到期时把冰道边界重置至起点。 `IceRoadRule.Check`（`0x24a930c`）比较格子中心与该行冰道左缘。墓碑吞噬者与塔防版墓碑吞噬者跳过这项检查。Lua 以车辆横坐标和格中心近似冰道边缘，并用项目自绘冰面显示覆盖区域。
+- 雪橇车的 `OnTriggerStay2D`（`0x2260884`）调用 `Zombie.CrashEntity`，后退参数为 1 Unity 单位。抗碾压植物承受 `500 × 僵尸等级`，基础雪橇车的等级为 1。 `Caltrop.KillCar`（`0x211ccd8`）和 `SpikeRock.KillCar`（`0x21718a0`）负责扎胎，基础地刺消耗，地刺王基础损耗 50。Lua 继续在接触帧结算扎胎。
+- `Jalapeno.AnimExplode`（`0x20e7e74`）经 `BoardAction.CreateFireLine` 把同行冰道左缘重置。 `Jalapeno.OnCrash`（`0x20e7ed8`）直接调用爆炸动画事件。 `BoardAction.<FireLineDamage>d__6.MoveNext`（`0x209d198`）对三类冰车直接调用死亡分支，普通目标先解冻，再经 `Zombie.Charred` 结算灰烬伤害。自绘冰面的边缘、植物碰撞体和动画时间仍待 MuMu 实机复核。 [火爆辣椒](https://wiki.biligame.com/pvzrh/火爆辣椒)
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)

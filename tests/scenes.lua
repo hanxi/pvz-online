@@ -1975,7 +1975,7 @@ do
 	Save.reset()
 	check("重启后缠绕水草仍在可选卡池", Save.adventure_cleared() == 21 and Adventure.cards(21)[43].kind == "Tanglekelp")
 
-	local function late_pool_defense(w)
+	local function late_pool_defense(w, prefer_spikes)
 		if w.kelp_demo or w.kelp_lesson_until then
 			return
 		end
@@ -1984,6 +1984,14 @@ do
 			local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
 			if zombie.state ~= "die" then
 				if zombie.kind == "DriverZombie" then
+					if prefer_spikes then
+						for _, plant in ipairs(w.plants) do
+							if (plant.kind == "Caltrop" or plant.kind == "SpikeRock")
+								and plant.row == zombie.row and plant.x < zombie.x then
+								goto next_zombie
+							end
+						end
+					end
 					car_in_play = true
 					if col and w:plant(col, row, "Caltrop") then
 						return
@@ -2000,6 +2008,7 @@ do
 					return
 				end
 			end
+			::next_zombie::
 		end
 		if not car_in_play or w.sun >= 225 then
 			pool_defense(w)
@@ -2048,6 +2057,28 @@ do
 					and world.level.waves[2].list[1] == "SubmarineZombie")
 			end
 		end
+		if stage == 23 then
+			local kinds = {}
+			for _, wave in ipairs(world.level.waves) do
+				for _, kind in ipairs(wave.list) do kinds[kind] = true end
+			end
+			check("第 23 关使用核对过的机械海豚、雪橇车和普通敌人池",
+				kinds.SubmarineZombie and kinds.DriverZombie and kinds.PaperZombie and kinds.BucketZombie
+				and kinds.ConeZombie and kinds.NormalZombie and not kinds.Dolphinrider)
+			local probe = setmetatable({}, { __index = Battle })
+			probe:enter(app, { adventure_stage = stage, picks = picks, skip_tips = true })
+			local car = probe.world:spawn_zombie("DriverZombie", 2)
+			car.x = probe.board:col_center(9) - 1
+			probe.host:advance()
+			local strip = probe.ice_trails[2]
+			local original_draw, drawn = strip.draw, 0
+			strip.draw = function(self, batch, x, y)
+				drawn = drawn + 1
+				original_draw(self, batch, x, y)
+			end
+			probe:frame(app, 0)
+			check("第 23 关把相邻两格冰面画成连续冰道", drawn == 1)
+		end
 		if stage == 24 then
 			check("第 24 关带入一株演示用地刺", world:plant_at(7, 2).kind == "Caltrop")
 		end
@@ -2079,7 +2110,7 @@ do
 			battle.host:advance()
 			check("第 26 关使用解锁卡片升级预置地刺", w:plant_at(6, 5).kind == "SpikeRock" and w.sun == 175)
 		end
-		finish_adventure(battle, nil, late_pool_defense)
+		finish_adventure(battle, nil, function(world) late_pool_defense(world, stage == 26) end)
 		local reward = stage == 25 and "SpikeRock" or nil
 		check(("冒险第 %d 关清场、奖励及进度结算"):format(stage),
 			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)

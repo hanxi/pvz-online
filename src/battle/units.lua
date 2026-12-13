@@ -385,8 +385,7 @@ local function project_zombie(id, z)
 		-- 飞行（气球僵尸）：普通子弹打不到，防空/抛物线/猫尾草可以。
 		flying = id == "KirovZombie" or contains_id(id, "balloon") or contains_id(z.name, "气球"),
 		leader = has_tag(z.kinds, "领袖僵尸") or id == "ZombieBoss2",
-		-- 雪橇车/冰车：沿路铺冰道，自己踩在冰道上时提速。
-		lays_ice = Traits.ice_rider(id),
+		-- 冰车类别供冰面移动与火焰溅射判定使用。
 		ice_rider = Traits.ice_rider(id),
 		crushes = crushes,
 		-- 旧配表缺体型时沿用原有的巨人与碾压单位判定。

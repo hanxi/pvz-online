@@ -411,6 +411,11 @@ function M:enter(app, params)
 		{ rim = 3, rim_color = 0xff393e48 })
 	self.grave_base = theme.chunk(board.cw * 0.55, board.ch * 0.11, 0xff565d67, 6,
 		{ rim = 3, rim_color = 0xff393e48 })
+	self.ice_trails = {}
+	for cols = 1, board.cols do
+		self.ice_trails[cols] = theme.chunk(board.cw * cols - 6, board.ch * 0.34, 0xa9b9e3f4, 12,
+			{ rim = 2, rim_color = 0xcfdfedf5 })
+	end
 	self.mower_body = quad.quad(54, 34, 0xff556055)
 	self.mower_top = quad.quad(54, 10, 0xffaa3333)
 	-- 每行割草机/清洁车的骨架实例（懒建，见 mower_slot）
@@ -745,14 +750,31 @@ local function draw_background(self, batch)
 	batch:layer()
 end
 
-local function draw_graves(self, batch, world)
+local function draw_ground_features(self, batch, world)
+	local board = self.board
 	for _, feature in pairs(world.features) do
+		local col, row = feature.col, feature.row
 		if feature.kind == "grave" then
-			local x = self.board:col_center(feature.col)
-			local bottom = self.board:screen_y(x, self.board:row_bottom(feature.row)) - self.board.ch * 0.12
+			local x = board:col_center(col)
+			local bottom = board:screen_y(x, board:row_bottom(row)) - board.ch * 0.12
 			local stone, base = self.grave_stone, self.grave_base
 			stone:draw(batch, x - stone.w * 0.5, bottom - stone.h)
 			base:draw(batch, x - base.w * 0.5, bottom - base.h)
+		elseif feature.kind == "ice" then
+			local previous = world:feature_at(col - 1, row)
+			if not previous or previous.kind ~= "ice" then
+				local last = col
+				for c = col + 1, board.cols do
+					local next_cell = world:feature_at(c, row)
+					if not next_cell or next_cell.kind ~= "ice" then
+						break
+					end
+					last = c
+				end
+				local x = board:col_center(col) - board.cw / 2 + 3
+				local y = board:screen_y(x, board:row_bottom(row) - board.ch * 0.48)
+				self.ice_trails[last - col + 1]:draw(batch, x, y)
+			end
 		end
 	end
 end
@@ -1681,7 +1703,7 @@ function M:frame(app, t)
 	-- 实体继续用同一台入场相机
 	batch:layer(zoom, 0, (1 - zoom) * config.design.w / 2 + cam_x,
 		(1 - zoom) * config.design.h / 2)
-	draw_graves(self, batch, self.world)
+	draw_ground_features(self, batch, self.world)
 	draw_mowers(self, batch, self.world)
 	self.world:magnet_links(function(a, b)
 		local sy = self.board:screen_y(a.x, a.y)
