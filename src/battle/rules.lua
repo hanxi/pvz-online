@@ -36,6 +36,9 @@ if Units.rebuild() then
 	Rules.plants = Units.plants
 	Rules.zombies = Units.zombies
 	Rules.unit = Units
+	if Rules.plants.SmallPuff then
+		Rules.plants.SmallPuff.range_cells = 10 / 3
+	end
 
 	-- 卡片冷却按原版三档校准：fast=7.5s、slow=30s、very slow=50s。
 	-- 客户端数据（融合版）在部分基础植物上把档位写错，例如高坚果 50s、

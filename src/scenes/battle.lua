@@ -342,6 +342,10 @@ function M:enter(app, params)
 	-- 真缺美术的实体（aliases.json 的 known gap）用一块草绿占位 + 名字，
 	-- 至少让玩家看见自己种下的位置和种类。
 	self.placeholder = theme.chunk(board.cw * 0.55, 58, 0xaa2f7a2a, 18)
+	self.grave_stone = theme.chunk(board.cw * 0.42, board.ch * 0.43, 0xff747b83, board.cw * 0.14,
+		{ rim = 3, rim_color = 0xff393e48 })
+	self.grave_base = theme.chunk(board.cw * 0.55, board.ch * 0.11, 0xff565d67, 6,
+		{ rim = 3, rim_color = 0xff393e48 })
 	self.mower_body = quad.quad(54, 34, 0xff556055)
 	self.mower_top = quad.quad(54, 10, 0xffaa3333)
 	self.bullet_pea = quad.quad(20, 20, 0xff5fbf3a)
@@ -638,6 +642,18 @@ local function draw_background(self, batch)
 	batch:layer(sx, b.x - anchor.x * sx, b.y - anchor.y * sx * (stream and fy or 1))
 	batch:add(stream or bg, 0, 0)
 	batch:layer()
+end
+
+local function draw_graves(self, batch, world)
+	for _, feature in pairs(world.features) do
+		if feature.kind == "grave" then
+			local x = self.board:col_center(feature.col)
+			local bottom = self.board:row_bottom(feature.row) - self.board.ch * 0.12
+			local stone, base = self.grave_stone, self.grave_base
+			stone:draw(batch, x - stone.w * 0.5, bottom - stone.h)
+			base:draw(batch, x - base.w * 0.5, bottom - base.h)
+		end
+	end
 end
 
 local function draw_mowers(self, batch, world)
@@ -1082,11 +1098,15 @@ local function draw_overlay(self, batch, t)
 	elseif self.world.state == "won" then
 		text.draw(batch, 7, i18n.t "battle.win", px, py + 36, PANEL_W, 150, c.text_ink)
 		local message = i18n.t "battle.win_sub"
-		if self.adventure_reward == "glove" then
+		local rewards = self.adventure_rewards
+		if rewards and rewards[1] == "glove" then
 			message = i18n.t "adventure.glove_unlocked"
-		elseif self.adventure_reward then
-			local name = i18n.unit_name(self.adventure_reward, Rules.plants[self.adventure_reward].name)
-			message = i18n.t("adventure.unlocked", name)
+		elseif rewards then
+			local names = {}
+			for i, reward in ipairs(rewards) do
+				names[i] = i18n.unit_name(reward, Rules.plants[reward].name)
+			end
+			message = i18n.t("adventure.unlocked", table.concat(names, i18n.t "adventure.reward_separator"))
 		elseif self.adventure_save_failed then
 			message = i18n.t "adventure.save_failed"
 		end
@@ -1121,7 +1141,7 @@ local function save_adventure_result(self)
 	if self.adventure_stage > Save.adventure_cleared() then
 		self.adventure_save_failed = not Save.complete_adventure(self.adventure_stage)
 		if not self.adventure_save_failed then
-			self.adventure_reward = Adventure.reward(self.adventure_stage)
+			self.adventure_rewards = Adventure.rewards(self.adventure_stage)
 		end
 	end
 end
@@ -1366,6 +1386,7 @@ function M:frame(app, t)
 	-- 实体继续用同一台入场相机
 	batch:layer(zoom, 0, (1 - zoom) * config.design.w / 2 + cam_x,
 		(1 - zoom) * config.design.h / 2)
+	draw_graves(self, batch, self.world)
 	draw_mowers(self, batch, self.world)
 	self.actors:draw_plants(batch, self.world, function(b, plant)
 		draw_placeholder(self, b, plant)

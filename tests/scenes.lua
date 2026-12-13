@@ -874,6 +874,10 @@ do
 	local SeedSelect = require "src.scenes.seed_select"
 	local Battle = require "src.scenes.battle"
 	local Adventure = require "src.modes.adventure"
+	local function first_reward(battle)
+		return battle.adventure_rewards and battle.adventure_rewards[1]
+	end
+
 	local function active_defense(w)
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and zombie.hp <= 1800
@@ -895,12 +899,31 @@ do
 		return false
 	end
 
+	local function night_defense(w)
+		for _, row in ipairs({ 3, 2, 4, 1, 5 }) do
+			if w:plant(1, row, "SunFlower") then
+				return true
+			end
+		end
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" then
+				for col = 6, 2, -1 do
+					if zombie.x > w.board:col_center(col) + 30 and w:plant(col, zombie.row, "SmallPuff") then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+
 	local function finish_adventure(battle)
 		battle.intro_active = false
 		local w = battle.world
 		w.auto_sun = true
 		for tick = 1, 60 * 310 do
-			if tick % 15 == 0 and not (battle.adventure_stage >= 7 and active_defense(w)) then
+			if tick % 15 == 0 and not (w.board.nightTint and night_defense(w))
+				and not (battle.adventure_stage >= 7 and active_defense(w)) then
 				for row = 1, w.board.rows do
 					if not w:plant_at(2, row) and w:plant(2, row, "PeaShooter") then
 						break
@@ -1044,7 +1067,7 @@ do
 		and world:cooldown_left("PeaShooter", 1) == 0 and world:cooldown_left("PeaShooter", 2) > 0)
 
 	finish_adventure(scene)
-	check("打完第 1 关显示已解锁樱桃炸弹", world.state == "won" and scene.adventure_reward == "CherryBomb")
+	check("打完第 1 关显示已解锁樱桃炸弹", world.state == "won" and first_reward(scene) == "CherryBomb")
 	if scene.result_buttons then
 		click_button(scene, scene.result_buttons[1])
 	end
@@ -1070,14 +1093,14 @@ do
 		and not second_battle.world:move_plant(2, 3, 1, 3))
 	check("重复结算第 1 关不重复推进", not Save.complete_adventure(1) and Save.adventure_cleared() == 1)
 	finish_adventure(second_battle)
-	check("打完第 2 关解锁坚果", second_battle.adventure_reward == "WallNut")
+	check("打完第 2 关解锁坚果", first_reward(second_battle) == "WallNut")
 
 	local third_battle = setmetatable({}, { __index = Battle })
 	third_battle:enter(app, { adventure_stage = 3, picks = { 1, 3, 7 } })
 	check("第 3 关可以带坚果且手套尚未开启", third_battle.hud.cards[3].kind == "WallNut"
 		and not third_battle.hud.show_glove and not Adventure.plan(4, 2, { 1, 3 }))
 	finish_adventure(third_battle)
-	check("打完第 3 关解锁手套而不增加植物卡", third_battle.adventure_reward == "glove"
+	check("打完第 3 关解锁手套而不增加植物卡", first_reward(third_battle) == "glove"
 		and Save.adventure_cleared() == 3 and #Adventure.cards(3) == #Adventure.cards(2))
 	click_button(third_battle, third_battle.result_buttons[1])
 	check("第 3 关结算进入第 4 关选卡", SWITCH and SWITCH.name == "seed_select"
@@ -1107,7 +1130,7 @@ do
 	practice:tick(1 / 60)
 	check("移动后满 12 秒出现首波", practice.next_wave == 2)
 	finish_adventure(fourth_battle)
-	check("打完第 4 关解锁土豆雷", fourth_battle.adventure_reward == "PotatoMine"
+	check("打完第 4 关解锁土豆雷", first_reward(fourth_battle) == "PotatoMine"
 		and Adventure.cards(4)[9].kind == "PotatoMine")
 
 	local fifth_battle = setmetatable({}, { __index = Battle })
@@ -1117,7 +1140,7 @@ do
 	local mine = fifth_battle.world:plant_at(6, 4)
 	check("第 5 关可正常种土豆雷", mine and mine.kind == "PotatoMine")
 	finish_adventure(fifth_battle)
-	check("打完第 5 关解锁大嘴花", fifth_battle.adventure_reward == "Chomper")
+	check("打完第 5 关解锁大嘴花", first_reward(fifth_battle) == "Chomper")
 	Save.reset()
 	local replay = setmetatable({}, { __index = SeedSelect })
 	replay:enter(app)
@@ -1137,7 +1160,7 @@ do
 	local sixth_battle = setmetatable({}, { __index = Battle })
 	sixth_battle:enter(app, { adventure_stage = 6, picks = { 1, 3, 5, 11 } })
 	finish_adventure(sixth_battle)
-	check("第 6 关打完套娃波次并解锁礼盒", sixth_battle.adventure_reward == "Present"
+	check("第 6 关打完套娃波次并解锁礼盒", first_reward(sixth_battle) == "Present"
 		and Save.adventure_cleared() == 6)
 	click_button(sixth_battle, sixth_battle.result_buttons[1])
 	check("第 6 关结算进入没有植物奖励的第 7 关", SWITCH and SWITCH.name == "seed_select"
@@ -1180,13 +1203,13 @@ do
 	lesson:tick(1 / 60)
 	check("礼盒开出植物满 15 秒后刷怪", lesson.next_wave == 2)
 	finish_adventure(seventh_battle)
-	check("第 7 关结算保存且植物卡池数量不变", lesson.state == "won" and not seventh_battle.adventure_reward
+	check("第 7 关结算保存且植物卡池数量不变", lesson.state == "won" and not seventh_battle.adventure_rewards
 		and Save.adventure_cleared() == 7 and #Adventure.cards(7) == #Adventure.cards(6))
 	Save.reset()
 	local eighth_battle = setmetatable({}, { __index = Battle })
 	eighth_battle:enter(app, { adventure_stage = 8, picks = { 1, 3, 5, 7, 9 } })
 	finish_adventure(eighth_battle)
-	check("第 8 关通关解锁高坚果", eighth_battle.adventure_reward == "TallNut" and Save.adventure_cleared() == 8)
+	check("第 8 关通关解锁高坚果", first_reward(eighth_battle) == "TallNut" and Save.adventure_cleared() == 8)
 	local veteran = setmetatable({}, { __index = SeedSelect })
 	veteran:enter(app)
 	veteran:frame(app, 0)
@@ -1196,6 +1219,65 @@ do
 	check("冒险高坚果需要坚果底座", not upgraded:can_plant(2, 1, "TallNut")
 		and upgraded:plant(2, 1, "WallNut") and upgraded:plant(2, 1, "TallNut")
 		and upgraded:plant_at(2, 1).kind == "TallNut")
+
+	check("通关第 8 关的存档接续第 9 关", veteran.stage == 9)
+	local ninth_battle = setmetatable({}, { __index = Battle })
+	ninth_battle:enter(app, { adventure_stage = 9, picks = { 1, 3, 5, 7, 9, 15 } })
+	local ninth = ninth_battle.world
+	ninth_battle:do_cmd { k = "plant", p = "TallNut", col = 5, row = 3, card = 6 }
+	ninth_battle.host:advance()
+	local tall = ninth:plant_at(5, 3)
+	check("第 9 关可在预置坚果上用选中的高坚果卡", tall and tall.kind == "TallNut" and ninth.sun == 375)
+	finish_adventure(ninth_battle)
+	check("第 9 关同时解锁火红莲和小喷菇", ninth.state == "won"
+		and table.concat(ninth_battle.adventure_rewards or {}, ",") == "EndoFlame,SmallPuff")
+	click_button(ninth_battle, ninth_battle.result_buttons[1])
+	check("第 9 关胜利按钮打开第 10 关选卡", SWITCH and SWITCH.name == "seed_select"
+		and SWITCH.params.adventure_stage == 10)
+	Save.reset()
+	local night_picker = setmetatable({}, { __index = SeedSelect })
+	night_picker:enter(app, SWITCH.params)
+	night_picker:frame(app, 0)
+	check("读档继续第 10 关，两项奖励出现在第二排", night_picker.stage == 10
+		and #night_picker.panels == 10 and night_picker.cards[17].kind == "EndoFlame"
+		and night_picker.cards[19].kind == "SmallPuff" and night_picker.panels[10].y > night_picker.panels[1].y
+		and night_picker.options[20].y + night_picker.options[20].h < 848)
+	for _, index in ipairs({ 1, 3, 5, 7, 9, 19 }) do
+		click_button(night_picker, night_picker.options[index])
+	end
+	click_button(night_picker, night_picker.buttons[#night_picker.buttons])
+	local night_battle = setmetatable({}, { __index = Battle })
+	night_battle:enter(app, SWITCH.params)
+	night_battle.intro_active = false
+	local night = night_battle.world
+	check("第 10 关是 150 阳光的五行夜场", night.board.key == "Night" and night.sun == 150
+		and night.board.rows == 5 and AUDIO.battle == "Night")
+	for _ = 1, 60 * 14 do
+		night:tick(1 / 60)
+	end
+	check("夜场等待种植期间无天降也无出怪", #night.suns == 0 and night.next_wave == 1 and not night.wave_start_time)
+	local drawn = 0
+	local grave_draw = night_battle.grave_stone.draw
+	night_battle.grave_stone.draw = function() drawn = drawn + 1 end
+	night_battle:frame(app, 0)
+	night_battle.grave_stone.draw = grave_draw
+	check("第 10 关三座墓碑均提交绘制并阻挡种植", drawn == 3 and not night:can_plant(8, 1, "SmallPuff"))
+	night_battle:do_cmd { k = "plant", p = "SmallPuff", col = 5, row = 3, card = 6 }
+	night_battle.host:advance()
+	local puff = night:plant_at(5, 3)
+	check("小喷菇在夜间清醒，种下后开启倒计时", puff and not puff.asleep and night.wave_start_time ~= nil)
+	do
+		local grave_wave = require("src.battle.world").new(assert(Adventure.plan(10, 9, { 19 })))
+		grave_wave:clear_feature(7, 3)
+		grave_wave.next_wave = #grave_wave.level.waves
+		grave_wave:spawn_wave(grave_wave.level.waves[grave_wave.next_wave])
+		check("末旗只从尚存墓碑的位置额外出怪", #grave_wave.zombies == 5
+			and grave_wave.zombies[4].x == grave_wave.board:col_center(8) and grave_wave.zombies[4].row == 1
+			and grave_wave.zombies[5].x == grave_wave.board:col_center(9) and grave_wave.zombies[5].row == 5)
+	end
+	finish_adventure(night_battle)
+	check("第 10 关通关解锁大喷菇", first_reward(night_battle) == "FumeShroom"
+		and Save.adventure_cleared() == 10 and Adventure.cards(10)[21].kind == "FumeShroom")
 
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
@@ -1212,7 +1294,7 @@ do
 	end
 	losing:frame(app, 0)
 	check("只种向日葵失败后没有解锁或推进冒险", losing.world.state == "lost"
-		and Save.adventure_cleared() == 0 and not losing.adventure_reward)
+		and Save.adventure_cleared() == 0 and not losing.adventure_rewards)
 	click_button(losing, losing.result_buttons[1])
 	check("失败后重试仍带同一批卡", SWITCH and SWITCH.name == "battle"
 		and SWITCH.params.adventure_stage == 1 and #SWITCH.params.picks == 1 and SWITCH.params.picks[1] == 3)

@@ -393,7 +393,8 @@ function Hud:draw_wave(batch, world)
 	local label = i18n.t("battle.wave", wave_no, #world.level.waves)
 	if not world.wave_start_time then
 		if world.level.wave_start_plant then
-			label = i18n.t "adventure.plant_first"
+			local kind = world.level.wave_start_plant
+			label = i18n.t("adventure.plant_first", i18n.unit_name(kind, Rules.plants[kind].name))
 		elseif world.level.wave_start_move then
 			label = i18n.t "adventure.move_first"
 		elseif world.level.wave_start_present then

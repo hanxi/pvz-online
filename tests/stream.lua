@@ -307,6 +307,22 @@ do
 		end
 	end
 
+	do
+		local Adventure = require "src.modes.adventure"
+		local level = assert(Adventure.plan(10, 9, { 1, 19 }))
+		local need = assets.level_need(nil, Adventure.assets(level))
+		local files, bundles = {}, {}
+		for _, path in ipairs(need.files) do
+			files[path] = true
+		end
+		for _, name in ipairs(need.bundles) do
+			bundles[name] = true
+		end
+		local puff = stream.entities.SmallPuff
+		check("冒险第 10 关装载夜景和小喷菇",
+			bundles[stream.scenes.Night] and puff and puff.rig and files[puff.rig])
+	end
+
 	-- 教程关 usePlant 为空，Build 会退回起步卡组（向日葵/寒冰射手等）；
 	-- need 必须按同一份卡组收集包，否则它们的头/射击部件（battle_01）不会装。
 	do

@@ -125,15 +125,57 @@ local function eighth_lawn()
 	}
 end
 
+local function ninth_lawn()
+	return {
+		sun = 500,
+		seed = 20261217,
+		pre = { { id = "WallNut", col = 5, row = 3 } },
+		waves = {
+			{ at = 16, list = { "NormalZombie" }, rows = { 2 } },
+			{ at = 36, list = { "ConeZombie", "PolevaulterZombie" }, rows = { 1, 3 } },
+			{ at = 60, list = { "FlagZombie", "BucketZombie", "CherryNutZombie" },
+				rows = { 5, 4, 2 }, big = true },
+			{ at = 83, list = { "CherryPaperZombie", "ConeZombie" }, rows = { 4, 5 } },
+			{ at = 109, list = { "FlagZombie", "DollDiamond", "NormalZombie" },
+				rows = { 2, 3, 1 }, big = true },
+			{ at = 136, list = { "BucketNutZombie", "PolevaulterZombie", "ConeZombie" }, rows = { 5, 2, 3 } },
+			{ at = 171, list = { "FlagZombie", "CherryNutZombie", "ConeZombie", "BucketZombie", "PolevaulterZombie" },
+				rows = { 4, 1, 2, 3, 5 }, big = true, final = true },
+		},
+	}
+end
+
+local function tenth_lawn()
+	return {
+		sun = 150,
+		seed = 20261218,
+		features = {
+			{ kind = "grave", col = 8, row = 1 },
+			{ kind = "grave", col = 7, row = 3 },
+			{ kind = "grave", col = 9, row = 5 },
+		},
+		waves = {
+			{ at = 13, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 32, list = { "NormalZombie", "NormalZombie" }, rows = { 2, 4 } },
+			{ at = 55, list = { "ConeZombie", "NormalZombie" }, rows = { 1, 5 } },
+			{ at = 79, list = { "ConeZombie", "NormalZombie", "NormalZombie" }, rows = { 2, 3, 4 } },
+			{ at = 113, list = { "FlagZombie", "NormalZombie", "ConeZombie" },
+				rows = { 5, 2, 4 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
-	{ level = Day.level_1_1, reward = "CherryBomb", wave_start_plant = "SunFlower" },
-	{ level = second_lawn, reward = "WallNut" },
-	{ level = third_lawn, reward = "glove" },
-	{ level = fourth_lawn, reward = "PotatoMine" },
-	{ level = fifth_lawn, reward = "Chomper" },
-	{ level = sixth_lawn, reward = "Present" },
+	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
+	{ level = second_lawn, rewards = { "WallNut" } },
+	{ level = third_lawn, rewards = { "glove" } },
+	{ level = fourth_lawn, rewards = { "PotatoMine" } },
+	{ level = fifth_lawn, rewards = { "Chomper" } },
+	{ level = sixth_lawn, rewards = { "Present" } },
 	{ level = seventh_lawn, wave_start_present = true },
-	{ level = eighth_lawn, reward = "TallNut" },
+	{ level = eighth_lawn, rewards = { "TallNut" } },
+	{ level = ninth_lawn, rewards = { "EndoFlame", "SmallPuff" } },
+	{ level = tenth_lawn, scene = "Night", rewards = { "FumeShroom" }, wave_start_plant = "SmallPuff" },
 }
 
 function M.can_enter(stage, cleared)
@@ -148,8 +190,8 @@ function M.next_stage(stage)
 	return stages[stage + 1] and stage + 1 or nil
 end
 
-function M.reward(stage)
-	return stages[stage] and stages[stage].reward or nil
+function M.rewards(stage)
+	return stages[stage] and stages[stage].rewards or nil
 end
 
 function M.required_plant(stage)
@@ -160,7 +202,9 @@ end
 function M.cards(cleared)
 	local kinds = { "PeaShooter", "SunFlower" }
 	for i = 1, math.min(cleared, #stages) do
-		kinds[#kinds + 1] = stages[i].reward
+		for _, reward in ipairs(stages[i].rewards or {}) do
+			kinds[#kinds + 1] = reward
+		end
 	end
 	local cards = {}
 	for _, kind in ipairs(kinds) do
@@ -203,8 +247,8 @@ function M.plan(stage, cleared, picks)
 	end
 	local spec = stages[stage]
 	local level = spec.level()
-	level.board = Board.of("Day")
-	level.sceneKey = "Day"
+	level.sceneKey = spec.scene or "Day"
+	level.board = Board.of(level.sceneKey)
 	level.deck = deck
 	level.card_slots = slots
 	level.wave_start_plant = spec.wave_start_plant
@@ -217,12 +261,18 @@ end
 
 function M.assets(level)
 	local zombies, seen = {}, {}
-	for _, wave in ipairs(level.waves) do
-		for _, kind in ipairs(wave.list) do
+	local function add_zombies(kinds)
+		for _, kind in ipairs(kinds) do
 			if not seen[kind] then
 				seen[kind] = true
 				zombies[#zombies + 1] = kind
 			end
+		end
+	end
+	for _, wave in ipairs(level.waves) do
+		add_zombies(wave.list)
+		if wave.grave_pool then
+			add_zombies(wave.grave_pool)
 		end
 	end
 	return {

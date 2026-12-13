@@ -54,6 +54,19 @@ do
 end
 
 H.section("直线射手索敌")
+do
+	local w = night({ "SmallPuff" })
+	local puff = H.plant(w, "SmallPuff", 2, 3)
+	local distant = z(w, "NormalZombie", 3, 6)
+	local def = Rules.plants.SmallPuff
+	H.check("小喷菇不向四格外开火", not w:fire_projectile(puff, def))
+	distant.x = w.board:col_center(5)
+	H.check("小喷菇向三格内开火", w:fire_projectile(puff, def))
+	distant.x = w.board:col_center(6)
+	w:update_projectiles(20)
+	H.check("孢子离开攻击距离后消失", #w.projectiles == 0 and hp_lost(distant) == 0)
+end
+
 for _, lethal in ipairs({ false, true }) do
 	local w = world()
 	local target = z(w, "NormalZombie", 3, 6)

@@ -11,7 +11,11 @@ local text = require "src.ui.text"
 local theme = require "src.ui.theme"
 
 local M = {}
-local PANEL_H, GAP, PANEL_Y = 450, 24, 326
+local GAP, PANEL_Y = 24, 326
+local WIDE = { height = 450, title_y = 28, art_y = 80, art_h = 168,
+	main_y = 270, secondary_y = 346, button_h = 58 }
+local COMPACT = { height = 238, title_y = 4, art_y = 52, art_h = 65,
+	main_y = 125, secondary_y = 179, button_h = 45 }
 
 function M:preload()
 	return assets.hub_need()
@@ -75,21 +79,29 @@ function M:enter(app, params)
 		self.required_note = i18n.t("adventure.requires_plant", i18n.unit_name(required, Rules.plants[required].name))
 	end
 	local c = theme.colors
-	local columns = #self.cards // 2
+	local count = #self.cards // 2
+	local columns = count > 8 and (count + 1) // 2 or count
+	local layout = count > 8 and COMPACT or WIDE
+	self.layout = layout
 	local panel_w = math.min(350, (1656 - (columns - 1) * GAP) // columns)
 	self.panel_w = panel_w
-	local x0 = (1920 - columns * panel_w - (columns - 1) * GAP) // 2
 	for i, card in ipairs(self.cards) do
-		local x = x0 + ((i - 1) // 2) * (panel_w + GAP)
+		local index = (i - 1) // 2
+		local row = index // columns
+		local row_count = math.min(columns, count - row * columns)
+		local x0 = (1920 - row_count * panel_w - (row_count - 1) * GAP) // 2
+		local x = x0 + (index % columns) * (panel_w + GAP)
+		local y = PANEL_Y + row * (layout.height + 12)
 		if not card.secondary then
 			if card.kind == required then
 				self.required_index = i
 			end
-			self.panels[#self.panels + 1] = { kind = card.kind, x = x,
-				shape = theme.card(x, PANEL_Y, panel_w, PANEL_H, c.cream_hi) }
+			self.panels[#self.panels + 1] = { kind = card.kind, x = x, y = y,
+				shape = theme.card(x, y, panel_w, layout.height, c.cream_hi) }
 		end
 		local button = Button.new {
-			x = x + 24, y = PANEL_Y + (card.secondary and 346 or 270), w = panel_w - 48, h = 58,
+			x = x + 24, y = y + (card.secondary and layout.secondary_y or layout.main_y),
+			w = panel_w - 48, h = layout.button_h,
 			label = i18n.t(card.secondary and "adventure.secondary" or "adventure.main", card.cost),
 			style = 2, color = c.mint, active_color = c.lime,
 			on_click = function() self:toggle_card(i) end,
@@ -113,16 +125,18 @@ function M:frame(app, t)
 	if self.required_note then
 		text.draw(batch, 2, self.required_note, 1032, 270, 754, 38, c.text_dim, "r")
 	end
+	local layout = self.layout
 	local title_style = self.panel_w < 224 and 2 or 5
 	for _, panel in ipairs(self.panels) do
 		panel.shape.draw(batch)
 		local name = i18n.unit_name(panel.kind, Rules.plants[panel.kind].name)
-		text.draw(batch, title_style, name, panel.x, PANEL_Y + 28, self.panel_w, 48, c.text_ink)
+		text.draw(batch, title_style, name, panel.x, panel.y + layout.title_y, self.panel_w, 48, c.text_ink)
 		local art = sprites.get(panel.kind)
 		if art then
 			local w, h = sprites.size(panel.kind)
-			local scale = math.min(math.min(198, self.panel_w - 32) / w, 168 / h)
-			batch:layer(scale, panel.x + (self.panel_w - w * scale) / 2, PANEL_Y + 80 + (168 - h * scale) / 2)
+			local scale = math.min(198 / w, (self.panel_w - 32) / w, layout.art_h / h)
+			batch:layer(scale, panel.x + (self.panel_w - w * scale) / 2,
+				panel.y + layout.art_y + (layout.art_h - h * scale) / 2)
 			batch:add(art, 0, 0)
 			batch:layer()
 		end

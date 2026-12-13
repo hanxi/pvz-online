@@ -1206,7 +1206,7 @@ end
 -- 飞行僵尸只有带 air_target 的植物能打，否则豌豆会对着气球空放。
 local function target_in_row(self, row, x, def)
 	local min_x = x - self.board.cw * 0.2
-	local max_x = self.board.right + 80
+	local max_x = def.range_cells and x + self.board.cw * def.range_cells or self.board.right + 80
 	for _, z in ipairs(self.zombies) do
 		if hostile(z) and z.row == row and z.x >= min_x and z.x <= max_x
 			and (not z.flying or def.air_target) then
@@ -1483,16 +1483,31 @@ function World:spawn_wave(wave)
 	emit(self, { type = "wave", wave = number, big = wave.big == true,
 		last = number == #self.level.waves, warned = self.wave_clock and self.wave_clock.warning })
 	local health = 0
-	for i, kind in ipairs(wave.list) do
-		local row = wave.rows and wave.rows[i] or self:pick_zombie_row(kind)
+	local function spawn(kind, row, x)
 		if Rules.zombies[kind] and Rules.zombies[kind].water and not self:row_has_water(row) then
 			row = self:pick_zombie_row(kind)
 		end
 		local zombie = self:spawn_zombie(kind, row)
 		if zombie then
 			zombie.wave = number
+			zombie.x = x or zombie.x
 			health = health + wave_health(zombie)
 			emit(self, { type = "spawn", kind = zombie.kind, row = row })
+		end
+	end
+	for i, kind in ipairs(wave.list) do
+		spawn(kind, wave.rows and wave.rows[i] or self:pick_zombie_row(kind))
+	end
+	local pool = wave.grave_pool
+	if pool and #pool > 0 then
+		-- 墓碑按行列顺序出怪，回放与同种子重试保持一致。
+		for row = 1, self.board.rows do
+			for col = 1, self.board.cols do
+				local grave = self:feature_at(col, row)
+				if grave and grave.kind == "grave" then
+					spawn(pool[self.rng(#pool)], row, self.board:col_center(col))
+				end
+			end
 		end
 	end
 	self.next_wave = number + 1
@@ -1681,6 +1696,7 @@ function World:fire_projectile(plant, def)
 			kind = kind,
 			row = row,
 			x = mx,
+			end_x = def.range_cells and plant.x + self.board.cw * def.range_cells,
 			-- 跨行弹道要跟着目标行走：只改 row 不改 y 会把三发豌豆叠在同一行。
 			y = self.board:row_bottom(row) + muzzle_dy,
 			dmg = def.dmg,
@@ -2088,10 +2104,14 @@ function World:update_projectiles(dt)
 			end
 		else
 			p.x = p.x + Rules.pea_speed * dir * dt
+			if p.end_x then
+				p.x = math.min(p.x, p.end_x)
+			end
 			local hit
 			for _, z in ipairs(self.zombies) do
 				if hostile(z) and z.row == p.row and not (p.hits and p.hits[z.id])
 					and (not z.flying or p.air_target)
+					and (not p.end_x or z.x <= p.end_x)
 					and p.x >= z.x - 14 and p.x <= z.x + 34 then
 					if not hit or z.x < hit.x then
 						hit = z
@@ -2144,7 +2164,7 @@ function World:update_projectiles(dt)
 				if not p.pierce then
 					table.remove(self.projectiles, i)
 				end
-			elseif p.x > self.board.right + 80 or p.x < self.board.left - 80 then
+			elseif (p.end_x and p.x >= p.end_x) or p.x > self.board.right + 80 or p.x < self.board.left - 80 then
 				table.remove(self.projectiles, i)
 			end
 		end
@@ -2479,6 +2499,9 @@ function World:hash()
 		mix(code_of(p.kind))
 		mix(p.row)
 		mix(q(p.x))
+		if p.end_x then
+			mix(q(p.end_x))
+		end
 	end
 	mix(#self.suns)
 	for _, s in ipairs(self.suns) do
