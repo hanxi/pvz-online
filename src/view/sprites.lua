@@ -8,7 +8,7 @@
 -- cards/battle 由 src/boot/assets.lua 门控在进关/进选关前 ensure。
 --
 -- 上游 issue #128（同帧多次 load_sprites 只保留一个上传槽位、前面的页静默丢失）
--- 已由 f5b0ece 修好（改成按 texid 合并待上传页），当前 pin（bf26cfc）已包含，
+-- 已由 f5b0ece 修好（改成按 texid 合并待上传页），
 -- 不需要「一帧一包」的串行化。详见 docs/issue-image-upload-slot.md。
 --
 -- 多包加载曾依赖 patches/soluna/0001-spritemgr-repack-coords.patch

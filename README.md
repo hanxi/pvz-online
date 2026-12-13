@@ -3,7 +3,7 @@
 基于 [cloudwu/soluna](https://github.com/cloudwu/soluna)（Sokol + ltask，Lua 5.5）的
 植物大战僵尸复刻。单线程渲染循环，战斗逻辑固定 60Hz，网络层自研。
 
-- 引擎使用 `3rd/soluna` 的原版 `bf26cfc`。骨骼贴图和 UI 圆角各有一个外部材质 ID，
+- 引擎使用 `3rd/soluna` 的原版 `f43453b`。骨骼贴图和 UI 圆角各有一个外部材质 ID，
   `main.game` 用 `high_dpi : true` 开启超采样。
 - 素材自包含：572 套骨架、6290 张部件贴图、549 张立绘、19 张场景背景，干净克隆即可构建。
 - 文档入口：[AGENTS.md](AGENTS.md)（操作约定）、[docs/conventions.md](docs/conventions.md)（规范）、
@@ -229,8 +229,8 @@ make audit-visuals   # src 里彩色 quad 占位计数（基线只减不增）
 
 ## 图集与流式资源
 
-图集按缩放后的内容尺寸打包，保留原始 pivot，不额外补边。Soluna `bf26cfc` 创建图集页时
-可能残留旧像素，缩放后可见矩形暗边。详见[原因和复测步骤](docs/issue-texquad-uv-bleed.md)。
+图集按缩放后的内容尺寸打包，保留原始 pivot。Soluna `f43453b` 修复了空白图集页的
+初始化，消除了残留像素引起的矩形暗边。详见[原因和复测步骤](docs/issue-texquad-uv-bleed.md)。
 
 图集不能卸载：页只增不减，`load_sprites` 会重排并整页重传最后一页，所以资源在构建期按
 「装载时机」分包（机制与各类资源口径见 [docs/engine-notes.md](docs/engine-notes.md) 第 5 节）：

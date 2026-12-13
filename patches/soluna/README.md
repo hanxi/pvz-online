@@ -1,6 +1,6 @@
 # soluna 本地补丁
 
-当前使用原版 Soluna `bf26cfc`。
+当前使用原版 Soluna `f43453b`，已包含[空白图集页初始化修复](../../docs/issue-texquad-uv-bleed.md)。
 
 ## 历史
 
