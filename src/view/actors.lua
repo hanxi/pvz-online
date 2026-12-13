@@ -237,7 +237,7 @@ function Actors:update(world, dt)
 				-- 逻辑层的发射计时（0.5s）比 shoot clip（约 1.03s）短，
 				-- 直接切回 idle 会把发射动作腰斩（头部回弹），看起来像“顿一下”。
 				-- 这里让 shoot 自己播完（once 会在末尾 clamp），下一帧再回 idle。
-			elseif plant.kind == "SeaMagnet" and plant.magnet_absorbed == 3 and rig:has_state("idle2") then
+			elseif plant.kind == "SeaMagnet" and plant.magnet_digested == 3 and rig:has_state("idle2") then
 				rig:play("idle2")
 			else
 				rig:play("idle")

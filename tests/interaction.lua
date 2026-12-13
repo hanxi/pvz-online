@@ -470,23 +470,86 @@ do
 	local outside = H.spawn(w, "BucketZombie", 5)
 	local near = H.spawn(w, "DoorZombie", 2)
 	outside.x, near.x = magnet.x, magnet.x + w.board.cw * 2
+	outside.y = w.board:row_bottom(4)
 	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
-	H.check("磁力菇首个合法目标立即吸取，圆外不吸", near.armor_hp == 0 and outside.armor_hp > 0
+	H.check("磁力菇只吸两行以内的目标，换行途中的位置不改变行差限制",
+		near.armor_hp == 0 and outside.armor_hp > 0
 		and magnet.magnet_timer == 15)
+	outside.x = w.board.right
 	local next_target = H.spawn(w, "BucketZombie", 2)
 	next_target.x = magnet.x + w.board.cw * 2
-	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 14.99)
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 10)
 	H.check("消化结束前不再吸第二件", next_target.armor_hp > 0)
-	H.check("肥料立即结束消化", w:fertilize(4, 2) and magnet.magnet_timer == 0)
+	H.check("肥料将磁力菇的剩余消化时间缩短到半秒", w:fertilize(4, 2) and magnet.magnet_timer == 0.5)
 	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
-	H.check("施肥后可重新吸取", next_target.armor_hp == 0 and magnet.magnet_timer == 15)
+	H.check("施肥后的半秒内仍在消化", next_target.armor_hp > 0)
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 29 / 60)
+	H.check("施肥后满半秒可以重新吸取", next_target.armor_hp == 0 and magnet.magnet_timer == 15)
 	local sea = w:plant_at(5, 3)
+	local sea_def = Rules.plants.SeaMagnet
 	for absorbed = 1, 3 do
 		local target = H.spawn(w, "BucketZombie", 3)
 		target.x = sea.x + w.board.cw
-		w:update_plant_tags(sea, Rules.plants.SeaMagnet, 15)
-		H.check(("海磁力菇完成第 %d 次吸取并按成长状态消化"):format(absorbed),
-			sea.magnet_absorbed == absorbed and sea.magnet_timer == (absorbed == 3 and 10 or 15))
+		w:update_plant_tags(sea, sea_def, 1 / 60)
+		H.check(("海磁力菇吸取第 %d 件后仍需消化十五秒"):format(absorbed),
+			target.armor_hp == 0 and (sea.magnet_digested or 0) == absorbed - 1 and sea.magnet_timer == 15)
+		w:update_plant_tags(sea, sea_def, 15)
+	end
+	H.eq("第三件消化结束才长大", sea.magnet_digested, 3)
+	local fourth = H.spawn(w, "BucketZombie", 3)
+	fourth.x = sea.x + w.board.cw
+	w:update_plant_tags(sea, sea_def, 1 / 60)
+	H.check("成年海磁力菇从第四件开始消化十秒", fourth.armor_hp == 0 and sea.magnet_timer == 10)
+end
+
+do
+	local w = H.world({ scene = "Night", deck = { "Magnetshroom" }, hp_mult = 1.25 })
+	local magnet = H.plant(w, "Magnetshroom", 4, 2)
+	local def = Rules.plants.Magnetshroom
+	local giant = H.spawn(w, "IronGargantuar", 2)
+	giant.x = magnet.x + w.board.cw
+	w:update_plant_tags(magnet, def, 1 / 60)
+	H.check("机械巨人失去头颅时本体降至最大韧性的三分之一", giant.armor_hp == 0
+		and not giant.metal and giant.hp == giant.max_hp // 3 and magnet.magnet_timer == 15)
+
+	local injured = H.spawn(w, "IronGargantuar", 2)
+	injured.x, injured.hp = giant.x, 300
+	w:update_plant_tags(magnet, def, 15)
+	H.check("吸走重伤巨人的头颅不会增加本体韧性", not injured.metal and injured.hp == 300)
+
+	local paper = H.spawn(w, "BucketPaper", 2)
+	paper.x = giant.x
+	local paper_hp = paper.armor2_hp
+	local paper_body = paper.hp - paper.armor_hp
+	w:update_plant_tags(magnet, def, 15)
+	H.check("吸掉铁桶读报的铁桶后保留报纸与本体韧性",
+		paper.armor_hp == paper_hp and paper.armor2_hp == paper_hp and paper.hp == paper_hp + paper_body)
+
+	local armed = H.spawn(w, "IronPeaDoorZombie", 2)
+	armed.x = giant.x
+	local armed_body = armed.hp - armed.armor_hp
+	w:update_plant_tags(magnet, def, 15)
+	H.check("武装铁桶豌豆先失去铁桶并保留铁门", armed.armor_hp == armed.armor2_hp and armed.armor_hp > 0)
+	w:update_plant_tags(magnet, def, 15)
+	H.check("第二次吸走铁门且本体韧性不变", armed.armor_hp == 0 and armed.hp == armed_body)
+
+	local pogo = H.spawn(w, "SuperPogoZombie", 2)
+	pogo.x = giant.x
+	local melon_hp = pogo.armor_hp
+	w:update_plant_tags(magnet, def, 15)
+	H.check("瓜跳失去弹跳杆并保留西瓜防具",
+		melon_hp > 0 and not pogo.metal and pogo.vault_blocked and pogo.armor_hp == melon_hp)
+	local clown = H.spawn(w, "SuperJackboxZombie", 2)
+	clown.x = giant.x
+	local mask_hp = clown.armor_hp
+	w:update_plant_tags(magnet, def, 15)
+	H.check("小丑王保留面具，已经移除的玩偶匣不会自爆",
+		mask_hp > 0 and not clown.metal and clown.armor_hp == mask_hp and not clown.jackbox_rage)
+	for _, kind in ipairs({ "BucketNutZombie", "TallNutFootballZombie" }) do
+		local nut = H.spawn(w, kind, 2)
+		nut.x = giant.x
+		w:update_plant_tags(magnet, def, 15)
+		H.check(kind .. " 的头部防具被吸走时本体死亡", nut.state == "die" and nut.hp == 0)
 	end
 end
 

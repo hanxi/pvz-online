@@ -1071,7 +1071,7 @@ function World:fertilize(col, row)
 			plant.chew_cd = 0
 		end
 		if plant.magnet_timer then
-			plant.magnet_timer = 0
+			plant.magnet_timer = math.min(plant.magnet_timer, 0.5)
 		end
 		if plant.kind == "PotatoMine" then
 			plant.armed = true
@@ -2976,29 +2976,59 @@ function World:summon_ally(plant, def)
 	return true
 end
 
-local function update_magnet(self, plant, dt, basic)
-	plant.magnet_timer = math.max(0, (plant.magnet_timer or 0) - dt)
-	if plant.magnet_timer > 1e-9 then
+local MAGNET_RADIUS_SQ = (400 / 135) ^ 2
+local MAGNET_FATAL_ARMOR = { BucketNutZombie = true, IronBalloonZombie = true, TallNutFootballZombie = true }
+
+local function magnet_equipment(zombie)
+	local kind = zombie.kind
+	-- 铁桶读报的报纸留在二类血池，武装铁桶豌豆的铁门可在下一次吸取。
+	if (kind == "BucketPaper" or kind == "IronPeaDoorZombie") and zombie.armor_hp > zombie.armor2_hp then
+		return "first"
+	end
+	if (kind == "DoorZombie" or kind == "LadderZombie" or kind == "IronPeaDoorZombie")
+		and zombie.armor2_hp > 0 then
+		return "second"
+	end
+	if not zombie.metal then
 		return
 	end
-	local best, distance
+	if has_jackbox(kind) or POGO_ZOMBIES[kind] or zombie.underground or kind == "IronGargantuar" then
+		return "tool"
+	end
+	if zombie.armor_hp > zombie.armor2_hp then
+		return "first"
+	end
+end
+
+local function update_magnet(self, plant, dt, basic)
+	local remaining = (plant.magnet_timer or 0) - dt
+	if remaining > 1e-9 then
+		plant.magnet_timer = remaining
+		return
+	end
+	if plant.kind == "SeaMagnet" and (plant.magnet_timer or 0) > 0 then
+		plant.magnet_digested = math.min((plant.magnet_digested or 0) + 1, 3)
+	end
+	local best, equipment, distance
 	for _, zombie in ipairs(self.zombies) do
-		if hostile(zombie) and zombie.metal and (not zombie.flying or not basic and zombie.kind ~= "IronBalloonZombie")
-			and (zombie.armor_hp > 0 or has_jackbox(zombie.kind) or zombie.underground or pogo_armed(zombie)) then
+		local item = hostile(zombie) and magnet_equipment(zombie)
+		if item and (not zombie.flying or not basic and zombie.kind ~= "IronBalloonZombie") then
 			local dx = (zombie.x - plant.x) / self.board.cw
 			local dy = (zombie.y - plant.y) / self.board.ch
 			local gap = basic and dx * dx + dy * dy or math.abs(dx)
-			local within = basic and gap <= (400 / 135) ^ 2 or not basic and gap <= 3.5 and math.abs(dy) <= 1
+			local within = basic and gap <= MAGNET_RADIUS_SQ and math.abs(zombie.row - plant.row) <= 2
+				or not basic and gap <= 3.5 and math.abs(dy) <= 1
 			if within and (not distance or gap < distance) then
-				best, distance = zombie, gap
+				best, equipment, distance = zombie, item, gap
 			end
 		end
 	end
 	local ladder_key, ladder_id
 	if basic then
 		for key, ladder in pairs(self.ladders) do
-			local gap = (ladder.col - plant.col) ^ 2 + (ladder.row - plant.row) ^ 2
-			if gap <= (400 / 135) ^ 2 and
+			local dy = ladder.row - plant.row
+			local gap = (ladder.col - plant.col) ^ 2 + dy ^ 2
+			if gap <= MAGNET_RADIUS_SQ and math.abs(dy) <= 2 and
 				(not distance or gap < distance or (gap == distance and ladder_key and key < ladder_key)) then
 				ladder_key, distance, ladder_id = key, gap, ladder
 			end
@@ -3009,31 +3039,31 @@ local function update_magnet(self, plant, dt, basic)
 		return
 	end
 	if basic then
-		plant.magnet_timer = 15
-	end
-	if plant.kind == "SeaMagnet" then
-		plant.magnet_absorbed = math.min((plant.magnet_absorbed or 0) + 1, 3)
-		if plant.magnet_absorbed == 3 then
-			plant.magnet_timer = 10
-		end
+		plant.magnet_timer = plant.magnet_digested == 3 and 10 or 15
 	end
 	if ladder_key then
 		self.ladders[ladder_key] = nil
 		emit(self, { type = "magnet", kind = "LadderZombie", row = ladder_id.row, x = ladder_id.x, y = ladder_id.y })
 		return
 	end
-	if best.kind == "IronGargantuar" then
-		best.hp = math.min(best.hp, best.max_hp / 3)
-	else
-		best.hp = best.hp - best.armor_hp
-	end
-	best.armor_hp, best.armor2_hp = 0, 0
-	best.metal, best.underground = false, false
-	if POGO_ZOMBIES[best.kind] then
+	-- 总池扣掉被吸走的护甲血量，保留其他护甲与本体。
+	if equipment == "first" then
+		best.hp = best.hp - (best.armor_hp - best.armor2_hp)
+		best.armor_hp = best.armor2_hp
+	elseif equipment == "second" then
+		best.hp = best.hp - best.armor2_hp
+		best.armor_hp = best.armor_hp - best.armor2_hp
+		best.armor2_hp = 0
+	elseif best.kind == "IronGargantuar" then
+		best.hp = math.min(best.hp, best.max_hp // 3)
+	elseif best.kind == "MinerZombie" then
+		best.underground = false
+	elseif POGO_ZOMBIES[best.kind] then
 		best.vault_blocked = true
 	end
+	best.metal = false
 	emit(self, { type = "magnet", kind = best.kind, row = best.row, x = best.x, y = best.y })
-	if best.hp <= 0 or best.kind == "IronBalloonZombie" then
+	if best.hp <= 0 or MAGNET_FATAL_ARMOR[best.kind] then
 		kill_zombie(self, best, "magnet")
 	end
 end
@@ -4427,7 +4457,7 @@ function World:hash()
 		mix(q(p.chew_cd))
 		if p.magnet_timer then
 			mix(q(p.magnet_timer))
-			mix(p.magnet_absorbed or 0)
+			mix(p.magnet_digested or 0)
 		end
 		mix(q(p.lunge))
 		if p.machine_element then

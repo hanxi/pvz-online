@@ -73,6 +73,14 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 
 `Blover.AnimBlow` 在 `0x2118118` 调用 `FogMgr.Blown`。迷雾组的正常横坐标是 Unity 的 `x=2`，吹散后移向 `x=12`，速度参数为 20 单位/秒。三十秒计时到点后整组移回 `x=2`，速度参数为 1 单位/秒。从静止开始完整推开和滑回分别耗时 0.5 秒和 10 秒。平移时间按剩余距离除以速度计算，位置使用三次缓动。再次吹散会停止回流并重置计时，已移动的距离保留。Lua 用每格 1.35 Unity 单位换算横移，雾团外观沿用项目自绘图层，透明度按 16 档绘制。 [三叶草](https://wiki.biligame.com/pvzrh/三叶草)
 
+### 磁力菇的吸取和消化
+
+`Magnetshroom` 构造函数（`0x214b57c`）设置圆形查询半径 4 Unity 单位、行差上限 2、消化时间 15 秒。`SearchZombieWithIron`（`0x214deb8`）从碰撞查询的结果中吸走第一件符合条件的装备，已架设的梯子也可吸取。Lua 用棋盘坐标判断范围，并按距离选择。Unity 的碰撞体边缘和多目标返回顺序仍待实机对照。
+
+`TryAttrackZombie`（`0x214e1f4`）依次检查一类防具、二类防具、独立装备。分层拆除会保留其他护甲的韧性，铁桶读报的报纸和武装铁桶豌豆的铁门都能留在场上。铁桶坚果和橄榄高坚果失去头部防具时触发死亡（`0x214e3fc–0x214e49c`）。吸取弹跳杆和玩偶匣走独立装备分支。机械巨人取下头颅时本体当前韧性取原值与最大韧性三分之一的较小值，三分之一按整数截断（`0x214e58c–0x214e5bc`）。 [铁桶坚果僵尸](https://wiki.biligame.com/pvzrh/铁桶坚果僵尸) · [橄榄高坚果僵尸](https://wiki.biligame.com/pvzrh/橄榄高坚果僵尸) · [机械巨人](https://wiki.biligame.com/pvzrh/机械巨人僵尸)
+
+`AttrackItem` 在 `0x214ebd0–0x214ebdc` 写入消化倒计时。`Plant.UpdateAttributeCountdown` 在倒计时归零时触发属性回调，`SeaMagnet.AttributeEvent`（`0x216b078`）在回调中累计消化次数，第三件消化完毕后才写入 10 秒，作用于第四件及以后。`Fertilize.Upgrade`（`0x230bec8–0x230bee0`）把正数倒计时限制在 0.5 秒以内，完成回调仍由计时器触发。Lua 已结算拆除与消化，铁器作为可拖拽物的表现和融合交互仍待接入。 [磁力菇](https://wiki.biligame.com/pvzrh/磁力菇) · [海磁力菇](https://wiki.biligame.com/pvzrh/海磁力菇)
+
 ## 冒险机械保龄球与机械坚果
 
 下列数值来自 4.1 ARM64 指令，地址为相对 `libil2cpp.so` 的 RVA。本轮复核采用静态分析。原版的碰撞体尺寸、屋顶落点和动画时序仍需实机测量。

@@ -2491,7 +2491,7 @@ do
 				and not w.gold_lesson)
 		end
 		if stage == 44 then
-			-- 先单独验证玉米炮两次点击，再重开无额外资源的整关测试。
+			-- 先验证屋顶的炮击和吸取输入，再重开无额外资源的整关测试。
 			battle.intro_active = false
 			w.sun = 1000
 			assert(w:plant(4, 3, "Cornpult"))
@@ -2510,6 +2510,18 @@ do
 			local shot = w.projectiles[1]
 			check("屋顶落点经鼠标投影进入发炮命令", shot and shot.kind == "cannon"
 				and shot.arc_target.x == w.board:col_center(8) and shot.arc_target.row == 1)
+			local giant = assert(w:spawn_zombie("IronGargantuar", 4))
+			giant.x = w.board:col_center(6)
+			for _, card in ipairs(battle.hud.cards) do
+				if card.kind == "Magnetshroom" then
+					battle:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
+					break
+				end
+			end
+			click_cell(4, 4)
+			battle.host:advance()
+			check("第 44 关从顶栏种下的磁力菇能吸走机械巨人头颅",
+				w:plant_at(4, 4).kind == "Magnetshroom" and not giant.metal and giant.hp == giant.max_hp // 3)
 			battle:enter(app, params)
 			w = battle.world
 		end
