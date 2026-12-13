@@ -123,11 +123,13 @@ do
 	local ok_idx, idx = pcall(require, "gen.rigs")
 	check("gen.rigs 可加载", ok_idx and type(idx) == "table", "先运行 make rigs")
 	if ok_idx and type(idx) == "table" then
-		local key, info = next(idx)
+		-- 单实体图集包也合法。用开场的共享包校验多实体聚合。
+		local key = "PeaShooter"
+		local info = idx[key]
 		check("索引带 tier 字段", info and type(info.tier) == "string", tostring(info and info.tier))
-		local ok_tier, tier = pcall(require, info.tier)
+		local ok_tier, tier = pcall(require, info and info.tier)
 		check("聚合表可加载且含该实体",
-			ok_tier and type(tier) == "table" and type(tier[key]) == "table", tostring(info.tier))
+			ok_tier and type(tier) == "table" and type(tier[key]) == "table", tostring(info and info.tier))
 		local n = 0
 		for _ in pairs(ok_tier and tier or {}) do
 			n = n + 1
