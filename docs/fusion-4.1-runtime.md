@@ -264,6 +264,15 @@ APK 首周目为雾夜泳池、20 波两旗，起始阳光 150，首通奖励为
 - `AnimCrush` 以木锤落点为中心调用 `OverlapCircleAll`，普通半径 0.5 Unity 单位，检测对象是僵尸碰撞体。冒险默认对圈内未死亡的目标传入 1,000,000 点 `DamageType.MaxDamage`，由目标单独结算。`BalloonZombie.FirstArmorTakeDamage` 耗尽气球防具时触发掉落，剩余伤害不传给本体。只要圈内命中目标，`0x2397430–0x2397434` 就把冷却计时清零，空砸保持可用。 [基本玩法·锤子](https://wiki.biligame.com/pvzrh/基本玩法#锤子)
 - Lua 按固定 60 Hz 排入第 7 帧落锤，按落地时的位置检查目标，命中才开始冷却。第 31 关常规敌人和铁桶僵尸的 `BoxCollider2D` 依照预制体中心、尺寸、根缩放及项目骨架脚底换算成矩形，再与落点圆求交。其余单位沿用原有的距离近似与特殊伤害规则。动画过渡、边缘碰撞和领袖等单位的受锤规则仍待实机对照。
 
+### 第 32 关敌人池与普通飞艇投弹
+
+首周目为六行雾夜泳池，30 波三旗，空草坪开局，150 起始阳光，首通解锁杨桃。`InitZombieList.AdvantureZombieTypeSpawn` 的第 32 关分支（`0x24368d0–0x243695c`，共享尾段 `0x2436d9c–0x2436db8`）登记编号 0、2、26、24、4，对应普僵、路障、飞艇、玩偶匣和铁桶僵尸。Wiki 记录空草坪开局，APK 的开场文案及教学分流均没有第 32 关专项分支。Lua 当前预置路灯花和仙人掌，并显示飞艇提示。 [第 32 关](https://wiki.biligame.com/pvzrh/冒险模式_第32关)
+
+- `KirovAirship.FixedUpdate`（`0x227a018`）在 `existBomb` 有效时检查投弹。未魅惑的飞艇以逻辑根位置为中心，用 1×1 Unity 单位的方框检测同行植物碰撞体，排除镐系目标。确认目标后触发投弹动画，并清除 `existBomb`。构造时已携带炸弹，首次发现目标即可触发投弹。 [飞艇僵尸](https://wiki.biligame.com/pvzrh/飞艇僵尸)
+- 基础飞艇预制体 `KirovZombie` 使用控制器 6972。其 `throw` 状态播放片段 5541，基础速率 0.5，另接受速度参数。片段开始调用 `CreateBomb`，在片段时刻 0.916667 秒调用 `ReplaceBomb` 恢复 `existBomb`。速度参数为 1 时，两次回调相距约 1.833333 游戏秒，实际间隔还取决于速度和动画切换。 `CreateBomb`（`0x227a3fc`）从飞艇挂点生成独立炸弹，记录出手行号和是否魅惑。 [飞艇僵尸](https://wiki.biligame.com/pvzrh/飞艇僵尸)
+- `KirovBomb.Update`（`0x206cf8c`）累加炸弹自己的存活时间，向下位移按存活时间加速，在时间超过 1 秒时引爆。`KirovBomb` 构造函数（`0x206d83c`）给出 500 伤害和 `DamageType.JackboxExplode`。普通炸弹用 1.5×1.5 Unity 单位的方框查询同排植物，套有南瓜的植物通常由外壳承担伤害。魅惑飞艇的炸弹走敌方僵尸分支。 [飞艇僵尸](https://wiki.biligame.com/pvzrh/飞艇僵尸)
+- `OnCrash`（`0x2279ad8`）累计干扰量，基础飞艇阈值为 10。触发后销毁飞艇碰撞体并播放坠落动作。控制器 6972 的 `crash` 片段 5539 在 1 秒触发 `CrashEvent`，以当时的飞艇坐标调用 `AoeDamage.MidBomb`，传入半径参数 2、伤害 1000，随后结算死亡。Lua 当前立即结算坠落伤害，普通投弹则每隔 3 秒直接扣除植物韧性。独立炸弹与坠落事件仍待接入。 [飞艇僵尸](https://wiki.biligame.com/pvzrh/飞艇僵尸)
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)
