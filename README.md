@@ -20,7 +20,7 @@
 
 每天自动构建并部署官网和在线试玩。Windows、macOS、Linux、原生 Android 与离线 Web
 都可在 [Nightly 预发布](https://github.com/hanxi/pvz-online/releases/tag/nightly) 下载。
-手动更新演示站可在 GitHub Actions 中运行 **Nightly**，保持 `full_release` 关闭即可。
+在 GitHub Actions 手动运行 **Nightly**，会构建所有平台、更新预发布并部署官网和在线试玩。
 平台要求、启动方式和部署配置见 [官网与 Nightly 发布](website/README.md)。
 
 ## 快速开始

@@ -18,12 +18,11 @@ make deploy         # 部署已有的 website/dist，缺失时自动构建
 更新固定的 [`nightly` 预发布](https://github.com/hanxi/pvz-online/releases/tag/nightly)，
 再把同一次构建的 Web 压缩包部署到 Cloudflare Workers。
 
-手动更新官网和试玩时，在 GitHub **Actions → Nightly → Run workflow** 选择 `main`，保持
-`full_release` 关闭。首次发布可勾选 `full_release`，同时生成官网的各平台下载附件。
+手动运行时，在 GitHub **Actions → Nightly → Run workflow** 选择 `main`。手动运行和定时运行
+使用同一条流程，都会构建所有平台、更新预发布，再部署官网和试玩。
 
 ```sh
 gh workflow run nightly.yml --ref main
-gh workflow run nightly.yml --ref main -f full_release=true
 ```
 
 Actions 需要 `CLOUDFLARE_API_TOKEN`（Account → Workers Scripts → Edit）及

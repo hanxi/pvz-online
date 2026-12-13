@@ -4,11 +4,6 @@ on:
   schedule:
     - cron: '17 0 * * *'
   workflow_dispatch:
-    inputs:
-      full_release:
-        description: '同时构建各平台并更新 Nightly Release'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -54,9 +49,6 @@ jobs:
   deploy:
     name: Deploy Web to Cloudflare Workers
     needs: [web, release]
-    if: >-
-      !cancelled() && needs.web.result == 'success' &&
-      (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && !inputs.full_release))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -107,7 +99,7 @@ jobs:
 
   desktop:
     name: Build ${{ matrix.platform }} ${{ matrix.arch }}
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.full_release)
+    if: github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 55
     strategy:
@@ -196,7 +188,7 @@ jobs:
 
   android:
     name: Build native Android APK
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.full_release)
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
