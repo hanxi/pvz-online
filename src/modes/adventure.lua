@@ -851,7 +851,7 @@ end
 
 local function forty_third_lawn()
 	return {
-		sun = 300, seed = 20270120, pre = roof_pots(3, 5),
+		sun = 300, seed = 20270120, pre = roof_pots(3, 5, 7),
 		waves = {
 			{ at = 26, list = { "NormalZombie" }, rows = { 3 } },
 			{ at = 51, list = { "ConeZombie", "NormalZombie" }, rows = { 1, 4 } },
@@ -867,13 +867,8 @@ local function forty_third_lawn()
 end
 
 local function forty_fourth_lawn()
-	local pre = roof_pots(2, 5)
-	for row = 1, 5 do
-		pre[#pre + 1] = { id = "Pot", col = 4, row = row }
-		pre[#pre + 1] = { id = "Pot", col = 3, row = row }
-	end
 	return {
-		sun = 300, seed = 20270121, pre = pre,
+		sun = 300, seed = 20270121, pre = roof_pots(2, 4, 5),
 		waves = {
 			{ at = 24, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 3 } },
 			{ at = 51, list = { "PogoZombie", "NormalZombie" }, rows = { 1, 4 } },
@@ -890,7 +885,7 @@ end
 
 local function forty_fifth_lawn()
 	return {
-		sun = 0, seed = 20270122, pre = roof_pots(2, 4),
+		sun = 0, seed = 20270122, pre = roof_pots(2, 4, 6),
 		conveyor = { interval = 3, list = {
 			"Pot", "Cornpult", "Melonpult", "Cabbagepult", "Umbrellaleaf",
 			"Pot", "Cornpult", "Melonpult", "Cabbagepult", "Umbrellaleaf",

@@ -3038,7 +3038,8 @@ do
 				end
 			end
 			for _, row in ipairs({ 2, 4 }) do
-				if w:plant(3, row, "Umbrellaleaf") then
+				if w:plant(3, row, "Umbrellaleaf")
+					or w.sun >= 125 and not w:plant_at(3, row) and w:plant(3, row, "Pot") then
 					return
 				end
 			end
@@ -3117,6 +3118,28 @@ do
 			end
 			::next_zombie::
 		end
+	end
+
+	local function check_terminal_roof(w, stage, expected_pool)
+		local pots = {}
+		for _, plant in ipairs(w.plants) do
+			if plant.kind == "Pot" then
+				pots[plant.row] = (pots[plant.row] or 0) + 1
+			end
+		end
+		check(("第 %d 关以 15 个花盆和 3000 钱币开局"):format(stage),
+			#w.plants == 15 and table.concat(pots, ",") == "3,3,3,3,3" and w.money == 3000)
+		local pool, kinds = {}, {}
+		for _, wave in ipairs(w.level.waves) do
+			for _, kind in ipairs(wave.list) do
+				if kind ~= "FlagZombie" and not pool[kind] then
+					pool[kind] = true
+					kinds[#kinds + 1] = kind
+				end
+			end
+		end
+		table.sort(kinds)
+		check(("第 %d 关出怪覆盖 APK 敌人池"):format(stage), table.concat(kinds, ",") == expected_pool)
 	end
 
 	for offset, reward in ipairs({ "Pot", "Cornpult", "Garlic", "Umbrellaleaf", "Marigold", "Melonpult", "CobCannon", false }) do
@@ -3540,6 +3563,7 @@ do
 			check("演示结束满五秒放行第一波", w.next_wave == 2)
 		end
 		if stage == 43 then
+			check_terminal_roof(w, stage, "BucketNutZombie,BucketZombie,ConeZombie,Gargantuar,NormalZombie")
 			battle.intro_active = false
 			battle:close_tips()
 			for _, card in ipairs(battle.hud.cards) do
@@ -3599,6 +3623,7 @@ do
 			w = battle.world
 		end
 		if stage == 44 then
+			check_terminal_roof(w, stage, "BucketZombie,CherryCatapultZombie,ConeZombie,IronGargantuar,NormalZombie,PogoZombie")
 			-- 先验证屋顶的炮击和吸取输入，再重开无额外资源的整关测试。
 			battle.intro_active = false
 			w.sun = 1000
@@ -3694,6 +3719,12 @@ do
 			check("领取西瓜投手后接续第 43 关战前选卡",
 				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 43)
 		end
+		if stage == 43 and w.state == "won" then
+			SWITCH = nil
+			click_button(battle, battle.result_buttons[1])
+			check("领取玉米加农炮后接续第 44 关战前选卡",
+				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 44)
+		end
 		Save.reset()
 		if stage == 37 then
 			local unlocked = Adventure.cards(37)
@@ -3745,6 +3776,8 @@ do
 	local final_battle = setmetatable({}, { __index = Battle })
 	final_battle:enter(app, assert(SWITCH).params)
 	local final_world = assert(final_battle.world)
+	check_terminal_roof(final_world, 45, "BungiZombie,CatapultZombie,CherryCatapultZombie,ConeZombie,Gargantuar,"
+		.. "IronGargantuar,LadderZombie,MachineNutZombie,NormalZombie,PogoZombie,SuperPogoZombie")
 	check("第 45 关为零初始阳光的四旗屋顶传送带", final_world.board.key == "Roof" and flag_count(final_world) == 4
 		and final_world.sun == 0 and not final_world.level.card_slots and final_world.conveyor.interval == 3)
 	final_battle.intro_active = false
@@ -3757,6 +3790,12 @@ do
 	check("第 45 关花盆和西瓜投手各占三个抽卡位置",
 		table.concat(final_world.level.conveyor.list, ",")
 		== "Pot,Cornpult,Melonpult,Cabbagepult,Umbrellaleaf,Pot,Cornpult,Melonpult,Cabbagepult,Umbrellaleaf,Pot,Melonpult,IceShroom,Jalapeno")
+	local full_belt = World.new(final_world.level)
+	for _ = 1, 36 * 60 + 1 do full_belt:tick(1 / 60) end
+	local full_timer = full_belt.conveyor.timer
+	for _ = 1, 60 do full_belt:tick(1 / 60) end
+	check("第 45 关满 13 张时暂停发卡，期间没有天降阳光",
+		#full_belt.conveyor.items == 13 and full_belt.conveyor.timer == full_timer and #full_belt.suns == 0)
 	local function final_belt_defense(w)
 		for _, z in ipairs(w.zombies) do
 			if z.state ~= "die" and (z.kind == "IronGargantuar" or z.kind == "Gargantuar"
@@ -3791,7 +3830,7 @@ do
 	finish_adventure(final_battle, nil, final_belt_defense)
 	local rewards = final_battle.adventure_rewards
 	check("第 45 关清场并解锁六种植物", final_world.state == "won"
-		and rewards and #rewards == 6 and rewards[1] == "ElectricOnion" and rewards[6] == "PineFurnace"
+		and rewards and table.concat(rewards, ",") == "ElectricOnion,Chrysantheautumn,IcePeach,FrozenPear,PassionFruit,PineFurnace"
 		and Save.adventure_cleared() == 45, final_world.state)
 	Save.reset()
 	check("终关进度读档后保留，且没有第 46 关", Save.adventure_cleared() == 45 and Adventure.next_stage(45) == nil)
