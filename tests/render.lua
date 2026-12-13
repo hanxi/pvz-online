@@ -128,6 +128,23 @@ if rigs.BungiZombie then
 	check("蹦极落地时开始播放抓取动画", actor.state == "attack" and actor.once and actor.time == 0)
 end
 
+if rigs.IronGargantuar then
+	local zombie = { id = 1, kind = "IronGargantuar", state = "walk", hp = 3000, max_hp = 3000, metal = true }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[1].rig
+	check("机械巨人高韧性时只显示完好部件", actor.sprite_overrides[20868] == 0
+		and actor.sprite_overrides[18344] == nil)
+	zombie.hp = 2000
+	actors:update(world, 0)
+	check("机械巨人剩三分之二韧性时切换受损部件", actor.sprite_overrides[18344] == 0
+		and actor.sprite_overrides[20868] == nil and actor.sprite_overrides[9470] == 0)
+	zombie.hp, zombie.metal = 1000, false
+	actors:update(world, 0)
+	check("磁吸掉头后保留受损部件和机械巨人行走动画", actor.state == "walk"
+		and actor.sprite_overrides[12460] == 0 and actor.sprite_overrides[20510] == nil)
+end
+
 if rigs.Gargantuar then
 	local zombie = { id = 1, kind = "Gargantuar", state = "attack", smash_elapsed = 110 / 60 }
 	local world = { plants = {}, zombies = { zombie } }

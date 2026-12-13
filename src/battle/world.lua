@@ -1654,6 +1654,9 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 	zombie.hp = zombie.hp - amount
 	zombie.armor_hp = math.min(zombie.armor_hp - armor_hit, math.max(0, zombie.hp))
 	zombie.armor2_hp = math.min(bypass_second and armor2 or math.max(0, armor2 - amount), zombie.armor_hp)
+	if zombie.kind == "IronGargantuar" and zombie.hp * 3 < zombie.max_hp then
+		zombie.metal = false
+	end
 end
 
 local BUCKET_BREAK_REASONS = { ash = true, bomb = true, chew = true, row = true, squash = true }
@@ -3687,6 +3690,7 @@ local function fire_splash_immune(zombie)
 	return zombie.armor2_hp > 0 or Rules.zombies[zombie.kind].ice_rider
 		or zombie.kind == "CatapultZombie" or zombie.kind == "CherryCatapultZombie"
 		or zombie.kind == "LadderZombie" or zombie.kind == "SuperLadderZombie" or zombie.kind == "MachineNutZombie"
+		or zombie.kind == "IronGargantuar"
 end
 
 local function thaw_zombie(zombie)
@@ -4544,6 +4548,73 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 	return true
 end
 
+local function iron_gargantuar_contact(self, zombie, row)
+	local contacts
+	local x = zombie.x
+	local reach = Rules.zombie_attack_range + 14
+	for i = row and row.n or 0, 1, -1 do
+		local plant = row[i]
+		if not plant._removed and plant.hp > 0 then
+			local def = Rules.plants[plant.kind]
+			local gap = x - plant.x
+			if plant.span_cells and (gap < -20 or gap > reach) then
+				gap = x - self.board:col_center(plant.span_cells[2] // 100)
+			end
+			if not def.air and gap >= -20 and gap <= reach then
+				local damage
+				if def.spike_rock then
+					-- 地刺王伤害发生在进入碰撞范围的那一帧，重新接触才能再受伤。
+					contacts = contacts or {}
+					contacts[#contacts + 1] = plant.id
+					if zombie.spike_contacts then
+						for _, id in ipairs(zombie.spike_contacts) do
+							if id == plant.id then
+								goto next_plant
+							end
+						end
+					end
+					damage = 150
+				elseif def.uncrushable then
+					damage = 500
+					zombie.x = zombie.x + self.board.cw / 1.35
+				end
+				if damage then
+					damage_plant(self, plant, damage, "zombie_damage")
+				end
+				if not damage or plant.hp <= 0 then
+					emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
+					self:remove_plant(plant, "zombie_damage", true)
+					if zombie.state == "die" then
+						break
+					end
+				end
+			end
+		end
+		::next_plant::
+	end
+	zombie.spike_contacts = contacts
+end
+
+local function iron_gargantuar_duel(self, zombie, row, dt)
+	if not row then
+		return
+	end
+	-- 客户端每个 0.02 秒物理帧结算接触伤害，按时间余量跨过 Lua 的固定帧。
+	local elapsed = (zombie.crush_duel_time or 0) + dt
+	local ticks = (elapsed + 1e-9) // 0.02
+	zombie.crush_duel_time = math.max(0, elapsed - ticks * 0.02)
+	if ticks == 0 then
+		return
+	end
+	for i = 1, row.n do
+		local other = row[i]
+		if other.state ~= "die" and other.charmed ~= zombie.charmed and not other.flying and not other.underground
+			and math.abs(other.x - zombie.x) <= Rules.zombie_attack_range + 14 then
+			damage_zombie(self, other, 20 * ticks, "charmed", true)
+		end
+	end
+end
+
 function World:update_zombies(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	local duel_rows
@@ -4663,7 +4734,13 @@ function World:update_zombies(dt)
 					rage = 2
 				end
 			end
-				local target = z.kind ~= "Gargantuar" and find_duel_target(z, duel_rows)
+				if z.kind == "IronGargantuar" then
+					iron_gargantuar_duel(self, z, duel_rows and duel_rows[z.row], dt)
+					if z.state == "die" then
+						goto continue
+					end
+				end
+				local target = z.kind ~= "Gargantuar" and z.kind ~= "IronGargantuar" and find_duel_target(z, duel_rows)
 				if target then
 					z.state = "attack"
 					z.brain_bite_timer = nil
@@ -4724,7 +4801,12 @@ function World:update_zombies(dt)
 						end
 					end
 					local target
-					if z.kind ~= "Gargantuar"
+					if z.kind == "IronGargantuar" then
+						iron_gargantuar_contact(self, z, plant_rows[z.row])
+						if z.state == "die" then
+							goto continue
+						end
+					elseif z.kind ~= "Gargantuar"
 						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target = find_target(self, z, plant_rows, def)
 					end
@@ -4746,20 +4828,13 @@ function World:update_zombies(dt)
 					if target and def.crushes then
 						local spikes = target.kind == "Caltrop" or target.kind == "SpikeRock"
 						if target.kind == "SpikeRock" then
-							if z.kind == "IronGargantuar" then
-								if z.crush_tile ~= target.id then
-									target.hp = target.hp - 150
-									z.crush_tile = target.id
-								end
-							else
-								target.hp = target.hp - 50
-							end
+							target.hp = target.hp - 50
 						end
 						if target.kind ~= "SpikeRock" or target.hp <= 0 then
 							emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
 							self:remove_plant(target, "zombie_damage")
 						end
-						if spikes and z.kind ~= "IronGargantuar" then
+						if spikes then
 							kill_zombie(self, z, "spike")
 						end
 						if z.state == "die" then
@@ -5235,7 +5310,13 @@ function World:hash()
 			end
 		elseif z.kind == "IronGargantuar" then
 			mix(z.metal and 1 or 0)
-			mix(z.crush_tile or 0)
+			mix(q(z.crush_duel_time))
+			mix(z.spike_contacts and #z.spike_contacts or 0)
+			if z.spike_contacts then
+				for _, id in ipairs(z.spike_contacts) do
+					mix(id)
+				end
+			end
 		end
 		if z.imp_height then
 			mix(q(z.imp_height))

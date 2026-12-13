@@ -2773,13 +2773,13 @@ do
 			assert(w:plant(4, 3, "Cornpult"))
 			for _ = 1, 480 do w:tick(1 / 60) end
 			assert(w:plant(5, 3, "Cornpult"))
-			assert(w:plant(4, 3, "CobCannon"))
+			assert(w:plant(5, 3, "CobCannon"))
 			local function click_cell(col, row)
 				local x = w.board:col_center(col)
 				local y = w.board:screen_y(x, w.board:row_bottom(row) - w.board.ch / 2)
 				battle:mouse_button(app, 0, 1, x, y)
 			end
-			click_cell(5, 3)
+			click_cell(4, 3)
 			check("点击玉米炮副格进入瞄准", battle.tool == "cannon")
 			click_cell(8, 1)
 			battle.host:advance()
@@ -2798,6 +2798,18 @@ do
 			battle.host:advance()
 			check("第 44 关从顶栏种下的磁力菇能吸走机械巨人头颅",
 				w:plant_at(4, 4).kind == "Magnetshroom" and not giant.metal and giant.hp == giant.max_hp // 3)
+			local magnet = w:plant_at(4, 4)
+			local pot = magnet.on
+			giant.x = magnet.x + 20
+			battle.host:advance()
+			check("第 44 关掉头机械巨人仍会碾压屋顶植物和花盆",
+				magnet._removed and pot._removed and giant.state == "walk" and not giant.metal)
+			local cannon = w:plant_at(5, 3)
+			local crusher = w:spawn_zombie("IronGargantuar", 3)
+			crusher.x = w.board:col_center(4) + 20
+			battle.host:advance()
+			check("第 44 关从玉米炮左侧副格碾压时释放两格占用",
+				cannon._removed and w:plant_at(5, 3).kind == "Pot" and not w:plant_at(4, 3))
 			battle:enter(app, params)
 			w = battle.world
 		end

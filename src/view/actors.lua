@@ -34,6 +34,8 @@ local HIDE_CARRIED_IMP = {
 	[18613] = 0, [9595] = 0, [9617] = 0, [11562] = 0, [7879] = 0,
 	[13512] = 0, [10624] = 0, [8085] = 0, [7413] = 0, [18535] = 0,
 }
+local IRON_GARGANTUAR_INTACT = { [20868] = 0, [9351] = 0, [20510] = 0, [8341] = 0 }
+local IRON_GARGANTUAR_DAMAGED = { [18344] = 0, [9470] = 0, [12460] = 0, [18681] = 0 }
 
 local MACHINE_SPRITES = {
 	yellow = { 11441, 22001, 7431 },
@@ -302,6 +304,9 @@ function Actors:update(world, dt)
 				actor.rig.sprite_overrides = machine_palette(zombie.machine_type, zombie.hp, zombie.max_hp)
 			elseif zombie.kind == "Gargantuar" then
 				actor.rig.sprite_overrides = zombie.imp_thrown and HIDE_CARRIED_IMP or nil
+			elseif zombie.kind == "IronGargantuar" then
+				local damaged = not zombie.metal or zombie.hp * 3 <= zombie.max_hp * 2
+				actor.rig.sprite_overrides = damaged and IRON_GARGANTUAR_DAMAGED or IRON_GARGANTUAR_INTACT
 			elseif Rules.magnet_second_items[zombie.kind] == "door" then
 				actor.rig.sprite_overrides = zombie.armor2_hp == 0 and HIDE_DOOR or nil
 			end

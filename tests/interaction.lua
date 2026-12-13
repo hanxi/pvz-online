@@ -1492,6 +1492,72 @@ do
 	H.eq("蓄势中死亡的巨人不会生成小鬼", #w.zombies, 3)
 end
 
+H.section("机械巨人")
+do
+	local w = H.world { scene = "Night" }
+	local giant = H.spawn(w, "IronGargantuar", 3)
+	giant.x = w.board:col_center(6)
+	giant.hp = giant.max_hp / 3 + 20
+	local function pea(damage)
+		w.projectiles[1] = { kind = "pea", row = giant.row, x = giant.x - 16, y = giant.y - 65, dmg = damage }
+		w:update_projectiles(1 / 60)
+	end
+	pea(20)
+	H.check("机械巨人恰好剩三分之一韧性时保留头颅", giant.metal and giant.hp == giant.max_hp / 3)
+	pea(1)
+	H.check("普通受击降到三分之一以下时机械头颅脱落",
+		not giant.metal and giant.hp == giant.max_hp / 3 - 1 and giant.state == "walk")
+	local magnet = w:place_preplant { id = "Magnetshroom", col = 5, row = 3 }
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
+	H.check("磁力菇遇到已掉头的机械巨人时保持就绪", magnet.magnet_timer == 0 and not H.has_event(w, "magnet"))
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local giant = H.spawn(w, "IronGargantuar", 3)
+	local spike = w:place_preplant { id = "FireSpikeRock", col = 5, row = 3 }
+	giant.x = spike.x + 20
+	for _ = 1, 20 do w:update_zombies(1 / 60) end
+	H.check("机械巨人通过火焰地刺王，一次连续接触只扣 150 韧性",
+		not spike._removed and spike.hp == spike.max_hp - 150 and giant.x < spike.x + 20)
+	giant.x = spike.x - w.board.cw
+	w:update_zombies(1 / 60)
+	giant.x = spike.x + 20
+	w:update_zombies(1 / 60)
+	H.eq("离开后重新接触同一株地刺王再扣 150 韧性", spike.hp, spike.max_hp - 300)
+	local nearby = w:place_preplant { id = "SpikeRock", col = 5, row = 4 }
+	H.eq("机械巨人的碾压范围只覆盖同行", nearby.hp, nearby.max_hp)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local pot = w:place_preplant { id = "Pot", col = 5, row = 3 }
+	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	local shell = w:place_preplant { id = "CactusPumpkin", col = 5, row = 3 }
+	local giant = H.spawn(w, "IronGargantuar", 3)
+	giant.x = nut.x + 20
+	w:update_zombies(1 / 60)
+	H.check("接触屋顶层叠植物时逐层碾压南瓜、内层和花盆",
+		pot._removed and nut._removed and shell._removed and not w:plant_at(5, 3))
+	local bamboo = w:place_preplant { id = "Bamboo", col = 4, row = 3 }
+	giant.x = bamboo.x + 20
+	w:update_zombies(1 / 60)
+	H.check("抗压植物扣 500 韧性并让机械巨人后退",
+		bamboo.hp == bamboo.max_hp - 500 and giant.x > bamboo.x + w.board.cw / 2)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local giant = H.spawn(w, "IronGargantuar", 3)
+	local ally = H.spawn(w, "NormalZombie", 3)
+	giant.x = w.board:col_center(5)
+	ally.x, ally.charmed, ally.butter_timer = giant.x - 20, true, 1
+	local x = giant.x
+	for _ = 1, 6 do w:update_zombies(1 / 60) end
+	H.check("机械巨人经过魅惑僵尸时不停步，0.1 秒内结算五次接触伤害",
+		giant.x < x and giant.state == "walk" and ally.hp == ally.max_hp - 100)
+end
+
 H.section("普通巨人砸击")
 do
 	local w = H.world { scene = "Day" }

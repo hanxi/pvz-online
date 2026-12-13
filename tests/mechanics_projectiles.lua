@@ -589,6 +589,21 @@ do
 	end
 end
 
+do
+	local w = world()
+	local giant = z(w, "IronGargantuar", 3, 5)
+	local nearby = z(w, "NormalZombie", 3, 5)
+	nearby.x = giant.x + 24
+	for _, head in ipairs({ true, false }) do
+		giant.metal = head
+		local before = giant.hp
+		w.projectiles[1] = { kind = "firepea", row = 3, x = giant.x - 16, y = giant.y - 45, dmg = 40 }
+		w:update_projectiles(1 / 60)
+		H.check(head and "火豆直击机械巨人造成伤害并阻止溅射" or "机械巨人失去头颅后仍阻止火豆溅射",
+			giant.hp == before - 40 and nearby.hp == nearby.max_hp)
+	end
+end
+
 H.section("雾夜防空")
 do
 	local w = world({ "Cactus", "WallNut" })
