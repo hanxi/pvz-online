@@ -2427,6 +2427,26 @@ do
 			check("雾夜提示期间可用卡片原地融合阳光海蘑菇",
 				fused and fused.kind == "SunSeaShroom" and w.sun == 100
 				and #w.suns == 2 and w.suns[1].value == 25 and w.suns[2].value == 25)
+		elseif stage == 29 then
+			battle.intro_active = false
+			battle:frame(app, 0)
+			check("第 29 关从空草坪开始，迷雾遮蔽且没有专项提示",
+				#w.plants == 0 and not battle.tips and not battle.toast and w.fog[1].covered)
+			for slot, card in ipairs(battle.hud.cards) do
+				if card.kind == "Plantern" then
+					battle:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
+					battle:mouse_button(app, 0, 1, w.board:col_center(7), w.board:row_bottom(2) - w.board.ch / 2)
+					battle.host:advance()
+					check("第 29 关可用 25 阳光种路灯花，冷却 15 秒",
+						w:plant_at(7, 2) and w:plant_at(7, 2).kind == "Plantern"
+						and w.sun == 125 and math.abs((w.cooldowns[slot] or 0) - 15) < 0.02)
+					break
+				end
+			end
+			local fog = require "src.battle.fog"
+			check("路灯花给周围九格提供一级光照，迷雾照亮范围更远",
+				fog.light_at(w.plants, 8, 3) == 1 and fog.light_at(w.plants, 9, 2) == 0
+				and not w.fog[5].covered and w.fog[#w.fog].covered)
 		elseif stage == 30 then
 			local lamp_card, cactus_card
 			for i, card in ipairs(w.level.card_slots) do
@@ -2447,6 +2467,10 @@ do
 			check("重启后第 28 关解锁路灯花主副卡",
 				Save.adventure_cleared() == 28 and Adventure.cards(28)[55].kind == "Plantern"
 				and Adventure.cards(28)[56].secondary)
+		elseif stage == 29 then
+			check("重启后第 29 关解锁仙人掌主副卡",
+				Save.adventure_cleared() == 29 and Adventure.cards(29)[57].kind == "Cactus"
+				and Adventure.cards(29)[58].secondary)
 		end
 	end
 	check("重启后保存第 30 关进度，锤子没有进入种子卡槽",

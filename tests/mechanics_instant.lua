@@ -434,7 +434,7 @@ do
 	}
 	local slow = {
 		"WallNut", "PotatoMine", "HypnoShroom", "Squash", "Tanglekelp",
-		"TallNut", "SeaShroom", "Plantern", "Pumpkin", "Marigold",
+		"TallNut", "SeaShroom", "Pumpkin", "Marigold",
 	}
 	local very_slow = {
 		"CherryBomb", "IceShroom", "DoomShroom", "Jalapeno", "GatlingPea",
@@ -450,6 +450,7 @@ do
 	assert_group(30, slow)
 	assert_group(50, very_slow)
 	H.eq("忧郁菇采用融合版 4.1 配表的 30 秒冷却", Rules.plants.GloomShroom.cd, 30)
+	H.eq("路灯花采用融合版 4.1 配表的 15 秒冷却", Rules.plants.Plantern.cd, 15)
 end
 
 -- 15) 帧同步：新机制下回放哈希一致

@@ -311,10 +311,14 @@ do
 	local plant = H.plant(w, "WallNut", 4, 2)
 	local box = z(w, "JackboxZombie", 2, 4)
 	box.x = plant.x + 12
-	-- 起爆时刻由本局种子抽取，坚果让僵尸停在可观测范围内。
-	H.tick(w, box.jackbox_timer - 1 / 30)
-	H.check("抽出的起爆时刻前保留玩偶匣和坚果", box.state ~= "die" and w:plant_at(4, 2) == plant)
-	H.tick(w, 1 / 15)
+	-- 开箱时刻由本局种子抽取，坚果让僵尸停在可观测范围内。
+	H.tick(w, (math.ceil(box.jackbox_timer * 60) - 1) / 60)
+	H.check("抽出的开箱时刻前保留玩偶匣和坚果", box.state == "attack" and w:plant_at(4, 2) == plant)
+	H.tick_once(w)
+	H.check("倒计时结束先开箱", box.state == "pop" and not plant._removed)
+	H.tick(w, 64 / 60)
+	H.check("开箱未满 65 帧时不会自爆", box.state == "pop" and not plant._removed)
+	H.tick_once(w)
 	H.check("玩偶匣自爆", box.state == "die")
 	H.check("自爆清除仍在范围内的坚果", w:plant_at(4, 2) == nil)
 end

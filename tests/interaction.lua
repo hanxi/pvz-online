@@ -403,6 +403,14 @@ do
 	H.tick_once(w)
 	H.check("冻结期间不消耗玩偶匣计时", jack.jackbox_timer == 1 / 60 and w:plant_at(5, 2) == nut)
 	H.tick_once(w)
+	local hp = jack.hp
+	w.projectiles[1] = { kind = "pea", row = 2, x = jack.x - 14, y = jack.y - 45, dmg = hp }
+	w:update_projectiles(1 / 60)
+	H.check("开箱时子弹命中不扣血", #w.projectiles == 0 and jack.hp == hp)
+	jack.freeze_timer = 1 / 60
+	H.tick(w, 65 / 60)
+	H.check("开箱暂停一帧，恢复后在原处起爆", jack.state == "pop" and jack.x == nut.x and not nut._removed)
+	H.tick_once(w)
 	H.check("玩偶匣炸毁范围内植物，保留范围外植物", jack.state == "die"
 		and nut._removed and diagonal._removed and not outside._removed)
 	local magnet = H.plant(w, "Magnetshroom", 3, 3)
@@ -411,6 +419,11 @@ do
 	magnet.magnet_timer = 1 / 60
 	H.tick_once(w)
 	H.check("磁力菇吸走无防具血池的玩偶匣并阻止自爆", not disarmed.metal and disarmed.state ~= "die")
+	local dying = H.spawn(w, "JackboxZombie", 1)
+	dying.hp, dying.jackbox_timer = dying.max_hp // 4, 1 / 60
+	H.tick_once(w)
+	H.check("本体低于三分之一韧性的玩偶匣停止倒计时",
+		dying.jackbox_timer == 1 / 60 and dying.state == "walk")
 end
 
 H.section("锤子")
@@ -893,6 +906,9 @@ do
 	local nut = H.plant(w, "WallNut", 5, 2)
 	local clown = H.spawn(w, "SuperJackboxZombie", 2)
 	clown.x, clown.jackbox_timer = nut.x + w.board.cw, 1 / 60
+	H.tick_once(w)
+	H.tick(w, 64 / 60)
+	H.check("小丑王同样在开箱第 65 帧才自爆", clown.state == "pop" and not nut._removed)
 	H.tick_once(w)
 	H.check("小丑王的自然爆炸摧毁植物，自身存活并进入狂暴",
 		not w:plant_at(5, 2) and not clown.metal and clown.jackbox_rage and clown.state ~= "die")

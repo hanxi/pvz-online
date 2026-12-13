@@ -1801,6 +1801,7 @@ local function kill_zombie(self, zombie, reason)
 	end
 	zombie._death_done = true
 	zombie.state = "die"
+	zombie.jackbox_open_left = nil
 	zombie.hp = 0
 	zombie.die_timer = 1.3
 	if not zombie.charmed then
@@ -1848,6 +1849,9 @@ end
 
 -- 伤害结算统一入口：命中事件、死亡与后续亡语都从里走，避免各分支漏结算。
 local function reduce_zombie_hp(zombie, amount, bypass_second)
+	if zombie.jackbox_open_left then
+		return
+	end
 	local armor2 = zombie.armor2_hp
 	local reading = World.scholar_protected(zombie)
 	if reading then
@@ -2222,7 +2226,7 @@ do
 
 	local function squash_damage(self, zombie, amount)
 		-- 压扁阈值只计本体和一类护甲。达到阈值时按 NormalAll 分别结算两套血池。
-		if World.scholar_protected(zombie) then
+		if zombie.jackbox_open_left or World.scholar_protected(zombie) then
 			damage_zombie(self, zombie, amount, "squash")
 		elseif zombie.hp - zombie.armor2_hp < amount then
 			kill_zombie(self, zombie, "squash")
@@ -2851,6 +2855,7 @@ function World:spawn_zombie(kind, row)
 		kirov_bomb_timer = kind == "KirovZombie" and 3 or nil,
 		summon_timer = 12,
 		jackbox_timer = jackbox_timer,
+		jackbox_body_hp = has_jackbox(kind) and hp - armor or nil,
 		jackbox_duration = kind == "SuperJackboxZombie" and jackbox_timer or nil,
 		shoot_timer = 0,
 		vaulted = false,
@@ -5653,6 +5658,19 @@ function World:update_zombies(dt)
 				goto continue
 			end
 			local cold = z.slow_timer > 0 and COLD_SPEED or 1
+			if z.jackbox_open_left then
+				z.jackbox_open_left = z.jackbox_open_left - dt * cold
+				if z.jackbox_open_left <= 1e-9 then
+					z.jackbox_open_left = nil
+					if z.kind == "JackboxZombie" then
+						kill_zombie(self, z, "jackbox")
+					else
+						z.metal, z.jackbox_rage, z.state = false, true, "walk"
+					end
+					self:zombie_explode(z, "jackbox")
+				end
+				goto continue
+			end
 			if z.scholar_roar_left then
 				z.scholar_roar_left = z.scholar_roar_left - dt * cold
 				if z.scholar_roar_left <= 1e-9 then
@@ -5712,17 +5730,11 @@ function World:update_zombies(dt)
 				end
 				goto continue
 			end
-			if has_jackbox(z.kind) and z.metal then
+			if z.jackbox_body_hp and z.metal and 3 * (z.hp - z.armor_hp) >= z.jackbox_body_hp then
 				z.jackbox_timer = z.jackbox_timer - dt
 				if z.jackbox_timer <= 1e-9 then
-					self:zombie_explode(z, "jackbox")
-					if z.kind == "JackboxZombie" then
-						kill_zombie(self, z, "jackbox")
-						goto continue
-					end
-					z.metal = false
-					z.jackbox_rage = true
-					rage = 2
+					z.jackbox_open_left, z.state = Rules.jackbox.open, "pop"
+					goto continue
 				end
 			end
 				local contact_crusher = z.kind == "IronGargantuar" or z.kind == "SubmarineZombie" or def.ice_rider
@@ -6341,6 +6353,9 @@ function World:hash()
 		if has_jackbox(z.kind) then
 			mix(z.metal and 1 or 0)
 			mix(q(z.jackbox_timer))
+			if z.jackbox_open_left then
+				mix(q(z.jackbox_open_left))
+			end
 			if z.jackbox_duration then
 				mix(q(z.jackbox_duration))
 				mix(z.jackbox_rage and 1 or 0)

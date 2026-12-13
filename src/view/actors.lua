@@ -162,13 +162,15 @@ function Actors.state_for(zombie, rig)
 	if zombie.state == "die" then
 		if zombie.kind == "KirovZombie" and rig:has_state("crash") then
 			return "crash", true
-		elseif (zombie.kind == "MinerZombie" or zombie.kind == "SuperJackboxZombie") and rig:has_state("death") then
+		elseif (zombie.kind == "MinerZombie" or zombie.jackbox_body_hp) and rig:has_state("death") then
 			return "death", true
 		end
 		if water and rig:has_state("drowning") then
 			return "drowning", true
 		end
 		return "die", true
+	elseif zombie.jackbox_open_left and rig:has_state("pop") then
+		return "pop", true
 	elseif zombie.scholar_roar_left and rig:has_state("losePaper") then
 		return "losePaper", true
 	elseif zombie.scholar_angry and zombie.state == "attack" and rig:has_state("attack2") then
@@ -187,7 +189,7 @@ function Actors.state_for(zombie, rig)
 		if zombie.smash_elapsed then
 			return "attack", true
 		end
-		if (zombie.kind == "MinerZombie" or zombie.kind == "SuperJackboxZombie") and rig:has_state("eat") then
+		if (zombie.kind == "MinerZombie" or zombie.jackbox_body_hp) and rig:has_state("eat") then
 			return "eat"
 		end
 		if water and rig:has_state("attack_water") then
@@ -381,6 +383,8 @@ function Actors:update(world, dt)
 				anim_dt = zombie.smash_elapsed - actor.rig.time
 			elseif state == "losePaper" and zombie.scholar_roar_left then
 				anim_dt = Rules.scholar.roar - zombie.scholar_roar_left - actor.rig.time
+			elseif state == "pop" and zombie.jackbox_open_left then
+				anim_dt = (Rules.jackbox.open - zombie.jackbox_open_left) * Rules.jackbox.anim_rate - actor.rig.time
 			elseif zombie.kind == "ElitePaperZombie" and state ~= "die" then
 				local rate = Rules.scholar.reading_rate
 				if state == "attack2" then
