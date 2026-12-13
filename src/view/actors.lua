@@ -29,6 +29,7 @@ local FLIP_TEST = tonumber(os.getenv("PVZ_FLIP_TEST") or "")
 -- 铁门被拆掉后，原版也移除握门用的三块手臂部件。
 local HIDE_DOOR = { [15974] = 0, [15804] = 0, [16433] = 0, [16595] = 0 }
 local HIDE_FOOTBALL_HELMET = { [7352] = 0 }
+local HIDE_KIROV_BOMB = { [24078] = 0 }
 -- 离手后移除巨人骨架上原先挂着的小鬼和白绳，罐子继续留在身上。
 local HIDE_CARRIED_IMP = {
 	[7966] = 0, [22033] = 0, [7959] = 0, [9290] = 0, [13247] = 0,
@@ -159,10 +160,15 @@ function Actors.state_for(zombie, rig)
 		end
 		return "idle"
 	end
-	if zombie.state == "die" then
-		if zombie.kind == "KirovZombie" and rig:has_state("crash") then
+	if zombie.kind == "KirovZombie" then
+		if (zombie.kirov_crash_at or zombie.state == "die") and rig:has_state("crash") then
 			return "crash", true
-		elseif (zombie.kind == "MinerZombie" or zombie.jackbox_body_hp) and rig:has_state("death") then
+		elseif zombie.kirov_reload_left and rig:has_state("throw") then
+			return "throw", true
+		end
+	end
+	if zombie.state == "die" then
+		if (zombie.kind == "MinerZombie" or zombie.jackbox_body_hp) and rig:has_state("death") then
 			return "death", true
 		end
 		if water and rig:has_state("drowning") then
@@ -349,6 +355,8 @@ function Actors:update(world, dt)
 				actor.rig.sprite_overrides = machine_palette(zombie.machine_type, zombie.hp, zombie.max_hp)
 			elseif zombie.kind == "Gargantuar" then
 				actor.rig.sprite_overrides = zombie.imp_thrown and HIDE_CARRIED_IMP or nil
+			elseif zombie.kind == "KirovZombie" then
+				actor.rig.sprite_overrides = zombie.kirov_reload_left and HIDE_KIROV_BOMB or nil
 			elseif zombie.kind == "IronGargantuar" then
 				local damaged = not zombie.metal or zombie.hp * 3 <= zombie.max_hp * 2
 				actor.rig.sprite_overrides = damaged and IRON_GARGANTUAR_DAMAGED or IRON_GARGANTUAR_INTACT
@@ -385,6 +393,14 @@ function Actors:update(world, dt)
 				anim_dt = Rules.scholar.roar - zombie.scholar_roar_left - actor.rig.time
 			elseif state == "pop" and zombie.jackbox_open_left then
 				anim_dt = (Rules.jackbox.open - zombie.jackbox_open_left) * Rules.jackbox.anim_rate - actor.rig.time
+			elseif state == "throw" and zombie.kirov_reload_left then
+				local time = (Rules.kirov.reload - zombie.kirov_reload_left) * Rules.kirov.anim_rate
+				if time < actor.rig.time then
+					actor.rig.time = 0
+				end
+				anim_dt = time - actor.rig.time
+			elseif state == "crash" and zombie.kirov_crash_at then
+				anim_dt = Rules.kirov.crash - (zombie.kirov_crash_at - world.time) - actor.rig.time
 			elseif zombie.kind == "ElitePaperZombie" and state ~= "die" then
 				local rate = Rules.scholar.reading_rate
 				if state == "attack2" then

@@ -2540,6 +2540,9 @@ do
 		if w.level.seed == 20270110 and w:plant(1, 5, "SunFlower") then
 			return
 		end
+		if w.level.seed == 20270109 and not w:plant_at(3, 5) and w:plant(3, 5, "Cactus") then
+			return
+		end
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and not zombie.charmed then
 				local x = math.floor(zombie.x)
@@ -2618,6 +2621,25 @@ do
 			local replay = assert(Adventure.plan(31, 75, { 1 }, false))
 			check("二周目第 31 关保留锤子和下一面旗，跳过首轮开场提示",
 				replay.hammer_enabled and not replay.opening_hint and flag_count(World.new(replay)) == 3)
+		elseif stage == 32 then
+			battle.intro_active = false
+			battle:frame(app, 0)
+			check("第 32 关从空雾夜泳池开局，初始 150 阳光，无专项教学",
+				w.board.key == "NightPool" and #w.plants == 0 and w.sun == 150 and not battle.tips
+				and not w.level.opening_hint and w.time > 0)
+			local pool = {}
+			for _, wave in ipairs(w.level.waves) do
+				for _, kind in ipairs(wave.list) do
+					if kind ~= "FlagZombie" then
+						pool[kind] = true
+					end
+				end
+			end
+			local kinds = {}
+			for kind in pairs(pool) do kinds[#kinds + 1] = kind end
+			table.sort(kinds)
+			check("第 32 关编队覆盖五种基础敌人", table.concat(kinds, ",")
+				== "BucketZombie,ConeZombie,JackboxZombie,KirovZombie,NormalZombie")
 		end
 		finish_adventure(battle, nil, late_fog_defense)
 		check(("第 %d 关清场并结算奖励"):format(stage),
@@ -2628,6 +2650,11 @@ do
 			local unlocked = Adventure.cards(31)
 			check("第 31 关读档保留三叶草主副卡", Save.adventure_cleared() == 31
 				and unlocked[#unlocked - 1].kind == "Blover" and unlocked[#unlocked].secondary)
+		elseif stage == 32 then
+			local unlocked = Adventure.cards(32)
+			check("第 32 关读档保留杨桃主副卡", Save.adventure_cleared() == 32
+				and unlocked[#unlocked - 1].kind == "StarFruit" and unlocked[#unlocked].kind == "StarFruit"
+				and not unlocked[#unlocked - 1].secondary and unlocked[#unlocked].secondary)
 		end
 	end
 	local cards = Adventure.cards(33)

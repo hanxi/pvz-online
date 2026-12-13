@@ -398,7 +398,9 @@ do
 			H.check("前九发干扰尖刺未击坠飞艇", air.interference == 9 and air.state ~= "die" and hp_lost(ground) == 0)
 		end
 	end
-	H.check("第十发尖刺使飞艇坠毁并击中落点附近地面僵尸",
+	H.check("第十发实际磁力尖刺启动飞艇坠落", air.kirov_crash_at and hp_lost(ground) == 0)
+	H.tick(w, 1)
+	H.check("飞艇坠落一秒后击中落点附近地面僵尸",
 		air.state == "die" and ground.state == "die" and hp_lost(outside) == 0)
 end
 

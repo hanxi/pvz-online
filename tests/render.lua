@@ -210,6 +210,22 @@ if rigs.Gargantuar then
 	check("略过步行帧时下一次砸击仍从首帧开始", actor.time == 0)
 end
 
+if rigs.KirovZombie then
+	local Rules = require "src.battle.rules"
+	local zombie = { id = 1, kind = "KirovZombie", state = "walk", kirov_reload_left = Rules.kirov.reload }
+	local world = { plants = {}, zombies = { zombie }, time = 1 }
+	actors:update(world, 1 / 60)
+	local actor = actors.zombies[1].rig
+	check("飞艇投弹时隐藏仍挂在机身的炸弹", actor.state == "throw" and actor.once and actor.sprite_overrides)
+	zombie.kirov_reload_left = Rules.kirov.reload - 1
+	actors:update(world, 1 / 60)
+	check("飞艇投弹动作与补弹时钟同步", actor.time == Rules.kirov.anim_rate)
+	zombie.kirov_reload_left, zombie.kirov_crash_at = nil, world.time + 0.25
+	actors:update(world, 1 / 60)
+	check("飞艇在死亡结算之前播放坠落并与逻辑时钟同步", actor.state == "crash"
+		and actor.once and actor.time == 0.75 and zombie.state ~= "die")
+end
+
 if rigs.SuperPogoZombie then
 	local zombie = { id = 1, kind = "SuperPogoZombie", state = "pogo_charge", metal = true }
 	local world = { plants = {}, zombies = { zombie } }

@@ -520,22 +520,106 @@ do
 	H.check("磁力菇使矿工提前出土并保持朝左", not stripped.underground and not stripped.moving_right
 		and not stripped.metal and stripped.hp == stripped.max_hp)
 end
+H.section("飞艇投弹与坠落")
+local function hit_kirov(w, kirov, magnetic)
+	w.projectiles[#w.projectiles + 1] = {
+		kind = "cactus", row = kirov.row, x = kirov.x - 14, y = kirov.y - 45, dmg = 40,
+		magnetic = magnetic, air_target = true, air_only = true,
+	}
+	w:update_projectiles(1 / 60)
+end
+
 do
 	local w = H.world({ scene = "Night", deck = { "WallNut", "Blover" } })
 	local nut = H.plant(w, "WallNut", 6, 2)
-	w:place_preplant({ id = "WallNut", col = 6, row = 1 })
-	local outside = w:plant_at(6, 1)
+	local outside = w:place_preplant({ id = "WallNut", col = 6, row = 1 })
 	local kirov = H.spawn(w, "KirovZombie", 2)
 	kirov.x = nut.x + 8
-	H.tick(w, 2.99)
-	H.check("飞艇在首个投弹周期前仍在飞行", kirov.flying and nut.hp == nut.max_hp)
-	H.tick(w, 0.3)
-	H.check("飞艇只炸同路落点周围的植物", kirov.state == "walk" and nut.hp == nut.max_hp - 500
-		and outside.hp == outside.max_hp)
+	H.tick_once(w)
+	H.check("飞艇首次发现同行目标时投下独立炸弹", kirov.flying and #w.kirov_bombs == 1
+		and w.kirov_bombs[1].time == 0 and nut.hp == nut.max_hp)
+	local origin = w.kirov_bombs[1].x
+	H.tick(w, 1)
+	H.check("投弹满一秒时炸弹仍保留出手位置", #w.kirov_bombs == 1
+		and w.kirov_bombs[1].x == origin and nut.hp == nut.max_hp)
+	H.tick_once(w)
+	H.check("第 61 帧仅伤害落点同行的目标", #w.kirov_bombs == 0
+		and nut.hp == nut.max_hp - 500 and outside.hp == outside.max_hp)
+	H.tick(w, 48 / 60)
+	H.check("投弹后第 109 帧仍未补弹", #w.kirov_bombs == 0)
+	H.tick_once(w)
+	H.check("动画补弹帧到达后可再次投弹", #w.kirov_bombs == 1)
 	H.plant(w, "Blover", 2, 4)
 	local x = kirov.x
 	H.tick(w, 1.05)
 	H.check("三叶草击退飞艇", kirov.state ~= "die" and kirov.x > x)
+end
+do
+	local w = H.world({ scene = "Night" })
+	local nut = w:place_preplant({ id = "WallNut", col = 6, row = 2 })
+	local shell = w:place_preplant({ id = "Pumpkin", col = 6, row = 2 })
+	local kirov = H.spawn(w, "KirovZombie", 2)
+	kirov.x = nut.x
+	shell.hp = 500
+	H.tick_once(w)
+	local hash = w:hash()
+	w.kirov_bombs[1].x = kirov.x + 100
+	H.check("同步哈希纳入炸弹的独立落点", w:hash() ~= hash)
+	w.kirov_bombs[1].x = nut.x
+	kirov.x = kirov.x - w.board.cw
+	kirov.hp = 40
+	hit_kirov(w, kirov, false)
+	w.next_wave = #w.level.waves + 1
+	H.tick(w, 1)
+	H.check("飞艇死亡后炸弹仍在下落，清场等待炸弹结算", kirov.state == "die"
+		and #w.kirov_bombs == 1 and w.state == "playing")
+	H.tick_once(w)
+	H.check("原落点南瓜承担整枚炸弹伤害，结算后胜利", shell._removed
+		and nut.hp == nut.max_hp and #w.kirov_bombs == 0 and w.state == "won")
+end
+do
+	local w = H.world({ scene = "Night" })
+	local pickaxe = w:place_preplant({ id = "PickaxeStar", col = 6, row = 2 })
+	local kirov = H.spawn(w, "KirovZombie", 2)
+	kirov.x = pickaxe.x
+	H.tick_once(w)
+	H.check("孤立的镐系植物不会触发飞艇投弹", #w.kirov_bombs == 0 and pickaxe.hp == pickaxe.max_hp)
+	w:remove_plant(pickaxe)
+	local nut = w:place_preplant({ id = "WallNut", col = 6, row = 2 })
+	local enemy = H.spawn(w, "BucketZombie", 2)
+	enemy.x, enemy.freeze_timer = nut.x, 3
+	kirov.charmed = true
+	H.tick_once(w)
+	H.check("魅惑飞艇经过地面僵尸时投弹且保持飞行", #w.kirov_bombs == 1
+		and w.kirov_bombs[1].charmed and kirov.state == "walk")
+	kirov.charmed = false
+	H.tick(w, 61 / 60)
+	H.check("投弹阵营在出手时锁定", enemy.hp == enemy.max_hp - 500 and nut.hp == nut.max_hp)
+end
+do
+	local w = H.world({ scene = "Night" })
+	local kirov = H.spawn(w, "KirovZombie", 3)
+	local under = H.spawn(w, "BucketZombie", 3)
+	local adjacent = H.spawn(w, "BucketZombie", 2)
+	local distant = H.spawn(w, "BucketZombie", 1)
+	local underground = H.spawn(w, "MinerZombie", 3)
+	for _, z in ipairs(w.zombies) do
+		z.x, z.freeze_timer = w.board:col_center(6), 2
+	end
+	for _ = 1, 9 do hit_kirov(w, kirov, true) end
+	H.check("第九次磁力尖刺命中后仍飞行", kirov.interference == 9 and not kirov.kirov_crash_at)
+	hit_kirov(w, kirov, true)
+	local crash_x = kirov.x
+	H.check("第十次磁力尖刺命中开始坠落", kirov.interference == 10 and kirov.kirov_crash_at
+		and kirov.state ~= "die" and under.hp == under.max_hp)
+	hit_kirov(w, kirov, true)
+	H.check("坠落期间磁力尖刺不再命中飞艇", kirov.interference == 10)
+	H.tick(w, 59 / 60)
+	H.check("坠落第 59 帧尚未造成伤害", kirov.kirov_crash_at and under.hp == under.max_hp)
+	H.tick_once(w)
+	H.check("第 60 帧在飞艇坐标结算 1000 坠落伤害", kirov.state == "die" and kirov.x == crash_x
+		and under.hp == under.max_hp - 1000 and adjacent.hp == adjacent.max_hp - 1000
+		and distant.hp == distant.max_hp and underground.hp == underground.max_hp)
 end
 
 H.section("白鲸骑士")

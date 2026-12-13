@@ -37,6 +37,20 @@ Rules.snorkel_bites = { 40 / 60, 90 / 60 }
 Rules.trident = { release = 41 / 60, gravity = 9.81, row_height = 1.56 }
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }
 Rules.jackbox = { open = 65 / 60, anim_rate = 2 }
+Rules.kirov = {
+	reload = 110 / 60,
+	anim_rate = 0.5,
+	fall = 1,
+	bomb_damage = 500,
+	bomb_half_width = 0.75,
+	trigger_half_width = 0.5,
+	crash = 1,
+	crash_damage = 1000,
+	crash_radius = 2,
+	interference = 10,
+	cell_width = 1.35,
+	row_height = 1.56,
+}
 Rules.hammer = {
 	windup = 7 / 60,
 	cooldown = 60,

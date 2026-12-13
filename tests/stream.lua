@@ -561,7 +561,7 @@ do
 	do
 		local Adventure = require "src.modes.adventure"
 		for _, spec in ipairs({
-			{ stage = 32, kinds = { "KirovZombie", "Plantern", "Cactus" } },
+			{ stage = 32, kinds = { "KirovZombie", "JackboxZombie", "BucketZombie" } },
 			{ stage = 33, kinds = { "MinerZombie", "StarFruit" } },
 			{ stage = 34, kinds = { "SnowDolphinrider", "MinerZombie" } },
 			{ stage = 35, kinds = { "MagnetStar", "SeaMagnet", "MagnetCactus", "SuperJackboxZombie" } },

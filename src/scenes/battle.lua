@@ -427,6 +427,7 @@ function M:enter(app, params)
 	self.bullet_glow_pea = quad.quad(10, 10, 0xffa8e878)
 	self.bullet_glow_snow = quad.quad(10, 10, 0xffd8f4ff)
 	self.bullet_cherry = theme.chunk(22, 22, 0xffc82d4d, 11, { rim = 2, rim_color = 0xffffa8a3 })
+	self.kirov_bomb = theme.chunk(32, 26, 0xff354650, 13, { rim = 3, rim_color = 0xffa9b6ba })
 	self.trident_shaft = theme.pill(47, 5, 0xff637786)
 	self.trident_prong = theme.pill(20, 4, 0xffb9e3ee)
 	self.wet_marker = theme.pill(board.cw * 0.36, 7, 0xb943a8d8)
@@ -879,6 +880,12 @@ local function draw_mowers(self, batch, world)
 end
 
 local function draw_projectiles(self, batch, world)
+	local board = world.board
+	for _, bomb in ipairs(world.kirov_bombs) do
+		local height = (0.65 - 0.5 * bomb.time ^ 2) * board.ch / Rules.kirov.row_height
+		local y = board:screen_y(bomb.x, board:row_bottom(bomb.row) - height)
+		self.kirov_bomb:draw(batch, bomb.x - 16, y - 13)
+	end
 	for _, p in ipairs(world.projectiles) do
 		local y = world.board:screen_y(p.x, p.y)
 		if p.kind == "cherry" then

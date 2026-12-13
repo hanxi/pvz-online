@@ -160,6 +160,7 @@ function World.new(level)
 		_plant_updates = {},
 		zombies = {},
 		projectiles = {},
+		kirov_bombs = {},
 		suns = {},
 		mowers = {},
 		grid = {},              -- [col * 100 + row] = plant
@@ -1797,12 +1798,13 @@ local function damage_plant(self, plant, damage, reason)
 end
 
 local function kill_zombie(self, zombie, reason)
-	if zombie.state == "die" or zombie._death_done then
+	if zombie.state == "die" or zombie._death_done or zombie.kirov_crash_at then
 		return
 	end
 	zombie._death_done = true
 	zombie.state = "die"
 	zombie.jackbox_open_left = nil
+	zombie.kirov_reload_left = nil
 	zombie.hp = 0
 	zombie.die_timer = 1.3
 	if not zombie.charmed then
@@ -1850,7 +1852,7 @@ end
 
 -- 伤害结算统一入口：命中事件、死亡与后续亡语都从里走，避免各分支漏结算。
 local function reduce_zombie_hp(zombie, amount, bypass_second)
-	if zombie.jackbox_open_left then
+	if zombie.jackbox_open_left or zombie.kirov_crash_at then
 		return
 	end
 	local armor2 = zombie.armor2_hp
@@ -1881,7 +1883,7 @@ local function drop_helmet(self, zombie, magnet)
 end
 
 local function damage_zombie(self, zombie, amount, reason, bypass_second, impact)
-	if not zombie or zombie.state == "die" then
+	if not zombie or zombie.state == "die" or zombie.kirov_crash_at then
 		return false
 	end
 	if zombie.underground and reason ~= "bomb" and reason ~= "row" and reason ~= "mine" then
@@ -1953,18 +1955,9 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if impact then
 		emit(self, { type = "hit", kind = impact.kind, x = impact.x, y = impact.y })
 	end
-	if zombie.interference == 10 then
-		kill_zombie(self, zombie, "crash")
-		local x = zombie.x - self.board.cw
-		emit(self, { type = "explode", x = x, y = zombie.y })
-		for index = 1, #self.zombies do
-			local other = self.zombies[index]
-			local dx = (other.x - x) / self.board.cw
-			local dy = (other.y - zombie.y) / self.board.ch
-			if other.state ~= "die" and not other.flying and dx * dx + dy * dy <= (200 / 135) ^ 2 then
-				damage_zombie(self, other, 1000, "crash")
-			end
-		end
+	if zombie.interference == Rules.kirov.interference then
+		zombie.kirov_crash_at = self.time + Rules.kirov.crash
+		zombie.kirov_reload_left = nil
 		return true
 	end
 	if zombie.hp <= bypassed_hp then
@@ -2130,7 +2123,7 @@ local function projectile_damage(p, zombie)
 end
 
 local function charm_zombie(self, zombie)
-	if not zombie or zombie.underground or zombie.state == "die" or zombie.charmed
+	if not zombie or zombie.underground or zombie.state == "die" or zombie.charmed or zombie.kirov_crash_at
 		or zombie.kind == "IronGargantuar" then
 		return false
 	end
@@ -2150,7 +2143,7 @@ local function charm_zombie(self, zombie)
 end
 
 local function hostile(zombie)
-	return zombie.state ~= "die" and not zombie.charmed
+	return zombie.state ~= "die" and not zombie.charmed and not zombie.kirov_crash_at
 end
 
 local function snorkel_in_water(self, zombie)
@@ -2545,7 +2538,7 @@ local function blow_field(self, include_charmed)
 		Fog.blow(self.fog, self.time)
 	end
 	for _, z in ipairs(self.zombies) do
-		if z.state ~= "die" and z.flying and (include_charmed or not z.charmed) then
+		if z.state ~= "die" and z.flying and not z.kirov_crash_at and (include_charmed or not z.charmed) then
 			if z.kind == "BalloonZombie" then
 				kill_zombie(self, z, "wind")
 			elseif z.kind == "KirovZombie" then
@@ -2880,7 +2873,6 @@ function World:spawn_zombie(kind, row)
 		basketballs = (kind == "CatapultZombie" or kind == "CherryCatapultZombie") and 25 or nil,
 		trident_delay = kind == "DrownZombie" and self.rng(5) + 4 or nil,
 		underground = kind == "MinerZombie",
-		kirov_bomb_timer = kind == "KirovZombie" and 3 or nil,
 		summon_timer = 12,
 		jackbox_timer = jackbox_timer,
 		jackbox_body_hp = has_jackbox(kind) and hp - armor or nil,
@@ -5139,7 +5131,7 @@ local function find_duel_target(zombie, rows)
 	local best, distance = nil, Rules.zombie_attack_range + 10
 	for i = 1, row.n do
 		local other = row[i]
-		if other.charmed ~= zombie.charmed and other.state ~= "die" then
+		if other.charmed ~= zombie.charmed and other.state ~= "die" and not other.kirov_crash_at then
 			local gap = (other.x - zombie.x) * facing
 			if gap >= -20 and math.abs(gap) <= distance then
 				best, distance = other, math.abs(gap)
@@ -5149,25 +5141,102 @@ local function find_duel_target(zombie, rows)
 	return best
 end
 
-local function drop_kirov_bomb(self, zombie, row, damage, dt)
-	zombie.kirov_bomb_timer = math.max(0, zombie.kirov_bomb_timer - dt)
-	if not row or zombie.kirov_bomb_timer > 1e-9 then
+local function kirov_ground_target(zombie)
+	return hostile(zombie) and not zombie.flying and not zombie.underground and not zombie.bungi_timer
+		and not zombie.big_jump_left and zombie.kind ~= "ZombieBoss2"
+end
+
+function World:try_kirov_drop(zombie, row, dt)
+	if zombie.kirov_reload_left then
+		local left = zombie.kirov_reload_left - dt
+		zombie.kirov_reload_left = left > 1e-9 and left or nil
+	end
+	if not row or zombie.kirov_reload_left then
 		return
 	end
-	local radius = self.board.cw * 100 / 135
+	local rules = Rules.kirov
+	local radius = rules.trigger_half_width * self.board.cw / rules.cell_width
 	for i = 1, row.n do
-		local plant = row[i]
-		if not plant._removed and math.abs(plant.x - zombie.x) <= radius then
-			zombie.kirov_bomb_timer = 3
-			damage_plant(self, plant, damage, "zombie_damage")
-			if plant.hp <= 0 then
-				self:remove_plant(plant, "zombie_damage")
+		local target = row[i]
+		local valid
+		if zombie.charmed then
+			valid = kirov_ground_target(target)
+		else
+			valid = targetable(target, true) and not Rules.plants[target.kind].pickaxe_star
+		end
+		if valid and math.abs(target.x - zombie.x) <= radius then
+			zombie.kirov_reload_left = rules.reload
+			local bombs = self.kirov_bombs
+			bombs[#bombs + 1] = { x = zombie.x, row = zombie.row, time = 0, charmed = zombie.charmed }
+			return
+		end
+	end
+end
+
+function World:update_kirov_bombs(dt)
+	local rules = Rules.kirov
+	local radius = rules.bomb_half_width * self.board.cw / rules.cell_width
+	local bombs = self.kirov_bombs
+	local index = 1
+	while index <= #bombs do
+		local bomb = bombs[index]
+		bomb.time = bomb.time + dt
+		if bomb.time <= rules.fall + 1e-9 then
+			index = index + 1
+			goto continue
+		end
+		table.remove(bombs, index)
+		emit(self, { type = "explode", x = bomb.x, y = self.board:row_bottom(bomb.row) })
+		if bomb.charmed then
+			for i = 1, #self.zombies do
+				local zombie = self.zombies[i]
+				if zombie.row == bomb.row and kirov_ground_target(zombie) and math.abs(zombie.x - bomb.x) <= radius then
+					damage_zombie(self, zombie, rules.bomb_damage, "kirov")
+				end
+			end
+		else
+			-- 先锁定爆炸范围内的暴露层。外壳这一击被炸掉时，内株不会再受同一枚炸弹伤害。
+			local hits = {}
+			for _, plant in ipairs(self.plants) do
+				if plant.row == bomb.row and targetable(plant, true) and math.abs(plant.x - bomb.x) <= radius then
+					local top = self:plant_at(plant.col, plant.row)
+					if not (top and top ~= plant and top.layer == "Pumpkin") then
+						hits[#hits + 1] = plant
+					end
+				end
+			end
+			for _, plant in ipairs(hits) do
+				if not plant._removed then
+					damage_plant(self, plant, rules.bomb_damage, "zombie_damage")
+					if plant.hp <= 0 then
+						self:remove_plant(plant, "zombie_damage")
+					end
+				end
+			end
+		end
+		::continue::
+	end
+end
+
+function World:update_kirov_crash(zombie)
+	if self.time + 1e-9 < zombie.kirov_crash_at then
+		return
+	end
+	local rules = Rules.kirov
+	emit(self, { type = "explode", x = zombie.x, y = zombie.y })
+	for i = 1, #self.zombies do
+		local target = self.zombies[i]
+		if kirov_ground_target(target) and target.state ~= "thrown" and not submerged(self, target)
+			and math.abs(target.row - zombie.row) <= 1 then
+			local dx = rules.cell_width * (target.x - zombie.x) / self.board.cw
+			local dy = rules.row_height * (target.y - zombie.y) / self.board.ch
+			if dx * dx + dy * dy <= rules.crash_radius ^ 2 then
+				damage_zombie(self, target, rules.crash_damage, "crash")
 			end
 		end
 	end
-	if zombie.kirov_bomb_timer > 0 then
-		emit(self, { type = "explode", x = zombie.x, y = zombie.y })
-	end
+	zombie.kirov_crash_at = nil
+	kill_zombie(self, zombie, "crash")
 end
 
 local GARLIC_TURN_TIME = 0.5
@@ -5661,6 +5730,8 @@ function World:update_zombies(dt)
 			if z.die_timer <= 0 then
 				table.remove(self.zombies, i)
 			end
+		elseif z.kirov_crash_at then
+			self:update_kirov_crash(z)
 		elseif def then
 			local climbing = z.ladder_climb_left
 			if climbing then
@@ -5806,7 +5877,12 @@ function World:update_zombies(dt)
 						goto continue
 					end
 				end
-				local target = z.kind ~= "Gargantuar" and not contact_crusher and find_duel_target(z, duel_rows)
+				if z.kind == "KirovZombie" then
+					local rows = z.charmed and duel_rows or plant_rows
+					self:try_kirov_drop(z, rows[z.row], dt * cold * (self.level.speed_mult or 1))
+				end
+				local target = z.kind ~= "Gargantuar" and z.kind ~= "KirovZombie"
+					and not contact_crusher and find_duel_target(z, duel_rows)
 				if target then
 					z.state = "attack"
 					z.brain_bite_timer = nil
@@ -5846,9 +5922,7 @@ function World:update_zombies(dt)
 						self:summon_zombie_minion(z, def)
 					end
 				end
-				if z.kirov_bomb_timer then
-					drop_kirov_bomb(self, z, plant_rows[z.row], def.dmg, dt)
-				elseif def.jackbox and not has_jackbox(z.kind) then
+				if def.jackbox and not has_jackbox(z.kind) then
 					z.jackbox_timer = (z.jackbox_timer or 4) - dt
 					if z.jackbox_timer <= 0 then
 						self:zombie_explode(z, "jackbox")
@@ -6428,8 +6502,9 @@ function World:hash()
 				mix(z.jackbox_rage and 1 or 0)
 			end
 		end
-		if z.kirov_bomb_timer then
-			mix(q(z.kirov_bomb_timer))
+		if z.kind == "KirovZombie" then
+			mix(q(z.kirov_reload_left))
+			mix(q(z.kirov_crash_at))
 			mix(z.interference or 0)
 		end
 		if z.kind == "MinerZombie" or z.kind == "SnowDolphinrider" then
@@ -6612,6 +6687,15 @@ function World:hash()
 			mix(q(p.threepeater_y))
 		end
 	end
+	if #self.kirov_bombs > 0 then
+		mix(#self.kirov_bombs)
+		for _, bomb in ipairs(self.kirov_bombs) do
+			mix(q(bomb.x))
+			mix(bomb.row)
+			mix(q(bomb.time))
+			mix(bomb.charmed and 1 or 0)
+		end
+	end
 	mix(#self.suns)
 	for _, s in ipairs(self.suns) do
 		mix(q(s.x))
@@ -6685,6 +6769,7 @@ function World:tick(dt)
 	self:update_waves(dt)
 	self:update_plants(dt)
 	self:update_projectiles(dt)
+	self:update_kirov_bombs(dt)
 	self:update_zombies(dt)
 	self:update_bowling(dt)
 	if self.hammer_strike and self.state == "playing" and self.time + 1e-9 >= self.hammer_strike.at then
@@ -6717,7 +6802,7 @@ function World:tick(dt)
 				emit(self, { type = "lose" })
 			end
 		elseif self.next_wave > #self.level.waves
-			and self:alive_zombies() == 0 then
+			and self:alive_zombies() == 0 and #self.kirov_bombs == 0 then
 			self.state = "won"
 			emit(self, { type = "win" })
 		end

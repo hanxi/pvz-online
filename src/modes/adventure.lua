@@ -609,7 +609,6 @@ local function thirty_second_lawn()
 	return {
 		sun = 150,
 		seed = 20270109,
-		pre = { { id = "Plantern", col = 6, row = 5 }, { id = "Cactus", col = 3, row = 5 } },
 		waves = {
 			{ at = 21, list = { "NormalZombie" }, rows = { 4 } },
 			{ at = 47, list = { "ConeZombie", "NormalZombie" }, rows = { 6, 2 } },
@@ -915,7 +914,7 @@ local stages = {
 	{ level = twenty_ninth_lawn, scene = "NightPool", rewards = { "Cactus" } },
 	{ level = thirtieth_lawn, scene = "NightPool", rewards = { "hammer" }, lumos_lesson = true },
 	{ level = thirty_first_lawn, scene = "NightPool", rewards = { "Blover" }, first_opening_hint = "adventure.hammer_lesson" },
-	{ level = thirty_second_lawn, scene = "NightPool", rewards = { "StarFruit" }, hint = "adventure.kirov_lesson" },
+	{ level = thirty_second_lawn, scene = "NightPool", rewards = { "StarFruit" } },
 	{ level = thirty_third_lawn, scene = "NightPool", rewards = { "Pumpkin" }, hint = "adventure.miner_lesson" },
 	{ level = thirty_fourth_lawn, scene = "NightPool", rewards = { "Magnetshroom" }, hint = "adventure.whale_lesson" },
 	{ level = thirty_fifth_lawn, scene = "NightPool", rewards = { "CattailPlant" }, hint = "adventure.magnet_lesson" },
