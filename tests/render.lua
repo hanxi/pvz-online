@@ -96,6 +96,21 @@ if rigs.MagnetBlover then
 end
 
 local actors = require("src.view.actors").new()
+if rigs.CobCannon then
+	local plant = { id = 1, kind = "CobCannon", cannon_ready_at = 36, anim = "charge" }
+	local world = { plants = { plant }, zombies = {} }
+	actors:update(world, 1 / 60)
+	local cannon = actors.plants[plant.id].rig
+	check("玉米炮以 1.2 倍速播放入膛动作",
+		cannon.state == "charge" and cannon.once and math.abs(cannon.time - 0.02) < 1e-9)
+	plant.anim = "idle2"
+	actors:update(world, 0)
+	check("玉米炮装好后使用带炮弹的待命动作", cannon.state == "idle2" and not cannon.once)
+	plant.anim = "shooting"
+	actors:update(world, 0)
+	check("玉米炮发射使用 shooting 骨架动作", cannon.state == "shooting" and cannon.once)
+end
+
 for index, kind in ipairs({ "DoorZombie", "IronPeaDoorZombie" }) do
 	if rigs[kind] then
 		local zombie = { id = index, kind = kind, state = "walk", armor2_hp = 1100 }

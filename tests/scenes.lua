@@ -2779,10 +2779,16 @@ do
 				local y = w.board:screen_y(x, w.board:row_bottom(row) - w.board.ch / 2)
 				battle:mouse_button(app, 0, 1, x, y)
 			end
+			for _ = 1, 36 * 60 + 64 do battle.host:advance() end
+			click_cell(4, 3)
+			check("第 44 关入膛完成前点炮身不会瞄准", battle.tool ~= "cannon")
+			battle.host:advance()
 			click_cell(4, 3)
 			check("点击玉米炮副格进入瞄准", battle.tool == "cannon")
 			click_cell(8, 1)
 			battle.host:advance()
+			check("瞄准刚确认时等待射击动画", #w.projectiles == 0)
+			for _ = 1, 113 do battle.host:advance() end
 			local shot = w.projectiles[1]
 			check("屋顶落点经鼠标投影进入发炮命令", shot and shot.kind == "cannon"
 				and shot.arc_target.x == w.board:col_center(8) and shot.arc_target.row == 1)

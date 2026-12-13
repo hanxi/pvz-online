@@ -1675,6 +1675,19 @@ do
 	assert(w:plant(5, 3, "Cornpult"))
 	H.check("玉米炮替换两株玉米并保留两盆", w:plant(4, 3, "CobCannon")
 		and w:plant_at(4, 3) == w:plant_at(5, 3) and first.occupant == second.occupant)
+	local cannon = w:plant_at(4, 3)
+	local function advance_plants(frames)
+		for _ = 1, frames do
+			w.time = w.time + 1 / 60
+			w:update_plants(1 / 60)
+		end
+	end
+	H.check("冒险玉米炮刚融合时不能瞄准", not w:cannon_is_ready(4, 3))
+	advance_plants(36 * 60)
+	H.check("首轮倒计时结束后开始推弹入膛", cannon.anim == "charge" and not w:cannon_is_ready(4, 3))
+	advance_plants(64)
+	H.check("入膛事件前一帧仍不可瞄准", not w:cannon_is_ready(4, 3))
+	advance_plants(1)
 	local z = w:spawn_zombie("Gargantuar", 3)
 	z.x = w.board:col_center(8)
 	local armored = assert(w:spawn_zombie("DoorZombie", 2))
@@ -1684,17 +1697,32 @@ do
 	outside.x = z.x + 1.25 * w.board.cw
 	local friendly = w:spawn_zombie("NormalZombie", 3)
 	friendly.x, friendly.charmed = z.x, true
+	local aimed_at = w.time
 	H.check("可点击玉米炮任意一格，再经 Host 指定落点",
 		Host.apply_cmd(w, { k = "fire_cannon", from_col = 5, from_row = 3, col = 8, row = 3 }))
-	H.check("发炮后进入 36 秒装填", w:plant_at(4, 3).cannon_ready_at == 36 and not w:cannon_is_ready(4, 3))
+	H.check("瞄准确认后立刻锁定炮位并开始下一轮装填",
+		math.abs(cannon.cannon_ready_at - aimed_at - 36 - 65 / 60) < 1e-9 and not w:cannon_is_ready(4, 3))
+	H.eq("确认落点时炮弹尚未离膛", #w.projectiles, 0)
+	advance_plants(113)
+	H.eq("等待入膛状态退出且到离膛事件前一帧", #w.projectiles, 0)
+	advance_plants(1)
+	H.eq("发射动作第 104 帧生成一枚炮弹", #w.projectiles, 1)
 	w:update_projectiles(2)
 	H.eq("玉米炮在指定位置造成 1800 伤害", z.hp, z.max_hp - 1800)
 	H.eq("玉米炮灰烬伤害可击杀本体恰好剩 1800 韧性的铁门僵尸", armored.state, "die")
 	H.eq("玉米炮伤害范围排除矩形四角", outside.hp, outside.max_hp)
 	H.eq("玉米炮不会伤害圆内的魅惑僵尸", friendly.hp, friendly.max_hp)
+	advance_plants(40)
+	w.fertilizer_stock = 1
+	H.check("给满血装填中的玉米炮施肥可缩短倒计时", w:fertilize(4, 3)
+		and math.abs(cannon.cannon_ready_at - w.time - 0.5 - 65 / 60) < 1e-9)
+	advance_plants(95)
+	H.check("施肥后仍须经过入膛才可再次确认落点", w:fire_cannon(5, 3, 9, 3))
 	H.check("从副格铲除后两盆仍可种植", Host.apply_cmd(w, { k = "shovel", col = 5, row = 3 })
 		and w:plant_at(4, 3) == first and w:plant_at(5, 3) == second
 		and not first.occupant and not second.occupant)
+	advance_plants(130)
+	H.eq("离膛前铲掉玉米炮取消发射", #w.projectiles, 0)
 end
 
 H.finish()

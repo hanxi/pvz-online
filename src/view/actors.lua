@@ -262,11 +262,18 @@ function Actors:update(world, dt)
 		if actor then
 			actor.entity = plant
 			local rig = actor.rig
+			local anim_dt = dt
 			if plant.kind == "MachineNut-3" then
 				local color = plant.machine_element == "fire" and "red" or plant.machine_element == "ice" and "blue"
 				rig.sprite_overrides = machine_palette(color or "yellow", plant.hp, plant.max_hp)
 			end
-			if plant.anim == "scaredidle" and rig:has_state("scaredidle") then
+			if plant.cannon_ready_at then
+				local pushing = plant.anim == "charge"
+				rig:play(plant.anim, pushing or plant.anim == "shooting")
+				if pushing then
+					anim_dt = dt * 1.2
+				end
+			elseif plant.anim == "scaredidle" and rig:has_state("scaredidle") then
 				rig:play("scaredidle")
 			elseif is_shoot_state(plant.anim) and rig:has_state(plant.anim) then
 				rig:play(plant.anim, true)
@@ -285,7 +292,7 @@ function Actors:update(world, dt)
 			else
 				rig:play("idle")
 			end
-			actor.rig:update(dt)
+			rig:update(anim_dt)
 		end
 	end
 	for id in pairs(self.plants) do

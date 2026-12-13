@@ -26,6 +26,11 @@ local MACHINE_TYPES = { "red", "blue", "yellow" }
 local ROLLING_SPEED_SCALE = 100 / 135
 local LADDER_CLIMB_SPEED = 100 / 135
 local CORN_PULTS = { Cornpult = 40, SilverCorn = 60, GoldCorn = 80 }
+local CANNON_RELOAD = 36
+local CANNON_PUSH_READY = 65 / 60
+local CANNON_PUSH_EXIT = 75 / 60
+local CANNON_RELEASE = 104 / 60
+local CANNON_SHOOT_EXIT = 135 / 60
 local IMP_THROW_MIN_COLUMN = (3 + 5.6) / 1.35 -- 原版 Unity 横坐标须大于 3，首列左边界为 −5.6。
 local IMP_THROW_OFFSET = 8.15 * 0.38 / 1.35 -- 巨人的 Shoot 挂点按骨架根节点比例换算。
 local IMP_RELEASE_TIME = 135 / 60
@@ -1061,7 +1066,7 @@ function World:plant(col, row, kind, slot)
 	if partner then
 		plant.span_cells = { key, partner.col * 100 + row }
 		plant.span_on = second_pot
-		plant.cannon_ready_at = self.time
+		plant.cannon_ready_at = self.time + CANNON_RELOAD + CANNON_PUSH_READY
 		if second_pot then
 			second_pot.occupant = plant
 		end
@@ -1132,6 +1137,7 @@ function World:can_fertilize(col, row)
 	local plant = top
 	while plant do
 		if plant.hp < plant.max_hp or (plant.chew_cd or 0) > 0 or (plant.magnet_timer or 0) > 0
+			or (plant.cannon_ready_at and plant.cannon_ready_at > self.time + CANNON_PUSH_READY + 1e-9)
 			or can_fertilize_cattail(self, plant)
 			or (plant.kind == "PotatoMine" and not plant.armed)
 			or (plant == top and FERTILIZER_UPGRADES[plant.kind]) then
@@ -1155,6 +1161,13 @@ function World:fertilize(col, row)
 		end
 		if plant.magnet_timer then
 			plant.magnet_timer = math.min(plant.magnet_timer, 0.5)
+		end
+		if plant.cannon_ready_at then
+			local charge_at = self.time + 0.5
+			if plant.cannon_shot then
+				charge_at = math.max(charge_at, plant.cannon_shot.start_at + CANNON_SHOOT_EXIT)
+			end
+			plant.cannon_ready_at = math.min(plant.cannon_ready_at, charge_at + CANNON_PUSH_READY)
 		end
 		if plant.kind == "PotatoMine" then
 			plant.armed = true
@@ -2749,7 +2762,7 @@ function World:cannon_is_ready(col, row)
 		return false
 	end
 	local plant = self:plant_at(col, row)
-	return self.state == "playing" and plant and plant.cannon_ready_at
+	return self.state == "playing" and plant and plant.cannon_ready_at and not plant.cannon_shot
 		and plant.cannon_ready_at <= self.time + 1e-9, plant
 end
 
@@ -2759,12 +2772,43 @@ function World:fire_cannon(from_col, from_row, col, row)
 	if not ready or not col or not row or col < 1 or col > self.board.cols or row < 1 or row > self.board.rows then
 		return false
 	end
-	plant.cannon_ready_at = self.time + 36
-	plant.anim, plant.anim_timer = "shoot", 0.7
-	local target = { id = 0, x = self.board:col_center(col), y = self.board:row_bottom(row), row = row }
-	launch_arc(self, "cannon", plant, target, Rules.plants.CobCannon.dmg)
-	emit(self, { type = "shoot", kind = plant.kind, x = plant.x, y = plant.y })
+	-- 入膛事件会先开放瞄准，射击动作仍须等入膛状态退出。
+	local push_exit_at = plant.cannon_ready_at - CANNON_PUSH_READY + CANNON_PUSH_EXIT
+	plant.cannon_shot = { col = col, row = row, start_at = math.max(self.time, push_exit_at) }
+	plant.cannon_ready_at = self.time + CANNON_RELOAD + CANNON_PUSH_READY
 	return true
+end
+
+local function update_cannon(self, plant, def)
+	local shot = plant.cannon_shot
+	if shot then
+		local elapsed = self.time - shot.start_at
+		if elapsed < -1e-9 then
+			plant.anim = "charge"
+			return
+		end
+		if shot.col and elapsed >= CANNON_RELEASE - 1e-9 then
+			local target = { id = 0, x = self.board:col_center(shot.col), y = self.board:row_bottom(shot.row),
+				row = shot.row }
+			launch_arc(self, "cannon", plant, target, def.dmg)
+			emit(self, { type = "shoot", kind = plant.kind, x = plant.x, y = plant.y })
+			shot.col = nil
+		end
+		if elapsed < CANNON_SHOOT_EXIT - 1e-9 then
+			plant.anim = "shooting"
+			return
+		end
+		plant.cannon_shot = nil
+	end
+
+	local charge_elapsed = self.time - plant.cannon_ready_at + CANNON_PUSH_READY
+	if charge_elapsed < -1e-9 then
+		plant.anim = "idle"
+	elseif charge_elapsed < CANNON_PUSH_EXIT - 1e-9 then
+		plant.anim = "charge"
+	else
+		plant.anim = "idle2"
+	end
 end
 
 local function coffee_target(self, col, row)
@@ -3548,6 +3592,8 @@ function World:update_plants(dt)
 		elseif plant.asleep then
 			-- 白天睡觉的蘑菇：不射击、不生产、不跑 tag 周期。
 			plant.anim = "idle"
+		elseif plant.cannon_ready_at then
+			update_cannon(self, plant, def)
 		elseif plant.kind == "CornUmbrella" then
 			update_corn_umbrella(self, plant)
 		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
@@ -3575,7 +3621,7 @@ function World:update_plants(dt)
 		elseif plant.kind == "ScaredyShroom" and scares_plant(self, plant) then
 			plant.anim = "scaredidle"
 			plant.anim_timer = 0
-		elseif def.projectile and not plant.cannon_ready_at then
+		elseif def.projectile then
 			if def.sun_interval and not self.iz then
 				-- 混合植物用独立计时器，开火或没有目标都不会重置生产倒计时。
 				plant.production_timer = (plant.production_timer or 7) - dt
@@ -5187,6 +5233,11 @@ function World:hash()
 		if p.cannon_ready_at then
 			mix(q(p.cannon_ready_at))
 			mix(p.span_cells[2])
+			if p.cannon_shot then
+				mix(q(p.cannon_shot.start_at))
+				mix(p.cannon_shot.col or 0)
+				mix(p.cannon_shot.row)
+			end
 		end
 		if self.money then
 			mix(q(p.coin_timer))
