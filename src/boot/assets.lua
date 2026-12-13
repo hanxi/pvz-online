@@ -1,8 +1,8 @@
 -- Web 边玩边下的资源门控：判断「本场景要用的文件到本地了没」，没到就等。
 --
 -- 分工：
---   站点壳（website/src/main.ts 的 pump）负责真的去 fetch，并把文件写进 MEMFS；
---   这里只管「就绪检查 + 进度 + 超时降级」，不发起任何下载。
+--   场景按实际需要把缺失文件交给 Web 壳，由壳下载并写进 MEMFS；
+--   门控只做就绪检查、进度和超时降级，避免在渲染任务里等待网络。
 --
 -- 只在 enabled 时工作：默认 wasm 开、native 关（素材本来就在本地，
 -- src/main.lua 走 sprites.load() 把全部包依次 ensure，行为与改动前一致）。
@@ -92,6 +92,23 @@ function M.ready(path)
 		ready_cache[path] = true
 	end
 	return ok
+end
+
+function M.request(files, prefetch)
+	if not M.enabled or M.platform ~= "wasm" then
+		return
+	end
+	local missing = {}
+	for _, path in ipairs(files) do
+		if not M.ready(path) then
+			missing[#missing + 1] = path
+		end
+	end
+	if #missing > 0 then
+		local json = require "3rd.jsonlua.json"
+		local tag = prefetch and "[ASSET-PREFETCH]" or "[ASSET-NEED]"
+		print(tag .. " " .. json.encode(missing))
+	end
 end
 
 function M.bundle(name)
@@ -268,10 +285,15 @@ Gate.__index = Gate
 
 -- 挂起门：返回 nil 表示不用等（未启用/无需资源/已经全就绪）
 function M.gate(need, opts)
-	if not M.enabled or M.degraded or not need or #(need.files or {}) == 0 then
+	if not M.enabled or not need or #(need.files or {}) == 0 then
 		return nil
 	end
 	if M.all_ready(need) then
+		return nil
+	end
+	-- 降级只跳过等待，后续仍可下载并在下次进场时装载。
+	M.request(need.files)
+	if M.degraded then
 		return nil
 	end
 	return setmetatable({

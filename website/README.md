@@ -28,9 +28,9 @@ pnpm build        # 产出 dist/（SITE_BASE=/pvz/ 可指定子路径）
 `prepare-runtime.mjs` 生成：
 
 ```
-public/runtime/                 soluna.js / wasm / worker
-public/game/                    main.game + src + gen + 3rd/jsonlua + build/{atlas,audio,fonts} + assets/audio + bin/wasm/pvzmat.wasm
-public/game/manifest.json       分层清单 { mode, boot, tiers[{name,initial,files}] }
+public/runtime/<哈希>/          soluna.js / wasm / worker，共用运行时版本
+public/game/content/            版本化后的游戏文件，按文本和二进制分目录
+public/game/manifest.json       分层清单 { mode, boot, tiers, urls, runtime }
 public/loading/bg.webp          首屏加载页背景（来自 scenes/Day.webp）
 public/manifest.json            PWA 主屏启动：fullscreen + landscape
 public/_headers                 部署响应头
@@ -63,7 +63,8 @@ tools/run_web.sh --dev           # 开发模式
 `build/dev/html`，再把工作区的 `src/`、`gen/`、`build/atlas`、`build/audio`、
 `build/fonts`、`main.game`、`assets/audio` 挂进容器。改完存盘刷浏览器；
 `--watch` 在新增/删除文件时重算清单。清单由 `tools/web_root.py` 现场生成，
-口径对齐 `prepare-runtime.mjs`（改一边记得改另一边）。改站点壳本身要重建镜像。
+口径对齐 `prepare-runtime.mjs`。工作区文件走 ETag，缺少的产物从镜像中读取版本化 URL。
+改站点壳本身要重建镜像。
 
 ## 移动端与超采样
 
@@ -99,14 +100,18 @@ Cross-Origin-Resource-Policy: same-origin
 不能直接部署；Cloudflare / Netlify / Vercel 可以。
 
 `.lua` / `.dl` 默认落 `application/octet-stream`，多数托管不压缩；
-`_headers` 里把 `/game/src`、`/game/gen`、`/game/3rd/jsonlua`、`/game/build/audio`
-标成 `text/plain`，并让 nginx gzip `application/octet-stream` 与 `application/wasm`。
+`_headers` 里把 `/game/content/text/` 标成 `text/plain`，nginx 对
+`application/octet-stream` 与 `application/wasm` 启用 gzip。清单走 ETag，
+带哈希的游戏和运行时文件走一年 `immutable`。
 换托管后自检：
 
 ```sh
 site=https://example.com/pvz
-curl -sI -H 'Accept-Encoding: gzip' "$site/game/gen/data/stage_units.lua" | grep -i 'content-encoding\|vary'
-curl -sI -H 'Accept-Encoding: gzip' "$site/runtime/soluna.wasm" | grep -i 'content-encoding'
+manifest="$(curl -fsS "$site/game/manifest.json")"
+plants_url="$(printf '%s' "$manifest" | python3 -c 'import json,sys; print(json.load(sys.stdin)["urls"]["gen/data/plants.lua"])')"
+runtime_url="$(printf '%s' "$manifest" | python3 -c 'import json,sys; print(json.load(sys.stdin)["runtime"])')"
+curl -sI -H 'Accept-Encoding: gzip' "$site/game/$plants_url" | grep -Ei 'content-encoding|vary|cache-control'
+curl -sI -H 'Accept-Encoding: gzip' "$site/${runtime_url}soluna.wasm" | grep -Ei 'content-encoding|cache-control'
 ```
 
 ## 部署（Cloudflare Workers）
@@ -133,7 +138,7 @@ make deploy
 
 ```sh
 curl -sI "$site/" | grep -i 'cross-origin'
-curl -sI -H 'Accept-Encoding: br, gzip' "$site/game/gen/data/plants.lua" | grep -i content-encoding
+curl -sI -H 'Accept-Encoding: br, gzip' "$site/game/$plants_url" | grep -i content-encoding
 curl -sI "$site/nope" | head -1      # 应该 404
 ```
 
@@ -141,7 +146,7 @@ curl -sI "$site/nope" | head -1      # 应该 404
 | --- | --- |
 | 白屏、`SharedArrayBuffer is not defined` | 缺 COOP/COEP，`_headers` 没进 dist 根目录 |
 | `plants.lua` 没有 `content-encoding` | 被当 octet-stream，`Content-Type: text/plain` 没生效 |
-| 改素材后页面还是旧的 | 资源名不带哈希，`/game/*` 是 `max-age=0`；可加 `?v=` 破缓存 |
+| 旧标签页在部署后加载资源时收到 404 | 刷新标签页，获取本次部署的资源清单 |
 
 自定义域名在 Workers → Settings → Domains & Routes 绑定。想用 Pages 也行：
 `npx wrangler pages deploy website/dist --project-name pvz-online`。

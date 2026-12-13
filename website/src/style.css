@@ -50,10 +50,8 @@ body {
   position: absolute;
   inset: 0;
   /* 背景图缺失时的兜底：草坪绿渐变，仍然不是黑屏 */
-  background: linear-gradient(160deg, #2fb81f 0%, #1a9512 45%, #0f5c0c 100%);
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
+  background: url('/loading/bg.webp') center / cover no-repeat,
+    linear-gradient(160deg, #2fb81f 0%, #1a9512 45%, #0f5c0c 100%);
 }
 
 .ld-scrim {

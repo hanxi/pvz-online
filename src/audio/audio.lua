@@ -6,6 +6,7 @@
 --   * bus 音量是 miniaudio 的组增益，不会覆盖单条音效自己的默认音量。
 local soluna = require "soluna"
 local Save = require "src.save"
+local assets = require "src.boot.assets"
 
 local M = {
 	ready = false,
@@ -118,8 +119,7 @@ end
 
 -- Web 边玩边下：BGM（十几 MB）不在「进场景要等的文件集」里，曲子可能比场景晚到。
 -- 这里记住「想要的曲子」，由 App 的帧任务隔几秒重试，文件到了自动接上；
--- 重试按时间窗计而不是次数：弱网下 11MB 的 audio_bgm 层要下好几分钟，60 秒就
--- 放弃等于必静音；窗口内一直等，超窗才放弃（写错的曲名也不会永远占用重试）。
+-- 选曲后才请求 BGM，重试按时间窗计，让弱网上较大的曲子有时间下完。
 local RETRY_INTERVAL = 2		-- 单曲未接上：试播间隔（秒）
 local RETRY_WINDOW = 600		-- 一次「要这首曲子」最多等多久（秒）
 local LOAD_RETRY_INTERVAL = 5	-- 整份 sounds.dl 未就绪：重试 load_sounds 的间隔（秒）
@@ -150,6 +150,9 @@ end
 function M.music(name)
 	if not name then
 		return
+	end
+	if soluna.platform == "wasm" then
+		assets.request({ "assets/audio/bgm/" .. name .. ".ogg" })
 	end
 	if M.want ~= name then
 		M.retries = 0

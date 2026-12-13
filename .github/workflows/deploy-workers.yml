@@ -97,5 +97,6 @@ jobs:
           # COOP/COEP 缺失 = pthread 起不来（白屏），直接失败
           curl -fsSI "$SITE_URL/" | grep -i 'cross-origin' || { echo "缺少 COOP/COEP 头：检查 _headers 是否在 assets 根目录" >&2; exit 1; }
           # .lua 没被压缩只是慢，给警告不失败（Cloudflare 对 text/plain 才压）
-          curl -fsSI -H 'Accept-Encoding: br, gzip' "$SITE_URL/game/gen/data/plants.lua" | grep -i 'content-encoding' \
+          plants_url=$(curl -fsS "$SITE_URL/game/manifest.json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["urls"]["gen/data/plants.lua"])')
+          curl -fsSI -H 'Accept-Encoding: br, gzip' "$SITE_URL/game/$plants_url" | grep -i 'content-encoding' \
             || echo "警告：plants.lua 没有 Content-Encoding —— _headers 里的 Content-Type 规则没生效" >&2

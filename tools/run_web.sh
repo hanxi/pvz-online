@@ -295,6 +295,7 @@ PY
 		CID=$(docker create "$IMAGE")
 		docker cp "$CID:/usr/share/nginx/html/." "$DEV_ROOT" >/dev/null
 		docker rm "$CID" >/dev/null
+		cp "$DEV_ROOT/game/manifest.json" "$DEV_ROOT/game/.release-manifest.json"
 		printf '%s\n' "$IMAGE_ID" > "$DEV_ROOT/.image"
 	fi
 	python3 tools/web_root.py --out "$DEV_ROOT/game/manifest.json" --fallback "$DEV_ROOT/game"

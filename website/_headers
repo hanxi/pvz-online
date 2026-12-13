@@ -13,27 +13,17 @@
   X-Content-Type-Options: nosniff
 
 # ── 2. 压缩 ────────────────────────────────────────────────────────
-# CDN 按 Content-Type 决定压不压：.lua/.dl 默认落 application/octet-stream，不会被压，
-# 首屏 3.4MB 与运行时 2.1MB 全是明文。标成 text/plain 后走 brotli/gzip（首屏 →0.88MB）。
-# 这几个目录里只有 Lua / .dl 文本，没有二进制，可以整体标；图集 png 与音频 ogg 不要标。
-/game/src/*
-/game/gen/*
-/game/3rd/jsonlua/*
-/game/build/audio/*
+# 构建时把 Lua / datalist 放进独立目录，供 CDN 按文本压缩。
+/game/content/text/*
   Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=31536000, immutable
 
-# ── 3. 缓存 ────────────────────────────────────────────────────────
-# 游戏资源文件名不带内容哈希：升级后同名不同内容，只能走 ETag 协商，不要 immutable。
-/game/*
-/runtime/*
+/game/content/files/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/runtime/:version/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# ── 3. 可变入口 ────────────────────────────────────────────────────
+/game/manifest.json
   Cache-Control: public, max-age=0, must-revalidate
-
-# 音频 / 加载图内容稳定且体积大，给一天缓存，避免每次刷新都回源；
-# 换素材后要么等过期，要么在部署时带一次 ?v= 查询参数破缓存。
-# 字库（/game/build/fonts/*）刻意不在这一组：tools/subset_font.py 新增文案后会
-# 同名覆盖同一个 ttf，若给一天缓存，浏览器会继续用旧子集 → 新文案里出现方框。
-# 让它落到上面的 /game/* 规则（ETag 协商），与 docker/nginx.conf 的 location /game/
-# 完全一致；正常刷新只多一次 304。
-/game/assets/audio/*
-/loading/*
-  Cache-Control: public, max-age=86400

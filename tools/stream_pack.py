@@ -3,7 +3,7 @@
 
 口径只有一份：website/public/game/manifest.json（prepare-runtime.mjs 生成，
 boot 来自站点文件集减去各层，tiers 来自 build/stream_plan.json）。
-Web 不区分 initial（全部按顺序预取），这个脚本只给端上的打包/更新器用。
+Web 按场景需求下载，initial 标记给端上的打包/更新器用。
 
 两种打包形态，显式二选一（`--package`，默认 auto → 有 initial 层就当小包）：
     full   首包 = 全部文件，没有更新包（传统整包安装）
@@ -23,22 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# 这些路径在 manifest 里是相对站点根（public/game）的，大小要从仓库根读
 GAME = ROOT / "website" / "public" / "game"
-
-
-def size_of(path):
-    p = ROOT / path
-    if not p.exists():
-        p = GAME / path
-    try:
-        return p.stat().st_size
-    except OSError:
-        return 0
-
-
-def total(files):
-    return sum(size_of(f) for f in files)
 
 
 def split(manifest, package):
@@ -79,6 +64,17 @@ def main():
               % path, file=sys.stderr)
         return 1
     manifest = json.loads(path.read_text(encoding="utf-8"))
+    urls = manifest.get("urls") or {}
+
+    def total(files):
+        size = 0
+        for file in files:
+            url = urls.get(file, file)
+            candidates = (path.parent / url, GAME / url, ROOT / file, GAME / file)
+            source = next((candidate for candidate in candidates if candidate.is_file()), None)
+            if source is not None:
+                size += source.stat().st_size
+        return size
 
     package = args.package
     if package == "auto":

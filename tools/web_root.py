@@ -54,16 +54,24 @@ def skip_file(rel):
     return rel.startswith("gen/rigs/") and not base.startswith("tier_")
 
 
-def collect(root, fallback=None):
-    """按 GAME_ENTRIES 收集站点文件（posix 相对路径，已排序）。
+def collect(root, fallback, release_urls):
+    """按 GAME_ENTRIES 收集站点文件，选择工作区路径或镜像中的版本化 URL。
 
     fallback 是解包出来的镜像站点目录（build/dev/html/game）：工作区里没有的条目
-    （典型是 bin/wasm/pvzmat.wasm，要靠 make web-ext 才产出）就用镜像里那份，
-    路径照旧进清单——运行时它由基础挂载提供。"""
+    （典型是 bin/wasm/pvzmat.wasm）就用镜像里那份。"""
     paths = []
+    urls = {}
     for entry in GAME_ENTRIES:
         source = root / entry
         if not source.exists():
+            packaged = {
+                file: url for file, url in release_urls.items()
+                if file == entry or file.startswith(entry + "/")
+            }
+            if packaged:
+                paths.extend(packaged)
+                urls.update(packaged)
+                continue
             alt = Path(fallback) / entry if fallback else None
             if alt is not None and alt.exists():
                 source = alt
@@ -81,19 +89,20 @@ def collect(root, fallback=None):
         else:
             paths.append(entry)
     paths.sort()
-    return paths
+    return paths, urls
 
 
-def snapshot(root, fallback=None):
+def snapshot(root, fallback, release_urls):
     """文件集合 + stream_plan.json 的 mtime；--watch 用它判断清单要不要重写。"""
     plan = root / "build" / "stream_plan.json"
     plan_mtime = plan.stat().st_mtime_ns if plan.exists() else 0
-    return tuple(collect(root, fallback)), plan_mtime
+    paths, urls = collect(root, fallback, release_urls)
+    return tuple(paths), urls, plan_mtime
 
 
 def split_audio(paths, tiers, deferred):
     """音频拆出 boot（与 prepare-runtime.mjs 的 addAudioTiers 同口径）：
-    audio = 菜单曲 + 音效（插在 cards 之后）；audio_bgm = 其余 BGM（最后一层）。"""
+    audio = 菜单曲 + 音效；audio_bgm = 其余 BGM（选曲时请求）。"""
     head, tail = [], []
     for file in paths:
         if not file.startswith("assets/audio/"):
@@ -112,12 +121,15 @@ def split_audio(paths, tiers, deferred):
     return out
 
 
-def build_manifest(root, paths):
-    """分层清单：boot 先等，其余按 tiers 顺序后台预取（同 prepare-runtime）。"""
+def build_manifest(root, paths, release):
+    """工作区缺少分包计划时用镜像的分包口径。"""
     plan_path = root / "build" / "stream_plan.json"
-    if not plan_path.exists():
+    if plan_path.exists():
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    elif release:
+        plan = release
+    else:
         return {"mode": "all", "boot": paths, "tiers": []}
-    plan = json.loads(plan_path.read_text(encoding="utf-8"))
     mode = "all" if plan.get("mode") == "all" else "stream"
     if mode == "all":
         return {"mode": mode, "boot": paths, "tiers": []}
@@ -126,6 +138,8 @@ def build_manifest(root, paths):
     tiers = []
     missing = []
     for tier in plan.get("tiers") or []:
+        if tier.get("name") in ("audio", "audio_bgm"):
+            continue
         files = []
         for file in tier.get("files") or []:
             if file not in known:
@@ -145,16 +159,18 @@ def build_manifest(root, paths):
     return {"mode": mode, "boot": boot, "tiers": tiers}
 
 
-def write_manifest(root, out, fallback=None, verbose=True):
-    paths = collect(root, fallback)
-    manifest = build_manifest(root, paths)
+def write_manifest(root, out, fallback, release):
+    paths, urls = collect(root, fallback, release.get("urls", {}))
+    manifest = build_manifest(root, paths, release)
+    if urls:
+        manifest["urls"] = urls
+    if release.get("runtime"):
+        manifest["runtime"] = release["runtime"]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                    encoding="utf-8")
-    if verbose:
-        print("dev manifest: game %d files（mode %s，boot %d，%d 个预取层）-> %s"
-              % (len(paths), manifest["mode"], len(manifest["boot"]),
-                 len(manifest["tiers"]), out))
+    print("dev manifest: game %d files（mode %s，boot %d，%d 个延迟层）-> %s"
+          % (len(paths), manifest["mode"], len(manifest["boot"]), len(manifest["tiers"]), out))
     return manifest
 
 
@@ -176,18 +192,26 @@ def main():
     if not out.is_absolute():
         out = Path.cwd() / out
 
-    write_manifest(root, out, fallback)
+    release = {}
+    if fallback:
+        for path in (fallback / ".release-manifest.json", fallback / "manifest.json"):
+            if path.exists():
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    release = data
+                break
+    write_manifest(root, out, fallback, release)
     if not args.watch:
         return 0
 
     print("监听文件集变化（%s，Ctrl+C 停止；容器不受影响）…" % out)
-    last = snapshot(root, fallback)
+    last = snapshot(root, fallback, release.get("urls", {}))
     try:
         while True:
-            now = snapshot(root, fallback)
+            now = snapshot(root, fallback, release.get("urls", {}))
             if now != last:
                 last = now
-                write_manifest(root, out, fallback)
+                write_manifest(root, out, fallback, release)
             time.sleep(args.interval)
     except KeyboardInterrupt:
         print("")

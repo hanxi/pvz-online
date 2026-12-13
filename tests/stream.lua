@@ -178,6 +178,28 @@ check("assets 读到构建期 mode", assets.mode == stream.mode, tostring(assets
 assets.enabled = true   -- 下面的用例只测状态机，与构建模式无关
 
 do
+	local json = require "3rd.jsonlua.json"
+	local messages = {}
+	local old_print = print
+	assets.reset()
+	assets.check = function(path) return path == "present.dl" end
+	local need = assets.make_need({ "present.dl", "missing.png" })
+	_G.print = function(message) messages[#messages + 1] = message end
+	assets.request(need.files, true)
+	local gate = assets.gate(need)
+	assets.degraded = true
+	local degraded_gate = assets.gate(need)
+	_G.print = old_print
+	local expected = json.encode({ "missing.png" })
+	check("预取与门控只请求缺失文件",
+		gate ~= nil and messages[1] == "[ASSET-PREFETCH] " .. expected
+		and messages[2] == "[ASSET-NEED] " .. expected)
+	check("降级后继续请求缺失文件",
+		degraded_gate == nil and messages[3] == "[ASSET-NEED] " .. expected)
+	assets.reset()
+end
+
+do
 	local present = {}
 	assets.check = function(path) return present[path] == true end
 	assets.reset()

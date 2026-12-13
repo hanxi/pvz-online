@@ -1,7 +1,7 @@
 // soluna wasm 运行时加载（形态对齐 cloudwu/deepfuture 的 website/src/runtime.ts）。
 // 只做三件事：拿到 createApp 工厂、把游戏文件写进 MEMFS、按 soluna 约定启动。
 //
-// Web「边玩边下」：启动前只写 boot 清单；其余文件由 main.ts 的 pump 在后台
+// Web「边玩边下」：启动前只写 boot 清单；其余文件由 assets.ts 在后台
 // fetch 完成后调用 writeFiles 追加进同一个 MEMFS（主线程写，Lua worker 通过
 // pthread 的 FS 代理可见，见 docs/asset-streaming.md 的 spike 记录）。
 export interface SolunaModule {

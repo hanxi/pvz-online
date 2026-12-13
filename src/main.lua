@@ -40,6 +40,15 @@ local function boot(...)
 		or os.getenv("PVZ_SCENE")
 		or "main_menu"
 	ctx:switch(scene)
+	if scene == "main_menu" and soluna.platform == "wasm" and assets.enabled then
+		local catalog = require "src.data.catalog"
+		local levels = catalog.stages "level"
+		local first = levels and levels[1]
+		local need = first and assets.level_need(first.id)
+		if need then
+			assets.request(need.files, true)
+		end
+	end
 
 	-- 启动兜底只盖住 init；运行期（每帧绘制、每次输入）也会报错，而 soluna 的
 	-- render_frame 会把帧回调的错误重新抛出去杀死 start 服务。见 src/boot/guard.lua。

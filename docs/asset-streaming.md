@@ -1,6 +1,6 @@
 # Web 资源分层（边玩边下）
 
-Web 版不再启动时拉全部素材：首屏只等必需集，其余后台预取，进场景前等对应文件到齐。
+Web 首屏只等必需集。菜单预取卡面、菜单音频和选关列表首关的素材，其它素材由场景请求。
 两条硬约束（机制见 [engine-notes.md](engine-notes.md) 第 5 节）：
 
 - **图集不能卸载**：页只增不减，全流程 VRAM 仍趋近全量（约 336MB）。
@@ -91,8 +91,11 @@ Web 端的开关分两类：
 
 ```json
 { "mode": "stream",
-  "boot": ["main.game", "src/...", "build/fonts/NotoSansSC-Regular.ttf", "..."],
-  "tiers": [ { "name": "cards", "initial": true, "files": ["build/atlas/cards.dl"] } ] }
+  "boot": ["main.game"],
+  "tiers": [{ "name": "cards", "initial": true, "files": ["build/atlas/cards.dl"] }],
+  "urls": { "main.game": "content/text/<哈希>/main.game",
+            "build/atlas/cards.dl": "content/text/<哈希>/build/atlas/cards.dl" },
+  "runtime": "runtime/<哈希>/" }
 ```
 
 - `boot` = `GAME_ENTRIES` 里没被任何 tier 列到的文件；`mode=all` 或没有
@@ -100,12 +103,13 @@ Web 端的开关分两类：
 - **fail loud**：tier 里出现、站点却没有的文件直接报错，不静默过滤
   （否则运行时永远等不到）。
 - `skipFile`：逐实体 `gen/rigs/<Key>.lua` 不进站点；运行时用 `tier_*.lua`。
-- `main.ts`：先 `await` boot → 启动 soluna → `pump()` 按层顺序、并发 6 个 fetch，
-  文件到了就写 MEMFS；失败重试 2 次，仍失败跳过该层（Lua 侧按 strikes 降级）。
+- `main.ts` 等 boot 后启动 Soluna。`AssetLoader` 接收 Lua 发出的 `[ASSET-NEED]` /
+  `[ASSET-PREFETCH]`，只接受清单内的延迟文件，合并重复请求。并发上限 6，场景需求优先于
+  排队中的预取，文件到齐就写入 MEMFS。单个文件最多重试 2 次，后续进场时仍可重新请求失败文件。
 - 首屏加载页（`website/index.html` 的 `#loading`）：背景图 + 奶油卡片 + 胶囊进度条 +
   贴士；soluna 出图后淡出。背景缺失退回草坪绿。
 - 音频拆两层：`audio`（菜单曲 + 21 个音效，约 1.4MB，插在 cards 之后）与
-  `audio_bgm`（其余 8 首，约 11.2MB，最后一层）。BGM 晚到时
+  `audio_bgm`（其余 8 首，约 11.2MB，选曲时按首请求）。BGM 晚到时
   `src/audio/audio.lua` 的 `tick` 隔 2s 重试试播；整份 `sounds.dl` 未就绪时隔 5s
   重试 `load_sounds`。两者都按 600s 时间窗等（弱网下大包要下几分钟），超窗才放弃；
   放弃后玩家再切场景要曲会重开一轮窗口。
@@ -113,19 +117,22 @@ Web 端的开关分两类：
 - 跨线程探针：soluna 启动后壳写 `/__pvz_stream_probe`，Lua 2s 后查一次；
   读不到就降级，不让玩家等到 60s。
 - 就绪判定只看「文件在不在 MEMFS」，不额外造协议。
-- `docker/nginx.conf` 给 `.lua` / `.dl` 加 gzip，`/game/` 用 ETag 协商缓存；
-  location 的 `add_header` 会覆盖 server 级响应头，COOP/COEP 必须重写。
+- `urls` 把游戏内路径映射到按文件内容版本化的 HTTP URL，运行时目录整组版本化供
+  Worker 同目录加载。Docker 和 Cloudflare 给版本化链接设置一年 `immutable`，清单走
+  ETag 协商。`--dev` 继续读取工作区的同名路径，缺少的产物通过清单使用镜像内的版本化 URL。
 
-## 实测（当前全量清单：468 植物 / 105 僵尸）
+## 本地构建与传输量
 
 | 项 | 数值 |
 | --- | --- |
-| 游戏文件总计 | 约 170 个 / 约 115MB |
-| boot | 约 70 个 / 约 4MB（配表 + 字体 0.7MB + src + pvzmat.wasm） |
-| 延迟层 | 19 个包 / 70 个文件 / 约 98MB |
+| 游戏文件总计 | 186 个 / 约 115MB（磁盘大小） |
+| boot | 87 个 / 约 3.7MB（配表 + 字体 + src + pvzmat.wasm，磁盘大小） |
+| 延迟层 | 图集与音频共 99 个文件 / 约 111MB（磁盘大小） |
 | `cards` | 4 个文件 / 16.5MB |
 | `battle_00` | 4 个文件 / 约 12.6MB（含 `tier_battle_00.lua` 约 7.7MB） |
-| 首关（100093） | `cards` + `battle_00`，约 29MB（含骨架表） |
+| 选关首关（100093） | `cards`、`battle_00`、`battle_01`、`battle_04`、`battle_08` |
+| Chromium 首次停在菜单 | `/game/` 共 127 次请求，压缩后约 38MB |
+| Chromium 普通刷新 | `/game/` 只有清单访问网络 |
 | 图集总量 | 19 个包 / 21 页 / 约 336MB VRAM |
 
 ## 小包与其它端
@@ -160,5 +167,5 @@ make stream-packs PACK=small
 - 站点侧：删掉 `build/stream_plan.json` 再跑 prepare-runtime → 单层 manifest。
 - `PVZ_ATLAS_ONLY=<包>`：只载一个包，排查缺图是哪一层。
 
-未做：包级 sha256 / 断点续传、主动请求通道（现在只「等文件出现」）、图集卸载。
-预取严格按层序，门控等的文件可能排在队尾；靠层内文件少（首关只等 4 个）压小影响。
+哈希用于生成缓存 URL。每次构建的静态站点只包含该次构建的文件，打开旧页面跨版本继续
+选关时，遇到旧资源路径 404 可以刷新获取新清单。

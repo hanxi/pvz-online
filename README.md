@@ -78,8 +78,8 @@ Web 端的存档：Lua 的 `io` 只落在 MEMFS（刷新即失），所以站点
 镜像到浏览器 `localStorage`（`website/src/save.ts`）：启动前先灌回 MEMFS，Lua 每次落盘
 后按 `[SAVE-OK]` 标记回写，`pagehide` / 切后台再兜底刷一次。清浏览器站点数据等于删档。
 
-Web 资源按「进场景前需要」分层加载：首屏只等字体、配表、运行时代码（约 70 个文件 / 约 4MB），
-卡面、战斗包在后台预取，音频拆成菜单曲+音效与其余 BGM 两层。
+Web 首屏只等字体、配表和运行时代码。后台预取卡面、菜单音频和选关列表首关的素材，
+其它图集和 BGM 随场景和选曲请求。正式构建的资源 URL 带内容版本，普通刷新只需重新校验清单等可变入口。
 `?pvz_stream=0` 退回全量；native 默认全量。详见 [docs/asset-streaming.md](docs/asset-streaming.md)。
 
 Web 侧 query 会转成 `PVZ_*` 环境变量；另有站点壳参数：

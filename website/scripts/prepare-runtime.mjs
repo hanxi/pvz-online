@@ -1,8 +1,8 @@
 // 把「预构建的 soluna 运行时」和「游戏运行时文件」拷进 public/，供 vite 直接静态托管。
 //
-//   public/runtime/**               ← 3rd/soluna 的 emcc 产物（可用 env 覆盖）
-//   public/game/**                  ← main.game + src + gen + build + assets/audio
-//   public/game/manifest.json       ← 分层清单：浏览器先等 boot，剩下的后台预取
+//   public/runtime/<版本>/**        ← 3rd/soluna 的 emcc 产物（可用 env 覆盖）
+//   public/game/content/**          ← 按内容版本化，Lua 文件路径由清单映射
+//   public/game/manifest.json       ← 首屏、按需资源和版本化 URL
 //
 // manifest 的分层来自 build/stream_plan.json（tools/atlas_plan.py 产出）：
 //   { mode: "stream"|"all", tiers: [{ name, initial, files }] }
@@ -15,7 +15,8 @@
 //   SOLUNA_JS_PATH=<js> SOLUNA_WASM_PATH=<wasm>   只拷两个文件
 
 // 不参与 C/Lua 编译：emcc 构建属于 3rd/soluna，见 website/README.md。
-import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -94,6 +95,26 @@ async function walk(baseDir, relative = '') {
   return files
 }
 
+function contentHash(data) {
+  return createHash('sha256').update(data).digest('hex').slice(0, 32)
+}
+
+async function versionRuntime() {
+  const contents = []
+  for (const file of (await walk(runtimeDir)).sort()) {
+    contents.push([file, contentHash(await readFile(path.join(runtimeDir, file)))])
+  }
+  // Worker 用 import.meta.url 加载同目录的 JS，运行时整组共用一个版本。
+  const version = contentHash(JSON.stringify(contents))
+  const target = path.join(runtimeDir, version)
+  const entries = await readdir(runtimeDir)
+  await mkdir(target)
+  for (const entry of entries) {
+    await rename(path.join(runtimeDir, entry), path.join(target, entry))
+  }
+  return `runtime/${version}/`
+}
+
 // 整目录拷贝：emcc 4.x 的 pthread 构建除 soluna.js/soluna.wasm 外还会产出
 // soluna.worker.js，漏拷它浏览器端会在起线程时 404。.map 是调试用的，跳过。
 async function copyRuntimeDir() {
@@ -164,7 +185,7 @@ async function assertSideModuleFresh() {
   }
 }
 
-async function copyGameFiles() {
+async function copyGameFiles(runtime) {
   const paths = []
   for (const entry of GAME_ENTRIES) {
     const source = path.join(rootDir, entry)
@@ -191,13 +212,19 @@ async function copyGameFiles() {
     }
   }
   paths.sort()
-  for (const file of paths) {
-    const target = path.join(gameDir, file)
-    await mkdir(path.dirname(target), { recursive: true })
-    await copyFile(path.join(rootDir, file), target)
-  }
   const manifest = await buildManifest(paths)
-  await writeFile(path.join(gameDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+  const urls = {}
+  for (const file of paths) {
+    const data = await readFile(path.join(rootDir, file))
+    // Cloudflare 按目录为 Lua / datalist 标 Content-Type，二进制继续用扩展名。
+    const kind = /\.(lua|dl|game)$/.test(file) ? 'text' : 'files'
+    const url = `content/${kind}/${contentHash(data)}/${file}`
+    const target = path.join(gameDir, url)
+    await mkdir(path.dirname(target), { recursive: true })
+    await writeFile(target, data)
+    urls[file] = url
+  }
+  await writeFile(path.join(gameDir, 'manifest.json'), `${JSON.stringify({ ...manifest, urls, runtime }, null, 2)}\n`)
   return { count: paths.length, manifest }
 }
 
@@ -243,7 +270,7 @@ async function buildManifest(paths) {
 
 // 音频拆出 boot：BGM 一共十几 MB，占原来首屏体积的 89%，等它就是在等黑屏。
 //   audio     = 菜单曲 + 全部音效（1.4MB 量级，进菜单/选关就能响）
-//   audio_bgm = 其余 BGM（排最后一层；曲子晚到时 Lua 的 audio.tick 会重试接上）
+//   audio_bgm = 其余 BGM（Lua 选曲时请求，audio.tick 会重试接上）
 // 插在 cards 之后：选关卡面比音乐更要紧，但音乐也别等到所有战斗包都下完。
 function addAudioTiers(paths, tiers, deferred) {
   const head = []
@@ -320,11 +347,12 @@ async function main() {
     runtimeCount = 2
   }
 
-  const { count, manifest } = await copyGameFiles()
+  const runtime = await versionRuntime()
+  const { count, manifest } = await copyGameFiles(runtime)
   const hasLoading = await copyLoadingArt()
   await copyDeployHeaders()
   await writeWebAppManifest()
-  process.stdout.write(`runtime: ${path.relative(websiteDir, runtimeDir)}（${runtimeCount} files）  game: ${count} files（mode ${manifest.mode}，boot ${manifest.boot.length}，${manifest.tiers.length} 个预取层）  loading: ${hasLoading ? '有 背景图' : '无背景图'}  deploy: _headers + manifest.json\n`)
+  process.stdout.write(`runtime: ${runtime}（${runtimeCount} files）  game: ${count} files（mode ${manifest.mode}，boot ${manifest.boot.length}，${manifest.tiers.length} 个延迟层）  loading: ${hasLoading ? '有 背景图' : '无背景图'}  deploy: _headers + manifest.json\n`)
 }
 
 main().catch((error) => {
