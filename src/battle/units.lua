@@ -358,6 +358,7 @@ local function project_zombie(id, z)
 		dps = dmg * 2,          -- 一次啃咬 0.5s
 		summonLevel = num(z.summonLevel, 1),
 		summonWeight = math.max(1, num(z.summonWeight, 1000)),
+		elite = has_tag(z.categories, "EliteZombie"),
 		-- IZ 用：僵尸当卡买
 		cost = num(z.cost, 50),
 		cd = num(z.cd, 0),

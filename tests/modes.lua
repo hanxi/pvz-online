@@ -232,6 +232,130 @@ do
 		and #world.zombies > 0 and world.state == "playing")
 end
 
+do
+	local Adventure = require "src.modes.adventure"
+	local first = assert(Adventure.plan(43, 42, { 1 }))
+	local second = assert(Adventure.plan(43, 87, { 1 }, false))
+	local third = assert(Adventure.plan(43, 132, { 1 }, false))
+	check("冒险第 43 关首轮 40 波，后续每轮 50 波",
+		#first.waves == 40 and #second.waves == 50 and #third.waves == 50)
+
+	local budgets, flags, early_pool = true, true, true
+	for i, wave in ipairs(first.waves) do
+		local flag = i % 10 == 0
+		local budget = math.max(1, 5 * i // 3) * (flag and 2 or 1)
+		budgets = budgets and wave.budget == budget
+		local flag_count = 0
+		for _, kind in ipairs(wave.list) do
+			if kind == "FlagZombie" then flag_count = flag_count + 1 end
+			if i < 10 and kind == "BucketNutZombie" then early_pool = false end
+		end
+		flags = flags and (wave.big == true) == flag and flag_count == (flag and 1 or 0)
+	end
+	check("普通难度每波按波号算预算，第 10、20、30、40 波翻倍并派旗手", budgets and flags)
+	check("铁桶坚果从第一次旗波开始参与抽取", early_pool)
+
+	local normal, fast = World.new(first), World.new(first)
+	local a = advance_until_event(normal, "wave", 1, 16)
+	local b = advance_until_event(fast, "wave", 1, 16)
+	check("首波倒计时 15 秒，同种子战斗状态相同",
+		a and b and math.abs(a - 15) < 1e-6 and normal:hash() == fast:hash())
+	if a and b then
+		for _, z in ipairs(fast.zombies) do z.charmed = true end
+		local early = advance_until_event(fast, "wave", 2, 7)
+		local scheduled = advance_until_event(normal, "wave", 2, 31)
+		check("清场提前派第二波，有敌时保持 30 秒波间倒计时",
+			early and early - b >= 2.8 and early - b < 2.9 and scheduled and math.abs(scheduled - a - 30) < 1e-6)
+	end
+
+	local flag_test = World.new(first)
+	if flag_test.wave_clock then
+		flag_test.next_wave = 9
+		flag_test.wave_clock.countdown = 0
+		advance_until_event(flag_test, "wave", 9, 1)
+		local z = assert(flag_test.zombies[1])
+		for i = 2, #flag_test.zombies do flag_test.zombies[i].charmed = true end
+		local premature = advance_until_event(flag_test, "wave_warning", 10, 7)
+		check("第 9 波还有敌人时保留旗波倒计时",
+			flag_test.wave_clock.threshold == 0 and not premature and flag_test.next_wave == 10)
+		z.charmed = true
+		local warning = advance_until_event(flag_test, "wave_warning", 10, 4)
+		local spawn, event = advance_until_event(flag_test, "wave", 10, 6)
+		check("第 10 波先警报，5 秒后实际出怪",
+			warning and spawn and event.warned and event.big and math.abs(spawn - warning - 5) < 1e-6)
+	end
+
+	local mower_test = World.new(first)
+	mower_test.next_wave = 7
+	local enemy = mower_test:spawn_zombie("NormalZombie", 3)
+	enemy.x = mower_test.board.left
+	mower_test:tick(1 / 60)
+	local function spawn_sample()
+		local wave = { list = {} }
+		for i = 1, 10 do wave.list[i] = "NormalZombie" end
+		local counts = {}
+		local number = mower_test.next_wave
+		mower_test:spawn_wave(wave)
+		for _, zombie in ipairs(mower_test.zombies) do
+			if zombie.wave == number then
+				counts[zombie.row] = (counts[zombie.row] or 0) + 1
+			end
+		end
+		return counts
+	end
+	local protected = spawn_sample()
+	check("割草机触发后避开该行，其他行在同波内均匀分担",
+		mower_test.mowers[3].used and not protected[3]
+		and (protected[1] or 0) >= 2 and (protected[2] or 0) >= 2
+		and (protected[4] or 0) >= 2 and (protected[5] or 0) >= 2)
+	mower_test.next_wave = 9
+	local cleared = spawn_sample()
+	check("相隔三波后恢复该行派兵", table.concat(cleared, ",") == "2,2,2,2,2")
+end
+
+do
+	local Adventure = require "src.modes.adventure"
+	local indices = {}
+	for i, card in ipairs(Adventure.cards(42, 43)) do
+		if not card.secondary and (card.kind == "SunFlower" or card.kind == "Melonpult" or card.kind == "IceShroom") then
+			indices[#indices + 1] = i
+		end
+	end
+	local world = World.new(assert(Adventure.plan(43, 42, indices)))
+	world.sun = 800
+	local pot = world:plant_at(3, 1)
+	check("屋顶花盆可种向日葵", world:plant(3, 1, "SunFlower"))
+	for _ = 1, 451 do world:tick(1 / 60) end
+	local sun_before = world.sun
+	check("叠种向日葵花费 50 阳光并保留花盆",
+		world:plant(3, 1, "SunFlower") and world.sun == sun_before - 50
+		and world:plant_at(3, 1).kind == "TwinFlower" and world:plant_at(3, 1).on == pot)
+	local twin = world:plant_at(3, 1)
+	twin.timer = 1 / 60
+	local before = #world.suns
+	world:update_plants(1 / 60)
+	check("双子向日葵一次产出两枚 25 阳光，随后倒计时 20 秒",
+		#world.suns == before + 2 and world.suns[before + 1].value == 25
+		and world.suns[before + 2].value == 25 and twin.timer == 20)
+
+	local melon_pot = world:plant_at(5, 3)
+	check("西瓜投手与寒冰菇通过选卡融合成冰瓜",
+		world:plant(5, 3, "Melonpult") and world:plant(5, 3, "IceShroom")
+		and world:plant_at(5, 3).kind == "WinterMelon" and world:plant_at(5, 3).on == melon_pot)
+	local door = assert(world:spawn_zombie("DoorZombie", 3))
+	local giant = assert(world:spawn_zombie("Gargantuar", 4))
+	door.x, giant.x = world.board:col_center(9), world.board:col_center(9)
+	door.state = "attack"
+	giant.freeze_timer = 5
+	check("冰瓜使用预判投掷弹道",
+		world:fire_projectile(world:plant_at(5, 3), Rules.plants.WinterMelon)
+		and world.projectiles[1].arc_target and world.projectiles[1].winter_melon)
+	for _ = 1, 90 do world:update_projectiles(1 / 60) end
+	check("冰瓜直击分别打铁门与本体并施加 50 冻结值",
+		door.armor2_hp == 1020 and door.hp == 1210 and door.freeze_value == 50 and door.cold)
+	check("冰瓜溅射对冻结目标造成四倍伤害", giant.hp == giant.max_hp - 104)
+end
+
 -- 101 的原版红线实参为 0 基列 2，Lua 第 3 列正好有两株向日葵。
 do
 	local world = World.new(assert(Build.plan(101)))

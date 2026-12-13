@@ -1,5 +1,6 @@
 -- 玩家进度只记录已完成的关数，奖励由顺序关卡定义推导。
 local Board = require "src.core.board"
+local Build = require "src.modes.build"
 local Day = require "src.modes.day"
 local Rules = require "src.battle.rules"
 local Catalog = require "src.data.catalog"
@@ -852,17 +853,8 @@ end
 local function forty_third_lawn()
 	return {
 		sun = 300, seed = 20270120, pre = roof_pots(3, 5, 7),
-		waves = {
-			{ at = 26, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 51, list = { "ConeZombie", "NormalZombie" }, rows = { 1, 4 } },
-			{ at = 75, list = { "FlagZombie", "Gargantuar", "ConeZombie" }, rows = { 3, 2, 5 }, big = true },
-			{ at = 101, list = { "BucketNutZombie", "BucketZombie" }, rows = { 1, 4 } },
-			{ at = 126, list = { "FlagZombie", "Gargantuar", "ConeZombie" }, rows = { 4, 5, 3 }, big = true },
-			{ at = 158, list = { "FlagZombie", "BucketZombie", "Gargantuar" }, rows = { 2, 4, 1 }, big = true },
-			{ at = 187, list = { "BucketNutZombie", "ConeZombie" }, rows = { 2, 5 } },
-			{ at = 216, list = { "FlagZombie", "Gargantuar", "BucketZombie", "NormalZombie", "ConeZombie" },
-				rows = { 5, 3, 1, 2, 4 }, big = true, final = true },
-		},
+		wave_count = 40,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "Gargantuar", "BucketNutZombie" },
 	}
 end
 
@@ -1112,9 +1104,15 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	local level = spec.level()
 	local replay = cleared >= #stages
 	if replay then
-		add_replay_waves(level)
+		if not level.wave_pool then
+			add_replay_waves(level)
+		end
 		level.seed = (level.seed + cleared) & 0x7fffffff
 		level.wave_start_move = nil
+	end
+	if level.wave_pool then
+		local count = level.wave_count + (replay and 10 or 0)
+		level.waves, level.wave_interval = Build.classic_waves(level.wave_pool, Rules, level.seed, count)
 	end
 	level.adventure = true
 	level.sceneKey = spec.scene or "Day"
@@ -1204,6 +1202,9 @@ function M.assets(level)
 			add_zombies(wave.grave_pool)
 		end
 	end
+	if level.wave_pool then
+		add_zombies(level.wave_pool)
+	end
 	if level.gold_lesson then
 		add_zombies({ "NormalZombie", "RedGargantuar" })
 	end
@@ -1250,9 +1251,15 @@ function M.assets(level)
 	if available.SeaShroom and available.SunFlower then
 		plants[#plants + 1] = "SunSeaShroom"
 	end
+	if available.SunFlower then
+		plants[#plants + 1] = "TwinFlower"
+	end
+	if available.Melonpult and available.IceShroom then
+		plants[#plants + 1] = "WinterMelon"
+	end
 	for _, recipe in ipairs(Rules.lily_fusions) do
 		local result = recipe[3]
-		if (available.LilyPad or result == "SquashNut")
+		if result ~= "TwinFlower" and (available.LilyPad or result == "SquashNut")
 			and available[recipe[1]] and available[recipe[2]] and Rules.plants[result] then
 			plants[#plants + 1] = result
 		end

@@ -721,7 +721,7 @@ function M:handle_events()
 		elseif kind == "wave_warning" then
 			audio.play "siren"
 		elseif kind == "wave" then
-			-- Explore 在发怪前播放警报，手写波次沿用发怪时的音效。
+			-- 有倒计时的旗波已播放预警音，定时编排在出怪时补播。
 			if ev.last then
 				audio.music "boss"
 			elseif ev.big and not ev.warned then

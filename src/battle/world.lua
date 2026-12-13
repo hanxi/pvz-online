@@ -593,6 +593,13 @@ local function upgrade_result(level, existing, kind)
 		return "LanternCactus"
 	end
 	if level.adventure then
+		if existing.kind == "SunFlower" and kind == "SunFlower" then
+			return "TwinFlower"
+		end
+		if (existing.kind == "Melonpult" and kind == "IceShroom")
+			or (existing.kind == "IceShroom" and kind == "Melonpult") then
+			return "WinterMelon"
+		end
 		if (existing.kind == "FumeShroom" and kind == "DoomShroom")
 			or (existing.kind == "DoomShroom" and kind == "FumeShroom") then
 			return "DoomFume"
@@ -1958,8 +1965,8 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
 	if World.scholar_protected(zombie) then
 		bypass_second = false
-	elseif reason == "gold_bomb" then
-		-- 爆炸对二类护甲独立扣伤害，再用完整伤害打本体与一类护甲。
+	elseif reason == "gold_bomb" or reason == "winter_melon" then
+		-- 这两种攻击独立结算二类护甲，再用完整伤害打本体与一类护甲。
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
 	end
 	local bypassed_hp = bypass_second and zombie.armor2_hp or 0
@@ -2976,6 +2983,32 @@ function World:pick_zombie_row(kind)
 	return water[self.rng(#water)]
 end
 
+function World:pick_wave_row(kind, counts)
+	local best, fewest, protected = {}, math.huge, true
+	local def = Rules.zombies[kind]
+	for row = 1, self.board.rows do
+		if not (def and def.water) or self:row_has_water(row) then
+			local mower = self.mowers[row]
+			local mower_wave = mower and mower.started_wave
+			local blocked = mower_wave ~= nil and self.next_wave - mower_wave < 3
+			if protected and not blocked then
+				best, fewest, protected = {}, math.huge, false
+			end
+			local count = counts[row] or 0
+			if blocked == protected and count <= fewest then
+				if count < fewest then
+					best, fewest = {}, count
+				end
+				best[#best + 1] = row
+			end
+		end
+	end
+	if #best == 0 then
+		return self:pick_zombie_row(kind)
+	end
+	return best[self.rng(#best)]
+end
+
 local function wave_health(zombie)
 	return zombie.hp - 0.8 * zombie.armor2_hp
 end
@@ -3010,8 +3043,14 @@ function World:spawn_wave(wave)
 			emit(self, { type = "spawn", kind = zombie.kind, row = row })
 		end
 	end
+	local row_counts = self.level.wave_pool and {}
 	for i, kind in ipairs(wave.list) do
-		spawn(kind, wave.rows and wave.rows[i] or self:pick_zombie_row(kind))
+		local row = wave.rows and wave.rows[i]
+		row = row or (row_counts and self:pick_wave_row(kind, row_counts) or self:pick_zombie_row(kind))
+		spawn(kind, row)
+		if row_counts then
+			row_counts[row] = (row_counts[row] or 0) + 1
+		end
 	end
 	local pool = wave.grave_pool
 	if pool and #pool > 0 then
@@ -3847,9 +3886,10 @@ function World:fire_projectile(plant, def, phase)
 				end
 			end
 		end
-	elseif CAB_PULTS[plant.kind] or CORN_PULTS[plant.kind] or plant.kind == "Melonpult" then
+	elseif CAB_PULTS[plant.kind] or CORN_PULTS[plant.kind] or plant.kind == "Melonpult" or plant.kind == "WinterMelon" then
 		local target
-		local melon = plant.kind == "Melonpult"
+		local winter = plant.kind == "WinterMelon"
+		local melon = plant.kind == "Melonpult" or winter
 		local ordinary_corn = plant.kind == "Cornpult"
 		for _, zombie in ipairs(self.zombies) do
 			if hostile(zombie) and zombie.state ~= "thrown"
@@ -3882,6 +3922,7 @@ function World:fire_projectile(plant, def, phase)
 				return true
 			end
 			local shot = add(plant.row, { kind = kind, dmg = kind == "butter" and corn or def.dmg })
+			shot.winter_melon = winter or nil
 			shot.coin_on_hit = kind == "butter" and plant.kind == "GoldCorn" and self.money and 100 or nil
 			shot.fixed_lob = ordinary_corn or nil
 			if not target then
@@ -4673,6 +4714,9 @@ function World:update_plants(dt)
 				plant.anim = "shoot"
 				plant.anim_timer = 0.5
 				self:spawn_plant_sun(plant, def.sun)
+				if plant.kind == "TwinFlower" then
+					self:spawn_plant_sun(plant, def.sun)
+				end
 			end
 		end
 		if produces_money then
@@ -4953,7 +4997,15 @@ function World:hit_lob_landing(p, landing)
 	end
 	if direct then
 		local damage = p.execution and direct.hp - direct.armor2_hp <= p.execution and 1000000 or p.dmg
-		local killed = damage_zombie(self, direct, damage, "lob", true, p)
+		local killed
+		if p.winter_melon then
+			if direct.freeze_timer > 0 then damage = damage * 4 end
+			killed = damage_zombie(self, direct, damage, "winter_melon", true, p)
+			apply_cold(direct, nil, true)
+			add_freeze_value(self, direct, 50)
+		else
+			killed = damage_zombie(self, direct, damage, "lob", true, p)
+		end
 		if not killed and p.kind == "butter" and can_butter(direct) then
 			direct.butter_timer = 4
 		end
@@ -4984,7 +5036,14 @@ local function melon_impact(self, p, landing)
 	local damage = p.melon_pot and math.floor(p.dmg * 0.67)
 		or math.min(math.floor(p.dmg * 0.33), math.max(1, p.dmg * 8 // overlaps))
 	for _, zombie in ipairs(nearby) do
-		damage_zombie(self, zombie, damage, "melon_splash", true)
+		if p.winter_melon then
+			local cold_damage = zombie.freeze_timer > 0 and damage * 4 or damage
+			damage_zombie(self, zombie, cold_damage, "winter_melon", true)
+			apply_cold(zombie, nil, true)
+			add_freeze_value(self, zombie, 5)
+		else
+			damage_zombie(self, zombie, damage, "melon_splash", true)
+		end
 	end
 end
 
@@ -5724,6 +5783,9 @@ local function check_lawn_edge(self, zombie)
 	if mower and not mower.used then
 		mower.used = true
 		mower.active = true
+		if self.level.wave_pool then
+			mower.started_wave = self.next_wave - 1
+		end
 		emit(self, { type = "mower", row = zombie.row })
 	elseif zombie.x <= self.board.left - 30 then
 		self.state = "lost"
@@ -7119,6 +7181,7 @@ function World:hash()
 				mix(q(p.arc_target.y))
 				if p.kind == "melon" then
 					mix(p.melon_pot and 1 or 0)
+					if p.winter_melon then mix(1) end
 				end
 			end
 			if self.money then
@@ -7180,6 +7243,9 @@ function World:hash()
 	for _, m in ipairs(self.mowers) do
 		mix(q(m.x))
 		mix(m.used and 1 or 0)
+		if m.started_wave ~= nil then
+			mix(m.started_wave)
+		end
 	end
 	mix(self.brains or 0)
 	if self.iz then

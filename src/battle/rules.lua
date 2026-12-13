@@ -15,6 +15,7 @@ local TUNED_PLANTS = {
 		bullet = "pea", muzzle = { x = 40, y = -94 },
 	},
 	SunFlower = { cost = 50, cd = 7.5, hp = 300, sun = 25, interval = 24, first = 7 },
+	TwinFlower = { sun = 25, interval = 20, first = 7 },
 	WallNut = { cost = 50, cd = 30, hp = 4000 },
 	ThreePeater = { first = 0 },
 	CherryBomb = { cost = 150, cd = 50, hp = 300, explode = 1800, fuse = 1.2 },

@@ -3120,6 +3120,121 @@ do
 		end
 	end
 
+	local function defend_four_flags(w)
+		local board = w.board
+		local rows, melon_rows = { 3, 2, 4, 1, 5 }, { 2, 4, 3, 1, 5 }
+		local nearest, populations, weak = {}, {}, 0
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and not zombie.charmed then
+				local row = zombie.row
+				populations[row] = (populations[row] or 0) + 1
+				if not nearest[row] or zombie.x < nearest[row].x then nearest[row] = zombie end
+				if zombie.hp <= 300 then weak = weak + 1 end
+			end
+		end
+		for _, row in ipairs(melon_rows) do
+			local plant = w:plant_at(5, row)
+			if plant and plant.kind == "Melonpult" and w:plant(5, row, "IceShroom") then return end
+		end
+		local threatened = 0
+		for _, row in ipairs(rows) do
+			if nearest[row] and nearest[row].x < board:col_center(5.5) then threatened = threatened + 1 end
+		end
+		if threatened >= 2 then
+			for _, row in ipairs(rows) do
+				for _, col in ipairs({ 7, 5, 3 }) do
+					if w:plant(col, row, "IceShroom") then return end
+				end
+			end
+		end
+		if w.sun >= 125 and threatened > 0 then
+			local best_col, best_row, best = nil, nil, 4
+			for row = 1, 5 do
+				for col = 4, 8 do
+					if w:can_plant(col, row, "DoomShroom") then
+						local hits, x = 0, board:col_center(col)
+						for _, zombie in ipairs(w.zombies) do
+							if zombie.state ~= "die" and not zombie.charmed
+								and ((zombie.x - x) / board.cw)^2 + (zombie.row - row)^2 < 4 then
+								hits = hits + 1
+							end
+						end
+						if hits > best then best_col, best_row, best = col, row, hits end
+					end
+				end
+			end
+			if best_col and w:plant(best_col, best_row, "DoomShroom") then return end
+		end
+		for _, row in ipairs(rows) do
+			local zombie = nearest[row]
+			if zombie and zombie.x < board:col_center(4.8) then
+				if (populations[row] >= 4 or zombie.hp > 1300) and zombie.x >= board:col_center(2.8) then
+					for col = 3, 9 do if w:plant(col, row, "CherryBomb") then return end end
+				end
+				if populations[row] >= 3 or zombie.hp > 950 then
+					for col = 1, 10 do if w:plant(col, row, "Jalapeno") then return end end
+					if w.sun >= 150 and not w:plant_at(1, row) and w:plant(1, row, "Pot") then return end
+				end
+				-- 用可补种的花盆拖住头排，让后方的投手继续输出。
+				local col = math.max(1, math.floor((zombie.x - board.left) / board.cw))
+				if zombie.hp >= 650 and zombie.kind ~= "Gargantuar" and w.sun >= 175
+					and not w:plant_at(col, row) and w:plant(col, row, "Pot") then return end
+				if w:hammer(math.floor(zombie.x), math.floor(zombie.y - board.ch * 0.45)) then return end
+			end
+		end
+		local shooters = 0
+		for _, row in ipairs(rows) do
+			local plant = w:plant_at(3, row)
+			if plant and plant.kind ~= "Pot" then shooters = shooters + 1 end
+		end
+		for _, row in ipairs(rows) do
+			if w.sun >= (shooters < 3 and 150 or 50) then
+				for col = 1, 2 do
+					local plant = w:plant_at(col, row)
+					if plant and plant.kind == "SunFlower" and w:plant(col, row, "SunFlower") then return end
+				end
+			end
+		end
+		if weak >= 8 then
+			for _, row in ipairs(rows) do
+				if w:gold_coffee(3, row) then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			if (not nearest[row] or nearest[row].x > board:col_center(3.5))
+				and w.sun >= (shooters < 3 and 175 or 75) then
+				if not w:plant_at(1, row) and w:plant(1, row, "Pot") then return end
+				if w:plant(1, row, "SunFlower") then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			if nearest[row] or w.sun >= 200 then
+				if w:plant(3, row, "Cabbagepult") then return end
+				if not w:plant_at(3, row) and w.sun >= 125 and w:plant(3, row, "Pot") then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			if (not nearest[row] or nearest[row].x > board:col_center(4))
+				and w.sun >= (shooters < 4 and 175 or 75) then
+				if not w:plant_at(2, row) and w:plant(2, row, "Pot") then return end
+				if w:plant(2, row, "SunFlower") then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			local plant = w:plant_at(3, row)
+			if plant and plant.kind == "Cabbagepult" and w:plant(3, row, "Marigold") then return end
+			if w:plant(7, row, "Marigold") then return end
+		end
+		for _, col in ipairs({ 5, 7 }) do
+			if col == 5 or w.sun >= 400 then
+				for _, row in ipairs(melon_rows) do
+					if w:plant(col, row, "Melonpult") then return end
+					if not w:plant_at(col, row) and w.sun >= 325 and w:plant(col, row, "Pot") then return end
+				end
+			end
+		end
+	end
+
 	local function check_terminal_roof(w, stage, expected_pool)
 		local pots = {}
 		for _, plant in ipairs(w.plants) do
@@ -3150,6 +3265,10 @@ do
 		local want = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true, Cornpult = true,
 			Garlic = stage < 44, Umbrellaleaf = true, Marigold = stage < 44, Jalapeno = stage >= 40,
 			Melonpult = stage >= 43, CobCannon = stage == 44, WallNut = stage == 44 }
+		if stage == 43 then
+			want.Cornpult, want.Garlic, want.Umbrellaleaf = nil, nil, nil
+			want.DoomShroom, want.CherryBomb, want.IceShroom = true, true, true
+		end
 		for i, card in ipairs(select.cards) do
 			if want[card.kind] and not card.secondary then
 				click_button(select, select.options[i])
@@ -3679,7 +3798,7 @@ do
 			battle:enter(app, params)
 			w = battle.world
 		end
-		finish_adventure(battle, nil, function(world) roof_defense(world, stage) end)
+		finish_adventure(battle, nil, stage == 43 and defend_four_flags or function(world) roof_defense(world, stage) end)
 		check(("第 %d 关清场并结算奖励"):format(stage),
 			w.state == "won" and first_reward(battle) == (reward or nil)
 			and Save.adventure_cleared() == stage, w.state)
@@ -3934,7 +4053,8 @@ do
 			local wave = level.waves[#first.waves]
 			check(("冒险第 %d 关第 %d 周目固定增加十波和一旗"):format(stage, previous_rounds + 1),
 				#level.waves == #first.waves + 10 and flag_count({ level = level }) == flag_count({ level = first }) + 1
-				and wave.big and wave.list[2] == "FlagZombie" and wave.at == first.waves[#first.waves].at)
+				and wave.big and wave.list[level.wave_pool and 1 or 2] == "FlagZombie"
+				and wave.at == first.waves[#first.waves].at)
 		end
 	end
 	Save.clear_progress()

@@ -576,7 +576,8 @@ do
 				chosen = "Umbrellaleaf" },
 			{ stage = 42, kinds = { "Cabbagepult", "GoldCabbage", "GoldCorn", "GoldPot", "SuperPogoZombie", "Marigold",
 				"RedGargantuar", "ImpZombie" } },
-			{ stage = 43, kinds = { "Melonpult", "Gargantuar", "ImpZombie" }, chosen = "Melonpult" },
+			{ stage = 43, kinds = { "Melonpult", "Gargantuar", "ImpZombie", "TwinFlower", "WinterMelon" },
+				chosen = { Melonpult = true, SunFlower = true, IceShroom = true } },
 			{ stage = 44, kinds = { "CobCannon", "IronGargantuar", "CherryCatapultZombie" }, chosen = "CobCannon" },
 			{ stage = 45, kinds = { "Pot", "Cabbagepult", "Melonpult", "Umbrellaleaf", "IceShroom", "Jalapeno",
 				"CatapultZombie", "CherryCatapultZombie", "BungiZombie", "IronGargantuar", "MachineNutZombie", "MachineNut-3" } },
@@ -584,7 +585,8 @@ do
 			local picks = not Adventure.is_conveyor(spec.stage) and { 1 } or nil
 			if spec.chosen then
 				for i, card in ipairs(Adventure.cards(spec.stage - 1, spec.stage)) do
-					if card.kind == spec.chosen and not card.secondary then
+					local chosen = spec.chosen == card.kind or type(spec.chosen) == "table" and spec.chosen[card.kind]
+					if chosen and not card.secondary then
 						picks[#picks + 1] = i
 					end
 				end

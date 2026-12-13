@@ -19,6 +19,8 @@ local MAX_WAVES = 100
 local DECK_CAP = 12
 -- 当前没有难度选择入口，采用 1034 实测对局的普通难度 2。
 local EXPLORE_BUDGET_MULT = 5
+local DEFAULT_FIRST_WAVE = 15
+local DEFAULT_WAVE_INTERVAL = 30
 
 function M.starter_deck()
 	local out = {}
@@ -51,46 +53,51 @@ local function clamp(n, lo, hi)
 	return n
 end
 
-local function plan_waves(stage, rules, seed, tutorial)
-	local max_wave = clamp(math.floor((stage.maxWave or 20) + 0.5), 1, MAX_WAVES)
-	-- Explore 的 0 沿用 BoardConfig 的普通初始值。教程有单独的入场脚本。
-	local first = tonumber(stage.firstWaveCountdown) or 0
-	if first <= 0 then
-		first = tutorial and 20 or 15
-	end
-	local interval = tonumber(stage.nextWaveInterval) or 0
-	if interval <= 0 then
-		interval = tutorial and 20 or 30
-	end
+local function weighted_zombies(kinds, rules, exclude_elites)
 	local pool, total = {}, 0
-	for _, id in ipairs(dedupe(stage.zombiesToAppear)) do
+	for _, id in ipairs(dedupe(kinds)) do
 		local def = rules.zombies[id]
-		if def then
+		if def and not (exclude_elites and def.elite) then
 			total = total + math.max(1, math.floor(def.summonWeight or 1000))
 			pool[#pool + 1] = { id = id, weight_end = total,
 				cost = math.max(1, math.floor(def.summonLevel or 1)) }
 		end
 	end
+	return pool
+end
 
+local function zombie_sampler(seed)
 	local s = (seed or 1) % 2147483647
 	if s <= 0 then
 		s = 1
 	end
-	local function pick_zombie(remaining)
-		if total == 0 then
+	return function(pool)
+		if #pool == 0 then
 			return "NormalZombie", 1
 		end
 		s = (s * 16807) % 2147483647
-		local pick = (s % total) + 1
+		local pick = (s % pool[#pool].weight_end) + 1
 		for _, entry in ipairs(pool) do
 			if pick <= entry.weight_end then
-				if entry.cost <= remaining then
-					return entry.id, entry.cost
-				end
-				return "NormalZombie", 1
+				return entry.id, entry.cost
 			end
 		end
 	end
+end
+
+local function plan_waves(stage, rules, seed, tutorial)
+	local max_wave = clamp(math.floor((stage.maxWave or 20) + 0.5), 1, MAX_WAVES)
+	-- Explore 的 0 沿用 BoardConfig 的普通初始值。教程有单独的入场脚本。
+	local first = tonumber(stage.firstWaveCountdown) or 0
+	if first <= 0 then
+		first = tutorial and 20 or DEFAULT_FIRST_WAVE
+	end
+	local interval = tonumber(stage.nextWaveInterval) or 0
+	if interval <= 0 then
+		interval = tutorial and 20 or DEFAULT_WAVE_INTERVAL
+	end
+	local pool = weighted_zombies(stage.zombiesToAppear, rules)
+	local pick_zombie = zombie_sampler(seed)
 
 	local waves = {}
 	for i = 1, max_wave do
@@ -102,12 +109,15 @@ local function plan_waves(stage, rules, seed, tutorial)
 			-- level1 仍走自己的固定出怪路径。
 			local count = 1 + i // 3
 			for _ = 1, math.min(big and count * 2 + 2 or count, 12) do
-				list[#list + 1] = pick_zombie(math.huge)
+				list[#list + 1] = pick_zombie(pool)
 			end
 		else
 			local remaining = budget
 			while remaining > 0 do
-				local kind, cost = pick_zombie(remaining)
+				local kind, cost = pick_zombie(pool)
+				if cost > remaining then
+					kind, cost = "NormalZombie", 1
+				end
 				list[#list + 1] = kind
 				remaining = remaining - cost
 			end
@@ -125,6 +135,31 @@ local function plan_waves(stage, rules, seed, tutorial)
 		}
 	end
 	return waves, not tutorial and interval or nil
+end
+
+function M.classic_waves(kinds, rules, seed, count)
+	local pool = weighted_zombies(kinds, rules)
+	local opening_pool = weighted_zombies(kinds, rules, true)
+	local pick_zombie = zombie_sampler(seed)
+	local waves = {}
+	for number = 1, count do
+		local flag = number % 10 == 0
+		local budget = math.max(1, 5 * number // 3) * (flag and 2 or 1)
+		local eligible = number < 10 and opening_pool or pool
+		local list = flag and { "FlagZombie" } or {}
+		local remaining = budget
+		while remaining > 0 do
+			local kind, cost = pick_zombie(eligible)
+			-- 点数不足时实际派普僵，仍按原来抽中的候选扣预算。
+			list[#list + 1] = cost <= remaining and kind or "NormalZombie"
+			remaining = remaining - cost
+		end
+		waves[number] = {
+			at = DEFAULT_FIRST_WAVE + (number - 1) * DEFAULT_WAVE_INTERVAL,
+			list = list, budget = budget, big = flag or nil, final = number == count or nil,
+		}
+	end
+	return waves, DEFAULT_WAVE_INTERVAL
 end
 
 -- 墓碑：原版 Night 关的卡池带墓碑吞噬者时，右侧列会预置 2~4 个墓碑。
