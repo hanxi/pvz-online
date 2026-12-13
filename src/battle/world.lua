@@ -599,6 +599,9 @@ local function upgrade_result(level, existing, kind)
 		if existing.kind == "Tanglekelp" and kind == "ThreePeater" then
 			return "Threekelp"
 		end
+		if existing.kind == "SeaShroom" and kind == "SunFlower" then
+			return "SunSeaShroom"
+		end
 		if existing.kind == "Caltrop" and kind == "Jalapeno" then
 			return "JalaSpike"
 		end
@@ -1158,7 +1161,11 @@ function World:plant(col, row, kind, slot)
 	local upgrade = upgrade_result(self.level, existing, kind)
 
 	if upgrade then
-		upgrade_plant(self, existing, upgrade)
+		local plant = upgrade_plant(self, existing, upgrade)
+		if upgrade == "SunSeaShroom" then
+			self:spawn_plant_sun(plant, 25)
+			self:spawn_plant_sun(plant, 25)
+		end
 		if kind == "Marigold" and SILVER_FUSIONS[existing.kind] == upgrade then
 			self.gold_tool = true
 			if upgrade == "SilverPot" then
@@ -1290,6 +1297,7 @@ function World:can_fertilize(col, row)
 		if plant.hp < plant.max_hp or (plant.chew_cd or 0) > 0 or (plant.magnet_timer or 0) > 0
 			or (plant.cannon_ready_at and plant.cannon_ready_at > self.time + CANNON_PUSH_READY + 1e-9)
 			or (plant.doom_fume_ready_at or 0) > self.time + 1e-9
+			or (plant.kind == "SunSeaShroom" and (plant.sun_sea_stage or 1) < 3)
 			or can_fertilize_cattail(self, plant)
 			or (plant.kind == "PotatoMine" and not plant.armed)
 			or (plant == top and FERTILIZER_UPGRADES[plant.kind]) then
@@ -1323,6 +1331,9 @@ function World:fertilize(col, row)
 		end
 		if plant.doom_fume_ready_at then
 			plant.doom_fume_ready_at = math.min(plant.doom_fume_ready_at, self.time + 0.5)
+		end
+		if plant.kind == "SunSeaShroom" and (plant.sun_sea_stage or 1) < 3 then
+			plant.sun_sea_growth_left = math.min(plant.sun_sea_growth_left or Rules.sun_sea_shroom.growth[1], 0.5)
 		end
 		if plant.kind == "PotatoMine" then
 			plant.armed = true
@@ -4225,9 +4236,48 @@ local function update_corn_umbrella(self, plant)
 	end
 end
 
+function World:update_sun_sea_shroom(plant, def, work_dt, frame_dt)
+	local timing = Rules.sun_sea_shroom
+	if not plant.sun_sea_stage then
+		plant.sun_sea_stage = 1
+		plant.sun_sea_growth_left = plant.sun_sea_growth_left or timing.growth[1]
+		if not self.iz then
+			plant.timer = def.first + (self.rng(3001) - 1) / 1000
+		end
+	end
+	if plant.sun_sea_growth_left then
+		local left = plant.sun_sea_growth_left - work_dt
+		if left <= 1e-9 then
+			plant.anim = "grow" .. plant.sun_sea_stage
+			plant.anim_timer = timing.growth_clip + work_dt
+			plant.sun_sea_stage = plant.sun_sea_stage + 1
+			local next_growth = timing.growth[plant.sun_sea_stage]
+			left = next_growth and left + next_growth
+		end
+		plant.sun_sea_growth_left = left
+	end
+	if self.iz then
+		return
+	end
+	-- 生长按工作速度，生产与延时出光按游戏时间各自结算。
+	if plant.sun_sea_release_left then
+		plant.sun_sea_release_left = plant.sun_sea_release_left - frame_dt
+		if plant.sun_sea_release_left <= 1e-9 then
+			plant.sun_sea_release_left = nil
+			self:spawn_plant_sun(plant, timing.suns[plant.sun_sea_stage])
+		end
+	end
+	plant.timer = plant.timer - frame_dt
+	if plant.timer <= 1e-9 then
+		plant.timer = plant.timer + def.interval * (0.95 + (self.rng(1001) - 1) / 10000)
+		plant.sun_sea_release_left = timing.release
+	end
+end
+
 function World:update_plants(dt)
 	-- 连锁爆炸可能在一株植物更新时移除多株，保留本帧的遍历顺序。
 	local updates, count = self._plant_updates, #self.plants
+	local frame_dt = dt
 	table.move(self.plants, 1, count, 1, updates)
 	for i = count, 1, -1 do
 		local plant = updates[i]
@@ -4268,6 +4318,8 @@ function World:update_plants(dt)
 		elseif plant.asleep then
 			-- 白天睡觉的蘑菇：不射击、不生产、不跑 tag 周期。
 			plant.anim = "idle"
+		elseif plant.kind == "SunSeaShroom" then
+			self:update_sun_sea_shroom(plant, def, dt, frame_dt)
 		elseif plant.cannon_ready_at then
 			update_cannon(self, plant, def)
 		elseif self.level.adventure and plant.kind == "DoomFume" then
@@ -6200,6 +6252,12 @@ function World:hash()
 		if p.kind == "PeaSunflower" then
 			mix(p.sun_shots or 0)
 			mix(q(p.production_timer))
+		elseif p.kind == "SunSeaShroom" then
+			mix(q(p.timer))
+			mix(p.sun_sea_stage or 0)
+			mix(q(p.sun_sea_growth_left))
+			mix(q(p.sun_sea_release_left))
+			mix(p.asleep and 1 or 0)
 		end
 	end
 	mix(q(self.glove_timer))

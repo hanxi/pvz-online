@@ -895,7 +895,7 @@ local stages = {
 	{ level = twenty_fifth_lawn, scene = "Pool", rewards = { "SpikeRock" } },
 	{ level = twenty_sixth_lawn, scene = "Pool", opening_hint = "adventure.spikerock_lesson" },
 	{ level = twenty_seventh_lawn, scene = "Pool", conveyor = true, rewards = { "SeaShroom" } },
-	{ level = twenty_eighth_lawn, scene = "NightPool", rewards = { "Plantern" }, hint = "adventure.fog_lesson" },
+	{ level = twenty_eighth_lawn, scene = "NightPool", rewards = { "Plantern" }, opening_hint = "adventure.sun_sea_lesson" },
 	{ level = twenty_ninth_lawn, scene = "NightPool", rewards = { "Cactus" }, hint = "adventure.plantern_lesson" },
 	{ level = thirtieth_lawn, scene = "NightPool", rewards = { "hammer" }, hint = "adventure.lumos_lesson" },
 	{ level = thirty_first_lawn, scene = "NightPool", rewards = { "Blover" }, hint = "adventure.hammer_lesson" },
@@ -1189,6 +1189,9 @@ function M.assets(level)
 	end
 	if available.Tanglekelp and available.ThreePeater then
 		plants[#plants + 1] = "Threekelp"
+	end
+	if available.SeaShroom and available.SunFlower then
+		plants[#plants + 1] = "SunSeaShroom"
 	end
 	for _, recipe in ipairs(Rules.lily_fusions) do
 		local result = recipe[3]

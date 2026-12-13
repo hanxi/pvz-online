@@ -304,6 +304,11 @@ function Actors:update(world, dt)
 				rig:play("attack", true)
 				rig.time = math.max(0, Rules.plants.GloomShroom.interval - plant.anim_timer)
 				anim_dt = 0
+			elseif plant.kind == "SunSeaShroom" and plant.sun_sea_stage then
+				local stage = plant.sun_sea_stage
+				local growing = plant.anim == "grow1" or plant.anim == "grow2"
+				local idle = stage == 1 and "idle" or "idle" .. (stage - 1)
+				rig:play(growing and plant.anim or idle, growing)
 			elseif plant.anim == "scaredidle" and rig:has_state("scaredidle") then
 				rig:play("scaredidle")
 			elseif is_shoot_state(plant.anim) and rig:has_state(plant.anim) then

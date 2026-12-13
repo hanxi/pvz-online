@@ -36,6 +36,7 @@ Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 
 Rules.snorkel_bites = { 40 / 60, 90 / 60 }
 Rules.trident = { release = 41 / 60, gravity = 9.81, row_height = 1.56 }
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }
+Rules.sun_sea_shroom = { growth = { 20, 40 }, suns = { 15, 25, 50 }, growth_clip = 62 / 60, release = 0.5 }
 -- 4.1 动画控制器的退出时间及片段事件，均从当前片段开始计。
 Rules.squash = {
 	look = 1.5 * 5 / 6,

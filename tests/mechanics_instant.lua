@@ -353,6 +353,63 @@ do
 		("%s/%s"):format(s.x - x0, cw * 1.2))
 end
 
+H.section("阳光海蘑菇")
+do
+	local level = H.level {
+		scene = "NightPool", sun = 150, deck = { "SeaShroom", "SunFlower" },
+		pre = { { id = "LilyPad", col = 3, row = 4 }, { id = "SunFlower", col = 3, row = 4 } },
+	}
+	level.adventure = true
+	local w = require("src.battle.world").new(level)
+	-- 留下反向叠种的底座，移出会干扰阳光计时的向日葵。
+	local reversed = w:plant_at(3, 4)
+	H.check("海蘑菇无法反向叠种到向日葵上", not w:can_plant(3, 4, "SeaShroom", true))
+	w:remove_plant(reversed)
+	w.rng = function(n)
+		if n == 3001 then return 1 end
+		assert(n == 1001)
+		return 501
+	end
+	local base = put(w, "SeaShroom", 2, 3)
+	local grown = put(w, "SunFlower", 2, 3)
+	H.check("海蘑菇原地融合为阳光海蘑菇，按向日葵卡收费",
+		grown.kind == "SunSeaShroom" and not grown.on and base._removed and w.sun == 100
+		and w.cooldowns.SunFlower == 7.5)
+	H.check("融合掉落两枚 25 阳光，拾取前不计入存量",
+		#w.suns == 2 and w.suns[1].value == 25 and w.suns[2].value == 25 and w.sun == 100)
+	w:collect(w.suns[1])
+	w:collect(w.suns[1])
+	H.eq("拾取融合返还的 50 阳光", w.sun, 150)
+	H.tick(w, 4)
+	H.check("首轮倒计时结束后仍有半秒出光延时", #w.suns == 0
+		and grown.sun_sea_release_left == 0.5 and grown.sun_sea_stage == 1)
+	H.tick(w, 0.5)
+	H.eq("初生阳光海蘑菇产出 15 阳光", w.suns[#w.suns] and w.suns[#w.suns].value, 15)
+	H.tick(w, 15.5)
+	H.check("种下满 20 秒第一次长大", grown.sun_sea_stage == 2 and grown.anim == "grow1")
+	H.tick(w, 14.5)
+	H.eq("中期产出 25 阳光", w.suns[#w.suns] and w.suns[#w.suns].value, 25)
+	H.tick(w, 25.5)
+	H.check("种下满 60 秒第二次长大", grown.sun_sea_stage == 3 and grown.anim == "grow2")
+	H.tick(w, 4.5)
+	H.eq("成熟后产出 50 阳光", w.suns[#w.suns] and w.suns[#w.suns].value, 50)
+end
+
+do
+	local level = H.level { scene = "NightPool", pre = { { id = "SunSeaShroom", col = 2, row = 3 } } }
+	level.fertilizer_interval, level.fertilizer_start = 70, 3
+	local w = require("src.battle.world").new(level)
+	local grown = w:plant_at(2, 3)
+	H.check("首次更新前也可用肥料加快成长", w:fertilize(2, 3))
+	H.tick(w, 0.5)
+	H.check("肥料只完成一个成长阶段，生产仍按原时钟",
+		grown.sun_sea_stage == 2 and #w.suns == 0 and w.fertilizer_stock == 2)
+	H.check("第二袋肥料可继续加快成熟", w:fertilize(2, 3))
+	H.tick(w, 0.5)
+	H.check("满韧性的成熟株拒绝重复催长",
+		grown.sun_sea_stage == 3 and not w:fertilize(2, 3) and w.fertilizer_stock == 1)
+end
+
 -- 13) 自动拾取：World.tick 内结算
 H.section("auto sun")
 do

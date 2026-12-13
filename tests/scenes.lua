@@ -2404,7 +2404,30 @@ do
 			and w.board.nightTint and w.sun == 150 and #w.fog == 30 and battle.fog_art
 			and flag_count(w) == (stage == 30 and 2 or 1))
 		check(("第 %d 关以正常绘制路径提交迷雾"):format(stage), pcall(battle.frame, battle, app, 0))
-		if stage == 30 then
+		if stage == 28 then
+			check("第 28 关空草坪开局，常规敌人是普僵和路障", #w.plants == 0
+				and w.level.waves[1].list[1] == "NormalZombie" and w.level.waves[2].list[2] == "ConeZombie")
+			battle.intro_active = false
+			battle:frame(app, 0)
+			check("第 28 关显示十秒水生产阳光提示且战斗继续",
+				not battle.tips and battle.toast == i18n.t "adventure.sun_sea_lesson"
+				and battle.toast_t > 9.9 and w.time > 0)
+			local x, y = w.board:col_center(2), w.board:row_bottom(3) - w.board.ch / 2
+			for _, kind in ipairs({ "SeaShroom", "SunFlower" }) do
+				for _, card in ipairs(battle.hud.cards) do
+					if card.kind == kind then
+						battle:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
+						break
+					end
+				end
+				battle:mouse_button(app, 0, 1, x, y)
+				battle.host:advance()
+			end
+			local fused = w:plant_at(2, 3)
+			check("雾夜提示期间可用卡片原地融合阳光海蘑菇",
+				fused and fused.kind == "SunSeaShroom" and w.sun == 100
+				and #w.suns == 2 and w.suns[1].value == 25 and w.suns[2].value == 25)
+		elseif stage == 30 then
 			local lamp_card, cactus_card
 			for i, card in ipairs(w.level.card_slots) do
 				if card.kind == "Plantern" then lamp_card = i end
@@ -2420,6 +2443,11 @@ do
 		check(("第 %d 关清场后结算奖励 %s"):format(stage, reward),
 			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
 		Save.reset()
+		if stage == 28 then
+			check("重启后第 28 关解锁路灯花主副卡",
+				Save.adventure_cleared() == 28 and Adventure.cards(28)[55].kind == "Plantern"
+				and Adventure.cards(28)[56].secondary)
+		end
 	end
 	check("重启后保存第 30 关进度，锤子没有进入种子卡槽",
 		Save.adventure_cleared() == 30 and #Adventure.cards(30) == #Adventure.cards(29))

@@ -228,9 +228,10 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 ### 第 28 关开场提示与阳光海蘑菇
 
 - 首周目 10 波、一旗，六行雾夜泳池，初始阳光 150。`InitZombieList.AdvantureZombieTypeSpawn` 第 28 关入口（`0x24356cc`）跳到共有分支（`0x24356f4–0x2435720`），登记普僵与路障僵尸，旗帜僵尸随旗波入场。首通解锁路灯花。 [第 28 关](https://wiki.biligame.com/pvzrh/冒险模式_第28关)
-- 开场结束后，`AnimUIOver.ShowText` 从第 28 关分支（`0x20222ec`）读出介绍阳光海蘑菇的文案，沿用 10 秒战场提示，期间允许操作。现有 Lua 的雾夜说明待换成这一提示。 [第 28 关](https://wiki.biligame.com/pvzrh/冒险模式_第28关)
-- 阳光海蘑菇由海蘑菇作底座、向日葵作叠种材料。客户端植物枚举名为 `SeaSunShroom=1077`，组件和 Lua 关卡 ID 都是 `SunSeaShroom`。配表给出的生产间隔为 15 秒，韧性 300，卡价 25，冷却 7.5 秒。`SunSeaShroom.Start`（`0x21b7e78`）设首段成长倒计时 20 秒，`AttributeEvent`（`0x21b7e9c`）第一次成长后再设 40 秒。第三段自种下后满 60 秒开始。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇) · [融合配方](https://wiki.biligame.com/pvzrh/海蘑菇/融合配方)
-- `SunSeaShroom.ProduceSun`（`0x21b7f80`）按生长阶段依次生成小阳光、普通阳光和大阳光，经典冒险对应 15、25、50。通用 `Producer.ProducerUpdate`（`0x21b36d4`）在周期归零时将后续倒计时设为基础间隔乘以 0.95–1.05，并先播放 0.5 秒发亮再生成阳光。首次生产倒计时和白昼睡眠表现待核对。现有 Lua 有该植物的卡面与骨架，叠种入口、成长和生产结算待接入。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇)
+- 开场结束后，`AnimUIOver.ShowText` 从第 28 关分支（`0x20222ec`）读出介绍阳光海蘑菇的文案，沿用 10 秒战场提示，期间允许操作。Lua 同样在开场结束后显示提示，常规波次的出怪秒数与行号由项目编排。 [第 28 关](https://wiki.biligame.com/pvzrh/冒险模式_第28关)
+- 阳光海蘑菇由海蘑菇作底座、向日葵作叠种材料。客户端植物枚举名为 `SeaSunShroom=1077`，组件和 Lua 关卡 ID 都是 `SunSeaShroom`。`CreatePlant.CheckMix`（`0x2062984–0x2062a2c`）为这个融合结果掉落两枚普通阳光，各值 25，拾取后到账。配表给出的韧性为 300，直接使用该植物卡片的价格和冷却分别是 25 和 7.5 秒。第 28 关通过向日葵卡叠种，按向日葵卡价扣费。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇) · [融合配方](https://wiki.biligame.com/pvzrh/海蘑菇/融合配方)
+- `SunSeaShroom.Start`（`0x21b7e78`）将首段成长倒计时设为 20 秒，`AttributeEvent`（`0x21b7e9c`）第一次成长后再设 40 秒。未受其他效果影响时，自种下满 60 秒长到第三段。`Fertilize.Upgrade` 在 `0x230bec8–0x230bee0` 将当前成长倒计时缩至最多 0.5 秒，每次只加快当前阶段。Lua 播放已有骨架的两段成长动作。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇)
+- `CreatePlant.SetPlantAttributes`（`0x2060ed8–0x2060ef4`）将初次生产倒计时随机设为 4–7 秒。`Producer.ProducerUpdate`（`0x21b36d4`）在归零时开始 0.5 秒出光延时，同时按 15 秒乘以 0.95–1.05 重新计时。`SunSeaShroom.ProduceSun`（`0x21b7f80`）按出光时所处阶段生成 15、25 或 50 阳光。Lua 保留出光延时，使用世界种子采样。白昼睡眠表现和原版发亮演出待进一步对照。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇)
 
 ### 普通扶梯的架设、回收和修补
 

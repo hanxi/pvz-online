@@ -118,7 +118,7 @@ end
 
 -- 单个植物的 archetype；输出顺序即优先级
 function M.archetype_of(p)
-	if num(p.produce, 0) > 0 then
+	if num(p.produce, 0) > 0 or p.id == "SunSeaShroom" then
 		return "producer"
 	end
 	-- 爆发型（毁灭菇/火爆辣椒/窝瓜/土豆雷）在客户端数据里 attackInterval 是 0，
@@ -275,7 +275,10 @@ local function project_plant(id, p)
 
 	if arch == "producer" then
 		def.sun = def.produce
-		if id == "PeaSunflower" then
+		if id == "SunSeaShroom" then
+			def.sun, def.produce = 15, 15
+			def.interval, def.first = 15, 4
+		elseif id == "PeaSunflower" then
 			def.projectile = "pea"
 			def.interval = interval > 0 and interval or DEFAULT.plant_interval
 			def.first = math.min(0.8, def.interval)
