@@ -237,9 +237,9 @@ do
 	local first = assert(Adventure.plan(43, 42, { 1 }))
 	local second = assert(Adventure.plan(43, 87, { 1 }, false))
 	local third = assert(Adventure.plan(43, 132, { 1 }, false))
-	local function check_roof_waves(stage, round, level)
+	local function check_adventure_waves(stage, round, first_count, level)
 		local waves = level.waves
-		local count = round == 1 and 40 or 50
+		local count = first_count + (round > 1 and 10 or 0)
 		local valid = #waves == count and level.wave_interval == 30
 		for number, wave in ipairs(waves) do
 			local flag = number % 10 == 0
@@ -250,14 +250,42 @@ do
 		end
 		check(("冒险第 %d 关第 %d 周目有 %d 波，预算和旗波随波号推进"):format(stage, round, count), valid)
 	end
-	check_roof_waves(43, 1, first)
-	check_roof_waves(43, 2, second)
-	check_roof_waves(43, 3, third)
+	local opening_pool = { "NormalZombie", "NormalZombie,ConeZombie", "NormalZombie,ConeZombie,BucketZombie" }
+	for stage, roster in ipairs(opening_pool) do
+		for round = 1, 3 do
+			local picks = stage == 1 and round == 1 and { 1, 3 } or { 1 }
+			local level = assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), picks, false))
+			check_adventure_waves(stage, round, 10, level)
+			if round == 1 then
+				local valid = table.concat(level.wave_pool or {}, ",") == roster
+				local allowed = {}
+				for kind in roster:gmatch("[^,]+") do allowed[kind] = true end
+				for _, wave in ipairs(level.waves) do
+					for _, kind in ipairs(wave.list) do
+						valid = valid and (kind == "FlagZombie" or allowed[kind])
+					end
+				end
+				check(("冒险第 %d 关只抽取该关候选并补充旗手"):format(stage), valid)
+			end
+		end
+	end
+	for stage = 2, 3 do
+		local world = World.new(assert(Adventure.plan(stage, stage - 1, { 1 })))
+		local first_opening = advance_until_event(world, "wave", 1, 16)
+		local second_opening = advance_until_event(world, "wave", 2, 31)
+		check(("冒险第 %d 关空场在 15 秒发首波，首波存活时 30 秒后发下一波"):format(stage),
+			first_opening and second_opening and math.abs(first_opening - 15) < 1e-6
+			and math.abs(second_opening - first_opening - 30) < 1e-6)
+	end
+	check_adventure_waves(43, 1, 40, first)
+	check_adventure_waves(43, 2, 40, second)
+	check_adventure_waves(43, 3, 40, third)
 	for stage = 44, 45 do
 		local picks
 		if stage == 44 then picks = { 1 } end
 		for round = 1, 3 do
-			check_roof_waves(stage, round, assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), picks, false)))
+			check_adventure_waves(stage, round, 40,
+				assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), picks, false)))
 		end
 	end
 

@@ -596,6 +596,10 @@ local function upgrade_result(level, existing, kind)
 		if existing.kind == "SunFlower" and kind == "SunFlower" then
 			return "TwinFlower"
 		end
+		if (existing.kind == "WallNut" and kind == "SunFlower")
+			or (existing.kind == "SunFlower" and kind == "WallNut") then
+			return "SunNut"
+		end
 		if (existing.kind == "Melonpult" and kind == "IceShroom")
 			or (existing.kind == "IceShroom" and kind == "Melonpult") then
 			return "WinterMelon"
@@ -773,6 +777,15 @@ function World:can_plant(col, row, kind, free, slot)
 		return false, "阳光不足"
 	end
 	return true, nil, cost, cooldown_key
+end
+
+function World:can_fuse(col, row, kind, slot)
+	local target = self:plant_at(col, row)
+	if not (upgrade_result(self.level, target, kind)
+		or kind == "CobCannon" and cannon_partner(self, col, row)) then
+		return false
+	end
+	return self:can_plant(col, row, kind, false, slot)
 end
 
 -- 传送带关卡：卡不从阳光买，从带上取
@@ -1810,6 +1823,16 @@ local function damage_plant(self, plant, damage, reason)
 		plant.hp = plant.hp - math.min(damage, plant.max_hp)
 	else
 		plant.hp = plant.hp - damage
+	end
+	if plant.kind == "SunNut" and not self.iz and plant.hp > 0 then
+		local cracks = math.floor((plant.max_hp - plant.hp) * 3 / plant.max_hp)
+		local previous = plant.sun_nut_cracks or 0
+		if cracks > previous then
+			for _ = previous + 1, cracks do
+				self:spawn_plant_sun(plant, 25)
+			end
+			plant.sun_nut_cracks = cracks
+		end
 	end
 end
 
@@ -3232,12 +3255,14 @@ function World:update_waves(dt)
 				self.pea_lesson = 3
 			elseif plant.kind == "GatlingPea" and self.pea_lesson == 3 then
 				self.pea_lesson, self.wave_start_time = 4, self.time
+				-- 教程结束时重置首波。下一帧才开始扣减这五秒。
+				if self.wave_clock then
+					self.wave_clock.countdown = 5
+				end
 				break
 			end
 		end
-		if self.pea_lesson < 4 then
-			return
-		end
+		return
 	end
 	if self.gold_lesson and self:update_gold_lesson() then
 		return
@@ -3246,6 +3271,9 @@ function World:update_waves(dt)
 		for _, plant in ipairs(self.plants) do
 			if plant.kind == self.level.wave_start_plant then
 				self.wave_start_time = self.time
+				if self.wave_clock then
+					return
+				end
 				break
 			end
 		end
@@ -4449,7 +4477,7 @@ function World:trigger_plant_deathrattle(plant, def)
 			freeze_zombie(self, z, 4)
 		end
 	elseif effect == "sun" then
-		self:spawn_plant_sun(plant)
+		self:spawn_plant_sun(plant, plant.kind == "SunNut" and 50 or nil)
 	else
 		local amount = effect == "bomb" and 1800 or 300
 		for _, z in ipairs(targets) do
@@ -6882,6 +6910,9 @@ function World:hash()
 			mix(q(p.doom_fume_ready_at))
 			mix(q(p.doom_fume_hit_at))
 			mix(q(p.doom_fume_shoot_until))
+		end
+		if p.kind == "SunNut" then
+			mix(p.sun_nut_cracks or 0)
 		end
 		if self.money then
 			mix(q(p.coin_timer))

@@ -1149,6 +1149,15 @@ local function draw_hover(self, batch)
 		return
 	end
 	local col, row = self.board:screen_cell_at(self.mx, self.my)
+	if self.level.adventure then
+		for _, plant in ipairs(self.world.plants) do
+			if (plant.col ~= col or plant.row ~= row) and self.world:plant_at(plant.col, plant.row) == plant
+				and self.world:can_fuse(plant.col, plant.row, self.selected, self.selected_slot) then
+				local x, y = self.board:screen_cell_rect(plant.col, plant.row)
+				batch:add(self.hover, x + 3, y + 3)
+			end
+		end
+	end
 	if col then
 		local ok
 		if self.world.iz then

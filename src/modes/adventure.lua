@@ -1,7 +1,6 @@
 -- 玩家进度只记录已完成的关数，奖励由顺序关卡定义推导。
 local Board = require "src.core.board"
 local Build = require "src.modes.build"
-local Day = require "src.modes.day"
 local Rules = require "src.battle.rules"
 local Catalog = require "src.data.catalog"
 
@@ -11,30 +10,21 @@ local FERTILIZER_UNLOCK_STAGE = 12
 local PRESENT_PLANTS = { "PeaShooter", "SunFlower", "WallNut", "PotatoMine", "CherryBomb", "Chomper" }
 
 local function first_lawn()
-	local level = Day.level_1_1()
-	-- 冒险首关的敌人预览只有普通僵尸和旗帜僵尸，路障从下一关引入。
-	for _, wave in ipairs(level.waves) do
-		for index, kind in ipairs(wave.list) do
-			if kind == "ConeZombie" then
-				wave.list[index] = "NormalZombie"
-			end
-		end
-	end
-	level.waves[#level.waves].big = true
-	return level
+	return {
+		name = "冒险模式 · 第 1 关",
+		sun = 500,
+		seed = 20261209,
+		wave_count = 10,
+		wave_pool = { "NormalZombie" },
+	}
 end
 
 local function second_lawn()
 	return {
 		sun = 500,
 		seed = 20261210,
-		waves = {
-			{ at = 14, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 32, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 4 } },
-			{ at = 51, list = { "ConeZombie", "NormalZombie", "NormalZombie" }, rows = { 3, 1, 5 } },
-			{ at = 72, list = { "NormalZombie", "ConeZombie", "NormalZombie" }, rows = { 4, 4, 2 } },
-			{ at = 96, list = { "FlagZombie", "NormalZombie", "ConeZombie", "ConeZombie" }, big = true, final = true },
-		},
+		wave_count = 10,
+		wave_pool = { "NormalZombie", "ConeZombie" },
 	}
 end
 
@@ -42,16 +32,8 @@ local function third_lawn()
 	return {
 		sun = 500,
 		seed = 20261211,
-		waves = {
-			{ at = 16, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 34, list = { "ConeZombie", "NormalZombie" }, rows = { 2, 4 } },
-			{ at = 52, list = { "BucketZombie", "NormalZombie" }, rows = { 3, 5 } },
-			{ at = 76, list = { "FlagZombie", "ConeZombie", "NormalZombie", "NormalZombie" },
-				rows = { 1, 2, 4, 5 }, big = true },
-			{ at = 100, list = { "ConeZombie", "BucketZombie", "NormalZombie" }, rows = { 1, 4, 5 } },
-			{ at = 127, list = { "FlagZombie", "BucketZombie", "ConeZombie", "ConeZombie", "NormalZombie" },
-				rows = { 5, 2, 1, 3, 4 }, big = true, final = true },
-		},
+		wave_count = 10,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie" },
 	}
 end
 
@@ -884,8 +866,8 @@ end
 
 local stages = {
 	{ level = first_lawn, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
-	{ level = second_lawn, rewards = { "WallNut" } },
-	{ level = third_lawn, rewards = { "glove" } },
+	{ level = second_lawn, rewards = { "WallNut" }, opening_hint = "adventure.fusion_targets" },
+	{ level = third_lawn, rewards = { "glove" }, opening_hint = "adventure.nut_fusion" },
 	{ level = fourth_lawn, rewards = { "PotatoMine" } },
 	{ level = fifth_lawn, rewards = { "Chomper" } },
 	{ level = sixth_lawn, rewards = { "Present" } },
@@ -1238,6 +1220,9 @@ function M.assets(level)
 	end
 	if available.SunFlower then
 		plants[#plants + 1] = "TwinFlower"
+		if available.WallNut then
+			plants[#plants + 1] = "SunNut"
+		end
 	end
 	if available.Melonpult and available.IceShroom then
 		plants[#plants + 1] = "WinterMelon"

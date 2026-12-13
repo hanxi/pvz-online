@@ -16,6 +16,7 @@ local TUNED_PLANTS = {
 	},
 	SunFlower = { cost = 50, cd = 7.5, hp = 300, sun = 25, interval = 24, first = 7 },
 	TwinFlower = { sun = 25, interval = 20, first = 7 },
+	SunNut = { sun = 25, interval = 15, first = 15 },
 	WallNut = { cost = 50, cd = 30, hp = 4000 },
 	ThreePeater = { first = 0 },
 	CherryBomb = { cost = 150, cd = 50, hp = 300, explode = 1800, fuse = 1.2 },

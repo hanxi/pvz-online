@@ -1101,6 +1101,51 @@ do
 		return false
 	end
 
+	local function defend_opening(w)
+		local rows = { 3, 2, 4, 1, 5 }
+		local nearest, pressure = {}, {}
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" then
+				local row = zombie.row
+				pressure[row] = (pressure[row] or 0) + zombie.hp
+				if not nearest[row] or zombie.x < nearest[row].x then nearest[row] = zombie end
+			end
+		end
+		for _, row in ipairs(rows) do
+			local zombie = nearest[row]
+			if zombie and zombie.x < w.board:col_center(5) then
+				if pressure[row] > 700 then
+					local col = math.floor((zombie.x - w.board.left) / w.board.cw) + 1
+					for _, target in ipairs({ col, col - 1, col + 1 }) do
+						if w:plant(target, row, "CherryBomb") then return end
+					end
+				end
+				if w:plant(4, row, "WallNut") then return end
+				if zombie.x < w.board:col_center(2.5)
+					and w:hammer(math.floor(zombie.x), math.floor(zombie.y - w.board.ch * 0.45)) then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			local zombie = nearest[row]
+			if zombie and zombie.x < w.board:col_center(7.5) and zombie.x > w.board:col_center(2.5)
+				and (w:plant(2, row, "PeaShooter") or w:plant(3, row, "PeaShooter")) then return end
+		end
+		for _, col in ipairs({ 1, 4 }) do
+			for _, row in ipairs(rows) do
+				if (not nearest[row] or nearest[row].x > w.board:col_center(col + 1))
+					and w:plant(col, row, "SunFlower") then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			if not w:plant_at(2, row) and w:plant(2, row, "PeaShooter") then return end
+		end
+		for _, col in ipairs({ 2, 3, 1 }) do
+			for _, row in ipairs(rows) do
+				if w:plant(col, row, "PeaShooter") then return end
+			end
+		end
+	end
+
 	local function finish_adventure(battle, extra_defense, defend)
 		battle.intro_active = false
 		local w = battle.world
@@ -1256,10 +1301,10 @@ do
 		check("机枪融合完成后才开启首波计时", waiting.pea_lesson == 4 and waiting.next_wave == 1
 			and waiting:plant_at(2, 3).kind == "GatlingPea")
 		waiting:remove_plant(waiting:plant_at(2, 3), "shovel")
-		for _ = 1, 599 do waiting:tick(1 / 60) end
-		check("教学放行后不足 10 秒不会出怪", waiting.next_wave == 1)
+		for _ = 1, 299 do waiting:tick(1 / 60) end
+		check("教学放行后不足 5 秒不会出怪", waiting.next_wave == 1)
 		waiting:tick(1 / 60)
-		check("教学放行后完整倒计时且移除机枪也继续", waiting.next_wave == 2)
+		check("教学放行后满 5 秒出怪，移除机枪也继续倒计时", waiting.next_wave == 2)
 	end
 	scene:mouse_button(app, 0, 1, second.x + 8, second.y + 8)
 	check("同种副卡点中自己的卡槽", scene.selected == "PeaShooter" and scene.selected_slot == 2)
@@ -1279,7 +1324,25 @@ do
 		scene.host:advance()
 	end
 	plant_from_hud(3, 1, 3)
-	plant_from_hud(1, 1, 3)
+	do
+		-- 选中豌豆时即提示两种融合底座，鼠标还没有移到另一格。
+		local main = scene.hud.cards[1]
+		scene:mouse_button(app, 0, 1, main.x + 8, main.y + 8)
+		local submitted = {}
+		local add = fake_batch.add
+		fake_batch.add = function(batch, prim, x, y, ...)
+			if prim == scene.hover and y then submitted[x] = true end
+			return add(batch, prim, x, y, ...)
+		end
+		scene:frame(app, 0)
+		fake_batch.add = add
+		local sunflower_x = world.board:screen_cell_rect(1, 3)
+		local peashooter_x = world.board:screen_cell_rect(2, 3)
+		check("拿起豌豆卡时两种可融合的格子都高亮", submitted[sunflower_x + 3] and submitted[peashooter_x + 3])
+	end
+	-- 这张卡已经在手里，直接执行落点输入。
+	scene:mouse_button(app, 0, 1, world.board:col_center(1), world.board:row_bottom(3) - world.board.ch / 2)
+	scene.host:advance()
 	check("实战输入完成豌豆向日葵融合并展示三张售价 1 的练习卡",
 		world.sun == 150 and world:plant_at(1, 3).kind == "PeaSunflower"
 		and #scene.hud:card_list(world) == 6 and world:plant_price("PeaShooter", 4) == 1)
@@ -1289,7 +1352,7 @@ do
 	check("练习卡各扣 1 阳光并移出战斗卡槽，彼此无需等冷却",
 		world.sun == 147 and #scene.hud:card_list(world) == 3 and world:plant_at(2, 3).kind == "GatlingPea")
 
-	finish_adventure(scene)
+	finish_adventure(scene, nil, defend_opening)
 	check("打完第 1 关显示已解锁樱桃炸弹", world.state == "won" and first_reward(scene) == "CherryBomb")
 	if scene.result_buttons then
 		click_button(scene, scene.result_buttons[1])
@@ -1307,6 +1370,8 @@ do
 	click_button(reopened, reopened.buttons[#reopened.buttons])
 	local second_battle = setmetatable({}, { __index = Battle })
 	second_battle:enter(app, SWITCH.params)
+	check("第 2 关提示融合且首波使用常规倒计时", second_battle.level.opening_hint == "adventure.fusion_targets"
+		and second_battle.world.wave_start_time == 0 and second_battle.world.wave_clock.countdown == 15)
 	second_battle:do_cmd { k = "plant", p = "CherryBomb", col = 2, row = 3, card = 3 }
 	second_battle.host:advance()
 	local cherry = second_battle.world:plant_at(2, 3)
@@ -1315,14 +1380,16 @@ do
 	check("解锁前不显示手套且移动指令被拒绝", not second_battle.hud.show_glove
 		and not second_battle.world:move_plant(2, 3, 1, 3))
 	check("重复结算第 1 关不重复推进", not Save.complete_adventure(1) and Save.adventure_cleared() == 1)
-	finish_adventure(second_battle)
+	finish_adventure(second_battle, nil, defend_opening)
 	check("打完第 2 关解锁坚果", first_reward(second_battle) == "WallNut")
 
 	local third_battle = setmetatable({}, { __index = Battle })
 	third_battle:enter(app, { adventure_stage = 3, picks = { 1, 3, 7 } })
 	check("第 3 关可以带坚果且手套尚未开启", third_battle.hud.cards[3].kind == "WallNut"
 		and not third_battle.hud.show_glove and not Adventure.plan(4, 2, { 1, 3 }))
-	finish_adventure(third_battle)
+	check("第 3 关提示坚果融合且无需种植就开始首波倒计时",
+		third_battle.level.opening_hint == "adventure.nut_fusion" and third_battle.world.wave_start_time == 0)
+	finish_adventure(third_battle, nil, defend_opening)
 	check("打完第 3 关解锁手套而不增加植物卡", first_reward(third_battle) == "glove"
 		and Save.adventure_cleared() == 3 and #Adventure.cards(3) == #Adventure.cards(2))
 	click_button(third_battle, third_battle.result_buttons[1])
@@ -4083,7 +4150,7 @@ do
 		replay.level.glove_enabled and replay.fertilizer_due and replay.hammer_ready_at ~= nil)
 	local save_path = Save.PATH
 	Save.PATH = save_path .. "/invalid"
-	finish_adventure(replay_battle)
+	finish_adventure(replay_battle, nil, defend_opening)
 	Save.PATH = save_path
 	check("二周目胜利落盘失败时保留原进度", replay.state == "won"
 		and replay_battle.adventure_save_failed and Save.adventure_cleared() == 45)
