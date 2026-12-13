@@ -196,6 +196,13 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 - 雪橇车的 `OnTriggerStay2D`（`0x2260884`）调用 `Zombie.CrashEntity`，后退参数为 1 Unity 单位。抗碾压植物承受 `500 × 僵尸等级`，基础雪橇车的等级为 1。 `Caltrop.KillCar`（`0x211ccd8`）和 `SpikeRock.KillCar`（`0x21718a0`）负责扎胎，基础地刺消耗，地刺王基础损耗 50。Lua 继续在接触帧结算扎胎。
 - `Jalapeno.AnimExplode`（`0x20e7e74`）经 `BoardAction.CreateFireLine` 把同行冰道左缘重置。 `Jalapeno.OnCrash`（`0x20e7ed8`）直接调用爆炸动画事件。 `BoardAction.<FireLineDamage>d__6.MoveNext`（`0x209d198`）对三类冰车直接调用死亡分支，普通目标先解冻，再经 `Zombie.Charred` 结算灰烬伤害。自绘冰面的边缘、植物碰撞体和动画时间仍待 MuMu 实机复核。 [火爆辣椒](https://wiki.biligame.com/pvzrh/火爆辣椒)
 
+### 第 24 关红温教学与雪橇冰车
+
+- 首周目 30 波、三旗。 `InitZombieList.AdvantureZombieTypeSpawn`（`0x2436398–0x243645c`）依次加入普僵、路障、铁桶、铁门、机械海豚和雪橇冰车。图鉴记录雪橇冰车依赖所在行的冰道，常规候选池由此补入造冰用的普通雪橇车。Lua 的第 24 关目前使用项目自编地刺练习和波次。 [第 24 关](https://wiki.biligame.com/pvzrh/冒险模式_第24关)
+- `TutorManager.TutorUpdate24`（`0x22506d0`）先显示 4 秒提示。第二段在第一、二行分别安排火焰地刺和地刺，为两行各放一株豌豆射手，再分别生成一只普僵。教学以场上敌人数归零作为阶段条件。随后第一行后排换入樱桃裂荚射手，第一、二行各刷 15 只普僵作为第二次对照。清完后调用 `TutorOver`，将常规波次倒计时写为 5 秒。 [第 24 关教学](https://wiki.biligame.com/pvzrh/冒险模式_第24关)
+- 火焰地刺的 `JalaSpike.AnimAttack`（`0x2140ba4`）先结算直接伤害，再通过虚函数调用 `Zombie.SetJalaed`（`0x22e2e88`）。红温附加成功后调用 `Warm`。Wiki 给出的常规红温效果为受伤增加 50%，死亡时对邻近目标造成 100 伤害并传递红温。伤害倍率的结算顺序、传播碰撞范围和清除条件待继续核对。 [第 24 关教学](https://wiki.biligame.com/pvzrh/冒险模式_第24关)
+- `SuperDriverZombie.PositionUpdate`（`0x229a6e4`）读取同行冰道左缘并与车体子物件横坐标比较。未到达冰面时取 0.2 Unity 单位/秒，进入冰面后取继承的车辆速度 0.8 Unity 单位/秒，约为每秒 0.148、0.593 格。独立的移动方法没有调用普通雪橇车的铺冰逻辑。 [雪橇冰车僵尸](https://wiki.biligame.com/pvzrh/雪橇冰车僵尸)
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)
