@@ -2361,6 +2361,36 @@ do
 			battle:enter(app, params)
 			w = battle.world
 		end
+		if stage == 41 then
+			battle.intro_active = false
+			battle:close_tips()
+			local col, row = 3, 3
+			local wall = w:place_preplant { id = "WallNut", col = col, row = row }
+			local roller = w:spawn_zombie("MachineNutZombie", row)
+			roller.machine_type, roller.x = "yellow", w.board:col_center(5)
+			assert(w:hammer(math.floor(roller.x), math.floor(roller.y - w.board.ch * 0.45)))
+			for _ = 1, 70 do w:update_bowling(1 / 60) end
+			local part = assert(w.machine_fragments[1])
+			local function pick()
+				battle:mouse_button(app, 0, 1, part.x, w.board:screen_y(part.x, part.y))
+				battle.host:advance()
+			end
+			pick()
+			check("屋顶碎片可点击拾取", w.held_machine_fragments[1] == part)
+			battle:frame(app, 0)
+			battle:key(app, 256, 1)
+			battle.host:advance()
+			check("Esc 将碎片放回战场", w.machine_fragments[1] == part and not part.held_by)
+			pick()
+			local x, y, cw, ch = w.board:screen_cell_rect(col, row)
+			battle:mouse_button(app, 0, 1, x + cw / 2, y + ch / 2)
+			battle.host:advance()
+			battle:frame(app, 0)
+			check("在斜坡上点击坚果融合机械碎片，经由战斗命令结算",
+				wall._removed and w:plant_at(col, row).kind == "MachineNut-3" and #w.machine_fragments == 0)
+			battle:enter(app, params)
+			w = battle.world
+		end
 		if stage == 42 then
 			battle.intro_active = false
 			battle:close_tips()

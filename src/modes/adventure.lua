@@ -1106,7 +1106,7 @@ function M.assets(level)
 			add_zombies(wave.grave_pool)
 		end
 	end
-	if seen.MachineNutZombie or seen.Gargantuar or seen.IronGargantuar then
+	if seen.Gargantuar or seen.IronGargantuar then
 		add_zombies({ "ImpZombie" })
 	end
 	local plants = level.deck

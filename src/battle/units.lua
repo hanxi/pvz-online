@@ -212,6 +212,9 @@ local function project_plant(id, p)
 	def.control = Traits.control(tp)
 	def.magnet = has_tag(p.tags, "磁力")
 	def.umbrella = has_tag(p.categories, "UmbrellaPlants") or id == "Umbrellaleaf"
+	def.uncrushable = has_tag(p.categories, "UncrashablePlants")
+	def.rolling_ball_blocker = def.uncrushable or def.layer == "Pumpkin"
+		or has_tag(p.categories, "WallNutPlants") or has_tag(p.categories, "TallNutPlants")
 	def.charm = has_tag(p.tags, "魅惑")
 	def.summon = has_tag(p.tags, "召唤")
 	def.thorns = has_tag(p.tags, "反伤")

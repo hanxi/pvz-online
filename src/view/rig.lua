@@ -514,6 +514,9 @@ function Rig:draw(batch, x, y, scale, flip)
 		local i = self.draw_order[k]
 		local p = parts[i]
 		local sid = self.sprite[i]
+		if self.sprite_overrides then
+			sid = self.sprite_overrides[sid] or sid
+		end
 		if sid and sid > 0 and p.w > 0 and active_chain(parts, act, i) then
 			local sprite_id = self.ids[sid]
 			if sprite_id then

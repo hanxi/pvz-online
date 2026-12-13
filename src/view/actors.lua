@@ -25,6 +25,26 @@ local REF_HEIGHT = (rigs.PeaShooter and rigs.PeaShooter.height) or 1.1958
 -- 正常游戏里朝向由 zombie.flip 控制
 local FLIP_TEST = tonumber(os.getenv("PVZ_FLIP_TEST") or "")
 
+local MACHINE_SPRITES = {
+	yellow = { 11441, 22001, 7431 },
+	red = { 12550, 19588, 13584 },
+	blue = { 17354, 11436, 18208 },
+}
+local MACHINE_PALETTES = {}
+for color, palette in pairs(MACHINE_SPRITES) do
+	MACHINE_PALETTES[color] = {}
+	for tier = 1, #palette do
+		MACHINE_PALETTES[color][tier] = {
+			[11441] = palette[tier], [22001] = palette[tier], [7431] = palette[tier],
+		}
+	end
+end
+
+local function machine_palette(color, hp, max_hp)
+	local tier = hp <= max_hp / 3 and 3 or hp <= max_hp * 2 / 3 and 2 or 1
+	return MACHINE_PALETTES[color][tier]
+end
+
 function M.new(opts)
 	local cell_h = (opts and opts.cell_h) or BASE_CELL_H
 	return setmetatable({
@@ -205,6 +225,10 @@ function Actors:update(world, dt)
 		if actor then
 			actor.entity = plant
 			local rig = actor.rig
+			if plant.kind == "MachineNut-3" then
+				local color = plant.machine_element == "fire" and "red" or plant.machine_element == "ice" and "blue"
+				rig.sprite_overrides = machine_palette(color or "yellow", plant.hp, plant.max_hp)
+			end
 			if plant.anim == "scaredidle" and rig:has_state("scaredidle") then
 				rig:play("scaredidle")
 			elseif is_shoot_state(plant.anim) and rig:has_state(plant.anim) then
@@ -233,6 +257,9 @@ function Actors:update(world, dt)
 		local actor = self:zombie_actor(zombie)
 		if actor then
 			actor.entity = zombie
+			if zombie.machine_type then
+				actor.rig.sprite_overrides = machine_palette(zombie.machine_type, zombie.hp, zombie.max_hp)
+			end
 			local state, once = Actors.state_for(zombie, actor.rig)
 			if zombie.state ~= "die" then
 				if zombie.ladder_until and zombie.ladder_until > world.time then

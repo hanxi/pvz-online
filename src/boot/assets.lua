@@ -240,7 +240,10 @@ function M.level_need(stage_id, authored)
 			add_entity(def and def.water_form)
 			add_entity(Rules.doll_next[id])
 			add_entity(def and (def.vault_minion or def.dance_minion))
-			if id == "PresentZombie" then
+			if id == "MachineNutZombie" then
+				add_entity("ImpZombie")
+				add_entity("MachineNut-3")
+			elseif id == "PresentZombie" then
 				add_entity(Rules.zombie_gift.land)
 				for _, form in ipairs(Rules.zombie_gift.water) do
 					add_entity(form)

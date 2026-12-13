@@ -202,6 +202,8 @@ local DICT = {
 		["adventure.gold_done"] = "屋顶的僵尸正在接近。",
 		["battle.gold_money"] = "钱币 %d   金咖啡豆 [E]",
 		["battle.gold_target"] = "这格植物暂时无法使用金咖啡豆",
+		["battle.machine_hint"] = "选择坚果，融合机械碎片",
+		["battle.machine_target"] = "碎片可用于坚果或受损的机械坚果",
 		["adventure.save_failed"] = "进度保存失败",
 		["adventure.save_retry"] = "重试保存",
 
@@ -468,6 +470,8 @@ local DICT = {
 		["adventure.gold_done"] = "Zombies are approaching the roof.",
 		["battle.gold_money"] = "Coins %d   Gold Coffee [E]",
 		["battle.gold_target"] = "Gold Coffee is unavailable on this tile",
+		["battle.machine_hint"] = "Select a Wall-nut to fuse the fragment",
+		["battle.machine_target"] = "Use on a Wall-nut or a damaged Machine-nut",
 		["adventure.save_failed"] = "Could not save progress",
 		["adventure.save_retry"] = "Retry saving",
 

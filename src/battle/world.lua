@@ -21,6 +21,9 @@ local SILVER_FUSIONS = { Cabbagepult = "SilverCabbage", Cornpult = "SilverCorn",
 local GOLD_UPGRADE = { SilverCabbage = "GoldCabbage", SilverCorn = "GoldCorn", SilverPot = "GoldPot" }
 local GOLD_COST = { GoldCabbage = 1000, GoldCorn = 3000 }
 local CAB_PULTS = { Cabbagepult = true, SilverCabbage = true, GoldCabbage = true }
+local MACHINE_NUT = "MachineNut-3"
+local MACHINE_TYPES = { "red", "blue", "yellow" }
+local ROLLING_SPEED_SCALE = 100 / 135
 local CORN_PULTS = { Cornpult = 40, SilverCorn = 60, GoldCorn = 80 }
 local TORCH_PEAS = {
 	PeaShooter = true, ThreePeater = true, DoubleShooter = true, GatlingPea = true,
@@ -147,6 +150,10 @@ function World.new(level)
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
 		features = {},
 		ladders = {},
+		rolling_balls = {},
+		machine_fragments = {},
+		held_machine_fragments = {},
+		machine_nut_count = 0,
 		glove_timer = 0,
 		hammer_ready_at = level.hammer_enabled and 0 or nil,
 		fertilizer_stock = level.fertilizer_interval and (level.fertilizer_start or 0),
@@ -328,6 +335,9 @@ function World:place_preplant(item)
 		existing.occupant = plant
 		self.grid[key] = plant
 		self.plants[#self.plants + 1] = plant
+	end
+	if plant.kind == MACHINE_NUT then
+		self.machine_nut_count = self.machine_nut_count + 1
 	end
 	return plant
 end
@@ -749,7 +759,19 @@ local function upgrade_plant(self, existing, kind)
 		asleep = existing.asleep == true,
 	}
 	self.next_id = self.next_id + 1
-	self.plants[#self.plants + 1] = plant
+	local index = #self.plants + 1
+	if occupant then
+		for i, planted in ipairs(self.plants) do
+			if planted == occupant then
+				index = i
+				break
+			end
+		end
+	end
+	table.insert(self.plants, index, plant)
+	if plant.kind == MACHINE_NUT then
+		self.machine_nut_count = self.machine_nut_count + 1
+	end
 	if on then
 		on.occupant = plant
 	end
@@ -760,6 +782,82 @@ local function upgrade_plant(self, existing, kind)
 	end
 	emit(self, { type = "upgrade", from = existing.kind, to = kind, col = col, row = row })
 	return plant
+end
+
+function World:machine_fragment_at(x, y)
+	for i = #self.machine_fragments, 1, -1 do
+		local part = self.machine_fragments[i]
+		if not part.held_by and part.life > 0 and (part.x - x)^2 + (part.y - y)^2 <= 38^2 then
+			return part
+		end
+	end
+end
+
+function World:pick_machine_fragment(id, slot)
+	slot = slot or 1
+	if self.state ~= "playing" or self.held_machine_fragments[slot] then
+		return false
+	end
+	for _, part in ipairs(self.machine_fragments) do
+		if part.id == id and part.life > 0 and not part.held_by then
+			part.vx, part.vy = nil, nil
+			part.held_by = slot
+			self.held_machine_fragments[slot] = part
+			return true
+		end
+	end
+	return false
+end
+
+function World:drop_machine_fragment(slot)
+	slot = slot or 1
+	local part = self.held_machine_fragments[slot]
+	if not part then
+		return false
+	end
+	part.held_by = nil
+	self.held_machine_fragments[slot] = nil
+	return true
+end
+
+local function heal_machine_nut(plant, amount)
+	plant.hp = math.min(plant.hp + amount, plant.max_hp * 4)
+end
+
+function World:machine_fragment_target(col, row, slot)
+	col, row = math.tointeger(col), math.tointeger(row)
+	if not self.held_machine_fragments[slot or 1] or self.state ~= "playing"
+		or not col or col < 1 or col > self.board.cols or not row or row < 1 or row > self.board.rows then
+		return nil
+	end
+	local plant = self:plant_at(col, row)
+	while plant do
+		if plant.kind == "WallNut" or (plant.kind == MACHINE_NUT and plant.hp <= plant.max_hp * 4 - 500) then
+			return plant
+		end
+		plant = plant.on
+	end
+end
+
+function World:use_machine_fragment(col, row, slot)
+	slot = slot or 1
+	local target = self:machine_fragment_target(col, row, slot)
+	if not target or not Rules.plants[MACHINE_NUT] then
+		return false
+	end
+	for i, part in ipairs(self.machine_fragments) do
+		if part == self.held_machine_fragments[slot] then
+			table.remove(self.machine_fragments, i)
+			self.held_machine_fragments[slot] = nil
+			break
+		end
+	end
+	if target.kind == "WallNut" then
+		upgrade_plant(self, target, MACHINE_NUT)
+	else
+		heal_machine_nut(target, 500)
+	end
+	return true
 end
 
 function World:plant(col, row, kind, slot)
@@ -867,6 +965,9 @@ function World:plant(col, row, kind, slot)
 	end
 	self.next_id = self.next_id + 1
 	self.plants[#self.plants + 1] = plant
+	if plant.kind == MACHINE_NUT then
+		self.machine_nut_count = self.machine_nut_count + 1
+	end
 	if on then
 		on.occupant = plant
 	end
@@ -1043,6 +1144,9 @@ function World:remove_plant(plant, reason)
 		return
 	end
 	plant._removed = true
+	if plant.kind == MACHINE_NUT then
+		self.machine_nut_count = self.machine_nut_count - 1
+	end
 	if self.iz and reason == "zombie_damage" then
 		local count = IZ_SUN_COUNTS[plant.kind] or self.level.dropSunPerPlant or 0
 		for _ = 1, count do
@@ -1321,6 +1425,63 @@ local function has_jackbox(kind)
 	return kind == "JackboxZombie" or kind == "SuperJackboxZombie"
 end
 
+local function spawn_machine_deathrattle(self, zombie)
+	local board = self.board
+	if zombie.machine_type == "yellow" then
+		local part = {
+			id = self.next_id, x = zombie.x, y = zombie.y - ROLLING_SPEED_SCALE * board.ch,
+			ground = math.min(zombie.y, board.bottom - 2 * ROLLING_SPEED_SCALE * board.ch), life = 8,
+			vx = (self.rng(301) - 151) / 100 * ROLLING_SPEED_SCALE * board.cw,
+			vy = -4 * ROLLING_SPEED_SCALE * board.ch,
+		}
+		self.next_id = self.next_id + 1
+		self.machine_fragments[#self.machine_fragments + 1] = part
+		return
+	end
+	if zombie.reroute_row then
+		return
+	end
+	if not zombie.charmed then
+		local col = math.max(1, math.min(board.cols, math.floor((zombie.x - board.left) / board.cw) + 1))
+		self.rolling_balls[#self.rolling_balls + 1] = {
+			id = self.next_id, kind = zombie.machine_type == "red" and "fire" or "ice",
+			x = board:col_center(col), y = board:row_bottom(zombie.row), row = zombie.row,
+			life = 30, blocks = 31, speed = self.iz and 1 or 0.5, hit = {},
+		}
+		self.next_id = self.next_id + 1
+	end
+	for _ = 1, 5 do
+		local child = self:spawn_zombie("ImpZombie", zombie.row)
+		local offset = (self.rng(201) - 101) / 100 * ROLLING_SPEED_SCALE * board.cw
+		child.x = math.max(board.left, zombie.x + offset)
+		child.charmed, child.wave = zombie.charmed, zombie.wave
+	end
+end
+
+-- 受伤和被移除分开，调用方可先处理魅惑、啃咬事件和攻击状态。
+local function damage_plant(self, plant, damage, reason)
+	local guard
+	if plant.kind ~= MACHINE_NUT and self.machine_nut_count > 0 then
+		for _, candidate in ipairs(self.plants) do
+			if candidate.kind == MACHINE_NUT and candidate.hp > 0 and not candidate._removed
+				and math.abs(candidate.col - plant.col) <= 1 and math.abs(candidate.row - plant.row) <= 1
+				and (not guard or candidate.col < guard.col or candidate.col == guard.col and candidate.row < guard.row) then
+				guard = candidate
+			end
+		end
+	end
+	if guard then
+		guard.hp = guard.hp - math.min(guard.max_hp, damage * 2)
+		if guard.hp <= 0 then
+			self:remove_plant(guard, reason)
+		end
+	elseif plant.kind == MACHINE_NUT then
+		plant.hp = plant.hp - math.min(damage, plant.max_hp)
+	else
+		plant.hp = plant.hp - damage
+	end
+end
+
 local function kill_zombie(self, zombie, reason)
 	if zombie.state == "die" or zombie._death_done then
 		return
@@ -1349,13 +1510,7 @@ local function kill_zombie(self, zombie, reason)
 				child.x, child.charmed = zombie.x, zombie.charmed
 			end
 		elseif zombie.kind == "MachineNutZombie" then
-			if not zombie.reroute_row then
-				for i = 1, 5 do
-					local child = self:spawn_zombie("ImpZombie", zombie.row)
-					child.x = zombie.x + (i - 3) * self.board.cw / 3
-					child.charmed, child.wave = zombie.charmed, zombie.wave
-				end
-			end
+			spawn_machine_deathrattle(self, zombie)
 		elseif def.deathrattle and not Rules.doll_next[zombie.kind] then
 			self:summon_deathrattle(zombie, def)
 		end
@@ -1696,6 +1851,21 @@ function World:apply_instant_extra(plant, def, targets)
 	end
 end
 
+local function apply_bowling_element(self, kind, row)
+	for _, ball in ipairs(self.rolling_balls) do
+		if kind == "ice" or ball.row == row then
+			ball.life = 0
+		end
+	end
+	for _, plant in ipairs(self.plants) do
+		if plant.kind == MACHINE_NUT and (kind == "ice" or plant.row == row)
+			and not plant._removed and plant.machine_element ~= kind then
+			plant.machine_element = kind
+			heal_machine_nut(plant, 3000)
+		end
+	end
+end
+
 function World:trigger_instant(plant, def)
 	if plant.kind == "Blover" then
 		if self.fog then
@@ -1714,6 +1884,9 @@ function World:trigger_instant(plant, def)
 	local effect = def.effect or "bomb"
 	local doom = plant.kind == "DoomShroom"
 	local ice = plant.kind == "IceShroom"
+	if ice or plant.kind == "Jalapeno" then
+		apply_bowling_element(self, ice and "ice" or "fire", plant.row)
+	end
 	local targets = {}
 	local damage = def.explode or 1800
 	if doom then
@@ -1828,7 +2001,7 @@ function World:zombie_explode(zombie, reason)
 	end
 	for _, plant in ipairs(targets) do
 		if not plant._removed then
-			plant.hp = plant.hp - (jackbox and 1000000 or 1800)
+			damage_plant(self, plant, jackbox and 1000000 or 1800, reason or "zombie_explode")
 			if plant.hp <= 0 then
 				self:remove_plant(plant, reason or "zombie_explode")
 			end
@@ -2009,6 +2182,8 @@ function World:spawn_zombie(kind, row)
 		armor2_hp = armor2,
 		metal = def.metal == true or POGO_ZOMBIES[kind] == true,
 		flying = def.flying == true,
+		machine_type = kind == "MachineNutZombie" and
+			MACHINE_TYPES[self.rng(self.iz and 2 or 3)] or nil,
 		bungi_timer = kind == "BungiZombie" and (599 + self.rng(201)) / 100 or nil,
 		basketballs = (kind == "CatapultZombie" or kind == "CherryCatapultZombie") and 25 or nil,
 		underground = kind == "MinerZombie",
@@ -2875,6 +3050,29 @@ function World:trigger_battlecry(plant, def)
 end
 
 function World:trigger_plant_deathrattle(plant, def)
+	if plant.kind == MACHINE_NUT then
+		local element = plant.machine_element
+		if element then
+			apply_bowling_element(self, element, plant.row)
+			for index = 1, #self.zombies do
+				local z = self.zombies[index]
+				if hostile(z) and (element == "ice" or z.row == plant.row) then
+					if element == "ice" then
+						if not z.flying then
+							damage_zombie(self, z, 20, "freeze")
+						end
+						apply_cold(z, COLD_TIME)
+						freeze_zombie(self, z, 4)
+					else
+						damage_zombie(self, z, 1800, "row")
+					end
+				end
+			end
+			emit(self, { type = "instant", effect = element == "fire" and "row" or "freeze",
+				kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+		end
+		return
+	end
 	local effect = plant_death_effect(plant.kind)
 	local targets = zombies_in_rect(self, plant.x, plant.y, self.board.cw * 1.5, self.board.ch * 1.5)
 	if effect == "freeze" then
@@ -3061,7 +3259,7 @@ end
 
 local function fire_splash_immune(zombie, bypass_second)
 	return (not bypass_second and zombie.armor2_hp > 0) or Rules.zombies[zombie.kind].ice_rider
-		or zombie.kind == "LadderZombie" or zombie.kind == "SuperLadderZombie"
+		or zombie.kind == "LadderZombie" or zombie.kind == "SuperLadderZombie" or zombie.kind == "MachineNutZombie"
 end
 
 local function thaw_zombie(zombie)
@@ -3101,7 +3299,7 @@ local function basketball_impact(self, p, target)
 	if umbrella then
 		umbrella_block(self, umbrella)
 		if cherry then
-			umbrella.hp = umbrella.hp - 100
+			damage_plant(self, umbrella, 100, "zombie_damage")
 			if umbrella.hp <= 0 then
 				self:remove_plant(umbrella, "zombie_damage")
 			end
@@ -3109,7 +3307,8 @@ local function basketball_impact(self, p, target)
 		return
 	end
 	local function hit(plant)
-		plant.hp = plant.hp - p.dmg
+		local damage = cherry and plant.kind == MACHINE_NUT and p.dmg / 2 or p.dmg
+		damage_plant(self, plant, damage, "zombie_damage")
 		if plant.hp <= 0 then
 			self:remove_plant(plant, "zombie_damage")
 		end
@@ -3141,6 +3340,35 @@ local function melon_impact(self, p, target)
 	for _, zombie in ipairs(nearby) do
 		damage_zombie(self, zombie, damage, "lob", true, p)
 	end
+end
+
+local function hit_rolling_ball(self, p, x, y, to_x, to_y)
+	if not self.rolling_balls[1] or p.air_only then
+		return false
+	end
+	local cw, ch = self.board.cw, self.board.ch
+	local dx, dy = (to_x - x) / cw, (to_y - y) / ch
+	local length = math.max(dx * dx + dy * dy, 1e-12)
+	local hit_index, nearest
+	for index, ball in ipairs(self.rolling_balls) do
+		if ball.life > 0 and (ball.row == p.row or p.kind == "star" or p.cattail_target) then
+			local ox, oy = (ball.x - x) / cw, (ball.y - y) / ch - 0.45
+			local t = math.max(0, math.min(1, (ox * dx + oy * dy) / length))
+			if (ox - t * dx)^2 + (oy - t * dy)^2 <= 0.32^2 and (not nearest or t < nearest) then
+				hit_index, nearest = index, t
+			end
+		end
+	end
+	if hit_index then
+		local ball = self.rolling_balls[hit_index]
+		ball.blocks = ball.blocks - 1
+		emit(self, { type = "hit", kind = ball.kind == "ice" and "snow" or "firepea", x = ball.x, y = ball.y - ch * 0.45 })
+		if ball.blocks == 0 then
+			table.remove(self.rolling_balls, hit_index)
+		end
+		return true
+	end
+	return false
 end
 
 function World:update_projectiles(dt)
@@ -3232,20 +3460,28 @@ function World:update_projectiles(dt)
 				local dx, dy = target.x - p.x, target.y - self.board.ch * 0.45 - p.y
 				local distance = math.sqrt(dx * dx + dy * dy)
 				local step = Rules.pea_speed * dt
-				if distance <= step then
-					p.x, p.y = p.x + dx, p.y + dy
+				local scale = distance > step and step / distance or 1
+				local to_x, to_y = p.x + dx * scale, p.y + dy * scale
+				if hit_rolling_ball(self, p, p.x, p.y, to_x, to_y) then
+					table.remove(self.projectiles, i)
+				elseif distance <= step then
+					p.x, p.y = to_x, to_y
 					damage_zombie(self, target, p.dmg, p.kind, false, p)
 					table.remove(self.projectiles, i)
 				else
-					p.x, p.y = p.x + dx / distance * step, p.y + dy / distance * step
+					p.x, p.y = to_x, to_y
 				end
 			end
 		elseif p.kind == "star" then
 			local step = Rules.pea_speed * dt
 			local hit, at = star_target(self, p.x, p.y, p.vx, p.vy, step)
 			local travel = at or step
-			p.x, p.y = p.x + p.vx * travel, p.y + p.vy * travel
-			if hit then
+			local x, y = p.x + p.vx * travel, p.y + p.vy * travel
+			local blocked = hit_rolling_ball(self, p, p.x, p.y, x, y)
+			p.x, p.y = x, y
+			if blocked then
+				table.remove(self.projectiles, i)
+			elseif hit then
 				damage_zombie(self, hit, p.dmg, p.kind, p.vx < 0, p)
 				table.remove(self.projectiles, i)
 			elseif p.x < self.board.left - 80 or p.x > self.board.right + 80
@@ -3266,7 +3502,7 @@ function World:update_projectiles(dt)
 				end
 			end
 			if hit then
-				hit.hp = hit.hp - p.dmg
+				damage_plant(self, hit, p.dmg, "zombie_damage")
 				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 				if hit.hp <= 0 then
 					emit(self, { type = "plant_eaten", kind = hit.kind, x = hit.x, y = hit.y })
@@ -3284,7 +3520,7 @@ function World:update_projectiles(dt)
 				table.remove(self.projectiles, i)
 			end
 		else
-			local start_x = p.x
+			local start_x, start_y = p.x, p.y
 			p.x = p.x + Rules.pea_speed * dir * dt
 			if p.end_x then
 				p.x = math.min(p.x, p.end_x)
@@ -3307,6 +3543,10 @@ function World:update_projectiles(dt)
 			local end_x = p.x
 			if hit then
 				end_x = dir > 0 and math.min(end_x, hit.x - 14) or math.max(end_x, hit.x + 34)
+			end
+			if hit_rolling_ball(self, p, start_x, start_y, end_x, p.y) then
+				table.remove(self.projectiles, i)
+				goto next_projectile
 			end
 			pass_torchwood(p, plant_rows[p.row], start_x, end_x, dir)
 			if hit then
@@ -3364,6 +3604,7 @@ function World:update_projectiles(dt)
 				table.remove(self.projectiles, i)
 			end
 		end
+		::next_projectile::
 	end
 end
 
@@ -3442,7 +3683,7 @@ local function drop_kirov_bomb(self, zombie, row, damage, dt)
 		local plant = row[i]
 		if not plant._removed and math.abs(plant.x - zombie.x) <= radius then
 			zombie.kirov_bomb_timer = 3
-			plant.hp = plant.hp - damage
+			damage_plant(self, plant, damage, "zombie_damage")
 			if plant.hp <= 0 then
 				self:remove_plant(plant, "zombie_damage")
 			end
@@ -3551,28 +3792,34 @@ local function place_ladder(self, zombie, plant)
 end
 
 local function roll_collision(self, zombie, target)
-	local key = target.col * 100 + target.row
-	if zombie.roll_tile == key then
+	if zombie.roll_ready_at and self.time + 1e-9 < zombie.roll_ready_at then
 		return
 	end
 	local plant = target
 	while plant do
-		if Rules.plants[plant.kind].umbrella then
+		if Rules.plants[plant.kind].umbrella and not Rules.plants[plant.kind].air then
 			umbrella_block(self, plant)
 			zombie.roll_stopped = true
 			return
 		end
 		plant = plant.on
 	end
-	zombie.roll_tile = key
-	target.hp = target.hp - 1000
-	if target.hp <= 0 then
+	local solid = target.hp >= 1000
+	local uncrushable = Rules.plants[target.kind].uncrushable
+	if solid or uncrushable then
+		damage_plant(self, target, solid and 1000 or 500, "zombie_damage")
+	end
+	if target.hp <= 0 or not solid and not uncrushable then
 		self:remove_plant(target, "zombie_damage")
+	end
+	zombie.roll_ready_at = self.time + 1
+	if solid then
+		local base_speed = Rules.zombies[zombie.kind].speedCells
+		zombie.roll_factor = math.max(0.2 * ROLLING_SPEED_SCALE / base_speed, (zombie.roll_factor or 1) * 0.6)
 	end
 	local row = garlic_lane(self, target)
 	if row then
 		zombie.reroute_row, zombie.reroute_left = row, GARLIC_TURN_TIME
-		zombie.roll_factor = (zombie.roll_factor or 1) * 2 / 3
 	end
 end
 
@@ -3669,6 +3916,10 @@ function World:update_zombies(dt)
 				elseif z.charmed then
 					z.state = "walk"
 					local cells = zombie_move_cells(self, z, def)
+					if z.kind == "MachineNutZombie" then
+						local slope = self.board:slope_offset(z.x) > 0 and 0.5 or 1
+						cells = cells * slope * (z.roll_factor or 1)
+					end
 					z.x = z.x + cells * self.board.cw * cold * rage * dt
 					if z.x > self.board.right + 40 then
 						table.remove(self.zombies, i)
@@ -3716,8 +3967,8 @@ function World:update_zombies(dt)
 						end
 						goto continue
 					end
-					if z.kind == "MachineNutZombie" and self.board:slope_offset(z.x) > 0 then
-						z.roll_boost = (z.roll_boost or 0) + dt * 0.25
+					if z.kind == "MachineNutZombie" then
+						z.roll_boost = self.board:slope_offset(z.x) > 0 and (z.roll_boost or 0) + dt or nil
 					end
 					-- 雪橇车沿路铺冰道（30s 后化掉）；墓碑格不覆盖。
 					if def.lays_ice then
@@ -3825,13 +4076,13 @@ function World:update_zombies(dt)
 							target.hp = 0
 						elseif target.kind == "Garlic" then
 							local reroute = garlic_lane(self, target)
-							target.hp = target.hp - (reroute and 15 or 30 * rage * cold * dt)
+							damage_plant(self, target, reroute and 15 or 30 * rage * cold * dt, "zombie_damage")
 							if reroute then
 								z.reroute_row, z.reroute_left = reroute, GARLIC_TURN_TIME
 								z.state = "walk"
 							end
 						else
-							target.hp = target.hp - def.dps * rage * cold * dt
+							damage_plant(self, target, def.dps * rage * cold * dt, "zombie_damage")
 						end
 						local target_def = Rules.plants[target.kind]
 						if target_def and target_def.thorns then
@@ -3912,6 +4163,90 @@ function World:update_suns(dt)
 			table.remove(self.suns, i)
 		elseif sun.iz_drop and not sun.vy then
 			self:collect(sun)
+		end
+	end
+end
+
+local function advance_rolling_ball(self, ball, dt)
+	local board = self.board
+	local decel = board:slope_offset(ball.x) > 0 and -0.20 or 0.25
+	ball.life = ball.life - dt
+	ball.speed = math.max(0, ball.speed - decel * dt)
+	ball.x = ball.x - ball.speed * ROLLING_SPEED_SCALE * board.cw * dt
+	if ball.life <= 1e-9 or ball.x < board.left - 2 * ROLLING_SPEED_SCALE * board.cw then
+		return true
+	end
+	local radius = 0.32 * board.cw
+	local target
+	for _, plant in ipairs(self.plants) do
+		if plant.row == ball.row and math.abs(plant.x - ball.x) <= radius and targetable(plant)
+			and not Rules.plants[plant.kind].air
+			and (not target or plant.x > target.x or plant.x == target.x and plant.id > target.id) then
+			target = plant
+		end
+	end
+	if target then
+		if Rules.plants[target.kind].rolling_ball_blocker then
+			damage_plant(self, target, 500, "zombie_damage")
+			if target.hp <= 0 then
+				self:remove_plant(target, "zombie_damage")
+			end
+			return true
+		end
+		self:remove_plant(target, "zombie_damage")
+		if ball.life <= 0 then
+			return true
+		end
+	end
+	for i = 1, #self.zombies do
+		local zombie = self.zombies[i]
+		local touching = zombie.row == ball.row and flat_target(self, zombie, false)
+			and math.abs(zombie.x - ball.x) <= radius
+		if touching and not ball.hit[zombie.id] then
+			ball.hit[zombie.id] = true
+			damage_zombie(self, zombie, 20, "rolling_ball")
+		elseif not touching then
+			ball.hit[zombie.id] = nil
+		end
+	end
+	return false
+end
+
+function World:update_bowling(dt)
+	for i = #self.rolling_balls, 1, -1 do
+		if advance_rolling_ball(self, self.rolling_balls[i], dt) then
+			table.remove(self.rolling_balls, i)
+		end
+	end
+	for i = #self.machine_fragments, 1, -1 do
+		local part = self.machine_fragments[i]
+		part.life = math.max(0, part.life - dt)
+		if part.vy then
+			-- 同样按格宽/格高换算抛体，碎片靠近落点时才可拿起。
+			part.vy = part.vy + 9.8 * ROLLING_SPEED_SCALE * self.board.ch * dt
+			part.x = math.max(self.board.left, math.min(self.board.right, part.x + part.vx * dt))
+			part.y = part.y + part.vy * dt
+			if part.y >= part.ground then
+				part.y, part.vx, part.vy = part.ground, nil, nil
+			end
+		end
+		if part.life <= 1e-9 and not part.held_by then
+			table.remove(self.machine_fragments, i)
+			local super = false
+			for _, plant in ipairs(self.plants) do
+				if plant.kind == "SuperMachineNut" and not plant._removed then
+					super = true
+					break
+				end
+			end
+			if self.machine_nut_count > 0 and not super then
+				local amount = 1000 / self.machine_nut_count
+				for _, plant in ipairs(self.plants) do
+					if plant.kind == MACHINE_NUT then
+						heal_machine_nut(plant, amount)
+					end
+				end
+			end
 		end
 	end
 end
@@ -4012,6 +4347,9 @@ function World:hash()
 			mix(p.magnet_absorbed or 0)
 		end
 		mix(q(p.lunge))
+		if p.machine_element then
+			mix(code_of(p.machine_element))
+		end
 		if p.cannon_ready_at then
 			mix(q(p.cannon_ready_at))
 			mix(p.span_cells[2])
@@ -4124,7 +4462,8 @@ function World:hash()
 			mix(z.crush_tile or 0)
 		end
 		if z.kind == "MachineNutZombie" then
-			mix(z.roll_tile or 0)
+			mix(code_of(z.machine_type))
+			mix(q(z.roll_ready_at))
 			mix(q(z.roll_factor))
 			mix(q(z.roll_boost))
 			mix(z.roll_stopped and 1 or 0)
@@ -4143,6 +4482,34 @@ function World:hash()
 		end
 		if self.iz then
 			mix(q(z.brain_bite_timer))
+		end
+	end
+	if self.rolling_balls[1] or self.machine_fragments[1] then
+		mix(#self.rolling_balls)
+		for _, ball in ipairs(self.rolling_balls) do
+			mix(ball.id)
+			mix(code_of(ball.kind))
+			mix(ball.row)
+			mix(q(ball.x))
+			mix(q(ball.speed))
+			mix(q(ball.life))
+			mix(ball.blocks)
+			for _, z in ipairs(self.zombies) do
+				if ball.hit[z.id] then
+					mix(z.id)
+				end
+			end
+		end
+		mix(#self.machine_fragments)
+		for _, part in ipairs(self.machine_fragments) do
+			mix(part.id)
+			mix(q(part.x))
+			mix(q(part.y))
+			mix(q(part.ground))
+			mix(q(part.vx))
+			mix(q(part.vy))
+			mix(q(part.life))
+			mix(part.held_by or 0)
 		end
 	end
 	mix(#self.projectiles)
@@ -4258,6 +4625,7 @@ function World:tick(dt)
 	self:update_plants(dt)
 	self:update_projectiles(dt)
 	self:update_zombies(dt)
+	self:update_bowling(dt)
 	if self.fog then
 		Fog.update(self.fog, self.plants, self.time, self.fog_clear_until)
 	end

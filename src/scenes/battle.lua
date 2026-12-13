@@ -85,6 +85,11 @@ local PROJ_ART = {
 	firepea = "fx_particles_splat_0",
 	zpea = "fx_projectiles_ProjectileZombie",
 }
+local ROLLING_ART = {
+	fire = "fx_projectiles_Bullet_ultimateStar_solar_fire",
+	ice = "fx_projectiles_Bullet_ultimateStar_lunar_fire",
+}
+local FRAGMENT_ART = "p11441"
 -- 命中/枪口/爆炸特效帧（atlas 名与 assets/fx/particles 一致）
 local FX_FRAMES = {
 	-- 豌豆命中用 APK 的 PeaSplat 帧（绿色汁液）；旧映射的 splat_0..4 是橙色爆炸帧。
@@ -835,6 +840,44 @@ local function draw_projectiles(self, batch, world)
 	end
 end
 
+local function draw_rolling_sprite(batch, name, x, y, size, angle)
+	local id = sprites.get(name)
+	local w, h = sprites.size(name)
+	if id and w > 0 and h > 0 then
+		local scale = size / math.max(w, h)
+		batch:layer(scale, angle or 0, x, y)
+		batch:add(id, -w / 2, -h / 2)
+		batch:layer()
+	end
+end
+
+local function draw_rolling_balls(batch, world)
+	local board = world.board
+	for _, ball in ipairs(world.rolling_balls) do
+		if ball.life > 0 then
+			local radius = board.cw * 0.32
+			local y = board:screen_y(ball.x, ball.y - board.ch * 0.45)
+			draw_rolling_sprite(batch, ROLLING_ART[ball.kind], ball.x, y, radius * 2, ball.x / radius)
+		end
+	end
+end
+
+local function draw_machine_fragments(batch, world)
+	for _, part in ipairs(world.machine_fragments) do
+		if not part.held_by and (part.life >= 4 or math.floor(part.life * 6) % 2 == 0) then
+			draw_rolling_sprite(batch, FRAGMENT_ART, part.x, world.board:screen_y(part.x, part.y), 58)
+		end
+	end
+end
+
+local function player_slot(self)
+	return self.host and self.host.slot or 1
+end
+
+local function holds_machine_fragment(self)
+	return self.world.held_machine_fragments[player_slot(self)] ~= nil
+end
+
 local function draw_suns(self, batch, world)
 	for _, sun in ipairs(world.suns) do
 		local y = world.board:screen_y(sun.x, sun.y)
@@ -898,7 +941,9 @@ local function draw_tool_cursor(self, batch, sprite, offset_y)
 end
 
 local function draw_tool_cursor_screen(self, batch)
-	if self.tool == "shovel" then
+	if holds_machine_fragment(self) then
+		draw_rolling_sprite(batch, FRAGMENT_ART, self.mx, self.my, 58)
+	elseif self.tool == "shovel" then
 		draw_tool_cursor(self, batch, "fx_shovel", 16)
 	elseif self.tool == "glove" then
 		draw_tool_cursor(self, batch, "fx_glove", 0)
@@ -959,12 +1004,16 @@ local function draw_ladders(self, batch, world)
 end
 
 local function draw_hover(self, batch)
-	if self.tool == "shovel" or self.tool == "fertilizer" or self.tool == "gold_coffee" or self.tool == "cannon" then
+	local fragment = holds_machine_fragment(self)
+	if fragment or self.tool == "shovel" or self.tool == "fertilizer"
+		or self.tool == "gold_coffee" or self.tool == "cannon" then
 		local col, row = self.board:screen_cell_at(self.mx, self.my)
 		if col then
 			local x, y = self.board:screen_cell_rect(col, row)
 			local ok
-			if self.tool == "fertilizer" then
+			if fragment then
+				ok = self.world:machine_fragment_target(col, row, player_slot(self))
+			elseif self.tool == "fertilizer" then
 				ok = self.world:can_fertilize(col, row)
 			elseif self.tool == "gold_coffee" then
 				ok = self.world:can_gold_coffee(col, row)
@@ -1616,6 +1665,7 @@ function M:frame(app, t)
 	self.actors:draw_zombies(batch, self.world)
 	draw_zombie_status(self, batch, self.world)
 	draw_dirt(self, batch)
+	draw_rolling_balls(batch, self.world)
 	draw_projectiles(self, batch, self.world)
 	draw_fx(self, batch)
 	if self.fog_art then
@@ -1628,6 +1678,7 @@ function M:frame(app, t)
 		end
 	end
 	draw_suns(self, batch, self.world)
+	draw_machine_fragments(batch, self.world)
 	if not self.intro_active then
 		draw_hover(self, batch)
 	end
@@ -1761,6 +1812,21 @@ function M:mouse_button(app, button, state, x, y)
 		audio.play "select"
 		return
 	end
+	if holds_machine_fragment(self) and not self.paused and self.world.state == "playing"
+		and not self.hud:pause_at(x, y) then
+		local col, row = self.board:screen_cell_at(x, y)
+		if not col then
+			self:do_cmd { k = "drop_machine_fragment" }
+		elseif self.world:machine_fragment_target(col, row, player_slot(self)) then
+			if self:do_cmd { k = "use_machine_fragment", col = col, row = row } then
+				audio.play "select"
+			end
+		else
+			toast(self, i18n.t "battle.machine_target")
+			audio.play "error"
+		end
+		return
+	end
 
 	-- 铲子/手套按钮必须在暂停胶囊之前判，避免被当成“继续”。
 	if self.hud:shovel_at(x, y) then
@@ -1832,7 +1898,17 @@ function M:mouse_button(app, button, state, x, y)
 		return
 	end
 
-	local sun = self.world:sun_at(x, y - self.board:slope_offset(x))
+	local board_y = y - self.board:slope_offset(x)
+	local part = self.world:machine_fragment_at(x, board_y)
+	if part and not self.tool then
+		if self:do_cmd { k = "pick_machine_fragment", id = part.id } then
+			self.selected, self.selected_slot = nil, nil
+			toast(self, i18n.t "battle.machine_hint")
+			audio.play "select"
+		end
+		return
+	end
+	local sun = self.world:sun_at(x, board_y)
 	if sun then
 		self:do_cmd { k = "collect", id = sun.id }
 		audio.play "select"
@@ -2000,6 +2076,10 @@ function M:key(app, keycode, state)
 			self:advance_tips()
 			return
 		end
+		if holds_machine_fragment(self) and not self.paused then
+			self:do_cmd { k = "drop_machine_fragment" }
+			return
+		end
 		if self.tool then
 			self.tool = nil
 			self.glove_from = nil
@@ -2020,6 +2100,8 @@ function M:key(app, keycode, state)
 		if self.world.state == "playing" then
 			self:toggle_pause()
 		end
+	elseif holds_machine_fragment(self) then
+		return
 	elseif keycode == 52 and self.level.hammer_enabled then
 		self:toggle_hammer()
 	elseif keycode == 69 and self.world.gold_tool then

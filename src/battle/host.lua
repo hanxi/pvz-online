@@ -28,6 +28,12 @@ function Host.apply_cmd(world, cmd)
 		return world:fire_cannon(cmd.from_col, cmd.from_row, cmd.col, cmd.row)
 	elseif cmd.k == "gold_coffee" then
 		return world:gold_coffee(cmd.col, cmd.row)
+	elseif cmd.k == "pick_machine_fragment" then
+		return world:pick_machine_fragment(cmd.id, cmd.slot)
+	elseif cmd.k == "drop_machine_fragment" then
+		return world:drop_machine_fragment(cmd.slot)
+	elseif cmd.k == "use_machine_fragment" then
+		return world:use_machine_fragment(cmd.col, cmd.row, cmd.slot)
 	elseif cmd.k == "shovel" then
 		local plant = world:plant_at(cmd.col, cmd.row)
 		if plant then
@@ -69,7 +75,7 @@ end
 
 -- 合作分工：每人只能种自己那半边（阳光共享）。IZ 关按行分工。
 function Host:can(slot, cmd)
-	if cmd.k == "plant" and self.coop then
+	if (cmd.k == "plant" or cmd.k == "use_machine_fragment") and self.coop then
 		local cols = self.world.board.cols
 		local half = math.ceil(cols / 2)
 		if slot == 1 and cmd.col > half then

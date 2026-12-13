@@ -728,6 +728,136 @@ do
 	H.near("瓜跳蓄满跨越 320/135 格", jumper.x, x - 320 / 135 * w.board.cw)
 end
 
+H.section("机械保龄球亡语与碎片")
+do
+	local function roller(w, color, col, row)
+		local zombie = w:spawn_zombie("MachineNutZombie", row)
+		zombie.machine_type, zombie.x = color, w.board:col_center(col)
+		return zombie
+	end
+
+	local function crush(w, zombie)
+		w.hammer_ready_at = w.time
+		Host.apply_cmd(w, { k = "hammer", x = math.floor(zombie.x), y = math.floor(zombie.y - w.board.ch * 0.45) })
+		assert(zombie.state == "die")
+	end
+
+	local function peas(w, ball, count, row)
+		for _ = 1, count do
+			w.projectiles[#w.projectiles + 1] = {
+				kind = "pea", dmg = 20, row = row, x = ball.x - w.board.cw * 0.3,
+				y = w.board:row_bottom(row) - w.board.ch * 0.45,
+			}
+		end
+		w:update_projectiles(1 / 60)
+	end
+
+	local w = H.world { scene = "Day" }
+	crush(w, roller(w, "red", 6, 2))
+	local ball = assert(w.rolling_balls[1])
+	H.check("红眼在死亡格生成火球和五个小鬼",
+		ball.kind == "fire" and ball.x == w.board:col_center(6) and ball.row == 2 and w:alive_zombies() == 5)
+	for _, z in ipairs(w.zombies) do
+		if z.kind == "ImpZombie" then
+			z.x = w.board:col_center(9)
+		end
+	end
+	peas(w, ball, 1, 1)
+	H.eq("相邻行射击不会消耗火球拦弹次数", ball.blocks, 31)
+	peas(w, ball, 30, 2)
+	H.check("4.1 的火球挡下 30 发仍保留", w.rolling_balls[1] == ball and ball.blocks == 1)
+	peas(w, ball, 1, 2)
+	H.eq("火球第 31 次拦弹后消失", #w.rolling_balls, 0)
+
+	for _, color in ipairs({ "blue", "red", "yellow" }) do
+		w = H.world { scene = "Day" }
+		local z = roller(w, color, 5, 2)
+		z.reroute_row, z.reroute_left = 3, 0.25
+		crush(w, z)
+		H.check(color .. " 换行途中只允许黄眼掉碎片", #w.rolling_balls == 0 and w:alive_zombies() == 0
+			and #w.machine_fragments == (color == "yellow" and 1 or 0))
+	end
+
+	w = H.world { scene = "Day" }
+	local enchanted = roller(w, "blue", 5, 2)
+	enchanted.charmed, enchanted.hp = true, 1
+	local enemy = w:spawn_zombie("NormalZombie", 2)
+	enemy.x = enchanted.x
+	w:update_zombies(1 / 60)
+	local friendly_imps = 0
+	for _, z in ipairs(w.zombies) do
+		if z.kind == "ImpZombie" and z.charmed then
+			friendly_imps = friendly_imps + 1
+		end
+	end
+	H.check("魅惑蓝眼死亡只生成五个友方小鬼", friendly_imps == 5 and #w.rolling_balls == 0)
+
+	w = H.world { scene = "Day" }
+	crush(w, roller(w, "blue", 5, 3))
+	ball = assert(w.rolling_balls[1])
+	H.eq("蓝眼生成冰球", ball.kind, "ice")
+	local plant = w:place_preplant { id = "SunFlower", col = 5, row = 3 }
+	w:update_bowling(1 / 60)
+	H.check("冰球碾压普通植物并继续滚动", plant._removed and w.rolling_balls[1] == ball)
+	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	w:update_bowling(1 / 60)
+	H.check("坚果挡住冰球并承受 500 伤害", #w.rolling_balls == 0 and nut.hp == nut.max_hp - 500)
+
+	crush(w, roller(w, "blue", 7, 4))
+	crush(w, roller(w, "red", 7, 2))
+	w:trigger_instant({ kind = "Jalapeno", col = 1, row = 2, x = w.board:col_center(1), y = w.board:row_bottom(2) },
+		Rules.plants.Jalapeno)
+	w:update_bowling(1 / 60)
+	H.check("辣椒只清除本行的滚动球", #w.rolling_balls == 1 and w.rolling_balls[1].kind == "ice")
+	w:trigger_instant({ kind = "IceShroom", col = 1, row = 1, x = w.board:col_center(1), y = w.board:row_bottom(1) },
+		Rules.plants.IceShroom)
+	w:update_bowling(1 / 60)
+	H.eq("寒冰菇清除保龄球", #w.rolling_balls, 0)
+	crush(w, roller(w, "red", 9, 5))
+	ball = assert(w.rolling_balls[1])
+	for _ = 1, 1799 do w:update_bowling(1 / 60) end
+	H.near("平地火球减速至静止", ball.speed, 0)
+	H.eq("到达 30 秒前冰火球仍在场", #w.rolling_balls, 1)
+	w:update_bowling(1 / 60)
+	H.eq("冰火球满 30 秒消失", #w.rolling_balls, 0)
+
+	w = H.world { scene = "Roof" }
+	local pot = w:place_preplant { id = "Pot", col = 4, row = 2 }
+	nut = w:place_preplant { id = "WallNut", col = 4, row = 2 }
+	local shell = w:place_preplant { id = "Pumpkin", col = 4, row = 2 }
+	crush(w, roller(w, "yellow", 7, 2))
+	local part = assert(w.machine_fragments[1])
+	H.eq("黄眼死亡只产生机械碎片", w:alive_zombies(), 0)
+	H.check("碎片只能由一位玩家拾取",
+		Host.apply_cmd(w, { k = "pick_machine_fragment", id = part.id, slot = 2 })
+		and not Host.apply_cmd(w, { k = "pick_machine_fragment", id = part.id, slot = 1 }))
+	H.check("合作使用碎片受半场限制", not Host.new(w, { coop = true }):can(2,
+		{ k = "use_machine_fragment", col = 4, row = 2 }))
+	H.eq("其他玩家不能消耗手上碎片",
+		Host.apply_cmd(w, { k = "use_machine_fragment", col = 4, row = 2, slot = 1 }), false)
+	for _ = 1, 500 do w:update_bowling(1 / 60) end
+	H.check("超过 8 秒后手持碎片仍可融合",
+		Host.apply_cmd(w, { k = "use_machine_fragment", col = 4, row = 2, slot = 2 }))
+	local machine = shell.on
+	H.check("融合保留南瓜和花盆及其绘制顺序",
+		w:plant_at(4, 2) == shell and machine.kind == "MachineNut-3" and machine.on == pot
+		and nut._removed and w.plants[2] == machine and #w.machine_fragments == 0)
+	local sunflower = w:place_preplant { id = "SunFlower", col = 5, row = 1 }
+	w.projectiles = { { kind = "zpea", row = 1, x = sunflower.x + 10, dmg = 300, dir = -1, zombie_bullet = true } }
+	w:update_projectiles(1 / 60)
+	H.check("机械坚果替相邻斜格植物承担两倍弹伤", sunflower.hp == sunflower.max_hp and machine.hp == 3400)
+	crush(w, roller(w, "yellow", 8, 4))
+	for _ = 1, 481 do w:update_bowling(1 / 60) end
+	H.check("碎片自然消失为场上的机械坚果回血", #w.machine_fragments == 0 and machine.hp == 4400)
+	w:trigger_instant({ kind = "Jalapeno", col = 1, row = 2, x = w.board:col_center(1), y = machine.y },
+		Rules.plants.Jalapeno)
+	H.check("火爆辣椒为机械坚果附加火形态并回复 3000", machine.machine_element == "fire" and machine.hp == 7400)
+	local fire_target = w:spawn_zombie("NormalZombie", 2)
+	local other = w:spawn_zombie("NormalZombie", 3)
+	w:remove_plant(machine, "zombie_damage")
+	H.check("火机械坚果死亡时清理本行僵尸", fire_target.state == "die" and other.hp == other.max_hp)
+end
+
 H.section("金咖啡豆")
 do
 	local Adventure = require "src.modes.adventure"
