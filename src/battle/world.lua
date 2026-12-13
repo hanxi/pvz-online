@@ -1089,7 +1089,9 @@ local function kill_zombie(self, zombie, reason)
 	zombie.state = "die"
 	zombie.hp = 0
 	zombie.die_timer = 1.3
-	self.stats.killed = self.stats.killed + 1
+	if not zombie.charmed then
+		self.stats.killed = self.stats.killed + 1
+	end
 	emit(self, { type = "zombie_die", kind = zombie.kind, row = zombie.row, x = zombie.x, reason = reason })
 	local def = Rules.zombies[zombie.kind]
 	if def then
@@ -1308,9 +1310,19 @@ end
 
 function World:trigger_instant(plant, def)
 	local effect = def.effect or "bomb"
+	local doom = plant.kind == "DoomShroom"
+	local ice = plant.kind == "IceShroom"
 	local targets = {}
 	local damage = def.explode or 1800
-	if effect == "row" then
+	if doom then
+		for _, z in ipairs(self.zombies) do
+			local dx = (z.x - plant.x) / self.board.cw
+			local dy = (z.y - plant.y) / self.board.ch
+			if hostile(z) and dx * dx + dy * dy <= (500 / 135) ^ 2 then
+				targets[#targets + 1] = z
+			end
+		end
+	elseif effect == "row" then
 		targets = zombies_in_row(self, plant.row)
 	elseif effect == "global" then
 		for _, z in ipairs(self.zombies) do
@@ -1324,7 +1336,8 @@ function World:trigger_instant(plant, def)
 				targets[#targets + 1] = z
 			end
 		end
-		damage = 0
+		-- 客户端配表的攻击力为零，寒冰菇的爆发脚本另结算 20。
+		damage = ice and 20 or 0
 	elseif effect == "charm" then
 		targets = zombies_in_rect(self, plant.x, plant.y, self.board.cw * 1.5, self.board.ch * 1.5)
 		damage = 0
@@ -1337,13 +1350,18 @@ function World:trigger_instant(plant, def)
 	end
 
 	for _, z in ipairs(targets) do
-		if damage > 0 then
+		if doom and z.hp - z.armor_hp <= damage then
+			kill_zombie(self, z, effect)
+		elseif damage > 0 and not (ice and z.flying) then
 			damage_zombie(self, z, damage, effect)
 		end
 	end
 	if effect == "freeze" then
 		for _, z in ipairs(targets) do
-			freeze_zombie(self, z, 4)
+			if ice then
+				apply_cold(z, COLD_TIME)
+			end
+			freeze_zombie(self, z, FREEZE_TIME)
 		end
 	elseif effect == "charm" then
 		for _, z in ipairs(targets) do
@@ -1358,9 +1376,17 @@ function World:trigger_instant(plant, def)
 		emit(self, { type = "explode", x = plant.x, y = plant.y })
 	end
 	-- 原版毁灭菇留弹坑；火爆辣椒清掉整行冰道。
-	if effect == "global" and plant.kind == "DoomShroom" then
-		self:set_feature(plant.col, plant.row, "crater", 30)
-		emit(self, { type = "crater", col = plant.col, row = plant.row })
+	if doom then
+		if not self.board:is_water(plant.row, plant.col) then
+			self:set_feature(plant.col, plant.row, "crater", 180)
+			emit(self, { type = "crater", col = plant.col, row = plant.row })
+		end
+		-- 从顶层移除，避免先删底座时留下悬空植物。
+		local same_tile = self:plant_at(plant.col, plant.row)
+		while same_tile do
+			self:remove_plant(same_tile)
+			same_tile = self:plant_at(plant.col, plant.row)
+		end
 	elseif effect == "row" then
 		for col = 1, self.board.cols do
 			local feature = self.features[col * 100 + plant.row]
@@ -1431,6 +1457,25 @@ function World:summon_zombie_minion(zombie, def)
 	z.x = zombie.x + 20
 	z.summoned = true
 	emit(self, { type = "summon", kind = zombie.kind, row = zombie.row, x = z.x })
+end
+
+local VAULT_MINION_OFFSETS = { { 0, -1 }, { -1, 0 }, { 1, 0 }, { 0, 1 } }
+
+local function summon_vault_minions(self, zombie, kind)
+	local board = self.board
+	local col = board:cell_at(zombie.x, zombie.y - 1)
+	if not col then
+		return
+	end
+	for _, offset in ipairs(VAULT_MINION_OFFSETS) do
+		local c, r = col + offset[1], zombie.row + offset[2]
+		if c >= 1 and c <= board.cols and r >= 1 and r <= board.rows and not board:is_water(r, c) then
+			local minion = self:spawn_zombie(kind, r)
+			minion.x = board:col_center(c)
+			minion.summoned = true
+			emit(self, { type = "summon", kind = zombie.kind, row = r, x = minion.x })
+		end
+	end
 end
 
 function World:spawn_zombie(kind, row)
@@ -1997,6 +2042,16 @@ function World:trigger_plant_deathrattle(plant, def)
 	emit(self, { type = "deathrattle", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
 end
 
+local function scares_plant(self, plant)
+	for _, z in ipairs(self.zombies) do
+		if hostile(z) and math.abs(z.row - plant.row) <= 1
+			and math.abs(z.x - plant.x) <= self.board.cw * 1.5 then
+			return true
+		end
+	end
+	return false
+end
+
 function World:update_plants(dt)
 	-- 连锁爆炸可能在一株植物更新时移除多株，保留本帧的遍历顺序。
 	local updates, count = self._plant_updates, #self.plants
@@ -2044,7 +2099,13 @@ function World:update_plants(dt)
 					end
 				end
 			end
+		elseif plant.kind == "ScaredyShroom" and scares_plant(self, plant) then
+			plant.anim = "scaredidle"
+			plant.anim_timer = 0
 		elseif def.projectile then
+			if plant.anim == "scaredidle" then
+				plant.anim = "idle"
+			end
 			plant.timer = plant.timer - dt
 			if plant.timer <= 0 then
 				if self:fire_projectile(plant, def) then
@@ -2258,8 +2319,34 @@ function World:attack_brain(z, damage, dt)
 	return true
 end
 
+local function find_duel_target(zombie, rows)
+	local row = rows and rows[zombie.row]
+	if not row then
+		return nil
+	end
+	local facing = zombie.charmed and 1 or -1
+	local best, distance = nil, Rules.zombie_attack_range + 10
+	for i = 1, row.n do
+		local other = row[i]
+		if other.charmed ~= zombie.charmed and other.state ~= "die" then
+			local gap = (other.x - zombie.x) * facing
+			if gap >= -20 and math.abs(gap) <= distance then
+				best, distance = other, math.abs(gap)
+			end
+		end
+	end
+	return best
+end
+
 function World:update_zombies(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
+	local duel_rows
+	for _, z in ipairs(self.zombies) do
+		if z.charmed and z.state ~= "die" then
+			duel_rows = row_buckets(self, "_duel_rows", self.zombies)
+			break
+		end
+	end
 	local brain_x = self.board.left - 12
 	for i = #self.zombies, 1, -1 do
 		local z = self.zombies[i]
@@ -2274,31 +2361,35 @@ function World:update_zombies(dt)
 				-- 冻结：停止移动与啃咬，寒冷计时也不流失（客户端 freezeSpeed = 0），
 				-- 冻结值在此期间不累计。
 				z.freeze_timer = z.freeze_timer - dt
-			elseif z.charmed then
-				-- 魅惑僵尸：向右走，遇到敌对僵尸就开打；走到右边界后离场。
-				local target
-				for _, other in ipairs(self.zombies) do
-					if other ~= z and hostile(other) and other.row == z.row
-						and math.abs(other.x - z.x) <= Rules.zombie_attack_range + 10 then
-						if not target or math.abs(other.x - z.x) < math.abs(target.x - z.x) then
-							target = other
-						end
+			else
+				if z.slow_timer > 0 then
+					z.slow_timer = math.max(0, z.slow_timer - dt)
+					if z.slow_timer == 0 then
+						z.cold = false
 					end
 				end
+				local cold = z.slow_timer > 0 and COLD_SPEED or 1
+				local rage = def.rage and z.hp < z.max_hp * 0.5 and 1.5 or 1
+				local target = find_duel_target(z, duel_rows)
 				if target then
-					damage_zombie(self, target, def.dps * dt, "charmed")
-				else
-					local cells = (def.speedCells or 0.13) * (self.level.speed_mult or 1)
-					z.x = z.x + cells * self.board.cw * dt
+					z.state = "attack"
+					z.brain_bite_timer = nil
+					damage_zombie(self, target, def.dps * rage * cold * dt, "charmed")
+					goto continue
+				elseif z.charmed then
+					z.state = "walk"
+					local base_speed = (z.vaulted and def.vault_landed_speed) or def.speedCells or 0.13
+					local cells = base_speed * (self.level.speed_mult or 1)
+					z.x = z.x + cells * self.board.cw * cold * rage * dt
 					if z.x > self.board.right + 40 then
 						table.remove(self.zombies, i)
 					end
+					goto continue
 				end
-			else
 				if z.silenced > 0 then
 					z.silenced = z.silenced - dt
 				end
-				if def.summoner and not z.summoned then
+				if def.summoner and not def.vault_minion and not z.summoned then
 					z.summon_timer = (z.summon_timer or 12) - dt
 					if z.summon_timer <= 0 then
 						z.summon_timer = 12
@@ -2313,12 +2404,6 @@ function World:update_zombies(dt)
 					end
 				end
 				if z.state ~= "die" then
-					if z.slow_timer > 0 then
-						z.slow_timer = z.slow_timer - dt
-						if z.slow_timer <= 0 then
-							z.cold = false
-						end
-					end
 					-- 雪橇车沿路铺冰道（30s 后化掉）；墓碑格不覆盖。
 					if def.lays_ice then
 						z.ice_timer = (z.ice_timer or 0.5) - dt
@@ -2331,15 +2416,19 @@ function World:update_zombies(dt)
 						end
 					end
 					local target = find_target(self, z, plant_rows)
-					if target and def.vault and not z.vaulted and target.max_hp < VAULT_BLOCK_HP then
-						-- 撑杆僵尸：跳过第一棵普通植物，落到它左侧（高坚果挡不住）
+					local can_vault = target and target.kind ~= "TallNut"
+						and (target.kind == "WallNut" or target.max_hp < VAULT_BLOCK_HP)
+					if can_vault and def.vault and not z.vaulted then
+						-- 撑杆僵尸落到第一棵普通植物左侧，高坚果会阻挡。
 						z.vaulted = true
 						z.x = math.min(z.x, target.x - self.board.cw * 0.7)
 						emit(self, { type = "vault", kind = z.kind, row = z.row, x = z.x })
+						if def.vault_minion then
+							summon_vault_minions(self, z, def.vault_minion)
+						end
 						target = nil
 					end
 					-- 植物僵尸：边走边朝左开火（与行走/啃咬独立，所以被坚果墙挡住时也能隔墙打）
-					local cold = ((z.slow_timer or 0) > 0) and COLD_SPEED or 1
 					if def.shooter then
 						z.shoot_timer = z.shoot_timer - dt
 						if z.shoot_timer <= 0 and find_shoot_target(self, z, plant_rows) then
@@ -2359,8 +2448,6 @@ function World:update_zombies(dt)
 							emit(self, { type = "zombie_shoot", kind = z.kind, row = z.row, x = z.x, y = z.y })
 						end
 					end
-					-- 暴怒：半血以下移速与啃咬伤害各 ×1.5
-					local rage = def.rage and z.hp < z.max_hp * 0.5 and 1.5 or 1
 					if target then
 						z.state = "attack"
 						z.brain_bite_timer = nil
@@ -2390,11 +2477,12 @@ function World:update_zombies(dt)
 						end
 					elseif not z.brain_bite_timer then
 						z.state = "walk"
-						local cells = (def.speedCells or 0.13) * (self.level.speed_mult or 1)
+						local base_speed = (z.vaulted and def.vault_landed_speed) or def.speedCells or 0.13
+						local cells = base_speed * (self.level.speed_mult or 1)
 						local foot_col = math.floor((z.x - self.board.x) / self.board.cw) + 1
 						local ice = def.ice_rider and self.features[foot_col * 100 + z.row]
 						local ice_boost = (ice and ice.kind == "ice") and 1.5 or 1
-						local speed = cells * self.board.cw * (z.slow_timer > 0 and COLD_SPEED or 1) * rage * ice_boost
+						local speed = cells * self.board.cw * cold * rage * ice_boost
 						z.x = z.x - speed * dt
 					end
 					-- 到家门口：IZ 是吃脑子（玩家的目标），普通关是割草机/失败
@@ -2420,6 +2508,7 @@ function World:update_zombies(dt)
 				end
 			end
 		end
+		::continue::
 	end
 end
 
@@ -2560,6 +2649,7 @@ function World:hash()
 		mix(q(z.armor2_hp))
 		mix(z.wave or 0)
 		mix(z.flying and 1 or 0)
+		mix(z.vaulted and 1 or 0)
 		if self.iz then
 			mix(q(z.brain_bite_timer))
 		end

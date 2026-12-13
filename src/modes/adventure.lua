@@ -228,6 +228,54 @@ local function thirteenth_lawn()
 	}
 end
 
+local function fourteenth_lawn()
+	return {
+		sun = 150,
+		seed = 20261222,
+		features = {
+			{ kind = "grave", col = 9, row = 2 },
+			{ kind = "grave", col = 7, row = 4 },
+			{ kind = "grave", col = 8, row = 5 },
+		},
+		waves = {
+			{ at = 18, list = { "NormalZombie" }, rows = { 5 } },
+			{ at = 40, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 3 } },
+			{ at = 64, list = { "BucketZombie", "PolevaulterZombie" }, rows = { 5, 2 } },
+			{ at = 94, list = { "FlagZombie", "PaperZombie", "NormalZombie" }, rows = { 3, 4, 1 }, big = true },
+			{ at = 120, list = { "FootballZombie", "ConeZombie" }, rows = { 2, 4 } },
+			{ at = 148, list = { "PolevaulterZombie", "PaperZombie", "ConeZombie" }, rows = { 3, 1, 5 } },
+			{ at = 184, list = { "FlagZombie", "BucketZombie", "PolevaulterZombie", "FootballZombie", "NormalZombie" },
+				rows = { 5, 4, 2, 3, 1 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
+		},
+	}
+end
+
+local function fifteenth_lawn()
+	return {
+		sun = 150,
+		seed = 20261223,
+		pre = {
+			{ id = "SnowPeaShooter", col = 1, row = 2 },
+			{ id = "SnowPeaShooter", col = 4, row = 2 },
+		},
+		features = {
+			{ kind = "grave", col = 8, row = 1 },
+			{ kind = "grave", col = 9, row = 3 },
+			{ kind = "grave", col = 7, row = 5 },
+		},
+		waves = {
+			{ at = 16, list = { "ConeZombie" }, rows = { 2 } },
+			{ at = 39, list = { "NormalZombie", "ConeZombie" }, rows = { 4, 1 } },
+			{ at = 65, list = { "PaperZombie", "BucketZombie" }, rows = { 3, 5 } },
+			{ at = 96, list = { "FlagZombie", "DancerPolZombie", "NormalZombie" }, rows = { 4, 2, 1 }, big = true },
+			{ at = 123, list = { "FootballZombie", "PaperZombie" }, rows = { 5, 3 } },
+			{ at = 151, list = { "DancerPolZombie", "ConeZombie", "NormalZombie" }, rows = { 4, 2, 1 } },
+			{ at = 188, list = { "FlagZombie", "DancerPolZombie", "FootballZombie", "BucketZombie", "PaperZombie" },
+				rows = { 1, 2, 3, 5, 4 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
@@ -242,6 +290,8 @@ local stages = {
 	{ level = eleventh_lawn, scene = "Night", rewards = { "HypnoShroom", "Gravebuster" } },
 	{ level = twelfth_lawn, scene = "Night", rewards = { "fertilizer" } },
 	{ level = thirteenth_lawn, scene = "Night", rewards = { "ScaredyShroom" } },
+	{ level = fourteenth_lawn, scene = "Night", rewards = { "IceShroom" } },
+	{ level = fifteenth_lawn, scene = "Night", rewards = { "DoomShroom" }, hint = "adventure.freeze_lesson" },
 }
 
 function M.can_enter(stage, cleared)
@@ -322,6 +372,7 @@ function M.plan(stage, cleared, picks)
 	level.present_plants = mains.Present and PRESENT_PLANTS or nil
 	level.glove_enabled = cleared >= GLOVE_UNLOCK_STAGE
 	level.glove_cd = 10
+	level.adventure_hint = cleared < stage and spec.hint or nil
 	if stage > FERTILIZER_UNLOCK_STAGE then
 		level.fertilizer_interval = 70
 	end

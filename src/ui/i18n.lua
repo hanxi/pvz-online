@@ -126,6 +126,7 @@ local DICT = {
 		["adventure.reward_separator"] = "、",
 		["adventure.glove_unlocked"] = "已解锁手套",
 		["adventure.fertilizer_unlocked"] = "已解锁肥料",
+		["adventure.freeze_lesson"] = "观察第二行的寒冰射手。冰豆命中会积累冻结值，达到上限后僵尸会冻住。冰豆对冻住的僵尸造成四倍伤害。",
 		["adventure.save_failed"] = "进度保存失败",
 		["adventure.save_retry"] = "重试保存",
 
@@ -282,6 +283,7 @@ local DICT = {
 		["adventure.reward_separator"] = ", ",
 		["adventure.glove_unlocked"] = "Glove unlocked",
 		["adventure.fertilizer_unlocked"] = "Fertilizer unlocked",
+		["adventure.freeze_lesson"] = "Watch the Snow Peas in row two. Ice peas build up freeze points. Once a zombie freezes, ice peas deal quadruple damage to it.",
 		["adventure.save_failed"] = "Could not save progress",
 		["adventure.save_retry"] = "Retry saving",
 

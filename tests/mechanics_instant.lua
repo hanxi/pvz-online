@@ -84,27 +84,41 @@ do
 	H.check("邻行僵尸存活", other.state ~= "die")
 end
 
--- 4) global：全场
-H.section("global")
+-- 4) 毁灭菇的范围以种下的格子为中心。
+H.section("DoomShroom")
 do
-	local w = night()
-	local a = zombie_at(w, "NormalZombie", 1, 8)
-	local b = zombie_at(w, "NormalZombie", 5, 2)
-	put(w, "DoomShroom", 5, 5)
-	H.tick(w, 1.3)
-	H.check("全场僵尸死亡", a.state == "die" and b.state == "die")
+	local w = night({ deck = { "DoomShroom", "PeaShooter" } })
+	local near = zombie_at(w, "FootballZombie", 1, 6)
+	local far = zombie_at(w, "NormalZombie", 5, 9)
+	local doom = put(w, "DoomShroom", 4, 3)
+	w:trigger_instant(doom, Rules.plants.DoomShroom)
+	H.check("灰烬在范围内按本体斩杀有盔甲的目标", near.state == "die")
+	H.check("圆外僵尸未受伤", far.hp == far.max_hp)
+	local crater = w:feature_at(4, 3)
+	H.check("毁灭菇留下 180 秒弹坑", crater and crater.kind == "crater" and crater.timer == 180)
+	H.check("弹坑占格", not w:can_plant(4, 3, "PeaShooter"))
+end
+do
+	local w = H.world({ scene = "Pool", deck = { "LilyPad", "DoomShroom" } })
+	put(w, "LilyPad", 4, 3)
+	local doom = put(w, "DoomShroom", 4, 3)
+	w:trigger_instant(doom, Rules.plants.DoomShroom)
+	H.check("水格清除同格睡莲且无弹坑", not w:plant_at(4, 3) and not w:feature_at(4, 3))
 end
 
--- 5) freeze：不造成伤害，冻结 4s
+-- 5) freeze：地面伤害和冻结、寒冷分别结算。
 H.section("freeze")
 do
 	local w = night()
 	local z = zombie_at(w, "NormalZombie", 3, 4)
+	local flying = zombie_at(w, "BalloonZombie", 2, 8)
 	put(w, "IceShroom", 4, 3)
 	H.tick(w, 1.6)
-	H.check("冻结不改血量", z.hp == z.max_hp, ("hp=%d/%d"):format(z.hp, z.max_hp))
+	H.eq("寒冰菇对地面造成 20 点伤害", z.max_hp - z.hp, 20)
+	H.check("寒冰菇冻结飞行目标且不扣血", flying.freeze_timer > 0 and flying.hp == flying.max_hp)
 	H.check("冻结计时约 4s", z.freeze_timer > 3.5 and z.freeze_timer <= 4.0,
 		tostring(z.freeze_timer))
+	H.eq("冻结期间保留完整的 10 秒寒冷", z.slow_timer, 10)
 end
 
 -- 6) IceDoom：global + freeze
@@ -219,6 +233,24 @@ do
 	mushroom.hp = 1
 	H.tick(w, 4.0)
 	H.check("射死清醒的魅惑菇时保持敌对", w:plant_at(2, 1) == nil and not shooter.charmed)
+end
+do
+	local w = night()
+	local ally = zombie_at(w, "NormalZombie", 2, 4)
+	put(w, "HypnoShroom", 4, 2)
+	local opponent = zombie_at(w, "ConeZombie", 2, 4)
+	opponent.x = ally.x + 42
+	local ally_start, opponent_start = ally.hp, opponent.hp
+	H.tick(w, 0.7)
+	H.check("魅惑后双方接战并各自掉血", ally.charmed and ally.hp < ally_start
+		and opponent.hp < opponent_start and ally.state == "attack" and opponent.state == "attack")
+	opponent.x = ally.x + w.board.cw * 2
+	H.tick(w, 0.25)
+	H.check("距离拉开后恢复相向行走", ally.state == "walk" and opponent.state == "walk")
+	ally.hp = 1
+	opponent.x = ally.x + 12
+	w:tick(1 / 60)
+	H.check("魅惑友军阵亡不计入击杀数", ally.state == "die" and w.stats.killed == 0)
 end
 
 -- 12) sun：爆炸产阳光

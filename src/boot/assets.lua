@@ -241,6 +241,11 @@ function M.level_need(stage_id, authored)
 				seen[next_doll] = true
 				ids[#ids + 1] = next_doll
 			end
+			local minion = def and def.vault_minion
+			if minion and not seen[minion] then
+				seen[minion] = true
+				ids[#ids + 1] = minion
+			end
 		end
 	end
 	for _, id in ipairs(ids) do

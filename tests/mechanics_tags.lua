@@ -135,17 +135,41 @@ end
 
 H.section("僵尸召唤")
 do
-	local w = world("Day")
-	local summoner = z(w, "DancerPolZombie", 1, 8)
-	summoner.x = w.board.right - 20
+	local w = world("Day", { "WallNut", "TallNut" })
+	local summoner = z(w, "DancerPolZombie", 3, 9)
 	H.tick(w, 12.2)
-	local summoned = 0
+	H.check("舞王撑杆走满 12 秒仍不定时召唤", #w.zombies == 1 and not summoner.vaulted)
+	local target = H.plant(w, "WallNut", 5, 3)
+	summoner.x = target.x + 5
+	w:tick(1 / 60)
+	local positions = {}
 	for _, zombie in ipairs(w.zombies) do
-		if zombie.summoned then
-			summoned = summoned + 1
+		if zombie.summoned and zombie.kind == "DancePolZombie2" then
+			local col, row = w.board:cell_at(zombie.x, zombie.y - 1)
+			positions[col * 100 + row] = true
 		end
 	end
-	H.check("召唤出小兵", summoned >= 1, tostring(summoned))
+	H.check("成功翻越后在落点上下左右召唤伴舞撑杆", summoner.vaulted and #w.zombies == 5
+		and positions[402] and positions[303] and positions[503] and positions[404])
+	local x = summoner.x
+	H.tick(w, 1)
+	H.check("舞王失去撑杆后每秒走 0.08 格", math.abs(x - summoner.x - w.board.cw * 0.08) < 1e-6)
+end
+do
+	local w = world("Day", { "TallNut" })
+	local wall = H.plant(w, "TallNut", 5, 3)
+	local summoner = z(w, "DancerPolZombie", 3, 5)
+	summoner.x = wall.x + 5
+	H.tick(w, 1)
+	H.check("高坚果挡下舞王撑杆及其召唤", not summoner.vaulted and #w.zombies == 1)
+end
+do
+	local w = world("Pool", { "WallNut" })
+	H.plant(w, "WallNut", 3, 2)
+	local summoner = z(w, "DancerPolZombie", 2, 3)
+	w:tick(1 / 60)
+	H.check("伴舞撑杆仅出现在有效陆地格", summoner.vaulted and #w.zombies == 4
+		and w.zombies[2].row == 1 and w.zombies[3].row == 2 and w.zombies[4].row == 2)
 end
 
 H.section("僵尸亡语")

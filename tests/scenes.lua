@@ -993,12 +993,14 @@ do
 		return false
 	end
 
-	local function finish_adventure(battle, extra_defense)
+	local function finish_adventure(battle, extra_defense, defend)
 		battle.intro_active = false
 		local w = battle.world
 		w.auto_sun = true
 		for tick = 1, 60 * 310 do
-			if tick % 15 == 0 and not (extra_defense and extra_defense(w))
+			if tick % 15 == 0 and defend then
+				defend(w)
+			elseif tick % 15 == 0 and not (extra_defense and extra_defense(w))
 				and not (w.board.nightTint and night_defense(w))
 				and not (battle.adventure_stage >= 7 and active_defense(w)) then
 				for row = 1, w.board.rows do
@@ -1440,6 +1442,93 @@ do
 	finish_adventure(thirteenth_battle, armor_defense)
 	check("第 13 关通关解锁胆小菇", first_reward(thirteenth_battle) == "ScaredyShroom"
 		and Save.adventure_cleared() == 13 and Adventure.cards(13)[27].kind == "ScaredyShroom")
+
+	local function night_flags(w)
+		local count = 0
+		for _, wave in ipairs(w.level.waves) do
+			if wave.big then
+				count = count + 1
+			end
+		end
+		return count
+	end
+	local tough_zombies = { BucketZombie = true, PaperZombie = true, FootballZombie = true, DancerPolZombie = true }
+	local function late_night_defense(w)
+		for _, row in ipairs({ 3, 2, 4, 1, 5 }) do
+			if w:plant(1, row, "SunFlower") then
+				return
+			end
+		end
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and not zombie.charmed and tough_zombies[zombie.kind] then
+				local col, row = w.board:cell_at(zombie.x, zombie.y - 1)
+				if col and zombie.hp <= 1800
+					and (w:plant(col, row, "CherryBomb") or w:plant(col - 1, row, "CherryBomb")) then
+					return
+				end
+				if col and w:plant(col - 1, row, "HypnoShroom") then
+					return
+				end
+			end
+		end
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and not zombie.charmed then
+				local row = zombie.row
+				for col = 6, 2, -1 do
+					if zombie.x > w.board:col_center(col) + 30 and w:plant(col, row, "SmallPuff") then
+						return
+					end
+				end
+				if w:plant(2, row, "ScaredyShroom") or w:plant(3, row, "FumeShroom")
+					or w:plant(5, row, "WallNut") then
+					return
+				end
+			end
+		end
+	end
+	Save.reset()
+	local fourteenth_battle = setmetatable({}, { __index = Battle })
+	fourteenth_battle:enter(app, { adventure_stage = 14, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 27 } })
+	local night14 = fourteenth_battle.world
+	check("第 14 关接续夜战，开局 150 阳光，两旗且可选胆小菇",
+		night14.board.key == "Night" and night14.sun == 150 and night_flags(night14) == 2
+		and fourteenth_battle.hud.cards[9].kind == "ScaredyShroom")
+	assert(night14:plant(2, 5, "ScaredyShroom"))
+	finish_adventure(fourteenth_battle, nil, late_night_defense)
+	check("第 14 关通关后解锁寒冰菇", first_reward(fourteenth_battle) == "IceShroom"
+		and Save.adventure_cleared() == 14)
+	click_button(fourteenth_battle, fourteenth_battle.result_buttons[1])
+	check("第 14 关下一关按钮打开第 15 关选卡", SWITCH and SWITCH.name == "seed_select"
+		and SWITCH.params.adventure_stage == 15)
+
+	Save.reset()
+	local fifteenth_battle = setmetatable({}, { __index = Battle })
+	local fifteenth = { adventure_stage = 15, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 27, 29 } }
+	fifteenth_battle:enter(app, fifteenth)
+	fifteenth_battle.intro_active = false
+	fifteenth_battle:frame(app, 0)
+	local lesson15 = fifteenth_battle.world
+	check("第 15 关显示冻结提示，两旗且可选寒冰菇",
+		lesson15.board.key == "Night" and lesson15.sun == 150 and night_flags(lesson15) == 2
+		and fifteenth_battle.hud.cards[10].kind == "IceShroom" and fifteenth_battle.tips ~= nil)
+	fifteenth_battle:mouse_button(app, 0, 1, 960, 540)
+	check("关闭提示后进入实战，示范植物留在草坪", not fifteenth_battle.tips
+		and lesson15:plant_at(1, 2).kind == "SnowPeaShooter" and lesson15:plant_at(4, 2).kind == "SnowPeaShooter")
+	local first = nil
+	for _ = 1, 60 * 37 do
+		lesson15:tick(1 / 60)
+		first = first or lesson15.zombies[1]
+		if first and first.freeze_cap == 200 then
+			break
+		end
+	end
+	check("示范冰豆叠满冻结值，下一次冻结上限升至 200", first and first.freeze_value == 0
+		and first.freeze_cap == 200 and first.freeze_timer > 0)
+	fifteenth_battle:enter(app, fifteenth)
+	finish_adventure(fifteenth_battle, nil, late_night_defense)
+	check("第 15 关通关后解锁毁灭菇", first_reward(fifteenth_battle) == "DoomShroom"
+		and Save.adventure_cleared() == 15 and Adventure.cards(15)[31].kind == "DoomShroom")
+	check("重玩第 15 关不再显示初次冻结提示", not assert(Adventure.plan(15, 15, { 19 })).adventure_hint)
 
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)

@@ -342,9 +342,14 @@ function M:enter(app, params)
 	-- 关卡 tips：只在首次进入时弹；清完富文本后分页。
 	self.tips = nil
 	self.tips_t = 0
-	if not (params and params.skip_tips) and self.stage_id and self.level.tips
-		and not Save.tip_seen(self.stage_id) then
-		local pages = Tips.pages(self.level.tips, 300)
+	local tip_text
+	if self.level.adventure_hint then
+		tip_text = i18n.t(self.level.adventure_hint)
+	elseif self.stage_id and not Save.tip_seen(self.stage_id) then
+		tip_text = self.level.tips
+	end
+	if tip_text and not (params and params.skip_tips) then
+		local pages = Tips.pages(tip_text, 300)
 		if #pages > 0 then
 			self.tips = { pages = pages, page = 1 }
 			self.tips_panel = theme.card(TIP_X, TIP_Y, TIP_W, TIP_H)

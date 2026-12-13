@@ -167,7 +167,9 @@ function Actors:update(world, dt)
 		if actor then
 			actor.entity = plant
 			local rig = actor.rig
-			if plant.anim == "shoot" and rig:has_state("shoot") then
+			if plant.anim == "scaredidle" and rig:has_state("scaredidle") then
+				rig:play("scaredidle")
+			elseif plant.anim == "shoot" and rig:has_state("shoot") then
 				rig:play("shoot", true)
 			elseif rig.state == "shoot" and rig.time < rig:clip_length() then
 				-- 逻辑层的发射计时（0.5s）比 shoot clip（约 1.03s）短，

@@ -14,6 +14,7 @@
 --   platform  tags 含「载具」                睡莲/花盆
 --   support   其余                           静态阻挡（未知机制的最小可玩兜底）
 local M = {}
+local VAULT_LANDED_SPEED = { PolevaulterZombie = 0.08, DancerPolZombie = 0.08, DancePolZombie2 = 0.08 }
 
 local Traits = require "src.battle.traits"
 
@@ -328,6 +329,8 @@ local function project_zombie(id, z)
 		-- 「植物僵尸」会边走向左开火；「冲刺」遇到普通植物可以翻越一次
 		shooter = not NUT_ZOMBIES[id] and has_tag(tags, "植物僵尸"),
 		vault = has_tag(tags, "冲刺"),
+		vault_minion = id == "DancerPolZombie" and "DancePolZombie2" or nil,
+		vault_landed_speed = VAULT_LANDED_SPEED[id],
 		-- tag 消费：磁力吸铁、召唤/亡语、玩偶匣/樱桃爆炸、暴怒、沉默。
 		metal = has_tag(tags, "铁器僵尸"),
 		summoner = has_tag(tags, "召唤"),

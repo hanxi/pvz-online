@@ -209,6 +209,21 @@ do
 	H.check("本体先归零时铁门僵尸死亡", door.state == "die")
 end
 
+H.section("胆小菇")
+do
+	local w = night({ "ScaredyShroom" })
+	local plant = H.plant(w, "ScaredyShroom", 2, 2)
+	local target = z(w, "NormalZombie", 2, 8)
+	local nearby = z(w, "NormalZombie", 3, 3)
+	H.tick(w, 2)
+	H.eq("隔壁行的敌人靠近时停止开火", #w.projectiles, 0)
+	H.eq("靠近时进入缩头状态", plant.anim, "scaredidle")
+	H.eq("躲避期间远处目标未受伤", hp_lost(target), 0)
+	nearby.charmed = true
+	H.tick(w, 5)
+	H.check("附近只有魅惑僵尸时恢复远射", hp_lost(target) > 0 and plant.anim ~= "scaredidle")
+end
+
 H.section("忧郁菇 3x3")
 do
 	local w = night({ "GloomShroom" })
