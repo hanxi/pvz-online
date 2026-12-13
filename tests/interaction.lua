@@ -1215,13 +1215,70 @@ do
 	roller.x = umbrella.x + 10
 	w:update_zombies(1 / 60)
 	H.check("机械保龄球撞伞后停止滚动", roller.roll_stopped and umbrella.hp == umbrella.max_hp)
+end
+
+H.section("瓜跳蓄力、运动与断杆")
+do
+	local w = H.world({ scene = "Day" })
+	local high = w:place_preplant { id = "TallNut", col = 6, row = 1 }
+	local leaf = w:place_preplant { id = "Umbrellaleaf", col = 4, row = 2 }
 	local jumper = w:spawn_zombie("SuperPogoZombie", 1)
 	local x = w.board:col_center(8)
+	local cw = w.board.cw
 	jumper.x = x
 	H.tick(w, 299 / 60)
-	H.check("瓜跳蓄力不足五秒时停在原地", jumper.x == x and not jumper.big_jump_done)
+	H.check("瓜跳蓄力不足五秒时停在原地", jumper.x == x and jumper.state == "pogo_charge")
 	H.tick(w, 1 / 60)
-	H.near("瓜跳蓄满跨越 320/135 格", jumper.x, x - 320 / 135 * w.board.cw)
+	H.check("瓜跳蓄满五秒触发起跳动画，等待下一帧位移", jumper.x == x and jumper.big_jump_vy == 6)
+	H.tick(w, 36 / 60)
+	H.near("大跳到顶点时升高 1.8 Unity 单位", jumper.big_jump_height or 0, 1.8)
+	H.near("大跳前半段以每秒 4.25 Unity 单位向左移动", jumper.x, x - 2.55 / 1.35 * cw)
+	H.tick(w, 36 / 60)
+	H.near("平地大跳约 1.2 秒落地，横移 5.1 Unity 单位", jumper.x, x - 5.1 / 1.35 * cw)
+	H.check("大跳无视高坚果，邻行的基础叶子保护伞不夺杆",
+		jumper.big_jump_done and not jumper.big_jump_vy and jumper.metal and high.hp == high.max_hp
+		and leaf.hp == leaf.max_hp and leaf.anim ~= "block")
+end
+
+do
+	local w = H.world({ scene = "Day" })
+	local umbrella = w:place_preplant { id = "CornUmbrella", col = 7, row = 3 }
+	local jumper = H.spawn(w, "SuperPogoZombie", 3)
+	local neighbor = H.spawn(w, "NormalZombie", 3)
+	local other_row = H.spawn(w, "NormalZombie", 4)
+	local driver = H.spawn(w, "DriverZombie", 3)
+	local cw = w.board.cw
+	jumper.x, neighbor.x, other_row.x, driver.x = umbrella.x, umbrella.x - cw, umbrella.x, umbrella.x + cw
+	w:update_zombies(1 / 60)
+	H.check("同格瓜跳在受到伞击前已开始蓄力", jumper.big_jump_left and jumper.metal)
+	local jumper_x, neighbor_x, other_x, driver_x = jumper.x, neighbor.x, other_row.x, driver.x
+	w:update_plants(1 / 60)
+	H.check("黄油保护伞夺杆并取消蓄力，留下西瓜防具",
+		not jumper.metal and not jumper.big_jump_left and jumper.armor_hp == 1060 and not jumper.butter_timer)
+	H.near("黄油保护伞把瓜跳向右推 2 Unity 单位", jumper.x, jumper_x + 2 / 1.35 * cw)
+	H.check("击退波只打同行范围内的地面目标并按数量扣 150 韧性",
+		neighbor.x > neighbor_x and neighbor.hp == neighbor.max_hp - 40 and neighbor.butter_timer == 2
+		and other_row.x == other_x and driver.x == driver_x and umbrella.hp == umbrella.max_hp - 150)
+	local hp = umbrella.hp
+	w:update_plants(1 / 60)
+	H.eq("一秒冷却内不重复结算击退", umbrella.hp, hp)
+end
+
+do
+	local w = H.world({ scene = "Day" })
+	local jumper = H.spawn(w, "SuperPogoZombie", 3)
+	jumper.x = w.board:col_center(7)
+	w:update_zombies(5)
+	w:update_zombies(1 / 60)
+	local umbrella = w:place_preplant { id = "CornUmbrella", col = 7, row = 3 }
+	w:update_plants(1 / 60)
+	H.check("大跳状态跳过黄油保护伞的自动击退", jumper.metal and jumper.big_jump_vy and umbrella.hp == umbrella.max_hp)
+	w:remove_plant(umbrella)
+	local magnet = w:place_preplant { id = "Magnetshroom", col = 8, row = 3 }
+	magnet.asleep = false
+	w:update_plants(1 / 60)
+	H.check("空中被磁力菇吸杆时就地落下并保留护甲",
+		not jumper.metal and not jumper.big_jump_vy and not jumper.big_jump_height and jumper.armor_hp == 1100)
 end
 
 H.section("机械保龄球亡语与碎片")

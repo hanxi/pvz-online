@@ -160,6 +160,16 @@ Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体�
 
 `AnimCatch` 在 `0x225a270–0x225a324` 重新查询标靶的一格植物，按 `Stealable` 过滤后随机抓取一株。该格补种的植物可被带走，移走的植物留在新格。命中内层时保留同格南瓜和花盆。魅惑标志在 `0x225a1ec–0x225a1f0` 令抓取跳过选株。IZ 使用的 `BySteal` 死亡原因在 `Plant.Die` 的 `0x20da448–0x20da464` 仍可触发阳光掉落。
 
+### 瓜跳蓄力、轨迹与保护伞击退
+
+`SuperPogoZombie.Update`（`0x22a0014`）在可跳区间内停住刚体，按实际帧时间累计蓄力至 5 秒。`0x22a0180–0x22a01ac` 触发大跳动画并写入初速。APK 的 `jump2` 动画（pathId 5959）在第 0 帧触发 `BigJump`，切换为 `Polo_bigJump`。Lua 以棋盘第 5 列中心至末列中心左侧 10.5/135 格作为蓄力区间，暂按普通冒险的 5 秒处理。 [瓜跳僵尸](https://wiki.biligame.com/pvzrh/瓜跳僵尸)
+
+`0x22a019c–0x22a01ac` 写入的速度向量为每秒向左 4.25 Unity 单位、向上 6 Unity 单位。重力系数为 10，来源为 `Zombie` 构造函数的 `0x22ca078–0x22ca07c`。`PositionUpdate`（`0x22a022c`）逐帧施加速度，并在下落时调用 `Mouse.GetLandY` 查询高度。平地理想轨迹约 1.2 秒、横移 5.1 Unity 单位，即约 3.78 格。Lua 用 60 Hz 维护飞行状态，以 `Mouse.GetLandY` 的 0.22 斜率近似屋顶落点，再映射到项目网格。4.1 的理想距离与 Wiki 机制栏的约 320 像素有出入，精确落地帧、屋顶起点高度和空中弹道碰撞仍待实机核对。 [瓜跳僵尸](https://wiki.biligame.com/pvzrh/瓜跳僵尸)
+
+基础 `Umbrellaleaf` 的拦截入口为投掷物 `Block` 和蹦极 `BlockBungi`。黄油保护伞的 `CornUmbrella.OnTriggerStay2D`（`0x212477c`）由同行接触触发，设 1 秒冷却。`BlockZombies`（`0x2124a44`）查询 2 Unity 单位半径内的同行僵尸，排除载具，并对普通跳跳和瓜跳调用 `LoseJumper`。`Plant.SearchUniqueZombie`（`0x20ddc90`）的状态筛选排除大跳腾空状态。Lua 用本格近似触发范围。基础击退为 2 Unity 单位及 40 伤害，保护伞花盆把击退改为 3 Unity 单位。一次击退 1 只、2–4 只、5 只及以上时，伞分别扣 100、150、250 韧性。 [黄油保护伞](https://wiki.biligame.com/pvzrh/黄油保护伞) · [叶子保护伞](https://wiki.biligame.com/pvzrh/叶子保护伞)
+
+`SuperPogoZombie.LoseJumper`（`0x22a0674`）沿用独立的一类防具池，断杆时终止空中速度并校正落脚点。Lua 的磁吸断杆在当前横坐标落地，黄油保护伞击退也保留西瓜防具剩余韧性。
+
 ## 冒险机械保龄球与机械坚果
 
 下列数值来自 4.1 ARM64 指令，地址为相对 `libil2cpp.so` 的 RVA。本轮复核采用静态分析。原版的碰撞体尺寸、屋顶落点和动画时序仍需实机测量。

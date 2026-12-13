@@ -2645,6 +2645,22 @@ do
 		if stage == 42 then
 			battle.intro_active = false
 			battle:close_tips()
+			local barrier = w:place_preplant { id = "TallNut", col = 6, row = 5 }
+			local jumper = w:spawn_zombie("SuperPogoZombie", 5)
+			local start_x = w.board:col_center(8)
+			jumper.x = start_x
+			for _ = 1, 300 do battle.host:advance() end
+			check("第 42 关瓜跳在屋顶原地蓄满五秒后起跳", jumper.x == start_x and jumper.big_jump_vy == 6)
+			for _ = 1, 40 do battle.host:advance() end
+			check("第 42 关屋顶大跳分帧推进并越过斜坡上的高坚果",
+				(jumper.big_jump_height or 0) > 0 and jumper.x < barrier.x and barrier.hp == barrier.max_hp)
+			for _ = 1, 56 do battle.host:advance() end
+			check("第 42 关瓜跳落地后保留弹跳杆且大跳只触发一次",
+				not jumper.big_jump_vy and jumper.metal and jumper.big_jump_done)
+			battle:enter(app, params)
+			w = battle.world
+			battle.intro_active = false
+			battle:close_tips()
 			local function coffee(col, row)
 				battle:key(app, 69, 1)
 				local x = w.board:col_center(col)

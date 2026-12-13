@@ -1761,6 +1761,19 @@ local function pogo_armed(zombie)
 	return POGO_ZOMBIES[zombie.kind] and zombie.metal
 end
 
+local function lose_pogo_jumper(zombie)
+	zombie.metal, zombie.vault_blocked = false, true
+	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
+	if zombie.state == "pogo_charge" then
+		zombie.state = "walk"
+	end
+end
+
+local function can_butter(zombie)
+	return not (pogo_armed(zombie) or zombie.underground or zombie.bungi_timer
+		or zombie.kind == "MachineNutZombie" or zombie.kind == "IronGargantuar")
+end
+
 local function freeze_zombie(self, zombie, seconds)
 	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie" or zombie.kind == "KirovZombie"
 		or zombie.kind == "IronGargantuar"
@@ -1817,6 +1830,7 @@ local function charm_zombie(self, zombie)
 	zombie.charmed = true
 	zombie.state = "walk"
 	zombie.anim = "walk"
+	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.freeze_timer = 0
 	zombie.slow_timer = 0
 	zombie.cold = false
@@ -3215,7 +3229,7 @@ local function update_magnet(self, plant, dt, basic)
 	elseif best.kind == "MinerZombie" then
 		best.underground = false
 	elseif POGO_ZOMBIES[best.kind] then
-		best.vault_blocked = true
+		lose_pogo_jumper(best)
 	end
 	best.metal = false
 	if best.hp <= 0 or MAGNET_FATAL_ARMOR[best.kind] then
@@ -3364,6 +3378,53 @@ local function scares_plant(self, plant)
 	return false
 end
 
+local function umbrella_push_target(self, plant, zombie)
+	return zombie.row == plant.row and flat_target(self, zombie, false) and not zombie.bungi_timer
+		and not zombie.big_jump_vy and not Rules.zombies[zombie.kind].vehicle
+end
+
+local function update_corn_umbrella(self, plant)
+	if self.time + 1e-9 < (plant.umbrella_ready_at or 0) then
+		return
+	end
+	local cell_width = self.board.cw
+	local triggered = false
+	for _, zombie in ipairs(self.zombies) do
+		if umbrella_push_target(self, plant, zombie) and math.abs(zombie.x - plant.x) <= cell_width / 2 then
+			triggered = true
+			break
+		end
+	end
+	if not triggered then
+		return
+	end
+	plant.umbrella_ready_at = self.time + 1
+	umbrella_block(self, plant)
+	local pot = plant.on and plant.on.kind == "UmbrellaPot"
+	local pushed, limit = 0, self.board.right + 40
+	for index = 1, #self.zombies do
+		local zombie = self.zombies[index]
+		if umbrella_push_target(self, plant, zombie) and math.abs(zombie.x - plant.x) <= 2 / 1.35 * cell_width then
+			pushed = pushed + 1
+			if not damage_zombie(self, zombie, 40, "umbrella") then
+				if can_butter(zombie) then
+					zombie.butter_timer = math.max(zombie.butter_timer or 0, pot and 4 or 2)
+				end
+				if zombie.x < limit then
+					zombie.x = math.min(limit, zombie.x + (pot and 3 or 2) / 1.35 * cell_width)
+				end
+				if POGO_ZOMBIES[zombie.kind] then
+					lose_pogo_jumper(zombie)
+				end
+			end
+		end
+	end
+	damage_plant(self, plant, pushed == 1 and 100 or pushed <= 4 and 150 or 250, "zombie_damage")
+	if plant.hp <= 0 then
+		self:remove_plant(plant, "zombie_damage")
+	end
+end
+
 function World:update_plants(dt)
 	-- 连锁爆炸可能在一株植物更新时移除多株，保留本帧的遍历顺序。
 	local updates, count = self._plant_updates, #self.plants
@@ -3393,6 +3454,8 @@ function World:update_plants(dt)
 		elseif plant.asleep then
 			-- 白天睡觉的蘑菇：不射击、不生产、不跑 tag 周期。
 			plant.anim = "idle"
+		elseif plant.kind == "CornUmbrella" then
+			update_corn_umbrella(self, plant)
 		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
 			or def.effect == "pull" then
 			self:update_effect_plant(plant, def, dt)
@@ -3702,8 +3765,7 @@ function World:update_projectiles(dt)
 				elseif hostile(target) and not target.flying then
 					local damage = p.execution and target.hp - target.armor2_hp <= p.execution and 1000000 or p.dmg
 					local killed = damage_zombie(self, target, damage, "lob", true, p)
-					if not killed and p.kind == "butter" and not (pogo_armed(target) or target.underground
-						or target.bungi_timer or target.kind == "MachineNutZombie" or target.kind == "IronGargantuar") then
+					if not killed and p.kind == "butter" and can_butter(target) then
 						target.butter_timer = 4
 					end
 					if p.coin_on_hit then
@@ -4174,6 +4236,49 @@ local function check_lawn_edge(self, zombie)
 	end
 end
 
+local function pogo_ground_height(board, x)
+	if (board.slope_columns or 0) > 0 then
+		local x_from_slope = (x - board:col_center(5)) * 1.35 / board.cw
+		return math.min(0, x_from_slope) * 0.22
+	end
+	return 0
+end
+
+local function update_pogo_big_jump(self, zombie, dt)
+	local board = self.board
+	local vy = zombie.big_jump_vy
+	if vy then
+		local start_x, start_height = zombie.x, zombie.big_jump_height
+		local end_x = start_x - board.cw * (4.25 / 1.35) * dt
+		local height = start_height + vy * dt - 5 * dt * dt
+			+ pogo_ground_height(board, start_x) - pogo_ground_height(board, end_x)
+		zombie.big_jump_vy = vy - 10 * dt
+		if zombie.big_jump_vy < 0 and height <= 1e-9 then
+			-- 在帧内落地时只推进到轨迹与地面的交点。
+			local fraction = start_height > 0 and math.min(1, start_height / (start_height - height)) or 0
+			zombie.x = start_x + (end_x - start_x) * fraction
+			zombie.big_jump_vy, zombie.big_jump_height = nil, nil
+		else
+			zombie.x, zombie.big_jump_height = end_x, height
+		end
+		return true
+	end
+	local limit = board:col_center(board.cols) - board.cw * 10.5 / 135
+	if zombie.big_jump_done or zombie.x > limit or zombie.x < board:col_center(5) then
+		return false
+	end
+	zombie.state = "pogo_charge"
+	zombie.big_jump_left = (zombie.big_jump_left or 5) - dt
+	if zombie.big_jump_left <= 1e-9 then
+		zombie.state = "walk"
+		zombie.big_jump_done, zombie.big_jump_left = true, nil
+		-- jump2 第 0 帧触发 BigJump，下一逻辑帧开始以初速推进。
+		zombie.big_jump_vy, zombie.big_jump_height = 6, 0
+		emit(self, { type = "vault", kind = zombie.kind, row = zombie.row, x = zombie.x })
+	end
+	return true
+end
+
 function World:update_zombies(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	local duel_rows
@@ -4328,21 +4433,7 @@ function World:update_zombies(dt)
 					if z.basketballs and catapult_fire(self, z, plant_rows[z.row], dt * cold * (self.level.speed_mult or 1)) then
 						goto continue
 					end
-					if z.kind == "SuperPogoZombie" and pogo_armed(z) and not z.big_jump_done
-						and z.x <= self.board:col_center(self.board.cols) - self.board.cw * 10.5 / 135
-						and z.x >= self.board:col_center(5) then
-						z.big_jump_left = (z.big_jump_left or 5) - dt
-						if z.big_jump_left <= 1e-9 then
-							z.big_jump_done = true
-							z.x = math.max(self.board.left + 8, z.x - self.board.cw * 320 / 135)
-							local col = self.board:cell_at(z.x, z.y - 1)
-							local umbrella = col and umbrella_for(self, col, z.row)
-							if umbrella then
-								umbrella_block(self, umbrella)
-								z.metal, z.vault_blocked = false, true
-							end
-							emit(self, { type = "vault", kind = z.kind, row = z.row, x = z.x })
-						end
+					if z.kind == "SuperPogoZombie" and pogo_armed(z) and update_pogo_big_jump(self, z, dt) then
 						goto continue
 					end
 					if z.kind == "MachineNutZombie" then
@@ -4411,7 +4502,7 @@ function World:update_zombies(dt)
 						if not whale and blocks_vault(target) then
 							z.vault_blocked = true
 							if POGO_ZOMBIES[z.kind] then
-								z.metal = false
+								lose_pogo_jumper(z)
 							end
 						else
 							z.vaulted = true
@@ -4753,6 +4844,9 @@ function World:hash()
 			mix(p.gloom_left)
 			mix(q(p.gloom_wait))
 		end
+		if p.umbrella_ready_at then
+			mix(q(p.umbrella_ready_at))
+		end
 		if p.kind == "PeaSunflower" then
 			mix(p.sun_shots or 0)
 			mix(q(p.production_timer))
@@ -4838,6 +4932,10 @@ function World:hash()
 			if z.kind == "SuperPogoZombie" then
 				mix(q(z.big_jump_left))
 				mix(z.big_jump_done and 1 or 0)
+				if z.big_jump_vy then
+					mix(q(z.big_jump_vy))
+					mix(q(z.big_jump_height))
+				end
 			end
 		end
 		if z.bungi_timer then

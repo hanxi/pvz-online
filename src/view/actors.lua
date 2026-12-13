@@ -183,6 +183,11 @@ function Actors.state_for(zombie, rig)
 			return "walk2"
 		end
 	end
+	if zombie.big_jump_vy and rig:has_state("jump2") then
+		return "jump2", true
+	elseif zombie.state == "pogo_charge" then
+		return "idle"
+	end
 	if (zombie.kind == "PogoZombie" or zombie.kind == "SuperPogoZombie") and zombie.metal then
 		return "walk"
 	end
@@ -347,6 +352,9 @@ function Actors:draw_zombies(batch, world)
 		end
 		local actor = self.zombies[zombie.id]
 		local foot = world.board:screen_y(zombie.x, zombie.y)
+		if zombie.state ~= "die" and zombie.big_jump_height then
+			foot = foot - zombie.big_jump_height * world.board.ch / 1.5
+		end
 		if actor then
 			-- 魅惑后的僵尸向右走，骨架默认朝左，这里强制镜像。
 			local flip = zombie.charmed and true or zombie.flip

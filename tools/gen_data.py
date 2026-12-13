@@ -411,6 +411,7 @@ def gen_units():
             "speedCells": zombie_speed.get(uid),
             "speedText": wz.get("speed"),
             "bodySize": wz.get("bodySize"),
+            "categories": cz.get("categories") or [],
             # 地形（地面/水路/空中）：水路僵尸只能刷在有水的行，见 src/battle/world.lua
             "environment": wz.get("environment"),
             # 地面僵尸下水的泳圈形态（普僵/路障/铁桶 → *Duck），见 World:spawn_zombie

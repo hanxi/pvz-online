@@ -128,6 +128,20 @@ if rigs.BungiZombie then
 	check("蹦极落地时开始播放抓取动画", actor.state == "attack" and actor.once and actor.time == 0)
 end
 
+if rigs.SuperPogoZombie then
+	local zombie = { id = 1, kind = "SuperPogoZombie", state = "pogo_charge", metal = true }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[1].rig
+	check("瓜跳蓄力时播放待机动作", actor.state == "idle")
+	zombie.state, zombie.big_jump_vy = "walk", 6
+	actors:update(world, 0)
+	check("瓜跳腾空时播放大跳动作", actor.state == "jump2" and actor.once)
+	zombie.big_jump_vy, zombie.metal = nil, false
+	actors:update(world, 0)
+	check("瓜跳断杆后改用步行状态", actor.state == "walk2")
+end
+
 print("")
 if failures > 0 then
 	print(("FAILED: %d"):format(failures))
