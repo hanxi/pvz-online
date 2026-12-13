@@ -152,8 +152,8 @@ function World.new(level)
 		features = {},
 		ladders = {},
 		rolling_balls = {},
-		machine_fragments = {},
-		held_machine_fragments = {},
+		equipment = {},
+		held_equipment = {},
 		machine_nut_count = 0,
 		glove_timer = 0,
 		hammer_ready_at = level.hammer_enabled and 0 or nil,
@@ -805,39 +805,80 @@ local function upgrade_plant(self, existing, kind)
 	return plant
 end
 
-function World:machine_fragment_at(x, y)
-	for i = #self.machine_fragments, 1, -1 do
-		local part = self.machine_fragments[i]
+local function spawn_equipment(self, kind, source, magnet)
+	local board = self.board
+	local part = {
+		id = self.next_id, kind = kind,
+		x = source.x, y = source.y - ROLLING_SPEED_SCALE * board.ch,
+		ground = source.y, life = 8,
+		magnet = magnet,
+	}
+	if kind == "machine" then
+		part.ground = math.min(source.y, board.bottom - 2 * ROLLING_SPEED_SCALE * board.ch)
+	end
+	if magnet then
+		magnet.magnet_item = part
+	else
+		-- 铁桶的弹跳方向跟随来源编号，避免改变抽卡和战斗所用的随机序列。
+		local spread = kind == "machine" and self.rng(301) - 1 or source.id * 137 % 301
+		part.vx = (spread - 150) / 100 * ROLLING_SPEED_SCALE * board.cw
+		part.vy = -4 * ROLLING_SPEED_SCALE * board.ch
+	end
+	self.next_id = self.next_id + 1
+	self.equipment[#self.equipment + 1] = part
+end
+
+local function detach_equipment(part)
+	local magnet = part.magnet
+	if magnet then
+		magnet.magnet_item = nil
+		part.magnet = nil
+	end
+end
+
+local function drop_magnet_item(self, plant)
+	local part = plant.magnet_item
+	part.x = plant.x
+	part.y = plant.y - ROLLING_SPEED_SCALE * self.board.ch
+	part.ground = plant.y
+	part.life, part.vx, part.vy = 8, 0, 0
+	detach_equipment(part)
+end
+
+function World:equipment_at(x, y)
+	for i = #self.equipment, 1, -1 do
+		local part = self.equipment[i]
 		if not part.held_by and part.life > 0 and (part.x - x)^2 + (part.y - y)^2 <= 38^2 then
 			return part
 		end
 	end
 end
 
-function World:pick_machine_fragment(id, slot)
+function World:pick_equipment(id, slot)
 	slot = slot or 1
-	if self.state ~= "playing" or self.held_machine_fragments[slot] then
+	if self.state ~= "playing" or self.held_equipment[slot] then
 		return false
 	end
-	for _, part in ipairs(self.machine_fragments) do
+	for _, part in ipairs(self.equipment) do
 		if part.id == id and part.life > 0 and not part.held_by then
+			detach_equipment(part)
 			part.vx, part.vy = nil, nil
 			part.held_by = slot
-			self.held_machine_fragments[slot] = part
+			self.held_equipment[slot] = part
 			return true
 		end
 	end
 	return false
 end
 
-function World:drop_machine_fragment(slot)
+function World:drop_equipment(slot)
 	slot = slot or 1
-	local part = self.held_machine_fragments[slot]
+	local part = self.held_equipment[slot]
 	if not part then
 		return false
 	end
 	part.held_by = nil
-	self.held_machine_fragments[slot] = nil
+	self.held_equipment[slot] = nil
 	return true
 end
 
@@ -845,38 +886,57 @@ local function heal_machine_nut(plant, amount)
 	plant.hp = math.min(plant.hp + amount, plant.max_hp * 4)
 end
 
-function World:machine_fragment_target(col, row, slot)
+local BUCKET_REPAIRS = {
+	IronNut = 0.5, IronPumpkin = 0.5, IronPea = 500, IronPuff = 500, IronSquash = 500,
+	IronStar = 500, IronCorn = 500, IronCabbage = 500, IronFume = 500, BucketDoom = 500, IronMelon = 500,
+}
+
+function World:equipment_target(col, row, slot)
 	col, row = math.tointeger(col), math.tointeger(row)
-	if not self.held_machine_fragments[slot or 1] or self.state ~= "playing"
+	local part = self.held_equipment[slot or 1]
+	if not part or self.state ~= "playing"
 		or not col or col < 1 or col > self.board.cols or not row or row < 1 or row > self.board.rows then
 		return nil
 	end
 	local plant = self:plant_at(col, row)
 	while plant do
-		if plant.kind == "WallNut" or (plant.kind == MACHINE_NUT and plant.hp <= plant.max_hp * 4 - 500) then
-			return plant
+		if part.kind == "bucket" then
+			local result = Rules.bucket_fusions[plant.kind]
+			if result and Rules.plants[result] then
+				return plant, result
+			end
+			local repair = BUCKET_REPAIRS[plant.kind]
+			if repair then
+				return plant, nil, repair == 0.5 and plant.max_hp // 2 or repair
+			end
+		elseif plant.kind == "WallNut" and Rules.plants[MACHINE_NUT] then
+			return plant, MACHINE_NUT
+		elseif plant.kind == MACHINE_NUT and plant.hp <= plant.max_hp * 4 - 500 then
+			return plant, nil, 500
 		end
 		plant = plant.on
 	end
 end
 
-function World:use_machine_fragment(col, row, slot)
+function World:use_equipment(col, row, slot)
 	slot = slot or 1
-	local target = self:machine_fragment_target(col, row, slot)
-	if not target or not Rules.plants[MACHINE_NUT] then
+	local target, result, repair = self:equipment_target(col, row, slot)
+	if not target then
 		return false
 	end
-	for i, part in ipairs(self.machine_fragments) do
-		if part == self.held_machine_fragments[slot] then
-			table.remove(self.machine_fragments, i)
-			self.held_machine_fragments[slot] = nil
+	for i, part in ipairs(self.equipment) do
+		if part == self.held_equipment[slot] then
+			table.remove(self.equipment, i)
+			self.held_equipment[slot] = nil
 			break
 		end
 	end
-	if target.kind == "WallNut" then
-		upgrade_plant(self, target, MACHINE_NUT)
+	if result then
+		upgrade_plant(self, target, result)
+	elseif target.kind == MACHINE_NUT then
+		heal_machine_nut(target, repair)
 	else
-		heal_machine_nut(target, 500)
+		target.hp = math.min(target.max_hp, target.hp + repair)
 	end
 	return true
 end
@@ -1170,6 +1230,9 @@ function World:remove_plant(plant, reason)
 		return
 	end
 	plant._removed = true
+	if plant.magnet_item then
+		drop_magnet_item(self, plant)
+	end
 	if plant.kind == MACHINE_NUT then
 		self.machine_nut_count = self.machine_nut_count - 1
 	end
@@ -1454,14 +1517,7 @@ end
 local function spawn_machine_deathrattle(self, zombie)
 	local board = self.board
 	if zombie.machine_type == "yellow" then
-		local part = {
-			id = self.next_id, x = zombie.x, y = zombie.y - ROLLING_SPEED_SCALE * board.ch,
-			ground = math.min(zombie.y, board.bottom - 2 * ROLLING_SPEED_SCALE * board.ch), life = 8,
-			vx = (self.rng(301) - 151) / 100 * ROLLING_SPEED_SCALE * board.cw,
-			vy = -4 * ROLLING_SPEED_SCALE * board.ch,
-		}
-		self.next_id = self.next_id + 1
-		self.machine_fragments[#self.machine_fragments + 1] = part
+		spawn_equipment(self, "machine", zombie)
 		return
 	end
 	if zombie.reroute_row then
@@ -1561,6 +1617,8 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 	zombie.armor2_hp = math.min(bypass_second and armor2 or math.max(0, armor2 - amount), zombie.armor_hp)
 end
 
+local BUCKET_BREAK_REASONS = { ash = true, bomb = true, chew = true, row = true, squash = true }
+
 local function damage_zombie(self, zombie, amount, reason, bypass_second, impact)
 	if not zombie or zombie.state == "die" then
 		return false
@@ -1605,6 +1663,15 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
 	local bypassed_hp = bypass_second and zombie.armor2_hp or 0
 	reduce_zombie_hp(zombie, amount, bypass_second)
+	if not self.iz and Rules.bucket_drop_zombies[zombie.kind] and not zombie.bucket_dropped
+		and not BUCKET_BREAK_REASONS[reason] then
+		local body = Rules.zombies[zombie.kind].body
+		local max_body = math.floor(body * (self.level.hp_mult or 1))
+		if 3 * (zombie.hp - zombie.armor_hp) < max_body then
+			zombie.bucket_dropped = true
+			spawn_equipment(self, "bucket", zombie)
+		end
+	end
 	-- 直射命中使用子弹的落点，避免给同一发子弹额外生成脚底特效。
 	if impact then
 		emit(self, { type = "hit", kind = impact.kind, x = impact.x, y = impact.y })
@@ -2997,7 +3064,7 @@ local LUMOS_MAGNET = {
 local function magnet_equipment(zombie)
 	local kind = zombie.kind
 	-- 铁桶读报的报纸留在二类血池，武装铁桶豌豆的铁门可在下一次吸取。
-	if (kind == "BucketPaper" or kind == "IronPeaDoorZombie") and zombie.armor_hp > zombie.armor2_hp then
+	if Rules.bucket_carriers[kind] and zombie.armor_hp > zombie.armor2_hp then
 		return "first"
 	end
 	if (kind == "DoorZombie" or kind == "LadderZombie" or kind == "IronPeaDoorZombie")
@@ -3021,10 +3088,23 @@ local function update_magnet(self, plant, dt, basic)
 		plant.magnet_timer = remaining
 		return
 	end
+	local whole_lawn = plant.kind == "MagnetBlover"
+	if plant.magnet_item then
+		if whole_lawn then
+			drop_magnet_item(self, plant)
+		else
+			for i, part in ipairs(self.equipment) do
+				if part == plant.magnet_item then
+					table.remove(self.equipment, i)
+					break
+				end
+			end
+			detach_equipment(plant.magnet_item)
+		end
+	end
 	if plant.kind == "SeaMagnet" and (plant.magnet_timer or 0) > 0 then
 		plant.magnet_digested = math.min((plant.magnet_digested or 0) + 1, 3)
 	end
-	local whole_lawn = plant.kind == "MagnetBlover"
 	local light = plant.kind == "LaternMagnet" and Fog.light_at(self.plants, plant.col, plant.row)
 	local radius_sq, rows = MAGNET_RADIUS_SQ, 2
 	local digest = whole_lawn and 1 or plant.magnet_digested == 3 and 10 or 15
@@ -3075,6 +3155,10 @@ local function update_magnet(self, plant, dt, basic)
 		-- 总池扣掉被吸走的护甲血量，保留其他护甲与本体。
 		best.hp = best.hp - (best.armor_hp - best.armor2_hp)
 		best.armor_hp = best.armor2_hp
+		if not self.iz and Rules.bucket_carriers[best.kind] and not best.bucket_dropped then
+			best.bucket_dropped = true
+			spawn_equipment(self, "bucket", plant, plant)
+		end
 	elseif equipment == "second" then
 		best.hp = best.hp - best.armor2_hp
 		best.armor_hp = best.armor_hp - best.armor2_hp
@@ -4386,11 +4470,16 @@ function World:update_bowling(dt)
 			table.remove(self.rolling_balls, i)
 		end
 	end
-	for i = #self.machine_fragments, 1, -1 do
-		local part = self.machine_fragments[i]
+	for i = #self.equipment, 1, -1 do
+		local part = self.equipment[i]
+		if part.magnet then
+			part.x = part.magnet.x
+			part.y = part.magnet.y - ROLLING_SPEED_SCALE * self.board.ch
+			goto continue
+		end
 		part.life = math.max(0, part.life - dt)
 		if part.vy then
-			-- 同样按格宽/格高换算抛体，碎片靠近落点时才可拿起。
+			-- 按格宽和格高换算抛体，拾取判定跟随道具的当前位置。
 			part.vy = part.vy + 9.8 * ROLLING_SPEED_SCALE * self.board.ch * dt
 			part.x = math.max(self.board.left, math.min(self.board.right, part.x + part.vx * dt))
 			part.y = part.y + part.vy * dt
@@ -4399,7 +4488,10 @@ function World:update_bowling(dt)
 			end
 		end
 		if part.life <= 1e-9 and not part.held_by then
-			table.remove(self.machine_fragments, i)
+			table.remove(self.equipment, i)
+			if part.kind ~= "machine" or self.machine_nut_count == 0 then
+				goto continue
+			end
 			local super = false
 			for _, plant in ipairs(self.plants) do
 				if plant.kind == "SuperMachineNut" and not plant._removed then
@@ -4407,7 +4499,7 @@ function World:update_bowling(dt)
 					break
 				end
 			end
-			if self.machine_nut_count > 0 and not super then
+			if not super then
 				local amount = 1000 / self.machine_nut_count
 				for _, plant in ipairs(self.plants) do
 					if plant.kind == MACHINE_NUT then
@@ -4416,6 +4508,7 @@ function World:update_bowling(dt)
 				end
 			end
 		end
+		::continue::
 	end
 end
 
@@ -4599,6 +4692,9 @@ function World:hash()
 		mix(z.charmed and 1 or 0)
 		mix(q(z.armor_hp))
 		mix(q(z.armor2_hp))
+		if z.bucket_dropped then
+			mix(1)
+		end
 		mix(z.wave or 0)
 		mix(z.flying and 1 or 0)
 		if has_jackbox(z.kind) then
@@ -4666,7 +4762,7 @@ function World:hash()
 			mix(q(z.brain_bite_timer))
 		end
 	end
-	if self.rolling_balls[1] or self.machine_fragments[1] then
+	if self.rolling_balls[1] or self.equipment[1] then
 		mix(#self.rolling_balls)
 		for _, ball in ipairs(self.rolling_balls) do
 			mix(ball.id)
@@ -4682,9 +4778,11 @@ function World:hash()
 				end
 			end
 		end
-		mix(#self.machine_fragments)
-		for _, part in ipairs(self.machine_fragments) do
+		mix(#self.equipment)
+		for _, part in ipairs(self.equipment) do
 			mix(part.id)
+			mix(code_of(part.kind))
+			mix(part.magnet and part.magnet.id or 0)
 			mix(q(part.x))
 			mix(q(part.y))
 			mix(q(part.ground))

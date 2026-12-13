@@ -135,6 +135,26 @@ Rules.magnet_fusions = {
 	Plantern = "LaternMagnet",
 	Blover = "MagnetBlover",
 }
+Rules.bucket_fusions = {
+	PeaShooter = "IronPea",
+	PeaPuff = "IronPuff",
+	Squash = "IronSquash",
+	WallNut = "IronNut",
+	MagnetPumpkin = "IronPumpkin",
+	MagnetStar = "IronStar",
+	MagnetCorn = "IronCorn",
+	MagnetCabbage = "IronCabbage",
+	MagnetFume = "IronFume",
+	MagnetDoom = "BucketDoom",
+	MagnetMelon = "IronMelon",
+}
+Rules.bucket_drop_zombies = {
+	BucketNutZombie = true, IronPeaZombie = true, IronPeaDoorZombie = true, IronBalloonZombie = true,
+}
+Rules.bucket_carriers = {
+	BucketZombie = true, BucketZombieDuck = true, BucketPaper = true,
+	BucketNutZombie = true, IronPeaZombie = true, IronPeaDoorZombie = true, IronBalloonZombie = true,
+}
 Rules.zombie_gift = {
 	land = "RandomPlusZombie",
 	water = { "ZombieDuck", "ConeZombieDuck", "BucketZombieDuck" },

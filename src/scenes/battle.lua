@@ -94,7 +94,7 @@ local ROLLING_ART = {
 	fire = "fx_projectiles_Bullet_ultimateStar_solar_fire",
 	ice = "fx_projectiles_Bullet_ultimateStar_lunar_fire",
 }
-local FRAGMENT_ART = "p11441"
+local EQUIPMENT_ART = { machine = "p11441", bucket = "p16386" }
 -- 命中/枪口/爆炸特效帧（atlas 名与 assets/fx/particles 一致）
 local FX_FRAMES = {
 	-- 豌豆命中用 APK 的 PeaSplat 帧（绿色汁液）；旧映射的 splat_0..4 是橙色爆炸帧。
@@ -892,10 +892,10 @@ local function draw_rolling_balls(batch, world)
 	end
 end
 
-local function draw_machine_fragments(batch, world)
-	for _, part in ipairs(world.machine_fragments) do
+local function draw_equipment(batch, world)
+	for _, part in ipairs(world.equipment) do
 		if not part.held_by and (part.life >= 4 or math.floor(part.life * 6) % 2 == 0) then
-			draw_rolling_sprite(batch, FRAGMENT_ART, part.x, world.board:screen_y(part.x, part.y), 58)
+			draw_rolling_sprite(batch, EQUIPMENT_ART[part.kind], part.x, world.board:screen_y(part.x, part.y), 58)
 		end
 	end
 end
@@ -904,8 +904,8 @@ local function player_slot(self)
 	return self.host and self.host.slot or 1
 end
 
-local function holds_machine_fragment(self)
-	return self.world.held_machine_fragments[player_slot(self)] ~= nil
+local function held_equipment(self)
+	return self.world.held_equipment[player_slot(self)]
 end
 
 local function draw_suns(self, batch, world)
@@ -971,8 +971,9 @@ local function draw_tool_cursor(self, batch, sprite, offset_y)
 end
 
 local function draw_tool_cursor_screen(self, batch)
-	if holds_machine_fragment(self) then
-		draw_rolling_sprite(batch, FRAGMENT_ART, self.mx, self.my, 58)
+	local part = held_equipment(self)
+	if part then
+		draw_rolling_sprite(batch, EQUIPMENT_ART[part.kind], self.mx, self.my, 58)
 	elseif self.tool == "shovel" then
 		draw_tool_cursor(self, batch, "fx_shovel", 16)
 	elseif self.tool == "glove" then
@@ -1034,15 +1035,15 @@ local function draw_ladders(self, batch, world)
 end
 
 local function draw_hover(self, batch)
-	local fragment = holds_machine_fragment(self)
-	if fragment or self.tool == "shovel" or self.tool == "fertilizer"
+	local equipment = held_equipment(self)
+	if equipment or self.tool == "shovel" or self.tool == "fertilizer"
 		or self.tool == "gold_coffee" or self.tool == "cannon" then
 		local col, row = self.board:screen_cell_at(self.mx, self.my)
 		if col then
 			local x, y = self.board:screen_cell_rect(col, row)
 			local ok
-			if fragment then
-				ok = self.world:machine_fragment_target(col, row, player_slot(self))
+			if equipment then
+				ok = self.world:equipment_target(col, row, player_slot(self))
 			elseif self.tool == "fertilizer" then
 				ok = self.world:can_fertilize(col, row)
 			elseif self.tool == "gold_coffee" then
@@ -1708,7 +1709,7 @@ function M:frame(app, t)
 		end
 	end
 	draw_suns(self, batch, self.world)
-	draw_machine_fragments(batch, self.world)
+	draw_equipment(batch, self.world)
 	if not self.intro_active then
 		draw_hover(self, batch)
 	end
@@ -1848,17 +1849,18 @@ function M:mouse_button(app, button, state, x, y)
 		audio.play "select"
 		return
 	end
-	if holds_machine_fragment(self) and not self.paused and self.world.state == "playing"
+	local held = held_equipment(self)
+	if held and not self.paused and self.world.state == "playing"
 		and not self.hud:pause_at(x, y) then
 		local col, row = self.board:screen_cell_at(x, y)
 		if not col then
 			self:do_cmd { k = "drop_machine_fragment" }
-		elseif self.world:machine_fragment_target(col, row, player_slot(self)) then
+		elseif self.world:equipment_target(col, row, player_slot(self)) then
 			if self:do_cmd { k = "use_machine_fragment", col = col, row = row } then
 				audio.play "select"
 			end
 		else
-			toast(self, i18n.t "battle.machine_target")
+			toast(self, i18n.t(held.kind == "bucket" and "battle.bucket_target" or "battle.machine_target"))
 			audio.play "error"
 		end
 		return
@@ -1935,11 +1937,11 @@ function M:mouse_button(app, button, state, x, y)
 	end
 
 	local board_y = y - self.board:slope_offset(x)
-	local part = self.world:machine_fragment_at(x, board_y)
+	local part = self.world:equipment_at(x, board_y)
 	if part and not self.tool then
 		if self:do_cmd { k = "pick_machine_fragment", id = part.id } then
 			self.selected, self.selected_slot = nil, nil
-			toast(self, i18n.t "battle.machine_hint")
+			toast(self, i18n.t(part.kind == "bucket" and "battle.bucket_hint" or "battle.machine_hint"))
 			audio.play "select"
 		end
 		return
@@ -2112,7 +2114,7 @@ function M:key(app, keycode, state)
 			self:advance_tips()
 			return
 		end
-		if holds_machine_fragment(self) and not self.paused then
+		if held_equipment(self) and not self.paused then
 			self:do_cmd { k = "drop_machine_fragment" }
 			return
 		end
@@ -2136,7 +2138,7 @@ function M:key(app, keycode, state)
 		if self.world.state == "playing" then
 			self:toggle_pause()
 		end
-	elseif holds_machine_fragment(self) then
+	elseif held_equipment(self) then
 		return
 	elseif keycode == 52 and self.level.hammer_enabled then
 		self:toggle_hammer()

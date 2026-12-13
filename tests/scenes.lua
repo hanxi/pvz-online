@@ -1393,7 +1393,29 @@ do
 		and Save.adventure_cleared() == 7 and #Adventure.cards(7) == #Adventure.cards(6))
 	Save.reset()
 	local eighth_battle = setmetatable({}, { __index = Battle })
-	eighth_battle:enter(app, { adventure_stage = 8, picks = { 1, 3, 5, 7, 9 } })
+	local eighth_params = { adventure_stage = 8, picks = { 1, 3, 5, 7, 9 } }
+	eighth_battle:enter(app, eighth_params)
+	eighth_battle.intro_active = false
+	eighth_battle:close_tips()
+	local eighth = eighth_battle.world
+	local target = assert(eighth:spawn_zombie("BucketNutZombie", 1))
+	target.x = eighth.board:col_center(7)
+	eighth.projectiles = { { kind = "pea", row = 1, x = target.x - 14, y = target.y - 45, dmg = target.hp } }
+	eighth_battle.host:advance()
+	local bucket = eighth.equipment[1]
+	check("第 8 关铁桶坚果被普通弹命中后掉出铁桶", bucket and bucket.kind == "bucket")
+	if bucket then
+		assert(eighth:plant(2, 1, "PeaShooter"))
+		eighth_battle:mouse_button(app, 0, 1, bucket.x, eighth.board:screen_y(bucket.x, bucket.y))
+		eighth_battle.host:advance()
+		check("第 8 关点击战场铁桶后拿到手上", eighth.held_equipment[1] == bucket)
+		local x = eighth.board:col_center(2)
+		eighth_battle:mouse_button(app, 0, 1, x, eighth.board:row_bottom(1) - eighth.board.ch / 2)
+		eighth_battle.host:advance()
+		eighth_battle:frame(app, 0)
+		check("第 8 关把手持铁桶放在豌豆射手上", eighth:plant_at(2, 1).kind == "IronPea" and #eighth.equipment == 0)
+	end
+	eighth_battle:enter(app, eighth_params)
 	finish_adventure(eighth_battle)
 	check("第 8 关通关解锁高坚果", first_reward(eighth_battle) == "TallNut" and Save.adventure_cleared() == 8)
 	local veteran = setmetatable({}, { __index = SeedSelect })
@@ -2513,24 +2535,24 @@ do
 			roller.machine_type, roller.x = "yellow", w.board:col_center(5)
 			assert(w:hammer(math.floor(roller.x), math.floor(roller.y - w.board.ch * 0.45)))
 			for _ = 1, 70 do w:update_bowling(1 / 60) end
-			local part = assert(w.machine_fragments[1])
+			local part = assert(w.equipment[1])
 			local function pick()
 				battle:mouse_button(app, 0, 1, part.x, w.board:screen_y(part.x, part.y))
 				battle.host:advance()
 			end
 			pick()
-			check("屋顶碎片可点击拾取", w.held_machine_fragments[1] == part)
+			check("屋顶碎片可点击拾取", w.held_equipment[1] == part)
 			battle:frame(app, 0)
 			battle:key(app, 256, 1)
 			battle.host:advance()
-			check("Esc 将碎片放回战场", w.machine_fragments[1] == part and not part.held_by)
+			check("Esc 将碎片放回战场", w.equipment[1] == part and not part.held_by)
 			pick()
 			local x, y, cw, ch = w.board:screen_cell_rect(col, row)
 			battle:mouse_button(app, 0, 1, x + cw / 2, y + ch / 2)
 			battle.host:advance()
 			battle:frame(app, 0)
 			check("在斜坡上点击坚果融合机械碎片，经由战斗命令结算",
-				wall._removed and w:plant_at(col, row).kind == "MachineNut-3" and #w.machine_fragments == 0)
+				wall._removed and w:plant_at(col, row).kind == "MachineNut-3" and #w.equipment == 0)
 			battle:enter(app, params)
 			w = battle.world
 		end

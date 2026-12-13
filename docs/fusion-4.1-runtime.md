@@ -79,7 +79,7 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 
 `TryAttrackZombie`（`0x214e1f4`）依次检查一类防具、二类防具、独立装备。分层拆除会保留其他护甲的韧性，铁桶读报的报纸和武装铁桶豌豆的铁门都能留在场上。铁桶坚果和橄榄高坚果失去头部防具时触发死亡（`0x214e3fc–0x214e49c`）。吸取弹跳杆和玩偶匣走独立装备分支。机械巨人取下头颅时本体当前韧性取原值与最大韧性三分之一的较小值，三分之一按整数截断（`0x214e58c–0x214e5bc`）。 [铁桶坚果僵尸](https://wiki.biligame.com/pvzrh/铁桶坚果僵尸) · [橄榄高坚果僵尸](https://wiki.biligame.com/pvzrh/橄榄高坚果僵尸) · [机械巨人](https://wiki.biligame.com/pvzrh/机械巨人僵尸)
 
-`AttrackItem` 在 `0x214ebd0–0x214ebdc` 写入消化倒计时。`Plant.UpdateAttributeCountdown` 在倒计时归零时触发属性回调，`SeaMagnet.AttributeEvent`（`0x216b078`）在回调中累计消化次数，第三件消化完毕后才写入 10 秒，作用于第四件及以后。`Fertilize.Upgrade`（`0x230bec8–0x230bee0`）把正数倒计时限制在 0.5 秒以内，完成回调仍由计时器触发。Lua 已结算拆除与消化，铁器作为可拖拽物的表现和融合交互仍待接入。 [磁力菇](https://wiki.biligame.com/pvzrh/磁力菇) · [海磁力菇](https://wiki.biligame.com/pvzrh/海磁力菇)
+`AttrackItem` 在 `0x214ebd0–0x214ebdc` 写入消化倒计时。`Plant.UpdateAttributeCountdown` 在倒计时归零时触发属性回调，`SeaMagnet.AttributeEvent`（`0x216b078`）在回调中累计消化次数，第三件消化完毕后才写入 10 秒，作用于第四件及以后。`Fertilize.Upgrade`（`0x230bec8–0x230bee0`）把正数倒计时限制在 0.5 秒以内，完成回调仍由计时器触发。铁桶的拾取与融合见下节。 [磁力菇](https://wiki.biligame.com/pvzrh/磁力菇) · [海磁力菇](https://wiki.biligame.com/pvzrh/海磁力菇)
 
 ### 流光磁力菇的光照和光爆
 
@@ -98,7 +98,29 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 
 磁力菇与三叶草可双向融合。`MagnetBlover.Start`（`0x214ac08`）把首次吸取的倒计时设为 0.5 秒，并将后续消化时间设为 1 秒。APK 中控制器 `MagnetBlover` 的 `blow` 动画（pathId 3990）在 0.383333 秒调用 `AnimBlow`。该方法调用 `FogMgr.Blown`，对飞行中的僵尸添加吹风效果，并安排吹风后 10 秒退场。Lua 在第 23 帧触发吹风，僵尸的吹风反应沿用当前三叶草的结算方式。 [磁力三叶草](https://wiki.biligame.com/pvzrh/磁力三叶草)
 
-`SearchZombieWithIron`（`0x214b03c`）按战场僵尸列表顺序寻找第一件可吸取的敌方装备，列表中无目标时搜索已架设的扶梯。Lua 的梯子以格号从小到大选取。目标充足且不加速时，可在 0.5、1.5 至 9.5 秒共吸十次。`ConsumeIron`（`0x214b3f4`）在原版中调用 `Bucket.DropFromMagnet` 生成可拾取的铁器，Lua 目前结算装备拆除，掉落和道具融合待接入。
+`SearchZombieWithIron`（`0x214b03c`）按战场僵尸列表顺序寻找第一件可吸取的敌方装备，列表中无目标时搜索已架设的扶梯。Lua 的梯子以格号从小到大选取。目标充足且不加速时，可在 0.5、1.5 至 9.5 秒共吸十次。`ConsumeIron`（`0x214b3f4`）调用 `Bucket.DropFromMagnet` 将吸附的铁器放回战场，Lua 已接入其中的铁桶。
+
+### 铁桶的掉落和使用
+
+4.1 ARM64 的 `Zombie.BodyTakeDamage` 在 `0x22d2b0c–0x22d2b40` 比较剩余本体韧性和最大值的三分之一，严格低于阈值时调用掉头事件。`BucketNutZ.LoseHeadEvent`（`0x225757c`）调用 `DropArmor`（`0x225758c`）。`IronPeaZ.LoseHeadEvent`（`0x2274bd0`）也有掉桶分支。Lua 按扣除剩余防具后的血池计算本体韧性，每个目标至多掉一次桶。灰烬伤害、跳砸和吞噬可破坏铁桶。普通铁桶僵尸的铁桶可磁吸。 [铁桶坚果僵尸](https://wiki.biligame.com/pvzrh/铁桶坚果僵尸) · [铁桶豌豆僵尸](https://wiki.biligame.com/pvzrh/铁桶豌豆僵尸)
+
+`Bucket.Update`（`0x206e2b4`）在可过期时累计存在时间，4 秒开始闪烁，8 秒销毁，手持期间可以继续使用。桶吸附在磁力菇上时可直接拾取，磁力菇的消化倒计时继续走。普通磁力菇消化完会销毁铁桶，磁力三叶草则经 `Bucket.DropFromMagnet`（`0x206e00c`）把桶放回场上。`Magnetshroom.DieEventMustExecute`（`0x214f478`）也会解除吸附。Lua 放回铁桶时按棋盘坐标落地并重新计 8 秒，弹跳横向偏移按来源编号确定。
+
+`Bucket..cctor`（`0x206eeac`）登记的普通铁桶配方见下表。`Plant.UseItem`（`0x20df568`）在目标格生成融合体。Lua 中点击铁桶后点目标格即可融合，保留承托和外壳，无需阳光。铁桶坚果、铁桶南瓜可用铁桶回复最大韧性的 50%，其余已接入的铁桶融合体回复 500，回复以最大韧性为限。其他铁器的拾取、融合与第 8 关原有教学流程待继续核对。 [铁桶](https://wiki.biligame.com/pvzrh/铁桶)
+
+| 材料类型 | 结果类型 | Lua |
+| --- | --- | --- |
+| `PeaShooter` | `IronPea` | 已接入 |
+| `PeaPuff` | `IronPuff` | 已接入 |
+| `Squash` | `IronSquash` | 已接入 |
+| `WallNut` | `IronNut` | 已接入 |
+| `MagnetPumpkin` | `IronPumpkin` | 已接入 |
+| `MagnetStar` | `IronStar` | 已接入 |
+| `MagnetCorn` | `IronCorn` | 已接入 |
+| `MagnetCabbage` | `IronCabbage` | 待纳入运行时实体 |
+| `MagnetFume` | `IronFume` | 已接入 |
+| `MagnetDoom` | `BucketDoom` | 待纳入运行时实体 |
+| `MagnetMelon` | `IronMelon` | 已接入 |
 
 ## 冒险机械保龄球与机械坚果
 

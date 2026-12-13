@@ -605,6 +605,93 @@ do
 	end
 end
 
+H.section("铁桶道具")
+do
+	local Host = require "src.battle.host"
+	local w = H.world({ scene = "Roof", deck = { "Pot", "WallNut", "Pumpkin" }, sun = 600 })
+	local pot = H.plant(w, "Pot", 4, 2)
+	local nut = H.plant(w, "WallNut", 4, 2)
+	local shell = H.plant(w, "Pumpkin", 4, 2)
+	local zombie = H.spawn(w, "BucketNutZombie", 2)
+	zombie.x = w.board:col_center(7)
+	local function shoot(amount)
+		w.projectiles = { { kind = "pea", row = 2, x = zombie.x - 14, y = zombie.y - 45, dmg = amount } }
+		w:update_projectiles(1 / 60)
+	end
+	shoot(zombie.hp - 90)
+	H.check("铁桶坚果剩三分之一韧性时尚未掉桶", zombie.hp == 90 and #w.equipment == 0)
+	shoot(10)
+	local bucket = w.equipment[1]
+	H.check("低于三分之一韧性掉出铁桶", bucket and bucket.kind == "bucket" and zombie.hp == 80)
+	shoot(80)
+	H.check("该僵尸之后死亡也只掉一次铁桶", #w.equipment == 1 and zombie.state == "die")
+	if bucket then
+		H.check("铁桶可由一位玩家拾取", Host.apply_cmd(w, { k = "pick_machine_fragment", id = bucket.id, slot = 2 })
+			and not Host.apply_cmd(w, { k = "pick_machine_fragment", id = bucket.id, slot = 1 }))
+		H.check("点空格不会消耗手上的铁桶",
+			not Host.apply_cmd(w, { k = "use_machine_fragment", col = 5, row = 2, slot = 2 })
+			and w.held_equipment[2] == bucket)
+		local sun = w.sun
+		H.check("铁桶可免费融合南瓜内的坚果并保留花盆",
+			Host.apply_cmd(w, { k = "use_machine_fragment", col = 4, row = 2, slot = 2 })
+			and w:plant_at(4, 2) == shell and shell.on.kind == "IronNut" and shell.on.on == pot
+			and nut._removed and #w.equipment == 0 and w.sun == sun)
+		local iron_nut = shell.on
+		iron_nut.hp = 100
+		zombie = H.spawn(w, "BucketNutZombie", 2)
+		zombie.x = w.board:col_center(7)
+		shoot(zombie.hp)
+		local repair_bucket = w.equipment[1]
+		H.check("另一只铁桶坚果也独立掉桶", repair_bucket and repair_bucket.kind == "bucket")
+		if repair_bucket then
+			assert(w:pick_equipment(repair_bucket.id, 2))
+			w:update_bowling(8)
+			H.check("持桶八秒后仍可修补铁桶坚果一半最大韧性", w:use_equipment(4, 2, 2)
+				and iron_nut.hp == 100 + iron_nut.max_hp // 2 and #w.equipment == 0)
+		end
+	end
+end
+
+do
+	local w = H.world({ deck = { "CherryBomb" } })
+	local cherry = H.plant(w, "CherryBomb", 5, 2)
+	local target = H.spawn(w, "BucketNutZombie", 2)
+	target.x = cherry.x
+	w.projectiles = { { kind = "pea", row = 2, x = target.x - 14, y = target.y - 45, dmg = 800 } }
+	w:update_projectiles(1 / 60)
+	w:explode(cherry, { explode = 1800 })
+	H.check("灰烬击杀铁桶坚果不掉桶", target.state == "die" and #w.equipment == 0)
+end
+
+do
+	local w = H.world({ scene = "NightPool", deck = { "Magnetshroom", "MagnetBlover", "PeaShooter" } })
+	local magnet = H.plant(w, "Magnetshroom", 4, 2)
+	local zombie = H.spawn(w, "BucketZombie", 2)
+	zombie.x = w.board:col_center(6)
+	H.tick_once(w)
+	local bucket = w.equipment[1]
+	H.check("磁力菇把吸走的铁桶留在植株上供拾取", bucket and bucket.magnet == magnet
+		and zombie.armor_hp == 0 and magnet.magnet_timer == 15)
+	if bucket then
+		local pea = H.plant(w, "PeaShooter", 6, 1)
+		H.check("拿下铁桶后，磁力菇的消化计时继续", w:pick_equipment(bucket.id, 1)
+			and not magnet.magnet_item and magnet.magnet_timer == 15)
+		H.check("磁力菇吸到的铁桶可用于豌豆射手",
+			w:use_equipment(6, 1, 1) and pea._removed and w:plant_at(6, 1).kind == "IronPea")
+	end
+	local wind = H.plant(w, "MagnetBlover", 2, 1)
+	local far = H.spawn(w, "BucketZombie", 6)
+	far.x = w.board:col_center(9)
+	H.tick(w, 0.5)
+	local carried = wind.magnet_item
+	H.check("磁力三叶草先吸附铁桶", carried and carried.kind == "bucket" and far.armor_hp == 0)
+	H.tick(w, 1)
+	H.check("磁力三叶草消化完后铁桶落地并开始过期计时",
+		carried and not carried.magnet and not wind.magnet_item and carried.life > 7.9)
+	H.tick(w, 8)
+	H.eq("无人拾取的铁桶在八秒后消失", #w.equipment, 0)
+end
+
 H.section("磁力三叶草")
 do
 	for _, recipe in ipairs({ { "Blover", "Magnetshroom" }, { "Magnetshroom", "Blover" } }) do
@@ -979,7 +1066,7 @@ do
 		z.reroute_row, z.reroute_left = 3, 0.25
 		crush(w, z)
 		H.check(color .. " 换行途中只允许黄眼掉碎片", #w.rolling_balls == 0 and w:alive_zombies() == 0
-			and #w.machine_fragments == (color == "yellow" and 1 or 0))
+			and #w.equipment == (color == "yellow" and 1 or 0))
 	end
 
 	w = H.world { scene = "Day" }
@@ -1030,7 +1117,7 @@ do
 	nut = w:place_preplant { id = "WallNut", col = 4, row = 2 }
 	local shell = w:place_preplant { id = "Pumpkin", col = 4, row = 2 }
 	crush(w, roller(w, "yellow", 7, 2))
-	local part = assert(w.machine_fragments[1])
+	local part = assert(w.equipment[1])
 	H.eq("黄眼死亡只产生机械碎片", w:alive_zombies(), 0)
 	H.check("碎片只能由一位玩家拾取",
 		Host.apply_cmd(w, { k = "pick_machine_fragment", id = part.id, slot = 2 })
@@ -1045,14 +1132,14 @@ do
 	local machine = shell.on
 	H.check("融合保留南瓜和花盆及其绘制顺序",
 		w:plant_at(4, 2) == shell and machine.kind == "MachineNut-3" and machine.on == pot
-		and nut._removed and w.plants[2] == machine and #w.machine_fragments == 0)
+		and nut._removed and w.plants[2] == machine and #w.equipment == 0)
 	local sunflower = w:place_preplant { id = "SunFlower", col = 5, row = 1 }
 	w.projectiles = { { kind = "zpea", row = 1, x = sunflower.x + 10, dmg = 300, dir = -1, zombie_bullet = true } }
 	w:update_projectiles(1 / 60)
 	H.check("机械坚果替相邻斜格植物承担两倍弹伤", sunflower.hp == sunflower.max_hp and machine.hp == 3400)
 	crush(w, roller(w, "yellow", 8, 4))
 	for _ = 1, 481 do w:update_bowling(1 / 60) end
-	H.check("碎片自然消失为场上的机械坚果回血", #w.machine_fragments == 0 and machine.hp == 4400)
+	H.check("碎片自然消失为场上的机械坚果回血", #w.equipment == 0 and machine.hp == 4400)
 	w:trigger_instant({ kind = "Jalapeno", col = 1, row = 2, x = w.board:col_center(1), y = machine.y },
 		Rules.plants.Jalapeno)
 	H.check("火爆辣椒为机械坚果附加火形态并回复 3000", machine.machine_element == "fire" and machine.hp == 7400)

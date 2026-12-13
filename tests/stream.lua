@@ -318,6 +318,26 @@ do
 
 	do
 		local Adventure = require "src.modes.adventure"
+		local level = assert(Adventure.plan(8, 7, { 1, 3, 5, 7, 9 }))
+		local need = assets.level_need(nil, Adventure.assets(level))
+		local files, bundles = {}, {}
+		for _, path in ipairs(need.files) do
+			files[path] = true
+		end
+		for _, name in ipairs(need.bundles) do
+			bundles[name] = true
+		end
+		for _, kind in ipairs({ "BucketZombie", "IronPea", "IronNut" }) do
+			local unit = assert(stream.entities[kind])
+			check("第 8 关预载铁桶道具和融合产物 " .. kind, unit.rig and files[unit.rig])
+			for _, name in ipairs(unit.bundles) do
+				check("第 8 关预载铁桶相关资源包 " .. name, bundles[name])
+			end
+		end
+	end
+
+	do
+		local Adventure = require "src.modes.adventure"
 		local level = assert(Adventure.plan(10, 9, { 1, 19 }))
 		local need = assets.level_need(nil, Adventure.assets(level))
 		local files, bundles = {}, {}

@@ -207,6 +207,8 @@ local DICT = {
 		["battle.gold_target"] = "这格植物暂时无法使用金咖啡豆",
 		["battle.machine_hint"] = "选择坚果，融合机械碎片",
 		["battle.machine_target"] = "碎片可用于坚果或受损的机械坚果",
+		["battle.bucket_hint"] = "选择豌豆射手、坚果等可以融合铁桶的植物",
+		["battle.bucket_target"] = "这里的植物无法使用铁桶",
 		["adventure.save_failed"] = "进度保存失败",
 		["adventure.save_retry"] = "重试保存",
 
@@ -478,6 +480,8 @@ local DICT = {
 		["battle.gold_target"] = "Gold Coffee is unavailable on this tile",
 		["battle.machine_hint"] = "Select a Wall-nut to fuse the fragment",
 		["battle.machine_target"] = "Use on a Wall-nut or a damaged Machine-nut",
+		["battle.bucket_hint"] = "Select a compatible plant, such as a Peashooter or Wall-nut",
+		["battle.bucket_target"] = "Plants here cannot use the bucket",
 		["adventure.save_failed"] = "Could not save progress",
 		["adventure.save_retry"] = "Retry saving",
 

@@ -1145,6 +1145,13 @@ function M.assets(level)
 		add_zombies({ "ImpZombie" })
 	end
 	local plants = table.move(level.deck, 1, #level.deck, 1, {})
+	local available = {}
+	for _, p in ipairs(level.pre or {}) do
+		available[p.id] = true
+	end
+	for _, kind in ipairs(level.deck) do
+		available[kind] = true
+	end
 	for _, kind in ipairs(level.deck) do
 		if kind == "PeaShooter" then
 			for _, fusion in ipairs({ "PeaSunflower", "DoubleShooter", "SplitPea", "GatlingPea" }) do
@@ -1157,13 +1164,6 @@ function M.assets(level)
 		-- 施肥升级不要求把进阶植物放进卡槽，仍须提前下载外观。
 		plants[#plants + 1] = "TallNut"
 		plants[#plants + 1] = "GloomShroom"
-		local available = {}
-		for _, p in ipairs(level.pre or {}) do
-			available[p.id] = true
-		end
-		for _, kind in ipairs(level.deck) do
-			available[kind] = true
-		end
 		if available.Caltrop then
 			plants[#plants + 1] = "SpikeRock"
 		end
@@ -1174,6 +1174,7 @@ function M.assets(level)
 			for kind, fused in pairs(Rules.magnet_fusions) do
 				if available[kind] then
 					plants[#plants + 1] = fused
+					available[fused] = true
 				end
 			end
 		end
@@ -1183,6 +1184,23 @@ function M.assets(level)
 		if level.gold_lesson or (level.money and available.Marigold) then
 			for _, kind in ipairs({ "Cabbagepult", "GoldCabbage", "SilverCorn", "GoldCorn", "SilverPot", "GoldPot" }) do
 				plants[#plants + 1] = kind
+			end
+		end
+	end
+	local can_pull_bucket = available.Magnetshroom or available.LaternMagnet or available.SeaMagnet or available.MagnetBlover
+	local bucket
+	for kind in pairs(seen) do
+		if Rules.bucket_drop_zombies[kind] or can_pull_bucket and Rules.bucket_carriers[kind] then
+			bucket = true
+			break
+		end
+	end
+	if bucket then
+		-- 铁桶道具与铁桶僵尸共用贴图，融合产物无需事先带卡。
+		add_zombies({ "BucketZombie" })
+		for material, fused in pairs(Rules.bucket_fusions) do
+			if available[material] and Rules.plants[fused] then
+				plants[#plants + 1] = fused
 			end
 		end
 	end

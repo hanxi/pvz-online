@@ -29,11 +29,12 @@ function Host.apply_cmd(world, cmd)
 	elseif cmd.k == "gold_coffee" then
 		return world:gold_coffee(cmd.col, cmd.row)
 	elseif cmd.k == "pick_machine_fragment" then
-		return world:pick_machine_fragment(cmd.id, cmd.slot)
+		-- 铁器和机械碎片共用原有道具命令，保留回放中的命令名。
+		return world:pick_equipment(cmd.id, cmd.slot)
 	elseif cmd.k == "drop_machine_fragment" then
-		return world:drop_machine_fragment(cmd.slot)
+		return world:drop_equipment(cmd.slot)
 	elseif cmd.k == "use_machine_fragment" then
-		return world:use_machine_fragment(cmd.col, cmd.row, cmd.slot)
+		return world:use_equipment(cmd.col, cmd.row, cmd.slot)
 	elseif cmd.k == "shovel" then
 		local plant = world:plant_at(cmd.col, cmd.row)
 		if plant then
