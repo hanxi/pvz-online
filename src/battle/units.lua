@@ -282,6 +282,12 @@ local function project_plant(id, p)
 		def.hp = math.max(hp, arch == "wall" and hp or 300)
 		def.max_hp = def.hp
 	end
+	if id == "Blover" then
+		def.fuse = 1
+	elseif id == "SeaShroom" then
+		def.range_cells = 2.5
+		def.sight_cells = 450 / 135
+	end
 	return def
 end
 

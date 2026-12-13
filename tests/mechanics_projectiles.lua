@@ -393,6 +393,63 @@ do
 	H.check("火焰豌豆命中铁门时没有溅射", hp_lost(shield) == 40 and hp_lost(behind) == 0)
 end
 
+H.section("雾夜防空")
+do
+	local w = world({ "Cactus", "WallNut" })
+	local cactus = H.plant(w, "Cactus", 2, 2)
+	local blocker = H.plant(w, "WallNut", 5, 2)
+	local ground = H.spawn(w, "NormalZombie", 2)
+	local balloon = H.spawn(w, "BalloonZombie", 2)
+	ground.x = w.board:col_center(4)
+	balloon.x = blocker.x + 8
+	w:update_zombies(1 / 60)
+	H.check("飞行气球僵尸经过坚果时继续行走", blocker.hp == blocker.max_hp and balloon.state == "walk")
+	H.check("同路前方有气球时发射只对空的尖刺",
+		w:fire_projectile(cactus, Rules.plants.Cactus) and w.projectiles[1].air_only)
+	for _ = 1, 120 do
+		w:update_projectiles(1 / 60)
+	end
+	H.check("尖刺穿过地面目标后打爆气球，本体保留 270 韧性",
+		ground.hp == ground.max_hp and balloon.hp == 270 and not balloon.flying)
+	balloon.x = blocker.x - w.board.cw
+	local x = balloon.x
+	w:update_zombies(1 / 60)
+	H.near("气球僵尸落地后以每秒 0.1 格行走", x - balloon.x, w.board.cw * 0.1 / 60)
+end
+do
+	local w = H.world({ scene = "NightPool", deck = { "LilyPad", "Cactus", "SeaShroom" } })
+	H.plant(w, "LilyPad", 2, 3)
+	local cactus = H.plant(w, "Cactus", 2, 3)
+	local balloon = H.spawn(w, "BalloonZombie", 3)
+	balloon.x = w.board:col_center(5)
+	w:fire_projectile(cactus, Rules.plants.Cactus)
+	for _ = 1, 120 do
+		w:update_projectiles(1 / 60)
+	end
+	H.check("水路气球被击落后溺亡", balloon.state == "die" and not balloon.flying)
+	local shroom = H.plant(w, "SeaShroom", 2, 4)
+	local duck = H.spawn(w, "NormalZombie", 4)
+	duck.x = shroom.x + w.board.cw * 3
+	H.check("海蘑菇在约 3.33 格内索敌", w:fire_projectile(shroom, Rules.plants.SeaShroom))
+	for _ = 1, 120 do
+		w:update_projectiles(1 / 60)
+	end
+	H.check("海蘑菇的孢子飞过约 2.5 格便消失", #w.projectiles == 0 and duck.hp == duck.max_hp)
+end
+do
+	local w = world({ "Plantern", "LanternCactus" })
+	local cactus = H.plant(w, "LanternCactus", 3, 3)
+	local target = H.spawn(w, "NormalZombie", 3)
+	target.x = w.board:col_center(7)
+	for count, cell in ipairs({ { 2, 2 }, { 3, 2 }, { 4, 2 } }) do
+		w:place_preplant({ id = "Plantern", col = cell[1], row = cell[2] })
+		w:fire_projectile(cactus, Rules.plants.LanternCactus)
+		local p = table.remove(w.projectiles)
+		H.check("流光仙人掌叠加 " .. count .. " 级光照", p and p.pierce
+			and p.pierce_left == (count == 1 and 2 or nil) and p.dmg == (count == 3 and 60 or 30))
+	end
+end
+
 H.section("分类投影")
 do
 	H.eq("三线射手 multi", Rules.plants.ThreePeater.projectile, "multi")

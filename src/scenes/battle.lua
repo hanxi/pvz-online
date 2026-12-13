@@ -4,6 +4,7 @@ local quad = require "soluna.material.quad"
 local config = require "src.config"
 local text = require "src.ui.text"
 local sprites = require "src.view.sprites"
+local FogArt = require "src.view.fog"
 local rig = require "src.view.rig"
 local rigs = require "gen.rigs"
 local pq_stream = require "src.view.pq_stream"
@@ -69,6 +70,8 @@ local DIRT_GRAVITY = 900      -- 设计 px/s²（120 格高基准），随株高
 local PROJ_ART = {
 	pea = "fx_projectiles_ProjectilePea",
 	snow = "fx_projectiles_ProjectileSnowPea",
+	spore = "fx_projectiles_PuffShroom_puff1_15072",
+	cactus = "fx_projectiles_ProjectileCactus",
 	firepea = "fx_particles_splat_0",
 	zpea = "fx_projectiles_ProjectileZombie",
 }
@@ -263,6 +266,11 @@ function M:enter(app, params)
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
 	local board = self.board
+	self.fog_art = self.world.fog and FogArt.new(board) or nil
+	if self.fog_art and has_clip then
+		self.fog_x = board:cell_rect(math.max(1, board.cols - 4), 1)
+		self.fog_clip = matclip.rect(config.design.w - self.fog_x, config.design.h - board.top)
+	end
 
 	-- 输入统一走 Host：单机是 loopback（slots=1 delay=0），与直调 World 等 价；
 	-- PVZ_LEGACY_BATTLE=1 时退回旧路径（排查回归用）。
@@ -1191,6 +1199,8 @@ local function draw_overlay(self, batch, t)
 			message = i18n.t "adventure.glove_unlocked"
 		elseif rewards and rewards[1] == "fertilizer" then
 			message = i18n.t "adventure.fertilizer_unlocked"
+		elseif rewards and rewards[1] == "hammer" then
+			message = i18n.t "adventure.hammer_unlocked"
 		elseif rewards then
 			local names = {}
 			for i, reward in ipairs(rewards) do
@@ -1487,8 +1497,17 @@ function M:frame(app, t)
 	draw_zombie_status(self, batch, self.world)
 	draw_dirt(self, batch)
 	draw_projectiles(self, batch, self.world)
-	draw_suns(self, batch, self.world)
 	draw_fx(self, batch)
+	if self.fog_art then
+		if self.fog_clip then
+			batch:add(self.fog_clip, self.fog_x, self.board.top)
+		end
+		FogArt.draw(batch, self.fog_art, self.world.fog, self.world.time)
+		if self.fog_clip then
+			batch:add(matclip.rect())
+		end
+	end
+	draw_suns(self, batch, self.world)
 	if not self.intro_active then
 		draw_hover(self, batch)
 	end

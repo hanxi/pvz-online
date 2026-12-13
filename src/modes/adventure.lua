@@ -507,6 +507,55 @@ local function twenty_seventh_lawn()
 	}
 end
 
+local function twenty_eighth_lawn()
+	return {
+		sun = 150,
+		seed = 20270105,
+		waves = {
+			{ at = 21, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 45, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 4 } },
+			{ at = 74, list = { "ConeZombie", "NormalZombie", "NormalZombie" }, rows = { 3, 5, 1 } },
+			{ at = 106, list = { "ConeZombie", "NormalZombie" }, rows = { 6, 4 } },
+			{ at = 139, list = { "FlagZombie", "ConeZombie", "ConeZombie", "NormalZombie" },
+				rows = { 1, 3, 5, 6 }, big = true, final = true },
+		},
+	}
+end
+
+local function twenty_ninth_lawn()
+	return {
+		sun = 150,
+		seed = 20270106,
+		pre = { { id = "Plantern", col = 7, row = 1 } },
+		waves = {
+			{ at = 22, list = { "NormalZombie" }, rows = { 5 } },
+			{ at = 48, list = { "ConeZombie", "NormalZombie" }, rows = { 6, 4 } },
+			{ at = 76, list = { "JackboxZombie", "NormalZombie", "ConeZombie" }, rows = { 1, 3, 2 } },
+			{ at = 111, list = { "ConeZombie", "JackboxZombie" }, rows = { 4, 6 } },
+			{ at = 146, list = { "FlagZombie", "NormalZombie", "JackboxZombie", "ConeZombie", "NormalZombie" },
+				rows = { 5, 4, 2, 1, 3 }, big = true, final = true },
+		},
+	}
+end
+
+local function thirtieth_lawn()
+	return {
+		sun = 150,
+		seed = 20270107,
+		pre = { { id = "Plantern", col = 5, row = 6 }, { id = "LanternCactus", col = 4, row = 6 } },
+		waves = {
+			{ at = 24, list = { "NormalZombie" }, rows = { 4 } },
+			{ at = 51, list = { "BalloonZombie", "ConeZombie" }, rows = { 6, 3 } },
+			{ at = 81, list = { "PaperZombie", "NormalZombie", "ConeZombie" }, rows = { 1, 2, 5 } },
+			{ at = 108, list = { "FlagZombie", "BalloonZombie", "ConeZombie" }, rows = { 5, 2, 6 }, big = true },
+			{ at = 137, list = { "PaperZombie", "ConeZombie", "BalloonZombie" }, rows = { 5, 3, 6 } },
+			{ at = 165, list = { "NormalZombie", "ConeZombie", "PaperZombie" }, rows = { 1, 4, 2 } },
+			{ at = 202, list = { "FlagZombie", "BalloonZombie", "PaperZombie", "ConeZombie", "NormalZombie" },
+				rows = { 1, 2, 5, 4, 3 }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
@@ -535,6 +584,9 @@ local stages = {
 	{ level = twenty_fifth_lawn, scene = "Pool", rewards = { "SpikeRock" }, hint = "adventure.torch_lesson" },
 	{ level = twenty_sixth_lawn, scene = "Pool", hint = "adventure.spikerock_lesson" },
 	{ level = twenty_seventh_lawn, scene = "Pool", conveyor = true, rewards = { "SeaShroom" }, hint = "adventure.conveyor_lesson" },
+	{ level = twenty_eighth_lawn, scene = "NightPool", rewards = { "Plantern" }, hint = "adventure.fog_lesson" },
+	{ level = twenty_ninth_lawn, scene = "NightPool", rewards = { "Cactus" }, hint = "adventure.plantern_lesson" },
+	{ level = thirtieth_lawn, scene = "NightPool", rewards = { "hammer" }, hint = "adventure.lumos_lesson" },
 }
 
 function M.can_enter(stage, cleared)
@@ -670,15 +722,18 @@ function M.assets(level)
 		plants = table.move(plants, 1, #plants, 1, {})
 		plants[#plants + 1] = "TallNut"
 		plants[#plants + 1] = "GloomShroom"
-		local has_caltrop = false
+		local available = {}
 		for _, p in ipairs(level.pre or {}) do
-			has_caltrop = has_caltrop or p.id == "Caltrop"
+			available[p.id] = true
 		end
 		for _, kind in ipairs(level.deck) do
-			has_caltrop = has_caltrop or kind == "Caltrop"
+			available[kind] = true
 		end
-		if has_caltrop then
+		if available.Caltrop then
 			plants[#plants + 1] = "SpikeRock"
+		end
+		if available.Plantern and available.Cactus then
+			plants[#plants + 1] = "LanternCactus"
 		end
 	end
 	return {

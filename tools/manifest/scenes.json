@@ -73,7 +73,7 @@
       "waterRows": [3, 4],
       "slope": 0,
       "nightTint": true,
-      "fog": false,
+      "fog": true,
       "geometry": "pool"
     },
     "ReversalPool": {

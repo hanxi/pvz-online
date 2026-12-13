@@ -1950,6 +1950,86 @@ do
 	check("重启后保留第 27 关进度和海蘑菇主副卡", Save.adventure_cleared() == 27
 		and Adventure.cards(27)[53].kind == "SeaShroom" and Adventure.cards(27)[54].secondary)
 
+	local function fog_defense(w)
+		for _, row in ipairs({ 3, 4 }) do
+			for col = 2, 7 do
+				if w:plant(col, row, "SeaShroom") then
+					return
+				end
+			end
+		end
+		if w.level.seed == 20270107 and w.time >= 40 and not w:plant_at(4, 2) then
+			-- 提前给第二路留 125 阳光，气球不能靠同路普通射手拦住。
+			w:plant(4, 2, "Cactus")
+			return
+		end
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and not zombie.charmed then
+				local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
+				if zombie.flying then
+					for front = 2, 4 do
+						if w:plant(front, zombie.row, "Cactus") then
+							return
+						end
+					end
+				elseif col and zombie.in_water and w:plant(col, row, "Tanglekelp") then
+					return
+				elseif col and zombie.kind == "JackboxZombie" and w:plant(col, row, "Squash") then
+					return
+				end
+			end
+		end
+		pool_defense(w)
+	end
+
+	for offset, reward in ipairs({ "Plantern", "Cactus", "hammer" }) do
+		local stage = 27 + offset
+		local select = setmetatable({}, { __index = SeedSelect })
+		select:enter(app)
+		select:frame(app, 0)
+		local want = {
+			PeaShooter = true, SunFlower = true, LilyPad = true, SeaShroom = true,
+			Squash = true, Tanglekelp = true, Plantern = true, Cactus = true,
+		}
+		local picks = {}
+		for i, card in ipairs(select.cards) do
+			if want[card.kind] and not card.secondary then
+				picks[#picks + 1] = i
+			end
+		end
+		check(("重启后正常选卡进入第 %d 关"):format(stage),
+			select.stage == stage and #picks == 5 + offset)
+		if stage == 30 then
+			check("第 30 关完整卡池仍为三位数副卡价格留出宽度",
+				select.options[#select.options].w >= 84 and select.options[#select.options].label:find("250", 1, true))
+		end
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, { adventure_stage = stage, picks = picks })
+		local w = assert(battle.world)
+		check(("第 %d 关是夜晚泳池，150 初始阳光，迷雾层可绘制"):format(stage), w.board.key == "NightPool"
+			and w.board.nightTint and w.sun == 150 and #w.fog == 30 and battle.fog_art
+			and flag_count(w) == (stage == 30 and 2 or 1))
+		check(("第 %d 关以正常绘制路径提交迷雾"):format(stage), pcall(battle.frame, battle, app, 0))
+		if stage == 30 then
+			local lamp_card, cactus_card
+			for i, card in ipairs(w.level.card_slots) do
+				if card.kind == "Plantern" then lamp_card = i end
+				if card.kind == "Cactus" then cactus_card = i end
+			end
+			check("冒险仙人掌卡能与路灯花原位融合", lamp_card and cactus_card
+				and w:plant(6, 6, "Plantern", lamp_card) and w:plant(6, 6, "Cactus", cactus_card)
+				and w:plant_at(6, 6).kind == "LanternCactus" and w.sun == 0)
+			battle:enter(app, { adventure_stage = stage, picks = picks })
+			w = battle.world
+		end
+		finish_adventure(battle, nil, fog_defense)
+		check(("第 %d 关清场后结算奖励 %s"):format(stage, reward),
+			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
+		Save.reset()
+	end
+	check("重启后保存第 30 关进度，锤子没有进入种子卡槽",
+		Save.adventure_cleared() == 30 and #Adventure.cards(30) == #Adventure.cards(29))
+
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
 

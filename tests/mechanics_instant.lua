@@ -115,7 +115,8 @@ do
 	put(w, "IceShroom", 4, 3)
 	H.tick(w, 1.6)
 	H.eq("寒冰菇对地面造成 20 点伤害", z.max_hp - z.hp, 20)
-	H.check("寒冰菇冻结飞行目标且不扣血", flying.freeze_timer > 0 and flying.hp == flying.max_hp)
+	-- 气球僵尸的冻结免疫只在空中生效，地面目标仍正常冻结。
+	H.check("飞行气球免疫寒冰菇的冻结和伤害", flying.freeze_timer == 0 and flying.hp == flying.max_hp)
 	H.check("冻结计时约 4s", z.freeze_timer > 3.5 and z.freeze_timer <= 4.0,
 		tostring(z.freeze_timer))
 	H.eq("冻结期间保留完整的 10 秒寒冷", z.slow_timer, 10)

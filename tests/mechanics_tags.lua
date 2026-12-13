@@ -308,11 +308,15 @@ end
 H.section("玩偶匣")
 do
 	local w = world("Day")
-	local plant = H.plant(w, "WallNut", 1, 2)
-	local box = z(w, "JackboxZombie", 1, 3)
-	H.tick(w, 5.0)
+	local plant = H.plant(w, "WallNut", 4, 2)
+	local box = z(w, "JackboxZombie", 2, 4)
+	box.x = plant.x + 12
+	-- 起爆时刻由本局种子抽取，坚果让僵尸停在可观测范围内。
+	H.tick(w, box.jackbox_timer - 1 / 30)
+	H.check("抽出的起爆时刻前保留玩偶匣和坚果", box.state ~= "die" and w:plant_at(4, 2) == plant)
+	H.tick(w, 1 / 15)
 	H.check("玩偶匣自爆", box.state == "die")
-	H.check("自爆伤到植物", w:plant_at(1, 2) == nil or plant.hp < plant.max_hp)
+	H.check("自爆清除仍在范围内的坚果", w:plant_at(4, 2) == nil)
 end
 
 H.finish()

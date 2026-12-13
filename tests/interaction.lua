@@ -248,6 +248,80 @@ do
 		math.abs((x - z.x) / w.board.cw - 0.15) < 1e-6)
 end
 
+H.section("迷雾")
+do
+	local w = H.world({ scene = "NightPool", deck = { "Plantern", "TorchWood", "Blover" } })
+	local function count_fog()
+		local count = 0
+		for _, cloud in ipairs(w.fog) do
+			if cloud.covered then
+				count = count + 1
+			end
+		end
+		return count
+	end
+	H.check("夜晚泳池后五列共三十团迷雾", #w.fog == 30 and count_fog() == 30)
+	local torch = H.plant(w, "TorchWood", 9, 6)
+	H.tick_once(w)
+	H.check("火炬树桩只驱散最近一团迷雾", count_fog() == 29)
+	local lamp = H.plant(w, "Plantern", 7, 2)
+	H.tick_once(w)
+	H.check("路灯花照亮大片迷雾并保留远处遮蔽", count_fog() == 10 and w.fog[#w.fog].covered)
+	w:remove_plant(lamp, "shovel")
+	w:remove_plant(torch, "shovel")
+	H.tick_once(w)
+	H.check("移除光源后遮蔽恢复", count_fog() == 30)
+	H.plant(w, "Blover", 2, 5)
+	local balloon = H.spawn(w, "BalloonZombie", 2)
+	local ground = H.spawn(w, "NormalZombie", 3)
+	H.tick(w, 0.9)
+	H.check("三叶草吹风前迷雾仍在", count_fog() == 30 and balloon.flying and balloon.hp > 0)
+	H.tick(w, 0.2)
+	H.check("三叶草吹开迷雾和普通气球，地面僵尸不受影响",
+		count_fog() == 0 and balloon.state == "die" and ground.hp == ground.max_hp)
+	H.tick(w, 29)
+	H.check("驱散不足 30 秒，迷雾仍未回来", count_fog() == 0)
+	H.tick(w, 1.1)
+	H.check("迷雾先从右边逐列回流", count_fog() == 6 and w.fog[5].covered and not w.fog[1].covered)
+	H.tick(w, 2)
+	H.check("回流结束后迷雾重新覆盖五列", count_fog() == 30)
+end
+
+H.section("玩偶匣")
+do
+	local w = H.world({ scene = "Day" })
+	local fast, slow = 0, 0
+	for _ = 1, 100 do
+		local jack = H.spawn(w, "JackboxZombie", 2)
+		if jack.jackbox_timer >= 4.4 and jack.jackbox_timer <= 7.54 then
+			fast = fast + 1
+		elseif jack.jackbox_timer >= 13.22 and jack.jackbox_timer <= 22.68 then
+			slow = slow + 1
+		end
+	end
+	H.check("玩偶匣计时分为快慢两个有效区间", fast > 0 and slow > 0 and fast + slow == 100)
+end
+do
+	local w = H.world({ scene = "Night", deck = { "WallNut", "Magnetshroom" } })
+	local nut = H.plant(w, "WallNut", 5, 2)
+	w:place_preplant({ id = "WallNut", col = 6, row = 3 })
+	w:place_preplant({ id = "WallNut", col = 7, row = 2 })
+	local diagonal, outside = w:plant_at(6, 3), w:plant_at(7, 2)
+	local jack = H.spawn(w, "JackboxZombie", 2)
+	jack.x, jack.jackbox_timer, jack.freeze_timer = nut.x, 1 / 60, 1 / 60
+	H.tick_once(w)
+	H.check("冻结期间不消耗玩偶匣计时", jack.jackbox_timer == 1 / 60 and w:plant_at(5, 2) == nut)
+	H.tick_once(w)
+	H.check("玩偶匣炸毁范围内植物，保留范围外植物", jack.state == "die"
+		and nut._removed and diagonal._removed and not outside._removed)
+	local magnet = H.plant(w, "Magnetshroom", 3, 3)
+	local disarmed = H.spawn(w, "JackboxZombie", 3)
+	disarmed.x, disarmed.jackbox_timer = magnet.x + 20, 1 / 60
+	magnet.magnet_timer = 1 / 60
+	H.tick_once(w)
+	H.check("磁力菇吸走无防具血池的玩偶匣并阻止自爆", not disarmed.metal and disarmed.state ~= "die")
+end
+
 H.section("升级")
 do
 	local level = H.level({ scene = "Day", deck = { "Caltrop", "SpikeRock" } })

@@ -132,6 +132,9 @@ function Actors.state_for(zombie, rig)
 		end
 		return "attack"
 	end
+	if zombie.kind == "BalloonZombie" and not zombie.flying and rig:has_state("walk2") then
+		return "walk2"
+	end
 	if water then
 		if zombie.kind == "Dolphinrider" and not (zombie.vaulted or zombie.vault_blocked) and rig:has_state("ride") then
 			return "ride"
@@ -165,6 +168,10 @@ function Actors:zombie_actor(zombie)
 	return actor
 end
 
+local function is_shoot_state(anim)
+	return anim == "shoot" or anim == "shoot1" or anim == "shoot2"
+end
+
 function Actors:update(world, dt)
 	local seen = {}
 	for _, plant in ipairs(world.plants) do
@@ -175,9 +182,9 @@ function Actors:update(world, dt)
 			local rig = actor.rig
 			if plant.anim == "scaredidle" and rig:has_state("scaredidle") then
 				rig:play("scaredidle")
-			elseif plant.anim == "shoot" and rig:has_state("shoot") then
-				rig:play("shoot", true)
-			elseif rig.state == "shoot" and rig.time < rig:clip_length() then
+			elseif is_shoot_state(plant.anim) and rig:has_state(plant.anim) then
+				rig:play(plant.anim, true)
+			elseif is_shoot_state(rig.state) and rig.time < rig:clip_length() then
 				-- 逻辑层的发射计时（0.5s）比 shoot clip（约 1.03s）短，
 				-- 直接切回 idle 会把发射动作腰斩（头部回弹），看起来像“顿一下”。
 				-- 这里让 shoot 自己播完（once 会在末尾 clamp），下一帧再回 idle。

@@ -11,7 +11,7 @@ local text = require "src.ui.text"
 local theme = require "src.ui.theme"
 
 local M = {}
-local GAP, PANEL_Y = 24, 326
+local PANEL_Y = 326
 local WIDE = { height = 450, title_y = 28, art_y = 80, art_h = 168,
 	main_y = 270, secondary_y = 346, button_h = 58 }
 local COMPACT = { height = 238, title_y = 4, art_y = 52, art_h = 65,
@@ -86,8 +86,12 @@ function M:enter(app, params)
 	local columns = count > 8 and (count + 1) // 2 or count
 	local layout = count > 8 and COMPACT or WIDE
 	self.layout = layout
-	local panel_w = math.min(350, (1656 - (columns - 1) * GAP) // columns)
-	local inset = layout == COMPACT and 12 or 24
+	-- 后段卡池更宽，紧凑布局把空间留给主副卡文案和三位数的阳光价格。
+	local gap, inset, grid_w = 24, layout == COMPACT and 12 or 24, 1656
+	if columns >= 14 then
+		gap, inset, grid_w = 10, 7, 1780
+	end
+	local panel_w = math.min(350, (grid_w - (columns - 1) * gap) // columns)
 	local button_w = panel_w - 2 * inset
 	local main_label = button_w < 140 and "adventure.main_compact" or "adventure.main"
 	local secondary_label = button_w < 140 and "adventure.secondary_compact" or "adventure.secondary"
@@ -96,8 +100,8 @@ function M:enter(app, params)
 		local index = (i - 1) // 2
 		local row = index // columns
 		local row_count = math.min(columns, count - row * columns)
-		local x0 = (1920 - row_count * panel_w - (row_count - 1) * GAP) // 2
-		local x = x0 + (index % columns) * (panel_w + GAP)
+		local x0 = (1920 - row_count * panel_w - (row_count - 1) * gap) // 2
+		local x = x0 + (index % columns) * (panel_w + gap)
 		local y = PANEL_Y + row * (layout.height + 12)
 		if not card.secondary then
 			if card.kind == required then
