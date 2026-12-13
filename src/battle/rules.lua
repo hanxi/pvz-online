@@ -111,6 +111,11 @@ Rules.pea_speed = 320
 Rules.mower_speed = 620
 Rules.zombie_attack_range = 26
 Rules.doll_next = { DollDiamond = "DollGold", DollGold = "DollSilver", DollSilver = "ConeZombie" }
+Rules.zombie_gift = {
+	land = "RandomPlusZombie",
+	water = { "ZombieDuck", "ConeZombieDuck", "BucketZombieDuck" },
+	contents = { "NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie", "PaperZombie", "FootballZombie" },
+}
 
 -- 僵尸移动速度（px/s）= speedCells（格/秒）× 格宽，所以 6 行泳池与 IZ 窄格都能自动适配
 function Rules.zombie_speed(def, cell_width)

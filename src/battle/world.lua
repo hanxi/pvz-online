@@ -485,7 +485,7 @@ function World:can_plant(col, row, kind, free, slot)
 	local layer = def.layer or "Default"
 	-- 空着的承托层（睡莲/花盆）：这一格还能再站一株
 	local carrier = existing and PLATFORM_LAYER[existing.layer] and not existing.occupant and existing or nil
-	if kind == "Present" and self.level.present_plants and existing then
+	if existing and ((kind == "Present" and self.level.present_plants) or kind == "PresentZombie") then
 		return false, "礼盒需放在空格"
 	end
 
@@ -504,14 +504,20 @@ function World:can_plant(col, row, kind, free, slot)
 		return false, "只能种在墓碑上"
 	end
 
-	local ok, reason = terrain_ok(self, col, row, def, carrier)
-	if not ok then
-		return false, reason
+	if kind ~= "PresentZombie" then
+		local ok, reason = terrain_ok(self, col, row, def, carrier)
+		if not ok then
+			return false, reason
+		end
 	end
 
 	local upgrade = existing and EVOLVE_NEXT[existing.kind] and EVOLVE_NEXT[existing.kind][kind] or false
-	if self.level.card_slots and not free and kind == "TallNut" and not upgrade then
-		return false, "高坚果需要坚果底座"
+	if self.level.card_slots and not free and not upgrade then
+		if kind == "TallNut" then
+			return false, "高坚果需要坚果底座"
+		elseif kind == "GloomShroom" then
+			return false, "忧郁菇需要大喷菇底座"
+		end
 	end
 	if existing then
 		if upgrade then
@@ -665,6 +671,15 @@ function World:plant(col, row, kind, slot)
 	else
 		self.sun = self.sun - cost
 		self.cooldowns[cooldown_key] = def.cd
+	end
+	if kind == "PresentZombie" then
+		if self.conveyor then
+			self.sun = self.sun - def.cost
+		end
+		self:open_zombie_gift(col, row)
+		self.stats.planted = self.stats.planted + 1
+		emit(self, { type = "plant", kind = kind, col = col, row = row })
+		return true
 	end
 	local opened = kind == "Present" and self.level.present_plants
 	if opened then
@@ -1098,7 +1113,11 @@ local function kill_zombie(self, zombie, reason)
 		if def.cherry_bomb then
 			self:zombie_explode(zombie, "cherry")
 		end
-		if def.deathrattle and not Rules.doll_next[zombie.kind] then
+		if zombie.kind == Rules.zombie_gift.land then
+			if reason ~= "chew" and reason ~= "squash" and reason ~= "ash" then
+				self:open_blind_box(zombie)
+			end
+		elseif def.deathrattle and not Rules.doll_next[zombie.kind] then
 			self:summon_deathrattle(zombie, def)
 		end
 	end
@@ -1137,6 +1156,14 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if zombie.hp <= bypassed_hp then
 		kill_zombie(self, zombie, reason or "hit")
 		return true
+	end
+	if zombie.kind == Rules.zombie_gift.land then
+		local max_hp, armor = zombie_health(self, Rules.zombies[zombie.kind])
+		if zombie.armor_hp == zombie.armor2_hp
+			or (zombie.hp - zombie.armor_hp) * 3 < max_hp - armor then
+			kill_zombie(self, zombie, reason or "hit")
+			return true
+		end
 	end
 	if next_doll and first_armor > 0 and zombie.armor_hp == zombie.armor2_hp then
 		-- 套娃脱甲后换形。沿用实体 id 和波次，单发穿透与波次计数不会多记一只。
@@ -1224,6 +1251,12 @@ end
 
 local function hostile(zombie)
 	return zombie.state ~= "die" and not zombie.charmed
+end
+
+local function in_circle(self, plant, zombie, radius)
+	local dx = (zombie.x - plant.x) / self.board.cw
+	local dy = (zombie.y - plant.y) / self.board.ch
+	return dx * dx + dy * dy <= radius * radius
 end
 
 local function zombies_in_rect(self, x, y, rx, ry)
@@ -1316,9 +1349,7 @@ function World:trigger_instant(plant, def)
 	local damage = def.explode or 1800
 	if doom then
 		for _, z in ipairs(self.zombies) do
-			local dx = (z.x - plant.x) / self.board.cw
-			local dy = (z.y - plant.y) / self.board.ch
-			if hostile(z) and dx * dx + dy * dy <= (500 / 135) ^ 2 then
+			if hostile(z) and in_circle(self, plant, z, 500 / 135) then
 				targets[#targets + 1] = z
 			end
 		end
@@ -1351,7 +1382,7 @@ function World:trigger_instant(plant, def)
 
 	for _, z in ipairs(targets) do
 		if doom and z.hp - z.armor_hp <= damage then
-			kill_zombie(self, z, effect)
+			kill_zombie(self, z, "ash")
 		elseif damage > 0 and not (ice and z.flying) then
 			damage_zombie(self, z, damage, effect)
 		end
@@ -1435,6 +1466,24 @@ function World:summon_deathrattle(zombie, def)
 	emit(self, { type = "summon", kind = zombie.kind, row = zombie.row, x = z.x })
 end
 
+function World:open_zombie_gift(col, row)
+	local gift = Rules.zombie_gift
+	local kind = gift.land
+	if self.board:is_water(row, col) then
+		kind = gift.water[self.rng(#gift.water)]
+	end
+	local z = self:spawn_zombie(kind, row)
+	z.x = self.board:col_center(col)
+	emit(self, { type = "summon", kind = "PresentZombie", row = row, x = z.x })
+end
+
+function World:open_blind_box(zombie)
+	local pool = Rules.zombie_gift.contents
+	local z = self:spawn_zombie(pool[self.rng(#pool)], zombie.row)
+	z.x, z.charmed, z.wave = zombie.x, zombie.charmed, zombie.wave
+	emit(self, { type = "summon", kind = zombie.kind, row = zombie.row, x = z.x })
+end
+
 function World:summon_zombie_minion(zombie, def)
 	local n = 0
 	for _, z in ipairs(self.zombies) do
@@ -1459,23 +1508,54 @@ function World:summon_zombie_minion(zombie, def)
 	emit(self, { type = "summon", kind = zombie.kind, row = zombie.row, x = z.x })
 end
 
-local VAULT_MINION_OFFSETS = { { 0, -1 }, { -1, 0 }, { 1, 0 }, { 0, 1 } }
+local DANCE_OFFSETS = { { 0, -1 }, { -1, 0 }, { 1, 0 }, { 0, 1 } }
 
-local function summon_vault_minions(self, zombie, kind)
+local function summon_dancers(self, zombie, kind, party)
 	local board = self.board
 	local col = board:cell_at(zombie.x, zombie.y - 1)
 	if not col then
 		return
 	end
-	for _, offset in ipairs(VAULT_MINION_OFFSETS) do
+	for index, offset in ipairs(DANCE_OFFSETS) do
 		local c, r = col + offset[1], zombie.row + offset[2]
-		if c >= 1 and c <= board.cols and r >= 1 and r <= board.rows and not board:is_water(r, c) then
+		local member = party and party[index]
+		if (not member or not hostile(member)) and c >= 1 and c <= board.cols
+			and r >= 1 and r <= board.rows and not board:is_water(r, c) then
 			local minion = self:spawn_zombie(kind, r)
 			minion.x = board:col_center(c)
 			minion.summoned = true
+			if party then
+				party[index] = minion
+			end
 			emit(self, { type = "summon", kind = zombie.kind, row = r, x = minion.x })
 		end
 	end
+end
+
+local DANCE_SPEED = 0.37
+
+local function dance_speed(self, zombie, def, target, dt)
+	if not zombie.dance_party then
+		zombie.dance_timer = (zombie.dance_timer or 3) - dt
+		if zombie.dance_timer > 1e-9 and not target then
+			return def.speedCells
+		end
+		zombie.dance_party = {}
+		summon_dancers(self, zombie, def.dance_minion, zombie.dance_party)
+		zombie.dance_timer = 3
+	elseif not target then
+		zombie.dance_timer = zombie.dance_timer - dt
+		if zombie.dance_timer <= 1e-9 then
+			if zombie.dance_walking then
+				summon_dancers(self, zombie, def.dance_minion, zombie.dance_party)
+				zombie.dance_timer = 3
+			else
+				zombie.dance_timer = (91 / 135) / DANCE_SPEED
+			end
+			zombie.dance_walking = not zombie.dance_walking
+		end
+	end
+	return zombie.dance_walking and DANCE_SPEED or 0
 end
 
 function World:spawn_zombie(kind, row)
@@ -1781,6 +1861,20 @@ local function nearest_any(self, x)
 	return best
 end
 
+local GLOOM_PULSE_GAP = 0.2
+
+local function gloom_pulse(self, plant, def)
+	local hit = false
+	for i = 1, #self.zombies do
+		local z = self.zombies[i]
+		if hostile(z) and not z.flying and in_circle(self, plant, z, 200 / 135) then
+			damage_zombie(self, z, def.dmg, "fume")
+			hit = true
+		end
+	end
+	return hit
+end
+
 -- 射手开火：按 projectile 族生成子弹，或直接结算喷菇/地刺。
 function World:fire_projectile(plant, def)
 	local proj = def.projectile or "pea"
@@ -1820,8 +1914,16 @@ function World:fire_projectile(plant, def)
 	end
 
 	local fired = false
-	if proj == "fume" then
+	if plant.kind == "GloomShroom" then
+		fired = gloom_pulse(self, plant, def)
+		if fired then
+			plant.gloom_left = 3
+			plant.gloom_wait = GLOOM_PULSE_GAP
+		end
+	elseif proj == "fume" then
 		local through_shield = plant.kind == "FumeShroom"
+		-- 同一喷只结算开火时已经在场的目标。
+		local zombie_count = #self.zombies
 		local rows = { plant.row }
 		if def.aoe then
 			rows[2] = plant.row - 1
@@ -1829,7 +1931,8 @@ function World:fire_projectile(plant, def)
 		end
 		for _, row in ipairs(rows) do
 			if row >= 1 and row <= self.board.rows then
-				for _, z in ipairs(self.zombies) do
+				for i = 1, zombie_count do
+					local z = self.zombies[i]
 					if hostile(z) and z.row == row
 						and z.x >= plant.x - self.board.cw * 0.2
 						and z.x <= plant.x + self.board.cw * 4
@@ -1970,7 +2073,7 @@ function World:update_plant_tags(plant, def, dt)
 			end
 		end
 	end
-	if def.summon then
+	if def.summon and (plant.kind ~= "PresentZombie" or self.iz) then
 		plant.summon_timer = (plant.summon_timer or 15) - dt
 		if plant.summon_timer <= 0 then
 			plant.summon_timer = 15
@@ -2065,6 +2168,9 @@ function World:update_plants(dt)
 		local def = Rules.plants[plant.kind]
 		if not def then
 			self:remove_plant(plant)
+		elseif plant.kind == "PresentZombie" and not self.iz then
+			self:open_zombie_gift(plant.col, plant.row)
+			self:remove_plant(plant, "upgrade")
 		elseif plant.clear_timer then
 			-- 墓碑吞噬者完成 5 秒吞噬后清除墓碑并消耗自身。
 			plant.clear_timer = plant.clear_timer - dt
@@ -2103,6 +2209,14 @@ function World:update_plants(dt)
 			plant.anim = "scaredidle"
 			plant.anim_timer = 0
 		elseif def.projectile then
+			if plant.gloom_left then
+				plant.gloom_wait = plant.gloom_wait - dt
+				if plant.gloom_wait <= 1e-9 then
+					gloom_pulse(self, plant, def)
+					plant.gloom_wait = plant.gloom_wait + GLOOM_PULSE_GAP
+					plant.gloom_left = plant.gloom_left > 1 and plant.gloom_left - 1 or nil
+				end
+			end
 			if plant.anim == "scaredidle" then
 				plant.anim = "idle"
 			end
@@ -2389,7 +2503,8 @@ function World:update_zombies(dt)
 				if z.silenced > 0 then
 					z.silenced = z.silenced - dt
 				end
-				if def.summoner and not def.vault_minion and not z.summoned then
+				if def.summoner and not (def.vault_minion or def.dance_minion or z.summoned)
+					and z.kind ~= Rules.zombie_gift.land then
 					z.summon_timer = (z.summon_timer or 12) - dt
 					if z.summon_timer <= 0 then
 						z.summon_timer = 12
@@ -2416,6 +2531,10 @@ function World:update_zombies(dt)
 						end
 					end
 					local target = find_target(self, z, plant_rows)
+					local dancing_speed
+					if def.dance_minion then
+						dancing_speed = dance_speed(self, z, def, target, dt * cold)
+					end
 					local can_vault = target and target.kind ~= "TallNut"
 						and (target.kind == "WallNut" or target.max_hp < VAULT_BLOCK_HP)
 					if can_vault and def.vault and not z.vaulted then
@@ -2424,7 +2543,7 @@ function World:update_zombies(dt)
 						z.x = math.min(z.x, target.x - self.board.cw * 0.7)
 						emit(self, { type = "vault", kind = z.kind, row = z.row, x = z.x })
 						if def.vault_minion then
-							summon_vault_minions(self, z, def.vault_minion)
+							summon_dancers(self, z, def.vault_minion)
 						end
 						target = nil
 					end
@@ -2477,7 +2596,7 @@ function World:update_zombies(dt)
 						end
 					elseif not z.brain_bite_timer then
 						z.state = "walk"
-						local base_speed = (z.vaulted and def.vault_landed_speed) or def.speedCells or 0.13
+						local base_speed = dancing_speed or (z.vaulted and def.vault_landed_speed) or def.speedCells or 0.13
 						local cells = base_speed * (self.level.speed_mult or 1)
 						local foot_col = math.floor((z.x - self.board.x) / self.board.cw) + 1
 						local ice = def.ice_rider and self.features[foot_col * 100 + z.row]
@@ -2614,6 +2733,10 @@ function World:hash()
 		mix(p.armed and 1 or 0)
 		mix(q(p.chew_cd))
 		mix(q(p.lunge))
+		if p.gloom_left then
+			mix(p.gloom_left)
+			mix(q(p.gloom_wait))
+		end
 	end
 	mix(q(self.glove_timer))
 	if self.fertilizer_due then
@@ -2650,6 +2773,14 @@ function World:hash()
 		mix(z.wave or 0)
 		mix(z.flying and 1 or 0)
 		mix(z.vaulted and 1 or 0)
+		if z.dance_timer then
+			mix(q(z.dance_timer))
+			mix(z.dance_walking and 1 or 0)
+			for i = 1, #DANCE_OFFSETS do
+				local member = z.dance_party and z.dance_party[i]
+				mix(member and member.id or 0)
+			end
+		end
 		if self.iz then
 			mix(q(z.brain_bite_timer))
 		end

@@ -82,8 +82,8 @@ end
 
 H.section("召唤")
 do
-	local w = world("Day", { "PresentZombie" })
-	local plant = H.plant(w, "PresentZombie", 2, 1)
+	local w = world("Night", { "HypnoQueen" })
+	local plant = H.plant(w, "HypnoQueen", 2, 1)
 	H.tick(w, 16.0)
 	local summoned = 0
 	for _, zombie in ipairs(w.zombies) do
@@ -93,6 +93,43 @@ do
 	end
 	H.eq("召唤出友军", summoned, 1)
 	H.check("召唤植物仍在场", w:plant_at(2, 1) == plant)
+end
+do
+	local w = world("Night", { "PresentZombie", "DoomShroom" })
+	w.sun = 25
+	H.check("放下僵尸盲盒获得 100 阳光", w:plant(6, 3, "PresentZombie") and w.sun == 125)
+	local gold = w.zombies[1]
+	H.check("黄金盲盒在落点生成且是敌方", gold and gold.kind == "RandomPlusZombie"
+		and not gold.charmed and gold.x == w.board:col_center(6) and not w:plant_at(6, 3))
+	H.check("开盒后进入 50 秒冷却", w:cooldown_left("PresentZombie") == 50
+		and not w:plant(5, 3, "PresentZombie"))
+	w.projectiles[1] = { id = 100, kind = "pea", row = 3, x = gold.x, y = gold.y - 40, dmg = 720, dir = 1 }
+	w:update_projectiles(1 / 60)
+	local contents = w.zombies[2]
+	H.check("黄金头套破损后原地换出满血敌人", gold.state == "die" and contents
+		and contents.hp == contents.max_hp and contents.x == gold.x and contents.row == gold.row)
+end
+do
+	local w = world("Night", { "PresentZombie", "DoomShroom" })
+	assert(w:plant(5, 3, "PresentZombie"))
+	local doom = H.plant(w, "DoomShroom", 4, 3)
+	w:trigger_instant(doom, Rules.plants.DoomShroom)
+	H.check("毁灭菇的灰烬斩杀抑制盲盒亡语", #w.zombies == 1 and w.zombies[1].state == "die")
+end
+do
+	local w = world("Night", { "PresentZombie", "FumeShroom" })
+	assert(w:plant(6, 3, "PresentZombie"))
+	local gold = w.zombies[1]
+	gold.hp, gold.armor_hp = 290, 20
+	local fume = H.plant(w, "FumeShroom", 5, 3)
+	w:fire_projectile(fume, Rules.plants.FumeShroom)
+	local contents = w.zombies[2]
+	H.check("喷破头套的一击留出满血产物", contents and contents.hp == contents.max_hp)
+end
+do
+	local w = world("Pool", { "PresentZombie" })
+	H.check("在水格开出的僵尸带泳圈", w:plant(6, 3, "PresentZombie")
+		and w.zombies[1] and w.zombies[1].kind:find("Duck") ~= nil)
 end
 
 H.section("控制/魅惑弹")
@@ -134,6 +171,21 @@ do
 end
 
 H.section("僵尸召唤")
+do
+	local w = world("Night")
+	local dancer = z(w, "JacksonZombie", 3, 9)
+	H.tick(w, 2.9)
+	H.eq("黑衣舞王冲刺满 3 秒前没有伴舞", #w.zombies, 1)
+	H.tick(w, 0.2)
+	H.check("冲刺后从周围召唤四只舞王撑杆", #w.zombies == 5
+		and w.zombies[2].kind == "DancerPolZombie" and w.zombies[5].kind == "DancerPolZombie")
+	local surviving_partner = dancer.dance_party[2]
+	dancer.dance_party[1].state = "die"
+	dancer.dance_party[1].die_timer = 0.1
+	H.tick(w, 5)
+	H.check("完成停步和走步后补齐缺少的舞伴", w:alive_zombies() == 5
+		and dancer.dance_party[1].state ~= "die" and dancer.dance_party[2] == surviving_partner)
+end
 do
 	local w = world("Day", { "WallNut", "TallNut" })
 	local summoner = z(w, "DancerPolZombie", 3, 9)

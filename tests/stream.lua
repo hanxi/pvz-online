@@ -349,6 +349,20 @@ do
 		end
 	end
 
+	do
+		local Adventure = require "src.modes.adventure"
+		local level = assert(Adventure.plan(17, 16, { 19, 33 }))
+		local files = {}
+		for _, file in ipairs(assets.level_need(nil, Adventure.assets(level)).files) do
+			files[file] = true
+		end
+		for _, kind in ipairs({ "JacksonZombie", "DancerPolZombie", "DancePolZombie2",
+			"PresentZombie", "RandomPlusZombie", "DoorZombie", "FootballZombie" }) do
+			local unit = stream.entities[kind]
+			check("第 17 关收齐舞伴、盲盒与开盒产物 " .. kind, unit and unit.rig and files[unit.rig] == true)
+		end
+	end
+
 	-- 教程关 usePlant 为空，Build 会退回起步卡组（向日葵/寒冰射手等）；
 	-- need 必须按同一份卡组收集包，否则它们的头/射击部件（battle_01）不会装。
 	do

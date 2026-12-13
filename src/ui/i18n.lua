@@ -127,6 +127,9 @@ local DICT = {
 		["adventure.glove_unlocked"] = "已解锁手套",
 		["adventure.fertilizer_unlocked"] = "已解锁肥料",
 		["adventure.freeze_lesson"] = "观察第二行的寒冰射手。冰豆命中会积累冻结值，达到上限后僵尸会冻住。冰豆对冻住的僵尸造成四倍伤害。",
+		["adventure.doom_lesson"] = "毁灭菇适合对付扎堆的敌人。爆炸后，陆地上的弹坑会暂时占用该格。",
+		["adventure.gift_lesson"] = "僵尸盲盒给你阳光，同时在所选位置放出一只敌方黄金盲盒僵尸。开盒前先布置火力。",
+		["adventure.gloom_lesson"] = "把忧郁菇卡放到大喷菇上升级。忧郁菇会向周围连续喷击四次。",
 		["adventure.save_failed"] = "进度保存失败",
 		["adventure.save_retry"] = "重试保存",
 
@@ -284,6 +287,9 @@ local DICT = {
 		["adventure.glove_unlocked"] = "Glove unlocked",
 		["adventure.fertilizer_unlocked"] = "Fertilizer unlocked",
 		["adventure.freeze_lesson"] = "Watch the Snow Peas in row two. Ice peas build up freeze points. Once a zombie freezes, ice peas deal quadruple damage to it.",
+		["adventure.doom_lesson"] = "Use Doom-shrooms against clusters of zombies. The blast leaves a crater on land for a while.",
+		["adventure.gift_lesson"] = "A Zombie Giftbox grants sun and spawns a hostile Golden Mystery-box Zombie on that tile. Set up your defenses first.",
+		["adventure.gloom_lesson"] = "Use a Gloom-shroom card on a Fume-shroom. The upgraded plant sprays nearby zombies four times per attack.",
 		["adventure.save_failed"] = "Could not save progress",
 		["adventure.save_retry"] = "Retry saving",
 

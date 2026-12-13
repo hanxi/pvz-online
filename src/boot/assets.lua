@@ -229,22 +229,26 @@ function M.level_need(stage_id, authored)
 		for _, id in ipairs(ids) do
 			seen[id] = true
 		end
+		local function add_entity(id)
+			if id and not seen[id] then
+				seen[id] = true
+				ids[#ids + 1] = id
+			end
+		end
 		for _, id in ipairs(ids) do
 			local def = Rules.zombies[id]
-			local form = def and def.water_form
-			if form and not seen[form] then
-				seen[form] = true
-				ids[#ids + 1] = form
-			end
-			local next_doll = Rules.doll_next[id]
-			if next_doll and not seen[next_doll] then
-				seen[next_doll] = true
-				ids[#ids + 1] = next_doll
-			end
-			local minion = def and def.vault_minion
-			if minion and not seen[minion] then
-				seen[minion] = true
-				ids[#ids + 1] = minion
+			add_entity(def and def.water_form)
+			add_entity(Rules.doll_next[id])
+			add_entity(def and (def.vault_minion or def.dance_minion))
+			if id == "PresentZombie" then
+				add_entity(Rules.zombie_gift.land)
+				for _, form in ipairs(Rules.zombie_gift.water) do
+					add_entity(form)
+				end
+			elseif id == Rules.zombie_gift.land then
+				for _, kind in ipairs(Rules.zombie_gift.contents) do
+					add_entity(kind)
+				end
 			end
 		end
 	end

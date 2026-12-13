@@ -227,16 +227,18 @@ end
 H.section("忧郁菇 3x3")
 do
 	local w = night({ "GloomShroom" })
-	H.plant(w, "GloomShroom", 2, 3)
+	local gloom = H.plant(w, "GloomShroom", 4, 3)
 	local up = z(w, "NormalZombie", 2, 4)
-	local mid = z(w, "NormalZombie", 3, 4)
-	local down = z(w, "NormalZombie", 4, 4)
-	local outside = z(w, "NormalZombie", 1, 4)
-	H.tick(w, 1.0)
-	H.check("上行受伤", hp_lost(up) > 0)
-	H.check("本行受伤", hp_lost(mid) > 0)
-	H.check("下行受伤", hp_lost(down) > 0)
-	H.check("3x3 外不命中", hp_lost(outside) == 0)
+	local front = z(w, "NormalZombie", 3, 5)
+	local back = z(w, "NormalZombie", 3, 3)
+	local far = z(w, "NormalZombie", 3, 7)
+	w:fire_projectile(gloom, Rules.plants.GloomShroom)
+	H.eq("起手喷击命中邻行", hp_lost(up), 20)
+	H.eq("背后邻格同样命中", hp_lost(back), 20)
+	H.eq("同行远处超出射程", hp_lost(far), 0)
+	gloom.timer = Rules.plants.GloomShroom.interval
+	H.tick(w, 0.7)
+	H.eq("一轮喷击在近处结算四次伤害", hp_lost(front), 80)
 end
 
 H.section("抛物线溅射")

@@ -143,7 +143,10 @@ end
 local function project_plant(id, p)
 	local arch = M.archetype_of(p)
 	local interval = num(p.interval, 0)
-	local cost = math.max(0, math.floor(num(p.cost, DEFAULT.plant_cost) + 0.5))
+	local cost = math.floor(num(p.cost, DEFAULT.plant_cost) + 0.5)
+	if id ~= "PresentZombie" then
+		cost = math.max(0, cost)
+	end
 	local cd = num(p.cd, DEFAULT.plant_cd)
 	if cd <= 0 then
 		cd = DEFAULT.plant_cd
@@ -328,8 +331,9 @@ local function project_zombie(id, z)
 		water_form = (z.waterForm and z.waterForm ~= "Nothing" and z.waterForm ~= id) and z.waterForm or nil,
 		-- 「植物僵尸」会边走向左开火；「冲刺」遇到普通植物可以翻越一次
 		shooter = not NUT_ZOMBIES[id] and has_tag(tags, "植物僵尸"),
-		vault = has_tag(tags, "冲刺"),
+		vault = id ~= "JacksonZombie" and has_tag(tags, "冲刺"),
 		vault_minion = id == "DancerPolZombie" and "DancePolZombie2" or nil,
+		dance_minion = id == "JacksonZombie" and "DancerPolZombie" or nil,
 		vault_landed_speed = VAULT_LANDED_SPEED[id],
 		-- tag 消费：磁力吸铁、召唤/亡语、玩偶匣/樱桃爆炸、暴怒、沉默。
 		metal = has_tag(tags, "铁器僵尸"),

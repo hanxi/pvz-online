@@ -1452,8 +1452,13 @@ do
 		end
 		return count
 	end
-	local tough_zombies = { BucketZombie = true, PaperZombie = true, FootballZombie = true, DancerPolZombie = true }
+	local tough_zombies = {
+		BucketZombie = true, PaperZombie = true, FootballZombie = true, DancerPolZombie = true,
+		JacksonZombie = true, TallNutFootballZombie = true, TallIceNutZombie = true,
+		DollDiamond = true, DollGold = true, DollSilver = true,
+	}
 	local function late_night_defense(w)
+		local reserve_for_doom = w:plant_price("DoomShroom") ~= nil
 		for _, row in ipairs({ 3, 2, 4, 1, 5 }) do
 			if w:plant(1, row, "SunFlower") then
 				return
@@ -1462,11 +1467,17 @@ do
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and not zombie.charmed and tough_zombies[zombie.kind] then
 				local col, row = w.board:cell_at(zombie.x, zombie.y - 1)
-				if col and zombie.hp <= 1800
+				if col and (zombie.kind == "JacksonZombie" or zombie.hp > 1800)
+					and (w:plant(col, row, "DoomShroom") or w:plant(col - 1, row, "DoomShroom")) then
+					return
+				end
+				if col and col <= 7 and zombie.hp <= 1800
+					and (not reserve_for_doom or col <= 2 or w.sun >= 275)
 					and (w:plant(col, row, "CherryBomb") or w:plant(col - 1, row, "CherryBomb")) then
 					return
 				end
-				if col and w:plant(col - 1, row, "HypnoShroom") then
+				if col and col <= 7 and (not reserve_for_doom or zombie.hp > 1800 or col <= 3)
+					and w:plant(col - 1, row, "HypnoShroom") then
 					return
 				end
 			end
@@ -1479,8 +1490,9 @@ do
 						return
 					end
 				end
-				if w:plant(2, row, "ScaredyShroom") or w:plant(3, row, "FumeShroom")
-					or w:plant(5, row, "WallNut") then
+				if (not reserve_for_doom or w.sun >= 200)
+					and (w:plant(2, row, "ScaredyShroom") or w:plant(3, row, "FumeShroom")
+						or w:plant(5, row, "WallNut")) then
 					return
 				end
 			end
@@ -1529,6 +1541,58 @@ do
 	check("第 15 关通关后解锁毁灭菇", first_reward(fifteenth_battle) == "DoomShroom"
 		and Save.adventure_cleared() == 15 and Adventure.cards(15)[31].kind == "DoomShroom")
 	check("重玩第 15 关不再显示初次冻结提示", not assert(Adventure.plan(15, 15, { 19 })).adventure_hint)
+
+	Save.reset()
+	local sixteenth_battle = setmetatable({}, { __index = Battle })
+	sixteenth_battle:enter(app, { adventure_stage = 16, picks = { 1, 3, 5, 7, 19, 21, 23, 27, 31 } })
+	local night16 = sixteenth_battle.world
+	check("第 16 关初始 150 阳光，三旗并可带毁灭菇",
+		night16.sun == 150 and night16.board.key == "Night" and night_flags(night16) == 3
+		and sixteenth_battle.hud.cards[9].kind == "DoomShroom")
+	finish_adventure(sixteenth_battle, nil, late_night_defense)
+	check("通关第 16 关可选择僵尸盲盒主副卡", first_reward(sixteenth_battle) == "PresentZombie"
+		and Save.adventure_cleared() == 16 and Adventure.cards(16)[33].cost == -100
+		and Adventure.cards(16)[34].cost == -200)
+
+	Save.reset()
+	local seventeenth_battle = setmetatable({}, { __index = Battle })
+	local night17_picks = { 3, 5, 7, 19, 21, 23, 27, 31, 33, 34 }
+	seventeenth_battle:enter(app, { adventure_stage = 17, picks = night17_picks })
+	local night17 = seventeenth_battle.world
+	check("第 17 关继续夜战三旗，盲盒进入出战卡槽", night17.board.key == "Night"
+		and night_flags(night17) == 3 and seventeenth_battle.hud.cards[9].kind == "PresentZombie")
+	seventeenth_battle:do_cmd { k = "plant", p = "PresentZombie", col = 9, row = 3, card = 9 }
+	seventeenth_battle.host:advance()
+	check("实战放下盲盒加 100 阳光并生成敌人，副卡仍可用", night17.sun == 250
+		and night17.zombies[1].kind == "RandomPlusZombie" and night17:cooldown_left("PresentZombie", 9) > 49
+		and night17:can_plant(8, 3, "PresentZombie", false, 10))
+	seventeenth_battle:do_cmd { k = "plant", p = "PresentZombie", col = 8, row = 3, card = 10 }
+	seventeenth_battle.host:advance()
+	check("盲盒副卡加 200 阳光并独立冷却", night17.sun == 450 and #night17.zombies == 2
+		and night17:cooldown_left("PresentZombie", 10) > 49)
+	-- 选卡与使用盲盒已验，整关另用常规守法通关。
+	seventeenth_battle:enter(app, { adventure_stage = 17, picks = night17_picks })
+	finish_adventure(seventeenth_battle, nil, late_night_defense)
+	check("第 17 关通关解锁忧郁菇", first_reward(seventeenth_battle) == "GloomShroom"
+		and Save.adventure_cleared() == 17)
+
+	Save.reset()
+	local eighteenth_battle = setmetatable({}, { __index = Battle })
+	local night18_picks = { 3, 5, 7, 19, 21, 23, 27, 29, 31, 35 }
+	eighteenth_battle:enter(app, { adventure_stage = 18, picks = night18_picks })
+	local night18 = eighteenth_battle.world
+	check("第 18 关预置可升级的大喷菇，三旗且可选忧郁菇", night_flags(night18) == 3
+		and night18:plant_at(5, 3).kind == "FumeShroom" and not night18:can_plant(4, 3, "GloomShroom")
+		and night18:can_plant(5, 3, "GloomShroom"))
+	eighteenth_battle:do_cmd { k = "plant", p = "GloomShroom", col = 5, row = 3, card = 10 }
+	eighteenth_battle.host:advance()
+	check("忧郁菇卡支付 125 阳光并原位升级", night18.sun == 25
+		and night18:plant_at(5, 3).kind == "GloomShroom")
+	eighteenth_battle:enter(app, { adventure_stage = 18, picks = night18_picks })
+	finish_adventure(eighteenth_battle, nil, late_night_defense)
+	check("第 18 关通关解锁睡莲，重启后保留", first_reward(eighteenth_battle) == "LilyPad")
+	Save.reset()
+	check("读档可选睡莲", Save.adventure_cleared() == 18 and Adventure.cards(18)[37].kind == "LilyPad")
 
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
