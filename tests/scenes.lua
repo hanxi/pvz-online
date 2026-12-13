@@ -1716,6 +1716,62 @@ do
 	Save.reset()
 	check("重启后缠绕水草仍在可选卡池", Save.adventure_cleared() == 21 and Adventure.cards(21)[43].kind == "Tanglekelp")
 
+	local function late_pool_defense(w)
+		local car_in_play = false
+		for _, zombie in ipairs(w.zombies) do
+			local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
+			if zombie.state ~= "die" then
+				if zombie.kind == "DriverZombie" then
+					car_in_play = true
+					if col and w:plant(col, row, "Caltrop") then
+						return
+					end
+					for cell = 1, 4 do
+						if w:plant(cell, zombie.row, "Jalapeno") then
+							return
+						end
+					end
+				elseif col and (zombie.kind == "Dolphinrider" or col <= 4 and zombie.in_water)
+					and w:plant(col, row, "Tanglekelp") then
+					return
+				elseif col and zombie.kind == "PolevaulterZombie" and w:plant(col, row, "Squash") then
+					return
+				end
+			end
+		end
+		if not car_in_play or w.sun >= 225 then
+			pool_defense(w)
+		end
+	end
+	for offset, reward in ipairs({ "Jalapeno", "Caltrop", "TorchWood" }) do
+		local stage = 21 + offset
+		local select = setmetatable({}, { __index = SeedSelect })
+		select:enter(app)
+		select:frame(app, 0)
+		local picks = { 1, 3, 5, 37, 39 }
+		for index, card in ipairs(select.cards) do
+			if not card.secondary and (card.kind == "Tanglekelp" or card.kind == "Jalapeno" or card.kind == "Caltrop") then
+				picks[#picks + 1] = index
+			end
+		end
+		check(("读档接续第 %d 关并带入新解锁植物"):format(stage),
+			select.stage == stage and #picks == 5 + offset)
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, { adventure_stage = stage, picks = picks })
+		local world = battle.world
+		check(("第 %d 关初始 300 阳光并按计划刷旗"):format(stage), world.board.key == "Pool"
+			and world.sun == 300 and flag_count(world) == (offset == 1 and 2 or 3))
+		if stage == 24 then
+			check("第 24 关带入一株演示用地刺", world:plant_at(7, 2).kind == "Caltrop")
+		end
+		finish_adventure(battle, nil, late_pool_defense)
+		check(("第 %d 关清场后结算奖励 %s"):format(stage, reward),
+			world.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, world.state)
+		Save.reset()
+	end
+	check("重启后第 24 关进度和树桩主副卡保留", Save.adventure_cleared() == 24
+		and Adventure.cards(24)[49].kind == "TorchWood" and Adventure.cards(24)[50].secondary)
+
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
 

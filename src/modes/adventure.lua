@@ -392,6 +392,60 @@ local function twenty_first_lawn()
 	}
 end
 
+local function twenty_second_lawn()
+	return {
+		sun = 300,
+		seed = 20261230,
+		waves = {
+			{ at = 18, list = { "NormalZombie", "NormalZombie" }, rows = { 2, 4 } },
+			{ at = 40, list = { "Dolphinrider", "ConeZombie" }, rows = { 3, 6 } },
+			{ at = 64, list = { "PolevaulterZombie", "PaperZombie" }, rows = { 1, 5 } },
+			{ at = 90, list = { "FlagZombie", "Dolphinrider", "ConeZombie", "NormalZombie" },
+				rows = { 2, 4, 3, 6 }, big = true },
+			{ at = 123, list = { "PaperZombie", "PolevaulterZombie", "ConeZombie" }, rows = { 5, 6, 3 } },
+			{ at = 161, list = { "FlagZombie", "Dolphinrider", "PolevaulterZombie", "PaperZombie", "ConeZombie" },
+				rows = { 1, 3, 5, 2, 4 }, big = true, final = true },
+		},
+	}
+end
+
+local function twenty_third_lawn()
+	return {
+		sun = 300,
+		seed = 20261231,
+		waves = {
+			{ at = 18, list = { "NormalZombie", "ConeZombie" }, rows = { 6, 3 } },
+			{ at = 42, list = { "PaperZombie", "BucketZombie" }, rows = { 1, 4 } },
+			{ at = 66, list = { "DriverZombie" }, rows = { 5 } },
+			{ at = 88, list = { "FlagZombie", "Dolphinrider", "ConeZombie" }, rows = { 6, 3, 2 }, big = true },
+			{ at = 116, list = { "DriverZombie", "NormalZombie", "BucketZombie" }, rows = { 2, 4, 5 } },
+			{ at = 145, list = { "FlagZombie", "PaperZombie", "Dolphinrider", "ConeZombie" },
+				rows = { 1, 5, 4, 3 }, big = true },
+			{ at = 194, list = { "FlagZombie", "DriverZombie", "BucketZombie", "ConeZombie", "Dolphinrider" },
+				rows = { 6, 1, 2, 4, 3 }, big = true, final = true },
+		},
+	}
+end
+
+local function twenty_fourth_lawn()
+	return {
+		sun = 300,
+		seed = 20270101,
+		pre = { { id = "Caltrop", col = 7, row = 2 } },
+		waves = {
+			{ at = 16, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 4 } },
+			{ at = 39, list = { "DriverZombie", "DoorZombie" }, rows = { 2, 5 } },
+			{ at = 65, list = { "FlagZombie", "Dolphinrider", "BucketZombie" }, rows = { 6, 4, 3 }, big = true },
+			{ at = 93, list = { "DriverZombie", "DoorZombie", "ConeZombie" }, rows = { 6, 1, 4 } },
+			{ at = 127, list = { "FlagZombie", "Dolphinrider", "DriverZombie", "BucketZombie" },
+				rows = { 5, 3, 2, 6 }, big = true },
+			{ at = 155, list = { "DoorZombie", "ConeZombie", "BucketZombie" }, rows = { 2, 4, 1 } },
+			{ at = 192, list = { "FlagZombie", "DriverZombie", "DoorZombie", "Dolphinrider", "BucketZombie" },
+				rows = { 6, 5, 1, 4, 3 }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
@@ -414,6 +468,9 @@ local stages = {
 	{ level = nineteenth_lawn, scene = "Pool", rewards = { "Squash" }, hint = "adventure.pool_lesson" },
 	{ level = twentieth_lawn, scene = "Pool", rewards = { "ThreePeater" } },
 	{ level = twenty_first_lawn, scene = "Pool", rewards = { "Tanglekelp" } },
+	{ level = twenty_second_lawn, scene = "Pool", rewards = { "Jalapeno" }, hint = "adventure.kelp_lesson" },
+	{ level = twenty_third_lawn, scene = "Pool", rewards = { "Caltrop" }, hint = "adventure.ice_trail_lesson" },
+	{ level = twenty_fourth_lawn, scene = "Pool", rewards = { "TorchWood" }, hint = "adventure.spike_lesson" },
 }
 
 function M.can_enter(stage, cleared)

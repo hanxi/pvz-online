@@ -381,6 +381,26 @@ do
 		end
 	end
 
+	do
+		local Adventure = require "src.modes.adventure"
+		local level = assert(Adventure.plan(24, 23, { 1, 37, 43, 45 }))
+		local need = assets.level_need(nil, Adventure.assets(level))
+		local files, bundles = {}, {}
+		for _, path in ipairs(need.files) do
+			files[path] = true
+		end
+		for _, name in ipairs(need.bundles) do
+			bundles[name] = true
+		end
+		for _, kind in ipairs({ "Caltrop", "Dolphinrider", "DriverZombie", "Jalapeno", "DoorZombie" }) do
+			local unit = stream.entities[kind]
+			check("冒险第 24 关装载骨架 " .. kind, unit and unit.rig and files[unit.rig] == true)
+			for _, bundle in ipairs(unit and unit.bundles or {}) do
+				check("冒险第 24 关装载部件 " .. kind .. " " .. bundle, bundles[bundle] == true)
+			end
+		end
+	end
+
 	-- 教程关 usePlant 为空，Build 会退回起步卡组（向日葵/寒冰射手等）；
 	-- need 必须按同一份卡组收集包，否则它们的头/射击部件（battle_01）不会装。
 	do

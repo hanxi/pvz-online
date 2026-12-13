@@ -133,6 +133,9 @@ local DICT = {
 		["adventure.gift_lesson"] = "僵尸盲盒给你阳光，同时在所选位置放出一只敌方黄金盲盒僵尸。开盒前先布置火力。",
 		["adventure.gloom_lesson"] = "把忧郁菇卡放到大喷菇上升级。忧郁菇会向周围连续喷击四次。",
 		["adventure.pool_lesson"] = "泳池中间两行是水路。先放睡莲，再在上面种陆生植物。蘑菇白天也能工作，主卡多花 75 阳光。",
+		["adventure.kelp_lesson"] = "在海豚骑士前方的水格种缠绕水草，就能把靠近的僵尸拖下水。",
+		["adventure.ice_trail_lesson"] = "雪橇车会碾压植物并留下冰道。用火爆辣椒可以融化整行的冰。",
+		["adventure.spike_lesson"] = "第二行已经铺好了地刺。雪橇车压到地刺时会爆胎，地刺也会消耗。",
 		["adventure.save_failed"] = "进度保存失败",
 		["adventure.save_retry"] = "重试保存",
 
@@ -296,6 +299,9 @@ local DICT = {
 		["adventure.gift_lesson"] = "A Zombie Giftbox grants sun and spawns a hostile Golden Mystery-box Zombie on that tile. Set up your defenses first.",
 		["adventure.gloom_lesson"] = "Use a Gloom-shroom card on a Fume-shroom. The upgraded plant sprays nearby zombies four times per attack.",
 		["adventure.pool_lesson"] = "The middle two lanes are water. Place Lily Pads before planting land plants there. Mushrooms stay awake in daylight and cost 75 more sun on their main cards.",
+		["adventure.kelp_lesson"] = "Plant Tangle Kelp ahead of a Dolphin Rider. It pulls an approaching zombie underwater.",
+		["adventure.ice_trail_lesson"] = "Zombonis crush plants and leave ice trails. Jalapeno clears the ice across its lane.",
+		["adventure.spike_lesson"] = "There is Spikeweed in lane two. It bursts a Zomboni's tires and is used up in the process.",
 		["adventure.save_failed"] = "Could not save progress",
 		["adventure.save_retry"] = "Retry saving",
 
