@@ -2626,6 +2626,19 @@ do
 			for _ = 1, 204 do battle.host:advance() end
 			check("第 41 关铲掉保护伞后下一发篮球扣 60 韧性",
 				umbrella._removed and nut.hp == nut.max_hp - 60)
+			w.rng = function(count) return count end
+			local bungi = w:spawn_zombie("BungiZombie", 1)
+			battle.host:advance()
+			check("第 41 关蹦极在斜坡上标记最后一株候选植物的格子",
+				bungi.bungi_col == 2 and bungi.row == 5)
+			local nut_x, nut_y, nut_w, nut_h = w.board:screen_cell_rect(2, 5)
+			battle:mouse_button(app, 0, 1, nut_x + nut_w / 2, nut_y + nut_h / 2)
+			battle.host:advance()
+			check("第 41 关可以从屋顶原落点铲掉被标记的坚果", nut._removed and bungi.bungi_col == 2)
+			local replacement = w:place_preplant { id = "WallNut", col = 2, row = 5 }
+			for _ = 1, 478 do battle.host:advance() end
+			check("第 41 关蹦极带走原格补种的坚果，留下花盆",
+				replacement._removed and w:plant_at(2, 5).kind == "Pot")
 			battle:enter(app, params)
 			w = battle.world
 		end

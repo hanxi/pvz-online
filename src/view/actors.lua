@@ -145,7 +145,10 @@ end
 function Actors.state_for(zombie, rig)
 	local water = zombie.in_water
 	if zombie.bungi_timer and zombie.state ~= "die" then
-		return "attack", true
+		if zombie.bungi_timer <= Rules.bungi_grab_time + 1e-9 then
+			return "attack", true
+		end
+		return "idle"
 	end
 	if zombie.state == "die" then
 		if zombie.kind == "KirovZombie" and rig:has_state("crash") then

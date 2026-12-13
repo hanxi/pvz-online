@@ -1130,20 +1130,77 @@ do
 	H.tick(w, 3.4)
 	H.eq("没有保护伞时篮球打中内层而非南瓜", target.hp, target.max_hp - 60)
 	H.eq("南瓜不承受普通篮球伤害", shell.hp, shell.max_hp)
+end
 
-	umbrella = H.plant(w, "Umbrellaleaf", 2, 2)
-	local bungi = w:spawn_zombie("BungiZombie", 1)
+H.section("蹦极标靶与抓取")
+do
+	local w = H.world({ scene = "Day" })
+	local sun = w:place_preplant { id = "SunFlower", col = 1, row = 3 }
+	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local shell = w:place_preplant { id = "Pumpkin", col = 8, row = 3 }
+	local bungi = H.spawn(w, "BungiZombie", 1)
+	w.rng = function() return 1 end
 	w:update_zombies(1 / 60)
-	H.check("蹦极优先选南瓜，落点标记跟随目标行列",
-		bungi.bungi_plant == shell and bungi.row == 3 and bungi.bungi_col == 3)
+	H.check("唯一的向日葵跳过，远处的南瓜也不会抢走标靶", bungi.row == 3 and bungi.bungi_col == 3)
+	H.check("标靶落下后可以用手套移走该格坚果", w:move_plant(3, 3, 4, 3))
+	local replacement = w:place_preplant { id = "WallNut", col = 3, row = 3 }
 	bungi.bungi_timer = 1 / 60
 	w:update_zombies(1 / 60)
-	H.check("保护伞驱逐蹦极并保留目标", not shell._removed and w.zombies[#w.zombies] == truck)
+	H.check("抓取时查标靶格，带走补种植物并保留移开的坚果",
+		replacement._removed and not nut._removed and not shell._removed and not sun._removed and #w.zombies == 0)
+end
+
+do
+	local w = H.world({ scene = "Day" })
+	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local bungi = H.spawn(w, "BungiZombie", 3)
+	w:update_zombies(1 / 60)
+	bungi.bungi_timer = 0.8
+	local umbrella = w:place_preplant { id = "Umbrellaleaf", col = 4, row = 2 }
+	w:remove_plant(nut)
+	w:update_zombies(1 / 60)
+	H.check("蹦极下降时保护伞能拦截，标靶格已空也生效", #w.zombies == 0 and umbrella.anim == "block")
+
 	w:remove_plant(umbrella)
-	bungi = w:spawn_zombie("BungiZombie", 1)
+	nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	bungi = H.spawn(w, "BungiZombie", 3)
+	w:update_zombies(1 / 60)
+	bungi.bungi_timer = 41 / 60
+	umbrella = w:place_preplant { id = "Umbrellaleaf", col = 4, row = 2 }
+	for _ = 1, 40 do w:update_zombies(1 / 60) end
+	H.check("抓取动作的前 40 帧保留坚果", not nut._removed and #w.zombies == 1)
+	w:update_zombies(1 / 60)
+	H.check("抓取第 41 帧带走坚果，落地后补种的保护伞来不及拦截",
+		nut._removed and #w.zombies == 0 and umbrella.anim ~= "block")
+end
+
+do
+	local w = H.world({ scene = "Day", mode = "iz", izZombies = { "BungiZombie" }, redlineColumn = 6 })
+	local pot = w:place_preplant { id = "Pot", col = 3, row = 3 }
+	local inner = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local shell = w:place_preplant { id = "Pumpkin", col = 3, row = 3 }
+	w.rng = function() return 1 end
+	H.check("IZ 蹦极可放在红线左侧", w:place_zombie("BungiZombie", 3, 3))
+	local bungi = w.zombies[1]
 	bungi.bungi_timer = 1 / 60
 	w:update_zombies(1 / 60)
-	H.check("无保护伞时只盗走南瓜", shell._removed and w:plant_at(3, 3) == target)
+	H.check("抓走内层时只移除一株并重新连接南瓜和花盆",
+		inner._removed and not pot._removed and not shell._removed
+		and shell.on == pot and pot.occupant == shell and w:plant_at(3, 3) == shell)
+end
+
+do
+	local w = H.world({ scene = "Day" })
+	w:place_preplant { id = "SunFlower", col = 1, row = 3 }
+	H.spawn(w, "BungiZombie", 3)
+	w:update_zombies(1 / 60)
+	H.check("只有一株向日葵时不投标靶也不等待补种", #w.zombies == 0)
+	local nut = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+	local bungi = H.spawn(w, "BungiZombie", 3)
+	w:update_zombies(1 / 60)
+	bungi.charmed, bungi.bungi_timer = true, 1 / 60
+	w:update_zombies(1 / 60)
+	H.check("魅惑蹦极到达抓取时点不会偷走植物", not nut._removed and #w.zombies == 0)
 end
 
 do

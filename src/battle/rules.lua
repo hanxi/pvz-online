@@ -30,6 +30,7 @@ local FALLBACK_ZOMBIES = {
 }
 
 local Rules = {}
+Rules.bungi_grab_time = 41 / 60
 Rules.pea_fusions = {
 	PeaShooter = { PeaShooter = "DoubleShooter", SunFlower = "PeaSunflower",
 		DoubleShooter = "SplitPea", SplitPea = "GatlingPea" },

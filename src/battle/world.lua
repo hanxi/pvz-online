@@ -1246,7 +1246,7 @@ function World:remove_plant(plant, reason)
 	if plant.kind == MACHINE_NUT then
 		self.machine_nut_count = self.machine_nut_count - 1
 	end
-	if self.iz and reason == "zombie_damage" then
+	if self.iz and (reason == "zombie_damage" or reason == "steal") then
 		local count = IZ_SUN_COUNTS[plant.kind] or self.level.dropSunPerPlant or 0
 		for _ = 1, count do
 			local sun = self:spawn_plant_sun(plant, 25)
@@ -1284,7 +1284,16 @@ function World:remove_plant(plant, reason)
 	if plant.occupant then
 		local top = plant.occupant
 		plant.occupant = nil
-		self:remove_plant(top, reason)
+		if reason == "steal" then
+			-- 蹦极只带走本格一株。留下的壳重新连接到下方承托层。
+			top.on = plant.on
+			if plant.on then
+				plant.on.occupant = top
+			end
+			plant.on = nil
+		else
+			self:remove_plant(top, reason)
+		end
 	end
 	for i = #self.plants, 1, -1 do
 		if self.plants[i] == plant then
@@ -4007,38 +4016,59 @@ local function garlic_lane(self, plant)
 	end
 end
 
-local function update_bungi(self, zombie, dt)
-	if zombie.bungi_plant == nil then
-		local col = self.iz and self.board:cell_at(zombie.x, zombie.y - 1)
-		local candidates, priority = {}, 0
-		for _, plant in ipairs(self.plants) do
-			if (not self.iz or plant.col == col and plant.row == zombie.row)
-				and targetable(plant) and not Rules.plants[plant.kind].giant then
-				local rank = plant.layer == "Pumpkin" and 3 or (PLATFORM_LAYER[plant.layer] and 1 or 2)
-				if rank > priority then
-					priority, candidates = rank, {}
-				end
-				if rank == priority then
-					candidates[#candidates + 1] = plant
-				end
+local function bungi_target(self, col, row)
+	local candidates, flowers, flower_index = {}, 0, nil
+	for _, plant in ipairs(self.plants) do
+		local def = Rules.plants[plant.kind]
+		if (not col or plant.col == col and plant.row == row) and plant.hp > 0 and targetable(plant)
+			and not def.air and not def.giant and not def.double_box and not plant.span_cells then
+			candidates[#candidates + 1] = plant
+			if not col and (plant.kind == "SunFlower" or plant.kind == "TwinFlower") then
+				flowers, flower_index = flowers + 1, #candidates
 			end
 		end
-		local plant = #candidates > 0 and candidates[self.rng(#candidates)]
-		zombie.bungi_plant = plant
-		if plant then
-			zombie.x, zombie.y, zombie.row = plant.x, plant.y, plant.row
-			zombie.bungi_col = plant.col
+	end
+	if flowers == 1 then
+		table.remove(candidates, flower_index)
+	end
+	if #candidates > 0 then
+		return candidates[self.rng(#candidates)]
+	end
+end
+
+-- 下降到离地 2 单位开始查伞，在 0.5 单位处进入抓取动画。
+local BUNGI_BLOCK_START = Rules.bungi_grab_time + (2 - 0.5) / (12 * 0.9)
+
+local function update_bungi(self, zombie, dt)
+	if not zombie.bungi_col then
+		if self.iz then
+			zombie.bungi_col = self.board:cell_at(zombie.x, zombie.y - 1)
+		else
+			local plant = bungi_target(self)
+			if plant then
+				zombie.x, zombie.y, zombie.row = plant.x, plant.y, plant.row
+				zombie.bungi_col = plant.col
+			end
+		end
+		if not zombie.bungi_col then
+			return true
 		end
 	end
-	zombie.bungi_timer = zombie.bungi_timer - dt
-	if zombie.bungi_timer <= 1e-9 then
-		local plant = zombie.bungi_plant
-		local umbrella = plant and umbrella_for(self, zombie.bungi_col, zombie.row)
+	local before = zombie.bungi_timer
+	zombie.bungi_timer = before - dt
+	if before > Rules.bungi_grab_time + 1e-9 and zombie.bungi_timer <= BUNGI_BLOCK_START + 1e-9 then
+		local umbrella = umbrella_for(self, zombie.bungi_col, zombie.row)
 		if umbrella then
 			umbrella_block(self, umbrella)
-		elseif plant and not plant._removed and plant.col == zombie.bungi_col and plant.row == zombie.row then
+			return true
+		end
+	end
+	if zombie.bungi_timer <= 1e-9 then
+		-- AnimCatch 重新读取标靶格，期间的换位和补种会改变可以被带走的植物。
+		local plant = not zombie.charmed and bungi_target(self, zombie.bungi_col, zombie.row)
+		if plant then
 			emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
-			self:remove_plant(plant, "zombie_damage")
+			self:remove_plant(plant, "steal")
 		end
 		return true
 	end
@@ -4812,7 +4842,6 @@ function World:hash()
 		end
 		if z.bungi_timer then
 			mix(q(z.bungi_timer))
-			mix(z.bungi_plant and z.bungi_plant.id or 0)
 			mix(z.bungi_col or 0)
 		end
 		if z.basketballs then

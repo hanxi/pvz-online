@@ -116,6 +116,18 @@ for index, kind in ipairs({ "DoorZombie", "IronPeaDoorZombie" }) do
 	end
 end
 
+if rigs.BungiZombie then
+	local grab_time = require("src.battle.rules").bungi_grab_time
+	local zombie = { id = 1, kind = "BungiZombie", state = "walk", bungi_timer = grab_time + 1 / 60 }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[1].rig
+	check("蹦极下降时保留待机姿势", actor.state == "idle" and not actor.once)
+	zombie.bungi_timer = grab_time
+	actors:update(world, 0)
+	check("蹦极落地时开始播放抓取动画", actor.state == "attack" and actor.once and actor.time == 0)
+end
+
 print("")
 if failures > 0 then
 	print(("FAILED: %d"):format(failures))
