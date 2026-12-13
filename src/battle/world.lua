@@ -3868,8 +3868,16 @@ function World:update_projectiles(dt)
 				elseif p.kind == "melon" then
 					melon_impact(self, p, target)
 				elseif p.kind == "cannon" then
-					for _, zombie in ipairs(zombies_in_rect(self, target.x, target.y, self.board.cw * 1.5, self.board.ch * 1.5)) do
-						damage_zombie(self, zombie, p.dmg, "bomb")
+					for index = 1, #self.zombies do
+						local zombie = self.zombies[index]
+						if hostile(zombie) and math.abs(zombie.row - target.row) <= 1
+							and in_circle(self, target, zombie, 200 / 135) then
+							if zombie.hp - zombie.armor_hp <= p.dmg then
+								kill_zombie(self, zombie, "ash")
+							else
+								damage_zombie(self, zombie, p.dmg, "bomb")
+							end
+						end
 					end
 					emit(self, { type = "explode", x = p.x, y = p.y })
 				elseif p.kind == "gold_bomb" then

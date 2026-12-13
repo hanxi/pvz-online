@@ -1677,11 +1677,21 @@ do
 		and w:plant_at(4, 3) == w:plant_at(5, 3) and first.occupant == second.occupant)
 	local z = w:spawn_zombie("Gargantuar", 3)
 	z.x = w.board:col_center(8)
+	local armored = assert(w:spawn_zombie("DoorZombie", 2))
+	armored.x = z.x
+	armored.hp = 1800 + armored.armor_hp
+	local outside = w:spawn_zombie("NormalZombie", 4)
+	outside.x = z.x + 1.25 * w.board.cw
+	local friendly = w:spawn_zombie("NormalZombie", 3)
+	friendly.x, friendly.charmed = z.x, true
 	H.check("可点击玉米炮任意一格，再经 Host 指定落点",
 		Host.apply_cmd(w, { k = "fire_cannon", from_col = 5, from_row = 3, col = 8, row = 3 }))
 	H.check("发炮后进入 36 秒装填", w:plant_at(4, 3).cannon_ready_at == 36 and not w:cannon_is_ready(4, 3))
 	w:update_projectiles(2)
 	H.eq("玉米炮在指定位置造成 1800 伤害", z.hp, z.max_hp - 1800)
+	H.eq("玉米炮灰烬伤害可击杀本体恰好剩 1800 韧性的铁门僵尸", armored.state, "die")
+	H.eq("玉米炮伤害范围排除矩形四角", outside.hp, outside.max_hp)
+	H.eq("玉米炮不会伤害圆内的魅惑僵尸", friendly.hp, friendly.max_hp)
 	H.check("从副格铲除后两盆仍可种植", Host.apply_cmd(w, { k = "shovel", col = 5, row = 3 })
 		and w:plant_at(4, 3) == first and w:plant_at(5, 3) == second
 		and not first.occupant and not second.occupant)
