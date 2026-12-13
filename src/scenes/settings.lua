@@ -31,13 +31,13 @@ local LANGS = {
 	{ key = "en", label = "settings.lang.en" },
 }
 
--- 底部外链：项目仓库与引擎仓库。地址写死在这里（与 README 的口径一致）；
--- 显示只印 owner/repo，`https://github.com/` 前缀由引擎去拼（点开时用完整地址）。
+-- 仓库用短名称，Wiki 致谢保留完整地址，方便直接查找资料。
 local LINKS = {
 	{ label = "settings.link.source", slug = "hanxi/pvz-online",
 		url = "https://github.com/hanxi/pvz-online" },
 	{ label = "settings.link.engine", slug = "cloudwu/soluna",
 		url = "https://github.com/cloudwu/soluna" },
+	{ label = "settings.link.wiki", url = "https://wiki.biligame.com/pvzrh" },
 }
 
 local function font_info()
@@ -208,10 +208,10 @@ function M:enter(app, params)
 	self.links = {}
 	for i, item in ipairs(LINKS) do
 		self.links[i] = Link.new {
-			-- 与标题列错开成「标签 + 链接」两栏；间距按最长文案（英文 247px）留出 ~90 的间隙
-			x = 616 + (i - 1) * 334,
+			-- 前两项保留仓库短名称的间距，末项给完整地址留出更宽的位置。
+			x = 590 + (i - 1) * 292,
 			y = 756,
-			w = 300,
+			w = item.slug and 265 or 415,
 			text = "",
 			on_click = function()
 				audio.play "click"
@@ -405,11 +405,11 @@ function M:frame(app, t)
 	self.sfx_plus:draw(batch, t)
 	self.rule_b(batch)
 
-	-- 相关链接：项目源码 / 引擎 Soluna，点击在系统浏览器里打开（见 src/platform.lua）
+	-- 点击在系统浏览器里打开（见 src/platform.lua）。
 	text.draw(batch, 1, i18n.t "settings.section.links", LABEL_X, 752, 220, 48, c.text_ink, "l")
 	for i, link in ipairs(self.links) do
 		local item = LINKS[i]
-		link.text_display = i18n.t(item.label, item.slug)
+		link.text_display = i18n.t(item.label, item.slug or item.url)
 		link:draw(batch)
 	end
 

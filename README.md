@@ -344,6 +344,11 @@ python3 tools/import_apk_rigs.py --write       # 落盘，之后 make assets rig
 `tools/decode_curves.py`，与仓内其余骨架同一口径）；`SuperFume` 在 APK 里没有
 Animator，只能导 rest pose（静态姿势，不播动画）。
 
+## 致谢
+
+感谢融合版 Wiki 的维护者整理植物、僵尸与玩法资料，为本项目的规则核对提供参考。
+[植物大战僵尸融合版 Wiki](https://wiki.biligame.com/pvzrh)
+
 ## 许可
 
 代码（`src/`、`clibs/`、`tools/`、`tests/`、`website/`、`Makefile`、`run.sh`）以 MIT 授权，

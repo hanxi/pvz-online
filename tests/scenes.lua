@@ -783,8 +783,7 @@ do
 		check("滑条取值生效", math.abs(scene.music_slider.value - 0.3) < 1e-6,
 			tostring(scene.music_slider.value))
 
-		-- 外链：项目仓库与引擎各一条文字链接（不是按钮），文案里带可辨认的 owner/repo
-		check("设置页有项目/引擎外链", #scene.links == 2, tostring(#scene.links))
+		check("设置页有项目、引擎和 Wiki 外链", #scene.links == 3, tostring(#scene.links))
 		local link = scene.links[1]
 		check("外链印着 owner/repo", link ~= nil
 			and tostring(link.text_display):find("hanxi/pvz%-online") ~= nil,
@@ -803,6 +802,26 @@ do
 		end)
 		_G.print = quiet
 		check("外链点击不崩", ok3, tostring(err3))
+
+		local i18n = require "src.ui.i18n"
+		local original_language = i18n.lang()
+		local wiki = assert(scene.links[3])
+		local wiki_url = "https://wiki.biligame.com/pvzrh"
+		local previous_url = package.loaded["soluna.url"]
+		local opened
+		package.loaded["soluna.url"] = { open = function(url) opened = url end }
+		for _, lang in ipairs({ "zh", "en" }) do
+			scene:set_language(lang)
+			scene:frame(app)
+			local prefix = lang == "zh" and "致谢 " or "Thanks "
+			check("设置 Wiki 致谢显示完整地址 " .. lang, wiki.text_display == prefix .. wiki_url)
+			check("设置 Wiki 外链位于卡片内且与引擎链接分开 " .. lang,
+				wiki.x + wiki:width_px() + 9 < 1620 and scene.links[2].x + scene.links[2]:width_px() + 18 <= wiki.x)
+		end
+		click_button(scene, wiki)
+		check("设置 Wiki 外链打开指定地址", opened == wiki_url, opened)
+		package.loaded["soluna.url"] = previous_url
+		scene:set_language(original_language)
 
 		-- 存档：清除进度要二次确认（第一次只进确认态），且只清进度、保留设置
 		check("设置页有清除进度按钮", scene.clear_btn ~= nil, "nil")
