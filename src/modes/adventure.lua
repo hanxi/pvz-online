@@ -505,7 +505,7 @@ local function twenty_seventh_lawn()
 	return {
 		sun = 0,
 		seed = 20270104,
-		conveyor = { interval = 3, first_delay = 3, capacity = 8, list = {
+		conveyor = { interval = 3, list = {
 			"LilyPad", "LilyPad", "Squash", "ThreePeater", "ThreePeater",
 			"TorchWood", "Jalapeno", "Caltrop", "Tanglekelp", "WallNut",
 		} },
@@ -678,9 +678,10 @@ local function thirty_sixth_lawn()
 	return {
 		sun = 0,
 		seed = 20270113,
-		conveyor = { interval = 4, first_delay = 4, capacity = 8, list = {
-			"LilyPad", "SeaShroom", "Plantern", "Cactus", "StarFruit", "Blover", "Pumpkin", "Magnetshroom", "IceShroom",
-		}, weights = { IceShroom = 1 }, default_weight = 4 },
+		conveyor = { interval = 4, list = {
+			"LilyPad", "SeaShroom", "StarFruit", "StarFruit", "Cactus", "Plantern",
+			"Plantern", "Blover", "Pumpkin", "IceShroom", "Magnetshroom",
+		} },
 		waves = {
 			{ at = 34, list = { "NormalZombie" }, rows = { 3 } },
 			{ at = 54, list = { "ConeZombie", "NormalZombie" }, rows = { 2, 4 } },
@@ -849,12 +850,11 @@ end
 local function forty_fifth_lawn()
 	return {
 		sun = 0, seed = 20270122, pre = roof_pots(2, 4),
-		conveyor = {
-			first_delay = 3, interval = 3, capacity = 8,
-			list = { "Pot", "Cabbagepult", "Cornpult", "Melonpult", "Umbrellaleaf", "IceShroom", "Jalapeno" },
-			weights = { Pot = 5, Cabbagepult = 4, Cornpult = 3, Melonpult = 3, Umbrellaleaf = 2 },
-			default_weight = 1,
-		},
+		conveyor = { interval = 3, list = {
+			"Pot", "Cornpult", "Melonpult", "Cabbagepult", "Umbrellaleaf",
+			"Pot", "Cornpult", "Melonpult", "Cabbagepult", "Umbrellaleaf",
+			"Pot", "Melonpult", "IceShroom", "Jalapeno",
+		} },
 		waves = {
 			{ at = 41, list = { "NormalZombie", "ConeZombie" }, rows = { 3, 1 } },
 			{ at = 64, list = { "PogoZombie", "NormalZombie", "LadderZombie" }, rows = { 2, 4, 5 } },
@@ -1085,7 +1085,12 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.roof_rules = level.sceneKey == "Roof"
 	level.board = Board.of(level.sceneKey)
 	level.mushrooms_awake = true
-	level.deck = level.conveyor and level.conveyor.list or deck
+	if level.conveyor then
+		level.conveyor.first_delay = 0
+		level.conveyor.capacity = 13
+		deck = level.conveyor.list
+	end
+	level.deck = deck
 	level.card_slots = slots
 	level.wave_start_plant = not replay and spec.wave_start_plant or nil
 	if stage == 1 and cleared == 0 and mains.PeaShooter then

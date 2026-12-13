@@ -670,7 +670,7 @@ function World:can_plant(col, row, kind, free, slot)
 		return true
 	end
 	if self.conveyor then
-		if not self:conveyor_has(kind) then
+		if not self:conveyor_has(kind, slot) then
 			return false, "传送带上没有这张卡"
 		end
 		return true
@@ -689,9 +689,12 @@ function World:can_plant(col, row, kind, free, slot)
 end
 
 -- 传送带关卡：卡不从阳光买，从带上取
-function World:conveyor_has(kind)
+function World:conveyor_has(kind, slot)
 	if not self.conveyor then
 		return true
+	end
+	if slot then
+		return self.conveyor.items[slot] == kind and slot or false
 	end
 	for i, item in ipairs(self.conveyor.items) do
 		if item == kind then
@@ -701,11 +704,11 @@ function World:conveyor_has(kind)
 	return false
 end
 
-function World:take_conveyor(kind)
+function World:take_conveyor(kind, slot)
 	if not self.conveyor then
 		return true
 	end
-	local idx = self:conveyor_has(kind)
+	local idx = self:conveyor_has(kind, slot)
 	if not idx then
 		return false
 	end
@@ -722,24 +725,29 @@ function World:conveyor_add()
 	if not list or #list == 0 or (capacity and #self.conveyor.items >= capacity) then
 		return
 	end
-	local kind
-	if spec.weights then
-		local total = 0
-		for _, id in ipairs(list) do
-			total = total + (spec.weights[id] or spec.default_weight)
+	local items = self.conveyor.items
+	local kind = list[self.rng(#list)]
+	if self.level.adventure then
+		local counts = {}
+		for _, id in ipairs(items) do
+			counts[id] = (counts[id] or 0) + 1
 		end
-		local draw = self.rng(total)
-		for _, id in ipairs(list) do
-			draw = draw - (spec.weights[id] or spec.default_weight)
-			if draw <= 0 then
-				kind = id
+		-- 每次抽到重复卡都按带上同种卡数量判定重抽，移除本次候选中的所有同种条目。
+		while self.rng(3) <= (counts[kind] or 0) do
+			local remaining = {}
+			for _, id in ipairs(list) do
+				if id ~= kind then
+					remaining[#remaining + 1] = id
+				end
+			end
+			if #remaining == 0 then
 				break
 			end
+			list = remaining
+			kind = list[self.rng(#list)]
 		end
-	else
-		kind = list[self.rng(#list)]
 	end
-	self.conveyor.items[#self.conveyor.items + 1] = kind
+	items[#items + 1] = kind
 end
 
 -- 升级保留链底，换成新植物并回满韧性。
@@ -887,7 +895,7 @@ function World:plant(col, row, kind, slot)
 			return false, "只能对睡眠植物使用"
 		end
 		if self.conveyor then
-			self:take_conveyor(kind)
+			self:take_conveyor(kind, slot)
 		else
 			self.sun = self.sun - cost
 			self.cooldowns[cooldown_key] = def.cd
@@ -898,7 +906,7 @@ function World:plant(col, row, kind, slot)
 	end
 
 	if self.conveyor then
-		self:take_conveyor(kind)
+		self:take_conveyor(kind, slot)
 	else
 		self.sun = self.sun - cost
 		local card = self.level.card_slots and self.level.card_slots[cooldown_key]
@@ -4697,7 +4705,9 @@ function World:tick(dt)
 		end
 	end
 
-	if self.conveyor then
+	local capacity = self.conveyor and self.level.conveyor.capacity
+	-- 满带时暂停发卡倒计时，取走一张后继续计时。
+	if self.conveyor and not (self.level.adventure and capacity and #self.conveyor.items >= capacity) then
 		self.conveyor.timer = self.conveyor.timer - dt
 		if self.conveyor.timer <= 1e-9 then
 			self.conveyor.timer = self.conveyor.interval

@@ -1916,34 +1916,65 @@ do
 	check("第 27 关睡莲和三线射手各占两个抽卡位置，地刺可抽取",
 		table.concat(belt_pool, ",") == "LilyPad,LilyPad,Squash,ThreePeater,ThreePeater,TorchWood,Jalapeno,Caltrop,Tanglekelp,WallNut")
 	check("第 27 关开场传送带为空", belt_world.sun == 0 and #belt_world.conveyor.items == 0)
-	for _ = 1, 179 do
-		belt_world:tick(1 / 60)
-	end
-	check("传送带满三秒前不送卡", #belt_world.conveyor.items == 0)
 	belt_world:tick(1 / 60)
-	check("传送带满三秒送出第一张卡，HUD 能选中它", #belt_world.conveyor.items == 1
+	check("传送带战斗首帧送出第一张卡，HUD 能选中它", #belt_world.conveyor.items == 1
 		and belt_battle.hud:card_at(305, 40, belt_world) == 1)
 	local belt_level = belt_world.level
 	local same_seed = require("src.battle.world").new(belt_level)
-	for _ = 1, 180 do
-		same_seed:tick(1 / 60)
-	end
+	same_seed:tick(1 / 60)
 	check("传送带同一种子生成同一张卡且散列一致", same_seed:hash() == belt_world:hash())
-	for _ = 1, 60 * 22 do
+	for _ = 1, 179 do same_seed:tick(1 / 60) end
+	check("第 27 关两次发卡之间等待三秒", #same_seed.conveyor.items == 1)
+	same_seed:tick(1 / 60)
+	check("等足三秒后加入第二张卡", #same_seed.conveyor.items == 2)
+	for _ = 1, 60 * 33 do
 		same_seed:tick(1 / 60)
 	end
-	check("传送带停在八张，且没有普通天降阳光",
-		#same_seed.conveyor.items == 8 and #same_seed.suns == 0)
-	for _ = 1, 120 do
-		same_seed:tick(1 / 60)
+	check("传送带停在十三张，且没有普通天降阳光",
+		#same_seed.conveyor.items == 13 and #same_seed.suns == 0)
+	local full_timer = same_seed.conveyor.timer
+	for _ = 1, 60 * 4 do same_seed:tick(1 / 60) end
+	check("传送带满槽时暂停发卡计时", #same_seed.conveyor.items == 13 and same_seed.conveyor.timer == full_timer)
+	same_seed:take_conveyor(same_seed.conveyor.items[1])
+	for _ = 1, 179 do same_seed:tick(1 / 60) end
+	check("从满带取卡后等待余下的三秒", #same_seed.conveyor.items == 12)
+	same_seed:tick(1 / 60)
+	check("等待结束后补足十三张", #same_seed.conveyor.items == 13)
+
+	local redraw_world = require("src.battle.world").new(belt_level)
+	redraw_world.conveyor.items = { "LilyPad", "ThreePeater", "ThreePeater" }
+	local draws = { { 10, 1 }, { 3, 1 }, { 8, 2 }, { 3, 2 }, { 6, 1 }, { 3, 1 } }
+	local draw = 0
+	redraw_world.rng = function(n)
+		draw = draw + 1
+		assert(n == draws[draw][1])
+		return draws[draw][2]
 	end
-	check("传送带满槽时跳过本次送卡", #same_seed.conveyor.items == 8)
+	redraw_world:conveyor_add()
+	check("重复抽中时移除该种的全部候选条目再抽，卡池保持原样",
+		draw == #draws and redraw_world.conveyor.items[4] == "Squash" and #belt_pool == 10)
+
 	local first_card = belt_world.conveyor.items[1]
 	local row = (first_card == "LilyPad" or first_card == "Tanglekelp") and 3 or 2
 	belt_battle:do_cmd { k = "plant", p = first_card, col = 5, row = row }
 	belt_battle.host:advance()
 	check("传送带经正常战斗命令种植，卡牌移除且不扣阳光", #belt_world.conveyor.items == 0
 		and belt_world.sun == 0 and belt_world:plant_at(5, row).kind == first_card)
+	belt_battle.intro_active = false
+	belt_battle:close_tips()
+	for i = 1, 13 do belt_world.conveyor.items[i] = "WallNut" end
+	belt_world.conveyor.items[1], belt_world.conveyor.items[13] = "LilyPad", "LilyPad"
+	local last_card = belt_battle.hud:card_list(belt_world)[13]
+	check("第十三张卡位于种子槽内并给肥料按钮留出空间",
+		last_card.x + last_card.w < belt_battle.hud.panel_w and belt_battle.hud.panel_w < 1448)
+	belt_battle:mouse_button(app, 0, 1, last_card.x + 8, last_card.y + 8)
+	check("点选末张重复卡只选中第十三槽", belt_battle.selected_slot == 13 and belt_battle.selected == "LilyPad")
+	local x = belt_world.board:col_center(6)
+	local y = belt_world.board:row_bottom(4) - belt_world.board.ch / 2
+	belt_battle:mouse_button(app, 0, 1, x, y)
+	belt_battle.host:advance()
+	check("种植末张重复卡时保留前面的同种卡", #belt_world.conveyor.items == 12
+		and belt_world.conveyor.items[1] == "LilyPad" and belt_world:plant_at(6, 4).kind == "LilyPad")
 	belt_world.state = "lost"
 	belt_battle:frame(app, 0)
 	click_button(belt_battle, belt_battle.result_buttons[1])
@@ -2198,26 +2229,15 @@ do
 	local belt = assert(fog_belt.world)
 	check("第 36 关直入四旗雾夜传送带，没有卡槽和初始阳光", flag_count(belt) == 4
 		and belt.board.key == "NightPool" and not belt.level.card_slots and belt.sun == 0)
-	for _ = 1, 239 do
-		belt:tick(1 / 60)
-	end
-	check("四秒前传送带为空", #belt.conveyor.items == 0)
 	belt:tick(1 / 60)
-	check("第四秒传送带送出一张卡", #belt.conveyor.items == 1 and belt.conveyor.interval == 4)
-	local draw_counts = {}
-	local weights = require("src.battle.world").new(belt.level)
-	for roll = 1, 33 do
-		weights.rng = function(n)
-			assert(n == 33)
-			return roll
-		end
-		weights.conveyor.items = {}
-		weights:conveyor_add()
-		local kind = weights.conveyor.items[1]
-		draw_counts[kind] = (draw_counts[kind] or 0) + 1
-	end
-	check("第 36 关九种带卡中寒冰菇只有普通带卡四分之一的抽中权重",
-		draw_counts.IceShroom == 1 and draw_counts.LilyPad == 4 and draw_counts.Magnetshroom == 4)
+	check("第 36 关战斗首帧发出第一张卡", #belt.conveyor.items == 1)
+	for _ = 1, 239 do belt:tick(1 / 60) end
+	check("第 36 关四秒前保留一张卡", #belt.conveyor.items == 1)
+	belt:tick(1 / 60)
+	check("第 36 关等足四秒后发出第二张卡", #belt.conveyor.items == 2)
+	check("第 36 关的路灯花和杨桃各占两个抽卡位置",
+		table.concat(belt.level.conveyor.list, ",")
+		== "LilyPad,SeaShroom,StarFruit,StarFruit,Cactus,Plantern,Plantern,Blover,Pumpkin,IceShroom,Magnetshroom")
 
 	local function fog_belt_defense(w)
 		for _, zombie in ipairs(w.zombies) do
@@ -2514,10 +2534,15 @@ do
 	check("第 45 关为零初始阳光的四旗屋顶传送带", final_world.board.key == "Roof" and flag_count(final_world) == 4
 		and final_world.sun == 0 and not final_world.level.card_slots and final_world.conveyor.interval == 3)
 	final_battle.intro_active = false
-	for _ = 1, 179 do final_world:tick(1 / 60) end
-	check("第 45 关首张卡在三秒时送出", #final_world.conveyor.items == 0)
 	final_world:tick(1 / 60)
-	check("三秒首次出卡且不消耗阳光", #final_world.conveyor.items == 1 and final_world.sun == 0)
+	check("第 45 关战斗首帧发卡且不消耗阳光", #final_world.conveyor.items == 1 and final_world.sun == 0)
+	for _ = 1, 179 do final_world:tick(1 / 60) end
+	check("第 45 关两次发卡之间等待三秒", #final_world.conveyor.items == 1)
+	final_world:tick(1 / 60)
+	check("第 45 关等足三秒后发出第二张卡", #final_world.conveyor.items == 2)
+	check("第 45 关花盆和西瓜投手各占三个抽卡位置",
+		table.concat(final_world.level.conveyor.list, ",")
+		== "Pot,Cornpult,Melonpult,Cabbagepult,Umbrellaleaf,Pot,Cornpult,Melonpult,Cabbagepult,Umbrellaleaf,Pot,Melonpult,IceShroom,Jalapeno")
 	local function final_belt_defense(w)
 		for _, z in ipairs(w.zombies) do
 			if z.state ~= "die" and (z.kind == "IronGargantuar" or z.kind == "Gargantuar"
@@ -2528,8 +2553,9 @@ do
 				end
 			end
 		end
-		for _, row in ipairs({ 3, 2, 4, 1, 5 }) do
-			for _, col in ipairs({ 2, 4, 3, 5, 6 }) do
+		-- 先用靠后列的花盆守住所有行，再补前列，避免某一路只剩空花盆。
+		for _, col in ipairs({ 2, 4, 3, 5, 6 }) do
+			for _, row in ipairs({ 3, 2, 4, 1, 5 }) do
 				if not w:plant_at(col, row) then
 					if col > 2 and col ~= 4 and w:plant(col, row, "Pot") then
 						return

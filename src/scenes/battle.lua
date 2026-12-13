@@ -1953,7 +1953,7 @@ function M:mouse_button(app, button, state, x, y)
 
 	local slot, kind = self.hud:card_at(x, y, self.world)
 	if kind then
-		slot = self.level.card_slots and slot or nil
+		slot = (self.level.card_slots or self.level.adventure and self.world.conveyor) and slot or nil
 		self.tool = nil
 		self.glove_from = nil
 		if self.selected == kind and self.selected_slot == slot then

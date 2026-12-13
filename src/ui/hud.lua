@@ -18,11 +18,11 @@ local CARD_W, CARD_H, CARD_GAP = 96, 112, 10
 local CARD_X, CARD_Y = 300, 18
 local CARD_R = theme.RADIUS.card_sm
 -- 卡面：名字（顶部 22px）+ 奶油立绘槽 + 价签胶囊
-local ART_X, ART_Y, ART_W, ART_H = 8, 28, CARD_W - 16, 52
+local ART_X, ART_Y, ART_H = 8, 28, 52
 -- 立绘在槽里的最大高度（槽内留 6px 上下气口）
 local ART_FIT = 40
-local COST_W, COST_H = 80, 24
-local COST_X, COST_Y = (CARD_W - COST_W) / 2, CARD_H - COST_H - 6
+local COST_H = 24
+local COST_X, COST_Y = 8, CARD_H - COST_H - 6
 local BADGE_W, BADGE_H = 38, 21
 
 -- 顶栏高度按 APK 帧量测：棕色条 0..136，138 起已是草坪。
@@ -72,13 +72,18 @@ function Hud.new(level)
 	self.visuals = {}       -- kind -> { art = id, w, h } / { rig = Rig } / false（确认无外观）
 	-- IZ 的卡组是僵尸（花阳光放僵尸），普通关是植物
 	self.deck = (self.iz and level.izZombies) or level.card_slots or level.deck
+	local belt_capacity = level.conveyor and level.conveyor.capacity
+	self.compact_cards = belt_capacity and belt_capacity > 10
+	self.card_w = self.compact_cards and 78 or CARD_W
+	self.card_gap = self.compact_cards and 6 or CARD_GAP
+	self.card_inner_w = self.card_w - ART_X * 2
 
 	local c = theme.colors
 
-	-- 棕色种子槽带：宽度跟着卡槽走（传送带取 6 格的余量）。左端的圆角画到屏幕外，
+	-- 有容量的传送带按满槽留宽，同时给右侧工具留出空间。左端的圆角画到屏幕外，
 	-- 只留右端圆弧收边，不横跨整条战场（见 PANEL_R 的注释）。
-	local slots = math.max(6, math.min(10, #(self.deck or {})))
-	self.panel_w = CARD_X + slots * (CARD_W + CARD_GAP) - CARD_GAP + PANEL_TAIL
+	local slots = belt_capacity or math.max(6, math.min(10, #(self.deck or {})))
+	self.panel_w = CARD_X + slots * (self.card_w + self.card_gap) - self.card_gap + PANEL_TAIL
 	self.top_bar = theme.chunk(self.panel_w + PANEL_R, TOP_BAR_H, c.header, PANEL_R)
 	self.top_glow = quad.quad(self.panel_w - PANEL_R - 16, 10, c.header_hi)
 	self.top_edge = quad.quad(self.panel_w - PANEL_R - 16, 4, c.header_dark)
@@ -117,13 +122,13 @@ function Hud.new(level)
 	end
 
 	-- 种子卡：薄荷圆角卡 + 奶油立绘槽 + 黄色价签胶囊
-	self.card_shadow = theme.chunk(CARD_W + 4, CARD_H + 4, 0x33000000, CARD_R + 2)
-	self.card_rim = theme.chunk(CARD_W + 6, CARD_H + 6, c.ink, CARD_R + 3)
-	self.card_bg = theme.chunk(CARD_W, CARD_H, c.mint_hi, CARD_R)
-	self.card_art = theme.chunk(ART_W, ART_H, c.cream, 10)
-	self.sel_ring = theme.chunk(CARD_W + 10, CARD_H + 10, c.lime, CARD_R + 5)
-	self.cost_rim = theme.chunk(COST_W + 4, COST_H + 4, c.ink, (COST_H + 4) / 2)
-	self.cost_bg = theme.pill(COST_W, COST_H, c.yellow)
+	self.card_shadow = theme.chunk(self.card_w + 4, CARD_H + 4, 0x33000000, CARD_R + 2)
+	self.card_rim = theme.chunk(self.card_w + 6, CARD_H + 6, c.ink, CARD_R + 3)
+	self.card_bg = theme.chunk(self.card_w, CARD_H, c.mint_hi, CARD_R)
+	self.card_art = theme.chunk(self.card_inner_w, ART_H, c.cream, 10)
+	self.sel_ring = theme.chunk(self.card_w + 10, CARD_H + 10, c.lime, CARD_R + 5)
+	self.cost_rim = theme.chunk(self.card_inner_w + 4, COST_H + 4, c.ink, (COST_H + 4) / 2)
+	self.cost_bg = theme.pill(self.card_inner_w, COST_H, c.yellow)
 	if level.card_slots then
 		self.secondary_badge = theme.pill(BADGE_W, BADGE_H, c.yellow)
 	end
@@ -135,7 +140,7 @@ function Hud.new(level)
 		WAVE.h / 2)
 
 	self.cards = {}
-	for i, entry in ipairs(self.deck or {}) do
+	for i, entry in ipairs(not level.conveyor and self.deck or {}) do
 		local slot = level.card_slots and i or nil
 		local kind = slot and entry.kind or entry
 		local x = CARD_X + (i - 1) * (CARD_W + CARD_GAP)
@@ -205,8 +210,8 @@ function Hud:card_at(x, y, world)
 	-- 传送带关：卡位显示的是带上现有的卡，不是固定卡组
 	if world and world.conveyor then
 		for i, kind in ipairs(world.conveyor.items) do
-			local cx = CARD_X + (i - 1) * (CARD_W + CARD_GAP)
-			if x >= cx and x < cx + CARD_W and y >= CARD_Y and y < CARD_Y + CARD_H then
+			local cx = CARD_X + (i - 1) * (self.card_w + self.card_gap)
+			if x >= cx and x < cx + self.card_w and y >= CARD_Y and y < CARD_Y + CARD_H then
 				return i, kind
 			end
 		end
@@ -238,9 +243,10 @@ function Hud:card_list(world)
 	for i, kind in ipairs(world.conveyor.items) do
 		out[i] = {
 			kind = kind,
-			x = CARD_X + (i - 1) * (CARD_W + CARD_GAP),
+			slot = self.level.adventure and i or nil,
+			x = CARD_X + (i - 1) * (self.card_w + self.card_gap),
 			y = CARD_Y,
-			w = CARD_W,
+			w = self.card_w,
 			h = CARD_H,
 		}
 	end
@@ -371,9 +377,16 @@ function Hud:draw_top(batch, world, scene)
 			art.rig:draw(batch, x + card.w / 2, y + ART_Y + ART_H - 4)
 		end
 
-		text.draw(batch, 2,
-			cut(i18n.unit_name(card.kind, def.name), i18n.lang() == "en" and 10 or 5),
-			x, y + 3, card.w, 22, c.text_ink)
+		local name = i18n.unit_name(card.kind, def.name)
+		local limit = i18n.lang() == "en" and 10 or 5
+		local label = cut(name, limit)
+		if self.compact_cards then
+			while limit > 1 and (text.measure(2, label) or 0) > card.w do
+				limit = limit - 1
+				label = cut(name, limit)
+			end
+		end
+		text.draw(batch, 2, label, x, y + 3, card.w, 22, c.text_ink)
 
 		self.cost_rim:draw(batch, x + COST_X - 2, y + COST_Y - 2)
 		self.cost_bg:draw(batch, x + COST_X, y + COST_Y)
@@ -384,7 +397,7 @@ function Hud:draw_top(batch, world, scene)
 				x + ART_X, y + ART_Y, BADGE_W, BADGE_H, c.text_ink)
 		end
 		text.draw(batch, #price > 4 and 8 or 1, price,
-			x + COST_X, y + COST_Y, COST_W, COST_H, c.text_ink)
+			x + COST_X, y + COST_Y, self.card_inner_w, COST_H, c.text_ink)
 
 		if cd > 0 and not world.conveyor then
 			local k = math.ceil(cd / def.cd * MASK_STEPS)
