@@ -1806,7 +1806,8 @@ local function kill_zombie(self, zombie, reason)
 	zombie.jackbox_open_left = nil
 	zombie.kirov_reload_left = nil
 	zombie.miner_phase, zombie.miner_clip_time, zombie.miner_phase_at = nil, nil, nil
-	zombie.miner_bite_time = nil
+	zombie.bite_clip_time = nil
+	zombie.whale_jump, zombie.whale_jump_x = nil, nil
 	zombie.hp = 0
 	zombie.die_timer = 1.3
 	if not zombie.charmed then
@@ -2134,7 +2135,7 @@ local function charm_zombie(self, zombie)
 	zombie.state = "walk"
 	zombie.anim = "walk"
 	zombie.smash_elapsed = nil
-	zombie.miner_bite_time = nil
+	zombie.bite_clip_time = nil
 	zombie.trident_delay, zombie.trident_windup = nil, nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
@@ -2168,10 +2169,9 @@ function World.bite_clip(before, advance, length, events)
 	return age % length, bites
 end
 
-function World.miner_bites(zombie, dt)
-	local timing = Rules.miner.bite
-	local time, bites = World.bite_clip(zombie.miner_bite_time or 0, dt * timing.rate, timing.length, timing.events)
-	zombie.miner_bite_time = time
+function World.animated_bites(zombie, timing, dt)
+	local time, bites = World.bite_clip(zombie.bite_clip_time or 0, dt * timing.rate, timing.length, timing.events)
+	zombie.bite_clip_time = time
 	return bites
 end
 
@@ -2219,7 +2219,7 @@ local function update_snorkel(self, zombie, attacking, dt)
 end
 
 local function flat_target(self, zombie, air_target)
-	return hostile(zombie) and zombie.state ~= "thrown" and not zombie.underground
+	return hostile(zombie) and zombie.state ~= "thrown" and not zombie.underground and not zombie.whale_jump
 		and (air_target or not zombie.flying and not zombie.squash_launch_vy) and not submerged(self, zombie)
 end
 
@@ -2229,7 +2229,7 @@ do
 	local function squash_target(self, zombie, row, dives)
 		return zombie.row == row and hostile(zombie) and not zombie.flying
 			and not zombie.squash_launch_vy and not zombie.underground and not zombie.big_jump_vy
-			and not zombie.bungi_timer and zombie.state ~= "thrown"
+			and not zombie.bungi_timer and not zombie.whale_jump and zombie.state ~= "thrown"
 			and (dives or not submerged(self, zombie))
 	end
 
@@ -2379,7 +2379,7 @@ end
 
 local function melon_splash_target(zombie)
 	return hostile(zombie) and not zombie.flying and not zombie.underground
-		and not zombie.big_jump_vy and not zombie.bungi_timer
+		and not zombie.big_jump_vy and not zombie.bungi_timer and not zombie.whale_jump
 end
 
 function World:can_hammer()
@@ -5184,11 +5184,12 @@ local function find_duel_target(zombie, rows)
 	if not row then
 		return nil
 	end
-	local facing = (zombie.charmed or zombie.kind == "MinerZombie" and zombie.moving_right) and 1 or -1
+	local facing = (zombie.charmed or zombie.moving_right) and 1 or -1
 	local best, distance = nil, Rules.zombie_attack_range + 10
 	for i = 1, row.n do
 		local other = row[i]
-		if other.charmed ~= zombie.charmed and other.state ~= "die" and not other.kirov_crash_at then
+		if other.charmed ~= zombie.charmed and other.state ~= "die" and not other.kirov_crash_at
+			and not other.whale_jump then
 			local gap = (other.x - zombie.x) * facing
 			if gap >= -20 and math.abs(gap) <= distance then
 				best, distance = other, math.abs(gap)
@@ -5294,6 +5295,56 @@ function World:update_kirov_crash(zombie)
 	end
 	zombie.kirov_crash_at = nil
 	kill_zombie(self, zombie, "crash")
+end
+
+function World:try_whale_jump(zombie, row)
+	if not row then
+		return false
+	end
+	local board = self.board
+	local rules = Rules.whale
+	-- 用植物在棋盘上的中心及通用接触半宽近似原版的植物碰撞体。
+	local center = zombie.x - rules.trigger_offset * board.cw / 1.35
+	local half_width = (rules.trigger_half_width + rules.plant_half_width) * board.cw / 1.35
+	for i = 1, row.n do
+		local plant = row[i]
+		local def = Rules.plants[plant.kind]
+		if targetable(plant, true) and not def.air and def.effect ~= "pull"
+			and math.abs(plant.x - center) <= half_width then
+			zombie.state = "walk"
+			zombie.whale_jump, zombie.whale_jump_x = 0, zombie.x
+			emit(self, { type = "vault", kind = zombie.kind, row = zombie.row, x = zombie.x })
+			return true
+		end
+	end
+	return false
+end
+
+function World:update_whale_jump(zombie, dt)
+	local rules = Rules.whale
+	-- 跳跃状态不读取普通移动速度和冷控制倍率。
+	local before = zombie.whale_jump
+	local age = math.min(rules.turn, before + dt)
+	zombie.whale_jump = age
+	local distance = 1
+	for i = 2, #rules.travel do
+		local point = rules.travel[i]
+		if age < point[1] then
+			local prev = rules.travel[i - 1]
+			local progress = (age - prev[1]) / (point[1] - prev[1])
+			distance = prev[2] + (point[2] - prev[2]) * progress
+			break
+		end
+	end
+	local board = self.board
+	zombie.x = math.max(board.left + 8, zombie.whale_jump_x - rules.travel_cells * board.cw * distance)
+	if before + 1e-9 < rules.splash and age + 1e-9 >= rules.splash then
+		emit(self, { type = "splash", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
+	end
+	if age + 1e-9 >= rules.turn then
+		zombie.whale_jump, zombie.whale_jump_x = nil, nil
+		zombie.vaulted, zombie.moving_right, zombie.flip = true, true, true
+	end
 end
 
 local GARLIC_TURN_TIME = 0.5
@@ -5823,6 +5874,10 @@ function World:update_zombies(dt)
 					end
 				end
 			end
+			if z.whale_jump then
+				self:update_whale_jump(z, dt)
+				goto continue
+			end
 			if z.squash_launch_vy then
 				local gravity = 9.81
 				local height = z.squash_launch_height + dt * (z.squash_launch_vy - gravity * dt / 2)
@@ -5936,6 +5991,12 @@ function World:update_zombies(dt)
 					goto continue
 				end
 			end
+			local whale_riding = z.kind == "SnowDolphinrider" and not z.vaulted
+				and not z.charmed and snorkel_in_water(self, z)
+			if whale_riding and self:try_whale_jump(z, plant_rows[z.row]) then
+				goto continue
+			end
+			local bite_timing = Rules.zombie_bite_clips[z.kind]
 				local contact_crusher = z.kind == "IronGargantuar" or z.kind == "SubmarineZombie" or def.ice_rider
 				if contact_crusher then
 					crush_duel_targets(self, z, duel_rows and duel_rows[z.row], dt)
@@ -5948,15 +6009,15 @@ function World:update_zombies(dt)
 					self:try_kirov_drop(z, rows[z.row], dt * cold * (self.level.speed_mult or 1))
 				end
 				local target = z.kind ~= "Gargantuar" and z.kind ~= "KirovZombie"
-					and not contact_crusher and find_duel_target(z, duel_rows)
+					and not contact_crusher and not whale_riding and find_duel_target(z, duel_rows)
 				if target then
 					z.state = "attack"
 					z.brain_bite_timer = nil
 					local bites = z.kind == "SnorkleZombie" and update_snorkel(self, z, true, dt * cold)
 					if z.kind == "ElitePaperZombie" then
 						bites = World.scholar_bites(z, dt * cold)
-					elseif z.kind == "MinerZombie" then
-						bites = World.miner_bites(z, dt * cold)
+					elseif bite_timing then
+						bites = World.animated_bites(z, bite_timing, dt * cold)
 					end
 					if bites ~= 0 then
 						damage_zombie(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * rage, "charmed")
@@ -5965,7 +6026,7 @@ function World:update_zombies(dt)
 				elseif z.charmed then
 					z.state = "walk"
 					z.scholar_bite_left = nil
-					z.miner_bite_time = nil
+					z.bite_clip_time = nil
 					if z.kind == "SnorkleZombie" then
 						update_snorkel(self, z, false, dt * cold)
 					end
@@ -6017,7 +6078,7 @@ function World:update_zombies(dt)
 						if z.state == "die" then
 							goto continue
 						end
-					elseif z.kind ~= "Gargantuar"
+					elseif z.kind ~= "Gargantuar" and not whale_riding
 						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target = find_target(self, z, plant_rows, def)
 					end
@@ -6062,21 +6123,16 @@ function World:update_zombies(dt)
 					if def.dance_minion then
 						dancing_speed = dance_speed(self, z, def, target, dt * cold)
 					end
-					if target and def.vault and not z.vault_blocked and (not z.vaulted or pogo_armed(z)) then
-						local whale = z.kind == "SnowDolphinrider"
-						if not whale and blocks_vault(target) then
+					if target and def.vault and z.kind ~= "SnowDolphinrider"
+						and not z.vault_blocked and (not z.vaulted or pogo_armed(z)) then
+						if blocks_vault(target) then
 							z.vault_blocked = true
 							if POGO_ZOMBIES[z.kind] then
 								lose_pogo_jumper(z)
 							end
 						else
 							z.vaulted = true
-							if whale then
-								z.x = math.max(self.board.left + 8, z.x - self.board.cw * 3)
-								z.moving_right, z.flip = true, true
-							else
-								z.x = math.min(z.x, target.x - self.board.cw * 0.7)
-							end
+							z.x = math.min(z.x, target.x - self.board.cw * 0.7)
 							emit(self, { type = "vault", kind = z.kind, row = z.row, x = z.x })
 							if def.vault_minion then
 								summon_dancers(self, z, def.vault_minion)
@@ -6109,8 +6165,8 @@ function World:update_zombies(dt)
 						bites = update_snorkel(self, z, target ~= nil, dt * cold)
 					elseif z.kind == "ElitePaperZombie" and target then
 						bites = World.scholar_bites(z, dt * cold)
-					elseif z.kind == "MinerZombie" and target then
-						bites = World.miner_bites(z, dt * cold)
+					elseif bite_timing and target then
+						bites = World.animated_bites(z, bite_timing, dt * cold)
 					end
 					if target then
 						z.state = "attack"
@@ -6148,11 +6204,11 @@ function World:update_zombies(dt)
 							end
 							self:remove_plant(target, "zombie_damage")
 							z.scholar_bite_left = nil
-							z.miner_bite_time = nil
+							z.bite_clip_time = nil
 							z.state = "walk"
 						end
 					elseif not z.brain_bite_timer then
-						z.miner_bite_time = nil
+						z.bite_clip_time = nil
 						if not (self.iz and z.x <= brain_x and not z.moving_right) then
 							z.scholar_bite_left = nil
 						end
@@ -6588,9 +6644,13 @@ function World:hash()
 				mix(q(z.miner_clip_time))
 				mix(q(z.miner_phase_at))
 			end
-			if z.miner_bite_time then
-				mix(q(z.miner_bite_time))
+			if z.bite_clip_time then
+				mix(q(z.bite_clip_time))
 			end
+		end
+		if z.whale_jump then
+			mix(q(z.whale_jump))
+			mix(q(z.whale_jump_x))
 		end
 		if POGO_ZOMBIES[z.kind] then
 			mix(z.metal and 1 or 0)

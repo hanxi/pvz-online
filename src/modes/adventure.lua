@@ -915,7 +915,7 @@ local stages = {
 	{ level = thirty_first_lawn, scene = "NightPool", rewards = { "Blover" }, first_opening_hint = "adventure.hammer_lesson" },
 	{ level = thirty_second_lawn, scene = "NightPool", rewards = { "StarFruit" } },
 	{ level = thirty_third_lawn, scene = "NightPool", rewards = { "Pumpkin" } },
-	{ level = thirty_fourth_lawn, scene = "NightPool", rewards = { "Magnetshroom" }, hint = "adventure.whale_lesson" },
+	{ level = thirty_fourth_lawn, scene = "NightPool", rewards = { "Magnetshroom" } },
 	{ level = thirty_fifth_lawn, scene = "NightPool", rewards = { "CattailPlant" }, hint = "adventure.magnet_lesson" },
 	{ level = thirty_sixth_lawn, scene = "NightPool", conveyor = true, rewards = { "Cabbagepult" },
 		hint = "adventure.fog_belt_lesson" },

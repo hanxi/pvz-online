@@ -42,8 +42,21 @@ Rules.miner = {
 	rise = { clip = "landing", from = 0.02109479 * (163 / 60), to = 0.85796124 * (163 / 60), rate = 1.5 },
 	surprise = { clip = "landing 1", from = 0.04421739 * (152 / 60), to = 0.72821850 * (152 / 60), rate = 1 },
 	dizzy = { clip = "dizzy", from = 0, to = 0.84375 * (193 / 60), rate = 0.8 },
-	bite = { events = { 55 / 60, 130 / 60 }, length = 162 / 60, rate = 1.8 },
 	barriers = { UltimatePotatoNut = true, IFVPumpkin = true, PickaxePumpkin = true },
+}
+Rules.whale = {
+	splash = 75 / 60,
+	turn = 115 / 60,
+	travel_cells = 3.08,
+	trigger_offset = 0.4,
+	trigger_half_width = 0.35,
+	plant_half_width = 0.25,
+	-- 棋盘位移按起跳、落水和离开水花三段推进，骨架根节点仍由棋盘位置负责。
+	travel = { { 0, 0 }, { 44 / 60, 0.5 }, { 75 / 60, 0.9 }, { 95 / 60, 1 } },
+}
+Rules.zombie_bite_clips = {
+	MinerZombie = { events = { 55 / 60, 130 / 60 }, length = 162 / 60, rate = 1.8 },
+	SnowDolphinrider = { events = { 75 / 60, 175 / 60 }, length = 205 / 60, rate = 1.5 },
 }
 Rules.kirov = {
 	reload = 110 / 60,

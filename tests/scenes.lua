@@ -2699,7 +2699,39 @@ do
 		local w = assert(battle.world)
 		check(("第 %d 关是四旗雾夜，初始阳光 150"):format(stage), flag_count(w) == 4
 			and w.sun == 150 and w.board.key == "NightPool")
-		if stage == 35 then
+		if stage == 34 then
+			battle.intro_active = false
+			battle:frame(app, 0)
+			check("第 34 关从空草坪开局，迷雾存在且没有专项提示",
+				#w.plants == 0 and w.fog[1].covered and not battle.tips and not battle.toast and w.time > 0)
+			local pool = {}
+			for _, wave in ipairs(w.level.waves) do
+				for _, kind in ipairs(wave.list) do pool[kind] = true end
+			end
+			local kinds = {}
+			for kind in pairs(pool) do
+				if kind ~= "FlagZombie" then kinds[#kinds + 1] = kind end
+			end
+			table.sort(kinds)
+			check("第 34 关编队覆盖完整敌人池", table.concat(kinds, ",")
+				== "BalloonZombie,ConeZombie,JackboxZombie,MinerZombie,NormalZombie,SnowDolphinrider")
+			local lily = assert(w:place_preplant { id = "LilyPad", col = 7, row = 3 })
+			local rider = assert(w:spawn_zombie("SnowDolphinrider", 3))
+			rider.x = lily.x + 10
+			for _ = 1, 76 do w:tick(1 / 60) end
+			battle:handle_events()
+			local splash
+			for _, effect in ipairs(battle.fx) do
+				if effect.kind == "splash" then
+					splash = effect
+					break
+				end
+			end
+			check("第 34 关第 75 帧的白鲸落水进入战斗特效队列",
+				splash and splash.x == rider.x and splash.y == w.board:row_bottom(3))
+			battle:enter(app, { adventure_stage = stage, picks = picks })
+			w = battle.world
+		else
 			battle.intro_active = false
 			battle:frame(app, 0)
 			check("第 35 关磁力说明停住对局时钟，并通过绘制流程", battle.tips and w.time == 0)
@@ -2748,6 +2780,13 @@ do
 				and SWITCH.params.adventure_stage == 36 and not SWITCH.params.picks)
 		end
 		Save.reset()
+		if stage == 34 then
+			local unlocked = Adventure.cards(34)
+			local primary, secondary = unlocked[#unlocked - 1], unlocked[#unlocked]
+			check("第 34 关读档保留磁力菇主副卡", Save.adventure_cleared() == 34
+				and primary.kind == "Magnetshroom" and not primary.secondary
+				and secondary.kind == "Magnetshroom" and secondary.secondary)
+		end
 	end
 
 	local fog_belt = setmetatable({}, { __index = Battle })

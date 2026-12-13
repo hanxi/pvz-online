@@ -678,11 +678,51 @@ do
 	rider.x = tall.x + 5
 	local x = rider.x
 	H.tick_once(w)
-	H.check("白鲸跳过水路高坚果并折返", rider.vaulted and rider.moving_right and rider.flip
-		and tall.hp == tall.max_hp and rider.x < x - w.board.cw * 2.9)
+	H.check("白鲸发现水路高坚果时原地开始起跳", rider.whale_jump == 0
+		and not rider.moving_right and not rider.vaulted and rider.x == x and tall.hp == tall.max_hp)
+	H.tick(w, 44 / 60)
+	H.check("第 44 帧高坚果未阻断跳跃，白鲸仍朝左", rider.whale_jump and not rider.flip
+		and rider.x < x - w.board.cw and rider.x > x - w.board.cw * 2)
+	local phase = rider.whale_jump
+	local hash = w:hash()
+	rider.whale_jump = phase + 1 / 60
+	H.check("白鲸的跳跃进度纳入同步哈希", w:hash() ~= hash)
+	rider.whale_jump = phase
+	w.projectiles[1] = { kind = "pea", row = 3, x = rider.x - 14, y = rider.y - 45, dmg = 20 }
+	w:update_projectiles(1 / 60)
+	H.check("跳跃中的白鲸避开普通地面豌豆", rider.hp == rider.max_hp)
+	H.tick(w, 30 / 60)
+	H.check("第 74 帧尚未溅水", not w.events[1] and not rider.moving_right)
+	H.tick_once(w)
+	local splash = w.events[1]
+	H.check("第 75 帧在落水位置发出水花", splash and splash.type == "splash"
+		and splash.x == rider.x and splash.row == rider.row and not rider.moving_right)
+	H.tick(w, 39 / 60)
+	H.check("第 114 帧仍未折返", rider.whale_jump and not rider.moving_right)
+	H.tick_once(w)
+	H.check("第 115 帧跳跃结束并向右折返", not rider.whale_jump and rider.vaulted and rider.moving_right
+		and rider.flip and tall.hp == tall.max_hp and #w.events == 0)
+	H.near("白鲸整段跳跃横移约 3.08 格", (x - rider.x) / w.board.cw, 3.08, 1e-6)
 	x = rider.x
 	H.tick_once(w)
 	H.near("白鲸折返游速为每秒 0.19 格", (rider.x - x) / w.board.cw * 60, 0.19, 1e-6)
+	rider.x = tall.x - 12
+	H.tick(w, 49 / 60)
+	H.check("折返后咬向身前的坚果，第一口前无伤害", rider.state == "attack" and tall.hp == tall.max_hp)
+	H.tick_once(w)
+	H.check("白鲸啃咬第 50 帧造成 50 伤害", tall.hp == tall.max_hp - 50)
+	H.tick(w, 67 / 60)
+	H.check("白鲸啃咬第 117 帧结算第二口", tall.hp == tall.max_hp - 100)
+end
+do
+	local w = H.world({ scene = "NightPool" })
+	local kelp = assert(w:place_preplant { id = "Tanglekelp", col = 8, row = 3 })
+	assert(w:place_preplant { id = "LilyPad", col = 8, row = 4 })
+	local rider = H.spawn(w, "SnowDolphinrider", 3)
+	rider.x = kelp.x + 25
+	w:update_zombies(1 / 60)
+	H.check("白鲸跳跃检测跳过同行缠绕水草和邻行植物",
+		not rider.whale_jump and not rider.vaulted and rider.x < kelp.x + 25)
 end
 
 H.section("磁力连接与吸取")

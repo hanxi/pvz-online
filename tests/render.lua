@@ -244,6 +244,23 @@ if rigs.MinerZombie then
 	check("失镐使用另一段出土动画", actor.state == "landing 1" and actor.time == 0.5)
 end
 
+if rigs.SnowDolphinrider then
+	local zombie = { id = 1, kind = "SnowDolphinrider", state = "walk", in_water = true }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0.1)
+	local actor = actors.zombies[1].rig
+	check("白鲸在水路冲刺时播放骑行姿态", actor.state == "ride" and math.abs(actor.time - 0.08) < 1e-6)
+	zombie.whale_jump = 0.85
+	actors:update(world, 0.1)
+	check("白鲸跳跃姿态跟随逻辑帧", actor.state == "dolphinjump" and actor.once and actor.time == 0.85)
+	zombie.whale_jump, zombie.vaulted, zombie.moving_right = nil, true, true
+	actors:update(world, 0)
+	check("白鲸折返后改为游泳姿态", actor.state == "swim")
+	zombie.state, zombie.bite_clip_time = "attack", 0.6
+	actors:update(world, 0.1)
+	check("白鲸啃咬姿态跟随伤害计时", actor.state == "eat" and actor.time == 0.6)
+end
+
 if rigs.SuperPogoZombie then
 	local zombie = { id = 1, kind = "SuperPogoZombie", state = "pogo_charge", metal = true }
 	local world = { plants = {}, zombies = { zombie } }

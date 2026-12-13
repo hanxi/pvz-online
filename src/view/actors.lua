@@ -180,6 +180,8 @@ function Actors.state_for(zombie, rig)
 		return "pop", true
 	elseif zombie.miner_phase then
 		return Rules.miner[zombie.miner_phase].clip, true
+	elseif zombie.whale_jump and rig:has_state("dolphinjump") then
+		return "dolphinjump", true
 	elseif zombie.scholar_roar_left and rig:has_state("losePaper") then
 		return "losePaper", true
 	elseif zombie.scholar_angry and zombie.state == "attack" and rig:has_state("attack2") then
@@ -408,11 +410,19 @@ function Actors:update(world, dt)
 				anim_dt = Rules.kirov.crash - (zombie.kirov_crash_at - world.time) - actor.rig.time
 			elseif zombie.miner_phase and state == Rules.miner[zombie.miner_phase].clip then
 				anim_dt = zombie.miner_clip_time - actor.rig.time
-			elseif state == "eat" and zombie.miner_bite_time then
-				if zombie.miner_bite_time < actor.rig.time then
+			elseif state == "dolphinjump" and zombie.whale_jump then
+				anim_dt = zombie.whale_jump - actor.rig.time
+			elseif state == "eat" and zombie.bite_clip_time then
+				if zombie.bite_clip_time < actor.rig.time then
 					actor.rig.time = 0
 				end
-				anim_dt = zombie.miner_bite_time - actor.rig.time
+				anim_dt = zombie.bite_clip_time - actor.rig.time
+			elseif zombie.kind == "SnowDolphinrider" and (state == "ride" or state == "swim") then
+				local speed = (zombie.slow_timer or 0) > 0 and 0.5 or 1
+				if (zombie.freeze_timer or 0) > 0 then
+					speed = 0
+				end
+				anim_dt = anim_dt * speed * (state == "ride" and 0.8 or 1)
 			elseif zombie.kind == "ElitePaperZombie" and state ~= "die" then
 				local rate = Rules.scholar.reading_rate
 				if state == "attack2" then

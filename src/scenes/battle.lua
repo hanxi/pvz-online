@@ -1340,7 +1340,7 @@ function M:fx_from_event(ev)
 		self:spawn_fx("explode", ev.x, ev.y, 1.6, 0.4)
 	elseif ev.type == "mine" then
 		self:spawn_fx("explode", ev.x, ev.y, 1.4, 0.4)
-	elseif ev.type == "pull" then
+	elseif ev.type == "pull" or ev.type == "splash" then
 		self:spawn_fx("splash", ev.x, ev.y, 0.9, 0.4)
 	elseif ev.type == "charm" then
 		self:spawn_fx("charm", ev.x, ev.y, 1.6, 0.45)
