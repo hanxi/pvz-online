@@ -34,7 +34,7 @@
 | 冰豆寒冷/冻结值（10s 移动与攻速减半；10 点/发，满 100 冻 4s、上限逐次 +100 最高 400；对冻结目标 4 倍伤害） | `world` 的 `apply_cold` / `add_freeze_value` / `projectile_damage` | `tests/mechanics_cold.lua` |
 | 冲刺翻越、植物僵尸开火、割草机、胜负 | `world` | `tests/run.lua` |
 | IZ 玩法（红线落点、逐口啃脑子、按枚掉落与拾取阳光） | `world` `mode=iz` | `tests/modes.lua` / `tests/zombies.lua` |
-| 冒险前 42 关（主副卡、双奖励、肥料、锤子、升级、泳池、传送带、雾夜、防空、磁力连线、屋顶斜坡与花盆、金咖啡豆、读档接续） | `src/modes/adventure.lua` / `src/scenes/seed_select.lua` / `src/save.lua` | `tests/scenes.lua` / `tests/stream.lua` |
+| 冒险 45 关（主副卡、双奖励、肥料、锤子、升级、泳池、传送带、雾夜、防空、磁力连线、屋顶斜坡与花盆、金咖啡豆、读档接续） | `src/modes/adventure.lua` / `src/scenes/seed_select.lua` / `src/save.lua` | `tests/scenes.lua` / `tests/stream.lua` |
 | 扶梯放置和磁力移除、投篮和蹦极、保护伞拦截、机械保龄球转向、瓜跳蓄力 | `src/battle/world.lua` | `tests/interaction.lua` |
 | 套娃第一层护甲剥落后换形，换形保留位置与所属波次 | `world` 的伤害结算 / `Actors:zombie_actor` / `assets.level_need` | `tests/mechanics_projectiles.lua` / `tests/stream.lua` |
 | 一次性植物效果族（78 株：bomb/row/global/freeze/chew/squash/mine/pull/charm/sun） | `traits.lua` + `world.trigger_instant` / `update_effect_plant` | `tests/mechanics_instant.lua` / `make audit-mechanics` |
@@ -48,7 +48,7 @@
 | 手套移动（两次点击选源/目标，冷却共享，保留血量与 层叠）；未填 `gloveCD` 默认 10s，IZ 隐藏 | `world.can_move_plant` / `move_plant` + `battle.lua`，图标用 APK 的 `glove.png`（`assets/fx/glove`） | `tests/interaction.lua` / `tests/scenes.lua` |
 | 格子特性：永久墓碑（吞噬者、冒险末旗出怪）、弹坑、冰道 | `build.plan_graves` / `world.feature_*` / `world.spawn_wave` | `tests/interaction.lua` / `tests/scenes.lua` / `make verify-levels` |
 | 升级叠种（`gen/data/evolve.lua`，保留底座链） | `gen_data.gen_evolve` + `world.can_plant` / `plant` | `tests/interaction.lua` |
-| 两格加农炮（`span=2`，占位/移动/铲除同步） | `traits.span` + `world.span_cells` | `tests/interaction.lua` |
+| 两格加农炮（占位与铲除同步，冒险中融合两株玉米投手并手动瞄准） | `traits.span` + `world.span_cells` | `tests/interaction.lua` |
 | 关卡 tips 富文本分页与 `levelType=11` 教程 | `src/ui/tips.lua` + `battle.lua` | `tests/ui.lua` / `tests/scenes.lua` |
 | 存档 v2：金币/库存/花园/成就/tips/统计/冒险进度（旧档可读） | `src/save.lua` | `tests/meta.lua` / `tests/save.lua` / `tests/scenes.lua` |
 | Web 存档持久化：`save.json` 镜像到 localStorage（启动前回灌、`[SAVE-OK]` 回写、切后台兜底）；设置页可清除进度（保留语言/音量） | `website/src/save.ts` + `src/save.lua` 的 `clear_progress` | `tests/save.lua` / `tests/scenes.lua` |

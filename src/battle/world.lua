@@ -495,8 +495,22 @@ local function span_partner(self, col, row, def)
 	return nil
 end
 
+local function cannon_partner(self, col, row)
+	local plant = self:plant_at(col, row)
+	if not plant or plant.kind ~= "Cornpult" or self:feature_at(col, row) then
+		return nil
+	end
+	for _, other_col in ipairs({ col + 1, col - 1 }) do
+		local other = self:plant_at(other_col, row)
+		if other and other.kind == "Cornpult" and not self:feature_at(other_col, row)
+			and terrain_ok(self, other_col, row, Rules.plants.CobCannon, other.on) then
+			return other
+		end
+	end
+end
+
 local function upgrade_result(level, existing, kind)
-	if not existing then
+	if not existing or (level.adventure and kind == "CobCannon") then
 		return nil
 	end
 	if (level.adventure or level.card_slots) and ADVENTURE_FUSION[existing.kind] == kind then
@@ -541,9 +555,16 @@ function World:can_plant(col, row, kind, free, slot)
 	local existing = self.grid[key]
 	local layer = def.layer or "Default"
 	local upgrade = upgrade_result(self.level, existing, kind)
+	local partner
+	if self.level.adventure and kind == "CobCannon" then
+		partner = cannon_partner(self, col, row)
+		if not partner then
+			return false, "需要同一行的两株相邻玉米投手"
+		end
+	end
 	-- 空着的承托层（睡莲/花盆）：这一格还能再站一株
 	local carrier = existing and PLATFORM_LAYER[existing.layer] and not existing.occupant and existing or nil
-	if upgrade and existing.on and PLATFORM_LAYER[existing.on.layer] then
+	if (upgrade or partner) and existing.on and PLATFORM_LAYER[existing.on.layer] then
 		carrier = existing.on
 	end
 	if self.level.roof_rules and def.stack and not carrier then
@@ -552,6 +573,9 @@ function World:can_plant(col, row, kind, free, slot)
 			lower = lower.on
 		end
 		carrier = lower
+	end
+	if existing and existing.cannon_ready_at then
+		return false, "玉米炮占用两个格子"
 	end
 	if existing and ((kind == "Present" and self.level.present_plants) or kind == "PresentZombie") then
 		return false, "礼盒需放在空格"
@@ -592,8 +616,8 @@ function World:can_plant(col, row, kind, free, slot)
 		end
 	end
 	if existing then
-		if upgrade then
-			if (existing.layer or "Default") ~= (Rules.plants[upgrade].layer or "Default") then
+		if upgrade or partner then
+			if (existing.layer or "Default") ~= (Rules.plants[upgrade or kind].layer or "Default") then
 				return false, "升级植物层不一致"
 			end
 		elseif PLATFORM_LAYER[layer] then
@@ -616,7 +640,7 @@ function World:can_plant(col, row, kind, free, slot)
 		end
 	end
 
-	if def.span == 2 and not upgrade and not span_partner(self, col, row, def) then
+	if def.span == 2 and not upgrade and not partner and not span_partner(self, col, row, def) then
 		return false, "需要相邻的空格"
 	end
 
@@ -797,6 +821,14 @@ function World:plant(col, row, kind, slot)
 		return true
 	end
 
+	local partner, second_pot
+	if self.level.adventure and kind == "CobCannon" then
+		partner = cannon_partner(self, col, row)
+		second_pot = partner.on
+		self:remove_plant(existing, "upgrade")
+		self:remove_plant(partner, "upgrade")
+		existing = self.grid[key]
+	end
 	-- 承托层（睡莲/花盆）垫在空位上；南瓜/浮空层压在当前最上面那株。
 	-- 链底到链顶由 plant.on 串起来，grid 只暴露最上面那株（与 place_preplant 同口径）。
 	local carrier = (existing and PLATFORM_LAYER[existing.layer] and not existing.occupant) and existing or nil
@@ -820,7 +852,14 @@ function World:plant(col, row, kind, slot)
 		asleep = starts_asleep(self, def),
 		clear_timer = (kind == "Gravebuster" or kind == "GraveBuster") and 5 or nil,
 	}
-	if def.span == 2 then
+	if partner then
+		plant.span_cells = { key, partner.col * 100 + row }
+		plant.span_on = second_pot
+		plant.cannon_ready_at = self.time
+		if second_pot then
+			second_pot.occupant = plant
+		end
+	elseif def.span == 2 then
 		local partner = span_partner(self, col, row, def)
 		if partner then
 			plant.span_cells = { key, partner * 100 + row }
@@ -1013,10 +1052,15 @@ function World:remove_plant(plant, reason)
 	end
 	-- 两格植物：两格的 grid 都指向同一株，移除时一起释放。
 	if plant.span_cells then
-		for _, key in ipairs(plant.span_cells) do
+		for i, key in ipairs(plant.span_cells) do
+			local carrier = i == 1 and plant.on or i == 2 and plant.span_on
 			if self.grid[key] == plant then
-				self.grid[key] = nil
+				self.grid[key] = carrier and not carrier._removed and carrier or nil
 			end
+		end
+		if plant.span_on then
+			plant.span_on.occupant = nil
+			plant.span_on = nil
 		end
 		plant.span_cells = nil
 	end
@@ -1444,6 +1488,7 @@ end
 
 local function freeze_zombie(self, zombie, seconds)
 	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie" or zombie.kind == "KirovZombie"
+		or zombie.kind == "IronGargantuar"
 		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
 	end
@@ -1454,7 +1499,7 @@ local function freeze_zombie(self, zombie, seconds)
 end
 
 local function apply_cold(zombie, seconds)
-	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie" then
+	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie" or zombie.kind == "IronGargantuar" then
 		return
 	end
 	zombie.cold = true
@@ -1464,7 +1509,8 @@ end
 -- 冻结值：每次达到上限触发 4s 冻结，随后上限 +100（最高 400）。
 -- 冻结由冻结值触发时先清零；冻结结束后的清零靠这次清零 + 上限提升表达。
 local function add_freeze_value(self, zombie, amount)
-	if not zombie or zombie.state == "die" or zombie.kind == "DriverZombie" or (zombie.freeze_timer or 0) > 0 then
+	if not zombie or zombie.state == "die" or zombie.kind == "DriverZombie" or zombie.kind == "IronGargantuar"
+		or (zombie.freeze_timer or 0) > 0 then
 		return
 	end
 	if zombie.underground or zombie.kind == "KirovZombie" or pogo_armed(zombie)
@@ -1489,7 +1535,8 @@ local function projectile_damage(p, zombie)
 end
 
 local function charm_zombie(self, zombie)
-	if not zombie or zombie.underground or zombie.state == "die" or zombie.charmed then
+	if not zombie or zombie.underground or zombie.state == "die" or zombie.charmed
+		or zombie.kind == "IronGargantuar" then
 		return false
 	end
 	zombie.charmed = true
@@ -1963,7 +2010,7 @@ function World:spawn_zombie(kind, row)
 		metal = def.metal == true or POGO_ZOMBIES[kind] == true,
 		flying = def.flying == true,
 		bungi_timer = kind == "BungiZombie" and (599 + self.rng(201)) / 100 or nil,
-		basketballs = kind == "CatapultZombie" and 25 or nil,
+		basketballs = (kind == "CatapultZombie" or kind == "CherryCatapultZombie") and 25 or nil,
 		underground = kind == "MinerZombie",
 		kirov_bomb_timer = kind == "KirovZombie" and 3 or nil,
 		summon_timer = 12,
@@ -2279,6 +2326,30 @@ local function launch_arc(self, kind, source, target, damage)
 	return p
 end
 
+function World:cannon_is_ready(col, row)
+	col, row = math.tointeger(col), math.tointeger(row)
+	if not col or not row or col < 1 or col > self.board.cols or row < 1 or row > self.board.rows then
+		return false
+	end
+	local plant = self:plant_at(col, row)
+	return self.state == "playing" and plant and plant.cannon_ready_at
+		and plant.cannon_ready_at <= self.time + 1e-9, plant
+end
+
+function World:fire_cannon(from_col, from_row, col, row)
+	col, row = math.tointeger(col), math.tointeger(row)
+	local ready, plant = self:cannon_is_ready(from_col, from_row)
+	if not ready or not col or not row or col < 1 or col > self.board.cols or row < 1 or row > self.board.rows then
+		return false
+	end
+	plant.cannon_ready_at = self.time + 36
+	plant.anim, plant.anim_timer = "shoot", 0.7
+	local target = { id = 0, x = self.board:col_center(col), y = self.board:row_bottom(row), row = row }
+	launch_arc(self, "cannon", plant, target, Rules.plants.CobCannon.dmg)
+	emit(self, { type = "shoot", kind = plant.kind, x = plant.x, y = plant.y })
+	return true
+end
+
 local function coffee_target(self, col, row)
 	col, row = math.tointeger(col), math.tointeger(row)
 	if not self.money or not self.gold_tool or not col or not row
@@ -2505,7 +2576,7 @@ function World:fire_projectile(plant, def)
 				end
 			end
 		end
-	elseif CAB_PULTS[plant.kind] or CORN_PULTS[plant.kind] then
+	elseif CAB_PULTS[plant.kind] or CORN_PULTS[plant.kind] or plant.kind == "Melonpult" then
 		local target
 		for _, zombie in ipairs(self.zombies) do
 			if hostile(zombie) and not zombie.flying and not zombie.underground and zombie.row == plant.row
@@ -2516,11 +2587,13 @@ function World:fire_projectile(plant, def)
 		if target then
 			local corn = CORN_PULTS[plant.kind]
 			local butter = corn and self.rng(4) == 1
-			local shot = add(plant.row, {
-				kind = corn and (butter and "butter" or "kernel") or (plant.kind == "GoldCabbage" and "gold_cabbage" or "cabbage"),
-				dmg = butter and corn or def.dmg,
-				arc_target = target,
-			})
+			local kind = corn and (butter and "butter" or "kernel") or "cabbage"
+			if plant.kind == "Melonpult" then
+				kind = "melon"
+			elseif plant.kind == "GoldCabbage" then
+				kind = "gold_cabbage"
+			end
+			local shot = add(plant.row, { kind = kind, dmg = butter and corn or def.dmg })
 			shot.coin_on_hit = butter and plant.kind == "GoldCorn" and self.money and 100 or nil
 			aim_arc(shot, target)
 			shot_anim = butter and "shoot2" or "shoot"
@@ -2716,7 +2789,11 @@ local function update_magnet(self, plant, dt, basic)
 		emit(self, { type = "magnet", kind = "LadderZombie", row = ladder_id.row, x = ladder_id.x, y = ladder_id.y })
 		return
 	end
-	best.hp = best.hp - best.armor_hp
+	if best.kind == "IronGargantuar" then
+		best.hp = math.min(best.hp, best.max_hp / 3)
+	else
+		best.hp = best.hp - best.armor_hp
+	end
 	best.armor_hp, best.armor2_hp = 0, 0
 	best.metal, best.underground = false, false
 	if POGO_ZOMBIES[best.kind] then
@@ -2879,7 +2956,7 @@ function World:update_plants(dt)
 		elseif plant.kind == "ScaredyShroom" and scares_plant(self, plant) then
 			plant.anim = "scaredidle"
 			plant.anim_timer = 0
-		elseif def.projectile then
+		elseif def.projectile and not plant.cannon_ready_at then
 			if plant.gloom_left then
 				plant.gloom_wait = plant.gloom_wait - dt
 				if plant.gloom_wait <= 1e-9 then
@@ -3015,6 +3092,57 @@ local function hit_firepea(self, projectile, hit)
 	end
 end
 
+local function basketball_impact(self, p, target)
+	if target._removed then
+		return
+	end
+	local cherry = p.kind == "cherry_basketball"
+	local umbrella = umbrella_for(self, target.col, target.row)
+	if umbrella then
+		umbrella_block(self, umbrella)
+		if cherry then
+			umbrella.hp = umbrella.hp - 100
+			if umbrella.hp <= 0 then
+				self:remove_plant(umbrella, "zombie_damage")
+			end
+		end
+		return
+	end
+	local function hit(plant)
+		plant.hp = plant.hp - p.dmg
+		if plant.hp <= 0 then
+			self:remove_plant(plant, "zombie_damage")
+		end
+	end
+	if cherry then
+		for _, offset in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
+			local plant = self:plant_at(target.col + offset[1], target.row + offset[2])
+			if plant then
+				hit(plant)
+			end
+		end
+	end
+	hit(target)
+	emit(self, { type = cherry and "explode" or "hit", kind = p.kind, x = p.x, y = p.y })
+end
+
+local function melon_impact(self, p, target)
+	local nearby = {}
+	for _, zombie in ipairs(self.zombies) do
+		if zombie ~= target and hostile(zombie) and not zombie.flying and not zombie.underground
+			and in_circle(self, target, zombie, 150 / 135) then
+			nearby[#nearby + 1] = zombie
+		end
+	end
+	if hostile(target) and not target.flying and not target.underground then
+		damage_zombie(self, target, p.dmg, "lob", true, p)
+	end
+	local damage = p.dmg * math.min(1 / 3, 8 / math.max(1, #nearby))
+	for _, zombie in ipairs(nearby) do
+		damage_zombie(self, zombie, damage, "lob", true, p)
+	end
+end
+
 function World:update_projectiles(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	for i = #self.projectiles, 1, -1 do
@@ -3029,19 +3157,15 @@ function World:update_projectiles(dt)
 			local ty = target.y - self.board.ch * 0.45
 			p.y = p.start_y + (ty - p.start_y) * t - self.board.ch * 4 * t * (1 - t)
 			if t == 1 then
-				if p.kind == "basketball" then
-					if not target._removed then
-						local umbrella = umbrella_for(self, target.col, target.row)
-						if umbrella then
-							umbrella_block(self, umbrella)
-						else
-							target.hp = target.hp - p.dmg
-							emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
-							if target.hp <= 0 then
-								self:remove_plant(target, "zombie_damage")
-							end
-						end
+				if p.kind == "basketball" or p.kind == "cherry_basketball" then
+					basketball_impact(self, p, target)
+				elseif p.kind == "melon" then
+					melon_impact(self, p, target)
+				elseif p.kind == "cannon" then
+					for _, zombie in ipairs(zombies_in_rect(self, target.x, target.y, self.board.cw * 1.5, self.board.ch * 1.5)) do
+						damage_zombie(self, zombie, p.dmg, "bomb")
 					end
+					emit(self, { type = "explode", x = p.x, y = p.y })
 				elseif p.kind == "gold_bomb" then
 					for index = 1, #self.zombies do
 						local z = self.zombies[index]
@@ -3055,7 +3179,7 @@ function World:update_projectiles(dt)
 					local damage = p.execution and target.hp - target.armor2_hp <= p.execution and 1000000 or p.dmg
 					local killed = damage_zombie(self, target, damage, "lob", true, p)
 					if not killed and p.kind == "butter" and not (pogo_armed(target) or target.underground
-						or target.bungi_timer or target.kind == "MachineNutZombie") then
+						or target.bungi_timer or target.kind == "MachineNutZombie" or target.kind == "IronGargantuar") then
 						target.butter_timer = 4
 					end
 					if p.coin_on_hit then
@@ -3383,7 +3507,8 @@ local function update_bungi(self, zombie, dt)
 end
 
 local function catapult_fire(self, zombie, row, dt)
-	local limit = self.board:col_center(self.board.cols) - self.board.cw * 10.5 / 135
+	local cherry = zombie.kind == "CherryCatapultZombie" and zombie.basketballs <= 20
+	local limit = self.board:col_center(self.board.cols) - self.board.cw * (cherry and 26.5 or 10.5) / 135
 	if not row or zombie.basketballs == 0 or zombie.x > limit then
 		return false
 	end
@@ -3392,7 +3517,7 @@ local function catapult_fire(self, zombie, row, dt)
 		local plant = row[i]
 		if targetable(plant) and plant.hp > 0 and plant.x <= zombie.x
 			and not (plant.kind == "Caltrop" or plant.kind == "SpikeRock") then
-			if plant.layer == "Pumpkin" and plant.on and not PLATFORM_LAYER[plant.on.layer] then
+			if not cherry and plant.layer == "Pumpkin" and plant.on and not PLATFORM_LAYER[plant.on.layer] then
 				plant = plant.on
 			end
 			if not target or plant.x < target.x or (plant.x == target.x and plant.id > target.id) then
@@ -3410,7 +3535,7 @@ local function catapult_fire(self, zombie, row, dt)
 		zombie.shoot_timer = zombie.shoot_timer + 3.4
 		zombie.basketballs = zombie.basketballs - 1
 		zombie.catapult_shot_until = self.time + 0.6
-		launch_arc(self, "basketball", zombie, target, 60)
+		launch_arc(self, cherry and "cherry_basketball" or "basketball", zombie, target, cherry and 1000 or 60)
 	end
 	return true
 end
@@ -3506,6 +3631,13 @@ function World:update_zombies(dt)
 			end
 			if z.roll_stopped then
 				goto continue
+			end
+			if z.kind == "Gargantuar" and not z.imp_thrown and z.hp < z.max_hp / 2
+				and z.x >= self.board:col_center(7) - self.board.cw / 2 then
+				z.imp_thrown = true
+				local child = self:spawn_zombie("ImpZombie", z.row)
+				child.x = z.x - self.board.cw * 650 / 135
+				child.charmed, child.wave = z.charmed, z.wave
 			end
 			if z.underground then
 				z.x = z.x - zombie_move_cells(self, z, def) * self.board.cw * dt
@@ -3617,13 +3749,20 @@ function World:update_zombies(dt)
 					if target and def.crushes then
 						local spikes = target.kind == "Caltrop" or target.kind == "SpikeRock"
 						if target.kind == "SpikeRock" then
-							target.hp = target.hp - 50
+							if z.kind == "IronGargantuar" then
+								if z.crush_tile ~= target.id then
+									target.hp = target.hp - 150
+									z.crush_tile = target.id
+								end
+							else
+								target.hp = target.hp - 50
+							end
 						end
 						if target.kind ~= "SpikeRock" or target.hp <= 0 then
 							emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
 							self:remove_plant(target, "zombie_damage")
 						end
-						if spikes then
+						if spikes and z.kind ~= "IronGargantuar" then
 							kill_zombie(self, z, "spike")
 						end
 						if z.state == "die" then
@@ -3873,6 +4012,10 @@ function World:hash()
 			mix(p.magnet_absorbed or 0)
 		end
 		mix(q(p.lunge))
+		if p.cannon_ready_at then
+			mix(q(p.cannon_ready_at))
+			mix(p.span_cells[2])
+		end
 		if self.money then
 			mix(q(p.coin_timer))
 			mix(q(p.gold_ready_at))
@@ -3974,6 +4117,12 @@ function World:hash()
 		if z.kind == "LadderZombie" then
 			mix(q(z.ladder_until))
 		end
+		if z.kind == "Gargantuar" then
+			mix(z.imp_thrown and 1 or 0)
+		elseif z.kind == "IronGargantuar" then
+			mix(z.metal and 1 or 0)
+			mix(z.crush_tile or 0)
+		end
 		if z.kind == "MachineNutZombie" then
 			mix(z.roll_tile or 0)
 			mix(q(z.roll_factor))
@@ -4009,6 +4158,9 @@ function World:hash()
 			mix(p.arc_target.id)
 			mix(q(p.progress))
 			mix(q(p.travel))
+			if p.kind == "cannon" then
+				mix(q(p.arc_target.x))
+			end
 			if self.money then
 				mix(p.execution or 0)
 				mix(p.coin_on_hit or 0)

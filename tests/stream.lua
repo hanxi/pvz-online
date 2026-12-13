@@ -457,6 +457,10 @@ do
 			{ stage = 41, kinds = { "Umbrellaleaf", "CatapultZombie", "BungiZombie", "MachineNutZombie", "ImpZombie" },
 				chosen = "Umbrellaleaf" },
 			{ stage = 42, kinds = { "Cabbagepult", "GoldCabbage", "GoldCorn", "GoldPot", "SuperPogoZombie", "Marigold" } },
+			{ stage = 43, kinds = { "Melonpult", "Gargantuar", "ImpZombie" }, chosen = "Melonpult" },
+			{ stage = 44, kinds = { "CobCannon", "IronGargantuar", "CherryCatapultZombie" }, chosen = "CobCannon" },
+			{ stage = 45, kinds = { "Pot", "Cabbagepult", "Melonpult", "Umbrellaleaf", "IceShroom", "Jalapeno",
+				"CatapultZombie", "CherryCatapultZombie", "BungiZombie", "IronGargantuar" } },
 		}) do
 			local picks = not Adventure.is_conveyor(spec.stage) and { 1 } or nil
 			if spec.chosen then

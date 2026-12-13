@@ -317,7 +317,8 @@ local function project_zombie(id, z)
 		cells = DEFAULT.zombie_speed_cells
 	end
 	local tags = z.tags or {}
-	local crushes = id == "DriverZombie" or id == "CatapultZombie"
+	local crushes = id == "DriverZombie" or id == "CatapultZombie" or id == "CherryCatapultZombie"
+		or id == "IronGargantuar"
 	return {
 		id = id,
 		name = z.name or id,
@@ -350,7 +351,7 @@ local function project_zombie(id, z)
 		dance_minion = id == "JacksonZombie" and "DancerPolZombie" or nil,
 		vault_landed_speed = VAULT_LANDED_SPEED[id],
 		-- tag 消费：磁力吸铁、召唤/亡语、玩偶匣/樱桃爆炸、暴怒、沉默。
-		metal = has_tag(tags, "铁器僵尸"),
+		metal = id == "IronGargantuar" or has_tag(tags, "铁器僵尸"),
 		summoner = has_tag(tags, "召唤"),
 		deathrattle = has_tag(tags, "亡语"),
 		jackbox = has_tag(tags, "玩偶匣爆炸"),

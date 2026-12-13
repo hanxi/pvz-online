@@ -787,6 +787,68 @@ local function forty_second_lawn()
 	}
 end
 
+local function forty_third_lawn()
+	return {
+		sun = 300, seed = 20270120, pre = roof_pots(3, 5),
+		waves = {
+			{ at = 26, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 51, list = { "ConeZombie", "NormalZombie" }, rows = { 1, 4 } },
+			{ at = 75, list = { "FlagZombie", "Gargantuar", "ConeZombie" }, rows = { 3, 2, 5 }, big = true },
+			{ at = 101, list = { "BucketNutZombie", "BucketZombie" }, rows = { 1, 4 } },
+			{ at = 126, list = { "FlagZombie", "Gargantuar", "ConeZombie" }, rows = { 4, 5, 3 }, big = true },
+			{ at = 158, list = { "FlagZombie", "BucketZombie", "Gargantuar" }, rows = { 2, 4, 1 }, big = true },
+			{ at = 187, list = { "BucketNutZombie", "ConeZombie" }, rows = { 2, 5 } },
+			{ at = 216, list = { "FlagZombie", "Gargantuar", "BucketZombie", "NormalZombie", "ConeZombie" },
+				rows = { 5, 3, 1, 2, 4 }, big = true, final = true },
+		},
+	}
+end
+
+local function forty_fourth_lawn()
+	local pre = roof_pots(2, 5)
+	for row = 1, 5 do
+		pre[#pre + 1] = { id = "Pot", col = 4, row = row }
+		pre[#pre + 1] = { id = "Pot", col = 3, row = row }
+	end
+	return {
+		sun = 300, seed = 20270121, pre = pre,
+		waves = {
+			{ at = 24, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 3 } },
+			{ at = 51, list = { "PogoZombie", "NormalZombie" }, rows = { 1, 4 } },
+			{ at = 77, list = { "FlagZombie", "CherryCatapultZombie", "ConeZombie" }, rows = { 5, 4, 3 }, big = true },
+			{ at = 104, list = { "BucketZombie", "NormalZombie" }, rows = { 5, 2 } },
+			{ at = 133, list = { "FlagZombie", "IronGargantuar", "PogoZombie" }, rows = { 2, 4, 3 }, big = true },
+			{ at = 166, list = { "FlagZombie", "CherryCatapultZombie", "PogoZombie" }, rows = { 1, 5, 2 }, big = true },
+			{ at = 191, list = { "BucketZombie", "ConeZombie" }, rows = { 3, 4 } },
+			{ at = 222, list = { "FlagZombie", "IronGargantuar", "CherryCatapultZombie", "BucketZombie", "ConeZombie" },
+				rows = { 4, 2, 3, 1, 5 }, big = true, final = true },
+		},
+	}
+end
+
+local function forty_fifth_lawn()
+	return {
+		sun = 0, seed = 20270122, pre = roof_pots(2, 4),
+		conveyor = {
+			first_delay = 3, interval = 3, capacity = 8,
+			list = { "Pot", "Cabbagepult", "Cornpult", "Melonpult", "Umbrellaleaf", "IceShroom", "Jalapeno" },
+			weights = { Pot = 5, Cabbagepult = 4, Cornpult = 3, Melonpult = 3, Umbrellaleaf = 2 },
+			default_weight = 1,
+		},
+		waves = {
+			{ at = 41, list = { "NormalZombie", "ConeZombie" }, rows = { 3, 1 } },
+			{ at = 64, list = { "PogoZombie", "NormalZombie", "LadderZombie" }, rows = { 2, 4, 5 } },
+			{ at = 87, list = { "FlagZombie", "CatapultZombie", "BungiZombie" }, rows = { 2, 3, 4 }, big = true },
+			{ at = 118, list = { "Gargantuar", "SuperPogoZombie", "ConeZombie" }, rows = { 1, 5, 2 } },
+			{ at = 147, list = { "FlagZombie", "MachineNutZombie", "CherryCatapultZombie" }, rows = { 4, 5, 2 }, big = true },
+			{ at = 174, list = { "LadderZombie", "PogoZombie", "NormalZombie" }, rows = { 4, 3, 1 } },
+			{ at = 200, list = { "FlagZombie", "IronGargantuar", "BungiZombie" }, rows = { 1, 2, 4 }, big = true },
+			{ at = 226, list = { "FlagZombie", "Gargantuar", "CherryCatapultZombie", "SuperPogoZombie", "NormalZombie" },
+				rows = { 2, 4, 3, 1, 5 }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
@@ -831,6 +893,10 @@ local stages = {
 	{ level = fortieth_lawn, scene = "Roof", rewards = { "Umbrellaleaf" }, hint = "adventure.ladder_lesson" },
 	{ level = forty_first_lawn, scene = "Roof", rewards = { "Marigold" }, hint = "adventure.umbrella_lesson" },
 	{ level = forty_second_lawn, scene = "Roof", rewards = { "Melonpult" }, hint = "adventure.gold_lesson", gold_lesson = true },
+	{ level = forty_third_lawn, scene = "Roof", rewards = { "CobCannon" } },
+	{ level = forty_fourth_lawn, scene = "Roof" },
+	{ level = forty_fifth_lawn, scene = "Roof", conveyor = true,
+		rewards = { "ElectricOnion", "Chrysantheautumn", "IcePeach", "FrozenPear", "PassionFruit", "PineFurnace" } },
 }
 
 function M.can_enter(stage, cleared)
@@ -977,7 +1043,7 @@ function M.assets(level)
 			add_zombies(wave.grave_pool)
 		end
 	end
-	if seen.MachineNutZombie then
+	if seen.MachineNutZombie or seen.Gargantuar or seen.IronGargantuar then
 		add_zombies({ "ImpZombie" })
 	end
 	local plants = level.deck

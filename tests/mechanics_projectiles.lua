@@ -584,4 +584,46 @@ do
 	H.eq("仙人掌防空", Rules.plants.Cactus.air_target, true)
 end
 
+H.section("屋顶末段弹道")
+do
+	local w = H.world({ scene = "Day", deck = { "Melonpult" } })
+	local melon = H.plant(w, "Melonpult", 3, 2)
+	local primary = w:spawn_zombie("NormalZombie", 2)
+	local nearby = w:spawn_zombie("NormalZombie", 3)
+	local distant = w:spawn_zombie("NormalZombie", 4)
+	for _, z in ipairs({ primary, nearby, distant }) do
+		z.x = w.board:col_center(6)
+	end
+	H.check("西瓜投手率先瞄准同一行的僵尸", w:fire_projectile(melon, Rules.plants.Melonpult)
+		and w.projectiles[1].arc_target == primary)
+	w:update_projectiles(2)
+	H.eq("西瓜正中目标伤害 80", primary.hp, primary.max_hp - 80)
+	H.near("相邻行溅射不超过三分之一", nearby.hp, nearby.max_hp - 80 / 3)
+	H.eq("两行以外不受溅射", distant.hp, distant.max_hp)
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "WallNut", "Umbrellaleaf" } })
+	local nut = H.plant(w, "WallNut", 3, 3)
+	w.cooldowns.WallNut = 0
+	local nearby = H.plant(w, "WallNut", 4, 3)
+	local umbrella = H.plant(w, "Umbrellaleaf", 2, 2)
+	local truck = w:spawn_zombie("CherryCatapultZombie", 3)
+	truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.21
+	for i = 1, 5 do
+		w:update_zombies(3.4)
+		H.check("前五发为普通篮球 " .. i, w.projectiles[1].kind == "basketball")
+		w:update_projectiles(3.4)
+	end
+	w:update_zombies(3.4)
+	H.check("第五发之后改为爆炸樱桃", truck.basketballs == 19 and w.projectiles[1].kind == "cherry_basketball")
+	w:update_projectiles(3.4)
+	H.check("保护伞扣 100，十字范围植物未受伤",
+		umbrella.hp == umbrella.max_hp - 100 and nut.hp == nut.max_hp and nearby.hp == nearby.max_hp)
+	w:remove_plant(umbrella)
+	w:update_zombies(3.4)
+	w:update_projectiles(3.4)
+	H.check("无保护伞时十字范围扣 1000", nut.hp == nut.max_hp - 1000 and nearby.hp == nearby.max_hp - 1000)
+end
+
 H.finish()

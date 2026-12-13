@@ -752,4 +752,37 @@ do
 	H.eq("同关同指令保留相同状态哈希", a:hash(), b:hash())
 end
 
+H.section("屋顶玉米炮")
+do
+	local Adventure = require "src.modes.adventure"
+	local picks = {}
+	for i, card in ipairs(Adventure.cards(43, 44)) do
+		if not card.secondary and (card.kind == "Cornpult" or card.kind == "CobCannon") then
+			picks[#picks + 1] = i
+		end
+	end
+	local level = assert(Adventure.plan(44, 43, picks))
+	local World = require "src.battle.world"
+	level.sun = 1000
+	local w = World.new(level)
+	local corn_slot = 1
+	local first, second = w:plant_at(4, 3), w:plant_at(5, 3)
+	H.check("冒险玉米炮需要两株相邻玉米投手", not w:can_plant(4, 3, "CobCannon"))
+	assert(w:plant(4, 3, "Cornpult"))
+	w.cooldowns[corn_slot] = 0
+	assert(w:plant(5, 3, "Cornpult"))
+	H.check("玉米炮替换两株玉米并保留两盆", w:plant(4, 3, "CobCannon")
+		and w:plant_at(4, 3) == w:plant_at(5, 3) and first.occupant == second.occupant)
+	local z = w:spawn_zombie("Gargantuar", 3)
+	z.x = w.board:col_center(8)
+	H.check("可点击玉米炮任意一格，再经 Host 指定落点",
+		Host.apply_cmd(w, { k = "fire_cannon", from_col = 5, from_row = 3, col = 8, row = 3 }))
+	H.check("发炮后进入 36 秒装填", w:plant_at(4, 3).cannon_ready_at == 36 and not w:cannon_is_ready(4, 3))
+	w:update_projectiles(2)
+	H.eq("玉米炮在指定位置造成 1800 伤害", z.hp, z.max_hp - 1800)
+	H.check("从副格铲除后两盆仍可种植", Host.apply_cmd(w, { k = "shovel", col = 5, row = 3 })
+		and w:plant_at(4, 3) == first and w:plant_at(5, 3) == second
+		and not first.occupant and not second.occupant)
+end
+
 H.finish()

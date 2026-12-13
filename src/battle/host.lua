@@ -24,6 +24,8 @@ function Host.apply_cmd(world, cmd)
 		return world:fertilize(cmd.col, cmd.row)
 	elseif cmd.k == "hammer" then
 		return world:hammer(cmd.x, cmd.y)
+	elseif cmd.k == "fire_cannon" then
+		return world:fire_cannon(cmd.from_col, cmd.from_row, cmd.col, cmd.row)
 	elseif cmd.k == "gold_coffee" then
 		return world:gold_coffee(cmd.col, cmd.row)
 	elseif cmd.k == "shovel" then

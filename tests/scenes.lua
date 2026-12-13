@@ -1068,7 +1068,8 @@ do
 		battle.intro_active = false
 		local w = battle.world
 		w.auto_sun = true
-		for tick = 1, 60 * 310 do
+		local limit = battle.adventure_stage >= 43 and 380 or 310
+		for tick = 1, 60 * limit do
 			if tick % 15 == 0 and defend then
 				defend(w)
 			elseif tick % 15 == 0 and not (extra_defense and extra_defense(w))
@@ -2097,8 +2098,9 @@ do
 			w = battle.world
 		end
 		finish_adventure(battle, nil, late_fog_defense)
-		check(("第 %d 关清场并解锁 %s"):format(stage, reward),
-			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
+		check(("第 %d 关清场并结算奖励"):format(stage),
+			w.state == "won" and first_reward(battle) == (reward or nil)
+			and Save.adventure_cleared() == stage, w.state)
 		Save.reset()
 	end
 	local cards = Adventure.cards(33)
@@ -2135,8 +2137,9 @@ do
 			check("关闭磁力说明后战斗时钟推进", w.time > 0)
 		end
 		finish_adventure(battle, nil, late_fog_defense)
-		check(("第 %d 关清场并解锁 %s"):format(stage, reward),
-			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
+		check(("第 %d 关清场并结算奖励"):format(stage),
+			w.state == "won" and first_reward(battle) == (reward or nil)
+			and Save.adventure_cleared() == stage, w.state)
 		if stage == 35 and w.state == "won" then
 			SWITCH = nil
 			click_button(battle, battle.result_buttons[1])
@@ -2242,13 +2245,32 @@ do
 				return
 			end
 		end
-		if w:plant(3, 3, "Umbrellaleaf") then
+		if stage == 44 then
+			for _, row in ipairs({ 1, 2, 3 }) do
+				local plant = w:plant_at(4, row)
+				if plant and plant.kind == "WallNut" and w:fertilize(4, row) then
+					return
+				end
+			end
+			for _, row in ipairs({ 2, 4 }) do
+				if w:plant(3, row, "Umbrellaleaf") then
+					return
+				end
+			end
+			for _, zombie in ipairs(w.zombies) do
+				local emergency = zombie.x < w.board:col_center(4) and w.mowers[zombie.row].used
+				if zombie.state ~= "die" and (emergency or zombie.kind == "CherryCatapultZombie")
+					and w:hammer(math.floor(zombie.x), math.floor(zombie.y - w.board.ch * 0.45)) then
+					return
+				end
+			end
+		elseif w:plant(3, 3, "Umbrellaleaf") then
 			return
 		end
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and not zombie.charmed then
 				local row = zombie.row
-				if zombie.kind == "ImpZombie" then
+				if zombie.kind == "ImpZombie" or (stage == 44 and zombie.x < w.board:col_center(4)) then
 					for col = w.board.cols, 1, -1 do
 						if w:plant(col, row, "Jalapeno")
 							or w.sun >= 150 and not w:plant_at(col, row) and w:plant(col, row, "Pot") then
@@ -2256,23 +2278,33 @@ do
 						end
 					end
 				end
-				if (zombie.kind == "PogoZombie" or zombie.kind == "LadderZombie") and zombie.metal
-					and w:plant(front, row, "Magnetshroom") then
+				if stage == 44 and zombie.kind == "PogoZombie" and zombie.metal
+					and w:plant(4, row, "WallNut") then
+					w:fertilize(4, row)
 					return
 				end
-				if (zombie.x < w.board:col_center(2) or zombie.kind == "PogoZombie" or zombie.kind == "BucketZombie"
-					or zombie.kind == "CatapultZombie" or zombie.kind == "MachineNutZombie" or zombie.kind == "SuperPogoZombie")
+				if zombie.metal and (zombie.kind == "PogoZombie" or zombie.kind == "LadderZombie"
+					or zombie.kind == "IronGargantuar") then
+					if w:plant(front, row, "Magnetshroom")
+						or stage == 44 and w:plant(front - 1, row, "Magnetshroom") then
+						return
+					end
+				end
+				if (stage ~= 44 and (zombie.x < w.board:col_center(2) or zombie.kind == "PogoZombie" or zombie.kind == "BucketZombie")
+					or zombie.kind == "CatapultZombie" or zombie.kind == "CherryCatapultZombie"
+					or zombie.kind == "MachineNutZombie" or zombie.kind == "SuperPogoZombie"
+					or zombie.kind == "Gargantuar" or zombie.kind == "IronGargantuar")
 					and w:hammer(math.floor(zombie.x), math.floor(zombie.y - w.board.ch * 0.45)) then
 					return
 				end
 				if w:plant(front, row, "Cabbagepult") then
 					return
 				end
-				if stage == 41 and w.time > 110 and w.sun < 260 then
+				if (stage == 41 or stage == 44) and w.time > 110 and w.sun < 260 then
 					goto next_zombie
 				end
 				for col = front + 1, front + 2 do
-					if w:plant(col, row, "Cornpult") or w:plant(col, row, "Cabbagepult") then
+					if w:plant(col, row, "Melonpult") or w:plant(col, row, "Cornpult") or w:plant(col, row, "Cabbagepult") then
 						return
 					end
 					if not w:plant_at(col, row) and w.sun >= 125 and w:plant(col, row, "Pot") then
@@ -2284,13 +2316,14 @@ do
 		end
 	end
 
-	for offset, reward in ipairs({ "Pot", "Cornpult", "Garlic", "Umbrellaleaf", "Marigold", "Melonpult" }) do
+	for offset, reward in ipairs({ "Pot", "Cornpult", "Garlic", "Umbrellaleaf", "Marigold", "Melonpult", "CobCannon", false }) do
 		local stage = 36 + offset
 		local select = setmetatable({}, { __index = SeedSelect })
 		select:enter(app)
 		select:frame(app, 0)
 		local want = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true, Cornpult = true,
-			Garlic = true, Umbrellaleaf = true, Marigold = true, Jalapeno = stage >= 41 }
+			Garlic = stage < 44, Umbrellaleaf = true, Marigold = stage < 44, Jalapeno = stage >= 41,
+			Melonpult = stage >= 43, CobCannon = stage == 44, WallNut = stage == 44 }
 		for i, card in ipairs(select.cards) do
 			if want[card.kind] and not card.secondary then
 				click_button(select, select.options[i])
@@ -2300,13 +2333,13 @@ do
 		click_button(select, select.buttons[#select.buttons])
 		check(("第 %d 关可从读档后的选卡入口进入"):format(stage),
 			SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage
-			and #SWITCH.params.picks == 2 + offset + (stage >= 41 and 1 or 0))
+			and #SWITCH.params.picks == (stage == 44 and 10 or 2 + offset + (stage >= 41 and 1 or 0)))
 		local params = assert(SWITCH).params
 		local battle = setmetatable({}, { __index = Battle })
 		battle:enter(app, params)
 		local w = assert(battle.world)
 		check(("第 %d 关屋顶地形、300 阳光、旗数符合配置"):format(stage), w.board.key == "Roof" and w.level.roof_rules
-			and w.board.cols == 10 and w.board.rows == 5 and w.sun == 300 and flag_count(w) == (stage >= 41 and 3 or stage >= 39 and 2 or 1))
+			and w.board.cols == 10 and w.board.rows == 5 and w.sun == 300 and flag_count(w) == (stage >= 43 and 4 or stage >= 41 and 3 or stage >= 39 and 2 or 1))
 		if stage == 37 then
 			battle.intro_active = false
 			battle:close_tips()
@@ -2358,14 +2391,94 @@ do
 			check("练习清场后重新开始第一波计时", w.next_wave == 1 and w.wave_start_time ~= nil
 				and not w.gold_lesson)
 		end
+		if stage == 44 then
+			-- 先单独验证玉米炮两次点击，再重开无额外资源的整关测试。
+			battle.intro_active = false
+			w.sun = 1000
+			assert(w:plant(4, 3, "Cornpult"))
+			for _ = 1, 480 do w:tick(1 / 60) end
+			assert(w:plant(5, 3, "Cornpult"))
+			assert(w:plant(4, 3, "CobCannon"))
+			local function click_cell(col, row)
+				local x = w.board:col_center(col)
+				local y = w.board:screen_y(x, w.board:row_bottom(row) - w.board.ch / 2)
+				battle:mouse_button(app, 0, 1, x, y)
+			end
+			click_cell(5, 3)
+			check("点击玉米炮副格进入瞄准", battle.tool == "cannon")
+			click_cell(8, 1)
+			battle.host:advance()
+			local shot = w.projectiles[1]
+			check("屋顶落点经鼠标投影进入发炮命令", shot and shot.kind == "cannon"
+				and shot.arc_target.x == w.board:col_center(8) and shot.arc_target.row == 1)
+			battle:enter(app, params)
+			w = battle.world
+		end
 		finish_adventure(battle, nil, function(world) roof_defense(world, stage) end)
-		check(("第 %d 关清场并解锁 %s"):format(stage, reward),
-			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
+		check(("第 %d 关清场并结算奖励"):format(stage),
+			w.state == "won" and first_reward(battle) == (reward or nil)
+			and Save.adventure_cleared() == stage, w.state)
 		Save.reset()
 	end
-	cards = Adventure.cards(42)
-	check("读档保留第 42 关通关与西瓜投手主副卡", Save.adventure_cleared() == 42
-		and cards[#cards - 1].kind == "Melonpult" and cards[#cards].secondary)
+	cards = Adventure.cards(44)
+	check("读档保留第 44 关通关与玉米加农炮主副卡", Save.adventure_cleared() == 44
+		and cards[#cards - 1].kind == "CobCannon" and cards[#cards].secondary)
+
+	local final_select = setmetatable({}, { __index = SeedSelect })
+	SWITCH = nil
+	final_select:enter(app)
+	check("第 44 关进度接续到第 45 关传送带", SWITCH and SWITCH.name == "battle"
+		and SWITCH.params.adventure_stage == 45 and not SWITCH.params.picks)
+	local final_battle = setmetatable({}, { __index = Battle })
+	final_battle:enter(app, assert(SWITCH).params)
+	local final_world = assert(final_battle.world)
+	check("第 45 关为零初始阳光的四旗屋顶传送带", final_world.board.key == "Roof" and flag_count(final_world) == 4
+		and final_world.sun == 0 and not final_world.level.card_slots and final_world.conveyor.interval == 3)
+	final_battle.intro_active = false
+	for _ = 1, 179 do final_world:tick(1 / 60) end
+	check("第 45 关首张卡在三秒时送出", #final_world.conveyor.items == 0)
+	final_world:tick(1 / 60)
+	check("三秒首次出卡且不消耗阳光", #final_world.conveyor.items == 1 and final_world.sun == 0)
+	local function final_belt_defense(w)
+		for _, z in ipairs(w.zombies) do
+			if z.state ~= "die" and (z.kind == "IronGargantuar" or z.kind == "Gargantuar"
+				or z.kind == "CherryCatapultZombie" or z.kind == "SuperPogoZombie"
+				or z.x < w.board:col_center(3)) then
+				if w:hammer(math.floor(z.x), math.floor(z.y - w.board.ch * 0.45)) then
+					return
+				end
+			end
+		end
+		for _, row in ipairs({ 3, 2, 4, 1, 5 }) do
+			for _, col in ipairs({ 2, 4, 3, 5, 6 }) do
+				if not w:plant_at(col, row) then
+					if col > 2 and col ~= 4 and w:plant(col, row, "Pot") then
+						return
+					end
+				elseif w:plant_at(col, row).kind == "Pot" then
+					for _, kind in ipairs({ "Melonpult", "Cabbagepult", "Cornpult" }) do
+						if w:plant(col, row, kind) then return end
+					end
+					if #w.conveyor.items > 3 and w:plant(col, row, "Umbrellaleaf") then return end
+					for _, zombie in ipairs(w.zombies) do
+						if zombie.row == row and zombie.state ~= "die" and zombie.x < w.board:col_center(7)
+							and w:plant(col, row, "Jalapeno") then return end
+					end
+					if #w.conveyor.items >= 5 and w:plant(col, row, "IceShroom") then return end
+				end
+			end
+		end
+	end
+	finish_adventure(final_battle, nil, final_belt_defense)
+	local rewards = final_battle.adventure_rewards
+	check("第 45 关清场并解锁六种植物", final_world.state == "won"
+		and rewards and #rewards == 6 and rewards[1] == "ElectricOnion" and rewards[6] == "PineFurnace"
+		and Save.adventure_cleared() == 45, final_world.state)
+	Save.reset()
+	check("终关进度读档后保留，且没有第 46 关", Save.adventure_cleared() == 45 and Adventure.next_stage(45) == nil)
+	SWITCH = nil
+	click_button(final_battle, final_battle.result_buttons[1])
+	check("终关结算返回主菜单", SWITCH and SWITCH.name == "main_menu")
 
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)

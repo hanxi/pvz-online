@@ -77,6 +77,9 @@ local PROJ_ART = {
 	kernel = "p9930",  -- 玉米投手的玉米粒
 	butter = "p9304",
 	basketball = "p17615",
+	cherry_basketball = "p17615",
+	melon = "fx_projectiles_melon",
+	cannon = "p9930",
 	gold_cabbage = "p20800",
 	gold_bomb = "p9304",
 	firepea = "fx_particles_splat_0",
@@ -334,6 +337,7 @@ function M:enter(app, params)
 	self.selected = nil
 	self.tool = nil
 	self.glove_from = nil    -- 手套第一次点击选中的格
+	self.cannon_from = nil
 	self.paused = false
 	self.mx, self.my = config.design.w / 2, config.design.h / 2
 	self.toast = nil
@@ -952,7 +956,7 @@ local function draw_ladders(self, batch, world)
 end
 
 local function draw_hover(self, batch)
-	if self.tool == "shovel" or self.tool == "fertilizer" or self.tool == "gold_coffee" then
+	if self.tool == "shovel" or self.tool == "fertilizer" or self.tool == "gold_coffee" or self.tool == "cannon" then
 		local col, row = self.board:screen_cell_at(self.mx, self.my)
 		if col then
 			local x, y = self.board:screen_cell_rect(col, row)
@@ -961,6 +965,8 @@ local function draw_hover(self, batch)
 				ok = self.world:can_fertilize(col, row)
 			elseif self.tool == "gold_coffee" then
 				ok = self.world:can_gold_coffee(col, row)
+			elseif self.tool == "cannon" then
+				ok = self.cannon_from and self.world:cannon_is_ready(self.cannon_from.col, self.cannon_from.row)
 			else
 				ok = self.world:plant_at(col, row) ~= nil
 			end
@@ -1277,7 +1283,18 @@ local function draw_overlay(self, batch, t)
 			message = i18n.t "adventure.fertilizer_unlocked"
 		elseif rewards and rewards[1] == "hammer" then
 			message = i18n.t "adventure.hammer_unlocked"
-		elseif rewards then
+		elseif rewards and #rewards > 3 then
+			local names = {}
+			for i, reward in ipairs(rewards) do
+				names[i] = i18n.unit_name(reward, Rules.plants[reward].name)
+			end
+			local separator = i18n.t "adventure.reward_separator"
+			text.draw(batch, 2, i18n.t("adventure.unlocked", table.concat(names, separator, 1, 3)),
+				px, py + 181, PANEL_W, 32, c.text_dim)
+			message = table.concat(names, separator, 4)
+			text.draw(batch, 2, message, px, py + 214, PANEL_W, 32, c.text_dim)
+			message = nil
+		elseif rewards and #rewards > 0 then
 			local names = {}
 			for i, reward in ipairs(rewards) do
 				names[i] = i18n.unit_name(reward, Rules.plants[reward].name)
@@ -1286,7 +1303,9 @@ local function draw_overlay(self, batch, t)
 		elseif self.adventure_save_failed then
 			message = i18n.t "adventure.save_failed"
 		end
-		text.draw(batch, 5, message, px, py + 196, PANEL_W, 44, c.text_dim)
+		if message then
+			text.draw(batch, 5, message, px, py + 196, PANEL_W, 44, c.text_dim)
+		end
 	else
 		text.draw(batch, 7, i18n.t "battle.lose", px, py + 36, PANEL_W, 150, c.text_ink)
 		text.draw(batch, 5, i18n.t "battle.lose_sub", px, py + 196, PANEL_W, 44, c.text_dim)
@@ -1824,6 +1843,20 @@ function M:mouse_button(app, button, state, x, y)
 		return
 	end
 
+	if self.tool == "cannon" then
+		local col, row = self.board:screen_cell_at(x, y)
+		if col then
+			local from = self.cannon_from
+			if from and self.world:cannon_is_ready(from.col, from.row) then
+				self:do_cmd {
+					k = "fire_cannon", from_col = from.col, from_row = from.row, col = col, row = row,
+				}
+			end
+			self.tool, self.cannon_from = nil, nil
+		end
+		return
+	end
+
 	if self.tool == "gold_coffee" then
 		local col, row = self.board:screen_cell_at(x, y)
 		if col and self.world:can_gold_coffee(col, row) then
@@ -1903,6 +1936,16 @@ function M:mouse_button(app, button, state, x, y)
 			audio.play "select"
 		end
 		return
+	end
+
+	if not self.selected then
+		local col, row = self.board:screen_cell_at(x, y)
+		if col and self.world:cannon_is_ready(col, row) then
+			self.tool = "cannon"
+			self.cannon_from = { col = col, row = row }
+			audio.play "select"
+			return
+		end
 	end
 
 	if self.selected then
