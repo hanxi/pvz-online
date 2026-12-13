@@ -128,6 +128,17 @@ if rigs.BungiZombie then
 	check("蹦极落地时开始播放抓取动画", actor.state == "attack" and actor.once and actor.time == 0)
 end
 
+if rigs.Gargantuar then
+	local zombie = { id = 1, kind = "Gargantuar", state = "attack", smash_elapsed = 110 / 60 }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 1 / 60)
+	local actor = actors.zombies[1].rig
+	check("巨人砸击骨架与落锤时钟同步", actor.state == "attack" and actor.once and actor.time == zombie.smash_elapsed)
+	zombie.smash_elapsed = 0
+	actors:update(world, 1 / 60)
+	check("略过步行帧时下一次砸击仍从首帧开始", actor.time == 0)
+end
+
 if rigs.SuperPogoZombie then
 	local zombie = { id = 1, kind = "SuperPogoZombie", state = "pogo_charge", metal = true }
 	local world = { plants = {}, zombies = { zombie } }

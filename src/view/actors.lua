@@ -174,6 +174,9 @@ function Actors.state_for(zombie, rig)
 	elseif zombie.ladder_target and rig:has_state("set") then
 		return "set", true
 	elseif zombie.state == "attack" then
+		if zombie.smash_elapsed then
+			return "attack", true
+		end
 		if (zombie.kind == "MinerZombie" or zombie.kind == "SuperJackboxZombie") and rig:has_state("eat") then
 			return "eat"
 		end
@@ -316,7 +319,13 @@ function Actors:update(world, dt)
 			end
 			actor.rig:play(state, once)
 			local anim_dt = zombie.state ~= "die" and (zombie.butter_timer or 0) > 1e-9 and 0 or dt
-			if zombie.state == "throw" then
+			if zombie.state == "attack" and zombie.smash_elapsed then
+				-- 两次连续砸击之间可能没有绘制步行帧，按逻辑进度重新定位骨架。
+				if actor.rig.time > zombie.smash_elapsed then
+					actor.rig.time = 0
+				end
+				anim_dt = zombie.smash_elapsed - actor.rig.time
+			elseif zombie.state == "throw" then
 				if (zombie.freeze_timer or 0) > 0 then
 					anim_dt = 0
 				elseif (zombie.slow_timer or 0) > 0 then

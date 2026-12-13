@@ -31,6 +31,13 @@ local IMP_THROW_OFFSET = 8.15 * 0.38 / 1.35 -- 巨人的 Shoot 挂点按骨架�
 local IMP_RELEASE_TIME = 135 / 60
 local GARGANTUAR_THROW_TIME = 170 / 60
 local IMP_LAND_TIME = 20 / 60
+local GARGANTUAR_SMASH_TIME = 170 / 60
+local GARGANTUAR_IMPACT_TIME = 110 / 60
+local GARGANTUAR_SMASH_EXIT_TIME = 155 / 60
+local GARGANTUAR_CRUSH_RESISTANT = { ObsidianWallNut = true, IFVStar = true, PickaxeStar = true }
+local CRUSH_DAMAGE_SPIKES = {
+	SpikeRock = true, IceSpikeRock = true, FireSpikeRock = true, BigSpikeRock = true, ObsidianSpike = true,
+}
 local TORCH_PEAS = {
 	PeaShooter = true, ThreePeater = true, DoubleShooter = true, GatlingPea = true,
 	SplitPea = true, SnowPea = true, PeaSunflower = true,
@@ -1240,7 +1247,7 @@ function World:move_plant(from_col, from_row, to_col, to_row)
 	return true
 end
 
-function World:remove_plant(plant, reason)
+function World:remove_plant(plant, reason, keep_occupant)
 	if not plant or plant._removed then
 		return
 	end
@@ -1285,12 +1292,12 @@ function World:remove_plant(plant, reason)
 	-- 扶梯挂在格子上。任意一层植物死亡或融合都会清除本格扶梯。
 	self.ladders[key] = nil
 	-- 兜底：睡莲被直接移除时，上面的植物一起移除，避免“悬空植物”。
-	-- 正常战斗/铲子只会先移除最上面那株，睡莲会留到底座。
+	-- 巨人逐层结算同格伤害，被压碎的下层只移除自身，由上层自己的判定决定是否保留。
 	if plant.occupant then
 		local top = plant.occupant
 		plant.occupant = nil
-		if reason == "steal" then
-			-- 蹦极只带走本格一株。留下的壳重新连接到下方承托层。
+		if reason == "steal" or keep_occupant then
+			-- 留下的壳或其他上层重新连接到下方承托层。
 			top.on = plant.on
 			if plant.on then
 				plant.on.occupant = top
@@ -1729,7 +1736,10 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if zombie.kind == "Gargantuar" and not zombie.imp_thrown and not zombie.imp_throw_elapsed and not zombie.charmed
 		and zombie.hp < zombie.max_hp / 2 and zombie.x > self.board.left + IMP_THROW_MIN_COLUMN * self.board.cw then
 		-- 受伤时锁定投掷动作，小鬼留在背上直到动画的离手帧。
-		zombie.imp_throw_elapsed, zombie.state = 0, "throw"
+		zombie.imp_throw_elapsed = 0
+		if not zombie.smash_elapsed then
+			zombie.state = "throw"
+		end
 	end
 	if zombie.kind == Rules.zombie_gift.land then
 		local max_hp, armor = zombie_health(self, Rules.zombies[zombie.kind])
@@ -1847,6 +1857,7 @@ local function charm_zombie(self, zombie)
 	zombie.charmed = true
 	zombie.state = "walk"
 	zombie.anim = "walk"
+	zombie.smash_elapsed = nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
 	zombie.freeze_timer = 0
@@ -4409,6 +4420,130 @@ local function update_thrown_imp(self, zombie, dt)
 	end
 end
 
+local function gargantuar_reaches(zombie, x, reach)
+	local gap = zombie.charmed and x - zombie.x or zombie.x - x
+	return gap >= 0 and gap <= reach
+end
+
+local function next_in_smash_cell(plant, col)
+	if plant.span_cells and plant.col ~= col then
+		return plant.span_on
+	end
+	return plant.on
+end
+
+local function gargantuar_crush_resistant(plant)
+	local def = Rules.plants[plant.kind]
+	return def.uncrushable or GARGANTUAR_CRUSH_RESISTANT[plant.kind]
+end
+
+local function gargantuar_duel(self, zombie, row, reach, damage)
+	if not row then
+		return false
+	end
+	for i = 1, row.n do
+		local other = row[i]
+		if other.charmed ~= zombie.charmed and other.state ~= "die" and not other.flying and not other.underground
+			and gargantuar_reaches(zombie, other.x, reach) then
+			if not damage then
+				return true
+			end
+			damage_zombie(self, other, damage, "charmed", true)
+		end
+	end
+	return false
+end
+
+local function gargantuar_plant_cells(self, zombie, reach, hits)
+	if zombie.charmed then
+		return false
+	end
+	local seen
+	if hits then seen = {} end
+	for col = 1, self.board.cols do
+		if gargantuar_reaches(zombie, self.board:col_center(col), reach) then
+			local top = self:plant_at(col, zombie.row)
+			local plant = top
+			local has_target, keep_lily = false, false
+			while plant do
+				local def = Rules.plants[plant.kind]
+				if plant.hp > 0 and not def.air and not def.pickaxe_star then
+					has_target = true
+					if not hits then
+						return true
+					end
+				end
+				keep_lily = keep_lily or gargantuar_crush_resistant(plant)
+				plant = next_in_smash_cell(plant, col)
+			end
+			if has_target then
+				-- 落锤取受影响格的各层。格内有抗压植物时，原版跳过该格的睡莲。
+				plant = top
+				while plant do
+					if plant.hp > 0 and not Rules.plants[plant.kind].air and not seen[plant]
+						and not (keep_lily and plant.layer == "Lily") then
+						hits[#hits + 1] = plant
+						seen[plant] = true
+					end
+					plant = next_in_smash_cell(plant, col)
+				end
+			end
+		end
+	end
+	return false
+end
+
+local function gargantuar_has_target(self, zombie, duel_row, reach)
+	return gargantuar_duel(self, zombie, duel_row, reach) or gargantuar_plant_cells(self, zombie, reach)
+end
+
+local function update_gargantuar_smash(self, zombie, duel_row, dt)
+	local reach = self.board.cw * (200 / 135)
+	local before = zombie.smash_elapsed
+	if not before then
+		if dt > 0 and gargantuar_has_target(self, zombie, duel_row, reach) then
+			zombie.smash_elapsed, zombie.state = 0, "attack"
+			return true
+		end
+		return false
+	end
+	local elapsed = before + dt
+	if before < GARGANTUAR_IMPACT_TIME - 1e-9 and elapsed >= GARGANTUAR_IMPACT_TIME - 1e-9 then
+		gargantuar_duel(self, zombie, duel_row, reach, Rules.zombies[zombie.kind].dmg)
+		local hits = {}
+		gargantuar_plant_cells(self, zombie, reach, hits)
+		for _, plant in ipairs(hits) do
+			if not plant._removed then
+				local damage = gargantuar_crush_resistant(plant) and 500 or CRUSH_DAMAGE_SPIKES[plant.kind] and 50
+				if damage then
+					damage_plant(self, plant, damage, "zombie_damage")
+				end
+				if not damage or plant.hp <= 0 then
+					emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
+					self:remove_plant(plant, "zombie_damage", true)
+				end
+			end
+		end
+		-- 砸中的植物可能以亡语击杀或魅惑巨人。
+		if zombie.state ~= "attack" then
+			return true
+		end
+	end
+	-- 攻击动画循环播放，达到退出点才检查行走与投掷的转换条件。
+	if before < GARGANTUAR_SMASH_EXIT_TIME - 1e-9 and elapsed >= GARGANTUAR_SMASH_EXIT_TIME - 1e-9 then
+		if zombie.imp_throw_elapsed then
+			zombie.smash_elapsed, zombie.state = nil, "throw"
+			return true
+		elseif not gargantuar_has_target(self, zombie, duel_row, reach) then
+			zombie.smash_elapsed, zombie.state = nil, "walk"
+			return true
+		end
+	end
+	zombie.smash_elapsed = elapsed >= GARGANTUAR_SMASH_TIME - 1e-9
+		and math.max(0, elapsed - GARGANTUAR_SMASH_TIME) or elapsed
+	return true
+end
+
 function World:update_zombies(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	local duel_rows
@@ -4448,7 +4583,8 @@ function World:update_zombies(dt)
 			if frozen then
 				-- 冻结：停止普通移动与啃咬，寒冷计时也不流失（客户端 freezeSpeed = 0），
 				-- 冻结值在此期间不累计。
-				z.freeze_timer = z.freeze_timer - dt
+				local remaining = z.freeze_timer - dt
+				z.freeze_timer = remaining > 1e-9 and remaining or 0
 			elseif not buttered then
 				if z.slow_timer > 0 then
 					z.slow_timer = math.max(0, z.slow_timer - dt)
@@ -4502,6 +4638,10 @@ function World:update_zombies(dt)
 				end
 				goto continue
 			end
+			if z.kind == "Gargantuar" and update_gargantuar_smash(self, z, duel_rows and duel_rows[z.row],
+				(frozen or buttered) and 0 or dt * cold) then
+				goto continue
+			end
 			if z.underground then
 				z.x = z.x - zombie_move_cells(self, z, def) * self.board.cw * dt
 				if z.x <= self.board.left + 8 then
@@ -4523,7 +4663,7 @@ function World:update_zombies(dt)
 					rage = 2
 				end
 			end
-				local target = find_duel_target(z, duel_rows)
+				local target = z.kind ~= "Gargantuar" and find_duel_target(z, duel_rows)
 				if target then
 					z.state = "attack"
 					z.brain_bite_timer = nil
@@ -4584,7 +4724,8 @@ function World:update_zombies(dt)
 						end
 					end
 					local target
-					if not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
+					if z.kind ~= "Gargantuar"
+						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target = find_target(self, z, plant_rows, def)
 					end
 					if target and z.kind == "LadderZombie" and z.armor2_hp > 0 and not z.charmed
@@ -5088,6 +5229,9 @@ function World:hash()
 			mix(z.imp_thrown and 1 or 0)
 			if z.imp_throw_elapsed then
 				mix(q(z.imp_throw_elapsed))
+			end
+			if z.smash_elapsed then
+				mix(q(z.smash_elapsed))
 			end
 		elseif z.kind == "IronGargantuar" then
 			mix(z.metal and 1 or 0)

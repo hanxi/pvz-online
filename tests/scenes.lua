@@ -2753,6 +2753,16 @@ do
 				and imp.state == "thrown" and imp.imp_height == 1.5 and imp.row == 3)
 			for _ = 1, 100 do battle.host:advance() end
 			check("第 43 关小鬼越过屋顶斜坡并恢复行进", imp and imp.state == "walk" and imp.x < giant.x)
+			local pot = w:plant_at(5, 1)
+			local nut = w:place_preplant { id = "WallNut", col = 5, row = 1 }
+			local crusher = w:spawn_zombie("Gargantuar", 1)
+			crusher.x = nut.x + w.board.cw * 0.3
+			battle.host:advance()
+			for _ = 1, 109 do battle.host:advance() end
+			check("第 43 关巨人抬锤时屋顶坚果仍在花盆上",
+				pot and nut.on == pot and crusher.state == "attack" and nut.hp == nut.max_hp)
+			battle.host:advance()
+			check("第 43 关落锤一并压碎坚果和花盆", pot and pot._removed and nut._removed)
 			battle:enter(app, params)
 			w = battle.world
 		end

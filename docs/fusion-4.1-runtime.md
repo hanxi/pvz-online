@@ -195,6 +195,17 @@ Lua 按 60 Hz 推进抛物线，使用草坪坐标估算命中和溅射范围。
 
 Lua 沿用已有的巨人和小鬼动画，在屋顶按 60 Hz 推进高度和横向速度。屋顶接触帧、受控动画的转换时点和保护伞大招对空中小鬼的交互仍待实机对比。 [巨人僵尸](https://wiki.biligame.com/pvzrh/巨人僵尸) · [小鬼僵尸](https://wiki.biligame.com/pvzrh/小鬼僵尸)
 
+## 巨人砸击
+
+| 4.1 APK 入口 | 行为 |
+| --- | --- |
+| `Gargantuar.OnFixedUpdate` `0x226ad74`、`GetCols` `0x226bf30` | 在面向一侧、离自身 1 Unity 单位处，以宽 1.3、高 2 的矩形查询碰撞体。找到同路可攻击植物或对立僵尸后触发砸击。Lua 用同行、前方约 200 像素即 1.48 格的范围近似实体碰撞框。 |
+| 动画控制器 6943 的 `attack` clip 5421、`Gargantuar.AnimCrash` `0x226b3d0` | 循环时长 170/60 秒，落锤事件在 110/60 秒。事件重新查询碰撞，累积受击植物的列，再遍历各受击格。对同路的对立僵尸按 1800 点 `Shieldless` 伤害处理，绕过二类护甲。控制器可在第 155 帧转为行走或投掷。Lua 在退出点处理排队的投掷及目标消失，仍有目标时衔接下一锤。 |
+| `Gargantuar.Crashable` `0x226bc28`、`CrashPlant` `0x226bd88` | 普通植物走压碎分支，可命中同一格的多层。抗压标签、黑曜石坚果等走 `500 × 僵尸等级` 的伤害分支。遇到格内抗压植物时会过滤睡莲。Lua 普通巨人按基础等级结算 500 点。 |
+| `SpikeRock.Crashed` `0x2171ae0` → `Caltrop.Crashed` `0x211ce44` → `Plant.Crashed` `0x20dbbd8` | 地刺王等指定类型由 `0x20dc074` 的 50 点伤害分支结算。地刺南瓜另有 `TryProtectByCaltropPumpkin` `0x20db8f4` 与 `CaltropPumpkin.Crashed` `0x211e228`，可为指定地刺类分摊碾压，每次扣 500 韧性。 |
+
+Lua 让冻结和黄油暂停动作，让寒冷减缓动作。骨架播放和伤害结算共用动作进度，落锤时按当前场上的层叠关系逐层结算。原版的碰撞边缘、特殊植物的护持和压扁后的演出仍待实机比对。 [巨人僵尸](https://wiki.biligame.com/pvzrh/巨人僵尸) · [地刺南瓜](https://wiki.biligame.com/pvzrh/地刺南瓜)
+
 ## 冒险机械保龄球与机械坚果
 
 下列数值来自 4.1 ARM64 指令，地址为相对 `libil2cpp.so` 的 RVA。本轮复核采用静态分析。原版的碰撞体尺寸、屋顶落点和动画时序仍需实机测量。

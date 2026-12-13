@@ -1492,6 +1492,102 @@ do
 	H.eq("蓄势中死亡的巨人不会生成小鬼", #w.zombies, 3)
 end
 
+H.section("普通巨人砸击")
+do
+	local w = H.world { scene = "Day" }
+	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	local shell = w:place_preplant { id = "CactusPumpkin", col = 5, row = 3 }
+	local spike = w:place_preplant { id = "SpikeRock", col = 4, row = 3 }
+	local far = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local behind = w:place_preplant { id = "WallNut", col = 6, row = 3 }
+	local adjacent = w:place_preplant { id = "WallNut", col = 5, row = 4 }
+	local giant = H.spawn(w, "Gargantuar", 3)
+	giant.x = nut.x + w.board.cw * 0.3
+	local x = giant.x
+	w:update_zombies(1 / 60)
+	H.check("巨人从接触距离外停步抬锤", giant.state == "attack" and giant.x == x and shell.hp == shell.max_hp)
+	for _ = 1, 109 do w:update_zombies(1 / 60) end
+	H.check("砸击前未扣目标和相邻地刺王的韧性",
+		not shell._removed and not nut._removed and spike.hp == spike.max_hp)
+	w:update_zombies(1 / 60)
+	H.check("落锤直接压碎命中格的南瓜与内层坚果", shell._removed and nut._removed)
+	H.eq("同一锤对另一格的地刺王造成 50 点伤害", spike.hp, spike.max_hp - 50)
+	H.check("锤击仅覆盖前方范围内的同行植物", not far._removed and not behind._removed and not adjacent._removed)
+	for _ = 1, 59 do w:update_zombies(1 / 60) end
+	H.check("落锤后收锤期间不会重复伤害", giant.state == "attack" and spike.hp == spike.max_hp - 50)
+	w:update_zombies(1 / 60)
+	H.check("仍有目标时巨人每 170 帧衔接下一次砸击", giant.state == "attack" and giant.smash_elapsed == 0)
+	for _ = 1, 109 do w:update_zombies(1 / 60) end
+	H.eq("第二次砸击仍在落锤前保持原韧性", spike.hp, spike.max_hp - 50)
+	w:update_zombies(1 / 60)
+	H.eq("第二次落锤再次扣 50 韧性", spike.hp, spike.max_hp - 100)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local pot = w:place_preplant { id = "Pot", col = 5, row = 3 }
+	local nut = w:place_preplant { id = "ObsidianWallNut", col = 5, row = 3 }
+	local giant = H.spawn(w, "Gargantuar", 3)
+	giant.x = nut.x + w.board.cw * 0.3
+	w:update_zombies(1 / 60)
+	for _ = 1, 110 do w:update_zombies(1 / 60) end
+	H.check("抗压植物只扣 500 韧性，压碎下层花盆时不会连带移除",
+		nut.hp == nut.max_hp - 500 and w:plant_at(5, 3) == nut and pot._removed and not nut.on)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	local giant = H.spawn(w, "Gargantuar", 3)
+	giant.x = nut.x + 16
+	w:update_zombies(1 / 60)
+	w:remove_plant(nut, "shovel")
+	local replacement = w:place_preplant { id = "TallNut", col = 5, row = 3 }
+	giant.freeze_timer = 0.25
+	for _ = 1, 15 do w:update_zombies(1 / 60) end
+	H.check("巨人被冻结时保留待落锤动作", giant.smash_elapsed == 0 and not replacement._removed)
+	for _ = 1, 110 do w:update_zombies(1 / 60) end
+	H.check("落锤时按当前场地命中替换植物", replacement._removed)
+	for _ = 1, 44 do w:update_zombies(1 / 60) end
+	H.eq("目标消失后巨人仍收锤到退出点", giant.state, "attack")
+	w:update_zombies(1 / 60)
+	H.eq("动作第 155 帧可恢复行进", giant.state, "walk")
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local nut = w:place_preplant { id = "WallNut", col = 8, row = 3 }
+	local giant = H.spawn(w, "Gargantuar", 3)
+	giant.x = w.board:col_center(9)
+	w:update_zombies(1 / 60)
+	w.projectiles[1] = { kind = "pea", row = 3, x = giant.x - 16, y = giant.y - 65, dmg = 1600 }
+	w:update_projectiles(1 / 60)
+	H.check("砸击中跌破半血先排队投掷", giant.state == "attack" and giant.imp_throw_elapsed == 0)
+	for _ = 1, 110 do w:update_zombies(1 / 60) end
+	H.check("排队投掷期间完成本次落锤", nut._removed and #w.zombies == 1)
+	for _ = 1, 45 do w:update_zombies(1 / 60) end
+	H.check("到退出点才开始投掷动作", giant.state == "throw"
+		and giant.imp_throw_elapsed == 0 and not giant.smash_elapsed)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local giant = H.spawn(w, "Gargantuar", 3)
+	local opponent = H.spawn(w, "DoorZombie", 3)
+	giant.charmed = true
+	giant.x = w.board:col_center(5)
+	opponent.x = giant.x + w.board.cw * 0.8
+	opponent.freeze_timer = 5
+	opponent.hp, opponent.max_hp = 3500, 3500
+	local shield = opponent.armor2_hp
+	w:update_zombies(1 / 60)
+	for _ = 1, 109 do w:update_zombies(1 / 60) end
+	H.eq("魅惑巨人砸击右侧僵尸前没有持续啃咬伤害", opponent.hp, 3500)
+	w:update_zombies(1 / 60)
+	H.check("魅惑巨人落锤绕过另一阵营的铁门并造成 1800 点伤害",
+		opponent.hp == 1700 and opponent.armor2_hp == shield)
+end
+
 H.section("屋顶玉米炮")
 do
 	local Adventure = require "src.modes.adventure"
