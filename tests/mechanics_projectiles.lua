@@ -160,6 +160,48 @@ do
 		tostring(y_of[2]) .. "/" .. tostring(y_of[3]) .. "/" .. tostring(y_of[4]))
 end
 
+do
+	local w = H.world({ scene = "Pool", deck = { "ThreePeater" } })
+	local plant = H.plant(w, "ThreePeater", 2, 6)
+	z(w, "NormalZombie", 6, 7)
+	w:fire_projectile(plant, Rules.plants.ThreePeater)
+	local count = {}
+	for _, pea in ipairs(w.projectiles) do
+		count[pea.row] = (count[pea.row] or 0) + 1
+	end
+	H.check("边路失去的一发补发到本行", #w.projectiles == 3 and count[6] == 2 and count[5] == 1)
+end
+
+H.section("潜水")
+do
+	local w = H.world({ scene = "Pool", deck = { "LilyPad", "PeaShooter", "Cabbagepult" },
+		pre = { { id = "LilyPad", col = 1, row = 3 } } })
+	H.plant(w, "LilyPad", 2, 3)
+	local pea = H.plant(w, "PeaShooter", 2, 3)
+	local snorkel = z(w, "SnorkleZombie", 3, 6)
+	H.check("平射植物不锁定潜在水下的僵尸", not w:fire_projectile(pea, Rules.plants.PeaShooter))
+	w.projectiles = { { id = 1000, kind = "pea", x = snorkel.x - 10, y = snorkel.y - 40,
+		row = 3, dmg = 20, dir = 1 } }
+	w:update_projectiles(1 / 60)
+	H.check("已经飞出的豌豆穿过潜水僵尸", snorkel.hp == snorkel.max_hp and #w.projectiles == 1)
+	local lob = H.plant(w, "Cabbagepult", 1, 3)
+	H.check("投手可以索敌潜水僵尸", w:fire_projectile(lob, Rules.plants.Cabbagepult))
+	local shot = w.projectiles[#w.projectiles]
+	shot.x = shot.target_x
+	w:update_projectiles(1 / 60)
+	H.check("投掷可以命中潜水目标", snorkel.hp < snorkel.max_hp)
+
+	snorkel.x = pea.x + 20
+	w:update_zombies(1 / 60)
+	H.check("潜水僵尸啃食时浮起并可被平射锁定", snorkel.state == "attack"
+		and w:fire_projectile(pea, Rules.plants.PeaShooter))
+	w:remove_plant(pea, "shovel")
+	w:remove_plant(w:plant_at(2, 3), "shovel")
+	w:update_zombies(1 / 60)
+	H.check("移除当前目标后潜水僵尸继续下潜", snorkel.state == "walk"
+		and not w:fire_projectile(pea, Rules.plants.PeaShooter))
+end
+
 H.section("五向")
 do
 	local w = world({ "StarFruit" })

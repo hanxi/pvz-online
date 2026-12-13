@@ -345,6 +345,53 @@ local function eighteenth_lawn()
 	}
 end
 
+local function nineteenth_lawn()
+	return {
+		sun = 300,
+		seed = 20261227,
+		waves = {
+			{ at = 16, list = { "NormalZombie" }, rows = { 2 } },
+			{ at = 34, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 54, list = { "ConeZombie", "NormalZombie" }, rows = { 4, 5 } },
+			{ at = 75, list = { "ConeZombie", "NormalZombie" }, rows = { 1, 6 } },
+			{ at = 104, list = { "FlagZombie", "ConeZombie", "NormalZombie", "ConeZombie" },
+				rows = { 5, 3, 4, 2 }, big = true, final = true },
+		},
+	}
+end
+
+local function twentieth_lawn()
+	return {
+		sun = 300,
+		seed = 20261228,
+		waves = {
+			{ at = 17, list = { "NormalZombie" }, rows = { 4 } },
+			{ at = 37, list = { "NormalZombie", "NormalZombie" }, rows = { 1, 6 } },
+			{ at = 59, list = { "ConeZombie", "NormalZombie" }, rows = { 3, 2 } },
+			{ at = 83, list = { "FootballZombie", "ConeZombie" }, rows = { 2, 4 } },
+			{ at = 114, list = { "FlagZombie", "FootballZombie", "ConeZombie", "NormalZombie" },
+				rows = { 6, 5, 3, 1 }, big = true, final = true },
+		},
+	}
+end
+
+local function twenty_first_lawn()
+	return {
+		sun = 300,
+		seed = 20261229,
+		waves = {
+			{ at = 19, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 41, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 4 } },
+			{ at = 67, list = { "SnorkleZombie", "BucketZombie" }, rows = { 4, 2 } },
+			{ at = 95, list = { "FlagZombie", "ConeZombie", "NormalZombie" }, rows = { 5, 3, 6 }, big = true },
+			{ at = 120, list = { "SnorkleZombie", "NormalZombie" }, rows = { 3, 1 } },
+			{ at = 145, list = { "BucketZombie", "ConeZombie" }, rows = { 4, 2 } },
+			{ at = 179, list = { "FlagZombie", "SnorkleZombie", "BucketZombie", "NormalZombie", "ConeZombie" },
+				rows = { 6, 4, 3, 5, 2 }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
@@ -364,6 +411,9 @@ local stages = {
 	{ level = sixteenth_lawn, scene = "Night", rewards = { "PresentZombie" }, hint = "adventure.doom_lesson" },
 	{ level = seventeenth_lawn, scene = "Night", rewards = { "GloomShroom" }, hint = "adventure.gift_lesson" },
 	{ level = eighteenth_lawn, scene = "Night", rewards = { "LilyPad" }, hint = "adventure.gloom_lesson" },
+	{ level = nineteenth_lawn, scene = "Pool", rewards = { "Squash" }, hint = "adventure.pool_lesson" },
+	{ level = twentieth_lawn, scene = "Pool", rewards = { "ThreePeater" } },
+	{ level = twenty_first_lawn, scene = "Pool", rewards = { "Tanglekelp" } },
 }
 
 function M.can_enter(stage, cleared)
@@ -387,7 +437,7 @@ function M.required_plant(stage)
 	return spec and (spec.wave_start_plant or spec.wave_start_present and "Present") or nil
 end
 
-function M.cards(cleared)
+function M.cards(cleared, stage)
 	local kinds = { "PeaShooter", "SunFlower" }
 	for i = 1, math.min(cleared, #stages) do
 		for _, reward in ipairs(stages[i].rewards or {}) do
@@ -395,11 +445,15 @@ function M.cards(cleared)
 		end
 	end
 	local cards = {}
+	local spec = stages[stage]
+	local board = spec and Board.of(spec.scene or "Day")
 	for _, kind in ipairs(kinds) do
 		local def = Rules.plants[kind]
 		if def then
-			cards[#cards + 1] = { kind = kind, cost = def.cost }
-			cards[#cards + 1] = { kind = kind, cost = def.cost * 2, secondary = true }
+			local extra = board and not board.nightTint and def.nocturnal and 75 or 0
+			local cost = def.cost + extra
+			cards[#cards + 1] = { kind = kind, cost = cost }
+			cards[#cards + 1] = { kind = kind, cost = cost * 2, secondary = true }
 		end
 	end
 	return cards
@@ -410,7 +464,7 @@ function M.plan(stage, cleared, picks)
 		or #picks == 0 or #picks > M.max_cards then
 		return nil
 	end
-	local available = M.cards(cleared)
+	local available = M.cards(cleared, stage)
 	local slots, deck, seen, mains = {}, {}, {}, {}
 	for _, index in ipairs(picks) do
 		local card = available[index]
@@ -437,6 +491,7 @@ function M.plan(stage, cleared, picks)
 	local level = spec.level()
 	level.sceneKey = spec.scene or "Day"
 	level.board = Board.of(level.sceneKey)
+	level.mushrooms_awake = true
 	level.deck = deck
 	level.card_slots = slots
 	level.wave_start_plant = spec.wave_start_plant

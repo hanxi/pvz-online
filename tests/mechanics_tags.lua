@@ -127,6 +127,16 @@ do
 	H.check("喷破头套的一击留出满血产物", contents and contents.hp == contents.max_hp)
 end
 do
+	local w = world("Night", { "PresentZombie" })
+	assert(w:plant(6, 3, "PresentZombie"))
+	local gold = w.zombies[1]
+	gold.hp, gold.armor_hp = 290, 20
+	w.projectiles[1] = { id = 100, kind = "pea", row = 3, x = gold.x, target_x = gold.x, dmg = 40, arc = true }
+	w:update_projectiles(1 / 60)
+	local contents = w.zombies[2]
+	H.check("投掷打破头套的一击只伤到原目标", contents and contents.hp == contents.max_hp)
+end
+do
 	local w = world("Pool", { "PresentZombie" })
 	H.check("在水格开出的僵尸带泳圈", w:plant(6, 3, "PresentZombie")
 		and w.zombies[1] and w.zombies[1].kind:find("Duck") ~= nil)

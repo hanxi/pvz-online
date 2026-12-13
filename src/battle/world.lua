@@ -92,6 +92,10 @@ local function is_water_row(self, row)
 	return self:row_all_water(row)
 end
 
+local function starts_asleep(self, def)
+	return def.nocturnal and not self.level.mushrooms_awake and not self.board.nightTint or false
+end
+
 local function make_rng(seed)
 	local s = (seed or 20261209) % 2147483647
 	if s <= 0 then
@@ -269,8 +273,8 @@ function World:place_preplant(item)
 		fuse = def.fuse,
 		layer = def.layer or "Default",
 		dense = def.dense == true,
-		-- 白天场景的蘑菇睡觉；夜间场景与咖啡豆唤醒后正常。
-		asleep = def.nocturnal and not self.board.nightTint or false,
+		-- 冒险对白天蘑菇使用加价规则，其他模式仍由关卡的睡眠规则决定。
+		asleep = starts_asleep(self, def),
 		pre = true,
 	}
 	self.next_id = self.next_id + 1
@@ -714,7 +718,7 @@ function World:plant(col, row, kind, slot)
 		layer = def.layer or "Default",
 		dense = def.dense == true,
 		on = on,
-		asleep = def.nocturnal and not self.board.nightTint or false,
+		asleep = starts_asleep(self, def),
 		clear_timer = (kind == "Gravebuster" or kind == "GraveBuster") and 5 or nil,
 	}
 	if def.span == 2 then
@@ -1253,6 +1257,18 @@ local function hostile(zombie)
 	return zombie.state ~= "die" and not zombie.charmed
 end
 
+local function submerged(self, zombie)
+	if zombie.kind ~= "SnorkleZombie" or zombie.state == "attack" then
+		return false
+	end
+	local col = math.floor((zombie.x - self.board.left) / self.board.cw) + 1
+	return zombie.in_water or self.board:is_water(zombie.row, col)
+end
+
+local function flat_target(self, zombie, air_target)
+	return hostile(zombie) and (not zombie.flying or air_target) and not submerged(self, zombie)
+end
+
 local function in_circle(self, plant, zombie, radius)
 	local dx = (zombie.x - plant.x) / self.board.cw
 	local dy = (zombie.y - plant.y) / self.board.ch
@@ -1299,8 +1315,7 @@ local function target_in_row(self, row, x, def)
 	local min_x = x - self.board.cw * 0.2
 	local max_x = def.range_cells and x + self.board.cw * def.range_cells or self.board.right + 80
 	for _, z in ipairs(self.zombies) do
-		if hostile(z) and z.row == row and z.x >= min_x and z.x <= max_x
-			and (not z.flying or def.air_target) then
+		if z.row == row and z.x >= min_x and z.x <= max_x and flat_target(self, z, def.air_target) then
 			return true
 		end
 	end
@@ -1309,7 +1324,7 @@ end
 
 local function target_anywhere(self, def)
 	for _, z in ipairs(self.zombies) do
-		if hostile(z) and (not z.flying or def.air_target) then
+		if flat_target(self, z, def.air_target) then
 			return true
 		end
 	end
@@ -1849,10 +1864,10 @@ function World:update_effect_plant(plant, def, dt)
 	end
 end
 
-local function nearest_any(self, x)
+local function nearest_any(self, x, flat)
 	local best
 	for _, z in ipairs(self.zombies) do
-		if hostile(z) and z.x >= x then
+		if hostile(z) and z.x >= x and (not flat or not submerged(self, z)) then
 			if not best or z.x < best.x then
 				best = z
 			end
@@ -1890,7 +1905,7 @@ function World:fire_projectile(plant, def)
 			id = self.next_id,
 			kind = kind,
 			row = row,
-			x = mx,
+			x = mx + (opts.x_offset or 0),
 			end_x = def.range_cells and plant.x + self.board.cw * def.range_cells,
 			-- 跨行弹道要跟着目标行走：只改 row 不改 y 会把三发豌豆叠在同一行。
 			y = self.board:row_bottom(row) + muzzle_dy,
@@ -1960,16 +1975,19 @@ function World:fire_projectile(plant, def)
 	elseif proj == "multi" then
 		-- 三线射手：三行里任意一路有目标才开火，不能空放三发。
 		local any = false
-		for r = plant.row - 1, plant.row + 1 do
-			if r >= 1 and r <= self.board.rows and target_in_row(self, r, plant.x, def) then
+		local first_row = math.max(1, plant.row - 1)
+		local last_row = math.min(self.board.rows, plant.row + 1)
+		for r = first_row, last_row do
+			if target_in_row(self, r, plant.x, def) then
 				any = true
 			end
 		end
 		if any then
-			for r = plant.row - 1, plant.row + 1 do
-				if r >= 1 and r <= self.board.rows then
-					fired = add(r) ~= nil or fired
-				end
+			for r = first_row, last_row do
+				fired = add(r) ~= nil or fired
+			end
+			for extra = 1, 2 - (last_row - first_row) do
+				add(plant.row, { x_offset = -18 * extra })
 			end
 		end
 	elseif proj == "star" then
@@ -1985,14 +2003,13 @@ function World:fire_projectile(plant, def)
 			fired = add(plant.row, { dir = 1 }) ~= nil or fired
 		end
 		for _, z in ipairs(self.zombies) do
-			if hostile(z) and z.row == plant.row and z.x < plant.x
-				and (not z.flying or def.air_target) then
+			if z.row == plant.row and z.x < plant.x and flat_target(self, z, def.air_target) then
 				fired = add(plant.row, { dir = -1 }) ~= nil or fired
 				break
 			end
 		end
 	elseif proj == "homing" then
-		local z = nearest_any(self, plant.x)
+		local z = nearest_any(self, plant.x, true)
 		if z then
 			fired = add(z.row, { homing = true }) ~= nil
 		end
@@ -2287,7 +2304,9 @@ function World:update_projectiles(dt)
 			end
 			if p.x == tx then
 				local radius = p.splash_radius or self.board.cw
-				for _, z in ipairs(self.zombies) do
+				-- 记录落点结算前的数量，避免刚开出的盲盒产物被同一发击中。
+				for index = 1, #self.zombies do
+					local z = self.zombies[index]
 					if hostile(z) and math.abs(z.x - p.x) <= radius
 						and math.abs(z.y - self.board:row_bottom(p.row)) <= self.board.ch * 1.1
 						and (not z.flying or p.air_target) then
@@ -2344,8 +2363,7 @@ function World:update_projectiles(dt)
 			end
 			local hit
 			for _, z in ipairs(self.zombies) do
-				if hostile(z) and z.row == p.row and not (p.hits and p.hits[z.id])
-					and (not z.flying or p.air_target)
+				if z.row == p.row and flat_target(self, z, p.air_target) and not (p.hits and p.hits[z.id])
 					and (not p.end_x or z.x <= p.end_x)
 					and p.x >= z.x - 14 and p.x <= z.x + 34 then
 					if not hit or z.x < hit.x then
@@ -2358,7 +2376,8 @@ function World:update_projectiles(dt)
 				p.hits[hit.id] = true
 				if p.splash then
 					local radius = p.splash_radius or self.board.cw * 0.6
-					for _, z in ipairs(self.zombies) do
+					for index = 1, #self.zombies do
+						local z = self.zombies[index]
 						if hostile(z) and math.abs(z.x - hit.x) <= radius
 							and math.abs(z.y - hit.y) <= self.board.ch * 0.75 then
 							local was_frozen = (z.freeze_timer or 0) > 0

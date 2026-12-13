@@ -142,13 +142,25 @@ Lua 第 3–5 关延续 Wiki 记载的奖励顺序和出场僵尸类型。以下
 
 原作第 16 关的毁灭大喷菇手动引爆与第 17 关的橄榄帽教学尚未接入。 [第 16 关](https://wiki.biligame.com/pvzrh/冒险模式_第16关) · [第 17 关](https://wiki.biligame.com/pvzrh/冒险模式_第17关)
 
+第 19 至 21 关使用 6 行 10 列的白天泳池，初始阳光 300。第 3、4 行是水路，陆生植物可种在睡莲上。普僵、路障和铁桶生成于泳池水路时，分别换成对应泳圈形态。以下波次由项目编排。 [地图特性](https://wiki.biligame.com/pvzrh/机制/地图特性) · [Lua 关卡配置](../src/modes/adventure.lua)
+
+| 关卡 | 首波与旗波（秒） | 出场僵尸与奖励 |
+| --- | --- | --- |
+| [第 19 关](https://wiki.biligame.com/pvzrh/冒险模式_第19关) | 16 / 104 | 普僵、路障僵尸，通关解锁窝瓜。入场提示练习睡莲承托陆生植物。 |
+| [第 20 关](https://wiki.biligame.com/pvzrh/冒险模式_第20关) | 17 / 114 | 普僵、路障僵尸、橄榄球僵尸，通关解锁三线射手。 |
+| [第 21 关](https://wiki.biligame.com/pvzrh/冒险模式_第21关) | 19 / 95、179 | 普僵、路障僵尸、铁桶僵尸、潜水僵尸，通关解锁缠绕水草。 |
+
+冒险白天的蘑菇主卡在基础价上加 75 阳光，副卡按调价后的价格翻倍。例如小喷菇在泳池的主副卡分别花费 75 和 150；种下后保持清醒。潜水僵尸下潜时避开平射的索敌与碰撞，投掷可命中，开始啃咬后浮起并接受平射。三线射手放在上边路或下边路时，越过地图边缘的一发会补发到本行。 [白天蘑菇计算](fusion-4.1-numbers.md#3-阳光传送带道具与-iz) · [潜水僵尸](https://wiki.biligame.com/pvzrh/潜水僵尸) · [三线射手](https://wiki.biligame.com/pvzrh/三线射手)
+
+第 19 关的睡莲教学覆盖普通睡莲的承托规则。染色睡莲的定时产出尚未接入。 [睡莲](https://wiki.biligame.com/pvzrh/睡莲)
+
 ### 阳光和操作
 
 - **自然天降〔APK 逻辑〕**。 `Board.LevelUpdate` 仅在 `fallSun` 开启，并且未进入夜、禁自然阳光、传送带、种子雨等分支时调用 `SunUpdate`。Lua 已在夜间、传送带与 IZ 跳过普通天降。日志分别记起始值、生成方式、拾取时点和入账值。
 - **植物产出〔APK 逻辑和 Wiki〕**。 `Producer` 有产出计时与独立生成入口。 `CoinSun` 处理价值、位置和拾取。普通小、中、大阳光外还有特殊值和模式加成。阳光菇的 Wiki 数值为幼年 15、成年 25，间隔 25 秒，约 120 秒成长。分别观察初次产出、成长、融合后保留与拾取。 [阳光菇](https://wiki.biligame.com/pvzrh/阳光菇)
 - **传送带〔APK 逻辑〕**。从 `ConveyManager.GetCardPool`、`GetCardCount`、`GetCardType`、`NewCardUpdate` 和 `ClearCards` 追到有容量、池选择及同种卡计数的路径。Lua 首张约 1 秒，按配置的间隔从保留重复项的关卡卡池抽取。固定出口位置、同种卡上限、出卡权重、清带及特殊模式下的资源覆盖待逐类取证。
 - **卡片与工具**。用融合版的基础卡价与冷却作为起点，核对模式折扣、融合耗材的卡槽冷却、同种卡互相影响和模仿者的取值。 `rules.lua` 的 `CLASSIC_RECHARGE` 源于经典档位，是项目覆盖。手套、铲子和修补分别观察费用、冷却、移除哪层、是否保留血量和计时。传送带卡、地形工具、功能卡按不同入口记录。
-- **昼夜加价、咖啡豆和光照〔Wiki，APK 有对应入口〕**。图鉴的咖啡豆能让目标植物及副卡恢复常价，例子包括白天蘑菇的场景加价。Lua 目前实现的是白天蘑菇睡眠和咖啡豆唤醒。测试同一株在日夜两图的卡价、出手和产出，再测咖啡豆前后的卡价与状态。路灯花在迷雾、光照值和融合产物上的作用也要分别测。可从 `CoffeeBean.AttributeEvent`、`CoffeeBean.AnimDie`、`CreatePlant.AdjustLightLevel`、`Plantern.GetLight` 继续追。 [咖啡豆](https://wiki.biligame.com/pvzrh/咖啡豆) · [路灯花](https://wiki.biligame.com/pvzrh/路灯花)
+- **昼夜加价、咖啡豆和光照〔Wiki，APK 有对应入口〕**。图鉴的咖啡豆能让目标植物及副卡恢复常价，例子包括白天蘑菇的场景加价。Lua 冒险已实现在白天给蘑菇加价并保持清醒。挑战关仍使用现有的蘑菇睡眠和咖啡豆唤醒。咖啡豆的价格恢复、路灯花在迷雾中的光照值与融合产物需分别核对。可从 `CoffeeBean.AttributeEvent`、`CoffeeBean.AnimDie`、`CreatePlant.AdjustLightLevel`、`Plantern.GetLight` 继续追。 [咖啡豆](https://wiki.biligame.com/pvzrh/咖啡豆) · [路灯花](https://wiki.biligame.com/pvzrh/路灯花)
 
 ## 5. 放置、融合与体型层
 

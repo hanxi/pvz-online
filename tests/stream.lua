@@ -363,6 +363,24 @@ do
 		end
 	end
 
+	do
+		local Adventure = require "src.modes.adventure"
+		local level = assert(Adventure.plan(21, 20, { 1, 37, 41 }))
+		local files, bundles = {}, {}
+		local need = assets.level_need(nil, Adventure.assets(level))
+		for _, path in ipairs(need.files) do
+			files[path] = true
+		end
+		for _, name in ipairs(need.bundles) do
+			bundles[name] = true
+		end
+		check("冒险第 21 关装载泳池背景", bundles[stream.scenes.Pool] == true)
+		for _, kind in ipairs({ "LilyPad", "ThreePeater", "SnorkleZombie", "ZombieDuck", "ConeZombieDuck", "BucketZombieDuck" }) do
+			local unit = stream.entities[kind]
+			check("冒险第 21 关装载水路实体 " .. kind, unit and unit.rig and files[unit.rig] == true)
+		end
+	end
+
 	-- 教程关 usePlant 为空，Build 会退回起步卡组（向日葵/寒冰射手等）；
 	-- need 必须按同一份卡组收集包，否则它们的头/射击部件（battle_01）不会装。
 	do

@@ -72,7 +72,7 @@ function M:enter(app, params)
 	local stage = params and params.adventure_stage
 	self.stage = Adventure.can_enter(stage, cleared) and stage or resume
 	self.title = i18n.t("adventure.stage", self.stage)
-	self.cards = Adventure.cards(cleared)
+	self.cards = Adventure.cards(cleared, self.stage)
 	self.options, self.panels = {}, {}
 	local required = Adventure.required_plant(self.stage)
 	if required then
@@ -84,6 +84,10 @@ function M:enter(app, params)
 	local layout = count > 8 and COMPACT or WIDE
 	self.layout = layout
 	local panel_w = math.min(350, (1656 - (columns - 1) * GAP) // columns)
+	local inset = layout == COMPACT and 12 or 24
+	local button_w = panel_w - 2 * inset
+	local main_label = button_w < 140 and "adventure.main_compact" or "adventure.main"
+	local secondary_label = button_w < 140 and "adventure.secondary_compact" or "adventure.secondary"
 	self.panel_w = panel_w
 	for i, card in ipairs(self.cards) do
 		local index = (i - 1) // 2
@@ -100,9 +104,9 @@ function M:enter(app, params)
 				shape = theme.card(x, y, panel_w, layout.height, c.cream_hi) }
 		end
 		local button = Button.new {
-			x = x + 24, y = y + (card.secondary and layout.secondary_y or layout.main_y),
-			w = panel_w - 48, h = layout.button_h,
-			label = i18n.t(card.secondary and "adventure.secondary" or "adventure.main", card.cost),
+			x = x + inset, y = y + (card.secondary and layout.secondary_y or layout.main_y),
+			w = button_w, h = layout.button_h,
+			label = i18n.t(card.secondary and secondary_label or main_label, card.cost),
 			style = 2, color = c.mint, active_color = c.lime,
 			on_click = function() self:toggle_card(i) end,
 		}

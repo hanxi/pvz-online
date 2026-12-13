@@ -1443,7 +1443,7 @@ do
 	check("第 13 关通关解锁胆小菇", first_reward(thirteenth_battle) == "ScaredyShroom"
 		and Save.adventure_cleared() == 13 and Adventure.cards(13)[27].kind == "ScaredyShroom")
 
-	local function night_flags(w)
+	local function flag_count(w)
 		local count = 0
 		for _, wave in ipairs(w.level.waves) do
 			if wave.big then
@@ -1503,7 +1503,7 @@ do
 	fourteenth_battle:enter(app, { adventure_stage = 14, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 27 } })
 	local night14 = fourteenth_battle.world
 	check("第 14 关接续夜战，开局 150 阳光，两旗且可选胆小菇",
-		night14.board.key == "Night" and night14.sun == 150 and night_flags(night14) == 2
+		night14.board.key == "Night" and night14.sun == 150 and flag_count(night14) == 2
 		and fourteenth_battle.hud.cards[9].kind == "ScaredyShroom")
 	assert(night14:plant(2, 5, "ScaredyShroom"))
 	finish_adventure(fourteenth_battle, nil, late_night_defense)
@@ -1521,7 +1521,7 @@ do
 	fifteenth_battle:frame(app, 0)
 	local lesson15 = fifteenth_battle.world
 	check("第 15 关显示冻结提示，两旗且可选寒冰菇",
-		lesson15.board.key == "Night" and lesson15.sun == 150 and night_flags(lesson15) == 2
+		lesson15.board.key == "Night" and lesson15.sun == 150 and flag_count(lesson15) == 2
 		and fifteenth_battle.hud.cards[10].kind == "IceShroom" and fifteenth_battle.tips ~= nil)
 	fifteenth_battle:mouse_button(app, 0, 1, 960, 540)
 	check("关闭提示后进入实战，示范植物留在草坪", not fifteenth_battle.tips
@@ -1547,7 +1547,7 @@ do
 	sixteenth_battle:enter(app, { adventure_stage = 16, picks = { 1, 3, 5, 7, 19, 21, 23, 27, 31 } })
 	local night16 = sixteenth_battle.world
 	check("第 16 关初始 150 阳光，三旗并可带毁灭菇",
-		night16.sun == 150 and night16.board.key == "Night" and night_flags(night16) == 3
+		night16.sun == 150 and night16.board.key == "Night" and flag_count(night16) == 3
 		and sixteenth_battle.hud.cards[9].kind == "DoomShroom")
 	finish_adventure(sixteenth_battle, nil, late_night_defense)
 	check("通关第 16 关可选择僵尸盲盒主副卡", first_reward(sixteenth_battle) == "PresentZombie"
@@ -1560,7 +1560,7 @@ do
 	seventeenth_battle:enter(app, { adventure_stage = 17, picks = night17_picks })
 	local night17 = seventeenth_battle.world
 	check("第 17 关继续夜战三旗，盲盒进入出战卡槽", night17.board.key == "Night"
-		and night_flags(night17) == 3 and seventeenth_battle.hud.cards[9].kind == "PresentZombie")
+		and flag_count(night17) == 3 and seventeenth_battle.hud.cards[9].kind == "PresentZombie")
 	seventeenth_battle:do_cmd { k = "plant", p = "PresentZombie", col = 9, row = 3, card = 9 }
 	seventeenth_battle.host:advance()
 	check("实战放下盲盒加 100 阳光并生成敌人，副卡仍可用", night17.sun == 250
@@ -1581,7 +1581,7 @@ do
 	local night18_picks = { 3, 5, 7, 19, 21, 23, 27, 29, 31, 35 }
 	eighteenth_battle:enter(app, { adventure_stage = 18, picks = night18_picks })
 	local night18 = eighteenth_battle.world
-	check("第 18 关预置可升级的大喷菇，三旗且可选忧郁菇", night_flags(night18) == 3
+	check("第 18 关预置可升级的大喷菇，三旗且可选忧郁菇", flag_count(night18) == 3
 		and night18:plant_at(5, 3).kind == "FumeShroom" and not night18:can_plant(4, 3, "GloomShroom")
 		and night18:can_plant(5, 3, "GloomShroom"))
 	eighteenth_battle:do_cmd { k = "plant", p = "GloomShroom", col = 5, row = 3, card = 10 }
@@ -1593,6 +1593,121 @@ do
 	check("第 18 关通关解锁睡莲，重启后保留", first_reward(eighteenth_battle) == "LilyPad")
 	Save.reset()
 	check("读档可选睡莲", Save.adventure_cleared() == 18 and Adventure.cards(18)[37].kind == "LilyPad")
+
+	local function pool_defense(w)
+		for _, row in ipairs({ 2, 5, 1, 6 }) do
+			if w:plant(1, row, "SunFlower") then
+				return
+			end
+		end
+		for _, zombie in ipairs(w.zombies) do
+			local col, row = w.board:cell_at(zombie.x - 65, zombie.y - 1)
+			if col and zombie.state ~= "die" and not zombie.charmed then
+				if zombie.kind == "SnorkleZombie" then
+					if w:plant(col, row, "Squash") or w:plant(col, row, "LilyPad") then
+						return
+					end
+				elseif zombie.kind == "FootballZombie" then
+					if w:plant(col, row, "Squash") or w:plant(col, row, "CherryBomb") then
+						return
+					end
+				end
+			end
+		end
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and not zombie.charmed then
+				local row = zombie.row
+				for col = 2, 4 do
+					if not w:plant_at(col, row) and w.board:is_water(row, col) and w:plant(col, row, "LilyPad") then
+						return
+					end
+					if w:plant(col, row, "PeaShooter") then
+						return
+					end
+				end
+			end
+		end
+	end
+
+	local pool_picker = setmetatable({}, { __index = SeedSelect })
+	pool_picker:enter(app)
+	pool_picker:frame(app, 0)
+	local i18n = require "src.ui.i18n"
+	check("第 19 关选卡显示昼间蘑菇价格和短标签",
+		pool_picker.stage == 19 and pool_picker.cards[37].kind == "LilyPad"
+		and pool_picker.cards[19].cost == 75 and pool_picker.cards[20].cost == 150
+		and pool_picker.options[20].label == i18n.t("adventure.secondary_compact", 150)
+		and Adventure.cards(18, 18)[20].cost == 0)
+	for _, index in ipairs({ 1, 3, 5, 19, 20, 37 }) do
+		click_button(pool_picker, pool_picker.options[index])
+	end
+	click_button(pool_picker, pool_picker.buttons[#pool_picker.buttons])
+	local nineteenth_battle = setmetatable({}, { __index = Battle })
+	local pool19_params = SWITCH.params
+	nineteenth_battle:enter(app, pool19_params)
+	local pool19 = nineteenth_battle.world
+	check("首个泳池关是 300 阳光、四条陆路两条水路、一旗",
+		pool19.sun == 300 and pool19.board.key == "Pool" and pool19.board.rows == 6 and pool19.board.cols == 10
+		and pool19:row_all_water(3) and pool19:row_all_water(4) and not pool19:row_has_water(5)
+		and flag_count(pool19) == 1)
+	check("陆生植物下水前必须有睡莲", not pool19:can_plant(3, 3, "PeaShooter")
+		and not pool19:can_plant(3, 2, "LilyPad"))
+	nineteenth_battle:do_cmd { k = "plant", p = "LilyPad", col = 3, row = 3, card = 6 }
+	nineteenth_battle:do_cmd { k = "plant", p = "SmallPuff", col = 3, row = 3, card = 5 }
+	nineteenth_battle.host:advance()
+	local puff19 = pool19:plant_at(3, 3)
+	check("睡莲承托白天清醒的副卡小喷菇并按选卡价结算",
+		puff19 and puff19.on.kind == "LilyPad" and not puff19.asleep and pool19.sun == 125)
+
+	for _ = 1, 60 * 8 do
+		pool19:tick(1 / 60)
+	end
+	check("白天泳池有天降阳光", #pool19.suns > 0)
+	local duck_target = pool19:spawn_zombie("NormalZombie", 3)
+	duck_target.x = pool19.board:col_center(5)
+	for _ = 1, 60 do
+		pool19:tick(1 / 60)
+	end
+	check("白天小喷菇能正常开火", #pool19.projectiles > 0 or duck_target.hp < duck_target.max_hp)
+	local duck19 = require("src.battle.world").new(nineteenth_battle.level)
+	for _ = 1, 60 * 35 do
+		duck19:tick(1 / 60)
+	end
+	check("同一普通僵尸在水路变成泳圈形态，陆路保持普通形态", duck19.zombies[1].kind == "NormalZombie"
+		and duck19.zombies[2].kind == "ZombieDuck" and duck19.zombies[2].row == 3)
+	nineteenth_battle:enter(app, pool19_params)
+	finish_adventure(nineteenth_battle, nil, pool_defense)
+	check("第 19 关通关解锁窝瓜", first_reward(nineteenth_battle) == "Squash" and Save.adventure_cleared() == 19)
+
+	Save.reset()
+	local twentieth_battle = setmetatable({}, { __index = Battle })
+	twentieth_battle:enter(app, { adventure_stage = 20, picks = { 1, 3, 5, 37, 39 } })
+	local pool20 = twentieth_battle.world
+	check("第 20 关泳池一旗，读档可带窝瓜", pool20.board.key == "Pool" and pool20.sun == 300
+		and flag_count(pool20) == 1 and twentieth_battle.hud.cards[5].kind == "Squash")
+	finish_adventure(twentieth_battle, nil, pool_defense)
+	check("第 20 关通关解锁三线射手", first_reward(twentieth_battle) == "ThreePeater" and Save.adventure_cleared() == 20)
+
+	Save.reset()
+	local next_picker = setmetatable({}, { __index = SeedSelect })
+	next_picker:enter(app)
+	next_picker:frame(app, 0)
+	local twenty_first_battle = setmetatable({}, { __index = Battle })
+	twenty_first_battle:enter(app, { adventure_stage = 21, picks = { 1, 3, 5, 37, 39, 41 } })
+	local pool21 = twenty_first_battle.world
+	check("第 21 关泳池两旗，新增三线射手的主副卡都在选卡范围内",
+		pool21.board.key == "Pool" and flag_count(pool21) == 2 and next_picker.stage == 21
+		and next_picker.cards[41].cost == 275 and next_picker.cards[42].cost == 550
+		and next_picker.options[42].y + next_picker.options[42].h <= 848)
+	twenty_first_battle:do_cmd { k = "plant", p = "LilyPad", col = 2, row = 3, card = 4 }
+	twenty_first_battle:do_cmd { k = "plant", p = "ThreePeater", col = 2, row = 3, card = 6 }
+	twenty_first_battle.host:advance()
+	check("第 21 关可用起始阳光在睡莲上部署三线射手",
+		pool21.sun == 0 and pool21:plant_at(2, 3).kind == "ThreePeater")
+	finish_adventure(twenty_first_battle, nil, pool_defense)
+	check("第 21 关通关解锁缠绕水草", first_reward(twenty_first_battle) == "Tanglekelp")
+	Save.reset()
+	check("重启后缠绕水草仍在可选卡池", Save.adventure_cleared() == 21 and Adventure.cards(21)[43].kind == "Tanglekelp")
 
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
