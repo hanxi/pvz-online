@@ -1845,6 +1845,7 @@ do
 		local picks = { 1, 3, 5, 37, 39, 43, 45, 47, stage == 25 and 49 or 51 }
 		check(("冒险第 %d 关从存档进入选卡"):format(stage),
 			select.stage == stage and Adventure.can_enter(stage, Save.adventure_cleared()))
+		check(("第 %d 关双排选卡留足价格宽度"):format(stage), select.options[1].w >= 87)
 		local battle = setmetatable({}, { __index = Battle })
 		battle:enter(app, { adventure_stage = stage, picks = picks })
 		local w = assert(battle.world)
@@ -2335,6 +2336,11 @@ do
 		check(("第 %d 关可从读档后的选卡入口进入"):format(stage),
 			SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage
 			and #SWITCH.params.picks == (stage == 44 and 10 or 2 + offset + (stage >= 41 and 1 or 0)))
+		if stage == 41 then
+			check("第 41 关卡池排成三行，价格按钮留足一行宽度",
+				select.panels[#select.panels].y == select.panels[1].y + 2 * (select.layout.height + 12)
+				and select.options[#select.options].w >= 87)
+		end
 		local params = assert(SWITCH).params
 		local battle = setmetatable({}, { __index = Battle })
 		battle:enter(app, params)
@@ -2526,7 +2532,7 @@ do
 				and Catalog.plant(card.kind).kinds[1] == "基础植物")
 		end
 		local button = replay_select.options[index]
-		cards_fit = cards_fit and button.y + button.h < replay_select.buttons[#replay_select.buttons].y
+		cards_fit = cards_fit and button.w >= 87 and button.y + button.h < replay_select.buttons[#replay_select.buttons].y
 	end
 	check("二周目完整卡池留在确认区上方", cards_fit)
 	click_button(replay_select, replay_select.options[locked[1]])

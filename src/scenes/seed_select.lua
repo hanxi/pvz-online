@@ -12,12 +12,29 @@ local theme = require "src.ui.theme"
 
 local M = {}
 local PANEL_Y = 326
+local MAX_COLUMNS = 16
 local WIDE = { height = 450, title_y = 28, art_y = 80, art_h = 168,
 	main_y = 270, secondary_y = 346, button_h = 58 }
 local COMPACT = { height = 238, title_y = 4, art_y = 52, art_h = 65,
 	main_y = 125, secondary_y = 179, button_h = 45 }
 local DENSE = { height = 155, title_y = 0, art_y = 43, art_h = 33,
 	main_y = 77, secondary_y = 115, button_h = 32 }
+
+local function fit_title(name, style, width)
+	local natural = text.measure(style, name)
+	if not natural or natural <= width then
+		return name, 1
+	end
+	local label, longest = name, natural
+	for pos in name:gmatch("[- ]()") do
+		local first, second = name:sub(1, pos - 1):gsub(" $", ""), name:sub(pos)
+		local a, b = text.measure(style, first), text.measure(style, second)
+		if a and b and math.max(a, b) < longest then
+			label, longest = first .. "\n" .. second, math.max(a, b)
+		end
+	end
+	return label, math.min(1, width / longest)
+end
 
 function M:preload()
 	return assets.hub_need()
@@ -93,19 +110,21 @@ function M:enter(app, params)
 	end
 	local c = theme.colors
 	local count = #self.cards // 2
-	local columns = count > 42 and (count + 2) // 3 or count > 8 and (count + 1) // 2 or count
-	local layout = count > 42 and DENSE or count > 8 and COMPACT or WIDE
+	local rows = count > 2 * MAX_COLUMNS and 3 or count > 8 and 2 or 1
+	local columns = (count + rows - 1) // rows
+	local layout = rows == 3 and DENSE or rows == 2 and COMPACT or WIDE
 	self.layout = layout
-	-- 后段卡池更宽，紧凑布局把空间留给主副卡文案和三位数的阳光价格。
+	-- 限制每行卡数，让中英文主副卡价格在按钮里同一行显示。
 	local gap, inset, grid_w = 24, layout == COMPACT and 12 or 24, 1656
-	if columns >= 14 then
-		gap, inset, grid_w = 10, 7, 1780
+	if rows == 3 or columns >= 13 then
+		gap, inset, grid_w = 10, 5, Common.CARD.w - 16
 	end
 	local panel_w = math.min(350, (grid_w - (columns - 1) * gap) // columns)
 	local button_w = panel_w - 2 * inset
 	local main_label = button_w < 140 and "adventure.main_compact" or "adventure.main"
 	local secondary_label = button_w < 140 and "adventure.secondary_compact" or "adventure.secondary"
 	self.panel_w = panel_w
+	self.title_style = panel_w < 224 and 2 or 5
 	for i, card in ipairs(self.cards) do
 		local index = (i - 1) // 2
 		local row = index // columns
@@ -117,7 +136,9 @@ function M:enter(app, params)
 			if card.kind == required then
 				self.required_index = i
 			end
-			self.panels[#self.panels + 1] = { kind = card.kind, x = x, y = y,
+			local name = i18n.unit_name(card.kind, Rules.plants[card.kind].name)
+			local label, scale = fit_title(name, self.title_style, panel_w - 8)
+			self.panels[#self.panels + 1] = { kind = card.kind, x = x, y = y, label = label, title_scale = scale,
 				shape = theme.card(x, y, panel_w, layout.height, c.cream_hi) }
 		end
 		local label = card.locked and "adventure.dave_card" or card.secondary and secondary_label or main_label
@@ -151,11 +172,12 @@ function M:frame(app, t)
 		text.draw(batch, 2, self.required_note, 1032, 270, 754, 38, c.text_dim, "r")
 	end
 	local layout = self.layout
-	local title_style = self.panel_w < 224 and 2 or 5
 	for _, panel in ipairs(self.panels) do
 		panel.shape.draw(batch)
-		local name = i18n.unit_name(panel.kind, Rules.plants[panel.kind].name)
-		text.draw(batch, title_style, name, panel.x, panel.y + layout.title_y, self.panel_w, 48, c.text_ink)
+		local scale = panel.title_scale
+		batch:layer(scale, panel.x, panel.y + layout.title_y)
+		text.draw(batch, self.title_style, panel.label, 0, 0, self.panel_w / scale, 48 / scale, c.text_ink)
+		batch:layer()
 		local art = sprites.get(panel.kind)
 		if art then
 			local w, h = sprites.size(panel.kind)
