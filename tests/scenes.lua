@@ -1069,6 +1069,7 @@ do
 		local w = battle.world
 		w.auto_sun = true
 		local limit = battle.adventure_stage >= 43 and 380 or 310
+		limit = math.max(limit, w.level.waves[#w.level.waves].at + 100)
 		for tick = 1, 60 * limit do
 			if tick % 15 == 0 and defend then
 				defend(w)
@@ -2478,10 +2479,87 @@ do
 	check("终关进度读档后保留，且没有第 46 关", Save.adventure_cleared() == 45 and Adventure.next_stage(45) == nil)
 	SWITCH = nil
 	click_button(final_battle, final_battle.result_buttons[1])
-	check("终关结算返回主菜单", SWITCH and SWITCH.name == "main_menu")
+	check("终关结算进入新一周目第 1 关", SWITCH and SWITCH.name == "seed_select"
+		and SWITCH.params.adventure_stage == 1)
 
+	local replay_select = setmetatable({}, { __index = SeedSelect })
+	replay_select:enter(app, SWITCH.params)
+	replay_select:frame(app, 0)
+	check("旧终关存档继续时保留全部植物并默认锁定七张",
+		replay_select.stage == 1 and #replay_select.cards == #Adventure.cards(45) and replay_select:chosen_count() == 7)
+	local locked, cards_fit = {}, true
+	local Catalog = require "src.data.catalog"
+	for index, card in ipairs(replay_select.cards) do
+		if card.locked then
+			locked[#locked + 1] = index
+			check("戴夫只锁定基础植物主卡 " .. card.kind, not card.secondary
+				and Catalog.plant(card.kind).kinds[1] == "基础植物")
+		end
+		local button = replay_select.options[index]
+		cards_fit = cards_fit and button.y + button.h < replay_select.buttons[#replay_select.buttons].y
+	end
+	check("二周目完整卡池留在确认区上方", cards_fit)
+	click_button(replay_select, replay_select.options[locked[1]])
+	check("点击戴夫卡不能移除，构建层也拒绝缺锁定卡", replay_select:chosen_count() == 7
+		and not Adventure.plan(1, 45, { 1 }))
+	local reopened_replay = setmetatable({}, { __index = SeedSelect })
+	reopened_replay:enter(app)
+	for _, index in ipairs(locked) do
+		check("退出再进入仍保留同一张戴夫卡 " .. index, reopened_replay.options[index].active)
+	end
+	for _, i in ipairs({ 1, 3 }) do
+		if not replay_select.options[i].active then
+			click_button(replay_select, replay_select.options[i])
+		end
+	end
+	for _, i in ipairs({ 2, 4, 5, 7 }) do
+		if not replay_select.options[i].active then
+			click_button(replay_select, replay_select.options[i])
+		end
+	end
+	check("戴夫主卡计入十个卡槽上限", replay_select:chosen_count() == 10)
+	SWITCH = nil
+	click_button(replay_select, replay_select.buttons[#replay_select.buttons])
+	local replay_battle = setmetatable({}, { __index = Battle })
+	replay_battle:enter(app, assert(SWITCH).params)
+	local replay = assert(replay_battle.world)
+	check("二周目第 1 关跳过教程并增加十波", not replay.level.wave_start_plant and not replay.level.adventure_hint
+		and #replay.level.waves == #Adventure.plan(1, 0, { 3 }).waves + 10 and replay.next_wave == 1)
+	check("二周目第 1 关保留已解锁的手套、肥料和锤子",
+		replay.level.glove_enabled and replay.fertilizer_due and replay.hammer_ready_at ~= nil)
+	local save_path = Save.PATH
+	Save.PATH = save_path .. "/invalid"
+	finish_adventure(replay_battle)
+	Save.PATH = save_path
+	check("二周目胜利落盘失败时保留原进度", replay.state == "won"
+		and replay_battle.adventure_save_failed and Save.adventure_cleared() == 45)
+	click_button(replay_battle, replay_battle.result_buttons[1])
+	check("二周目第 1 关实际通过后进度进入第 2 关并且不重复解锁",
+		replay.state == "won" and Save.adventure_cleared() == 46
+		and Adventure.resume(46) == 2 and replay_battle.adventure_rewards == nil, replay.state)
+	Save.reset()
+	local next_replay = setmetatable({}, { __index = SeedSelect })
+	next_replay:enter(app)
+	local changed = false
+	for _, index in ipairs(locked) do
+		changed = changed or not next_replay.options[index].active
+	end
+	check("二周目读档接续第 2 关并刷新戴夫卡", next_replay.stage == 2 and next_replay:chosen_count() == 7 and changed)
+
+	local settings = setmetatable({}, { __index = require "src.scenes.settings" })
+	settings:enter(app)
+	settings:frame(app, 0)
+	click_button(settings, settings.dave_btn)
+	Save.reset()
+	next_replay:enter(app)
+	check("从设置关闭戴夫选卡后读档可以自由选卡", next_replay:chosen_count() == 0
+		and Adventure.plan(2, 46, { 1 }, Save.get("adventure_dave")) ~= nil)
+	local conveyor_replay = Adventure.plan(45, 89)
+	check("后续周目的传送带仍跳过选卡", conveyor_replay.conveyor and not conveyor_replay.card_slots
+		and #conveyor_replay.waves == #Adventure.plan(45, 44).waves + 10)
 	Save.clear_progress()
-	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
+	check("清除进度会重置冒险周目并保留戴夫选卡开关", Save.adventure_cleared() == 0
+		and #Adventure.cards(0) == 4 and Save.get("adventure_dave") == false)
 
 	local losing = setmetatable({}, { __index = Battle })
 	losing:enter(app, { adventure_stage = 1, picks = { 3 } })

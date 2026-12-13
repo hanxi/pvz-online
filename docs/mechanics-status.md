@@ -34,7 +34,7 @@
 | 冰豆寒冷/冻结值（10s 移动与攻速减半；10 点/发，满 100 冻 4s、上限逐次 +100 最高 400；对冻结目标 4 倍伤害） | `world` 的 `apply_cold` / `add_freeze_value` / `projectile_damage` | `tests/mechanics_cold.lua` |
 | 冲刺翻越、植物僵尸开火、割草机、胜负 | `world` | `tests/run.lua` |
 | IZ 玩法（红线落点、逐口啃脑子、按枚掉落与拾取阳光） | `world` `mode=iz` | `tests/modes.lua` / `tests/zombies.lua` |
-| 冒险 45 关（主副卡、双奖励、肥料、锤子、升级、泳池、传送带、雾夜、防空、磁力连线、屋顶斜坡与花盆、金咖啡豆、读档接续） | `src/modes/adventure.lua` / `src/scenes/seed_select.lua` / `src/save.lua` | `tests/scenes.lua` / `tests/stream.lua` |
+| 冒险 45 关（主副卡、双奖励、肥料、锤子、升级、泳池、传送带、雾夜、防空、磁力连线、屋顶斜坡与花盆、金咖啡豆、读档接续、后续周目随机锁卡） | `src/modes/adventure.lua` / `src/scenes/seed_select.lua` / `src/save.lua` | `tests/scenes.lua` / `tests/stream.lua` |
 | 扶梯放置和磁力移除、投篮和蹦极、保护伞拦截、机械保龄球转向、瓜跳蓄力 | `src/battle/world.lua` | `tests/interaction.lua` |
 | 套娃第一层护甲剥落后换形，换形保留位置与所属波次 | `world` 的伤害结算 / `Actors:zombie_actor` / `assets.level_need` | `tests/mechanics_projectiles.lua` / `tests/stream.lua` |
 | 一次性植物效果族（78 株：bomb/row/global/freeze/chew/squash/mine/pull/charm/sun） | `traits.lua` + `world.trigger_instant` / `update_effect_plant` | `tests/mechanics_instant.lua` / `make audit-mechanics` |

@@ -64,7 +64,7 @@ function M:enter(app, params)
 	self.dash_lang = quad.quad(40, 6, c.lime)
 	self.dash_audio = quad.quad(40, 6, c.lime)
 	self.rule_a = theme.rule(LABEL_X, 392, CARD_W - 120)
-	self.rule_b = theme.rule(LABEL_X, 736, CARD_W - 120)
+	self.rule_b = theme.rule(LABEL_X, 741, CARD_W - 120)
 
 	-- 语言：两个分段药丸，选中态复用 Button 的 hover 底色（青柠）
 	self.lang_buttons = {}
@@ -142,7 +142,7 @@ function M:enter(app, params)
 
 	-- 静音与自动拾取阳光同排：左侧静音，右侧自动拾取，不拆新分区。
 	self.mute_btn = Button.new {
-		x = 1000, y = 662, w = 220, h = 56,
+		x = 1000, y = 638, w = 220, h = 44,
 		label = "",
 		style = 2,
 		color = c.mint_hi,
@@ -159,7 +159,7 @@ function M:enter(app, params)
 	}
 
 	self.auto_sun_btn = Button.new {
-		x = 1410, y = 662, w = 190, h = 56,
+		x = 1410, y = 638, w = 190, h = 44,
 		label = "",
 		style = 2,
 		color = c.mint_hi,
@@ -169,6 +169,15 @@ function M:enter(app, params)
 		active_text = c.text_ink,
 		on_click = function()
 			Save.set("auto_sun", not Save.get("auto_sun", false))
+			audio.play "click"
+		end,
+	}
+
+	self.dave_btn = Button.new {
+		x = 1410, y = 692, w = 190, h = 40,
+		label = "", style = 2, color = c.mint_hi, active_color = c.lime,
+		on_click = function()
+			Save.set("adventure_dave", not Save.get("adventure_dave", true))
 			audio.play "click"
 		end,
 	}
@@ -290,6 +299,7 @@ function M:mouse_move(app, x, y)
 	self.sfx_plus:mouse_move(x, y)
 	self.mute_btn:mouse_move(x, y)
 	self.auto_sun_btn:mouse_move(x, y)
+	self.dave_btn:mouse_move(x, y)
 	self.clear_btn:mouse_move(x, y)
 	self.back_btn:mouse_move(x, y)
 	self.quit_btn:mouse_move(x, y)
@@ -320,7 +330,7 @@ function M:mouse_button(app, button, state, x, y)
 	end
 	for _, b in ipairs({
 		self.music_minus, self.music_plus, self.sfx_minus, self.sfx_plus,
-		self.mute_btn, self.auto_sun_btn, self.clear_btn, self.back_btn, self.quit_btn,
+		self.mute_btn, self.auto_sun_btn, self.dave_btn, self.clear_btn, self.back_btn, self.quit_btn,
 	}) do
 		if b:mouse_button(button, state, x, y) then
 			return
@@ -387,18 +397,23 @@ function M:frame(app, t)
 		1520, 578, 80, ROW_H, c.text_ink, "l")
 
 	-- 静音
-	text.draw(batch, 1, i18n.t "settings.mute", LABEL_X, 660, LABEL_W, ROW_H, c.text_ink, "l")
+	text.draw(batch, 1, i18n.t "settings.mute", LABEL_X, 632, LABEL_W, ROW_H, c.text_ink, "l")
 	local muted = audio.is_muted and audio.is_muted()
 	self.mute_btn.label = i18n.t(muted and "settings.on" or "settings.off")
 	self.mute_btn.active = muted
 	self.mute_btn:draw(batch, t)
 
 	-- 自动拾取阳光：默认关（与原版手动点击一致），开启后 World.tick 收走场上阳光
-	text.draw(batch, 1, i18n.t "settings.auto_sun", 1240, 660, 170, ROW_H, c.text_ink, "l")
+	text.draw(batch, 1, i18n.t "settings.auto_sun", 1240, 632, 170, ROW_H, c.text_ink, "l")
 	local auto_sun = Save.get("auto_sun", false) and true or false
 	self.auto_sun_btn.label = i18n.t(auto_sun and "settings.on" or "settings.off")
 	self.auto_sun_btn.active = auto_sun
 	self.auto_sun_btn:draw(batch, t)
+	text.draw(batch, 1, i18n.t "settings.adventure_dave", LABEL_X, 686, LABEL_W, 52, c.text_ink, "l")
+	local dave = Save.get("adventure_dave", true)
+	self.dave_btn.label = i18n.t(dave and "settings.on" or "settings.off")
+	self.dave_btn.active = dave
+	self.dave_btn:draw(batch, t)
 	self.music_minus:draw(batch, t)
 	self.music_plus:draw(batch, t)
 	self.sfx_minus:draw(batch, t)

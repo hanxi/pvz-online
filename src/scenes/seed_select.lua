@@ -16,6 +16,8 @@ local WIDE = { height = 450, title_y = 28, art_y = 80, art_h = 168,
 	main_y = 270, secondary_y = 346, button_h = 58 }
 local COMPACT = { height = 238, title_y = 4, art_y = 52, art_h = 65,
 	main_y = 125, secondary_y = 179, button_h = 45 }
+local DENSE = { height = 155, title_y = 0, art_y = 43, art_h = 33,
+	main_y = 77, secondary_y = 115, button_h = 32 }
 
 function M:preload()
 	return assets.hub_need()
@@ -31,6 +33,10 @@ end
 
 function M:toggle_card(index)
 	local button = self.options[index]
+	if self.cards[index].locked then
+		Common.toast(self, i18n.t "adventure.dave_locked")
+		return
+	end
 	if self.cards[index].secondary and not self.options[index - 1].active then
 		Common.toast(self, i18n.t "adventure.need_main")
 		return
@@ -74,17 +80,21 @@ function M:enter(app, params)
 	if Adventure.is_conveyor(self.stage) then
 		return app:switch("battle", { adventure_stage = self.stage })
 	end
+	local round = Adventure.round(cleared)
 	self.title = i18n.t("adventure.stage", self.stage)
-	self.cards = Adventure.cards(cleared, self.stage)
+	self.cards = Adventure.cards(cleared, self.stage, Save.get("adventure_dave", true))
 	self.options, self.panels = {}, {}
-	local required = Adventure.required_plant(self.stage)
+	self.required_note, self.required_index = nil, nil
+	self.subtitle = round > 1 and i18n.t("adventure.round", round) or i18n.t "menu.adventure"
+	self.has_dave_cards = false
+	local required = round == 1 and Adventure.required_plant(self.stage)
 	if required then
 		self.required_note = i18n.t("adventure.requires_plant", i18n.unit_name(required, Rules.plants[required].name))
 	end
 	local c = theme.colors
 	local count = #self.cards // 2
-	local columns = count > 8 and (count + 1) // 2 or count
-	local layout = count > 8 and COMPACT or WIDE
+	local columns = count > 42 and (count + 2) // 3 or count > 8 and (count + 1) // 2 or count
+	local layout = count > 42 and DENSE or count > 8 and COMPACT or WIDE
 	self.layout = layout
 	-- 后段卡池更宽，紧凑布局把空间留给主副卡文案和三位数的阳光价格。
 	local gap, inset, grid_w = 24, layout == COMPACT and 12 or 24, 1656
@@ -110,13 +120,16 @@ function M:enter(app, params)
 			self.panels[#self.panels + 1] = { kind = card.kind, x = x, y = y,
 				shape = theme.card(x, y, panel_w, layout.height, c.cream_hi) }
 		end
+		local label = card.locked and "adventure.dave_card" or card.secondary and secondary_label or main_label
 		local button = Button.new {
 			x = x + inset, y = y + (card.secondary and layout.secondary_y or layout.main_y),
 			w = button_w, h = layout.button_h,
-			label = i18n.t(card.secondary and secondary_label or main_label, card.cost),
-			style = 2, color = c.mint, active_color = c.lime,
+			label = i18n.t(label, card.cost),
+			style = 2, color = c.mint, active_color = card.locked and c.yellow or c.lime,
+			active = card.locked,
 			on_click = function() self:toggle_card(i) end,
 		}
+		self.has_dave_cards = self.has_dave_cards or card.locked == true
 		self.options[i] = button
 		self.buttons[#self.buttons + 1] = button
 	end
@@ -131,8 +144,9 @@ function M:frame(app, t)
 	local batch = app.batch
 	local c = theme.colors
 	Common.update(self)
-	Common.frame(self, batch, self.title, i18n.t "menu.adventure")
-	text.draw(batch, 2, i18n.t "adventure.choose", 132, 270, 900, 38, c.text_dim, "l")
+	Common.frame(self, batch, self.title, self.subtitle)
+	local prompt = self.has_dave_cards and "adventure.dave_choose" or "adventure.choose"
+	text.draw(batch, 2, i18n.t(prompt), 132, 270, 900, 38, c.text_dim, "l")
 	if self.required_note then
 		text.draw(batch, 2, self.required_note, 1032, 270, 754, 38, c.text_dim, "r")
 	end

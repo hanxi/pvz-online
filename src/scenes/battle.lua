@@ -174,7 +174,7 @@ end
 -- App:activate 在 enter 之前调用；native / PVZ_STREAM=0 下返回 nil，行为不变。
 function M:preload(params)
 	if params and params.adventure_stage then
-		local level = Adventure.plan(params.adventure_stage, Save.adventure_cleared(), params.picks)
+		local level = Adventure.plan(params.adventure_stage, Save.adventure_cleared(), params.picks, Save.get("adventure_dave", true))
 		return level and assets.level_need(nil, Adventure.assets(level)) or nil
 	end
 	local id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
@@ -249,9 +249,12 @@ function M:enter(app, params)
 	-- 关卡来源：调用方传 stage_id（选关页）或 PVZ_STAGE 环境变量（调试/验收）
 	self.stage_id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
 	self.adventure_stage = params and params.adventure_stage
+	self.adventure_next, self.adventure_rewards, self.adventure_save_failed = nil, nil, nil
 	if self.adventure_stage then
 		self.stage_id = nil
-		self.level = Adventure.plan(self.adventure_stage, Save.adventure_cleared(), params.picks)
+		self.adventure_progress = Save.adventure_cleared()
+		self.level = Adventure.plan(self.adventure_stage, self.adventure_progress, params.picks,
+			Save.get("adventure_dave", true))
 		if not self.level then
 			return app:switch "seed_select"
 		end
@@ -1333,11 +1336,17 @@ local function next_stage_id(id, kind)
 end
 
 local function save_adventure_result(self)
-	if self.adventure_stage > Save.adventure_cleared() then
-		self.adventure_save_failed = not Save.complete_adventure(self.adventure_stage)
-		if not self.adventure_save_failed then
-			self.adventure_rewards = Adventure.rewards(self.adventure_stage)
-		end
+	local cleared = Save.adventure_cleared()
+	if cleared ~= self.adventure_progress or self.adventure_stage ~= Adventure.resume(cleared) then
+		return
+	end
+	self.adventure_save_failed = not Save.complete_adventure(cleared + 1)
+	if self.adventure_save_failed then
+		return
+	end
+	self.adventure_next = Adventure.resume(cleared + 1)
+	if Adventure.round(cleared) == 1 then
+		self.adventure_rewards = Adventure.rewards(self.adventure_stage)
 	end
 end
 
@@ -1350,7 +1359,8 @@ function M:ensure_result(app)
 	-- 联机局不提供「下一关」：两端同一局打完就回联机页，避免单端重开跑偏。
 	local nxt = won and not self.match and self.stage_id
 		and next_stage_id(self.stage_id, self.level.kind) or nil
-	local next_adventure = won and self.adventure_stage and Adventure.next_stage(self.adventure_stage)
+	local next_adventure = won and self.adventure_stage and
+		(self.adventure_next or Adventure.next_stage(self.adventure_stage))
 	local first_label
 	local back_label = i18n.t "battle.back_select"
 	if self.match then
@@ -1360,6 +1370,8 @@ function M:ensure_result(app)
 			or i18n.t "battle.retry"
 		if self.adventure_save_failed then
 			first_label = i18n.t "adventure.save_retry"
+		elseif next_adventure == 1 then
+			first_label = i18n.t "adventure.next_round"
 		end
 		back_label = (next_adventure or self.world.conveyor)
 			and i18n.t "adventure.back" or i18n.t "adventure.reselect"

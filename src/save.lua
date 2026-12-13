@@ -20,7 +20,7 @@ local function empty()
 		version = 2,
 		cleared = {},     -- [1018] = { stars = 1, time = 123.4 }；落盘时键转字符串
 		last_stage = nil,
-		adventure_cleared = 0,
+		adventure_cleared = 0, -- 累计通关数，一周目旧档可直接接续
 		stats = { plays = 0, wins = 0, iz_cleared = 0, no_mower_wins = 0, planted = 0, harvests = 0 },
 		settings = {},
 		coins = 0,
@@ -200,16 +200,16 @@ function M.adventure_cleared()
 	return M.load().adventure_cleared or 0
 end
 
-function M.complete_adventure(stage)
+function M.complete_adventure(number)
 	local d = M.load()
-	if stage ~= M.adventure_cleared() + 1 then
+	if number ~= M.adventure_cleared() + 1 then
 		return false
 	end
-	d.adventure_cleared = stage
+	d.adventure_cleared = number
 	if M.save() then
 		return true
 	end
-	d.adventure_cleared = stage - 1
+	d.adventure_cleared = number - 1
 	return false
 end
 

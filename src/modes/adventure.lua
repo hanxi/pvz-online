@@ -2,6 +2,7 @@
 local Board = require "src.core.board"
 local Day = require "src.modes.day"
 local Rules = require "src.battle.rules"
+local Catalog = require "src.data.catalog"
 
 local M = { max_cards = 10 }
 local GLOVE_UNLOCK_STAGE = 3
@@ -903,8 +904,12 @@ function M.can_enter(stage, cleared)
 	return stages[stage] ~= nil and stage <= cleared + 1
 end
 
+function M.round(cleared)
+	return cleared // #stages + 1
+end
+
 function M.resume(cleared)
-	return math.min(cleared + 1, #stages)
+	return cleared % #stages + 1
 end
 
 function M.next_stage(stage)
@@ -924,7 +929,28 @@ function M.required_plant(stage)
 	return spec and (spec.wave_start_plant or spec.wave_start_present and "Present") or nil
 end
 
-function M.cards(cleared, stage)
+local function lock_dave_cards(cards, cleared, stage)
+	local candidates = {}
+	for index = 1, #cards, 2 do
+		local plant = Catalog.plant(cards[index].kind)
+		for _, kind in ipairs(plant and plant.kinds or {}) do
+			if kind == "基础植物" then
+				candidates[#candidates + 1] = index
+				break
+			end
+		end
+	end
+	-- 从当前进度抽样，返回选卡或读档时保持同一组。
+	local seed = (cleared * 20270123 + stage * 193) % 0x7ffffffe + 1
+	for _ = 1, math.min(7, #candidates) do
+		seed = (seed * 48271) % 0x7fffffff
+		local position = seed % #candidates + 1
+		cards[candidates[position]].locked = true
+		table.remove(candidates, position)
+	end
+end
+
+function M.cards(cleared, stage, dave_enabled)
 	local kinds = { "PeaShooter", "SunFlower" }
 	for i = 1, math.min(cleared, #stages) do
 		for _, reward in ipairs(stages[i].rewards or {}) do
@@ -943,14 +969,17 @@ function M.cards(cleared, stage)
 			cards[#cards + 1] = { kind = kind, cost = cost * 2, secondary = true }
 		end
 	end
+	if cleared >= #stages and stage and not M.is_conveyor(stage) and dave_enabled ~= false then
+		lock_dave_cards(cards, cleared, stage)
+	end
 	return cards
 end
 
-local function choose_cards(stage, cleared, picks)
+local function choose_cards(stage, cleared, picks, dave_enabled)
 	if type(picks) ~= "table" or #picks == 0 or #picks > M.max_cards then
 		return nil
 	end
-	local available = M.cards(cleared, stage)
+	local available = M.cards(cleared, stage, dave_enabled)
 	local slots, deck, seen, mains = {}, {}, {}, {}
 	for _, index in ipairs(picks) do
 		local card = available[index]
@@ -969,14 +998,42 @@ local function choose_cards(stage, cleared, picks)
 			return nil
 		end
 	end
-	local required = M.required_plant(stage)
+	for i, card in ipairs(available) do
+		if card.locked and not seen[i] then
+			return nil
+		end
+	end
+	local required = cleared < #stages and M.required_plant(stage)
 	if required and not mains[required] then
 		return nil
 	end
 	return slots, deck, mains
 end
 
-function M.plan(stage, cleared, picks)
+local function add_replay_waves(level)
+	local regular = {}
+	for _, wave in ipairs(level.waves) do
+		for i, kind in ipairs(wave.list) do
+			if kind ~= "FlagZombie" then
+				regular[#regular + 1] = { kind = kind, row = wave.rows and wave.rows[i] }
+			end
+		end
+	end
+	-- 在末波前增加出怪批次，保留首轮的出怪顺序和旗波数量。
+	local final = table.remove(level.waves)
+	local at = level.waves[#level.waves].at
+	local gap = final.at - at
+	for i = 1, 10 do
+		local index = 1 + (level.seed + i - 1) % #regular
+		local entry = regular[index]
+		at = at + gap
+		level.waves[#level.waves + 1] = { at = at, list = { entry.kind }, rows = entry.row and { entry.row } }
+	end
+	final.at = at + gap
+	level.waves[#level.waves + 1] = final
+end
+
+function M.plan(stage, cleared, picks, dave_enabled)
 	if not M.can_enter(stage, cleared) then
 		return nil
 	end
@@ -987,12 +1044,18 @@ function M.plan(stage, cleared, picks)
 			return nil
 		end
 	else
-		slots, deck, mains = choose_cards(stage, cleared, picks)
+		slots, deck, mains = choose_cards(stage, cleared, picks, dave_enabled)
 		if not slots then
 			return nil
 		end
 	end
 	local level = spec.level()
+	local replay = cleared >= #stages
+	if replay then
+		add_replay_waves(level)
+		level.seed = (level.seed + cleared) & 0x7fffffff
+		level.wave_start_move = nil
+	end
 	level.adventure = true
 	level.sceneKey = spec.scene or "Day"
 	level.roof_rules = level.sceneKey == "Roof"
@@ -1000,12 +1063,12 @@ function M.plan(stage, cleared, picks)
 	level.mushrooms_awake = true
 	level.deck = level.conveyor and level.conveyor.list or deck
 	level.card_slots = slots
-	level.wave_start_plant = spec.wave_start_plant
-	level.wave_start_present = spec.wave_start_present
+	level.wave_start_plant = not replay and spec.wave_start_plant or nil
+	level.wave_start_present = not replay and spec.wave_start_present or nil
 	level.present_plants = mains and mains.Present and PRESENT_PLANTS or nil
 	level.glove_enabled = cleared >= GLOVE_UNLOCK_STAGE
 	level.glove_cd = 10
-	level.hammer_enabled = stage > 30 and cleared >= 30
+	level.hammer_enabled = (replay or stage > 30) and cleared >= 30
 	level.cattail_unlocked = cleared >= 35
 	level.adventure_hint = cleared < stage and spec.hint or nil
 	level.pause_for_hint = stage == 35 or spec.gold_lesson
@@ -1021,7 +1084,7 @@ function M.plan(stage, cleared, picks)
 		}
 		table.move(demo, 1, #demo, #level.pre + 1, level.pre)
 	end
-	if stage > FERTILIZER_UNLOCK_STAGE then
+	if replay or stage > FERTILIZER_UNLOCK_STAGE then
 		level.fertilizer_interval = 70
 	end
 	return level
