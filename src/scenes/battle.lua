@@ -697,10 +697,14 @@ function M:handle_events()
 		elseif kind == "coin_collect" or kind == "gold_power" or kind == "umbrella" then
 			audio.play "select"
 		elseif kind == "gold_lesson" then
-			if self.world.gold_lesson == 2 then
-				toast(self, i18n.t("adventure.gold_link"))
-			elseif not self.world.gold_lesson then
-				toast(self, i18n.t("adventure.gold_done"))
+			if ev.step == "upgrade" then
+				toast(self, i18n.t("adventure.gold_lesson"), 60)
+			elseif ev.step == "link_hint" then
+				toast(self, i18n.t("adventure.gold_upgrade"), 4)
+			elseif ev.step == "defend" then
+				toast(self, i18n.t("adventure.gold_link"), 60)
+			elseif ev.step == "done" then
+				toast(self, i18n.t("adventure.gold_done"), 5)
 			end
 		elseif kind == "mower" then
 			audio.play "mower"
@@ -1616,7 +1620,7 @@ function M:frame(app, t)
 		end
 	end
 	if self.opening_hint and not self.intro_active and self.world.state == "playing" then
-		toast(self, i18n.t(self.opening_hint), 10)
+		toast(self, i18n.t(self.opening_hint), self.level.opening_hint_duration or 10)
 		self.opening_hint = nil
 	end
 	-- tips 等入场大字播完再计时；教程关停 12s，普通关 8s。
@@ -1631,7 +1635,7 @@ function M:frame(app, t)
 		end
 	end
 	if not self.paused and not (self.tips and self.level.pause_for_hint)
-		and not (self.intro_active and (self.world.lumos_lesson or self.world.magnet_lesson))
+		and not (self.intro_active and (self.world.lumos_lesson or self.world.magnet_lesson or self.world.gold_lesson))
 		and self.world.state == "playing" then
 		for _ = 1, steps do
 			if self.host then

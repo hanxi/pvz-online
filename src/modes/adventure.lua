@@ -835,7 +835,7 @@ end
 
 local function forty_second_lawn()
 	return {
-		sun = 300, seed = 20270119, pre = roof_pots(2, 4),
+		sun = 300, seed = 20270119, pre = roof_pots(2, 4, 6),
 		waves = {
 			{ at = 25, list = { "NormalZombie" }, rows = { 4 } },
 			{ at = 51, list = { "ConeZombie", "BucketZombie" }, rows = { 1, 5 } },
@@ -953,7 +953,7 @@ local stages = {
 	{ level = thirty_ninth_lawn, scene = "Roof", rewards = { "Garlic" } },
 	{ level = fortieth_lawn, scene = "Roof", rewards = { "Umbrellaleaf" } },
 	{ level = forty_first_lawn, scene = "Roof", rewards = { "Marigold" } },
-	{ level = forty_second_lawn, scene = "Roof", rewards = { "Melonpult" }, hint = "adventure.gold_lesson", gold_lesson = true },
+	{ level = forty_second_lawn, scene = "Roof", rewards = { "Melonpult" }, gold_lesson = true },
 	{ level = forty_third_lawn, scene = "Roof", rewards = { "CobCannon" } },
 	{ level = forty_fourth_lawn, scene = "Roof" },
 	{ level = forty_fifth_lawn, scene = "Roof", conveyor = true,
@@ -1148,7 +1148,7 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.cattail_unlocked = cleared >= 35
 	level.adventure_hint = cleared < stage and spec.hint or nil
 	level.opening_hint = spec.opening_hint or (cleared < stage and spec.first_opening_hint or nil)
-	level.pause_for_hint = spec.gold_lesson or spec.pause_for_hint
+	level.pause_for_hint = spec.pause_for_hint
 	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
 	if spec.kelp_lesson and cleared < stage then
 		level.kelp_lesson = 4
@@ -1178,16 +1178,14 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	if spec.magnet_lesson and not replay then
 		level.magnet_lesson = magnet_lesson()
 	end
-	if spec.gold_lesson and cleared < stage then
-		level.gold_lesson = true
-		level.money = level.money + 1000
-		local demo = {
-			{ id = "Marigold", col = 2, row = 3 },
-			{ id = "GoldPot", col = 3, row = 2 }, { id = "SilverCabbage", col = 3, row = 2 },
-			{ id = "GoldPot", col = 3, row = 4 }, { id = "GoldCorn", col = 3, row = 4 },
-			{ id = "GoldPot", col = 5, row = 3 }, { id = "GoldCorn", col = 5, row = 3 },
+	if spec.gold_lesson and not replay then
+		level.opening_hint = "adventure.gold_intro"
+		level.opening_hint_duration = 5
+		level.gold_lesson = {
+			marigold = { id = "Marigold", col = 2, row = 3 },
+			cabbage = { id = "SilverCabbage", col = 3, row = 2 },
+			corn_column = 5,
 		}
-		table.move(demo, 1, #demo, #level.pre + 1, level.pre)
 	end
 	if replay or stage > FERTILIZER_UNLOCK_STAGE then
 		level.fertilizer_interval = 70
@@ -1211,7 +1209,10 @@ function M.assets(level)
 			add_zombies(wave.grave_pool)
 		end
 	end
-	if seen.Gargantuar or seen.IronGargantuar then
+	if level.gold_lesson then
+		add_zombies({ "NormalZombie", "RedGargantuar" })
+	end
+	if seen.Gargantuar or seen.RedGargantuar or seen.IronGargantuar then
 		add_zombies({ "ImpZombie" })
 	end
 	if seen.SuperJackboxZombie then
@@ -1224,6 +1225,12 @@ function M.assets(level)
 	local available = {}
 	for _, p in ipairs(level.pre or {}) do
 		available[p.id] = true
+	end
+	if level.gold_lesson then
+		for _, kind in ipairs({ "Marigold", "SilverCabbage", "GoldCabbage", "GoldPot", "GoldCorn" }) do
+			plants[#plants + 1] = kind
+			available[kind] = true
+		end
 	end
 	for _, kind in ipairs(level.deck) do
 		available[kind] = true

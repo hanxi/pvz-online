@@ -154,8 +154,9 @@ function World.new(level)
 		time = 0,
 		sun = level.sun or 500,
 		money = level.money,
-		gold_tool = level.gold_lesson and true or false,
-		gold_lesson = level.gold_lesson and 1 or nil,
+		gold_tool = false,
+		gold_lesson = level.gold_lesson and "intro" or nil,
+		gold_lesson_at = level.gold_lesson and 5 or nil,
 		plants = {},
 		_plant_updates = {},
 		zombies = {},
@@ -1883,7 +1884,7 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 	end
 end
 
-local BUCKET_BREAK_REASONS = { ash = true, bomb = true, chew = true, row = true, squash = true }
+local BUCKET_BREAK_REASONS = { ash = true, bomb = true, gold_bomb = true, chew = true, row = true, squash = true }
 local HELMET_BREAK_REASONS = { ash = true, chew = true, squash = true }
 
 local function drop_helmet(self, zombie, magnet)
@@ -1957,6 +1958,9 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
 	if World.scholar_protected(zombie) then
 		bypass_second = false
+	elseif reason == "gold_bomb" then
+		-- 爆炸对二类护甲独立扣伤害，再用完整伤害打本体与一类护甲。
+		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
 	end
 	local bypassed_hp = bypass_second and zombie.armor2_hp or 0
 	reduce_zombie_hp(zombie, amount, bypass_second)
@@ -1996,7 +2000,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 			lose_pogo_jumper(zombie)
 		end
 	end
-	if zombie.kind == "Gargantuar" and not zombie.imp_thrown and not zombie.imp_throw_elapsed and not zombie.charmed
+	if Rules.throwing_gargantuars[zombie.kind] and not zombie.imp_thrown and not zombie.imp_throw_elapsed and not zombie.charmed
 		and zombie.hp < zombie.max_hp / 2 and zombie.x > self.board.left + IMP_THROW_MIN_COLUMN * self.board.cw then
 		-- 受伤时锁定投掷动作，小鬼留在背上直到动画的离手帧。
 		zombie.imp_throw_elapsed = 0
@@ -2278,7 +2282,7 @@ do
 				squash_damage(self, zombie, amount)
 				local def = Rules.zombies[zombie.kind]
 				if launches and hostile(zombie) and not def.vehicle and not def.leader then
-					local giant = zombie.kind == "Gargantuar" or zombie.kind == "IronGargantuar"
+					local giant = Rules.throwing_gargantuars[zombie.kind] or zombie.kind == "IronGargantuar"
 					zombie.squash_launch_vy = giant and 1.5 or 3.5
 					zombie.squash_launch_height = 0
 					zombie.ladder_climb_left = nil
@@ -3084,6 +3088,73 @@ function World:update_timed_lesson(field)
 	end
 end
 
+do
+	local function clear_tile(self, col, row)
+		local plant = self:plant_at(col, row)
+		while plant do
+			local below = plant.on
+			self:remove_plant(plant, "shovel")
+			plant = below
+		end
+	end
+
+	local function plant_demo(self, item, pot)
+		clear_tile(self, item.col, item.row)
+		self:place_preplant { id = pot, col = item.col, row = item.row }
+		self:place_preplant(item)
+	end
+
+	function World:update_gold_lesson()
+		local step = self.gold_lesson
+		local demo = self.level.gold_lesson
+		if self.time + 1e-9 < (self.gold_lesson_at or 0) then
+			return true
+		end
+		if step == "intro" then
+			plant_demo(self, demo.marigold, "Pot")
+			self.gold_lesson = "marigold"
+		elseif step == "marigold" then
+			for row = 1, self.board.rows do
+				self:spawn_zombie("NormalZombie", row).x = self.board.right + 0.1 * self.board.cw
+			end
+			plant_demo(self, demo.cabbage, "Pot")
+			self.money = math.min(99999, self.money + 1000)
+			self.gold_tool, self.gold_lesson = true, "upgrade"
+			emit(self, { type = "gold_lesson", step = "upgrade" })
+		elseif step == "upgrade" then
+			for _, plant in ipairs(self.plants) do
+				if plant.kind == "GoldCabbage" then
+					self.gold_lesson, self.gold_lesson_at = "link_hint", self.time + 4
+					emit(self, { type = "gold_lesson", step = "link_hint" })
+					break
+				end
+			end
+		elseif step == "link_hint" then
+			local middle = (self.board.rows + 1) // 2
+			for row = 1, self.board.rows do
+				plant_demo(self, { id = "GoldCorn", col = demo.corn_column, row = row }, "GoldPot")
+				self:spawn_zombie("RedGargantuar", middle).x = self.board.right + 0.8 * self.board.cw
+			end
+			self.money = math.min(99999, self.money + 4000)
+			self.gold_lesson, self.gold_lesson_at = "defend", nil
+			emit(self, { type = "gold_lesson", step = "defend" })
+		else
+			for _, zombie in ipairs(self.zombies) do
+				if hostile(zombie) then
+					return true
+				end
+			end
+			for row = 1, self.board.rows do
+				clear_tile(self, demo.corn_column, row)
+			end
+			self.gold_lesson, self.gold_lesson_at = nil, nil
+			self.wave_start_time = self.time + 5 - self.level.waves[1].at
+			emit(self, { type = "gold_lesson", step = "done" })
+		end
+		return self.gold_lesson ~= nil
+	end
+end
+
 function World:update_waves(dt)
 	if self.lumos_lesson then
 		self:update_timed_lesson("lumos_lesson")
@@ -3125,23 +3196,8 @@ function World:update_waves(dt)
 			return
 		end
 	end
-	if self.gold_lesson then
-		if self.gold_lesson < 3 then
-			for _, plant in ipairs(self.plants) do
-				if self.gold_lesson == 1 and plant.kind == "SilverCabbage"
-					or self.gold_lesson == 2 and plant.kind == "GoldCorn" and plant.on and plant.on.kind == "GoldPot" then
-					return
-				end
-			end
-		else
-			for _, z in ipairs(self.zombies) do
-				if hostile(z) then
-					return
-				end
-			end
-		end
-		self.gold_lesson, self.wave_start_time = nil, self.time
-		emit(self, { type = "gold_lesson" })
+	if self.gold_lesson and self:update_gold_lesson() then
+		return
 	end
 	if not self.wave_start_time and self.level.wave_start_plant then
 		for _, plant in ipairs(self.plants) do
@@ -3377,10 +3433,10 @@ local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
 		* (zombie.roll_factor or 1) * (1 + (zombie.roll_boost or 0))
 end
 
-local function aim_lob(self, shot, target)
+local function aim_lob(self, shot, target, duration)
 	-- 原版取炮口至碰撞体的距离，近身抛投缩短到 0.1 秒。
 	local center = { x = target.x, y = target.y - self.board.ch * 0.45 }
-	local travel = in_circle(self, center, shot, 1.5 / 1.35) and 0.1 or 1.5
+	local travel = duration or (in_circle(self, center, shot, 1.5 / 1.35) and 0.1 or 1.5)
 	local x = target.x
 	if target.state == "walk" and not target.reroute_row and not target.garlic_wait and not target.ladder_target
 		and not target.brain_bite_timer and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
@@ -3562,10 +3618,7 @@ local function coffee_target(self, col, row)
 				end
 			end
 		end
-		local lesson = self.gold_lesson
-		if cost and self.money >= cost and (plant.gold_ready_at or 0) <= self.time + 1e-9
-			and (lesson ~= 1 or upgrade == "GoldCabbage")
-			and (lesson ~= 2 or plant.kind == "GoldCorn" and plant.on and plant.on.kind == "GoldPot") then
+		if cost and self.money >= cost and (plant.gold_ready_at or 0) <= self.time + 1e-9 then
 			return plant, cost, upgrade
 		end
 		plant = plant.on
@@ -3578,32 +3631,58 @@ end
 
 local function gold_power(self, plant)
 	local def = Rules.plants[plant.kind]
+	local timing = Rules.gold_casts[plant.kind]
 	plant.gold_ready_at, plant.hp = self.time + 2, def.hp
+	plant.gold_cast_at, plant.gold_release = self.time, 1
+	plant.anim, plant.anim_timer = timing.anim, 0
+	emit(self, { type = "gold_power", x = plant.x, y = plant.y })
+end
+
+function World:release_gold_power(plant, def)
 	if plant.kind == "GoldCabbage" then
-		plant.anim, plant.anim_timer = "supershoot", 0.7
 		for _, z in ipairs(self.zombies) do
-			if hostile(z) and not z.flying and not z.underground then
-				launch_arc(self, "gold_cabbage", plant, z, 160).execution = 300
+			if lob_target(z) and z.state ~= "thrown" then
+				local shot = launch_arc(self, "gold_cabbage", plant, z, def.dmg)
+				shot.execution, shot.fixed_lob = 300, true
+				aim_lob(self, shot, z)
 			end
 		end
-	elseif plant.kind == "GoldCorn" then
-		plant.anim, plant.anim_timer = "shoot3", 0.7
-		local target
+	else
+		local target, distance
+		local board = self.board
+		local from_y = board:screen_y(plant.x, plant.y)
 		for _, z in ipairs(self.zombies) do
-			if hostile(z) and not z.flying and not z.underground and
-				(not target or z.row == plant.row and target.row ~= plant.row
-				or (z.row == plant.row) == (target.row == plant.row) and z.x < target.x) then
-				target = z
+			if not lob_target(z) or z.state == "thrown" then
+				goto next_target
 			end
+			local dx = (z.x - plant.x) / board.cw
+			local dy = (board:screen_y(z.x, z.y) - from_y) / board.ch * (1.56 / 1.35)
+			local dist = dx * dx + dy * dy
+			if not target or z.row == plant.row and target.row ~= plant.row
+				or (z.row == plant.row) == (target.row == plant.row) and dist < distance then
+				target, distance = z, dist
+			end
+			::next_target::
 		end
 		if target then
-			for i = 1, 4 do
-				local shot = launch_arc(self, "gold_bomb", plant, target, 450)
-				shot.travel = shot.travel + (i - 1) * 0.12
-			end
+			local shot = launch_arc(self, "gold_bomb", plant, target, 450)
+			aim_lob(self, shot, target, 1.5)
 		end
 	end
-	emit(self, { type = "gold_power", x = plant.x, y = plant.y })
+end
+
+function World:update_gold_cast(plant, def)
+	local timing = Rules.gold_casts[plant.kind]
+	local elapsed = self.time - plant.gold_cast_at
+	local release = timing.release[plant.gold_release]
+	while release and elapsed + 1e-9 >= release do
+		self:release_gold_power(plant, def)
+		plant.gold_release = plant.gold_release + 1
+		release = timing.release[plant.gold_release]
+	end
+	if elapsed + 1e-9 >= timing.duration then
+		plant.gold_cast_at, plant.gold_release, plant.anim = nil, nil, "idle"
+	end
 end
 
 function World:gold_coffee(col, row)
@@ -3613,20 +3692,6 @@ function World:gold_coffee(col, row)
 	end
 	self.money = self.money - cost
 	self.sun = math.min(50000, self.sun + cost // 500 * 25)
-	if self.gold_lesson == 1 then
-		self.gold_lesson = 2
-		for r = 2, 4, 2 do
-			self:spawn_zombie("NormalZombie", r).x = self.board:col_center(8)
-		end
-		self.money = math.min(99999, self.money + 4000)
-		emit(self, { type = "gold_lesson" })
-	elseif self.gold_lesson == 2 then
-		self.gold_lesson = 3
-		for r = 2, 4 do
-			self:spawn_zombie("BucketZombie", r).x = self.board:col_center(7)
-		end
-		emit(self, { type = "gold_lesson" })
-	end
 	if upgrade == "GoldPot" then
 		-- 花盆升级需要保留上方植株和罩壳，不能调用移除整个地块的升级流程。
 		plant.kind = upgrade
@@ -4473,6 +4538,7 @@ function World:update_plants(dt)
 			end
 		end
 		local def = Rules.plants[plant.kind]
+		local produces_money = self.money and (plant.kind == "Marigold" or plant.kind == "SilverPot" or plant.kind == "GoldPot")
 		if not def then
 			self:remove_plant(plant)
 		elseif plant.kind == "PresentZombie" and not self.iz then
@@ -4491,6 +4557,8 @@ function World:update_plants(dt)
 		elseif plant.asleep then
 			-- 白天睡觉的蘑菇：不射击、不生产、不跑 tag 周期。
 			plant.anim = "idle"
+		elseif plant.gold_cast_at then
+			self:update_gold_cast(plant, def)
 		elseif plant.kind == "SunSeaShroom" then
 			self:update_sun_sea_shroom(plant, def, dt, frame_dt)
 		elseif plant.cannon_ready_at then
@@ -4597,7 +4665,7 @@ function World:update_plants(dt)
 					plant.timer = 0.2    -- 没目标时每 0.2s 再看一眼
 				end
 			end
-		elseif def.sun and not self.iz then
+		elseif def.sun and not self.iz and not produces_money then
 			-- IZ 里防守方的向日葵不产阳光：玩家只能靠啃掉植物拿阳光
 			plant.timer = plant.timer - dt
 			if plant.timer <= 0 then
@@ -4607,14 +4675,24 @@ function World:update_plants(dt)
 				self:spawn_plant_sun(plant, def.sun)
 			end
 		end
-		if self.money and (plant.kind == "Marigold" or plant.kind == "SilverPot" or plant.kind == "GoldPot") then
+		if produces_money then
 			self.gold_tool = true
+			local marigold = plant.kind == "Marigold"
+			if plant.coin_release_left then
+				plant.coin_release_left = plant.coin_release_left - dt
+				if plant.coin_release_left <= 1e-9 then
+					plant.coin_release_left = nil
+					local roll = marigold and self.rng(100) or 0
+					local value = roll == 0 and 25 or roll <= 20 and 300 or roll <= 95 and 100 or 1000
+					self:spawn_plant_sun(plant, value).coin = true
+				end
+			end
 			plant.coin_timer = (plant.coin_timer or 25) - dt
 			if plant.coin_timer <= 1e-9 then
-				plant.coin_timer = plant.coin_timer + 25
-				local roll = plant.kind == "Marigold" and self.rng(100) or 0
-				local value = roll == 0 and 25 or roll <= 75 and 100 or roll <= 95 and 300 or 1000
-				self:spawn_plant_sun(plant, value).coin = true
+				-- 重新抽取下一周期，当前产物留到半秒后的出币帧。
+				local sample = (self.rng(1000001) - 1) / 1000000
+				plant.coin_timer = marigold and 23 + 4 * sample or 22.5 + 5 * sample
+				plant.coin_release_left = 0.5
 			end
 		end
 		if plant.anim_timer and plant.anim_timer > 0 then
@@ -4874,7 +4952,8 @@ function World:hit_lob_landing(p, landing)
 		end
 	end
 	if direct then
-		local killed = damage_zombie(self, direct, p.dmg, "lob", true, p)
+		local damage = p.execution and direct.hp - direct.armor2_hp <= p.execution and 1000000 or p.dmg
+		local killed = damage_zombie(self, direct, damage, "lob", true, p)
 		if not killed and p.kind == "butter" and can_butter(direct) then
 			direct.butter_timer = 4
 		end
@@ -4972,7 +5051,7 @@ function World:update_projectiles(dt)
 				p.x = p.start_x + (target.x - p.start_x) * t
 				local ty = target.y - self.board.ch * 0.45
 				local lift = 4
-				if p.kind == "melon" or p.kind == "cabbage" or p.fixed_lob then
+				if p.kind == "melon" or p.kind == "cabbage" or p.kind == "gold_bomb" or p.fixed_lob then
 					lift = THROW_GRAVITY / 2 * p.travel^2
 				elseif p.kind == "basketball" or p.kind == "cherry_basketball" then
 					lift = Rules.basketball.gravity / 2 * p.travel^2
@@ -5014,11 +5093,17 @@ function World:update_projectiles(dt)
 					end
 					emit(self, { type = "explode", x = target.x, y = target.y - self.board.ch / 2 })
 				elseif p.kind == "gold_bomb" then
+					local board = self.board
+					local y = board:screen_y(target.x, target.y)
 					for index = 1, #self.zombies do
 						local z = self.zombies[index]
-						if hostile(z) and not z.flying and math.abs(z.row - target.row) <= 1
-							and math.abs(z.x - target.x) <= self.board.cw * 1.5 then
-							damage_zombie(self, z, p.dmg, "lob", true)
+						if lob_target(z) and z.state ~= "thrown" and not submerged(self, z)
+							and math.abs(z.row - target.row) <= 1 then
+							local dx = (z.x - target.x) * 1.35 / board.cw
+							local dy = (board:screen_y(z.x, z.y) - y) * 1.56 / board.ch
+							if dx * dx + dy * dy <= 4 then
+								damage_zombie(self, z, p.dmg, "gold_bomb", true)
+							end
 						end
 					end
 					emit(self, { type = "explode", x = p.x, y = p.y })
@@ -6172,7 +6257,8 @@ function World:update_zombies(dt)
 				end
 				goto continue
 			end
-			if z.kind == "Gargantuar" and update_gargantuar_smash(self, z, duel_rows and duel_rows[z.row],
+			local throwing_giant = Rules.throwing_gargantuars[z.kind]
+			if throwing_giant and update_gargantuar_smash(self, z, duel_rows and duel_rows[z.row],
 				(frozen or buttered) and 0 or dt * cold) then
 				goto continue
 			end
@@ -6219,7 +6305,7 @@ function World:update_zombies(dt)
 					local rows = z.charmed and duel_rows or plant_rows
 					self:try_kirov_drop(z, rows[z.row], dt * cold * (self.level.speed_mult or 1))
 				end
-				local target = z.kind ~= "Gargantuar" and z.kind ~= "KirovZombie"
+				local target = not throwing_giant and z.kind ~= "KirovZombie"
 					and not contact_crusher and not whale_riding and not (z.charmed and pogo_bouncing)
 					and find_duel_target(z, duel_rows)
 				if target then
@@ -6256,7 +6342,7 @@ function World:update_zombies(dt)
 				if z.silenced > 0 then
 					z.silenced = z.silenced - dt
 				end
-				if def.summoner and not (def.vault_minion or def.dance_minion or z.summoned)
+				if def.summoner and not (def.vault_minion or def.dance_minion or z.summoned or throwing_giant)
 					and z.kind ~= Rules.zombie_gift.land then
 					z.summon_timer = (z.summon_timer or 12) - dt
 					if z.summon_timer <= 0 then
@@ -6290,7 +6376,7 @@ function World:update_zombies(dt)
 						if z.state == "die" then
 							goto continue
 						end
-					elseif z.kind ~= "Gargantuar" and not whale_riding and not pogo_bouncing
+					elseif not throwing_giant and not whale_riding and not pogo_bouncing
 						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target = find_target(self, z, plant_rows, def)
 					end
@@ -6618,7 +6704,8 @@ function World:hash()
 	if self.money then
 		mix(self.money)
 		mix(self.gold_tool and 1 or 0)
-		mix(self.gold_lesson or 0)
+		mix(self.gold_lesson and code_of(self.gold_lesson) or 0)
+		mix(q(self.gold_lesson_at))
 	end
 	mix(self.next_wave or 0)
 	if self.fog and self.fog.blown_at then
@@ -6734,6 +6821,9 @@ function World:hash()
 		end
 		if self.money then
 			mix(q(p.coin_timer))
+			mix(q(p.coin_release_left))
+			mix(q(p.gold_cast_at))
+			mix(p.gold_release or 0)
 			mix(q(p.gold_ready_at))
 		end
 		if p.gloom_left then
@@ -6922,7 +7012,7 @@ function World:hash()
 			mix(z.last_ladder)
 			mix(q(z.ladder_climb_left))
 		end
-		if z.kind == "Gargantuar" then
+		if Rules.throwing_gargantuars[z.kind] then
 			mix(z.imp_thrown and 1 or 0)
 			if z.imp_throw_elapsed then
 				mix(q(z.imp_throw_elapsed))
@@ -7024,7 +7114,7 @@ function World:hash()
 			end
 			if p.kind == "cannon" then
 				mix(q(p.arc_target.y))
-			elseif p.kind == "melon" or p.kind == "cabbage" or p.kind == "trident" or p.fixed_lob then
+			elseif p.kind == "melon" or p.kind == "cabbage" or p.kind == "gold_bomb" or p.kind == "trident" or p.fixed_lob then
 				mix(q(p.arc_target.x))
 				mix(q(p.arc_target.y))
 				if p.kind == "melon" then

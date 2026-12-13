@@ -37,6 +37,11 @@ Rules.basketball = { flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5 / 1.5
 Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }
 Rules.cabbage = { release = 19 / 60, shoot_exit = 62 / 60 }
 Rules.corn = { release = 20 / 60, shoot_exit = 62 / 60 }
+Rules.gold_casts = {
+	GoldCabbage = { anim = "supershoot", release = { 19 / 60 }, duration = 1 },
+	GoldCorn = { anim = "shoot3", release = { 39 / 60, 48 / 60, 57 / 60, 66 / 60 }, duration = 81 / 60 },
+}
+Rules.throwing_gargantuars = { Gargantuar = true, RedGargantuar = true }
 Rules.snorkel_bites = { 40 / 60, 90 / 60 }
 Rules.trident = { release = 41 / 60, gravity = 9.81, row_height = 1.56 }
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }

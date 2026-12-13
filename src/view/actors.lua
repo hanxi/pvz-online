@@ -314,6 +314,11 @@ function Actors:update(world, dt)
 				rig.time = math.min(rig:clip_length(), world.time - plant.squash_started)
 				rig.blend_from = nil
 				anim_dt = 0
+			elseif plant.gold_cast_at and rig:has_state(plant.anim) then
+				rig:play(plant.anim, true)
+				rig.time = math.max(0, world.time - plant.gold_cast_at)
+				rig.blend_from = nil
+				anim_dt = 0
 			elseif plant.kind == "GloomShroom" and plant.anim == "attack" then
 				rig:play("attack", true)
 				rig.time = math.max(0, Rules.plants.GloomShroom.interval - plant.anim_timer)
@@ -364,7 +369,7 @@ function Actors:update(world, dt)
 			actor.entity = zombie
 			if zombie.machine_type then
 				actor.rig.sprite_overrides = machine_palette(zombie.machine_type, zombie.hp, zombie.max_hp)
-			elseif zombie.kind == "Gargantuar" then
+			elseif Rules.throwing_gargantuars[zombie.kind] then
 				actor.rig.sprite_overrides = zombie.imp_thrown and HIDE_CARRIED_IMP or nil
 			elseif zombie.kind == "KirovZombie" then
 				actor.rig.sprite_overrides = zombie.kirov_reload_left and HIDE_KIROV_BOMB or nil

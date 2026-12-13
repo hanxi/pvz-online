@@ -3452,6 +3452,11 @@ do
 			w = battle.world
 		end
 		if stage == 42 then
+			local first_loop = assert(Adventure.plan(42, 42, { 1 }, false))
+			local later_loop = assert(Adventure.plan(42, 86, { 1 }, false))
+			check("通关第 45 关前重玩第 42 关仍有教学，后续周目直接进入四旗战斗",
+				first_loop.gold_lesson and not later_loop.gold_lesson and not later_loop.opening_hint
+				and later_loop.money == 3000 and flag_count({ level = later_loop }) == 4)
 			battle.intro_active = false
 			battle:close_tips()
 			local barrier = w:place_preplant { id = "TallNut", col = 6, row = 5 }
@@ -3469,34 +3474,70 @@ do
 			battle:enter(app, params)
 			w = battle.world
 			battle.intro_active = false
-			battle:close_tips()
 			local function coffee(col, row)
 				battle:key(app, 69, 1)
 				local x = w.board:col_center(col)
 				local y = w.board:screen_y(x, w.board:row_bottom(row) - w.board.ch / 2)
 				battle:mouse_button(app, 0, 1, x, y)
-				battle.host:advance()
 				battle:frame(app, 0)
 			end
-			for _ = 1, 60 * 30 do
-				w:tick(1 / 60)
+			check("第 42 关开场 3000 钱币，先显示金钱说明",
+				w.money == 3000 and #w.plants == 15 and #w.zombies == 0 and not battle.tips)
+			for _ = 1, 299 do battle.host:advance() end
+			check("五秒介绍结束前常规出怪和演示植物都未入场",
+				w.next_wave == 1 and not w.wave_start_time and #w.plants == 15 and #w.zombies == 0)
+			battle.host:advance()
+			check("说明结束后布置金盏花", w:plant_at(2, 3).kind == "Marigold" and #w.zombies == 0)
+			battle.host:advance()
+			local rows = {}
+			for _, z in ipairs(w.zombies) do
+				if z.kind == "NormalZombie" then rows[z.row] = true end
 			end
-			check("第 42 关等待教学操作时普通波次暂停",
-				w.next_wave == 1 and not w.wave_start_time and w.gold_lesson == 1)
+			check("银卷心菜教学有五路普僵并补 1000 钱币",
+				#w.zombies == 5 and rows[1] and rows[2] and rows[3] and rows[4] and rows[5]
+				and w:plant_at(3, 2).kind == "SilverCabbage" and w.money == 4000
+				and not w.wave_start_time and w.gold_tool)
 			coffee(3, 2)
-			check("金咖啡输入升级银卷心菜并推进教程", w:plant_at(3, 2).kind == "GoldCabbage"
-				and w.gold_lesson == 2 and w.money == 7000)
-			for _ = 1, 120 do
-				w:tick(1 / 60)
+			check("金咖啡豆升级银卷心菜，花费 1000 钱币并预约大招",
+				w:plant_at(3, 2).kind == "GoldCabbage" and w.money == 3000 and #w.projectiles == 0)
+			for _ = 1, 239 do battle.host:advance() end
+			check("升级后的四秒说明期间暂缓红眼巨人入场",
+				w.gold_lesson == "link_hint" and not w:plant_at(5, 3) and w.next_wave == 1)
+			battle.host:advance()
+			local corn_count, giant_count = 0, 0
+			for _, plant in ipairs(w.plants) do
+				if plant.kind == "GoldCorn" and plant.on and plant.on.kind == "GoldPot" then
+					corn_count = corn_count + 1
+				end
 			end
-			coffee(3, 4)
-			check("金玉米输入触发三个金花盆上的大招", w.gold_lesson == 3 and w.money == 4000
-				and #w.projectiles >= 9)
-			for _ = 1, 120 do
-				w:tick(1 / 60)
+			for _, z in ipairs(w.zombies) do
+				if z.kind == "RedGargantuar" and z.row == 3 then giant_count = giant_count + 1 end
 			end
-			check("练习清场后重新开始第一波计时", w.next_wave == 1 and w.wave_start_time ~= nil
-				and not w.gold_lesson)
+			check("教学第二段配置五株金花盆金玉米和五只红眼巨人",
+				corn_count == 5 and giant_count == 5 and w.money == 7000)
+			coffee(5, 3)
+			local casting, bombs = 0, 0
+			for _, plant in ipairs(w.plants) do
+				if plant.kind == "GoldCorn" and plant.gold_cast_at and plant.anim == "shoot3" then
+					casting = casting + 1
+				end
+			end
+			for _, shot in ipairs(w.projectiles) do
+				if shot.kind == "gold_bomb" then bombs = bombs + 1 end
+			end
+			check("在金花盆使用金咖啡豆只扣一次费用并联动五株",
+				w.money == 4000 and bombs == 0 and casting == 5)
+			for _ = 1, 360 do
+				battle.host:advance()
+				if not w.gold_lesson then break end
+			end
+			check("金玉米联动打完演示战并自动清理教学列",
+				w.next_wave == 1 and w.wave_start_time and not w.gold_lesson
+				and not w:plant_at(5, 1) and not w:plant_at(5, 3) and not w:plant_at(5, 5))
+			for _ = 1, 299 do battle.host:advance() end
+			check("演示结束五秒之前保留第一波", w.next_wave == 1)
+			battle.host:advance()
+			check("演示结束满五秒放行第一波", w.next_wave == 2)
 		end
 		if stage == 43 then
 			battle.intro_active = false
@@ -3647,6 +3688,12 @@ do
 			check("领取金盏花后接续第 42 关战前选卡",
 				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 42)
 		end
+		if stage == 42 and w.state == "won" then
+			SWITCH = nil
+			click_button(battle, battle.result_buttons[1])
+			check("领取西瓜投手后接续第 43 关战前选卡",
+				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 43)
+		end
 		Save.reset()
 		if stage == 37 then
 			local unlocked = Adventure.cards(37)
@@ -3678,6 +3725,12 @@ do
 			check("第 41 关读档保留金盏花主副卡", Save.adventure_cleared() == 41
 				and primary.kind == "Marigold" and not primary.secondary
 				and secondary.kind == "Marigold" and secondary.secondary and secondary.cost == 2 * primary.cost)
+		elseif stage == 42 then
+			local unlocked = Adventure.cards(42)
+			local primary, secondary = unlocked[#unlocked - 1], unlocked[#unlocked]
+			check("第 42 关读档保留西瓜投手主副卡", Save.adventure_cleared() == 42
+				and primary.kind == "Melonpult" and not primary.secondary and primary.cost == 300
+				and secondary.kind == "Melonpult" and secondary.secondary and secondary.cost == 600)
 		end
 	end
 	cards = Adventure.cards(44)

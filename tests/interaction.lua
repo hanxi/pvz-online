@@ -1945,12 +1945,12 @@ H.section("金咖啡豆")
 do
 	local Adventure = require "src.modes.adventure"
 	local picks = {}
-	for i, card in ipairs(Adventure.cards(42, 42)) do
+	for i, card in ipairs(Adventure.cards(86, 42, false)) do
 		if not card.secondary and (card.kind == "Cabbagepult" or card.kind == "Marigold") then
 			picks[#picks + 1] = i
 		end
 	end
-	local level = assert(Adventure.plan(42, 42, picks))
+	local level = assert(Adventure.plan(42, 86, picks, false))
 	local World = require "src.battle.world"
 	local a, b = World.new(level), World.new(level)
 	local coffee = { k = "gold_coffee", col = 2, row = 3 }
@@ -1963,6 +1963,93 @@ do
 		H.check("同株冷却时拒绝重复扣款", not Host.apply_cmd(w, coffee) and w.money == 2000)
 	end
 	H.eq("同关同指令保留相同状态哈希", a:hash(), b:hash())
+end
+
+do
+	local level = H.level { scene = "Roof", pre = {
+		{ id = "GoldPot", col = 3, row = 2 }, { id = "GoldCabbage", col = 3, row = 2 },
+		{ id = "GoldPot", col = 3, row = 3 }, { id = "GoldCorn", col = 3, row = 3 },
+	} }
+	level.money = 6000
+	local w = require("src.battle.world").new(level)
+	w.gold_tool = true
+	local cabbage, corn = w:plant_at(3, 2), w:plant_at(3, 3)
+	local dt = 1 / 60
+	local walker = H.spawn(w, "NormalZombie", 3)
+	local shield = H.spawn(w, "DoorZombie", 2)
+	local bucket = H.spawn(w, "BucketZombie", 4)
+	for _, z in ipairs(w.zombies) do
+		z.x, z.freeze_timer = w.board:col_center(8), 6
+	end
+	H.check("点金玉米联动金花盆上的金卷心菜，等待各自的出手帧",
+		w:gold_coffee(3, 3) and #w.projectiles == 0 and corn.anim == "shoot3"
+		and cabbage.anim == "supershoot" and w.money == 3000)
+	H.tick(w, 18 * dt)
+	H.eq("金卷心菜在第 19 帧前仍未发射", #w.projectiles, 0)
+	H.tick_once(w)
+	H.check("金卷心菜在第 19 帧向三路各发一颗", #w.projectiles == 3
+		and w.projectiles[1].kind == "gold_cabbage")
+	H.tick(w, 19 * dt)
+	H.eq("金玉米在第 39 帧前没有释放小金炮弹", #w.projectiles, 3)
+	H.tick_once(w)
+	for release = 1, 4 do
+		if release > 1 then H.tick(w, 9 * dt) end
+		local shots = 0
+		for _, shot in ipairs(w.projectiles) do
+			if shot.kind == "gold_bomb" then shots = shots + 1 end
+		end
+		H.eq("金玉米按次序发射小金炮弹 " .. release, shots, release)
+	end
+	H.tick(w, 49 * dt)
+	H.check("金卷心菜斩杀普僵和持门者，铁桶先扣本次投掷伤害",
+		walker.state == "die" and shield.state == "die" and bucket.armor_hp == 1020)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	w.money, w.gold_tool = 3000, true
+	w:place_preplant { id = "GoldCorn", col = 4, row = 3 }
+	local center = H.spawn(w, "DoorZombie", 3)
+	local adjacent = H.spawn(w, "BucketZombie", 4)
+	local outside = H.spawn(w, "BucketZombie", 2)
+	for _, zombie in ipairs(w.zombies) do
+		zombie.x, zombie.freeze_timer = w.board:col_center(9), 6
+	end
+	outside.x = outside.x - w.board.cw * 1.25
+	center.hp, center.max_hp = center.hp + 1000, center.max_hp + 1000
+	H.check("金玉米可单独使用大招", w:gold_coffee(4, 3))
+	H.tick(w, 128 / 60)
+	H.check("小金炮弹分别结算铁门和本体，爆炸伤及正相邻行",
+		center.armor2_hp == 650 and center.hp == center.max_hp - 900 and adjacent.armor_hp == 650)
+	H.eq("爆心两 Unity 单位外的斜向目标无伤", outside.hp, outside.max_hp)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	w.money = 3000
+	local marigold = w:place_preplant { id = "Marigold", col = 3, row = 2 }
+	local pot = w:place_preplant { id = "SilverPot", col = 3, row = 3 }
+	local dt = 1 / 60
+	local roll = 20
+	w.rng = function(limit)
+		return limit == 100 and roll or limit
+	end
+	for _ = 1, 1499 do w:update_plants(dt) end
+	H.check("金盏花与银盆首轮从 25 秒倒计时开始", #w.suns == 0
+		and not marigold.coin_release_left and not pot.coin_release_left)
+	w:update_plants(dt)
+	H.check("金盏花与银盆分别重抽下一周期", marigold.coin_timer == 27 and pot.coin_timer == 27.5)
+	for _ = 1, 29 do w:update_plants(dt) end
+	H.eq("出币动画前 29 帧未掉钱币", #w.suns, 0)
+	w:update_plants(dt)
+	H.check("半秒出金币 300 与小银币 25", #w.suns == 2 and w.suns[1].coin and w.suns[1].value == 25
+		and w.suns[2].coin and w.suns[2].value == 300)
+	for _, sample in ipairs({ { 1, 300 }, { 21, 100 }, { 95, 100 }, { 96, 1000 }, { 100, 1000 } }) do
+		roll = sample[1]
+		marigold.coin_timer = dt
+		for _ = 1, 31 do w:update_plants(dt) end
+		H.eq("金盏花按抽样档位出币 " .. roll, w.suns[#w.suns].value, sample[2])
+	end
 end
 
 H.section("巨人投掷小鬼")
@@ -2020,6 +2107,16 @@ do
 	pea(w, dead, dead.hp)
 	for _ = 1, 180 do w:update_zombies(1 / 60) end
 	H.eq("蓄势中死亡的巨人不会生成小鬼", #w.zombies, 3)
+
+	local roof = H.world { scene = "Roof" }
+	local red = H.spawn(roof, "RedGargantuar", 3)
+	red.x = roof.board:col_center(9)
+	pea(roof, red, 3001)
+	H.check("红眼巨人有 6000 韧性且低于半血时进入投掷动作",
+		red.max_hp == 6000 and red.hp == 2999 and red.state == "throw")
+	for _ = 1, 135 do roof:update_zombies(1 / 60) end
+	H.check("红眼巨人第 135 帧抛出同一行的小鬼",
+		red.imp_thrown and roof.zombies[2] and roof.zombies[2].kind == "ImpZombie" and roof.zombies[2].row == 3)
 end
 
 H.section("机械巨人")
