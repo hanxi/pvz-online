@@ -1012,6 +1012,11 @@ do
 		Actors.state_for({ state = "throw" }, giant) == "throw"
 		and Actors.state_for({ state = "thrown" }, imp) == "thrown"
 		and Actors.state_for({ state = "land" }, imp) == "land")
+	local scholar_rig = rig_with { losePaper = true, walk2 = true, attack2 = true }
+	check("学者掉书、冲刺、加速啃咬对应三个状态",
+		Actors.state_for({ state = "losePaper", scholar_roar_left = 1 }, scholar_rig) == "losePaper"
+		and Actors.state_for({ state = "walk", scholar_angry = true }, scholar_rig) == "walk2"
+		and Actors.state_for({ state = "attack", scholar_angry = true }, scholar_rig) == "attack2")
 	local actors = Actors.new()
 	local carried = { kind = "Gargantuar", id = 1, state = "throw" }
 	giant.play, giant.update = function() end, function() end
@@ -2207,6 +2212,15 @@ do
 	check("第 27 关有四次旗波且最后一次收官", flag_count(belt_world) == 4
 		and belt_world.level.waves[#belt_world.level.waves].big
 		and belt_world.level.waves[#belt_world.level.waves].final)
+	local belt_enemies = {}
+	for _, wave in ipairs(belt_world.level.waves) do
+		for _, kind in ipairs(wave.list) do belt_enemies[kind] = true end
+	end
+	check("第 27 关从无预植的草坪开始，包含九种常规敌人",
+		#belt_world.plants == 0 and not belt_battle.tips and not belt_enemies.BucketZombie
+		and belt_enemies.NormalZombie and belt_enemies.ConeZombie and belt_enemies.SnorkleZombie
+		and belt_enemies.Dolphinrider and belt_enemies.SubmarineZombie and belt_enemies.DriverZombie
+		and belt_enemies.SuperDriver and belt_enemies.DrownZombie and belt_enemies.ElitePaperZombie)
 	local belt_pool = belt_world.level.conveyor.list
 	check("第 27 关睡莲和三线射手各占两个抽卡位置，地刺可抽取",
 		table.concat(belt_pool, ",") == "LilyPad,LilyPad,Squash,ThreePeater,ThreePeater,TorchWood,Jalapeno,Caltrop,Tanglekelp,WallNut")
@@ -2282,7 +2296,7 @@ do
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" then
 				local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
-				if zombie.kind == "DriverZombie"
+				if (zombie.kind == "DriverZombie" or zombie.kind == "SuperDriver")
 					and (col and w:plant(col, row, "Caltrop") or w:plant(1, zombie.row, "Jalapeno")) then
 					return
 				elseif col then
@@ -2314,7 +2328,16 @@ do
 		end
 	end
 	belt_battle:enter(app, { adventure_stage = 27 })
-	finish_adventure(belt_battle, nil, conveyor_defense)
+	local scholar_roared = false
+	finish_adventure(belt_battle, nil, function(w)
+		conveyor_defense(w)
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.kind == "ElitePaperZombie" and zombie.scholar_angry then
+				scholar_roared = true
+			end
+		end
+	end)
+	check("第 27 关正常波次中的学者掉书后完成怒吼", scholar_roared)
 	check("第 27 关用传送带通关并解锁海蘑菇", belt_battle.world.state == "won"
 		and first_reward(belt_battle) == "SeaShroom" and Save.adventure_cleared() == 27, belt_battle.world.state)
 	Save.reset()

@@ -381,7 +381,7 @@ local function project_zombie(id, z)
 		deathrattle = has_tag(tags, "亡语"),
 		jackbox = has_tag(tags, "玩偶匣爆炸"),
 		cherry_bomb = has_tag(tags, "樱桃爆炸"),
-		rage = has_tag(tags, "暴怒"),
+		rage = id ~= "ElitePaperZombie" and has_tag(tags, "暴怒"),
 		silence = has_tag(tags, "沉默"),
 		summon_level = num(z.summonLevel, 1),
 		-- 飞行（气球僵尸）：普通子弹打不到，防空/抛物线/猫尾草可以。

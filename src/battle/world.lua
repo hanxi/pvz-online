@@ -1831,15 +1831,28 @@ local function zombie_health(self, def)
 	return math.floor(body * mult) + armor, armor, armor2
 end
 
+function World.scholar_protected(zombie)
+	return zombie.kind == "ElitePaperZombie" and not zombie.scholar_angry
+end
+
 -- 伤害结算统一入口：命中事件、死亡与后续亡语都从里走，避免各分支漏结算。
 local function reduce_zombie_hp(zombie, amount, bypass_second)
 	local armor2 = zombie.armor2_hp
+	local reading = World.scholar_protected(zombie)
+	if reading then
+		amount, bypass_second = math.min(armor2, amount), false
+	end
 	local armor_hit = math.min(amount, zombie.armor_hp - (bypass_second and armor2 or 0))
 	zombie.hp = zombie.hp - amount
 	zombie.armor_hp = math.min(zombie.armor_hp - armor_hit, math.max(0, zombie.hp))
 	zombie.armor2_hp = math.min(bypass_second and armor2 or math.max(0, armor2 - amount), zombie.armor_hp)
 	if zombie.kind == "IronGargantuar" and zombie.hp * 3 < zombie.max_hp then
 		zombie.metal = false
+	end
+	if reading and armor2 > 0 and zombie.armor2_hp == 0 then
+		zombie.state = "losePaper"
+		zombie.scholar_roar_left = Rules.scholar.roar
+		zombie.scholar_bite_left = nil
 	end
 end
 
@@ -1898,6 +1911,9 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	end
 	local next_doll = Rules.doll_next[zombie.kind]
 	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
+	if World.scholar_protected(zombie) then
+		bypass_second = false
+	end
 	local bypassed_hp = bypass_second and zombie.armor2_hp or 0
 	reduce_zombie_hp(zombie, amount, bypass_second)
 	if not self.iz and Rules.bucket_drop_zombies[zombie.kind] and not zombie.bucket_dropped
@@ -2028,7 +2044,7 @@ local function lose_pogo_jumper(zombie)
 end
 
 local function can_butter(zombie)
-	return not (pogo_armed(zombie) or zombie.underground or zombie.bungi_timer
+	return not (pogo_armed(zombie) or zombie.underground or zombie.bungi_timer or zombie.scholar_roar_left
 		or zombie.state == "thrown" or zombie.state == "land"
 		or zombie.kind == "MachineNutZombie" or zombie.kind == "IronGargantuar" or Rules.zombies[zombie.kind].ice_rider)
 end
@@ -2040,9 +2056,10 @@ local function thaw_zombie(zombie)
 	zombie.cold = false
 end
 
-local function apply_cold(zombie, seconds)
-	if zombie.state == "die" or zombie.underground or Rules.zombies[zombie.kind].ice_rider
-		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie" then
+local function apply_cold(zombie, seconds, projectile_hit)
+	if zombie.state == "die" or zombie.underground or zombie.scholar_roar_left or Rules.zombies[zombie.kind].ice_rider
+		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie"
+		or projectile_hit and World.scholar_protected(zombie) then
 		return
 	end
 	zombie.red_heat = nil
@@ -2051,7 +2068,8 @@ local function apply_cold(zombie, seconds)
 end
 
 local function freeze_zombie(self, zombie, seconds)
-	if zombie.state == "die" or zombie.underground or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "KirovZombie"
+	if zombie.state == "die" or zombie.underground or zombie.scholar_roar_left
+		or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "KirovZombie"
 		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie"
 		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
@@ -2193,7 +2211,9 @@ do
 
 	local function squash_damage(self, zombie, amount)
 		-- 压扁阈值只计本体和一类护甲。达到阈值时按 NormalAll 分别结算两套血池。
-		if zombie.hp - zombie.armor2_hp < amount then
+		if World.scholar_protected(zombie) then
+			damage_zombie(self, zombie, amount, "squash")
+		elseif zombie.hp - zombie.armor2_hp < amount then
 			kill_zombie(self, zombie, "squash")
 		else
 			reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
@@ -2549,7 +2569,7 @@ function World:trigger_instant(plant, def)
 		elseif jalapeno and z.kind == "TallIceNutZombie" then
 			-- 火线对寒冰高坚果僵尸按最大本体与一类防具总和的三分之一结算。
 			damage_zombie(self, z, z.max_hp // 3, effect)
-		elseif (doom or jalapeno) and z.hp - z.armor_hp <= damage then
+		elseif (doom or jalapeno) and z.hp - z.armor_hp <= damage and not World.scholar_protected(z) then
 			kill_zombie(self, z, "ash")
 		elseif damage > 0 and not (ice and z.flying) then
 			damage_zombie(self, z, damage, effect)
@@ -3220,6 +3240,8 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		speed = 0.13
 	elseif zombie.kind == "DrownZombie" and zombie.trident_spent then
 		speed = 0.08
+	elseif zombie.scholar_angry then
+		speed = speed * 10
 	end
 	local kelped = (zombie.kelp_until or 0) > self.time and 0.5 or 1
 	return speed * kelped * (self.level.speed_mult or 1)
@@ -4693,7 +4715,7 @@ function World:update_projectiles(dt)
 						local zombie = self.zombies[index]
 						if hostile(zombie) and math.abs(zombie.row - target.row) <= 1
 							and in_circle(self, target, zombie, 200 / 135) then
-							if zombie.hp - zombie.armor_hp <= p.dmg then
+							if zombie.hp - zombie.armor_hp <= p.dmg and not World.scholar_protected(zombie) then
 								kill_zombie(self, zombie, "ash")
 							else
 								damage_zombie(self, zombie, p.dmg, "bomb")
@@ -4743,7 +4765,7 @@ function World:update_projectiles(dt)
 						damage_zombie(self, z, projectile_damage(p, z), "lob", true)
 						if z.state ~= "die" then
 							if p.slow then
-								apply_cold(z, p.slow)
+								apply_cold(z, p.slow, true)
 							end
 							if p.freeze_value and not was_frozen then
 								add_freeze_value(self, z, p.freeze_value)
@@ -4889,7 +4911,7 @@ function World:update_projectiles(dt)
 							end
 							if z.state ~= "die" then
 								if p.slow then
-									apply_cold(z, p.slow)
+									apply_cold(z, p.slow, true)
 								end
 								if p.freeze_value and not was_frozen then
 									add_freeze_value(self, z, p.freeze_value)
@@ -4899,6 +4921,10 @@ function World:update_projectiles(dt)
 					end
 				else
 					local was_frozen = (hit.freeze_timer or 0) > 0
+					local scholar_ice = hit.kind == "ElitePaperZombie" and p.kind == "snow" and p.freeze_value
+					if scholar_ice and not was_frozen then
+						add_freeze_value(self, hit, scholar_ice)
+					end
 					if p.charm and hit.hp - p.dmg <= 0 then
 						hit.hp = 1
 						charm_zombie(self, hit)
@@ -4908,9 +4934,9 @@ function World:update_projectiles(dt)
 					end
 					if hit.state ~= "die" then
 						if p.slow then
-							apply_cold(hit, p.slow)
+							apply_cold(hit, p.slow, true)
 						end
-						if p.freeze_value and not was_frozen then
+						if p.freeze_value and not was_frozen and not scholar_ice then
 							add_freeze_value(self, hit, p.freeze_value)
 						end
 					end
@@ -4934,6 +4960,18 @@ function World:update_projectiles(dt)
 	end
 end
 
+function World.scholar_bites(zombie, dt)
+	local timing = Rules.scholar
+	local rate = zombie.scholar_angry and timing.angry_rate or timing.reading_rate
+	local left = (zombie.scholar_bite_left or timing.bite_event / rate) - dt
+	if left > 1e-9 then
+		zombie.scholar_bite_left = left
+		return 0
+	end
+	zombie.scholar_bite_left = left + timing.bite_clip / rate
+	return 1
+end
+
 -- 返回本道是否已吃空。每只僵尸分别累计啃咬时间，冻结时由调用方暂停更新。
 function World:attack_brain(z, damage, dt)
 	local row = z.row
@@ -4947,6 +4985,10 @@ function World:attack_brain(z, damage, dt)
 			return false
 		end
 		damage = damage * bites
+	elseif z.kind == "ElitePaperZombie" then
+		if World.scholar_bites(z, dt) == 0 then
+			return false
+		end
 	else
 		if not z.brain_bite_timer then
 			z.brain_bite_timer = BRAIN_BITE_INTERVAL
@@ -5559,6 +5601,13 @@ function World:update_zombies(dt)
 				goto continue
 			end
 			local cold = z.slow_timer > 0 and COLD_SPEED or 1
+			if z.scholar_roar_left then
+				z.scholar_roar_left = z.scholar_roar_left - dt * cold
+				if z.scholar_roar_left <= 1e-9 then
+					z.scholar_roar_left, z.scholar_angry, z.state = nil, true, "walk"
+				end
+				goto continue
+			end
 			local rage = zombie_rage(z, def)
 			local ladder_target = z.ladder_target
 			if ladder_target then
@@ -5636,12 +5685,16 @@ function World:update_zombies(dt)
 					z.state = "attack"
 					z.brain_bite_timer = nil
 					local bites = z.kind == "SnorkleZombie" and update_snorkel(self, z, true, dt * cold)
+					if z.kind == "ElitePaperZombie" then
+						bites = World.scholar_bites(z, dt * cold)
+					end
 					if bites ~= 0 then
 						damage_zombie(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * rage, "charmed")
 					end
 					goto continue
 				elseif z.charmed then
 					z.state = "walk"
+					z.scholar_bite_left = nil
 					if z.kind == "SnorkleZombie" then
 						update_snorkel(self, z, false, dt * cold)
 					end
@@ -5785,6 +5838,8 @@ function World:update_zombies(dt)
 					local bites
 					if z.kind == "SnorkleZombie" and (target or not (self.iz and z.x <= brain_x and not z.moving_right)) then
 						bites = update_snorkel(self, z, target ~= nil, dt * cold)
+					elseif z.kind == "ElitePaperZombie" and target then
+						bites = World.scholar_bites(z, dt * cold)
 					end
 					if target then
 						z.state = "attack"
@@ -5821,9 +5876,13 @@ function World:update_zombies(dt)
 								charm_zombie(self, z)
 							end
 							self:remove_plant(target, "zombie_damage")
+							z.scholar_bite_left = nil
 							z.state = "walk"
 						end
 					elseif not z.brain_bite_timer then
+						if not (self.iz and z.x <= brain_x and not z.moving_right) then
+							z.scholar_bite_left = nil
+						end
 						z.state = "walk"
 						local speed = zombie_walk_speed(self, z, def, cold, rage, dancing_speed)
 						z.x = z.x + speed * dt * (z.moving_right and 1 or -1)
@@ -6262,6 +6321,11 @@ function World:hash()
 			mix(q(z.trident_delay or -1))
 			mix(q(z.trident_windup))
 			mix(z.trident_spent and 1 or 0)
+		end
+		if z.kind == "ElitePaperZombie" then
+			mix(q(z.scholar_roar_left))
+			mix(q(z.scholar_bite_left))
+			mix(z.scholar_angry and 1 or 0)
 		end
 		if z.ladder_target then
 			mix(z.ladder_target.id)

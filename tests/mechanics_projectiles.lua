@@ -1018,6 +1018,77 @@ do
 	H.near("潮湿结束后两株植物以相同速度更新", wet.timer - dry.timer, 1.25)
 end
 
+H.section("学者僵尸")
+do
+	local w = world({ "Cornpult", "Jalapeno", "IceShroom" })
+	local scholar = z(w, "ElitePaperZombie", 2, 7)
+	local corn = H.plant(w, "Cornpult", 2, 2)
+	local function shoot_corn(draw)
+		w.rng = function(n) assert(n == 4); return draw end
+		assert(w:fire_projectile(corn, Rules.plants.Cornpult))
+		w:update_projectiles(3)
+	end
+	shoot_corn(4)
+	H.check("越过护甲的玉米粒也先打书本", scholar.hp == 1800 and scholar.armor2_hp == 1080)
+	local chili = H.plant(w, "Jalapeno", 1, 2)
+	w:trigger_instant(chili, Rules.plants.Jalapeno)
+	H.check("火爆辣椒打掉书本并保留全部本体韧性",
+		scholar.hp == 720 and scholar.armor2_hp == 0 and scholar.state == "losePaper")
+	shoot_corn(1)
+	local ice = H.plant(w, "IceShroom", 1, 5)
+	w:trigger_instant(ice, Rules.plants.IceShroom)
+	H.check("掉书时免疫伤害和新施加的冻结、黄油定身",
+		scholar.hp == 720 and scholar.freeze_timer == 0 and not scholar.butter_timer)
+	local x = scholar.x
+	for _ = 1, 114 do w:update_zombies(1 / 60) end
+	H.check("掉书后的前 114 帧原地停留", scholar.x == x and scholar.state == "losePaper")
+	w:update_zombies(1 / 60)
+	H.check("第 115 帧怒吼，解除本体免疫", scholar.scholar_angry and scholar.state == "walk")
+	w:update_zombies(1 / 60)
+	H.near("怒吼后以十倍速度行走", x - scholar.x, w.board.cw * 1.3 / 60)
+	shoot_corn(1)
+	H.check("怒吼后黄油可伤本体并定身", scholar.hp == 680 and scholar.butter_timer == 4)
+end
+
+do
+	local w = world({ "WallNut" })
+	local nut = H.plant(w, "WallNut", 5, 2)
+	local scholar = z(w, "ElitePaperZombie", 2, 5)
+	scholar.x = nut.x + 10
+	for _ = 1, 32 do w:update_zombies(1 / 60) end
+	H.eq("读书时首口动画事件前不扣韧性", nut.hp, nut.max_hp)
+	w:update_zombies(1 / 60)
+	H.eq("读书时第 33 帧啃咬 400", nut.hp, nut.max_hp - 400)
+	w.projectiles[1] = { kind = "pea", row = 2, x = scholar.x - 16, y = scholar.y - 40, dmg = 1100 }
+	w:update_projectiles(1 / 60)
+	for _ = 1, 115 + 10 do w:update_zombies(1 / 60) end
+	H.eq("怒吼后的首口在第 11 帧落下", nut.hp, nut.max_hp - 400)
+	w:update_zombies(1 / 60)
+	H.eq("怒吼后啃咬提速但单口伤害仍为 400", nut.hp, nut.max_hp - 800)
+	for _ = 1, 20 do w:update_zombies(1 / 60) end
+	H.eq("怒吼后每 20 帧啃咬一次", nut.hp, nut.max_hp - 1200)
+end
+
+do
+	local w = world()
+	local scholar = z(w, "ElitePaperZombie", 2, 7)
+	local function hit_with_ice()
+		w.projectiles[1] = { kind = "snow", row = 2, x = scholar.x - 16, y = scholar.y - 40,
+			dmg = 20, slow = 10, freeze_value = 10 }
+		w:update_projectiles(1 / 60)
+	end
+	hit_with_ice()
+	H.check("读书时冰豆累积冻结值，单发不附加寒冷",
+		scholar.armor2_hp == 1080 and scholar.freeze_value == 10 and not scholar.cold)
+	for _ = 1, 9 do hit_with_ice() end
+	H.check("累计满冻结值后，同一发冰豆对冻结书本打四倍伤害",
+		scholar.freeze_timer == 4 and scholar.armor2_hp == 840)
+	w.projectiles[1] = { kind = "pea", row = 2, x = scholar.x - 16, y = scholar.y - 40, dmg = 840 }
+	w:update_projectiles(1 / 60)
+	w:update_zombies(1 / 60)
+	H.near("书本掉落前已有的冻结可延后怒吼", scholar.scholar_roar_left, Rules.scholar.roar)
+end
+
 H.section("投篮车落点")
 do
 	local w = world()

@@ -518,7 +518,8 @@ do
 				kinds = { "DrownZombie", "SubmarineZombie", "SuperDriver", "DriverZombie", "TorchWood" } },
 			{ level = assert(Adventure.plan(26, 25, { 1, 47 })),
 				kinds = { "Caltrop", "SpikeRock", "DriverZombie", "SuperDriver", "SubmarineZombie", "DrownZombie" } },
-			{ level = assert(Adventure.plan(27, 26)), kinds = { "ThreePeater", "TorchWood", "LilyPad", "Tanglekelp" } },
+			{ level = assert(Adventure.plan(27, 26)), kinds = { "ThreePeater", "TorchWood", "LilyPad", "Tanglekelp",
+				"ElitePaperZombie", "SuperDriver", "SubmarineZombie", "DrownZombie" } },
 			{ level = assert(Adventure.plan(36, 35)), kinds = { "Plantern", "Magnetshroom", "LaternMagnet", "MagnetBlover" } },
 		}
 		for _, spec in ipairs(scenarios) do

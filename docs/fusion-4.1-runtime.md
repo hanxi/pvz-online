@@ -220,9 +220,10 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 
 ### 第 27 关敌人池与学者僵尸
 
-- 首周目 40 波、四旗，首通解锁海蘑菇。`InitZombieList.AdvantureZombieTypeSpawn` 第 27 关分支（`0x2436604–0x243671c`）依次登记编号 0、2、19、16、14、15、20、18、17。即普僵、路障、海豚骑士、普通雪橇车、机械海豚、学者僵尸、三叉戟僵尸、雪橇冰车和潜水僵尸。卡池和发卡时间见[冒险传送带](#冒险传送带)。新版敌人池待接入 Lua 波次。 [第 27 关](https://wiki.biligame.com/pvzrh/冒险模式_第27关)
-- 学者僵尸本体韧性 720，书本为二类防具，韧性 1100。`ElitePaperZombie.TakeDamage`（`0x2265c80`）在读书状态把传入的伤害类型改为普通伤害。`BodyTakeDamage`（`0x2265c9c`）只在怒吼状态允许扣本体韧性。`Charred`（`0x2265cb4`）在怒吼前走普通爆炸伤害入口。掉书期间的 `Buttered` 和 `SetFreeze` 直接返回，阻止新的黄油和冻结结算。 [学者僵尸](https://wiki.biligame.com/pvzrh/学者僵尸)
-- 书本掉落时，继承的 `PaperZombie.SecondArmorFall`（`0x2288d98`）触发掉书动画并写入状态 5。学者僵尸 prefab 45149 使用控制器 6989，`losePaper` 片段 5608 长度 2 秒，速率为 1。在片段的第 1.916667 秒（60 Hz 第 115 帧），`AngrySound`（`0x2289310`）播放怒吼并将状态改为 6。控制器内 `walk` 和 `walk2` 默认速率分别为 0.4 和 4，`attack` 和 `attack2` 分别为 2 和 6。怒吼后的移速、啃咬速度倍率与图鉴的 10 倍、3 倍相符。掉书前已有控制效果及怒吼后的首口命中时间待实机核查。 [学者僵尸](https://wiki.biligame.com/pvzrh/学者僵尸)
+- 首周目 40 波、四旗，首通解锁海蘑菇。`InitZombieList.AdvantureZombieTypeSpawn` 第 27 关分支（`0x2436604–0x243671c`）依次登记编号 0、2、19、16、14、15、20、18、17。即普僵、路障、海豚骑士、普通雪橇车、机械海豚、学者僵尸、三叉戟僵尸、雪橇冰车和潜水僵尸。入口直达传送带，空草坪开局。Lua 波次使用该敌人池，出怪时间和行号由项目编排。 [冒险传送带](#冒险传送带) · [第 27 关](https://wiki.biligame.com/pvzrh/冒险模式_第27关)
+- 学者僵尸本体韧性 720，书本为二类防具，韧性 1100。`ElitePaperZombie.TakeDamage`（`0x2265c80`）在读书状态把传入的伤害类型改为普通伤害。`BodyTakeDamage`（`0x2265c9c`）只在怒吼状态允许扣本体韧性。`Charred`（`0x2265cb4`）在怒吼前走普通爆炸伤害入口。冰豆仍通过 `AddfreezeLevel`（`0x22e2d40`）积累冻结值，书本挡住冰伤附带的寒冷。掉书期间的 `Buttered` 和 `SetFreeze` 直接返回，阻止新的黄油和冻结结算。 [学者僵尸](https://wiki.biligame.com/pvzrh/学者僵尸)
+- 书本掉落时，继承的 `PaperZombie.SecondArmorFall`（`0x2288d98`）触发掉书动画并写入状态 5。学者僵尸 prefab 45149 使用控制器 6989，`losePaper` 片段 5608 长度 2 秒，速率为 1。在片段的第 1.916667 秒（60 Hz 第 115 帧），`AngrySound`（`0x2289310`）播放怒吼并将状态改为 6。Lua 遇到原有冻结和黄油时暂停掉书动作，已有寒冷会延缓动作。
+- 控制器内 `walk` 和 `walk2` 默认速率为 0.4 和 4，`attack` 和 `attack2` 分别为 2 和 6。两段攻击动画都长 2 秒，在片段第 1.083333 秒调用 `Zombie.PlayEatSound`（`0x22cae2c`），随后调用啃咬结算。Lua 按这两个速率，在接触植物后第 33 帧或第 11 帧结算首口 400 伤害，随后每 60 帧或 20 帧结算一次。怒吼后的行进速度乘以 10。Unity 的状态混合、碰撞边界和已有控制效果的组合待实机对照。 [学者僵尸](https://wiki.biligame.com/pvzrh/学者僵尸)
 
 ### 普通扶梯的架设、回收和修补
 

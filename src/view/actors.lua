@@ -169,6 +169,10 @@ function Actors.state_for(zombie, rig)
 			return "drowning", true
 		end
 		return "die", true
+	elseif zombie.scholar_roar_left and rig:has_state("losePaper") then
+		return "losePaper", true
+	elseif zombie.scholar_angry and zombie.state == "attack" and rig:has_state("attack2") then
+		return "attack2"
 	elseif zombie.state == "throw" or zombie.state == "thrown" or zombie.state == "land" then
 		if rig:has_state(zombie.state) then
 			return zombie.state, true
@@ -230,7 +234,7 @@ function Actors.state_for(zombie, rig)
 			return "water"
 		end
 	end
-	if (zombie.vaulted or zombie.vault_blocked or zombie.trident_spent) and rig:has_state("walk2") then
+	if (zombie.vaulted or zombie.vault_blocked or zombie.trident_spent or zombie.scholar_angry) and rig:has_state("walk2") then
 		return "walk2"
 	end
 	return "walk"
@@ -370,6 +374,22 @@ function Actors:update(world, dt)
 					actor.rig.time = 0
 				end
 				anim_dt = zombie.smash_elapsed - actor.rig.time
+			elseif state == "losePaper" and zombie.scholar_roar_left then
+				anim_dt = Rules.scholar.roar - zombie.scholar_roar_left - actor.rig.time
+			elseif zombie.kind == "ElitePaperZombie" and state ~= "die" then
+				local rate = Rules.scholar.reading_rate
+				if state == "attack2" then
+					rate = Rules.scholar.angry_rate
+				elseif state == "walk" then
+					rate = 0.4
+				elseif state == "walk2" then
+					rate = 4
+				end
+				if (zombie.freeze_timer or 0) > 0 then
+					anim_dt = 0
+				else
+					anim_dt = anim_dt * rate * ((zombie.slow_timer or 0) > 0 and 0.5 or 1)
+				end
 			elseif zombie.state == "throw" then
 				if (zombie.freeze_timer or 0) > 0 then
 					anim_dt = 0
