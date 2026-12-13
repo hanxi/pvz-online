@@ -1741,7 +1741,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		zombie.max_hp = zombie.hp
 		zombie.metal = def.metal == true
 	end
-	if not impact then
+	if not impact and reason ~= "melon_splash" then
 		emit(self, { type = "hit", kind = zombie.kind, x = zombie.x, y = zombie.y })
 	end
 	return false
@@ -1756,6 +1756,8 @@ local FREEZE_CAP_START = 100
 local FREEZE_CAP_STEP = 100
 local FREEZE_CAP_MAX = 400
 local ICE_PEA_FREEZE_VALUE = 10
+local MELON_RADIUS = 150 / 135
+local MELON_GRAVITY = 9.81 * 1.5 / 1.35 -- Unity 重力换算成格/秒²。
 
 local function pogo_armed(zombie)
 	return POGO_ZOMBIES[zombie.kind] and zombie.metal
@@ -1859,6 +1861,11 @@ local function in_circle(self, plant, zombie, radius)
 	local dx = (zombie.x - plant.x) / self.board.cw
 	local dy = (zombie.y - plant.y) / self.board.ch
 	return dx * dx + dy * dy <= radius * radius
+end
+
+local function melon_splash_target(zombie)
+	return hostile(zombie) and not zombie.flying and not zombie.underground
+		and not zombie.big_jump_vy and not zombie.bungi_timer
 end
 
 function World:hammer(x, y)
@@ -2639,11 +2646,60 @@ local function cattail_target(self)
 	return air or ground
 end
 
-local function aim_arc(p, target)
+local function aim_arc(p, target, travel)
 	p.arc_target, p.progress = target, 0
-	p.travel = math.max(0.35, math.abs(target.x - p.x) / Rules.pea_speed)
+	p.travel = travel or math.max(0.35, math.abs(target.x - p.x) / Rules.pea_speed)
 	p.start_x, p.start_y = p.x, p.y
 	return p
+end
+
+local function zombie_move_cells(self, zombie, def, dancing_speed)
+	if zombie.driver_charge_until then
+		return self.time < zombie.driver_charge_until and def.speedCells or 0.15
+	end
+	local pole_lost = zombie.vaulted or zombie.vault_blocked
+	if POGO_ZOMBIES[zombie.kind] then
+		pole_lost = not pogo_armed(zombie)
+	end
+	local speed = dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
+	if zombie.kind == "LadderZombie" and zombie.armor2_hp <= 0 then
+		speed = 0.09
+	elseif BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and not zombie.flying then
+		speed = 0.1
+	elseif zombie.kind == "MinerZombie" and not zombie.underground then
+		speed = 0.13
+	end
+	return speed * (self.level.speed_mult or 1)
+end
+
+local function zombie_rage(zombie, def)
+	return zombie.jackbox_rage and 2 or (def.rage and zombie.hp < zombie.max_hp * 0.5 and 1.5 or 1)
+end
+
+local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
+	local cells = zombie_move_cells(self, zombie, def, dancing_speed)
+	local foot_col = math.floor((zombie.x - self.board.x) / self.board.cw) + 1
+	local ice = def.ice_rider and not def.crushes and self.features[foot_col * 100 + zombie.row]
+	local ice_boost = (ice and ice.kind == "ice") and 1.5 or 1
+	return cells * self.board.cw * cold * rage * ice_boost
+		* (zombie.roll_factor or 1) * (1 + (zombie.roll_boost or 0))
+end
+
+local function aim_melon(self, shot, plant, target)
+	-- 原版取炮口至碰撞体的距离，近身抛投缩短到 0.1 秒。
+	local center = { x = target.x, y = target.y - self.board.ch * 0.45 }
+	local travel = in_circle(self, center, shot, MELON_RADIUS) and 0.1 or 1.5
+	local x = target.x
+	if target.state == "walk" and not target.reroute_row and not target.ladder_target
+		and not target.brain_bite_timer and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
+		local def = Rules.zombies[target.kind]
+		local cold = target.slow_timer > 0 and COLD_SPEED or 1
+		local speed = zombie_walk_speed(self, target, def, cold, zombie_rage(target, def))
+		x = x + travel * speed * (target.moving_right and 1 or -1)
+	end
+	-- 以发射时的位置和速度预判落点。击退、冻结或死亡都不会让空中的西瓜重新瞄准。
+	aim_arc(shot, { id = target.id, x = x, y = target.y, row = target.row }, travel)
+	shot.melon_pot = plant.on and plant.on.kind == "MelonPot"
 end
 
 local function launch_arc(self, kind, source, target, damage)
@@ -2910,8 +2966,10 @@ function World:fire_projectile(plant, def)
 		end
 	elseif CAB_PULTS[plant.kind] or CORN_PULTS[plant.kind] or plant.kind == "Melonpult" then
 		local target
+		local melon = plant.kind == "Melonpult"
 		for _, zombie in ipairs(self.zombies) do
 			if hostile(zombie) and not zombie.flying and not zombie.underground and zombie.row == plant.row
+				and (not melon or (melon_splash_target(zombie) and not submerged(self, zombie)))
 				and zombie.x >= plant.x and (not target or zombie.x < target.x) then
 				target = zombie
 			end
@@ -2920,14 +2978,18 @@ function World:fire_projectile(plant, def)
 			local corn = CORN_PULTS[plant.kind]
 			local butter = corn and self.rng(4) == 1
 			local kind = corn and (butter and "butter" or "kernel") or "cabbage"
-			if plant.kind == "Melonpult" then
+			if melon then
 				kind = "melon"
 			elseif plant.kind == "GoldCabbage" then
 				kind = "gold_cabbage"
 			end
 			local shot = add(plant.row, { kind = kind, dmg = butter and corn or def.dmg })
 			shot.coin_on_hit = butter and plant.kind == "GoldCorn" and self.money and 100 or nil
-			aim_arc(shot, target)
+			if melon then
+				aim_melon(self, shot, plant, target)
+			else
+				aim_arc(shot, target)
+			end
 			shot_anim = butter and "shoot2" or "shoot"
 			fired = true
 		end
@@ -3683,20 +3745,42 @@ local function basketball_impact(self, p, landing)
 	end
 end
 
-local function melon_impact(self, p, target)
-	local nearby = {}
+local function melon_impact(self, p, landing)
+	local direct, distance
 	for _, zombie in ipairs(self.zombies) do
-		if zombie ~= target and hostile(zombie) and not zombie.flying and not zombie.underground
-			and in_circle(self, target, zombie, 150 / 135) then
-			nearby[#nearby + 1] = zombie
+		if zombie.row == landing.row and melon_splash_target(zombie) and not submerged(self, zombie) then
+			local gap = landing.x - zombie.x
+			if gap >= -14 and gap <= 34 and (not direct or math.abs(gap) < distance) then
+				direct, distance = zombie, math.abs(gap)
+			end
 		end
 	end
-	if hostile(target) and not target.flying and not target.underground then
-		damage_zombie(self, target, p.dmg, "lob", true, p)
+	if direct then
+		damage_zombie(self, direct, p.dmg, "lob", true, p)
+	else
+		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 	end
-	local damage = p.dmg * math.min(1 / 3, 8 / math.max(1, #nearby))
+
+	-- 原版按碰撞查询回报的总数衰减，再筛选可受溅射的目标。每次查询最多 50 个碰撞体。
+	local nearby, overlaps = {}, 0
+	for _, zombie in ipairs(self.zombies) do
+		if zombie.state ~= "die" and in_circle(self, landing, zombie, MELON_RADIUS) then
+			overlaps = overlaps + 1
+			if zombie ~= direct and math.abs(zombie.row - landing.row) <= 1 and melon_splash_target(zombie) then
+				nearby[#nearby + 1] = zombie
+			end
+			if overlaps == 50 then
+				break
+			end
+		end
+	end
+	if #nearby == 0 then
+		return
+	end
+	local damage = p.melon_pot and math.floor(p.dmg * 0.67)
+		or math.min(math.floor(p.dmg * 0.33), math.max(1, p.dmg * 8 // overlaps))
 	for _, zombie in ipairs(nearby) do
-		damage_zombie(self, zombie, damage, "lob", true, p)
+		damage_zombie(self, zombie, damage, "melon_splash", true)
 	end
 end
 
@@ -3742,7 +3826,8 @@ function World:update_projectiles(dt)
 			p.progress = t
 			p.x = p.start_x + (target.x - p.start_x) * t
 			local ty = target.y - self.board.ch * 0.45
-			p.y = p.start_y + (ty - p.start_y) * t - self.board.ch * 4 * t * (1 - t)
+			local lift = p.kind == "melon" and MELON_GRAVITY / 2 * p.travel^2 or 4
+			p.y = p.start_y + (ty - p.start_y) * t - self.board.ch * lift * t * (1 - t)
 			if t == 1 then
 				if p.kind == "basketball" or p.kind == "cherry_basketball" then
 					basketball_impact(self, p, target)
@@ -4020,25 +4105,6 @@ local function find_duel_target(zombie, rows)
 		end
 	end
 	return best
-end
-
-local function zombie_move_cells(self, zombie, def, dancing_speed)
-	if zombie.driver_charge_until then
-		return self.time < zombie.driver_charge_until and def.speedCells or 0.15
-	end
-	local pole_lost = zombie.vaulted or zombie.vault_blocked
-	if POGO_ZOMBIES[zombie.kind] then
-		pole_lost = not pogo_armed(zombie)
-	end
-	local speed = dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
-	if zombie.kind == "LadderZombie" and zombie.armor2_hp <= 0 then
-		speed = 0.09
-	elseif BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and not zombie.flying then
-		speed = 0.1
-	elseif zombie.kind == "MinerZombie" and not zombie.underground then
-		speed = 0.13
-	end
-	return speed * (self.level.speed_mult or 1)
 end
 
 local function drop_kirov_bomb(self, zombie, row, damage, dt)
@@ -4338,7 +4404,7 @@ function World:update_zombies(dt)
 				goto continue
 			end
 			local cold = z.slow_timer > 0 and COLD_SPEED or 1
-			local rage = z.jackbox_rage and 2 or (def.rage and z.hp < z.max_hp * 0.5 and 1.5 or 1)
+			local rage = zombie_rage(z, def)
 			local ladder_target = z.ladder_target
 			if ladder_target then
 				if z.charmed or z.armor2_hp <= 0 or ladder_target._removed
@@ -4575,12 +4641,7 @@ function World:update_zombies(dt)
 						end
 					elseif not z.brain_bite_timer then
 						z.state = "walk"
-						local cells = zombie_move_cells(self, z, def, dancing_speed)
-						local foot_col = math.floor((z.x - self.board.x) / self.board.cw) + 1
-						local ice = def.ice_rider and not def.crushes and self.features[foot_col * 100 + z.row]
-						local ice_boost = (ice and ice.kind == "ice") and 1.5 or 1
-						local speed = cells * self.board.cw * cold * rage * ice_boost
-							* (z.roll_factor or 1) * (1 + (z.roll_boost or 0))
+						local speed = zombie_walk_speed(self, z, def, cold, rage, dancing_speed)
 						z.x = z.x + speed * dt * (z.moving_right and 1 or -1)
 					end
 					-- 到家门口：IZ 是吃脑子（玩家的目标），普通关是割草机/失败
@@ -5030,6 +5091,11 @@ function World:hash()
 			mix(q(p.travel))
 			if p.kind == "cannon" or p.kind == "basketball" or p.kind == "cherry_basketball" then
 				mix(q(p.arc_target.x))
+			end
+			if p.kind == "melon" then
+				mix(q(p.arc_target.x))
+				mix(q(p.arc_target.y))
+				mix(p.melon_pot and 1 or 0)
 			end
 			if self.money then
 				mix(p.execution or 0)

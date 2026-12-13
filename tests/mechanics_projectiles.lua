@@ -660,22 +660,90 @@ do
 	H.eq("仙人掌防空", Rules.plants.Cactus.air_target, true)
 end
 
-H.section("屋顶末段弹道")
+H.section("西瓜投掷与溅射")
 do
 	local w = H.world({ scene = "Day", deck = { "Melonpult" } })
 	local melon = H.plant(w, "Melonpult", 3, 2)
-	local primary = w:spawn_zombie("NormalZombie", 2)
-	local nearby = w:spawn_zombie("NormalZombie", 3)
-	local distant = w:spawn_zombie("NormalZombie", 4)
-	for _, z in ipairs({ primary, nearby, distant }) do
-		z.x = w.board:col_center(6)
-	end
-	H.check("西瓜投手率先瞄准同一行的僵尸", w:fire_projectile(melon, Rules.plants.Melonpult)
-		and w.projectiles[1].arc_target == primary)
-	w:update_projectiles(2)
-	H.eq("西瓜正中目标伤害 80", primary.hp, primary.max_hp - 80)
-	H.near("相邻行溅射不超过三分之一", nearby.hp, nearby.max_hp - 80 / 3)
+	local primary = z(w, "DoorZombie", 2, 6)
+	local nearby = z(w, "NormalZombie", 3, 6)
+	local distant = z(w, "NormalZombie", 4, 6)
+	local armor = primary.armor2_hp
+	primary.freeze_timer = 4
+	H.check("西瓜投手瞄准同一行，远距离飞行 1.5 秒", w:fire_projectile(melon, Rules.plants.Melonpult)
+		and w.projectiles[1].arc_target.x == primary.x and w.projectiles[1].travel == 1.5)
+	local shot = w.projectiles[1]
+	for _ = 1, 45 do w:update_projectiles(1 / 60) end
+	local middle_y = (shot.start_y + primary.y - w.board.ch * 0.45) / 2
+	H.near("西瓜半程高度按 4.1 重力积分", (middle_y - shot.y) / w.board.ch, 3.065625)
+	for _ = 46, 89 do w:update_projectiles(1 / 60) end
+	H.eq("飞行期间主目标未受伤", primary.hp, primary.max_hp)
+	w:update_projectiles(1 / 60)
+	H.check("西瓜正中目标伤害 80 并绕过铁门", hp_lost(primary) == 80 and primary.armor2_hp == armor)
+	H.eq("相邻行溅射上限取整为 26", hp_lost(nearby), 26)
 	H.eq("两行以外不受溅射", distant.hp, distant.max_hp)
+	local hits = H.events(w, "hit")
+	H.check("直击和溅射只产生一次西瓜破碎特效",
+		#hits == 1 and hits[1].kind == "melon" and hits[1].x == primary.x)
+end
+
+for _, reinforced in ipairs({ false, true }) do
+	local w = world()
+	if reinforced then
+		w:place_preplant { id = "MelonPot", col = 3, row = 2 }
+	end
+	local melon = w:place_preplant { id = "Melonpult", col = 3, row = 2 }
+	local primary = z(w, "NormalZombie", 2, 6)
+	local friendly = z(w, "NormalZombie", 3, 6)
+	friendly.charmed = true
+	local victims = {}
+	for i = 1, 25 do
+		victims[i] = z(w, "NormalZombie", 3, 6)
+	end
+	primary.freeze_timer = 4
+	w:fire_projectile(melon, Rules.plants.Melonpult)
+	w:update_projectiles(1.5)
+	local expected = reinforced and 53 or 23
+	local matched = 0
+	for _, victim in ipairs(victims) do
+		if hp_lost(victim) == expected then
+			matched = matched + 1
+		end
+	end
+	H.eq(reinforced and "西瓜花盆强化后不随数量衰减" or "溅射衰减纳入主目标与魅惑目标的碰撞体",
+		matched, #victims)
+	H.eq("溅射跳过魅惑僵尸", hp_lost(friendly), 0)
+end
+
+do
+	local w = world()
+	local melon = w:place_preplant { id = "Melonpult", col = 3, row = 2 }
+	local primary = z(w, "NormalZombie", 2, 6)
+	local nearby = z(w, "NormalZombie", 3, 6)
+	local x = primary.x
+	w:fire_projectile(melon, Rules.plants.Melonpult)
+	local shot = w.projectiles[1]
+	H.check("西瓜在发射时预判行进中的目标", shot.arc_target.x < x)
+	local landing_x = shot.arc_target.x
+	primary.x = w.board:col_center(8)
+	w:update_projectiles(1.5)
+	H.eq("西瓜不追踪发射后移开的目标", hp_lost(primary), 0)
+	H.eq("落地时仍伤到相邻行的僵尸", hp_lost(nearby), 26)
+	local hits = H.events(w, "hit")
+	H.check("落地溅射只在预定落点显示一次西瓜破碎特效",
+		#hits == 1 and hits[1].kind == "melon" and hits[1].x == landing_x)
+end
+
+do
+	local w = world()
+	local melon = w:place_preplant { id = "Melonpult", col = 3, row = 2 }
+	local primary = z(w, "NormalZombie", 2, 4)
+	primary.freeze_timer = 4
+	w:fire_projectile(melon, Rules.plants.Melonpult)
+	H.eq("近距离西瓜飞行时间缩短至 0.1 秒", w.projectiles[1].travel, 0.1)
+	local substitute = z(w, "NormalZombie", 2, 4)
+	primary.x = w.board:col_center(6)
+	w:update_projectiles(0.1)
+	H.eq("替换进落点的僵尸承担直击伤害", hp_lost(substitute), 80)
 end
 
 H.section("投篮车落点")

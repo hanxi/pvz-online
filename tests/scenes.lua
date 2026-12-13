@@ -2689,6 +2689,33 @@ do
 			check("练习清场后重新开始第一波计时", w.next_wave == 1 and w.wave_start_time ~= nil
 				and not w.gold_lesson)
 		end
+		if stage == 43 then
+			battle.intro_active = false
+			battle:close_tips()
+			for _, card in ipairs(battle.hud.cards) do
+				if card.kind == "Melonpult" then
+					battle:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
+					break
+				end
+			end
+			local x, y, width, height = w.board:screen_cell_rect(3, 3)
+			battle:mouse_button(app, 0, 1, x + width / 2, y + height / 2)
+			battle.host:advance()
+			local plant = w:plant_at(3, 3)
+			check("第 43 关用初始 300 阳光把西瓜投手种在屋顶花盆上",
+				plant.kind == "Melonpult" and plant.on.kind == "Pot" and w.sun == 0)
+			local giant = w:spawn_zombie("Gargantuar", 3)
+			local nearby = w:spawn_zombie("NormalZombie", 4)
+			local distant = w:spawn_zombie("NormalZombie", 5)
+			for _, zombie in ipairs({ giant, nearby, distant }) do
+				zombie.x, zombie.freeze_timer = w.board:col_center(7), 6
+			end
+			for _ = 1, 300 do battle.host:advance() end
+			check("第 43 关西瓜命中巨人并溅射相邻行，隔行无伤",
+				giant.hp == giant.max_hp - 80 and nearby.hp == nearby.max_hp - 26 and distant.hp == distant.max_hp)
+			battle:enter(app, params)
+			w = battle.world
+		end
 		if stage == 44 then
 			-- 先验证屋顶的炮击和吸取输入，再重开无额外资源的整关测试。
 			battle.intro_active = false

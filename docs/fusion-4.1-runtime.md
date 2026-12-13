@@ -170,6 +170,20 @@ Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体�
 
 `SuperPogoZombie.LoseJumper`（`0x22a0674`）沿用独立的一类防具池，断杆时终止空中速度并校正落脚点。Lua 的磁吸断杆在当前横坐标落地，黄油保护伞击退也保留西瓜防具剩余韧性。
 
+## 西瓜预判投掷与溅射
+
+以下地址为 4.1 APK 的 ARM64 `libil2cpp.so` RVA。草坪格的换算沿用横向 135 像素即 1.35 Unity 单位。
+
+| 方法 | 4.1 执行分支 |
+| --- | --- |
+| `Thrower..ctor` `0x223069c`、`Thrower.Shoot1` `0x222fdf0` | 标准飞行时间 1.5 秒。开火时把该时长和当前目标传给 `Bullet.ThrowTo`。 |
+| `Bullet.ThrowTo` `0x26b0a30`、`Lawnf.CalculateProjectileWithSpeed` `0x26c7fcc` | 发射点距离目标碰撞体中心小于 1.5 Unity 单位时，飞行时间改为 0.1 秒。读取目标碰撞体位置和当前速度，预判落点。使用工程重力的 1.5 倍。`globalgamemanagers` 的 `Physics2DSettings.m_Gravity.y` 为 −9.81，弹道的竖向加速度约为 −14.715 Unity 单位/秒²。 |
+| `Bullet_melon.HitZombie` `0x203428c`、`HitLand` `0x20337b0` | 直击生成一次西瓜破碎粒子，按 `NormalAll` 结算 80 点，再溅射。落地也生成一次破碎粒子并调用溅射，主目标为空。 |
+| `Bullet_melon.AttackOtherZombie` `0x20338c4`、`0x20339d0` | 以弹体当前位置下移 0.5 Unity 单位后为圆心查询半径 1.5，最多收集 50 个碰撞体。伤害分母取查询返回数。受击者另行筛选，排除主目标、魅惑者、隔两行及以上的僵尸，以及掘地、起跳、飞行和蹦极等状态。 |
+| `AttackOtherZombie` `0x2033b84–0x2033bc8`、`PotEffects.MelonPotEffect` `0x246dd24` | 普通西瓜溅射取 `min(floor(伤害 × 0.33), max(1, floor(8 × 伤害 / 查询数)))`。例如伤害 80 时上限 26，查询 27 个碰撞体时为 23。西瓜花盆在开火时赋予强化标记，伤害取 `floor(伤害 × 0.67)`，80 点直击对应 53 点溅射。 |
+
+Lua 按 60 Hz 推进抛物线，使用草坪坐标估算命中和溅射范围。护甲和伤害在模拟落点结算，西瓜花盆状态在开火时记录。原版碰撞体边缘、屋顶斜坡上的提前命中时刻，以及落地前落点偏移仍待实机测量。 [西瓜子弹](https://wiki.biligame.com/pvzrh/西瓜子弹) · [西瓜花盆](https://wiki.biligame.com/pvzrh/西瓜花盆)
+
 ## 冒险机械保龄球与机械坚果
 
 下列数值来自 4.1 ARM64 指令，地址为相对 `libil2cpp.so` 的 RVA。本轮复核采用静态分析。原版的碰撞体尺寸、屋顶落点和动画时序仍需实机测量。
