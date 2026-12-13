@@ -150,6 +150,8 @@ jobs:
       - name: Build and package Windows game
         if: runner.os == 'Windows'
         shell: msys2 {0}
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
           make data assets rigs pvzmat lsocket tls CC=gcc PYTHON=python
           python tools/package_release.py desktop windows "$(cygpath -u "$RUNNER_TEMP")/$PACKAGE"
@@ -204,9 +206,11 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install Android toolchain
-        run: |
-          sdkmanager 'ndk;28.2.13676358' 'platforms;android-35' 'build-tools;35.0.0'
-          python -m pip install pillow numpy fonttools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          cmdline-tools-version: '12266719'
+          packages: ndk;28.2.13676358 platforms;android-35 build-tools;35.0.0
+      - run: python -m pip install pillow numpy fonttools
       - name: Build native game
         env:
           PVZ_ANDROID_KEYSTORE_BASE64: ${{ secrets.PVZ_ANDROID_KEYSTORE_BASE64 }}
