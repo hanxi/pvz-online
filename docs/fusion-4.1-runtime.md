@@ -155,6 +155,12 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 - `BoardAction.FireLineDamage.MoveNext`（`0x209d398–0x209d3d8`）对该类型用 `TotalFirstHealth`（`0x22d8ce0`）的三分之一向下取整。`TotalFirstHealth` 读取最大本体与一类防具韧性，基础伤害为 `(270 + 2200) // 3 = 823`。招式优先扣除一类防具的剩余韧性。Lua 保留现有僵尸骨架，破甲时的材质切换待接入。
 - `Zombie.AddfreezeLevel`（`0x22e2d40–0x22e2d8c`）达到阈值时以 100 为步长提高下一次冻结阈值，基础队列可升至 1000。Lua 当前的全局上限为 400，长时间反复冻结的行为仍待对齐。
 
+### 染色睡莲
+
+- `LilyPad.FixedUpdate`（`0x2148588`）调用 `MixUpdate`。同格植物的类型在 `0x214801c–0x21480e0` 经分类和白名单检查后写入睡莲的载荷字段，再调用 `ChangeSprite`。白名单包含向日葵、坚果、大喷菇、毁灭菇、窝瓜、三线射手、火爆辣椒和火炬树桩。第 19 关已经能带入前四项。 [睡莲](https://wiki.biligame.com/pvzrh/睡莲) · [冒险第 19 关](https://wiki.biligame.com/pvzrh/冒险模式_第19关)
+- 普通染色睡莲由 `SummonUpdate`（`0x2147c9c`）累加 `deltaTime × growSpeed`。严格超过 90 时清零计时，再用载荷类型向原格发起一次 `CreatePlant.SetPlant`。种植结果由格上已有植物与融合规则决定。默认速度为 1。通过 `AdvantureData.GetResult(25, 1)` 的奖励检查后速度额外增加 0.2，对应约 75 秒达到阈值。 [睡莲](https://wiki.biligame.com/pvzrh/睡莲)
+- 毁灭菇载荷走 `DoomUpdate.MoveNext`（`0x21486c4`）。先等待 90000 毫秒，其后每 1000 毫秒抽取一次。给定同类列表中有 `N` 株毁灭菇载荷睡莲，单株抽中阈值为 `0.005 / N`，在 `0x2148c68–0x2148ce0` 比较后决定是否尝试在原格生产毁灭菇。Lua 的染色、产出与格上植物交互仍待接入。 [睡莲](https://wiki.biligame.com/pvzrh/睡莲)
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)
