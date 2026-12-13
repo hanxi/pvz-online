@@ -2137,8 +2137,15 @@ do
 		local w = assert(battle.world)
 		check(("冒险第 %d 关配置四面旗"):format(stage), flag_count(w) == 4 and w.sun == 300)
 		if stage == 25 then
-			check("第 25 关预置豌豆射手和火炬树桩", w:plant_at(3, 2).kind == "PeaShooter"
-				and w:plant_at(5, 2).kind == "TorchWood")
+			check("第 25 关从空草坪开始，火炬树桩可选", #w.plants == 0
+				and w.level.card_slots[9].kind == "TorchWood")
+			local kinds = {}
+			for _, wave in ipairs(w.level.waves) do
+				for _, kind in ipairs(wave.list) do kinds[kind] = true end
+			end
+			check("第 25 关纳入三叉戟、机械海豚和雪橇冰车",
+				kinds.DrownZombie and kinds.SubmarineZombie and kinds.SuperDriver and kinds.DoorZombie
+				and kinds.ConeZombie and kinds.BucketZombie and kinds.NormalZombie and not kinds.Dolphinrider)
 		else
 			battle:do_cmd { k = "plant", p = "SpikeRock", col = 6, row = 5, card = 9 }
 			battle.host:advance()

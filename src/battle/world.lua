@@ -2104,6 +2104,7 @@ local function charm_zombie(self, zombie)
 	zombie.state = "walk"
 	zombie.anim = "walk"
 	zombie.smash_elapsed = nil
+	zombie.trident_delay, zombie.trident_windup = nil, nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
 	zombie.freeze_timer = 0
@@ -2814,6 +2815,7 @@ function World:spawn_zombie(kind, row)
 			MACHINE_TYPES[self.rng(self.iz and 2 or 3)] or nil,
 		bungi_timer = kind == "BungiZombie" and (599 + self.rng(201)) / 100 or nil,
 		basketballs = (kind == "CatapultZombie" or kind == "CherryCatapultZombie") and 25 or nil,
+		trident_delay = kind == "DrownZombie" and self.rng(5) + 4 or nil,
 		underground = kind == "MinerZombie",
 		kirov_bomb_timer = kind == "KirovZombie" and 3 or nil,
 		summon_timer = 12,
@@ -3216,6 +3218,8 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		speed = 0.1
 	elseif zombie.kind == "MinerZombie" and not zombie.underground then
 		speed = 0.13
+	elseif zombie.kind == "DrownZombie" and zombie.trident_spent then
+		speed = 0.08
 	end
 	local kelped = (zombie.kelp_until or 0) > self.time and 0.5 or 1
 	return speed * kelped * (self.level.speed_mult or 1)
@@ -4209,6 +4213,20 @@ function World:update_plants(dt)
 		if plant._removed then
 			goto continue
 		end
+		local dt = dt
+		if plant.wet_until then
+			local slowed = math.max(0, math.min(dt, plant.wet_until - (self.time - dt))) * 0.25
+			dt = dt - slowed
+			if plant.threepeater_shot_at then
+				plant.threepeater_shot_at = plant.threepeater_shot_at + slowed
+			end
+			if plant.threepeater_extra_at then
+				plant.threepeater_extra_at = plant.threepeater_extra_at + slowed
+			end
+			if self.time + 1e-9 >= plant.wet_until then
+				plant.wet_until = nil
+			end
+		end
 		local def = Rules.plants[plant.kind]
 		if not def then
 			self:remove_plant(plant)
@@ -4485,6 +4503,75 @@ local function basketball_impact(self, p, landing)
 	end
 end
 
+do
+	local function trident_targetable(plant)
+		local def = Rules.plants[plant.kind]
+		return plant.hp > 0 and targetable(plant, true) and not def.air and plant.layer ~= "Pumpkin"
+			and plant.layer ~= "Pot"
+	end
+
+	function World:hit_trident(p, row)
+		local target = p.trident_target
+		local board = self.board
+		local function overlaps(plant)
+			return plant.row == p.row and trident_targetable(plant) and math.abs(plant.x - p.x) <= board.cw * 0.26
+				and p.y >= plant.y - board.ch * 0.72 and p.y <= plant.y - board.ch * 0.05
+		end
+		if not target or target._removed then
+			for i = 1, row and row.n or 0 do
+				if overlaps(row[i]) then
+					target = row[i]
+					break
+				end
+			end
+		end
+		if not target or not overlaps(target) then
+			return false
+		end
+		local damage = math.max(60, target.hp // 5)
+		if target.kind == "EmeraldUmbrella" or target.kind == "RubyUmbrella" then
+			damage = damage // 4
+		end
+		damage_plant(self, target, damage, "zombie_damage")
+		if target.hp <= 0 then
+			self:remove_plant(target, "zombie_damage")
+		else
+			target.wet_until = self.time + 5
+		end
+		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+		return true
+	end
+
+	function World:launch_trident(zombie, row)
+		local board = self.board
+		local col = math.floor((zombie.x - board.left) / board.cw) + 1
+		local target
+		local priority = -1
+		for i = 1, row and row.n or 0 do
+			local plant = row[i]
+			if plant.col <= col - 4 and trident_targetable(plant) then
+				local rank = (plant.kind == "SuperUmbrella" or plant.kind == "EmeraldUmbrella") and 1 or 0
+				if rank > priority or rank == priority and plant.col > target.col then
+					target, priority = plant, rank
+				end
+			end
+		end
+		local travel, landing
+		if target then
+			travel = 1.5
+			landing = { id = target.id, row = target.row, x = target.x, y = target.y }
+		else
+			-- 无远程目标时，原版仍从手中以 (-10, 5) Unity 单位/秒抛出武器。
+			local drop = 0.2 * Rules.trident.row_height
+			travel = (5 + math.sqrt(25 + 2 * Rules.trident.gravity * drop)) / Rules.trident.gravity
+			landing = { id = 0, row = zombie.row, x = zombie.x - 10 * travel * board.cw / 1.35, y = zombie.y }
+		end
+		local shot = launch_arc(self, "trident", zombie, landing, 0)
+		shot.travel, shot.trident_target = travel, target
+		emit(self, { type = "zombie_shoot", kind = zombie.kind, x = zombie.x, y = zombie.y })
+	end
+end
+
 local function melon_impact(self, p, landing)
 	local direct, distance
 	for _, zombie in ipairs(self.zombies) do
@@ -4573,6 +4660,7 @@ function World:update_projectiles(dt)
 		local dir = p.dir or 1
 
 		if p.arc_target then
+			local old_x, old_y = p.x, p.y
 			local target = p.arc_target
 			local progress = p.progress + dt / p.travel
 			local t = progress >= 1 - 1e-9 and 1 or progress
@@ -4583,7 +4671,17 @@ function World:update_projectiles(dt)
 				p.x = p.start_x + (target.x - p.start_x) * t
 				local ty = target.y - self.board.ch * 0.45
 				local lift = p.kind == "melon" and MELON_GRAVITY / 2 * p.travel^2 or 4
+				if p.kind == "trident" then
+					lift = Rules.trident.gravity / (2 * Rules.trident.row_height) * p.travel^2
+				end
 				p.y = p.start_y + (ty - p.start_y) * t - self.board.ch * lift * t * (1 - t)
+			end
+			if p.kind == "trident" then
+				p.angle = math.atan(p.y - old_y, p.x - old_x)
+				if self:hit_trident(p, plant_rows[p.row]) or t == 1 then
+					table.remove(self.projectiles, i)
+				end
+				goto next_projectile
 			end
 			if t == 1 then
 				if p.kind == "basketball" or p.kind == "cherry_basketball" then
@@ -5416,6 +5514,9 @@ function World:update_zombies(dt)
 				z.butter_timer = math.max(0, z.butter_timer - dt)
 			end
 			local frozen = (z.freeze_timer or 0) > 0
+			if z.trident_delay then
+				z.trident_delay = math.max(0, z.trident_delay - dt)
+			end
 			if climbing and (frozen or buttered) and not (self.iz or z.charmed or z.moving_right)
 				and check_lawn_edge(self, z) then
 				return
@@ -5487,7 +5588,13 @@ function World:update_zombies(dt)
 				goto continue
 			end
 			if z.state == "throw" then
-				if not (frozen or buttered) then
+				if z.kind == "DrownZombie" then
+					z.trident_windup = z.trident_windup - dt * cold
+					if z.trident_windup <= 1e-9 then
+						self:launch_trident(z, plant_rows[z.row])
+						z.trident_windup, z.state, z.trident_spent = nil, "walk", true
+					end
+				elseif not (frozen or buttered) then
 					update_gargantuar_throw(self, z, dt * cold)
 				end
 				goto continue
@@ -5591,6 +5698,11 @@ function World:update_zombies(dt)
 					elseif z.kind ~= "Gargantuar"
 						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target = find_target(self, z, plant_rows, def)
+					end
+					if z.trident_delay and (z.trident_delay <= 1e-9
+						or target and not Rules.plants[target.kind].caltrop) then
+						z.state, z.trident_delay, z.trident_windup = "throw", nil, Rules.trident.release
+						goto continue
 					end
 					if target and z.kind == "LadderZombie" and z.armor2_hp > 0 and not z.charmed
 						and Rules.plants[target.kind].ladder_target
@@ -5970,6 +6082,9 @@ function World:hash()
 			mix(q(p.magnet_blover_age))
 		end
 		mix(q(p.lunge))
+		if p.wet_until then
+			mix(q(p.wet_until))
+		end
 		if p.kind == "ThreePeater" then
 			mix(q(p.timer))
 			mix(q(p.threepeater_shot_at))
@@ -6143,6 +6258,11 @@ function World:hash()
 			mix(z.catapult_timing and 1 or 0)
 			mix(z.catapult_target and z.catapult_target.id or 0)
 		end
+		if z.kind == "DrownZombie" then
+			mix(q(z.trident_delay or -1))
+			mix(q(z.trident_windup))
+			mix(z.trident_spent and 1 or 0)
+		end
 		if z.ladder_target then
 			mix(z.ladder_target.id)
 			mix(q(z.ladder_left))
@@ -6247,10 +6367,12 @@ function World:hash()
 			end
 			if p.kind == "cannon" then
 				mix(q(p.arc_target.y))
-			elseif p.kind == "melon" then
+			elseif p.kind == "melon" or p.kind == "trident" then
 				mix(q(p.arc_target.x))
 				mix(q(p.arc_target.y))
-				mix(p.melon_pot and 1 or 0)
+				if p.kind == "melon" then
+					mix(p.melon_pot and 1 or 0)
+				end
 			end
 			if self.money then
 				mix(p.execution or 0)

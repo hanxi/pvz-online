@@ -426,6 +426,9 @@ function M:enter(app, params)
 	self.bullet_glow_pea = quad.quad(10, 10, 0xffa8e878)
 	self.bullet_glow_snow = quad.quad(10, 10, 0xffd8f4ff)
 	self.bullet_cherry = theme.chunk(22, 22, 0xffc82d4d, 11, { rim = 2, rim_color = 0xffffa8a3 })
+	self.trident_shaft = theme.pill(47, 5, 0xff637786)
+	self.trident_prong = theme.pill(20, 4, 0xffb9e3ee)
+	self.wet_marker = theme.pill(board.cw * 0.36, 7, 0xb943a8d8)
 	self.sun_bg = quad.quad(52, 52, 0x33ffe066)
 	-- 寒冷/冻结的状态罩：客户端是骨架蓝染与冰块，这里用低透明度圆角罩标记，
 	-- 只读 World 状态，不参与锁步。尺寸跟着格高走（泳池/大地图一起缩）。
@@ -879,6 +882,14 @@ local function draw_projectiles(self, batch, world)
 		local y = world.board:screen_y(p.x, p.y)
 		if p.kind == "cherry" then
 			self.bullet_cherry:draw(batch, p.x - 11, y - 11)
+			goto next_projectile
+		elseif p.kind == "trident" then
+			batch:layer(1, p.angle or math.pi, p.x, y)
+			self.trident_shaft:draw(batch, -28, -2.5)
+			for prong = -1, 1 do
+				self.trident_prong:draw(batch, 11, prong * 6 - 2)
+			end
+			batch:layer()
 			goto next_projectile
 		end
 		local name = PROJ_ART[p.kind] or PROJ_ART.pea
@@ -1728,6 +1739,12 @@ function M:frame(app, t)
 	self.actors:draw_plants(batch, self.world, function(b, plant, foot)
 		draw_placeholder(self, b, plant, foot)
 	end, self.board.cw)
+	for _, plant in ipairs(self.world.plants) do
+		if plant.wet_until then
+			local y = self.board:screen_y(plant.x, plant.y)
+			self.wet_marker:draw(batch, plant.x - self.wet_marker.w / 2, y - 7)
+		end
+	end
 	if next(self.world.ladders) then
 		draw_ladders(self, batch, self.world)
 	end

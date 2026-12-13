@@ -370,7 +370,8 @@ local function project_zombie(id, z)
 		shooter = not NUT_ZOMBIES[id] and has_tag(tags, "植物僵尸"),
 		vehicle = id == "SubmarineZombie" or has_tag(z.categories, "IsDriverZombie") or (not z.categories and size == "载具"),
 		vault = id == "SuperPogoZombie"
-			or (not crushes and id ~= "LadderZombie" and id ~= "JacksonZombie" and has_tag(tags, "冲刺")),
+			or (not crushes and id ~= "LadderZombie" and id ~= "JacksonZombie" and id ~= "DrownZombie"
+				and has_tag(tags, "冲刺")),
 		vault_minion = id == "DancerPolZombie" and "DancePolZombie2" or nil,
 		dance_minion = id == "JacksonZombie" and "DancerPolZombie" or nil,
 		vault_landed_speed = VAULT_LANDED_SPEED[id],

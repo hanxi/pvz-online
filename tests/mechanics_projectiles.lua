@@ -923,6 +923,101 @@ do
 	H.eq("替换进落点的僵尸承担直击伤害", hp_lost(substitute), 80)
 end
 
+H.section("三叉戟投掷")
+do
+	local w = H.world({ scene = "Pool", pre = {
+		{ id = "WallNut", col = 5, row = 2 }, { id = "Pumpkin", col = 5, row = 2 },
+		{ id = "PeaShooter", col = 6, row = 2 }, { id = "Umbrellaleaf", col = 4, row = 2 },
+	} })
+	local shell = w:plant_at(5, 2)
+	local protected = shell.on
+	local umbrella = w:plant_at(4, 2)
+	local zombie = z(w, "DrownZombie", 2, 9)
+	local frozen_x = zombie.x
+	H.check("三叉戟持武器时从五到九秒抽取首投",
+		zombie.trident_delay and zombie.trident_delay >= 5 and zombie.trident_delay <= 9
+		and math.tointeger(zombie.trident_delay))
+	zombie.trident_delay = 1 / 60
+	w:update_zombies(1 / 60)
+	H.check("到点开始投掷且没有提前发射", zombie.state == "throw" and #w.projectiles == 0)
+	for _ = 1, 40 do w:update_zombies(1 / 60) end
+	H.check("投掷动作的第 41 帧前停在原位", zombie.x == frozen_x and #w.projectiles == 0)
+	w:update_zombies(1 / 60)
+	local shot = w.projectiles[1]
+	H.check("三叉戟从四列外开始索敌并瞄准南瓜内的坚果",
+		shot and shot.kind == "trident" and shot.trident_target == protected and shot.travel == 1.5)
+	if shot then
+		protected.hp = 1255
+		for _ = 1, 60 do w:update_projectiles(1 / 60) end
+		H.eq("三叉戟在飞行中不提前扣血", protected.hp, 1255)
+		for _ = 1, 30 do w:update_projectiles(1 / 60) end
+		H.check("命中按当前韧性取 20%，南瓜和普通保护伞不承伤",
+			protected.hp == 1004 and hp_lost(shell) == 0 and hp_lost(umbrella) == 0)
+		H.eq("命中附加五秒潮湿", protected.wet_until, w.time + 5)
+	end
+	w:update_zombies(1 / 60)
+	H.near("投掷后以每秒 0.08 格步行", frozen_x - zombie.x, w.board.cw * 0.08 / 60)
+	for _ = 1, 600 do w:update_zombies(1 / 60) end
+	H.check("三叉戟僵尸在失去武器后不再次投掷", not w.projectiles[1] and zombie.trident_spent)
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = {
+		{ id = "PeaShooter", col = 5, row = 2 }, { id = "EmeraldUmbrella", col = 2, row = 2 },
+	} })
+	local umbrella = w:plant_at(2, 2)
+	local zombie = z(w, "DrownZombie", 2, 9)
+	zombie.trident_delay = 0
+	for _ = 1, 42 do w:update_zombies(1 / 60) end
+	local shot = w.projectiles[1]
+	H.check("索敌范围内优先选绿宝石伞", shot and shot.trident_target == umbrella)
+	for _ = 1, 90 do w:update_projectiles(1 / 60) end
+	H.check("绿宝石伞承受四分之一的三叉戟伤害",
+		hp_lost(umbrella) == umbrella.max_hp // 20 and umbrella.wet_until == 5)
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "WallNut", col = 5, row = 2 } } })
+	local target = w:plant_at(5, 2)
+	local zombie = z(w, "DrownZombie", 2, 9)
+	zombie.trident_delay = 0
+	for _ = 1, 42 do w:update_zombies(1 / 60) end
+	w:remove_plant(target)
+	w:place_preplant { id = "PeaShooter", col = 5, row = 2 }
+	local replacement = w:plant_at(5, 2)
+	for _ = 1, 90 do w:update_projectiles(1 / 60) end
+	H.eq("原目标离场后，三叉戟可命中轨迹上的新植株", hp_lost(replacement), 60)
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = {
+		{ id = "PeaShooter", col = 5, row = 2 }, { id = "Caltrop", col = 7, row = 2 },
+	} })
+	local zombie = z(w, "DrownZombie", 2, 7)
+	zombie.trident_delay = 9
+	w:update_zombies(1 / 60)
+	H.check("踩到地刺不触发提前投掷", zombie.state == "walk" and #w.projectiles == 0)
+	zombie.x = w.board:col_center(5) + 10
+	w:update_zombies(1 / 60)
+	H.check("碰到普通植物提前投掷", zombie.state == "throw")
+	for _ = 1, 41 do w:update_zombies(1 / 60) end
+	H.check("没有四列外的目标时仍抛出武器",
+		w.projectiles[1] and w.projectiles[1].kind == "trident" and not w.projectiles[1].trident_target)
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = {
+		{ id = "SunFlower", col = 3, row = 2 }, { id = "SunFlower", col = 3, row = 4 },
+	} })
+	local wet, dry = w:plant_at(3, 2), w:plant_at(3, 4)
+	wet.wet_until = 5
+	H.tick(w, 4)
+	H.near("潮湿时植物以四分之三速度推进周期", wet.timer - dry.timer, 1)
+	H.tick(w, 2)
+	H.check("五秒后解除潮湿", not wet.wet_until)
+	H.near("潮湿结束后两株植物以相同速度更新", wet.timer - dry.timer, 1.25)
+end
+
 H.section("投篮车落点")
 do
 	local w = world()

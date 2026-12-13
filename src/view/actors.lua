@@ -230,7 +230,7 @@ function Actors.state_for(zombie, rig)
 			return "water"
 		end
 	end
-	if (zombie.vaulted or zombie.vault_blocked) and rig:has_state("walk2") then
+	if (zombie.vaulted or zombie.vault_blocked or zombie.trident_spent) and rig:has_state("walk2") then
 		return "walk2"
 	end
 	return "walk"
@@ -319,7 +319,7 @@ function Actors:update(world, dt)
 			else
 				rig:play("idle")
 			end
-			rig:update(anim_dt)
+			rig:update(plant.wet_until and anim_dt * 0.75 or anim_dt)
 		end
 	end
 	for id in pairs(self.plants) do
