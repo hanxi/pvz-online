@@ -250,7 +250,14 @@ end
 
 H.section("迷雾")
 do
-	local w = H.world({ scene = "NightPool", deck = { "Plantern", "TorchWood", "Blover" } })
+	local fog = require "src.battle.fog"
+	local w = H.world({
+		scene = "NightPool",
+		deck = { "Plantern", "TorchWood", "LanternCactus", "LanternNut", "Blover" },
+	})
+	local function cloud_at(col, row)
+		return w.fog[(row - 1) * 5 + col - 5]
+	end
 	local function count_fog()
 		local count = 0
 		for _, cloud in ipairs(w.fog) do
@@ -263,28 +270,57 @@ do
 	H.check("夜晚泳池后五列共三十团迷雾", #w.fog == 30 and count_fog() == 30)
 	local torch = H.plant(w, "TorchWood", 9, 6)
 	H.tick_once(w)
-	H.check("火炬树桩只驱散最近一团迷雾", count_fog() == 29)
+	H.check("边行火炬照亮本格和三个相邻格", count_fog() == 26
+		and not cloud_at(8, 6).covered and not cloud_at(9, 5).covered and cloud_at(8, 5).covered)
+	H.near("被照亮的迷雾在一帧内逐步变淡", cloud_at(9, 6).alpha, 59 / 60)
+	H.tick(w, 59 / 60)
+	H.near("迷雾在一秒内完全变淡", cloud_at(9, 6).alpha, 0)
 	local lamp = H.plant(w, "Plantern", 7, 2)
 	H.tick_once(w)
-	H.check("路灯花照亮大片迷雾并保留远处遮蔽", count_fog() == 10 and w.fog[#w.fog].covered)
+	H.check("路灯花的远行保留矩形外角遮蔽", count_fog() == 7
+		and not cloud_at(9, 4).covered and cloud_at(10, 4).covered)
 	w:remove_plant(lamp, "shovel")
 	w:remove_plant(torch, "shovel")
 	H.tick_once(w)
 	H.check("移除光源后遮蔽恢复", count_fog() == 30)
+	H.near("移除光源后原雾团从当前透明度恢复", cloud_at(9, 6).alpha, 1 / 60)
+	local cactus = H.plant(w, "LanternCactus", 6, 1)
+	H.tick_once(w)
+	H.check("流光仙人掌按小路灯分类照亮十字", count_fog() == 27
+		and not cloud_at(7, 1).covered and cloud_at(7, 2).covered)
+	w:remove_plant(cactus, "shovel")
+	local nut = H.plant(w, "LanternNut", 7, 2)
+	H.tick_once(w)
+	H.check("流光坚果按路灯分类照亮大片迷雾", count_fog() == 11 and not cloud_at(9, 4).covered)
+	w:remove_plant(nut, "shovel")
 	H.plant(w, "Blover", 2, 5)
 	local balloon = H.spawn(w, "BalloonZombie", 2)
 	local ground = H.spawn(w, "NormalZombie", 3)
 	H.tick(w, 0.9)
-	H.check("三叶草吹风前迷雾仍在", count_fog() == 30 and balloon.flying and balloon.hp > 0)
+	H.check("三叶草吹风前迷雾仍在",
+		w.fog.offset == 0 and count_fog() == 30 and balloon.flying and balloon.hp > 0)
 	H.tick(w, 0.2)
-	H.check("三叶草吹开迷雾和普通气球，地面僵尸不受影响",
-		count_fog() == 0 and balloon.state == "die" and ground.hp == ground.max_hp)
+	H.check("三叶草推动雾团并吹走普通气球，地面僵尸不受影响",
+		w.fog.offset > 0 and w.fog.offset < 10 and balloon.state == "die" and ground.hp == ground.max_hp)
+	H.tick(w, 0.5)
+	H.near("吹散动画完成时整片迷雾移动十个 Unity 单位", w.fog.offset, 10)
 	H.tick(w, 29)
-	H.check("驱散不足 30 秒，迷雾仍未回来", count_fog() == 0)
-	H.tick(w, 1.1)
-	H.check("迷雾先从右边逐列回流", count_fog() == 6 and w.fog[5].covered and not w.fog[1].covered)
-	H.tick(w, 2)
-	H.check("回流结束后迷雾重新覆盖五列", count_fog() == 30)
+	H.near("驱散不足三十秒，迷雾仍停在右侧", w.fog.offset, 10)
+	H.tick(w, 5.4)
+	H.near("三十秒后整片迷雾开始回流，五秒时滑回一半", w.fog.offset, 5, 0.06)
+	H.tick(w, 5.1)
+	H.check("十秒回流完成", w.fog.offset == 0 and count_fog() == 30)
+
+	local clouds = fog.new(w.board)
+	fog.blow(clouds, 0)
+	fog.update(clouds, {}, 35, 0)
+	fog.blow(clouds, 35)
+	fog.update(clouds, {}, 35, 0)
+	H.near("回流时再次吹风从当前位置起步", clouds.offset, 5)
+	fog.update(clouds, {}, 35.125, 0)
+	H.near("再次吹风按剩余位移计算推开时间", clouds.offset, 7.5)
+	fog.update(clouds, {}, 64.9, 0)
+	H.near("再次吹风刷新三十秒等待期", clouds.offset, 10)
 end
 
 H.section("玩偶匣")

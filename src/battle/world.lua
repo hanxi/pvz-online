@@ -190,7 +190,7 @@ function World.new(level)
 	end
 	if board.fog then
 		self.fog = Fog.new(board)
-		Fog.update(self.fog, self.plants, self.time)
+		Fog.update(self.fog, self.plants, self.time, 0)
 	end
 
 	-- 我是僵尸：没有割草机，防守方植物是预置的，玩家花阳光放僵尸
@@ -1894,7 +1894,7 @@ end
 function World:trigger_instant(plant, def)
 	if plant.kind == "Blover" then
 		if self.fog then
-			self.fog_clear_until = self.time + 30
+			Fog.blow(self.fog, self.time)
 		end
 		for _, z in ipairs(self.zombies) do
 			if hostile(z) and z.kind == "BalloonZombie" and z.flying then
@@ -4383,8 +4383,9 @@ function World:hash()
 		mix(self.gold_lesson or 0)
 	end
 	mix(self.next_wave or 0)
-	if self.fog_clear_until then
-		mix(q(self.fog_clear_until))
+	if self.fog and self.fog.blown_at then
+		mix(q(self.fog.blown_at))
+		mix(q(self.fog.blow_from))
 	end
 	if self.conveyor then
 		mix(q(self.conveyor.timer))
@@ -4721,7 +4722,7 @@ function World:tick(dt)
 	self:update_zombies(dt)
 	self:update_bowling(dt)
 	if self.fog then
-		Fog.update(self.fog, self.plants, self.time, self.fog_clear_until)
+		Fog.update(self.fog, self.plants, self.time, dt)
 	end
 	self:update_suns(dt)
 	self:update_mowers(dt)
