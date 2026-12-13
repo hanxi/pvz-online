@@ -233,6 +233,12 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 - `SunSeaShroom.Start`（`0x21b7e78`）将首段成长倒计时设为 20 秒，`AttributeEvent`（`0x21b7e9c`）第一次成长后再设 40 秒。未受其他效果影响时，自种下满 60 秒长到第三段。`Fertilize.Upgrade` 在 `0x230bec8–0x230bee0` 将当前成长倒计时缩至最多 0.5 秒，每次只加快当前阶段。Lua 播放已有骨架的两段成长动作。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇)
 - `CreatePlant.SetPlantAttributes`（`0x2060ed8–0x2060ef4`）将初次生产倒计时随机设为 4–7 秒。`Producer.ProducerUpdate`（`0x21b36d4`）在归零时开始 0.5 秒出光延时，同时按 15 秒乘以 0.95–1.05 重新计时。`SunSeaShroom.ProduceSun`（`0x21b7f80`）按出光时所处阶段生成 15、25 或 50 阳光。Lua 保留出光延时，使用世界种子采样。白昼睡眠表现和原版发亮演出待进一步对照。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇)
 
+### 第 29 关敌人池与玩偶匣开箱
+
+- 首周目 10 波、一旗，雾夜泳池，初始阳光 150。第 29 关分支 `InitZombieList.AdvantureZombieTypeSpawn`（`0x2436720–0x2436790`）登记编号 0、2、24，分别为普僵、路障和玩偶匣僵尸。开场文案分流与专项教学分流均未给第 29 关单设提示。Wiki 的初始植物栏为空，首通奖励是仙人掌。Lua 当前预置的路灯花和进场说明待校正。 [第 29 关](https://wiki.biligame.com/pvzrh/冒险模式_第29关)
+- 路灯花配表为 25 阳光、15 秒冷却、300 韧性。迷雾照亮与一级光照分开结算，前者使用迷雾查询范围，后者由 `Plantern.GetLight`（`0x21612bc`）为周围九格增减光照。Lua 已分别处理两种范围，冒险卡片目前还沿用 30 秒冷却。 [路灯花](https://wiki.biligame.com/pvzrh/路灯花) · [迷雾取证](#迷雾的照亮范围和回流)
+- `JackboxZombie.PopUpdate`（`0x2275118`）检查盒子、濒死状态和当前速度，速度为零时暂停倒计时。倒计时耗尽后，`Pop`（`0x2275280`）触发开箱动画并设置状态 11，该状态下 `GetDamage` 将伤害参数改为零。普通玩偶匣控制器 7097 的 `pop` 片段 6125 以速率 2 播放，在片段第 2.166667 秒触发 `AnimExplode`（`0x2275360`），即常速开箱后约 1.083333 秒（60 Hz 第 65 帧）。Lua 目前在倒计时归零时直接结算爆炸，待接入停步开箱和动画回调。 [玩偶匣僵尸](https://wiki.biligame.com/pvzrh/玩偶匣僵尸)
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)
