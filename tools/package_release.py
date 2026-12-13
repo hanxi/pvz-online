@@ -67,7 +67,9 @@ def require_files(files):
 def desktop(platform, output):
     engine, extension, launcher = NATIVE[platform]
     files = game_files()
-    files[engine] = ROOT / "3rd/soluna/bin" / platform / "release" / engine
+    # Windows Nightly 使用 MSVC，Soluna 按编译器名区分 Windows 构建目录。
+    engine_platform = "msvc" if platform == "windows" else platform
+    files[engine] = ROOT / "3rd/soluna/bin" / engine_platform / "release" / engine
     for name in ("pvzmat", "lsocket", "tls"):
         relative = f"build/lib/{name}.{extension}"
         files[relative] = ROOT / relative
