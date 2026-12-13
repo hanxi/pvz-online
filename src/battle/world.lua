@@ -2053,12 +2053,61 @@ local function hostile(zombie)
 	return zombie.state ~= "die" and not zombie.charmed
 end
 
-local function submerged(self, zombie)
-	if zombie.kind ~= "SnorkleZombie" or zombie.state == "attack" then
-		return false
-	end
+local function snorkel_in_water(self, zombie)
 	local col = math.floor((zombie.x - self.board.left) / self.board.cw) + 1
 	return zombie.in_water or self.board:is_water(zombie.row, col)
+end
+
+local function submerged(self, zombie)
+	return zombie.kind == "SnorkleZombie" and not zombie.snorkel_exposed and snorkel_in_water(self, zombie)
+end
+
+local function update_snorkel(self, zombie, attacking, dt)
+	if not snorkel_in_water(self, zombie) then
+		zombie.snorkel_phase, zombie.snorkel_time, zombie.snorkel_exposed = nil, nil, nil
+		return nil
+	end
+	local phase = zombie.snorkel_phase
+	if not phase then
+		if attacking then
+			zombie.snorkel_phase, zombie.snorkel_time = "uptoeat", 0
+		end
+	elseif phase == "uptoeat" then
+		local age = zombie.snorkel_time + dt * 0.75
+		if age + 1e-9 >= 50 / 60 then
+			zombie.snorkel_phase, zombie.snorkel_time = attacking and "eat" or "backtoswim", 0
+			if attacking then
+				zombie.snorkel_exposed = true
+			end
+		else
+			zombie.snorkel_time = age
+		end
+	elseif phase == "backtoswim" then
+		local age = zombie.snorkel_time + dt * 0.75
+		local exit = attacking and 0.99367386 or 0.94539380
+		if age + 1e-9 >= (51 / 60) * exit then
+			zombie.snorkel_phase = attacking and "uptoeat" or nil
+			zombie.snorkel_time = attacking and 0 or nil
+			if not attacking then
+				zombie.snorkel_exposed = nil
+			end
+		else
+			zombie.snorkel_time = age
+		end
+	elseif not attacking then
+		zombie.snorkel_phase, zombie.snorkel_time = "backtoswim", 0
+	else
+		-- eat 每个循环只在两个 PlayEatSound 事件上结算啃咬。
+		local before = zombie.snorkel_time
+		local age = before + dt * 1.5
+		local bites = 0
+		for _, event in ipairs(Rules.snorkel_bites) do
+			bites = bites + (math.floor((age - event + 1e-9) / 2) - math.floor((before - event + 1e-9) / 2))
+		end
+		zombie.snorkel_time = age % 2
+		return bites
+	end
+	return 0
 end
 
 local function flat_target(self, zombie, air_target)
@@ -2281,8 +2330,8 @@ local function flat_range(self, x, def, range, air)
 	return range
 end
 
-local function target_in_row(self, row, x, def)
-	local min_x = x - self.board.cw * 0.2
+local function target_in_row(self, row, x, def, min_x)
+	min_x = min_x or x - self.board.cw * 0.2
 	local sight = flat_range(self, x, def, def.sight_cells or def.range_cells, false)
 	local max_x = sight and x + self.board.cw * sight or self.board.right + 80
 	for _, z in ipairs(self.zombies) do
@@ -3344,7 +3393,7 @@ local function gloom_pulse(self, plant, def)
 end
 
 -- 射手开火：按 projectile 族生成子弹，或直接结算喷菇/地刺。
-function World:fire_projectile(plant, def)
+function World:fire_projectile(plant, def, threepeater_phase)
 	local proj = def.projectile or "pea"
 	local mx, my = muzzle_at(self, plant, def)
 	local kind = proj == "snow" and "snow" or plant.kind == "SeaShroom" and "spore"
@@ -3382,6 +3431,7 @@ function World:fire_projectile(plant, def)
 			arc = opts.arc,
 			arc_target = opts.arc_target,
 			target_x = opts.target_x,
+			threepeater_y = opts.threepeater_y,
 			homing = opts.homing,
 			cattail_target = opts.cattail_target,
 			magnetic = plant.kind == "MagnetCactus" or plant.kind == "MagnetStar",
@@ -3502,6 +3552,34 @@ function World:fire_projectile(plant, def)
 			end
 			fired = add(plant.row, options) ~= nil
 		end
+	elseif plant.kind == "ThreePeater" then
+		local unit = self.board.cw / 1.35
+		if threepeater_phase == "extra" then
+			add(plant.row, { x_offset = unit * 0.1 })
+			return true
+		elseif threepeater_phase == "volley" then
+			add(plant.row)
+			for row = plant.row - 1, plant.row + 1, 2 do
+				if row >= 1 and row <= self.board.rows then
+					add(row, { y = my + unit * 0.1, threepeater_y = self.board:row_bottom(row) - unit })
+				else
+					plant.threepeater_extra_at = self.time + Rules.threepeater.extra
+				end
+			end
+			emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my })
+			return true
+		end
+		if plant.threepeater_shot_at then
+			return false
+		end
+		for row = math.max(1, plant.row - 1), math.min(self.board.rows, plant.row + 1) do
+			if target_in_row(self, row, plant.x, def, plant.x + 1e-9) then
+				plant.threepeater_shot_at = self.time + Rules.threepeater.release
+				plant.anim, plant.anim_timer = "shoot", Rules.threepeater.shoot_exit
+				return true
+			end
+		end
+		return false
 	elseif proj == "multi" then
 		-- 三线射手：三行里任意一路有目标才开火，不能空放三发。
 		local any = false
@@ -4026,6 +4104,20 @@ function World:update_plants(dt)
 		elseif plant.kind == "ScaredyShroom" and scares_plant(self, plant) then
 			plant.anim = "scaredidle"
 			plant.anim_timer = 0
+		elseif plant.kind == "ThreePeater" then
+			if plant.threepeater_shot_at and self.time + 1e-9 >= plant.threepeater_shot_at then
+				plant.threepeater_shot_at = nil
+				self:fire_projectile(plant, def, "volley")
+			end
+			if plant.threepeater_extra_at and self.time + 1e-9 >= plant.threepeater_extra_at then
+				plant.threepeater_extra_at = nil
+				self:fire_projectile(plant, def, "extra")
+			end
+			plant.timer = plant.timer - dt
+			if plant.timer <= 1e-9 then
+				plant.timer = plant.timer + def.interval * (0.95 + (self.rng(1001) - 1) / 10000)
+				self:fire_projectile(plant, def)
+			end
 		elseif def.projectile then
 			if def.sun_interval and not self.iz then
 				-- 混合植物用独立计时器，开火或没有目标都不会重置生产倒计时。
@@ -4481,9 +4573,15 @@ function World:update_projectiles(dt)
 				-- 斜坡移动的是地面投影，平射弹在屏幕上保持出膛时的高度。
 				p.y = p.y + self.board:slope_offset(start_x) - self.board:slope_offset(p.x)
 			end
+			local in_lane = true
+			if p.threepeater_y then
+				local unit = self.board.cw / 1.35
+				p.y = p.y + (p.threepeater_y - p.y) * math.min(1, dt * Rules.pea_speed / unit)
+				in_lane = math.abs(p.threepeater_y - p.y) <= self.board.ch / 2
+			end
 			local hit
 			for _, z in ipairs(self.zombies) do
-				if z.row == p.row and (not p.air_only or z.flying)
+				if in_lane and z.row == p.row and (not p.air_only or z.flying)
 					and flat_target(self, z, p.air_target) and not (p.hits and p.hits[z.id])
 					and (not p.end_x or z.x <= p.end_x)
 					and p.x >= z.x - 14 and p.x <= z.x + 34 then
@@ -4496,11 +4594,13 @@ function World:update_projectiles(dt)
 			if hit then
 				end_x = dir > 0 and math.min(end_x, hit.x - 14) or math.max(end_x, hit.x + 34)
 			end
-			if hit_rolling_ball(self, p, start_x, start_y, end_x, p.y) then
+			if in_lane and hit_rolling_ball(self, p, start_x, start_y, end_x, p.y) then
 				table.remove(self.projectiles, i)
 				goto next_projectile
 			end
-			pass_torchwood(p, plant_rows[p.row], start_x, end_x, dir)
+			if in_lane then
+				pass_torchwood(p, plant_rows[p.row], start_x, end_x, dir)
+			end
 			if hit then
 				p.hits = p.hits or {}
 				p.hits[hit.id] = true
@@ -4577,15 +4677,23 @@ function World:attack_brain(z, damage, dt)
 		return true
 	end
 	z.state = "attack"
-	if not z.brain_bite_timer then
-		z.brain_bite_timer = BRAIN_BITE_INTERVAL
-		return false
+	if z.kind == "SnorkleZombie" and snorkel_in_water(self, z) then
+		local bites = update_snorkel(self, z, true, dt)
+		if bites == 0 then
+			return false
+		end
+		damage = damage * bites
+	else
+		if not z.brain_bite_timer then
+			z.brain_bite_timer = BRAIN_BITE_INTERVAL
+			return false
+		end
+		z.brain_bite_timer = z.brain_bite_timer - dt
+		if z.brain_bite_timer > 1e-9 then
+			return false
+		end
+		z.brain_bite_timer = z.brain_bite_timer + BRAIN_BITE_INTERVAL
 	end
-	z.brain_bite_timer = z.brain_bite_timer - dt
-	if z.brain_bite_timer > 1e-9 then
-		return false
-	end
-	z.brain_bite_timer = z.brain_bite_timer + BRAIN_BITE_INTERVAL
 	local hp = math.max(0, self.brain_hp[row] - damage)
 	self.brain_hp[row] = hp
 	if hp > 0 then
@@ -5233,10 +5341,16 @@ function World:update_zombies(dt)
 				if target then
 					z.state = "attack"
 					z.brain_bite_timer = nil
-					damage_zombie(self, target, def.dps * rage * cold * dt, "charmed")
+					local bites = z.kind == "SnorkleZombie" and update_snorkel(self, z, true, dt * cold)
+					if bites ~= 0 then
+						damage_zombie(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * rage, "charmed")
+					end
 					goto continue
 				elseif z.charmed then
 					z.state = "walk"
+					if z.kind == "SnorkleZombie" then
+						update_snorkel(self, z, false, dt * cold)
+					end
 					local cells = zombie_move_cells(self, z, def)
 					if z.kind == "MachineNutZombie" then
 						local slope = self.board:slope_offset(z.x) > 0 and 0.5 or 1
@@ -5377,9 +5491,16 @@ function World:update_zombies(dt)
 							emit(self, { type = "zombie_shoot", kind = z.kind, row = z.row, x = z.x, y = z.y })
 						end
 					end
+					local bites
+					if z.kind == "SnorkleZombie" and (target or not (self.iz and z.x <= brain_x and not z.moving_right)) then
+						bites = update_snorkel(self, z, target ~= nil, dt * cold)
+					end
 					if target then
 						z.state = "attack"
 						z.brain_bite_timer = nil
+						if bites == 0 then
+							goto continue
+						end
 						-- 寒冷同时降低啃咬速度（客户端 0 级寒冷攻击速度减半）。
 						local hypnotized = target.kind == "HypnoShroom" and not target.asleep
 						if hypnotized then
@@ -5392,7 +5513,7 @@ function World:update_zombies(dt)
 								z.state = "walk"
 							end
 						else
-							damage_plant(self, target, def.dps * rage * cold * dt, "zombie_damage")
+							damage_plant(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * rage, "zombie_damage")
 						end
 						local target_def = Rules.plants[target.kind]
 						if target_def and target_def.thorns then
@@ -5661,6 +5782,11 @@ function World:hash()
 			mix(q(p.magnet_blover_age))
 		end
 		mix(q(p.lunge))
+		if p.kind == "ThreePeater" then
+			mix(q(p.timer))
+			mix(q(p.threepeater_shot_at))
+			mix(q(p.threepeater_extra_at))
+		end
 		if p.squash_started then
 			mix(q(p.squash_started))
 			mix(p.squash_target and p.squash_target.id or 0)
@@ -5755,6 +5881,11 @@ function World:hash()
 		mix(code_of(z.state))
 		mix(q(z.slow_timer))
 		mix(q(z.freeze_timer))
+		if z.snorkel_phase then
+			mix(code_of(z.snorkel_phase))
+			mix(q(z.snorkel_time))
+			mix(z.snorkel_exposed and 1 or 0)
+		end
 		if z.squash_launch_vy then
 			mix(q(z.squash_launch_vy))
 			mix(q(z.squash_launch_height))
@@ -5955,6 +6086,9 @@ function World:hash()
 		end
 		if p.end_x then
 			mix(q(p.end_x))
+		end
+		if p.threepeater_y then
+			mix(q(p.threepeater_y))
 		end
 	end
 	mix(#self.suns)

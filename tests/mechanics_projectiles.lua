@@ -161,15 +161,45 @@ do
 end
 
 do
-	local w = H.world({ scene = "Pool", deck = { "ThreePeater" } })
-	local plant = H.plant(w, "ThreePeater", 2, 6)
-	z(w, "NormalZombie", 6, 7)
-	w:fire_projectile(plant, Rules.plants.ThreePeater)
-	local count = {}
-	for _, pea in ipairs(w.projectiles) do
-		count[pea.row] = (count[pea.row] or 0) + 1
+	for _, row in ipairs({ 1, 6 }) do
+		local w = H.world({ scene = "Pool", deck = { "ThreePeater" } })
+		local plant = H.plant(w, "ThreePeater", 2, row)
+		local side = row == 1 and 2 or 5
+		local target = z(w, "NormalZombie", side, 8)
+		H.tick(w, 1 / 60)
+		H.check("相邻行触发三线射击准备 " .. row, plant.anim == "shoot" and #w.projectiles == 0)
+		H.tick(w, 27 / 60)
+		H.eq("射击动画事件前没有子弹 " .. row, #w.projectiles, 0)
+		H.tick(w, 1 / 60)
+		H.check("边行先发本行和相邻行各一颗 " .. row, #w.projectiles == 2
+			and w.projectiles[1].row == row and w.projectiles[2].row == side
+			and w.projectiles[1].dmg == 20 and w.projectiles[2].dmg == 20)
+		local pea = w.projectiles[2]
+		local distance = pea and math.abs(pea.y - w.projectiles[1].y) or math.huge
+		if pea then
+			local unit = w.board.cw / 1.35
+			local muzzle_y = w.projectiles[1].y + unit * 0.1
+			local lane_y = w.board:row_bottom(side) - unit
+			H.near("侧线豌豆从本行枪口起飞并向相邻行偏转 " .. row, pea.y,
+				muzzle_y + (lane_y - muzzle_y) * Rules.pea_speed / (60 * unit))
+		end
+		H.tick(w, 11 / 60)
+		H.check("补发前一帧只有两颗，侧线豌豆已偏向相邻行 " .. row,
+			pea and #w.projectiles == 2 and math.abs(pea.y - w.projectiles[1].y) > distance)
+		H.tick(w, 1 / 60)
+		H.check("边行补偿在 0.2 秒后射向本行 " .. row, #w.projectiles == 3
+			and w.projectiles[3].row == row and w.projectiles[3].dmg == 20)
+		H.tick(w, 3.25)
+		H.check("相邻行实际承受射击伤害 " .. row, hp_lost(target) > 0)
 	end
-	H.check("边路失去的一发补发到本行", #w.projectiles == 3 and count[6] == 2 and count[5] == 1)
+end
+
+do
+	local w = H.world({ scene = "Pool", deck = { "ThreePeater" } })
+	local plant = H.plant(w, "ThreePeater", 3, 1)
+	local behind = z(w, "NormalZombie", 1, 3)
+	behind.x = plant.x - 1
+	H.check("三线不被贴在身后的僵尸触发", not w:fire_projectile(plant, Rules.plants.ThreePeater))
 end
 
 H.section("潜水")
@@ -193,12 +223,30 @@ do
 
 	snorkel.x = pea.x + 20
 	w:update_zombies(1 / 60)
-	H.check("潜水僵尸啃食时浮起并可被平射锁定", snorkel.state == "attack"
+	H.check("潜水僵尸接触植物后先上浮，平射仍无法锁定",
+		snorkel.snorkel_phase == "uptoeat" and not w:fire_projectile(pea, Rules.plants.PeaShooter))
+	local plant_hp = pea.hp
+	for _ = 1, 66 do w:update_zombies(1 / 60) end
+	H.check("上浮结束前尚未造成伤害", pea.hp == plant_hp and not w:fire_projectile(pea, Rules.plants.PeaShooter))
+	w:update_zombies(1 / 60)
+	H.check("进入啃咬片段时浮起并可被平射锁定", snorkel.snorkel_phase == "eat"
 		and w:fire_projectile(pea, Rules.plants.PeaShooter))
+	for _ = 1, 26 do w:update_zombies(1 / 60) end
+	H.eq("动画第一次啃咬前植物仍满血", pea.hp, plant_hp)
+	w:update_zombies(1 / 60)
+	H.eq("第一次啃咬扣 50 韧性", pea.hp, plant_hp - 50)
+	for _ = 1, 33 do w:update_zombies(1 / 60) end
+	H.eq("同一段动画的第二次啃咬再扣 50 韧性", pea.hp, plant_hp - 100)
+
 	w:remove_plant(pea, "shovel")
 	w:remove_plant(w:plant_at(2, 3), "shovel")
 	w:update_zombies(1 / 60)
-	H.check("移除当前目标后潜水僵尸继续下潜", snorkel.state == "walk"
+	H.check("移除目标开始入水，下潜过程仍可命中", snorkel.snorkel_phase == "backtoswim"
+		and w:fire_projectile(pea, Rules.plants.PeaShooter))
+	for _ = 1, 64 do w:update_zombies(1 / 60) end
+	H.check("返回游泳前一帧仍暴露", snorkel.snorkel_exposed)
+	w:update_zombies(1 / 60)
+	H.check("切回游泳时重新免疫平射", snorkel.state == "walk" and not snorkel.snorkel_phase
 		and not w:fire_projectile(pea, Rules.plants.PeaShooter))
 end
 

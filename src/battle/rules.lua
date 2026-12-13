@@ -16,6 +16,7 @@ local TUNED_PLANTS = {
 	},
 	SunFlower = { cost = 50, cd = 7.5, hp = 300, sun = 25, interval = 24, first = 7 },
 	WallNut = { cost = 50, cd = 30, hp = 4000 },
+	ThreePeater = { first = 0 },
 	CherryBomb = { cost = 150, cd = 50, hp = 300, explode = 1800, fuse = 1.2 },
 	SnowPea = {
 		cost = 175, cd = 7.5, hp = 300, dmg = 20, interval = 1.4, first = 0.8,
@@ -31,6 +32,8 @@ local FALLBACK_ZOMBIES = {
 
 local Rules = {}
 Rules.bungi_grab_time = 41 / 60
+Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }
+Rules.snorkel_bites = { 40 / 60, 90 / 60 }
 -- 4.1 动画控制器的退出时间及片段事件，均从当前片段开始计。
 Rules.squash = {
 	look = 1.5 * 5 / 6,

@@ -996,6 +996,15 @@ do
 	check("海豚骑士翻越前骑乘，翻越后游泳",
 		Actors.state_for({ kind = "Dolphinrider", state = "walk", in_water = true }, dolphin) == "ride"
 		and Actors.state_for({ kind = "Dolphinrider", state = "walk", in_water = true, vaulted = true }, dolphin) == "swim")
+	local snorkel = { kind = "SnorkleZombie", state = "attack", in_water = true, snorkel_phase = "uptoeat" }
+	local snorkel_rig = rig_with { swim = true, uptoeat = true, eat = true, backtoswim = true }
+	check("潜水僵尸找到目标后先播放上浮动画", Actors.state_for(snorkel, snorkel_rig) == "uptoeat")
+	snorkel.snorkel_phase = "eat"
+	check("潜水僵尸冒头后播放水面啃咬动画", Actors.state_for(snorkel, snorkel_rig) == "eat")
+	snorkel.state, snorkel.snorkel_phase = "walk", "backtoswim"
+	check("潜水僵尸失去目标后先播放入水动画", Actors.state_for(snorkel, snorkel_rig) == "backtoswim")
+	snorkel.snorkel_phase = nil
+	check("潜水僵尸下潜后恢复游泳动画", Actors.state_for(snorkel, snorkel_rig) == "swim")
 	local giant = rig_with { throw = true }
 	local imp = rig_with { thrown = true, land = true }
 	check("巨人投掷与小鬼腾空、落地使用各自的动画",
