@@ -2785,13 +2785,16 @@ do
 			battle.host:advance()
 			click_cell(4, 3)
 			check("点击玉米炮副格进入瞄准", battle.tool == "cannon")
-			click_cell(8, 1)
+			local aim_x = math.floor(w.board:col_center(3) + 20)
+			local aim_y = math.floor(w.board:row_bottom(1) - w.board.ch / 2 + 12)
+			battle:mouse_button(app, 0, 1, aim_x, w.board:screen_y(aim_x, aim_y))
 			battle.host:advance()
 			check("瞄准刚确认时等待射击动画", #w.projectiles == 0)
 			for _ = 1, 113 do battle.host:advance() end
 			local shot = w.projectiles[1]
-			check("屋顶落点经鼠标投影进入发炮命令", shot and shot.kind == "cannon"
-				and shot.arc_target.x == w.board:col_center(8) and shot.arc_target.row == 1)
+			check("屋顶斜坡上保留鼠标的格内落点", shot and shot.kind == "cannon"
+				and shot.arc_target.x == aim_x and shot.arc_target.row == 1
+				and shot.arc_target.y - w.board.ch / 2 == aim_y)
 			local giant = assert(w:spawn_zombie("IronGargantuar", 4))
 			giant.x = w.board:col_center(6)
 			for _, card in ipairs(battle.hud.cards) do

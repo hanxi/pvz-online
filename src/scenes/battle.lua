@@ -1971,12 +1971,14 @@ function M:mouse_button(app, button, state, x, y)
 	end
 
 	if self.tool == "cannon" then
-		local col, row = self.board:screen_cell_at(x, y)
+		local aim_x, aim_y = math.floor(x), math.floor(board_y + 1e-9)
+		local col, row = self.board:cell_at(aim_x, aim_y)
 		if col then
 			local from = self.cannon_from
 			if from and self.world:cannon_is_ready(from.col, from.row) then
 				self:do_cmd {
 					k = "fire_cannon", from_col = from.col, from_row = from.row, col = col, row = row,
+					x = aim_x, y = aim_y,
 				}
 			end
 			self.tool, self.cannon_from = nil, nil

@@ -1698,6 +1698,10 @@ do
 	local friendly = w:spawn_zombie("NormalZombie", 3)
 	friendly.x, friendly.charmed = z.x, true
 	local aimed_at = w.time
+	H.check("命令落点与格号不一致时保留已装填的炮弹",
+		not Host.apply_cmd(w, { k = "fire_cannon", from_col = 5, from_row = 3, col = 8, row = 3,
+			x = math.floor(w.board:col_center(7)), y = math.floor(w.board:row_bottom(3) - w.board.ch / 2) })
+		and w:cannon_is_ready(5, 3))
 	H.check("可点击玉米炮任意一格，再经 Host 指定落点",
 		Host.apply_cmd(w, { k = "fire_cannon", from_col = 5, from_row = 3, col = 8, row = 3 }))
 	H.check("瞄准确认后立刻锁定炮位并开始下一轮装填",
@@ -1707,7 +1711,23 @@ do
 	H.eq("等待入膛状态退出且到离膛事件前一帧", #w.projectiles, 0)
 	advance_plants(1)
 	H.eq("发射动作第 104 帧生成一枚炮弹", #w.projectiles, 1)
-	w:update_projectiles(2)
+	local shot = w.projectiles[1]
+	local far_flight = shot.travel
+	local hp_before = z.hp
+	w:update_projectiles(59 / 60)
+	H.check("玉米炮弹升空时留在炮身上方", shot.x == shot.start_x and shot.y < shot.start_y
+		and z.hp == hp_before)
+	w:update_projectiles(1 / 60)
+	H.check("满一秒后转到目标正上方", shot.x == z.x and z.hp == hp_before)
+	local apex_y = shot.y
+	w:update_projectiles(0.2)
+	H.check("炮弹已经垂直下落且尚未造成伤害",
+		shot.x == z.x and shot.y > apex_y and z.hp == hp_before and #w.projectiles == 1)
+	w:update_projectiles(math.max(0, far_flight - 1.2))
+	local explosion = w.events[#w.events]
+	H.check("爆炸效果出现在所瞄准的位置",
+		explosion and explosion.type == "explode" and explosion.x == z.x
+		and explosion.y == w.board:row_bottom(3) - w.board.ch / 2)
 	H.eq("玉米炮在指定位置造成 1800 伤害", z.hp, z.max_hp - 1800)
 	H.eq("玉米炮灰烬伤害可击杀本体恰好剩 1800 韧性的铁门僵尸", armored.state, "die")
 	H.eq("玉米炮伤害范围排除矩形四角", outside.hp, outside.max_hp)
@@ -1716,6 +1736,15 @@ do
 	w.fertilizer_stock = 1
 	H.check("给满血装填中的玉米炮施肥可缩短倒计时", w:fertilize(4, 3)
 		and math.abs(cannon.cannon_ready_at - w.time - 0.5 - 65 / 60) < 1e-9)
+	advance_plants(95)
+	H.check("可瞄准同一高度的近处", w:fire_cannon(5, 3, 6, 3))
+	advance_plants(114)
+	local near = w.projectiles[1]
+	H.check("同一高度的远近落点飞行时间相同", near and math.abs(near.travel - far_flight) < 1e-9)
+	if near then w:update_projectiles(near.travel) end
+	advance_plants(40)
+	w.fertilizer_stock = 1
+	assert(w:fertilize(4, 3))
 	advance_plants(95)
 	H.check("施肥后仍须经过入膛才可再次确认落点", w:fire_cannon(5, 3, 9, 3))
 	H.check("从副格铲除后两盆仍可种植", Host.apply_cmd(w, { k = "shovel", col = 5, row = 3 })

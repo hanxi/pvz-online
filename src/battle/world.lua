@@ -31,6 +31,8 @@ local CANNON_PUSH_READY = 65 / 60
 local CANNON_PUSH_EXIT = 75 / 60
 local CANNON_RELEASE = 104 / 60
 local CANNON_SHOOT_EXIT = 135 / 60
+local CANNON_ASCENT_TIME = 1
+local CANNON_TIP_LENGTH = 3.24 * 0.842775 * 0.4
 local IMP_THROW_MIN_COLUMN = (3 + 5.6) / 1.35 -- 原版 Unity 横坐标须大于 3，首列左边界为 −5.6。
 local IMP_THROW_OFFSET = 8.15 * 0.38 / 1.35 -- 巨人的 Shoot 挂点按骨架根节点比例换算。
 local IMP_RELEASE_TIME = 135 / 60
@@ -2766,17 +2768,48 @@ function World:cannon_is_ready(col, row)
 		and plant.cannon_ready_at <= self.time + 1e-9, plant
 end
 
-function World:fire_cannon(from_col, from_row, col, row)
+function World:fire_cannon(from_col, from_row, col, row, x, y)
 	col, row = math.tointeger(col), math.tointeger(row)
 	local ready, plant = self:cannon_is_ready(from_col, from_row)
-	if not ready or not col or not row or col < 1 or col > self.board.cols or row < 1 or row > self.board.rows then
+	local board = self.board
+	if not ready or not col or not row or col < 1 or col > board.cols or row < 1 or row > board.rows then
 		return false
+	end
+	if x == nil and y == nil then
+		-- 旧命令只给行列，仍按格中心瞄准。
+		x, y = board:col_center(col), board:row_bottom(row) - board.ch / 2
+	else
+		x, y = math.tointeger(x), math.tointeger(y)
+		if not x or not y then
+			return false
+		end
+		local aim_col, aim_row = board:cell_at(x, y)
+		if aim_col ~= col or aim_row ~= row then
+			return false
+		end
 	end
 	-- 入膛事件会先开放瞄准，射击动作仍须等入膛状态退出。
 	local push_exit_at = plant.cannon_ready_at - CANNON_PUSH_READY + CANNON_PUSH_EXIT
-	plant.cannon_shot = { col = col, row = row, start_at = math.max(self.time, push_exit_at) }
+	plant.cannon_shot = {
+		-- 僵尸用行底坐标结算，格中心瞄准与同行僵尸保持同一纵坐标。
+		target = { id = 0, x = x, y = y + board.ch / 2, row = row },
+		start_at = math.max(self.time, push_exit_at),
+	}
 	plant.cannon_ready_at = self.time + CANNON_RELOAD + CANNON_PUSH_READY
 	return true
+end
+
+local function launch_cannon(self, plant, target, damage)
+	local board = self.board
+	local p = launch_arc(self, "cannon", plant, target, damage)
+	local row_height = (board.rows == 6 or board.slope ~= 0) and 1.45 or 1.67
+	local unit = board.ch / row_height
+	-- 换到落点上方时保留屏幕高度，直到下降中的炮尖越过瞄准点。
+	local origin_y = board:screen_y(p.start_x, p.start_y)
+	p.cannon_apex = origin_y - 2 * board.rows * unit * CANNON_ASCENT_TIME
+	p.cannon_end = board:screen_y(target.x, target.y - board.ch / 2) - CANNON_TIP_LENGTH * unit
+	p.cannon_fall_speed = 3 * board.rows * unit
+	p.travel = CANNON_ASCENT_TIME + math.max(0, (p.cannon_end - p.cannon_apex) / p.cannon_fall_speed)
 end
 
 local function update_cannon(self, plant, def)
@@ -2787,12 +2820,10 @@ local function update_cannon(self, plant, def)
 			plant.anim = "charge"
 			return
 		end
-		if shot.col and elapsed >= CANNON_RELEASE - 1e-9 then
-			local target = { id = 0, x = self.board:col_center(shot.col), y = self.board:row_bottom(shot.row),
-				row = shot.row }
-			launch_arc(self, "cannon", plant, target, def.dmg)
+		if shot.target and elapsed >= CANNON_RELEASE - 1e-9 then
+			launch_cannon(self, plant, shot.target, def.dmg)
 			emit(self, { type = "shoot", kind = plant.kind, x = plant.x, y = plant.y })
-			shot.col = nil
+			shot.target = nil
 		end
 		if elapsed < CANNON_SHOOT_EXIT - 1e-9 then
 			plant.anim = "shooting"
@@ -3893,6 +3924,18 @@ local function hit_rolling_ball(self, p, x, y, to_x, to_y)
 	return false
 end
 
+local function move_cannon_projectile(board, p, progress)
+	local elapsed = progress * p.travel
+	if elapsed < CANNON_ASCENT_TIME - 1e-9 then
+		p.y = p.start_y - (2 / 3) * p.cannon_fall_speed * elapsed
+	else
+		p.x = p.arc_target.x
+		local screen_y = progress == 1 and p.cannon_end
+			or p.cannon_apex + p.cannon_fall_speed * (elapsed - CANNON_ASCENT_TIME)
+		p.y = screen_y - board:slope_offset(p.x)
+	end
+end
+
 function World:update_projectiles(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	for i = #self.projectiles, 1, -1 do
@@ -3904,10 +3947,14 @@ function World:update_projectiles(dt)
 			local progress = p.progress + dt / p.travel
 			local t = progress >= 1 - 1e-9 and 1 or progress
 			p.progress = t
-			p.x = p.start_x + (target.x - p.start_x) * t
-			local ty = target.y - self.board.ch * 0.45
-			local lift = p.kind == "melon" and MELON_GRAVITY / 2 * p.travel^2 or 4
-			p.y = p.start_y + (ty - p.start_y) * t - self.board.ch * lift * t * (1 - t)
+			if p.kind == "cannon" then
+				move_cannon_projectile(self.board, p, t)
+			else
+				p.x = p.start_x + (target.x - p.start_x) * t
+				local ty = target.y - self.board.ch * 0.45
+				local lift = p.kind == "melon" and MELON_GRAVITY / 2 * p.travel^2 or 4
+				p.y = p.start_y + (ty - p.start_y) * t - self.board.ch * lift * t * (1 - t)
+			end
 			if t == 1 then
 				if p.kind == "basketball" or p.kind == "cherry_basketball" then
 					basketball_impact(self, p, target)
@@ -3925,7 +3972,7 @@ function World:update_projectiles(dt)
 							end
 						end
 					end
-					emit(self, { type = "explode", x = p.x, y = p.y })
+					emit(self, { type = "explode", x = target.x, y = target.y - self.board.ch / 2 })
 				elseif p.kind == "gold_bomb" then
 					for index = 1, #self.zombies do
 						local z = self.zombies[index]
@@ -5235,8 +5282,12 @@ function World:hash()
 			mix(p.span_cells[2])
 			if p.cannon_shot then
 				mix(q(p.cannon_shot.start_at))
-				mix(p.cannon_shot.col or 0)
-				mix(p.cannon_shot.row)
+				local target = p.cannon_shot.target
+				mix(target and target.row or 0)
+				if target then
+					mix(q(target.x))
+					mix(q(target.y))
+				end
 			end
 		end
 		if self.money then
@@ -5453,7 +5504,9 @@ function World:hash()
 			if p.kind == "cannon" or p.kind == "basketball" or p.kind == "cherry_basketball" then
 				mix(q(p.arc_target.x))
 			end
-			if p.kind == "melon" then
+			if p.kind == "cannon" then
+				mix(q(p.arc_target.y))
+			elseif p.kind == "melon" then
 				mix(q(p.arc_target.x))
 				mix(q(p.arc_target.y))
 				mix(p.melon_pot and 1 or 0)
