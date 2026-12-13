@@ -1015,6 +1015,10 @@ local function draw_tool_cursor(self, batch, sprite, offset_y)
 end
 
 local function draw_tool_cursor_screen(self, batch)
+	local strike = self.world.hammer_strike
+	if strike and self.world.state == "playing" then
+		self.hammer_marker:draw(batch, strike.x - 14, self.board:screen_y(strike.x, strike.y) - 14)
+	end
 	local part = held_equipment(self)
 	if part then
 		draw_rolling_sprite(batch, EQUIPMENT_ART[part.kind], self.mx, self.my, 58)
@@ -1858,10 +1862,11 @@ end
 
 function M:toggle_hammer()
 	local ready_at = self.world.hammer_ready_at
-	if not ready_at or self.paused or self.tips or self.intro_active or self.world.state ~= "playing" then
+	if not ready_at or self.paused or self.tips or self.intro_active or self.world.hammer_strike
+		or self.world.state ~= "playing" then
 		return
 	end
-	if self.world.time + 1e-9 < ready_at then
+	if not self.world:can_hammer() then
 		toast(self, i18n.t "battle.hammer_wait")
 		audio.play "error"
 		return

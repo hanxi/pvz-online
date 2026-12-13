@@ -2374,18 +2374,46 @@ local function melon_splash_target(zombie)
 		and not zombie.big_jump_vy and not zombie.bungi_timer
 end
 
+function World:can_hammer()
+	return self.hammer_ready_at ~= nil and not self.hammer_strike
+		and self.state == "playing" and self.time + 1e-9 >= self.hammer_ready_at
+end
+
 function World:hammer(x, y)
-	if not self.hammer_ready_at or self.state ~= "playing" or self.time + 1e-9 < self.hammer_ready_at
+	if not self:can_hammer()
 		or not math.tointeger(x) or not math.tointeger(y) or not self.board:cell_at(x, y) then
 		return false
 	end
-	self.hammer_ready_at = self.time + 60
+	self.hammer_strike = { x = x, y = y, at = self.time + Rules.hammer.windup }
+	return true
+end
+
+function World:hammer_overlaps(strike, zombie)
+	local board = self.board
+	local box = Rules.hammer.body_boxes[zombie.kind]
+	if not box then
+		return in_circle(self, { x = strike.x, y = strike.y + board.ch * 0.45 }, zombie, 100 / 135)
+	end
+	-- 对齐 Lua 的脚底锚点和骨架绘制比例，再用原版草坪的横纵格距计算圆与矩形的距离。
+	local scale = board.ch / config.entity.base_cell_h
+	local unit = config.entity.zombie_h * scale / box[6]
+	local cx = zombie.x + box[1] * unit * (zombie.flip and -1 or 1)
+	local cy = zombie.y - (box[2] - box[5]) * unit - (zombie.flying and 26 * scale or 0)
+	local dx = math.max(0, math.abs(strike.x - cx) - box[3] * unit / 2) * 1.35 / board.cw
+	local dy = math.max(0, math.abs(strike.y - cy) - box[4] * unit / 2) * 1.56 / board.ch
+	return dx * dx + dy * dy <= Rules.hammer.radius ^ 2
+end
+
+function World:resolve_hammer()
+	local strike = self.hammer_strike
+	self.hammer_strike = nil
+	local x, y = strike.x, strike.y
 	emit(self, { type = "hammer", x = x, y = y })
 	-- 只结算落锤瞬间在场的目标，避免把同一次锤击生成的盲盒产物也打掉。
-	local center = { x = x, y = y + self.board.ch * 0.45 }
 	for index = 1, #self.zombies do
 		local zombie = self.zombies[index]
-		if hostile(zombie) and not zombie.underground and in_circle(self, center, zombie, 100 / 135) then
+		if hostile(zombie) and not zombie.underground and self:hammer_overlaps(strike, zombie) then
+			self.hammer_ready_at = self.time + Rules.hammer.cooldown
 			local def = Rules.zombies[zombie.kind]
 			if zombie.kind == "KirovZombie" or zombie.bungi_timer then
 				kill_zombie(self, zombie, "hammer")
@@ -2405,7 +2433,6 @@ function World:hammer(x, y)
 			end
 		end
 	end
-	return true
 end
 
 local function zombies_in_rect(self, x, y, rx, ry)
@@ -6310,6 +6337,11 @@ function World:hash()
 	mix(q(self.glove_timer))
 	if self.hammer_ready_at then
 		mix(q(self.hammer_ready_at))
+		if self.hammer_strike then
+			mix(self.hammer_strike.x)
+			mix(self.hammer_strike.y)
+			mix(q(self.hammer_strike.at))
+		end
 	end
 	if self.fertilizer_due then
 		mix(self.fertilizer_stock)
@@ -6655,6 +6687,9 @@ function World:tick(dt)
 	self:update_projectiles(dt)
 	self:update_zombies(dt)
 	self:update_bowling(dt)
+	if self.hammer_strike and self.state == "playing" and self.time + 1e-9 >= self.hammer_strike.at then
+		self:resolve_hammer()
+	end
 	if self.fog then
 		Fog.update(self.fog, self.plants, self.time, dt)
 	end

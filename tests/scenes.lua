@@ -2537,6 +2537,9 @@ do
 		Save.adventure_cleared() == 30 and #Adventure.cards(30) == #Adventure.cards(29))
 
 	local function late_fog_defense(w)
+		if w.level.seed == 20270110 and w:plant(1, 5, "SunFlower") then
+			return
+		end
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and not zombie.charmed then
 				local x = math.floor(zombie.x)
@@ -2588,25 +2591,44 @@ do
 		check(("第 %d 关启用锤子且保留预期旗数"):format(stage), w.hammer_ready_at == 0
 			and battle.hud:hammer_at(1470, 105) and flag_count(w) == (stage == 31 and 2 or 3))
 		if stage == 31 then
-			battle.intro_active, battle.tips = false, nil
+			battle.intro_active = false
+			battle:frame(app, 0)
+			check("第 31 关从空草坪开始，木锤提示显示十秒并允许立即使用工具",
+				#w.plants == 0 and w.sun == 150 and not battle.tips
+				and battle.toast == i18n.t "adventure.hammer_lesson" and battle.toast_t > 9.9 and w.time > 0)
 			battle:key(app, 52, 1)
 			check("第 31 关按 4 拿起锤子", battle.tool == "hammer")
 			local z = assert(w:spawn_zombie("NormalZombie", 2))
 			z.x = w.board:col_center(6)
-			battle:mouse_button(app, 0, 1, z.x, z.y - w.board.ch * 0.45)
+			local x, y = z.x, z.y - w.board.ch * 0.45
+			battle:mouse_button(app, 0, 1, x, y)
+			for _ = 1, 6 do battle.host:advance() end
+			check("挥锤期间锁定点击位置，冷却尚未开始", w.hammer_strike and battle.tool == nil
+				and w.hammer_ready_at == 0 and z.state ~= "die"
+				and w.hammer_strike.x == math.floor(x) and w.hammer_strike.y == math.floor(y))
+			battle:mouse_button(app, 0, 1, 1470, 105)
+			check("挥锤期间点击工具不可再次选中", battle.tool == nil)
 			battle.host:advance()
-			check("点击战场经输入命令落锤并进入冷却", z.state == "die" and battle.tool == nil
+			check("点击战场经输入命令在第七帧落锤并进入冷却", z.state == "die" and not w.hammer_strike
 				and w.hammer_ready_at - w.time > 59.9)
 			battle:mouse_button(app, 0, 1, 1470, 105)
 			check("冷却中点击锤子仍不可选", battle.tool == nil)
 			battle:enter(app, { adventure_stage = stage, picks = picks })
 			w = battle.world
+			local replay = assert(Adventure.plan(31, 75, { 1 }, false))
+			check("二周目第 31 关保留锤子和下一面旗，跳过首轮开场提示",
+				replay.hammer_enabled and not replay.opening_hint and flag_count(World.new(replay)) == 3)
 		end
 		finish_adventure(battle, nil, late_fog_defense)
 		check(("第 %d 关清场并结算奖励"):format(stage),
 			w.state == "won" and first_reward(battle) == (reward or nil)
 			and Save.adventure_cleared() == stage, w.state)
 		Save.reset()
+		if stage == 31 then
+			local unlocked = Adventure.cards(31)
+			check("第 31 关读档保留三叶草主副卡", Save.adventure_cleared() == 31
+				and unlocked[#unlocked - 1].kind == "Blover" and unlocked[#unlocked].secondary)
+		end
 	end
 	local cards = Adventure.cards(33)
 	check("第 33 关读档保留南瓜主副卡", Save.adventure_cleared() == 33
@@ -2994,6 +3016,7 @@ do
 			local roller = w:spawn_zombie("MachineNutZombie", row)
 			roller.machine_type, roller.x = "yellow", w.board:col_center(5)
 			assert(w:hammer(math.floor(roller.x), math.floor(roller.y - w.board.ch * 0.45)))
+			for _ = 1, 7 do w:tick(1 / 60) end
 			for _ = 1, 70 do w:update_bowling(1 / 60) end
 			local part = assert(w.equipment[1])
 			local function pick()

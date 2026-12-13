@@ -440,7 +440,7 @@ function Hud:draw_top(batch, world, scene)
 		local b = HAMMER
 		local remaining = math.ceil(world.hammer_ready_at - world.time - 1e-9)
 		local caption = remaining > 0 and i18n.t("battle.hammer_time", remaining) or i18n.t "battle.hammer"
-		local frame = scene.tool == "hammer" and self.hammer_on or self.hammer_btn
+		local frame = (scene.tool == "hammer" or world.hammer_strike) and self.hammer_on or self.hammer_btn
 		frame:draw(batch)
 		text.draw(batch, 2, caption, b.x, b.y, b.w, b.h, theme.colors.text_ink)
 	end

@@ -442,17 +442,58 @@ do
 	local ally = H.spawn(w, "NormalZombie", 2)
 	local center = w.board:col_center(6)
 	front.x, back.x, balloon.x, distant.x, ally.x = center, center + 50, center + 70, center, center
-	ally.charmed = true
+	ally.charmed, ally.freeze_timer = true, 1
 	local x, y = math.floor(center), math.floor(front.y - w.board.ch * 0.45)
 	H.check("棋盘外的落锤被拒绝且不会进入冷却", not host.apply_cmd(w, { k = "hammer", x = -1, y = y })
 		and w.hammer_ready_at == 0)
+	local strike = { k = "hammer", x = x, y = y }
+	H.check("有效落点排入锤击，挥锤期间拒绝重复输入",
+		host.apply_cmd(w, strike) and not host.apply_cmd(w, strike) and w.hammer_ready_at == 0)
+	H.tick(w, 6 / 60)
+	H.check("木锤前六帧仍未命中", front.hp == front.max_hp and back.hp == back.max_hp and balloon.flying)
+	H.tick_once(w)
 	H.check("锤子范围击中多个敌人，保留范围外及魅惑单位",
-		host.apply_cmd(w, { k = "hammer", x = x, y = y }) and front.state == "die" and back.state == "die"
-		and distant.state ~= "die" and ally.state ~= "die")
+		front.state == "die" and back.state == "die" and distant.state ~= "die" and ally.state ~= "die")
 	H.check("锤子打破气球但保留陆路本体", not balloon.flying and balloon.hp == 270)
-	H.check("冷却未到不能落锤", not host.apply_cmd(w, { k = "hammer", x = x, y = y }) and w.hammer_ready_at == 60)
-	w.time = 60
-	H.check("满 60 秒重新可用", host.apply_cmd(w, { k = "hammer", x = x, y = y }) and w.hammer_ready_at == 120)
+	H.near("冷却从命中帧开始计 60 秒", w.hammer_ready_at - w.time, 60)
+	w.time = w.hammer_ready_at - 1 / 60
+	H.check("冷却最后一帧仍不能落锤", not host.apply_cmd(w, strike))
+	w.time = w.hammer_ready_at
+	H.check("满 60 秒重新可用", host.apply_cmd(w, strike))
+
+	local moving = World.new(level)
+	local leaving = H.spawn(moving, "NormalZombie", 2)
+	leaving.x = center
+	H.check("可以对当前有目标的位置挥锤", host.apply_cmd(moving, strike))
+	leaving.x = center + 2 * moving.board.cw
+	H.tick(moving, 7 / 60)
+	H.check("目标在落锤前离开，砸空不扣血也不消耗冷却",
+		leaving.hp == leaving.max_hp and moving.hammer_ready_at == 0 and host.apply_cmd(moving, strike))
+	leaving.x = center
+	H.tick(moving, 7 / 60)
+	H.check("挥锤后进入落点的僵尸仍会被击中", leaving.state == "die" and not moving:can_hammer())
+
+	local edge = World.new(level)
+	local target = H.spawn(edge, "NormalZombie", 2)
+	target.x, target.freeze_timer = center, 1
+	local left = math.floor(center - edge.board.cw * 0.6)
+	local right = math.floor(center + edge.board.cw * 0.85)
+	assert(edge:hammer(left, y))
+	H.tick(edge, 7 / 60)
+	H.check("仅靠近僵尸根原点时空砸，冷却保持可用", target.hp == target.max_hp and edge:can_hammer())
+	assert(edge:hammer(right, y))
+	H.tick(edge, 7 / 60)
+	H.check("落点能命中远离根原点的身体边缘", target.state == "die" and not edge:can_hammer())
+
+	local recording = host.new(World.new(level))
+	recording:submit(strike)
+	recording:advance()
+	local replay = host.replay(level, recording.log, recording.dt, 1)
+	H.check("尚未落地的锤击可通过输入日志恢复",
+		replay.hammer_strike and replay:hash() == recording.world:hash())
+	local other = World.new(level)
+	other.time = replay.time
+	H.check("待结算的落点会影响状态哈希", replay:hash() ~= other:hash())
 end
 
 H.section("矿工与飞艇")
@@ -1450,6 +1491,7 @@ do
 	local function crush(w, zombie)
 		w.hammer_ready_at = w.time
 		Host.apply_cmd(w, { k = "hammer", x = math.floor(zombie.x), y = math.floor(zombie.y - w.board.ch * 0.45) })
+		H.tick(w, 7 / 60)
 		assert(zombie.state == "die")
 	end
 

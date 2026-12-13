@@ -914,7 +914,7 @@ local stages = {
 	{ level = twenty_eighth_lawn, scene = "NightPool", rewards = { "Plantern" }, opening_hint = "adventure.sun_sea_lesson" },
 	{ level = twenty_ninth_lawn, scene = "NightPool", rewards = { "Cactus" } },
 	{ level = thirtieth_lawn, scene = "NightPool", rewards = { "hammer" }, lumos_lesson = true },
-	{ level = thirty_first_lawn, scene = "NightPool", rewards = { "Blover" }, hint = "adventure.hammer_lesson" },
+	{ level = thirty_first_lawn, scene = "NightPool", rewards = { "Blover" }, first_opening_hint = "adventure.hammer_lesson" },
 	{ level = thirty_second_lawn, scene = "NightPool", rewards = { "StarFruit" }, hint = "adventure.kirov_lesson" },
 	{ level = thirty_third_lawn, scene = "NightPool", rewards = { "Pumpkin" }, hint = "adventure.miner_lesson" },
 	{ level = thirty_fourth_lawn, scene = "NightPool", rewards = { "Magnetshroom" }, hint = "adventure.whale_lesson" },
@@ -1120,7 +1120,7 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.hammer_enabled = (replay or stage > 30) and cleared >= 30
 	level.cattail_unlocked = cleared >= 35
 	level.adventure_hint = cleared < stage and spec.hint or nil
-	level.opening_hint = spec.opening_hint
+	level.opening_hint = spec.opening_hint or (cleared < stage and spec.first_opening_hint or nil)
 	level.pause_for_hint = stage == 35 or spec.gold_lesson or spec.pause_for_hint
 	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
 	if spec.kelp_lesson and cleared < stage then
