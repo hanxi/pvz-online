@@ -124,6 +124,17 @@ if rigs.GloomShroom then
 	check("忧郁菇下一轮喷击重新从攻击动作首帧播放", gloom.state == "attack" and gloom.time == 0)
 end
 
+if rigs.Umbrellaleaf then
+	local plant = { id = 1, kind = "Umbrellaleaf", anim = "block", anim_timer = 0.5 }
+	local world = { plants = { plant }, zombies = {} }
+	actors:update(world, 1 / 60)
+	local umbrella = actors.plants[1].rig
+	check("保护伞撑伞骨架跟随逻辑动作时间", umbrella.state == "block" and umbrella.time == 0.25)
+	plant.anim_timer = 0.75
+	actors:update(world, 1 / 60)
+	check("新一轮撑伞从首帧播放", umbrella.state == "block" and umbrella.time == 0)
+end
+
 if rigs.CobCannon then
 	local plant = { id = 1, kind = "CobCannon", cannon_ready_at = 36, anim = "charge" }
 	local world = { plants = { plant }, zombies = {} }

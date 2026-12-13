@@ -1176,6 +1176,48 @@ end
 
 H.section("投篮车落点")
 do
+	local w = H.world({ scene = "Roof" })
+	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local umbrella = w:place_preplant { id = "Umbrellaleaf", col = 4, row = 2 }
+	local truck = w:spawn_zombie("CatapultZombie", 3)
+	truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.1
+	w:update_zombies(3.4)
+	local dt = 1 / 60
+	local ball = assert(w.projectiles[1])
+	w:update_projectiles(2)
+	H.check("保护伞在落点保留被拦截的篮球并开启撑伞动作",
+		w.projectiles[1] == ball and ball.reflect_wait == 3 * dt and not ball.arc_target
+		and umbrella.anim == "block" and nut.hp == nut.max_hp and umbrella.hp == umbrella.max_hp)
+	local hit_x, vx = ball.x, ball.vx
+	w:update_projectiles(dt)
+	w:update_projectiles(dt)
+	local drop_y = ball.y
+	H.check("反弹前的两帧篮球继续下落", ball.vy and ball.vy > 0 and ball.vx == vx
+		and ball.x < hit_x and ball.reflect_wait > 0)
+	w:update_projectiles(dt)
+	local bottom_y = ball.y
+	H.check("拦截后满 0.05 秒反转竖直速度并加倍水平速度",
+		ball.reflect_wait == 0 and ball.vx == 2 * vx and ball.vy < 0 and bottom_y > drop_y)
+	w:update_projectiles(dt)
+	H.check("反弹篮球可见地向上飞", w.projectiles[1] == ball and ball.y < bottom_y)
+
+	w:update_plants(0.25)
+	local block_left = umbrella.anim_timer
+	w:update_zombies(3.4)
+	local next_ball = w.projectiles[#w.projectiles]
+	w:update_projectiles(2)
+	H.check("仍在撑伞期间可连续拦截，动作计时保持当前相位",
+		block_left == 0.5 and umbrella.anim_timer == block_left
+		and next_ball.reflect_wait == 3 * dt and nut.hp == nut.max_hp)
+	w:update_projectiles(3)
+	H.check("反弹后的篮球退场且全程不扣植物韧性", #w.projectiles == 0 and nut.hp == nut.max_hp)
+	w:update_plants(0.5)
+	w:update_zombies(3.4)
+	w:update_projectiles(2)
+	H.check("收伞后下一次拦截重新撑伞", umbrella.anim == "block" and umbrella.anim_timer == 0.75)
+end
+
+do
 	local w = world()
 	local first = w:place_preplant { id = "WallNut", col = 4, row = 3 }
 	local truck = w:spawn_zombie("CatapultZombie", 3)

@@ -32,6 +32,8 @@ local FALLBACK_ZOMBIES = {
 
 local Rules = {}
 Rules.bungi_grab_time = 41 / 60
+Rules.umbrella_block_time = 45 / 60
+Rules.basketball = { flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5 / 1.56 }
 Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }
 Rules.cabbage = { release = 19 / 60, shoot_exit = 62 / 60 }
 Rules.corn = { release = 20 / 60, shoot_exit = 62 / 60 }

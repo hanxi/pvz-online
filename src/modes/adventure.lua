@@ -815,7 +815,9 @@ end
 
 local function forty_first_lawn()
 	local pre = roof_pots(2, 4)
-	pre[#pre + 1] = { id = "Pot", col = 3, row = 3 }
+	for row = 1, 5 do
+		pre[#pre + 1] = { id = "Pot", col = row == 3 and 3 or 6, row = row }
+	end
 	return {
 		sun = 300, seed = 20270118, pre = pre,
 		waves = {
@@ -950,7 +952,7 @@ local stages = {
 	{ level = thirty_eighth_lawn, scene = "Roof", rewards = { "Cornpult" } },
 	{ level = thirty_ninth_lawn, scene = "Roof", rewards = { "Garlic" } },
 	{ level = fortieth_lawn, scene = "Roof", rewards = { "Umbrellaleaf" } },
-	{ level = forty_first_lawn, scene = "Roof", rewards = { "Marigold" }, hint = "adventure.umbrella_lesson" },
+	{ level = forty_first_lawn, scene = "Roof", rewards = { "Marigold" } },
 	{ level = forty_second_lawn, scene = "Roof", rewards = { "Melonpult" }, hint = "adventure.gold_lesson", gold_lesson = true },
 	{ level = forty_third_lawn, scene = "Roof", rewards = { "CobCannon" } },
 	{ level = forty_fourth_lawn, scene = "Roof" },

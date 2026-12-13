@@ -3361,7 +3361,22 @@ do
 		end
 		if stage == 41 then
 			battle.intro_active = false
-			battle:close_tips()
+			local pot_rows, pool = {}, {}
+			for _, plant in ipairs(w.plants) do
+				if plant.kind == "Pot" then
+					pot_rows[plant.row] = (pot_rows[plant.row] or 0) + 1
+				end
+			end
+			for _, wave in ipairs(w.level.waves) do
+				for _, kind in ipairs(wave.list) do pool[kind] = true end
+			end
+			local count = 0
+			for _ in pairs(pool) do count = count + 1 end
+			check("第 41 关三旗屋顶每行三个花盆并直接入场",
+				#w.plants == 15 and table.concat(pot_rows, ",") == "3,3,3,3,3" and not battle.tips)
+			check("第 41 关编队覆盖五种常规僵尸与旗帜", count == 6 and pool.NormalZombie
+				and pool.ConeZombie and pool.CatapultZombie and pool.BungiZombie
+				and pool.MachineNutZombie and pool.FlagZombie)
 			local col, row = 3, 3
 			local wall = w:place_preplant { id = "WallNut", col = col, row = row }
 			local roller = w:spawn_zombie("MachineNutZombie", row)
@@ -3388,7 +3403,17 @@ do
 			check("在斜坡上点击坚果融合机械碎片，经由战斗命令结算",
 				wall._removed and w:plant_at(col, row).kind == "MachineNut-3" and #w.equipment == 0)
 			local nut = w:place_preplant { id = "WallNut", col = 2, row = 5 }
-			local umbrella = w:place_preplant { id = "Umbrellaleaf", col = 2, row = 4 }
+			local umbrella_slot
+			for i, card in ipairs(w.level.card_slots) do
+				if card.kind == "Umbrellaleaf" then umbrella_slot = i end
+			end
+			battle:key(app, 48 + assert(umbrella_slot), 1)
+			click_roof_cell(2, 4)
+			battle.host:advance()
+			local umbrella = w:plant_at(2, 4)
+			check("第 41 关可在邻行斜坡花盆上使用刚解锁的保护伞",
+				umbrella and umbrella.kind == "Umbrellaleaf" and umbrella.on.kind == "Pot"
+				and umbrella.hp == 1000 and w.sun == 200)
 			local truck = w:spawn_zombie("CatapultZombie", 5)
 			truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.1
 			for _ = 1, 204 do battle.host:advance() end
@@ -3397,7 +3422,13 @@ do
 				and ball.arc_target.col == 2 and ball.arc_target.row == 5)
 			for _ = 1, 120 do battle.host:advance() end
 			check("第 41 关屋顶保护伞拦截飞行两秒的篮球",
-				nut.hp == nut.max_hp and umbrella.anim == "block" and #w.projectiles == 0)
+				nut.hp == nut.max_hp and umbrella.anim == "block" and w.projectiles[1] == ball
+				and ball.reflect_wait and not ball.arc_target)
+			for _ = 1, 4 do battle.host:advance() end
+			battle:frame(app, 0)
+			check("第 41 关反弹篮球向上飞出，保护伞保持全部韧性",
+				w.projectiles[1] == ball and ball.vy < 0 and ball.reflect_wait == 0
+				and umbrella.hp == umbrella.max_hp)
 			battle:mouse_button(app, 0, 1, 1730, 54)
 			local umbrella_x, umbrella_y, umbrella_w, umbrella_h = w.board:screen_cell_rect(2, 4)
 			battle:mouse_button(app, 0, 1, umbrella_x + umbrella_w / 2, umbrella_y + umbrella_h / 2)
@@ -3610,6 +3641,12 @@ do
 			check("领取叶子保护伞后接续第 41 关战前选卡",
 				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 41)
 		end
+		if stage == 41 and w.state == "won" then
+			SWITCH = nil
+			click_button(battle, battle.result_buttons[1])
+			check("领取金盏花后接续第 42 关战前选卡",
+				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 42)
+		end
 		Save.reset()
 		if stage == 37 then
 			local unlocked = Adventure.cards(37)
@@ -3635,6 +3672,12 @@ do
 			check("第 40 关读档保留叶子保护伞主副卡", Save.adventure_cleared() == 40
 				and primary.kind == "Umbrellaleaf" and not primary.secondary
 				and secondary.kind == "Umbrellaleaf" and secondary.secondary and secondary.cost == 2 * primary.cost)
+		elseif stage == 41 then
+			local unlocked = Adventure.cards(41)
+			local primary, secondary = unlocked[#unlocked - 1], unlocked[#unlocked]
+			check("第 41 关读档保留金盏花主副卡", Save.adventure_cleared() == 41
+				and primary.kind == "Marigold" and not primary.secondary
+				and secondary.kind == "Marigold" and secondary.secondary and secondary.cost == 2 * primary.cost)
 		end
 	end
 	cards = Adventure.cards(44)

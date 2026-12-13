@@ -394,17 +394,17 @@ Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体�
 
 ### 第 41 关屋顶保护伞与反弹篮球
 
-首周目为五行十列白天屋顶，300 起始阳光，30 波三旗，战前选卡，首通解锁金盏花。`WaveManager.InitAdvWave` 的表项为 30。`InitZombieList.AdvantureZombieTypeSpawn`（`0x2436e68–0x2436f10`，共享尾段 `0x2437284`）登记 0、2、45、31、40，即普僵、路障、蹦极、投篮车、机械保龄球。屋顶通用初始化放置 15 个花盆，`TutorManager.Update` 对 41 走默认返回。Lua 现有出怪覆盖这五种僵尸和旗帜，预置 11 个花盆并自绘保护伞说明。 [第 41 关](https://wiki.biligame.com/pvzrh/冒险模式_第41关)
+首周目为五行十列白天屋顶，300 起始阳光，30 波三旗，战前选卡，首通解锁金盏花。`WaveManager.InitAdvWave` 的表项为 30。`InitZombieList.AdvantureZombieTypeSpawn`（`0x2436e68–0x2436f10`，共享尾段 `0x2437284`）登记 0、2、45、31、40，即普僵、路障、蹦极、投篮车、机械保龄球。屋顶通用初始化放置 15 个花盆，`TutorManager.Update` 对 41 走默认返回。Lua 编队覆盖这五种僵尸和旗帜，每行预置三个花盆，选卡后直接进入战斗。 [第 41 关](https://wiki.biligame.com/pvzrh/冒险模式_第41关)
 
 - 普通叶子保护伞的配表为 100 阳光、7.5 秒冷却、1000 韧性。`Bullet.Blocked`（`0x26afbac–0x26afbc0`）以被击中的植物为中心调用 `Lawnf.Get3x3Plants`。拦截普通篮球消耗 0 韧性。蹦极另走 `BlockBungi`，在抓取前就可以被弹走。 [叶子保护伞](https://wiki.biligame.com/pvzrh/叶子保护伞)
-- `Umbrellaleaf.Block`（`0x21a20f8–0x21a2150`）先禁用篮球碰撞器，再启动 `DelayBlock`。 `DelayBlock.MoveNext`（`0x21a2540`）等待 2.5 个固定物理帧。APK 的 `TimeManager` 给出每帧 0.02 秒，因此反弹的等待阈值为 0.05 秒。之后把篮球的水平速度翻倍、垂直速度反向（`0x21a25f0–0x21a2610`）。Lua 目前在拦截后直接移除篮球。
-- 普通保护伞预制体 130063 使用控制器 6803，`block` 片段 5023 在第 0 帧触发 `BlockStart`，第 45 帧（0.75 秒）触发 `BlockOver` 和 `AllBlockOver`。后者清除 `blocking` 状态（`0x21a252c`）。收伞后恢复触发撑伞动作，持续拦截期间的篮球照常结算。
+- `Umbrellaleaf.Block`（`0x21a20f8–0x21a2150`）先禁用篮球碰撞器，再启动 `DelayBlock`。 `DelayBlock.MoveNext`（`0x21a2540`）等待 2.5 个固定物理帧。APK 的 `TimeManager` 给出每帧 0.02 秒，因此反弹的等待阈值为 0.05 秒。之后把篮球的水平速度翻倍、垂直速度反向（`0x21a25f0–0x21a2610`）。Lua 在约定落点拦截，按 60 Hz 推进反弹。球保持纯视觉运动，飞出棋盘边界或再次落地时清除。
+- 普通保护伞预制体 130063 使用控制器 6803，`block` 片段 5023 在第 0 帧触发 `BlockStart`，第 45 帧（0.75 秒）触发 `BlockOver` 和 `AllBlockOver`。后者清除 `blocking` 状态（`0x21a252c`）。收伞后恢复触发撑伞动作，持续拦截期间的篮球照常结算。Lua 骨架和拦截逻辑共用 0.75 秒撑伞进度。
 
 ### 投篮车的锁定、飞行与落点
 
 `CatapultZombie` 构造函数在 `0x225b540–0x225b544` 写入 25 发。`CataUpdate`（`0x225b0d8`）检查剩余弹量、载具位置和魅惑状态。`SearchPlantUpdate` 在 `0x225b2c4–0x225b354` 选取同路且在车前、水平距离最远的植物，跳过浮空、地刺类及由 `TypeMgr.IsPickaxeStar` 判定的植物。同一距离保留最先遍历到的候选。有可用候选时，仅在 `_target` 为空时写入新目标（`0x225b3bc–0x225b3f0`）。`AnimShoot` 成功发射后清空 `_target`。Lua 保留基准 3.4 秒发射间隔，以屋顶网格坐标近似允许投篮的区间。 [投篮车僵尸](https://wiki.biligame.com/pvzrh/投篮车僵尸)
 
-普通投篮的 `0x225a6dc–0x225a75c` 扣除一发弹药、设置 60 伤害，并向 `Bullet.ThrowTo(Plant, …)` 传入 2 秒飞行时间。爆破型的 `0x225b6f0–0x225b710` 在剩余弹量大于 20 时发篮球，之后改发 `Bullet_superCherry`，依旧传入 2 秒（`0x225b7b0–0x225b7d8`）。`Bullet.ThrowTo`（`0x26b0dcc`）读取发射时的目标位置，并调用 `SetSpeed` 解算抛物线。Lua 固定落点，允许到达时击中该格补种的植物。爆炸樱桃可以在空地引爆，见 `Bullet_superCherry.HitLand`（`0x20450d4`）。爆炸对普通植物的 1000 伤害由 `BombCherry` 初始化（`0x206c8a8`）。Lua 以十字相邻格和当前斜坡投影模拟命中，Unity 碰撞体与动画的首发帧仍待实测。 [爆破投篮车](https://wiki.biligame.com/pvzrh/爆破投篮车僵尸)
+普通投篮的 `0x225a6dc–0x225a75c` 扣除一发弹药、设置 60 伤害，并向 `Bullet.ThrowTo(Plant, …)` 传入 2 秒飞行时间。爆破型的 `0x225b6f0–0x225b710` 在剩余弹量大于 20 时发篮球，之后改发 `Bullet_superCherry`，依旧传入 2 秒（`0x225b7b0–0x225b7d8`）。`Bullet.ThrowTo`（`0x26b0dcc`）读取发射时的目标位置，并调用 `SetSpeed` 解算抛物线。 `0x26c8070–0x26c8074` 使用物理重力的 1.5 倍，Lua 按每行 1.56 Unity 单位换算。Lua 固定落点，允许到达时击中该格补种的植物。爆炸樱桃可以在空地引爆，见 `Bullet_superCherry.HitLand`（`0x20450d4`）。爆炸对普通植物的 1000 伤害由 `BombCherry` 初始化（`0x206c8a8`）。Lua 以十字相邻格和当前斜坡投影模拟命中，Unity 碰撞体与动画的首发帧仍待实测。 [爆破投篮车](https://wiki.biligame.com/pvzrh/爆破投篮车僵尸)
 
 抛射物碰到植物时，`Bullet.Blocked` 在 `0x26afbac–0x26afbc0` 查询目标格附近的三乘三格。叶子保护伞拦下篮球后无自损，拦下 `Bullet_superCherry` 时在 `0x21a2280–0x21a22c8` 承受 100 伤害。两个投篮车型号均被 `Bullet.AllowSputter` 排除，普通型的 31 号在 `0x26b1598–0x26b15b8` 的掩码内，爆破型的 112 号在 `0x26b1560–0x26b1564` 被排除。火焰豌豆直击仍结算，溅射不会由投篮车触发或伤到它。 [叶子保护伞](https://wiki.biligame.com/pvzrh/叶子保护伞)
 

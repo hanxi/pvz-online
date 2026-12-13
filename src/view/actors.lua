@@ -318,6 +318,11 @@ function Actors:update(world, dt)
 				rig:play("attack", true)
 				rig.time = math.max(0, Rules.plants.GloomShroom.interval - plant.anim_timer)
 				anim_dt = 0
+			elseif plant.anim == "block" and rig:has_state("block") then
+				rig:play("block", true)
+				rig.time = math.max(0, Rules.umbrella_block_time - plant.anim_timer)
+				rig.blend_from = nil
+				anim_dt = 0
 			elseif plant.kind == "SunSeaShroom" and plant.sun_sea_stage then
 				local stage = plant.sun_sea_stage
 				local growing = plant.anim == "grow1" or plant.anim == "grow2"

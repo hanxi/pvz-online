@@ -1738,7 +1738,9 @@ local function umbrella_for(self, col, row)
 end
 
 local function umbrella_block(self, plant)
-	plant.anim, plant.anim_timer = "block", 0.6
+	if plant.anim ~= "block" then
+		plant.anim, plant.anim_timer = "block", Rules.umbrella_block_time
+	end
 	emit(self, { type = "umbrella", x = plant.x, y = plant.y })
 end
 
@@ -4733,7 +4735,13 @@ local function basketball_impact(self, p, landing)
 				self:remove_plant(umbrella, "zombie_damage")
 			end
 		end
-		return
+		-- 拦截时保留当前位置和落地速度，禁用碰撞后再施加反弹。
+		local height = self.board.ch * 0.45
+		local gravity = self.board.ch * Rules.basketball.gravity
+		p.vx = (landing.x - p.start_x) / p.travel
+		p.vy = (landing.y - height - p.start_y) / p.travel + gravity * p.travel / 2
+		p.reflect_wait, p.arc_target = Rules.basketball.reflect_wait, nil
+		return true
 	end
 	local function hit(plant)
 		local damage = cherry and plant.kind == MACHINE_NUT and p.dmg / 2 or p.dmg
@@ -4761,6 +4769,28 @@ local function basketball_impact(self, p, landing)
 	if target or cherry then
 		emit(self, { type = cherry and "explode" or "hit", kind = p.kind, x = p.x, y = p.y })
 	end
+end
+
+function World:update_reflected_basketball(p, dt)
+	local board = self.board
+	local gravity = board.ch * Rules.basketball.gravity
+	local wait = math.min(p.reflect_wait, dt)
+	if p.reflect_wait > 0 then
+		p.x = p.x + p.vx * wait
+		p.y = p.y + (p.vy + gravity * wait / 2) * wait
+		p.vy = p.vy + gravity * wait
+		p.reflect_wait = p.reflect_wait - wait
+		if p.reflect_wait <= 1e-9 then
+			p.reflect_wait = 0
+			p.vx, p.vy = p.vx * 2, -p.vy
+		end
+	end
+	local flight = dt - wait
+	p.x = p.x + p.vx * flight
+	p.y = p.y + (p.vy + gravity * flight / 2) * flight
+	p.vy = p.vy + gravity * flight
+	return p.x < board.left - board.cw or p.x > board.right + board.cw
+		or p.reflect_wait == 0 and p.vy >= 0 and p.y >= board:row_bottom(p.row)
 end
 
 do
@@ -4926,7 +4956,11 @@ function World:update_projectiles(dt)
 		local p = self.projectiles[i]
 		local dir = p.dir or 1
 
-		if p.arc_target then
+		if p.reflect_wait then
+			if self:update_reflected_basketball(p, dt) then
+				table.remove(self.projectiles, i)
+			end
+		elseif p.arc_target then
 			local old_x, old_y = p.x, p.y
 			local target = p.arc_target
 			local progress = p.progress + dt / p.travel
@@ -4940,6 +4974,8 @@ function World:update_projectiles(dt)
 				local lift = 4
 				if p.kind == "melon" or p.kind == "cabbage" or p.fixed_lob then
 					lift = THROW_GRAVITY / 2 * p.travel^2
+				elseif p.kind == "basketball" or p.kind == "cherry_basketball" then
+					lift = Rules.basketball.gravity / 2 * p.travel^2
 				elseif p.kind == "trident" then
 					lift = Rules.trident.gravity / (2 * Rules.trident.row_height) * p.travel^2
 				end
@@ -4954,7 +4990,12 @@ function World:update_projectiles(dt)
 			end
 			if t == 1 then
 				if p.kind == "basketball" or p.kind == "cherry_basketball" then
-					basketball_impact(self, p, target)
+					if basketball_impact(self, p, target) then
+						local after_impact = math.max(0, (progress - 1) * p.travel)
+						if not self:update_reflected_basketball(p, after_impact) then
+							goto next_projectile
+						end
+					end
 				elseif p.kind == "melon" then
 					melon_impact(self, p, target)
 				elseif p.kind == "cabbage" or p.fixed_lob then
@@ -5544,7 +5585,7 @@ local function catapult_fire(self, zombie, row, dt)
 		-- 原版按出手时的坐标计算速度，手套移动不会改变已发射的落点。
 		local landing = { id = target.id, col = target.col, row = target.row, x = target.x, y = target.y }
 		local shot = launch_arc(self, cherry and "cherry_basketball" or "basketball", zombie, landing, cherry and 1000 or 60)
-		shot.travel = 2
+		shot.travel = Rules.basketball.flight
 	end
 	return true
 end
@@ -6964,6 +7005,12 @@ function World:hash()
 		mix(code_of(p.kind))
 		mix(p.row)
 		mix(q(p.x))
+		if p.reflect_wait then
+			mix(q(p.reflect_wait))
+			mix(q(p.y))
+			mix(q(p.vx))
+			mix(q(p.vy))
+		end
 		if p.cattail_target then
 			mix(p.cattail_target.id)
 			mix(q(p.y))
