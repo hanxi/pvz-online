@@ -2147,11 +2147,48 @@ do
 				kinds.DrownZombie and kinds.SubmarineZombie and kinds.SuperDriver and kinds.DoorZombie
 				and kinds.ConeZombie and kinds.BucketZombie and kinds.NormalZombie and not kinds.Dolphinrider)
 		else
-			battle:do_cmd { k = "plant", p = "SpikeRock", col = 6, row = 5, card = 9 }
-			battle.host:advance()
-			check("第 26 关使用解锁卡片升级预置地刺", w:plant_at(6, 5).kind == "SpikeRock" and w.sun == 175)
+			check("第 26 关从空草坪开始，已解锁地刺王", #w.plants == 0
+				and w.level.card_slots[9].kind == "SpikeRock")
+			local kinds = {}
+			for _, wave in ipairs(w.level.waves) do
+				for _, kind in ipairs(wave.list) do kinds[kind] = true end
+			end
+			check("第 26 关有普通雪橇车、雪橇冰车、机械海豚和三叉戟",
+				kinds.DriverZombie and kinds.SuperDriver and kinds.SubmarineZombie and kinds.DrownZombie
+				and kinds.ConeZombie and kinds.BucketZombie and kinds.NormalZombie and not kinds.Dolphinrider)
+			battle.intro_active = false
+			battle:frame(app, 0)
+			check("第 26 关提示显示约十秒，战斗时钟继续",
+				not battle.tips and battle.toast == i18n.t("adventure.spikerock_lesson")
+				and battle.toast_t > 9.9 and w.time > 0)
+			check("重玩第 26 关仍显示开场提示", Adventure.plan(26, 26, picks).opening_hint == w.level.opening_hint
+				and w.level.opening_hint ~= nil)
+			local x, y = w.board:col_center(6), w.board:row_bottom(5) - w.board.ch / 2
+			local function click_plant(index)
+				local card = battle.hud.cards[index]
+				battle:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
+				battle:mouse_button(app, 0, 1, x, y)
+				battle.host:advance()
+			end
+			click_plant(9)
+			check("第 26 关裸地拒绝地刺王，保留阳光", not w:plant_at(6, 5) and w.sun == 300)
+			click_plant(8)
+			click_plant(9)
+			local spikes = w:plant_at(6, 5)
+			check("第 26 关使用解锁卡片升级自己种下的地刺",
+				spikes and spikes.kind == "SpikeRock" and w.sun == 75)
 		end
-		finish_adventure(battle, nil, function(world) late_pool_defense(world, stage == 26) end)
+		local punctured = false
+		finish_adventure(battle, nil, function(world)
+			late_pool_defense(world, stage == 26)
+			if stage == 26 and not punctured then
+				local spikes = world:plant_at(6, 5)
+				punctured = spikes and spikes.kind == "SpikeRock" and spikes.hp == 400
+			end
+		end)
+		if stage == 26 then
+			check("第 26 关波次中的雪橇车触发地刺王扎胎并扣 50 韧性", punctured)
+		end
 		local reward = stage == 25 and "SpikeRock" or nil
 		check(("冒险第 %d 关清场、奖励及进度结算"):format(stage),
 			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)

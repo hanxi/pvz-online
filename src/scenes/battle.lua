@@ -359,6 +359,7 @@ function M:enter(app, params)
 	self.mx, self.my = config.design.w / 2, config.design.h / 2
 	self.toast = nil
 	self.toast_t = 0
+	self.opening_hint = self.level.opening_hint
 	self.dt = 1 / 60
 	self.autoplay = os.getenv("PVZ_AUTOPLAY") ~= nil
 	self.ap_timer = 1
@@ -538,9 +539,9 @@ function M:leave(app)
 	end
 end
 
-local function toast(self, msg)
+local function toast(self, msg, duration)
 	self.toast = i18n.auto(msg)
-	self.toast_t = 1.8
+	self.toast_t = duration or 1.8
 end
 
 -- 所有会改变世界的点击都从这里进：单机走 Host 排到下一帧，legacy 模式直调
@@ -1602,6 +1603,10 @@ function M:frame(app, t)
 		if self.intro_t >= INTRO_LEN or self.world.state ~= "playing" then
 			self.intro_active = false
 		end
+	end
+	if self.opening_hint and not self.intro_active and self.world.state == "playing" then
+		toast(self, i18n.t(self.opening_hint), 10)
+		self.opening_hint = nil
 	end
 	-- tips 等入场大字播完再计时；教程关停 12s，普通关 8s。
 	if self.tips and not self.intro_active then

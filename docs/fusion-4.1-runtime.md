@@ -212,6 +212,12 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 - `Shoot`（`0x2263b70`）从自身列号减四向左扫描同排。超级伞和绿宝石伞优先，其余候选按扫描顺序。无敌植物、浮空植物、花盆与南瓜外壳不参与锁定，南瓜内的植株可被锁定。`DrownProjectile.SetTarget`（`0x201eb7c`）用 1.5 秒计算飞向目标原位置的抛物线。目标还在场时只检测该株，目标离场后允许命中沿途其他合格植株。无目标时以横向 -10、纵向 +5 Unity 单位/秒抛出。Lua 用格子内的矩形近似各植株的碰撞体。
 - `DrownProjectile.OnTriggerEnter2D`（`0x201f254`）在普通投掷中按命中时的本体韧性计算伤害，取 20% 向下取整和 60 中的较大值。普通保护伞无法拦截三叉戟，绿宝石伞和红宝石伞承受四分之一的伤害。`WetEffect` 附加 5 秒潮湿，植物行动速度乘以 0.75，再次命中刷新时长。Lua 使用自绘弹体和湿润标记。高难度末旗增援及特殊大三叉戟留待核查。 [三叉戟僵尸](https://wiki.biligame.com/pvzrh/三叉戟僵尸)
 
+### 第 26 关地刺王提示与敌人池
+
+- 首周目 40 波、四旗，初始阳光 300。`InitZombieList.AdvantureZombieTypeSpawn` 第 26 关分支（`0x2436520`）依次登记编号 0、2、4、16、14，随后经共有后缀（`0x24365dc–0x2436600`）加入编号 18 和 20。对应普僵、路障、铁桶、普通雪橇车、机械海豚、雪橇冰车和三叉戟僵尸。Lua 从空草坪开局，出怪秒数和行号由项目编排。 [第 26 关](https://wiki.biligame.com/pvzrh/冒险模式_第26关)
+- `AnimUIOver.Die` 在开场结束时调用 `AnimUIOver.ShowText`（`0x20218dc`）。经典冒险的第 26 关从跳转表进入 `0x20222e0`，读取地刺王升级提示，在 `0x2022708–0x202272c` 调用 `Core.InGameText.ShowText`，传入 10 秒和 `cover=false`。该路径按关次选文案，未检查周目，也未暂停出怪。Lua 用战场底部提示显示，并保留正常战斗输入。 [第 26 关提示](https://wiki.biligame.com/pvzrh/冒险模式_第26关)
+- `SpikeRock.KillCar`（`0x21718a0`）针对同排车辆调用扎胎虚方法，默认给地刺王扣 50 韧性。地刺南瓜外壳另有 500 韧性的分摊分支。普通雪橇车会直接爆炸，雪橇冰车由 `SuperDriverZombie.KillByCaltrop`（`0x229a830`）按剩余韧性是否高于上限一半决定半血伤害或引爆。Lua 在第 26 关复用已有的升级和车辆接触结算。 [地刺王](https://wiki.biligame.com/pvzrh/地刺王)
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)

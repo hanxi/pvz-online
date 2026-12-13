@@ -483,17 +483,16 @@ local function twenty_sixth_lawn()
 	return {
 		sun = 300,
 		seed = 20270103,
-		pre = { { id = "Caltrop", col = 6, row = 5 } },
 		waves = {
 			{ at = 19, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 3 } },
 			{ at = 42, list = { "DriverZombie", "ConeZombie" }, rows = { 5, 1 } },
 			{ at = 69, list = { "FlagZombie", "NormalZombie", "BucketZombie" }, rows = { 2, 4, 6 }, big = true },
-			{ at = 95, list = { "DriverZombie", "NormalZombie" }, rows = { 5, 3 } },
-			{ at = 121, list = { "FlagZombie", "Dolphinrider", "ConeZombie" }, rows = { 1, 4, 2 }, big = true },
+			{ at = 95, list = { "SuperDriver", "NormalZombie" }, rows = { 5, 3 } },
+			{ at = 121, list = { "FlagZombie", "SubmarineZombie", "ConeZombie" }, rows = { 1, 4, 2 }, big = true },
 			{ at = 146, list = { "DriverZombie", "ConeZombie" }, rows = { 2, 4 } },
-			{ at = 168, list = { "FlagZombie", "BucketZombie", "Dolphinrider" }, rows = { 6, 5, 3 }, big = true },
-			{ at = 194, list = { "DriverZombie", "NormalZombie" }, rows = { 5, 1 } },
-			{ at = 226, list = { "FlagZombie", "Dolphinrider", "ConeZombie", "BucketZombie" },
+			{ at = 168, list = { "FlagZombie", "BucketZombie", "SubmarineZombie" }, rows = { 6, 5, 3 }, big = true },
+			{ at = 194, list = { "DriverZombie", "DrownZombie" }, rows = { 5, 1 } },
+			{ at = 226, list = { "FlagZombie", "SubmarineZombie", "ConeZombie", "BucketZombie" },
 				rows = { 2, 4, 3, 6 }, big = true, final = true },
 		},
 	}
@@ -894,7 +893,7 @@ local stages = {
 	{ level = twenty_third_lawn, scene = "Pool", rewards = { "Caltrop" }, hint = "adventure.ice_trail_lesson" },
 	{ level = twenty_fourth_lawn, scene = "Pool", rewards = { "TorchWood" }, heat_lesson = true },
 	{ level = twenty_fifth_lawn, scene = "Pool", rewards = { "SpikeRock" } },
-	{ level = twenty_sixth_lawn, scene = "Pool", hint = "adventure.spikerock_lesson" },
+	{ level = twenty_sixth_lawn, scene = "Pool", opening_hint = "adventure.spikerock_lesson" },
 	{ level = twenty_seventh_lawn, scene = "Pool", conveyor = true, rewards = { "SeaShroom" }, hint = "adventure.conveyor_lesson" },
 	{ level = twenty_eighth_lawn, scene = "NightPool", rewards = { "Plantern" }, hint = "adventure.fog_lesson" },
 	{ level = twenty_ninth_lawn, scene = "NightPool", rewards = { "Cactus" }, hint = "adventure.plantern_lesson" },
@@ -1105,6 +1104,7 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.hammer_enabled = (replay or stage > 30) and cleared >= 30
 	level.cattail_unlocked = cleared >= 35
 	level.adventure_hint = cleared < stage and spec.hint or nil
+	level.opening_hint = spec.opening_hint
 	level.pause_for_hint = stage == 35 or spec.gold_lesson or spec.pause_for_hint
 	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
 	if spec.kelp_lesson and cleared < stage then
