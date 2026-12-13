@@ -42,6 +42,17 @@ do
 		and #w.zombies == 2 and w.stats.killed == 1)
 end
 
+H.section("植物僵尸攻击类型")
+do
+	for _, kind in ipairs({ "BucketNutZombie", "CherryNutZombie", "IronPeaZombie" }) do
+		local w = world({ "SunFlower" })
+		H.plant(w, "SunFlower", 2, 3)
+		z(w, kind, 3, 6)
+		w:update_zombies(1 / 60)
+		H.eq(kind .. " 的开火行为", H.has_event(w, "zombie_shoot"), kind == "IronPeaZombie")
+	end
+end
+
 H.section("直线射手索敌")
 for _, lethal in ipairs({ false, true }) do
 	local w = world()

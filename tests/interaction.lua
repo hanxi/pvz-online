@@ -111,6 +111,9 @@ do
 		features = { { kind = "grave", col = 5, row = 2 } },
 	})
 	H.check("墓碑格不能种普通植物", w:can_plant(5, 2, "SunFlower") == false)
+	H.tick(w, 45)
+	H.check("墓碑等待 45 秒仍阻挡种植", w:feature_at(5, 2) ~= nil
+		and w:can_plant(5, 2, "SunFlower") == false)
 	H.check("墓碑格可以种吞噬者", w:can_plant(5, 2, "Gravebuster") == true)
 	H.check("吞噬者落格", w:plant(5, 2, "Gravebuster") == true)
 	H.check("吞噬者不占普通格", w:plant_at(5, 2) ~= nil)

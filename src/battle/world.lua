@@ -379,11 +379,14 @@ function World:set_feature(col, row, kind, timer)
 	if current and current.kind == "grave" and kind ~= "grave" then
 		return
 	end
+	if timer == nil and kind ~= "grave" then
+		timer = 30
+	end
 	self.features[key] = {
 		kind = kind,
 		col = col,
 		row = row,
-		timer = timer or (kind == "grave" and nil or 30),
+		timer = timer,
 	}
 end
 

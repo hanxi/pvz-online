@@ -286,6 +286,9 @@ local function has_tag(tags, want)
 	return false
 end
 
+-- 坚果头的植物僵尸只有啃咬，植物僵尸标签也用于识别防具类。
+local NUT_ZOMBIES = { BucketNutZombie = true, CherryNutZombie = true }
+
 local function project_zombie(id, z)
 	-- 装甲并入血量池：客户端是「先掉装甲再掉本体」，本版先按总量算，
 	-- 装甲破损的换图交给 P5 的 art 层（art.rig 里有 armor 部件曲线）。
@@ -323,7 +326,7 @@ local function project_zombie(id, z)
 		-- 指向自己的条目（究极僵尸等）不换形。这不是“能不能下水”的许可表。
 		water_form = (z.waterForm and z.waterForm ~= "Nothing" and z.waterForm ~= id) and z.waterForm or nil,
 		-- 「植物僵尸」会边走向左开火；「冲刺」遇到普通植物可以翻越一次
-		shooter = has_tag(tags, "植物僵尸"),
+		shooter = not NUT_ZOMBIES[id] and has_tag(tags, "植物僵尸"),
 		vault = has_tag(tags, "冲刺"),
 		-- tag 消费：磁力吸铁、召唤/亡语、玩偶匣/樱桃爆炸、暴怒、沉默。
 		metal = has_tag(tags, "铁器僵尸"),
