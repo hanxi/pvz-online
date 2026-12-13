@@ -988,6 +988,10 @@ do
 	local pole = rig_with { walk = true, walk2 = true, attack = true }
 	check("翻越后切到无撑杆步态", Actors.state_for({ state = "walk", vaulted = true }, pole) == "walk2")
 	check("被挡下后也切到无撑杆步态", Actors.state_for({ state = "walk", vault_blocked = true }, pole) == "walk2")
+	local ladder = rig_with { walk = true, set = true, walk2 = true }
+	check("架梯期间播放放梯动画，放完后使用无梯步态",
+		Actors.state_for({ kind = "LadderZombie", state = "walk", ladder_target = {}, armor2_hp = 720 }, ladder) == "set"
+		and Actors.state_for({ kind = "LadderZombie", state = "walk", armor2_hp = 0 }, ladder) == "walk2")
 	local dolphin = rig_with { ride = true, swim = true, eat = true }
 	check("海豚骑士翻越前骑乘，翻越后游泳",
 		Actors.state_for({ kind = "Dolphinrider", state = "walk", in_water = true }, dolphin) == "ride"
@@ -2523,6 +2527,33 @@ do
 			check("点击屋顶斜坡上的花盆，经输入入口落在正确的第三行第二列",
 				w:plant_at(2, 3).kind == "Cabbagepult" and w:plant_at(2, 3).on.kind == "Pot")
 			battle:frame(app, 0)
+			battle:enter(app, params)
+			w = battle.world
+		end
+		if stage == 40 then
+			battle.intro_active = false
+			battle:close_tips()
+			local target = w:place_preplant { id = "IronNut", col = 5, row = 3 }
+			local zombie = w:spawn_zombie("LadderZombie", 3)
+			zombie.x = target.x + 10
+			for _ = 1, 31 do battle.host:advance() end
+			check("第 40 关扶梯在放置动画后架到铁桶坚果上", w.ladders[503] == target)
+			local magnet = w:place_preplant { id = "Magnetshroom", col = 4, row = 3 }
+			magnet.asleep = false
+			battle.host:advance()
+			local ladder = magnet.magnet_item
+			check("第 40 关磁力菇回收已架设的扶梯", ladder and ladder.kind == "ladder" and not w.ladders[503])
+			if ladder then
+				local repair_target = w:place_preplant { id = "IronNut", col = 5, row = 2 }
+				repair_target.hp = 100
+				battle:mouse_button(app, 0, 1, ladder.x, w.board:screen_y(ladder.x, ladder.y))
+				battle.host:advance()
+				check("第 40 关可通过鼠标拾取磁力菇上的扶梯", w.held_equipment[1] == ladder)
+				local x, y, cw, ch = w.board:screen_cell_rect(5, 2)
+				battle:mouse_button(app, 0, 1, x + cw / 2, y + ch / 2)
+				battle.host:advance()
+				check("第 40 关可通过鼠标用扶梯修补铁桶坚果", repair_target.hp == 600 and not w.held_equipment[1])
+			end
 			battle:enter(app, params)
 			w = battle.world
 		end

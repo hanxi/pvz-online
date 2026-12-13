@@ -98,7 +98,7 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 
 磁力菇与三叶草可双向融合。`MagnetBlover.Start`（`0x214ac08`）把首次吸取的倒计时设为 0.5 秒，并将后续消化时间设为 1 秒。APK 中控制器 `MagnetBlover` 的 `blow` 动画（pathId 3990）在 0.383333 秒调用 `AnimBlow`。该方法调用 `FogMgr.Blown`，对飞行中的僵尸添加吹风效果，并安排吹风后 10 秒退场。Lua 在第 23 帧触发吹风，僵尸的吹风反应沿用当前三叶草的结算方式。 [磁力三叶草](https://wiki.biligame.com/pvzrh/磁力三叶草)
 
-`SearchZombieWithIron`（`0x214b03c`）按战场僵尸列表顺序寻找第一件可吸取的敌方装备，列表中无目标时搜索已架设的扶梯。Lua 的梯子以格号从小到大选取。目标充足且不加速时，可在 0.5、1.5 至 9.5 秒共吸十次。`ConsumeIron`（`0x214b3f4`）调用 `Bucket.DropFromMagnet` 将吸附的铁器放回战场，Lua 已接入其中的铁桶。
+`SearchZombieWithIron`（`0x214b03c`）按战场僵尸列表顺序寻找第一件可吸取的敌方装备，列表中无目标时搜索已架设的扶梯。Lua 的梯子以格号从小到大选取。目标充足且不加速时，可在 0.5、1.5 至 9.5 秒共吸十次。`ConsumeIron`（`0x214b3f4`）调用 `Bucket.DropFromMagnet` 将吸附的铁器放回战场，Lua 已接入其中的铁桶和普通扶梯。
 
 ### 铁桶的掉落和使用
 
@@ -121,6 +121,16 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 | `MagnetFume` | `IronFume` | 已接入 |
 | `MagnetDoom` | `BucketDoom` | 待纳入运行时实体 |
 | `MagnetMelon` | `IronMelon` | 已接入 |
+
+### 普通扶梯的架设、回收和修补
+
+`LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)
+
+`Plant.Die` 在 `0x20da468–0x20da4b0` 查询并移除本格扶梯。Lua 移除同格任意一层植物时也会清梯，融合替换则经由移除旧植株触发。`Zombie.GetLadder`（`0x22e12c8`）在首次接触同一架扶梯时写入 1 秒的攀爬计时。Lua 目前仍按棋盘格绕过障碍，保留已有的体型过滤，单独的攀爬计时和动画待核对接入。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)
+
+`Magnetshroom.TryAttrackZombie` 在 `0x214e4a4–0x214e4e4` 对手持的普通扶梯写入 `BucketType.Ladder=7`，调用 `LoseLadder` 并转交装备。`SearchZombieWithIron` 在 `0x214e164–0x214e1e4` 移除已架设的普通扶梯并复制道具，红梯在此前的 `0x214e0bc–0x214e0c0` 被排除。两条普通扶梯路径均可拾取，磁力菇消化后销毁，磁力三叶草消化后释放到场上。Lua 复用现有的铁器拾取和过期计时，红梯行为待单独核对。 [扶梯](https://wiki.biligame.com/pvzrh/扶梯)
+
+`Bucket.Recipes` 中没有普通扶梯配方。`Plant.UseItem` 在 `0x20df8f0–0x20df970` 进入通用修补分支，对铁桶坚果、铁桶南瓜等符合条件的植物回复 500 韧性，铁桶道具才会对这两种植物回复最大韧性的 50%。Lua 的拾取操作沿用项目已有的点击交互，点到不可修补的植物时保留手中的扶梯。
 
 ## 冒险机械保龄球与机械坚果
 

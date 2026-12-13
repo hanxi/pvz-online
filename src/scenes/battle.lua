@@ -94,7 +94,8 @@ local ROLLING_ART = {
 	fire = "fx_projectiles_Bullet_ultimateStar_solar_fire",
 	ice = "fx_projectiles_Bullet_ultimateStar_lunar_fire",
 }
-local EQUIPMENT_ART = { machine = "p11441", bucket = "p16386" }
+local LADDER_ART = "p24022"
+local EQUIPMENT_ART = { machine = "p11441", bucket = "p16386", ladder = LADDER_ART }
 -- 命中/枪口/爆炸特效帧（atlas 名与 assets/fx/particles 一致）
 local FX_FRAMES = {
 	-- 豌豆命中用 APK 的 PeaSplat 帧（绿色汁液）；旧映射的 splat_0..4 是橙色爆炸帧。
@@ -1012,11 +1013,11 @@ local function draw_zombie_status(self, batch, world)
 end
 
 local function draw_ladders(self, batch, world)
-	local art = sprites.get("p24022")
+	local art = sprites.get(LADDER_ART)
 	if not art then
 		return
 	end
-	local w, h = sprites.size("p24022")
+	local w, h = sprites.size(LADDER_ART)
 	if h == 0 then
 		return
 	end
@@ -1860,7 +1861,7 @@ function M:mouse_button(app, button, state, x, y)
 				audio.play "select"
 			end
 		else
-			toast(self, i18n.t(held.kind == "bucket" and "battle.bucket_target" or "battle.machine_target"))
+			toast(self, i18n.t("battle." .. held.kind .. "_target"))
 			audio.play "error"
 		end
 		return
@@ -1941,7 +1942,7 @@ function M:mouse_button(app, button, state, x, y)
 	if part and not self.tool then
 		if self:do_cmd { k = "pick_machine_fragment", id = part.id } then
 			self.selected, self.selected_slot = nil, nil
-			toast(self, i18n.t(part.kind == "bucket" and "battle.bucket_hint" or "battle.machine_hint"))
+			toast(self, i18n.t("battle." .. part.kind .. "_hint"))
 			audio.play "select"
 		end
 		return

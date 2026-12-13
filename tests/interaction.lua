@@ -954,8 +954,13 @@ do
 	local ladder = w:spawn_zombie("LadderZombie", 2)
 	ladder.x = nut.x + 10
 	w:update_zombies(1 / 60)
+	H.check("开始架梯时原地保留扶梯和二类护甲",
+		ladder.ladder_target == nut and ladder.x == nut.x + 10 and ladder.armor2_hp == 720 and not w.ladders[502])
+	H.tick(w, 29 / 60)
+	H.check("未到放梯帧时坚果仍能阻挡僵尸", ladder.ladder_target == nut and not w.ladders[502])
+	H.tick_once(w)
 	H.check("扶梯僵尸遇到坚果时留下第二层护甲作为梯子",
-		w.ladders[502] == nut and ladder.armor2_hp == 0 and not ladder.metal)
+		w.ladders[502] == nut and ladder.armor2_hp == 0 and not ladder.metal and not ladder.ladder_target)
 	H.check("有梯子的坚果禁止用手套移动", not w:can_move_plant(5, 2, 4, 2))
 	local walker = w:spawn_zombie("NormalZombie", 2)
 	walker.x = nut.x + 10
@@ -965,6 +970,56 @@ do
 	magnet.asleep = false
 	w:update_plants(1 / 60)
 	H.check("磁力菇可吸走已架设的梯子", w.ladders[502] == nil and w:can_move_plant(5, 2, 3, 2))
+	local recovered = magnet.magnet_item
+	H.check("已架设的扶梯转为磁力菇上的拾取道具",
+		recovered and recovered.kind == "ladder" and w:pick_equipment(recovered.id, 1))
+	H.check("扶梯放到普通坚果上会保留在手上", recovered and not w:use_equipment(5, 2, 1)
+		and w.held_equipment[1] == recovered)
+	local iron_nut = w:place_preplant { id = "IronNut", col = 6, row = 2 }
+	iron_nut.hp = 100
+	H.check("扶梯可给铁桶坚果回复 500 韧性",
+		w:use_equipment(6, 2, 1) and iron_nut.hp == 600 and not w.held_equipment[1])
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "NutTorch", "WallNut", "Pumpkin", "Magnetshroom" } })
+	local torch = H.plant(w, "NutTorch", 5, 2)
+	local blocked = H.spawn(w, "LadderZombie", 2)
+	blocked.x = torch.x + 10
+	w:update_zombies(1 / 60)
+	H.check("坚果火炬树桩按客户端分类挡住持梯僵尸", blocked.state == "attack" and not blocked.ladder_target
+		and blocked.armor2_hp > 0)
+	local nut = H.plant(w, "WallNut", 7, 3)
+	local interrupted = H.spawn(w, "LadderZombie", 3)
+	interrupted.x = nut.x + 10
+	w:update_zombies(1 / 60)
+	local magnet = H.plant(w, "Magnetshroom", 8, 3)
+	magnet.asleep = false
+	H.tick_once(w)
+	H.check("磁力菇在架好前吸走手持梯子并中断架梯",
+		magnet.magnet_item and magnet.magnet_item.kind == "ladder" and interrupted.armor2_hp == 0
+		and not interrupted.ladder_target and not w.ladders[703])
+	local target = w:place_preplant { id = "WallNut", col = 5, row = 5 }
+	local ladder = H.spawn(w, "LadderZombie", 5)
+	ladder.x = target.x + 10
+	H.tick(w, 31 / 60)
+	local shell = H.plant(w, "Pumpkin", 5, 5)
+	H.check("在已架梯的坚果外种南瓜时仍有梯子", w.ladders[505] == target and shell.on == target)
+	w:remove_plant(shell, "zombie_damage")
+	H.check("同格南瓜死亡清除梯子并保留坚果", w:plant_at(5, 5) == target and not w.ladders[505])
+end
+
+do
+	local w = H.world({ scene = "NightPool", deck = { "MagnetBlover" } })
+	local wind = H.plant(w, "MagnetBlover", 2, 1)
+	local ladder = H.spawn(w, "LadderZombie", 5)
+	ladder.x = w.board:col_center(9)
+	H.tick(w, 0.5)
+	local recovered = wind.magnet_item
+	H.check("磁力三叶草从远处吸走持梯僵尸的扶梯", recovered and recovered.kind == "ladder" and ladder.armor2_hp == 0)
+	H.tick(w, 1)
+	H.check("磁力三叶草消化完把扶梯放回场上", recovered and not recovered.magnet
+		and not wind.magnet_item and w:equipment_at(recovered.x, recovered.y) == recovered)
 end
 
 do

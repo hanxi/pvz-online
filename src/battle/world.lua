@@ -886,10 +886,18 @@ local function heal_machine_nut(plant, amount)
 	plant.hp = math.min(plant.hp + amount, plant.max_hp * 4)
 end
 
-local BUCKET_REPAIRS = {
-	IronNut = 0.5, IronPumpkin = 0.5, IronPea = 500, IronPuff = 500, IronSquash = 500,
-	IronStar = 500, IronCorn = 500, IronCabbage = 500, IronFume = 500, BucketDoom = 500, IronMelon = 500,
+-- Plant.UseItem 为可修补植物共用同一份名单，铁桶对部分植物有额外回复量。
+local IRON_REPAIRS = {
+	IFVPumpkin = true, UltimateSpring = true, IFVIronPuff = true, UltimateCorn = true,
+	UltimatePortalNut = true, UltimateWinterMelon = true, IFVBlover = true, IFVStar = true,
+	UltimateHelmetGatling = true, UltimatePortalSniper = true, UltimateCornFume = true,
+	IronPea = true, TallNutFootball = true, IronNut = true, JackboxStar = true, PickaxeStar = true,
+	IronStar = true, IronPumpkin = true, JackboxPumpkin = true, PickaxePumpkin = true,
+	MachineNut = true, [MACHINE_NUT] = true, IronPuff = true, IronFume = true, HelmetFume = true,
+	BigPumpkin = true, PortalPea = true, PortalCorn = true, IronCorn = true, PortalNut = true,
+	IronSquash = true, HelmetGatling = true, IronMelon = true, PortalMelon = true,
 }
+local BUCKET_HALF_HEAL = { IFVPumpkin = true, IronNut = true, IronPumpkin = true }
 
 function World:equipment_target(col, row, slot)
 	col, row = math.tointeger(col), math.tointeger(row)
@@ -900,19 +908,20 @@ function World:equipment_target(col, row, slot)
 	end
 	local plant = self:plant_at(col, row)
 	while plant do
-		if part.kind == "bucket" then
-			local result = Rules.bucket_fusions[plant.kind]
+		if part.kind == "machine" then
+			if plant.kind == "WallNut" and Rules.plants[MACHINE_NUT] then
+				return plant, MACHINE_NUT
+			elseif plant.kind == MACHINE_NUT and plant.hp <= plant.max_hp * 4 - 500 then
+				return plant, nil, 500
+			end
+		else
+			local result = part.kind == "bucket" and Rules.bucket_fusions[plant.kind]
 			if result and Rules.plants[result] then
 				return plant, result
+			elseif IRON_REPAIRS[plant.kind] then
+				local repair = part.kind == "bucket" and BUCKET_HALF_HEAL[plant.kind] and plant.max_hp // 2 or 500
+				return plant, nil, repair
 			end
-			local repair = BUCKET_REPAIRS[plant.kind]
-			if repair then
-				return plant, nil, repair == 0.5 and plant.max_hp // 2 or repair
-			end
-		elseif plant.kind == "WallNut" and Rules.plants[MACHINE_NUT] then
-			return plant, MACHINE_NUT
-		elseif plant.kind == MACHINE_NUT and plant.hp <= plant.max_hp * 4 - 500 then
-			return plant, nil, 500
 		end
 		plant = plant.on
 	end
@@ -1267,9 +1276,8 @@ function World:remove_plant(plant, reason)
 		end
 	end
 	local key = plant.col * 100 + plant.row
-	if self.ladders[key] == plant then
-		self.ladders[key] = nil
-	end
+	-- 扶梯挂在格子上。任意一层植物死亡或融合都会清除本格扶梯。
+	self.ladders[key] = nil
 	-- 兜底：睡莲被直接移除时，上面的植物一起移除，避免“悬空植物”。
 	-- 正常战斗/铲子只会先移除最上面那株，睡莲会留到底座。
 	if plant.occupant then
@@ -3164,6 +3172,9 @@ local function update_magnet(self, plant, dt, basic)
 		best.armor_hp = best.armor_hp - best.armor2_hp
 		best.armor2_hp = 0
 	end
+	if basic and not self.iz and (ladder_key or equipment == "second" and best.kind == "LadderZombie") then
+		spawn_equipment(self, "ladder", plant, plant)
+	end
 	local target = ladder_id or best
 	if light and light >= 2 then
 		emit(self, { type = "magnet_flash", x = target.x, y = target.y - self.board.ch * 0.45 })
@@ -4039,7 +4050,6 @@ local function place_ladder(self, zombie, plant)
 	zombie.hp = zombie.hp - zombie.armor2_hp
 	zombie.armor_hp = zombie.armor_hp - zombie.armor2_hp
 	zombie.armor2_hp, zombie.metal = 0, false
-	zombie.ladder_until = self.time + 0.45
 	emit(self, { type = "ladder", x = plant.x, y = plant.y })
 end
 
@@ -4122,6 +4132,20 @@ function World:update_zombies(dt)
 			end
 			local cold = z.slow_timer > 0 and COLD_SPEED or 1
 			local rage = z.jackbox_rage and 2 or (def.rage and z.hp < z.max_hp * 0.5 and 1.5 or 1)
+			local ladder_target = z.ladder_target
+			if ladder_target then
+				if z.charmed or z.armor2_hp <= 0 or ladder_target._removed
+					or self.ladders[ladder_target.col * 100 + ladder_target.row] then
+					z.ladder_target, z.ladder_left = nil, nil
+				else
+					z.ladder_left = z.ladder_left - dt * cold
+					if z.ladder_left <= 1e-9 then
+						place_ladder(self, z, ladder_target)
+						z.ladder_target, z.ladder_left = nil, nil
+					end
+					goto continue
+				end
+			end
 			if z.bungi_timer then
 				if update_bungi(self, z, dt) then
 					table.remove(self.zombies, i)
@@ -4237,10 +4261,13 @@ function World:update_zombies(dt)
 					if not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target = find_target(self, z, plant_rows, def.crushes)
 					end
-					if target and z.kind == "LadderZombie" and z.armor2_hp > 0
-						and (target.layer == "Pumpkin" or target.kind:find("Nut", 1, true)) then
-						place_ladder(self, z, target)
-						target = nil
+					if target and z.kind == "LadderZombie" and z.armor2_hp > 0 and not z.charmed
+						and Rules.plants[target.kind].ladder_target
+						and 3 * (z.hp - z.armor_hp) >= math.floor(def.body * (self.level.hp_mult or 1)) then
+						-- 扶梯在原版放置动画的第 0.5 秒离手，期间可以被磁力菇吸走。
+						z.state = "walk"
+						z.ladder_target, z.ladder_left = target, 0.5
+						goto continue
 					end
 					if target and z.kind == "MachineNutZombie" then
 						roll_collision(self, z, target)
@@ -4730,8 +4757,9 @@ function World:hash()
 			mix(q(z.shoot_timer))
 			mix(z.catapult_timing and 1 or 0)
 		end
-		if z.kind == "LadderZombie" then
-			mix(q(z.ladder_until))
+		if z.ladder_target then
+			mix(z.ladder_target.id)
+			mix(q(z.ladder_left))
 		end
 		if z.kind == "Gargantuar" then
 			mix(z.imp_thrown and 1 or 0)

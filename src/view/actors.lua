@@ -153,6 +153,8 @@ function Actors.state_for(zombie, rig)
 			return "drowning", true
 		end
 		return "die", true
+	elseif zombie.ladder_target and rig:has_state("set") then
+		return "set", true
 	elseif zombie.state == "attack" then
 		if (zombie.kind == "MinerZombie" or zombie.kind == "SuperJackboxZombie") and rig:has_state("eat") then
 			return "eat"

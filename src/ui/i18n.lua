@@ -209,6 +209,8 @@ local DICT = {
 		["battle.machine_target"] = "碎片可用于坚果或受损的机械坚果",
 		["battle.bucket_hint"] = "选择豌豆射手、坚果等可以融合铁桶的植物",
 		["battle.bucket_target"] = "这里的植物无法使用铁桶",
+		["battle.ladder_hint"] = "用回收的扶梯修补铁桶坚果等植物",
+		["battle.ladder_target"] = "这里的植物无法用扶梯修补",
 		["adventure.save_failed"] = "进度保存失败",
 		["adventure.save_retry"] = "重试保存",
 
@@ -482,6 +484,8 @@ local DICT = {
 		["battle.machine_target"] = "Use on a Wall-nut or a damaged Machine-nut",
 		["battle.bucket_hint"] = "Select a compatible plant, such as a Peashooter or Wall-nut",
 		["battle.bucket_target"] = "Plants here cannot use the bucket",
+		["battle.ladder_hint"] = "Use the recovered ladder to repair an Iron-nut or another compatible plant",
+		["battle.ladder_target"] = "Plants here cannot be repaired with the ladder",
 		["adventure.save_failed"] = "Could not save progress",
 		["adventure.save_retry"] = "Retry saving",
 
