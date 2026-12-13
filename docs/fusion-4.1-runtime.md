@@ -162,6 +162,12 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 - 毁灭菇载荷走 `DoomUpdate.MoveNext`（`0x21486c4`）。先等待 90000 毫秒，其后每 1000 毫秒抽取一次。给定同类列表中有 `N` 株毁灭菇载荷睡莲，单株抽中阈值为 `0.005 / N`，在 `0x2148c68–0x2148ce0` 比较后决定是否尝试在原格生产毁灭菇。`BoardAction.SetPit`（`0x209a4c8–0x209a4e8`）在水路创建睡莲。`MixUpdate` 的 `0x2148038–0x2148080` 清除同格不兼容的普通载荷，`0x2148324–0x2148368` 关闭碰撞。Lua 中毁灭睡莲免伤、无法铲除或移动，猫尾草卡和肥料可以替换它。 [睡莲](https://wiki.biligame.com/pvzrh/睡莲)
 - Lua 用现有植物图标标记睡莲对应的载荷。自动融合覆盖当前战斗配方与已核对的常见载荷配方。巨型坚果等缺少运行时实体的融合产物及其他尚未接入的配方仍待补齐。
 
+### 窝瓜与窝瓜坚果
+
+- 普通窝瓜的 4.1 配表条目 195950 给出 50 阳光、30 秒冷却、300 韧性和 1800 伤害。预制体 70942 使用动画控制器 6721。跳跃片段 4824 在 0.55 秒调用 `AnimMove`，落地片段 4825 在自身第 20 帧调用 `AttackZombie`，在 1.5 秒调用 `Die`。这些时间分别从各自片段开头计。 `Squash.ActionOnZombie`（`0x2173c64`）使用 `DamageType.Squash` 结算。 [窝瓜](https://wiki.biligame.com/pvzrh/窝瓜)
+- 窝瓜坚果的 4.1 配表条目 195954 给出 4000 韧性和 160 攻击伤害。预制体 51214、51217 使用控制器 6827，跳跃片段 5067 在 0.5 秒调用 `StartJump`，在第 70 帧调用 `AnimCrash`。`SquashNut.StartJump`（`0x21747ec`）关闭植物碰撞。`AnimCrash`（`0x217493c`）在半径 1 Unity 单位的圆内筛同路地面敌人，按压扁类型扣血并调用 `Zombie.Launch`。 [窝瓜坚果](https://wiki.biligame.com/pvzrh/窝瓜坚果)
+- Lua 普通窝瓜当前使用 0.4 秒倒计时和矩形落点判定。起跳、着地和移除的独立事件，以及窝瓜坚果的碰撞切换仍待接入。
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)
