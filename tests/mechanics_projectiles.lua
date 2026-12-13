@@ -613,6 +613,11 @@ do
 	w:update_zombies(1 / 60)
 	H.check("黄油结束后恢复移动", target.x < x)
 
+	w.rng = function(n)
+		if n == 301 then return 151 end
+		assert(n == 4)
+		return 1
+	end
 	local pogo = z(w, "PogoZombie", 2, 5)
 	assert(w:fire_projectile(plant, Rules.plants.Cornpult))
 	w:update_projectiles(3)

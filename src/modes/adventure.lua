@@ -767,7 +767,7 @@ local function thirty_eighth_lawn()
 	return {
 		sun = 300,
 		seed = 20270115,
-		pre = roof_pots(2, 5),
+		pre = roof_pots(2, 4, 5),
 		waves = {
 			{ at = 22, list = { "NormalZombie" }, rows = { 3 } },
 			{ at = 47, list = { "ConeZombie", "NormalZombie" }, rows = { 2, 5 } },
@@ -947,7 +947,7 @@ local stages = {
 	{ level = thirty_fifth_lawn, scene = "NightPool", rewards = { "CattailPlant" }, magnet_lesson = true },
 	{ level = thirty_sixth_lawn, scene = "NightPool", conveyor = true, rewards = { "Cabbagepult" } },
 	{ level = thirty_seventh_lawn, scene = "Roof", rewards = { "Pot" } },
-	{ level = thirty_eighth_lawn, scene = "Roof", rewards = { "Cornpult" }, hint = "adventure.pogo_lesson" },
+	{ level = thirty_eighth_lawn, scene = "Roof", rewards = { "Cornpult" } },
 	{ level = thirty_ninth_lawn, scene = "Roof", rewards = { "Garlic" }, hint = "adventure.corn_lesson" },
 	{ level = fortieth_lawn, scene = "Roof", rewards = { "Umbrellaleaf" }, hint = "adventure.ladder_lesson" },
 	{ level = forty_first_lawn, scene = "Roof", rewards = { "Marigold" }, hint = "adventure.umbrella_lesson" },

@@ -1310,30 +1310,55 @@ H.section("跳跳和大蒜")
 do
 	local w = H.world({ scene = "Night", deck = { "WallNut", "TallNut", "Magnetshroom", "IceShroom" } })
 	local first = H.plant(w, "WallNut", 8, 2)
-	local second = w:place_preplant { id = "WallNut", col = 7, row = 2 }
-	local tall = H.plant(w, "TallNut", 6, 2)
+	local second = w:place_preplant { id = "WallNut", col = 6, row = 2 }
+	local tall = H.plant(w, "TallNut", 4, 2)
 	local pogo = H.spawn(w, "PogoZombie", 2)
-	pogo.x = first.x + 10
-	for _ = 1, 40 do
+	local dt = 1 / 60
+	pogo.x, pogo.pogo_speed = first.x + 10, 1.25
+	local start_x = pogo.x
+	for _ = 1, 49 do w:update_zombies(dt) end
+	H.check("持杆跳跳遇普通坚果先停在前方，等待落地", pogo.x == start_x and pogo.pogo_paused
+		and pogo.pogo_wait == 2 and first.hp == first.max_hp)
+	w:update_zombies(dt)
+	H.check("首次落地仅准备起跳", pogo.x == start_x and pogo.pogo_paused and pogo.pogo_wait == 1)
+	for _ = 51, 99 do w:update_zombies(dt) end
+	H.eq("第二次落地前仍停在原地", pogo.x, start_x)
+	w:update_zombies(dt)
+	local step = 0.59 * (1.7 / 0.8) * w.board.cw * dt
+	H.check("再次落地后以越障速度恢复横移", not pogo.pogo_paused
+		and math.abs(pogo.x - (start_x - step)) < 1e-6)
+	for _ = 1, 540 do
 		w:update_zombies(1 / 60)
-		if not pogo.metal then
-			break
-		end
+		if not pogo.metal then break end
 	end
-	H.check("两道普通坚果均被跳过，只有高坚果拦下并打掉弹跳杆",
-		pogo.x < second.x and pogo.x >= tall.x and not pogo.metal and pogo.vault_blocked
-		and first.hp == first.max_hp and second.hp == second.max_hp and tall.hp < tall.max_hp)
+	local blocked_x = tall.x + w.board.cw * (0.5 / 1.35)
+	H.check("两道普通坚果均被跳过，高坚果断杆时从右侧落地且无啃咬伤害",
+		math.abs(pogo.x - blocked_x) < 1e-6 and not pogo.metal and pogo.vault_blocked
+		and first.hp == first.max_hp and second.hp == second.max_hp and tall.hp == tall.max_hp)
+	for _ = 1, 180 do w:update_zombies(dt) end
+	H.check("断杆后贴近高坚果并恢复啃咬", tall.hp < tall.max_hp and pogo.state == "attack")
 	local magnet = H.plant(w, "Magnetshroom", 6, 4)
 	local armed = H.spawn(w, "PogoZombie", 4)
-	armed.x = magnet.x + w.board.cw
-	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
-	H.check("磁力菇能吸走跳杆，保留跳跳僵尸全部本体韧性",
-		not armed.metal and armed.vault_blocked and armed.hp == 720)
+	armed.x = magnet.x + 10
+	w:update_zombies(dt)
+	H.check("跳跳僵尸遇到磁力菇也先停顿", armed.pogo_paused)
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, dt)
+	H.check("磁力菇能在停顿期间吸走跳杆并保留本体韧性",
+		not armed.metal and armed.vault_blocked and armed.hp == 720 and not armed.pogo_paused)
 	local untouched = H.spawn(w, "PogoZombie", 1)
+	local wounded = H.spawn(w, "PogoZombie", 5)
+	local function hit_wounded(damage)
+		w:hit_lob_landing({ kind = "cabbage", dmg = damage, x = wounded.x, y = wounded.y }, wounded)
+	end
+	hit_wounded(480)
+	H.check("剩三分之一韧性时仍保留跳杆", wounded.hp == 240 and wounded.metal)
+	hit_wounded(1)
+	H.check("本体低于三分之一韧性后断杆", wounded.hp == 239 and not wounded.metal and wounded.pogo_headless)
 	local ice = H.plant(w, "IceShroom", 4, 3)
 	w:trigger_instant(ice, Rules.plants.IceShroom)
-	H.check("寒冰菇冻结失去跳杆的跳跳，持杆者只减速", armed.freeze_timer == 4
-		and untouched.metal and untouched.freeze_timer == 0 and untouched.cold)
+	H.check("寒冰菇冻结有头无杆者，持杆和掉头者仅受 15 秒寒冷", armed.freeze_timer == 4
+		and untouched.metal and untouched.freeze_timer == 0 and untouched.slow_timer == 15
+		and wounded.freeze_timer == 0 and wounded.slow_timer == 15)
 end
 do
 	local w = H.world({ scene = "Roof", deck = { "Garlic" } })

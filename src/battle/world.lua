@@ -1889,6 +1889,16 @@ local function drop_helmet(self, zombie, magnet)
 	spawn_equipment(self, "helmet", magnet or zombie, magnet)
 end
 
+local function lose_pogo_jumper(zombie)
+	zombie.metal, zombie.vault_blocked = false, true
+	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
+	zombie.pogo_clip_time, zombie.pogo_wait = nil, nil
+	zombie.pogo_paused, zombie.pogo_started = nil, nil
+	if zombie.state == "pogo_charge" then
+		zombie.state = "walk"
+	end
+end
+
 local function damage_zombie(self, zombie, amount, reason, bypass_second, impact)
 	if not zombie or zombie.state == "die" or zombie.kirov_crash_at then
 		return false
@@ -1978,6 +1988,12 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		kill_zombie(self, zombie, reason or "hit", true)
 		return true
 	end
+	if zombie.kind == "PogoZombie" and not zombie.pogo_headless and zombie.hp * 3 < zombie.max_hp then
+		zombie.pogo_headless = true
+		if zombie.metal then
+			lose_pogo_jumper(zombie)
+		end
+	end
 	if zombie.kind == "Gargantuar" and not zombie.imp_thrown and not zombie.imp_throw_elapsed and not zombie.charmed
 		and zombie.hp < zombie.max_hp / 2 and zombie.x > self.board.left + IMP_THROW_MIN_COLUMN * self.board.cw then
 		-- 受伤时锁定投掷动作，小鬼留在背上直到动画的离手帧。
@@ -2058,14 +2074,6 @@ local function pogo_armed(zombie)
 	return POGO_ZOMBIES[zombie.kind] and zombie.metal
 end
 
-local function lose_pogo_jumper(zombie)
-	zombie.metal, zombie.vault_blocked = false, true
-	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
-	if zombie.state == "pogo_charge" then
-		zombie.state = "walk"
-	end
-end
-
 local function can_butter(zombie)
 	return not (pogo_armed(zombie) or zombie.underground or zombie.bungi_timer or zombie.scholar_roar_left
 		or zombie.state == "thrown" or zombie.state == "land"
@@ -2092,6 +2100,10 @@ local function apply_cold(zombie, seconds, projectile_hit)
 end
 
 local function freeze_zombie(self, zombie, seconds)
+	if zombie.kind == "PogoZombie" and (zombie.metal or zombie.pogo_headless) then
+		apply_cold(zombie, 15)
+		return
+	end
 	if zombie.state == "die" or zombie.underground and not zombie.miner_phase or zombie.scholar_roar_left
 		or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "KirovZombie"
 		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie"
@@ -2892,6 +2904,8 @@ function World:spawn_zombie(kind, row)
 		armor_hp = armor,
 		armor2_hp = armor2,
 		metal = def.metal == true or POGO_ZOMBIES[kind] == true,
+		pogo_speed = kind == "PogoZombie" and (1.1 + (self.rng(301) - 1) / 1000) or nil,
+		pogo_clip_time = kind == "PogoZombie" and 0 or nil,
 		flying = def.flying == true,
 		machine_type = kind == "MachineNutZombie" and
 			MACHINE_TYPES[self.rng(self.iz and 2 or 3)] or nil,
@@ -3330,7 +3344,13 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		pole_lost = not pogo_armed(zombie)
 	end
 	local speed = dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
-	if zombie.kind == "LadderZombie" and zombie.armor2_hp <= 0 then
+	if zombie.kind == "PogoZombie" and zombie.metal then
+		if zombie.pogo_paused then
+			return 0
+		elseif (zombie.pogo_wait or 0) > 0 then
+			speed = speed * (1.7 / 0.8)
+		end
+	elseif zombie.kind == "LadderZombie" and zombie.armor2_hp <= 0 then
 		speed = 0.09
 	elseif BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and not zombie.flying then
 		speed = 0.1
@@ -5576,6 +5596,60 @@ local function roof_ground_height(board, x)
 	return 0
 end
 
+do
+	local function pogo_obstacle(self, zombie, row, high_only)
+		local reach = self.board.cw * (0.5 / 1.35) + Rules.zombie_attack_range
+		local candidate
+		for i = 1, row and row.n or 0 do
+			local plant = row[i]
+			local def = Rules.plants[plant.kind]
+			local gap = zombie.x - plant.x
+			if gap > 0 and gap <= reach and plant.hp > 0 and targetable(plant, true)
+				and not def.air and not def.caltrop and (not high_only or def.blocks_vault)
+				and (not candidate or higher(plant, candidate)) then
+				candidate = plant
+			end
+		end
+		return candidate
+	end
+
+	function World:update_pogo_jump(zombie, row, dt)
+		local wait = zombie.pogo_wait or 0
+		if zombie.charmed then
+			zombie.pogo_paused = nil
+			wait = 0
+		elseif wait == 0 and pogo_obstacle(self, zombie, row, false) then
+			zombie.pogo_paused, wait = true, 2
+		end
+		local duration = 62 / 60
+		local previous = zombie.pogo_clip_time
+		local phase = previous + dt * zombie.pogo_speed
+		if phase >= duration then
+			phase = phase - duration
+			previous = 0
+			if zombie.pogo_paused then
+				if zombie.pogo_started then
+					zombie.pogo_paused = nil
+					wait = 2
+					emit(self, { type = "vault", kind = zombie.kind, row = zombie.row, x = zombie.x })
+				else
+					-- 首次停住后，落地回调先准备起跳，再等一次落地恢复横移。
+					zombie.pogo_started = true
+				end
+			end
+			wait = math.max(0, wait - 1)
+		end
+		zombie.pogo_clip_time, zombie.pogo_wait = phase, wait
+		if wait == 1 and not zombie.pogo_paused and previous < 0.25 and phase >= 0.25 then
+			local obstacle = pogo_obstacle(self, zombie, row, true)
+			if obstacle then
+				lose_pogo_jumper(zombie)
+				zombie.x = obstacle.x + self.board.cw * (0.5 / 1.35)
+			end
+		end
+	end
+end
+
 local function update_pogo_big_jump(self, zombie, dt)
 	local board = self.board
 	local vy = zombie.big_jump_vy
@@ -6043,6 +6117,13 @@ function World:update_zombies(dt)
 			if whale_riding and self:try_whale_jump(z, plant_rows[z.row]) then
 				goto continue
 			end
+			local pogo_bouncing = z.kind == "PogoZombie" and z.metal
+			if pogo_bouncing then
+				self:update_pogo_jump(z, plant_rows[z.row], dt * cold)
+				if not z.metal then
+					goto continue
+				end
+			end
 			local bite_timing = Rules.zombie_bite_clips[z.kind]
 				local contact_crusher = z.kind == "IronGargantuar" or z.kind == "SubmarineZombie" or def.ice_rider
 				if contact_crusher then
@@ -6056,7 +6137,8 @@ function World:update_zombies(dt)
 					self:try_kirov_drop(z, rows[z.row], dt * cold * (self.level.speed_mult or 1))
 				end
 				local target = z.kind ~= "Gargantuar" and z.kind ~= "KirovZombie"
-					and not contact_crusher and not whale_riding and find_duel_target(z, duel_rows)
+					and not contact_crusher and not whale_riding and not (z.charmed and pogo_bouncing)
+					and find_duel_target(z, duel_rows)
 				if target then
 					z.state = "attack"
 					z.brain_bite_timer = nil
@@ -6125,7 +6207,7 @@ function World:update_zombies(dt)
 						if z.state == "die" then
 							goto continue
 						end
-					elseif z.kind ~= "Gargantuar" and not whale_riding
+					elseif z.kind ~= "Gargantuar" and not whale_riding and not pogo_bouncing
 						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target = find_target(self, z, plant_rows, def)
 					end
@@ -6711,6 +6793,13 @@ function World:hash()
 					mix(q(z.big_jump_vy))
 					mix(q(z.big_jump_height))
 				end
+			else
+				mix(q(z.pogo_speed))
+				mix(q(z.pogo_clip_time))
+				mix(z.pogo_wait or 0)
+				mix(z.pogo_paused and 1 or 0)
+				mix(z.pogo_started and 1 or 0)
+				mix(z.pogo_headless and 1 or 0)
 			end
 		end
 		if z.bungi_timer then

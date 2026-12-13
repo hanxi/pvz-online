@@ -418,6 +418,10 @@ function Actors:update(world, dt)
 				anim_dt = 0
 			elseif zombie.miner_phase and state == Rules.miner[zombie.miner_phase].clip then
 				anim_dt = zombie.miner_clip_time - actor.rig.time
+			elseif zombie.kind == "PogoZombie" and state == "walk" and zombie.pogo_clip_time then
+				actor.rig.time = zombie.pogo_clip_time
+				actor.rig.blend_from = nil
+				anim_dt = 0
 			elseif state == "dolphinjump" and zombie.whale_jump then
 				anim_dt = zombie.whale_jump - actor.rig.time
 			elseif state == "eat" and zombie.bite_clip_time then

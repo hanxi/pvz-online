@@ -3044,7 +3044,8 @@ do
 			end
 			for _, zombie in ipairs(w.zombies) do
 				local emergency = zombie.x < w.board:col_center(4) and w.mowers[zombie.row].used
-				if zombie.state ~= "die" and (emergency or zombie.kind == "CherryCatapultZombie")
+				local armed_pogo = zombie.kind == "PogoZombie" and zombie.metal and zombie.x < w.board:col_center(front)
+				if zombie.state ~= "die" and (emergency or armed_pogo or zombie.kind == "CherryCatapultZombie")
 					and w:hammer(math.floor(zombie.x), math.floor(zombie.y - w.board.ch * 0.45)) then
 					return
 				end
@@ -3208,6 +3209,27 @@ do
 			battle:frame(app, 0)
 			battle:enter(app, params)
 			w = battle.world
+		end
+		if stage == 38 then
+			local pot_rows = {}
+			for _, plant in ipairs(w.plants) do
+				if plant.kind == "Pot" then
+					pot_rows[plant.row] = (pot_rows[plant.row] or 0) + 1
+				end
+			end
+			check("第 38 关开局每行三个花盆并直接进入战斗",
+				#w.plants == 15 and table.concat(pot_rows, ",") == "3,3,3,3,3" and not battle.tips)
+			local pool = {}
+			for _, wave in ipairs(w.level.waves) do
+				for _, kind in ipairs(wave.list) do pool[kind] = true end
+			end
+			local enemy_count = 0
+			for _ in pairs(pool) do enemy_count = enemy_count + 1 end
+			check("第 38 关编队包含普僵、路障、跳跳与旗帜",
+				enemy_count == 4 and pool.NormalZombie and pool.ConeZombie and pool.PogoZombie and pool.FlagZombie)
+			local replay = World.new(assert(Adventure.plan(38, 82, { 1 }, false)))
+			check("第 38 关二周目保留十五盆并增加一旗",
+				#replay.plants == 15 and flag_count(replay) == 2 and replay.sun == 300)
 		end
 		if stage == 40 then
 			battle.intro_active = false
@@ -3494,6 +3516,12 @@ do
 			check("领取花盆后接续第 38 关战前选卡",
 				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 38)
 		end
+		if stage == 38 and w.state == "won" then
+			SWITCH = nil
+			click_button(battle, battle.result_buttons[1])
+			check("领取玉米投手后接续第 39 关战前选卡",
+				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 39)
+		end
 		Save.reset()
 		if stage == 37 then
 			local unlocked = Adventure.cards(37)
@@ -3501,6 +3529,12 @@ do
 			check("第 37 关读档保留花盆主副卡与基础冷却",
 				Save.adventure_cleared() == 37 and primary.kind == "Pot" and not primary.secondary
 				and primary.cost == 25 and secondary.kind == "Pot" and secondary.secondary and secondary.cost == 50)
+		elseif stage == 38 then
+			local unlocked = Adventure.cards(38)
+			local primary, secondary = unlocked[#unlocked - 1], unlocked[#unlocked]
+			check("第 38 关读档保留玉米投手主副卡", Save.adventure_cleared() == 38
+				and primary.kind == "Cornpult" and not primary.secondary
+				and secondary.kind == "Cornpult" and secondary.secondary and secondary.cost == 2 * primary.cost)
 		end
 	end
 	cards = Adventure.cards(44)

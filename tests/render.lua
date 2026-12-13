@@ -281,6 +281,20 @@ if rigs.SnowDolphinrider then
 	check("白鲸啃咬姿态跟随伤害计时", actor.state == "eat" and actor.time == 0.6)
 end
 
+if rigs.PogoZombie then
+	local zombie = { id = 1, kind = "PogoZombie", state = "walk", metal = true, pogo_clip_time = 0.78 }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0.1)
+	local actor = actors.zombies[1].rig
+	check("普通跳跳的持杆骨架使用逻辑相位", actor.state == "walk" and actor.time == 0.78)
+	zombie.pogo_clip_time = 0.06
+	actors:update(world, 0.1)
+	check("普通跳跳落地后骨架同步回到下一轮", actor.time == 0.06)
+	zombie.pogo_clip_time, zombie.metal = nil, false
+	actors:update(world, 0.1)
+	check("普通跳跳断杆后改用步行状态", actor.state == "walk2")
+end
+
 if rigs.SuperPogoZombie then
 	local zombie = { id = 1, kind = "SuperPogoZombie", state = "pogo_charge", metal = true }
 	local world = { plants = {}, zombies = { zombie } }
