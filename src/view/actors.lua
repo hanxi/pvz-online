@@ -389,7 +389,8 @@ function Actors:update(world, dt)
 				end
 			end
 			actor.rig:play(state, once)
-			local anim_dt = zombie.state ~= "die" and (zombie.butter_timer or 0) > 1e-9 and 0 or dt
+			local stopped = zombie.garlic_wait or (zombie.butter_timer or 0) > 1e-9
+			local anim_dt = zombie.state ~= "die" and stopped and 0 or dt
 			if zombie.state ~= "die" and zombie.snorkel_time and state == zombie.snorkel_phase then
 				actor.rig.time = zombie.snorkel_time
 				actor.rig.blend_from = nil

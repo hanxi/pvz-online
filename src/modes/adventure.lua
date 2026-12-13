@@ -799,7 +799,7 @@ end
 
 local function fortieth_lawn()
 	return {
-		sun = 300, seed = 20270117, pre = roof_pots(2, 4),
+		sun = 300, seed = 20270117, pre = roof_pots(2, 4, 6),
 		waves = {
 			{ at = 24, list = { "NormalZombie" }, rows = { 2 } },
 			{ at = 49, list = { "ConeZombie", "NormalZombie" }, rows = { 3, 1 } },
@@ -949,7 +949,7 @@ local stages = {
 	{ level = thirty_seventh_lawn, scene = "Roof", rewards = { "Pot" } },
 	{ level = thirty_eighth_lawn, scene = "Roof", rewards = { "Cornpult" } },
 	{ level = thirty_ninth_lawn, scene = "Roof", rewards = { "Garlic" } },
-	{ level = fortieth_lawn, scene = "Roof", rewards = { "Umbrellaleaf" }, hint = "adventure.ladder_lesson" },
+	{ level = fortieth_lawn, scene = "Roof", rewards = { "Umbrellaleaf" } },
 	{ level = forty_first_lawn, scene = "Roof", rewards = { "Marigold" }, hint = "adventure.umbrella_lesson" },
 	{ level = forty_second_lawn, scene = "Roof", rewards = { "Melonpult" }, hint = "adventure.gold_lesson", gold_lesson = true },
 	{ level = forty_third_lawn, scene = "Roof", rewards = { "CobCannon" } },

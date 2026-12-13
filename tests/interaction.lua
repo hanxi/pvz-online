@@ -1365,13 +1365,33 @@ do
 	local garlic = H.plant(w, "Garlic", 5, 1)
 	local z = H.spawn(w, "NormalZombie", 1)
 	z.x = garlic.x + 10
+	local x, y = z.x, z.y
 	w:update_zombies(1 / 60)
-	H.check("啃大蒜伤害按 15 结算并发起换行", garlic.hp == garlic.max_hp - 15 and z.reroute_row == 2)
-	for _ = 1, 30 do
-		w:update_zombies(1 / 60)
-	end
-	H.check("边行大蒜只向唯一相邻行改道，一次不会重复扣血",
-		z.row == 2 and z.y == w.board:row_bottom(2) and garlic.hp == garlic.max_hp - 15)
+	H.check("第一次啃大蒜扣 15 韧性并停步", garlic.hp == garlic.max_hp - 15 and z.garlic_wait == 1)
+	for _ = 1, 59 do w:update_zombies(1 / 60) end
+	H.check("啃大蒜后一秒内保持原行原位",
+		z.row == 1 and z.x == x and z.y == y and garlic.hp == garlic.max_hp - 15)
+	w:update_zombies(1 / 60)
+	H.check("满一秒后边行只向唯一相邻行改道",
+		z.row == 2 and z.y == y and not z.garlic_wait and z.garlic_shift)
+	w:update_zombies(1 / 60)
+	H.check("改道后向前移动，同时逐帧贴近新行",
+		z.x < x and z.y > y and z.y < w.board:row_bottom(2))
+	for _ = 1, 600 do w:update_zombies(1 / 60) end
+	H.check("走稳后回到新行底高度，蒜只受到一次啃咬",
+		z.y == w.board:row_bottom(2) and garlic.hp == garlic.max_hp - 15)
+end
+do
+	local w = H.world({ scene = "Roof", pre = {
+		{ id = "GarlicPot", col = 5, row = 2 }, { id = "Garlic", col = 5, row = 2 },
+	} })
+	local garlic = assert(w:plant_at(5, 2))
+	local z = H.spawn(w, "ConeZombie", 2)
+	z.x = garlic.x + 10
+	w.rng = function() error("同时有两条陆路时，大蒜盆直接引向中央") end
+	for _ = 1, 61 do w:update_zombies(1 / 60) end
+	H.check("大蒜盆上只扣 10 韧性并优先改道向中央",
+		garlic.hp == garlic.max_hp - 10 and z.row == 3 and z.garlic_shift)
 end
 
 H.section("升级")

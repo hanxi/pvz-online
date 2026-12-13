@@ -362,6 +362,14 @@ APK 首周目为六行雾夜泳池，40 波四旗，空草坪开局，起始阳�
 - 玉米投手控制器 6490 的 `shoot` 和 `shoot2` 分别使用片段 4212、4213。两段均在第 20 帧（1/3 秒）触发 `AnimShoot` / `AnimShoot2`。两个回调在出手时重新索敌并计算落点，常规飞行 1.5 秒，近距离缩为 0.1 秒。目标消失时仍向本路末端发射。Lua 复用卷心菜的预测弹道和同行落点检测，碰撞体精确坐标沿用项目棋盘的近似范围。
 - 玉米粒 20 伤害，黄油 40 伤害。 `Bullet_butter.HitZombie`（`0x26b3c08–0x26b3c48`）先以类型 4 伤害结算，再向目标传入 4 秒黄油定身。类型 4 穿过二类防具，普通铁桶属于一类防具，1100 点铁桶韧性仍先于 270 点本体韧性扣减。 [玉米投手](https://wiki.biligame.com/pvzrh/玉米投手) · [铁桶僵尸](https://wiki.biligame.com/pvzrh/铁桶僵尸)
 
+### 第 40 关屋顶扶梯、铁门与大蒜
+
+首周目为五行十列白天屋顶，300 起始阳光，20 波两旗，战前选卡，首通解锁叶子保护伞。`WaveManager.InitAdvWave` 的波数表（`0xcbed24`）给出 20 波。`InitZombieList.AdvantureZombieTypeSpawn`（`0x2436dbc–0x2436e64`，共享尾段 `0x243704c–0x2437068`）登记 0、2、4、8、33、106，即普僵、路障、铁桶、铁门、扶梯、铁桶坚果。屋顶通用初始化放置 15 个花盆，`TutorManager.Update` 在第 40 关默认返回。Lua 编队覆盖这六种敌人和旗帜僵尸，每行预置三个花盆，从战前选卡直接进入战斗。 [第 40 关](https://wiki.biligame.com/pvzrh/冒险模式_第40关)
+
+- `Zombie.EatEffect`（`0x22e4ea4–0x22e4ecc`）命中大蒜涂层后调用 `EatGarlic`，实参为 1 秒。`EatGarlic`（`0x22e36bc`）关闭横移，正常先扣大蒜 15 韧性，启动 `DeLayGarliced`。大蒜盆另减 5 点伤害，并开启定向换行（`0x22e3840–0x22e3888`）。正在换行、掉头、驾驶类、状态 1 或持杆跳跳状态 14 有提前返回。其中部分僵尸类另有重写。 [大蒜](https://wiki.biligame.com/pvzrh/大蒜)
+- `DeLayGarliced.MoveNext`（`0x22e77ac`）等待 1 秒后调用 `Garliced`。后者恢复横向速度，用当前列位置从相邻行筛选同地形格（`GetAvaliableRow`，`0x22e3b7c`），两侧皆可通时随机选择。没有可去行时保留原行。 `ChangeRow`（`0x22dd184`）立即写入逻辑行号，`MoveYUpdate`（`0x22dc8e4`）再按行底高度连续调整纵坐标，每帧加上剩余高度差乘帧时间。Lua 的普通大蒜先等待，再切换逻辑行并推进纵坐标。屋顶大蒜盆在有两个可用相邻行时优先向中央分流。
+- 普通扶梯的接触分类、架设回调、通行和修补见下节。铁门的绕甲与吸取见[铁门防具](#铁门防具火焰溅射与磁吸)。
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)

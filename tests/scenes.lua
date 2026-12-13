@@ -3125,7 +3125,7 @@ do
 		select:enter(app)
 		select:frame(app, 0)
 		local want = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true, Cornpult = true,
-			Garlic = stage < 44 and stage ~= 40, Umbrellaleaf = true, Marigold = stage < 44, Jalapeno = stage >= 40,
+			Garlic = stage < 44, Umbrellaleaf = true, Marigold = stage < 44, Jalapeno = stage >= 40,
 			Melonpult = stage >= 43, CobCannon = stage == 44, WallNut = stage == 44 }
 		for i, card in ipairs(select.cards) do
 			if want[card.kind] and not card.secondary then
@@ -3136,7 +3136,7 @@ do
 		click_button(select, select.buttons[#select.buttons])
 		check(("第 %d 关可从读档后的选卡入口进入"):format(stage),
 			SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage
-			and #SWITCH.params.picks == (stage == 44 and 10 or 2 + offset + (stage >= 41 and 1 or 0)))
+			and #SWITCH.params.picks == (stage == 44 and 10 or 2 + offset + (stage >= 40 and 1 or 0)))
 		if stage == 41 then
 			check("第 41 关卡池排成三行，价格按钮留足一行宽度",
 				select.panels[#select.panels].y == select.panels[1].y + 2 * (select.layout.height + 12)
@@ -3276,7 +3276,40 @@ do
 		end
 		if stage == 40 then
 			battle.intro_active = false
-			battle:close_tips()
+			local pot_rows, pool = {}, {}
+			for _, plant in ipairs(w.plants) do
+				if plant.kind == "Pot" then
+					pot_rows[plant.row] = (pot_rows[plant.row] or 0) + 1
+				end
+			end
+			for _, wave in ipairs(w.level.waves) do
+				for _, kind in ipairs(wave.list) do pool[kind] = true end
+			end
+			local count = 0
+			for _ in pairs(pool) do count = count + 1 end
+			check("第 40 关开局每行三个花盆并直接进入两旗战斗",
+				#w.plants == 15 and table.concat(pot_rows, ",") == "3,3,3,3,3" and not battle.tips)
+			check("第 40 关编队覆盖六种常规僵尸与旗帜", count == 7 and pool.NormalZombie
+				and pool.ConeZombie and pool.BucketZombie and pool.DoorZombie and pool.LadderZombie
+				and pool.BucketNutZombie and pool.FlagZombie)
+			local garlic_slot
+			for i, card in ipairs(w.level.card_slots) do
+				if card.kind == "Garlic" then garlic_slot = i end
+			end
+			battle:key(app, 48 + assert(garlic_slot), 1)
+			click_roof_cell(4, 1)
+			battle.host:advance()
+			local garlic = w:plant_at(4, 1)
+			check("第 40 关可带上大蒜，以 50 阳光种到屋顶承托层",
+				garlic and garlic.kind == "Garlic" and garlic.on.kind == "Pot" and w.sun == 250)
+			local cone = w:spawn_zombie("ConeZombie", 1)
+			cone.x = garlic.x + 10
+			battle.host:advance()
+			for _ = 1, 59 do battle.host:advance() end
+			check("第 40 关前一秒路障保持原行且大蒜只扣 15 韧性",
+				cone.row == 1 and garlic.hp == 285)
+			battle.host:advance()
+			check("第 40 关路障满一秒改到相邻行", cone.row == 2 and cone.garlic_shift)
 			local target = w:place_preplant { id = "IronNut", col = 5, row = 3 }
 			local zombie = w:spawn_zombie("LadderZombie", 3)
 			zombie.x = target.x + 10
@@ -3571,6 +3604,12 @@ do
 			check("领取大蒜后接续第 40 关战前选卡",
 				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 40)
 		end
+		if stage == 40 and w.state == "won" then
+			SWITCH = nil
+			click_button(battle, battle.result_buttons[1])
+			check("领取叶子保护伞后接续第 41 关战前选卡",
+				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 41)
+		end
 		Save.reset()
 		if stage == 37 then
 			local unlocked = Adventure.cards(37)
@@ -3590,6 +3629,12 @@ do
 			check("第 39 关读档保留大蒜主副卡", Save.adventure_cleared() == 39
 				and primary.kind == "Garlic" and not primary.secondary
 				and secondary.kind == "Garlic" and secondary.secondary and secondary.cost == 2 * primary.cost)
+		elseif stage == 40 then
+			local unlocked = Adventure.cards(40)
+			local primary, secondary = unlocked[#unlocked - 1], unlocked[#unlocked]
+			check("第 40 关读档保留叶子保护伞主副卡", Save.adventure_cleared() == 40
+				and primary.kind == "Umbrellaleaf" and not primary.secondary
+				and secondary.kind == "Umbrellaleaf" and secondary.secondary and secondary.cost == 2 * primary.cost)
 		end
 	end
 	cards = Adventure.cards(44)

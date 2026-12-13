@@ -3380,7 +3380,7 @@ local function aim_lob(self, shot, target)
 	local center = { x = target.x, y = target.y - self.board.ch * 0.45 }
 	local travel = in_circle(self, center, shot, 1.5 / 1.35) and 0.1 or 1.5
 	local x = target.x
-	if target.state == "walk" and not target.reroute_row and not target.ladder_target
+	if target.state == "walk" and not target.reroute_row and not target.garlic_wait and not target.ladder_target
 		and not target.brain_bite_timer and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
 		local def = Rules.zombies[target.kind]
 		local cold = target.slow_timer > 0 and COLD_SPEED or 1
@@ -5428,14 +5428,18 @@ function World:update_whale_jump(zombie, dt)
 	end
 end
 
-local GARLIC_TURN_TIME = 0.5
+local ROLLING_TURN_TIME = 0.5
 
-local function garlic_lane(self, plant)
-	local board, row, col = self.board, plant.row, plant.col
+local function adjacent_lane(self, row, col, toward_center)
+	local board = self.board
 	local wet = board:is_water(row, col)
 	local before = row > 1 and board:is_water(row - 1, col) == wet
 	local after = row < board.rows and board:is_water(row + 1, col) == wet
 	if before and after then
+		local middle = (board.rows + 1) / 2
+		if toward_center and row ~= middle then
+			return row + (row < middle and 1 or -1)
+		end
 		return row + (self.rng(2) == 1 and -1 or 1)
 	elseif before then
 		return row - 1
@@ -5580,9 +5584,9 @@ local function roll_collision(self, zombie, target)
 		local base_speed = Rules.zombies[zombie.kind].speedCells
 		zombie.roll_factor = math.max(0.2 * ROLLING_SPEED_SCALE / base_speed, (zombie.roll_factor or 1) * 0.6)
 	end
-	local row = garlic_lane(self, target)
+	local row = adjacent_lane(self, target.row, target.col)
 	if row then
-		zombie.reroute_row, zombie.reroute_left = row, GARLIC_TURN_TIME
+		zombie.reroute_row, zombie.reroute_left = row, ROLLING_TURN_TIME
 	end
 end
 
@@ -6028,6 +6032,30 @@ function World:update_zombies(dt)
 				self:update_miner_phase(z, dt, (frozen or buttered) and 0 or speed * (self.level.speed_mult or 1))
 				goto continue
 			end
+			if z.garlic_wait then
+				z.garlic_wait = z.garlic_wait - dt
+				if z.garlic_wait <= 1e-9 then
+					local board = self.board
+					local col = math.floor((z.x - board.left) / board.cw) + 1
+					col = math.max(1, math.min(board.cols, col))
+					local row = adjacent_lane(self, z.row, col, z.garlic_pot)
+					if row then
+						z.row, z.garlic_shift = row, true
+					end
+					z.garlic_wait, z.garlic_pot = nil, nil
+				end
+				goto continue
+			end
+			if z.garlic_shift then
+				-- 逻辑行即时更新，纵坐标按距离逐帧靠近行底。
+				local y = self.board:row_bottom(z.row)
+				local gap = y - z.y
+				if math.abs(gap) <= 0.01 then
+					z.y, z.garlic_shift = y, nil
+				else
+					z.y = z.y + gap * dt
+				end
+			end
 			if frozen or buttered then
 				goto continue
 			end
@@ -6035,7 +6063,7 @@ function World:update_zombies(dt)
 				z.reroute_left = math.max(0, z.reroute_left - dt)
 				local from = self.board:row_bottom(z.row)
 				local to = self.board:row_bottom(z.reroute_row)
-				z.y = to + (from - to) * (z.reroute_left / GARLIC_TURN_TIME)
+				z.y = to + (from - to) * (z.reroute_left / ROLLING_TURN_TIME)
 				if z.reroute_left <= 1e-9 then
 					z.row, z.y = z.reroute_row, to
 					z.reroute_row, z.reroute_left = nil, nil
@@ -6322,12 +6350,10 @@ function World:update_zombies(dt)
 						if hypnotized then
 							target.hp = 0
 						elseif target.kind == "Garlic" then
-							local reroute = garlic_lane(self, target)
-							damage_plant(self, target, reroute and 15 or 30 * rage * cold * dt, "zombie_damage")
-							if reroute then
-								z.reroute_row, z.reroute_left = reroute, GARLIC_TURN_TIME
-								z.state = "walk"
-							end
+							z.garlic_pot = target.on and target.on.kind == "GarlicPot"
+							damage_plant(self, target, z.garlic_pot and 10 or 15, "zombie_damage")
+							z.garlic_wait, z.state = 1, "walk"
+							z.bite_clip_time = nil
 						else
 							damage_plant(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * rage, "zombie_damage")
 						end
@@ -6752,6 +6778,13 @@ function World:hash()
 		if z.reroute_row then
 			mix(z.reroute_row)
 			mix(q(z.reroute_left))
+		end
+		if z.garlic_wait then
+			mix(q(z.garlic_wait))
+			mix(z.garlic_pot and 1 or 0)
+		end
+		if z.garlic_shift then
+			mix(q(z.y))
 		end
 		mix(z.cold and 1 or 0)
 		if z.red_heat then
