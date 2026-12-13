@@ -71,6 +71,37 @@ end
 
 H.section("冻结值")
 do
+	local w = world({ "IceShroom", "Jalapeno", "Magnetshroom" })
+	local tall = H.spawn(w, "TallIceNutZombie", 3)
+	local normal = H.spawn(w, "NormalZombie", 2)
+	tall.x = w.board:col_center(8)
+	for _ = 1, 10 do
+		snow_hit(w, tall)
+	end
+	H.check("寒冰高坚果僵尸承受冰豆伤害，阻挡普通寒冷和冻结",
+		tall.armor_hp == 2000 and not tall.cold and tall.slow_timer == 0
+		and tall.freeze_timer == 0 and tall.freeze_value == 0 and tall.freeze_cap == 200)
+
+	local hp = tall.hp
+	local magnet = H.plant(w, "Magnetshroom", 7, 3)
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
+	H.check("寒冰高坚果僵尸的防具无磁性", tall.hp == hp and tall.armor_hp == 2000 and not magnet.magnet_item)
+	local ice = H.plant(w, "IceShroom", 2, 3)
+	w:trigger_instant(ice, Rules.plants.IceShroom)
+	H.check("寒冰菇跳过寒冰高坚果僵尸，普通僵尸承伤并冻结",
+		tall.hp == hp and tall.freeze_timer == 0 and normal.hp == 250 and normal.freeze_timer == 4)
+
+	local pepper = H.plant(w, "Jalapeno", 2, 3)
+	w:trigger_instant(pepper, Rules.plants.Jalapeno)
+	H.check("火爆辣椒按寒冰高坚果僵尸满韧性的三分之一破甲",
+		hp - tall.hp == 823 and tall.armor_hp == 1177 and tall.hp - tall.armor_hp == 270)
+	snow_hit(w, tall, tall.armor_hp)
+	snow_hit(w, tall)
+	H.check("寒冰高坚果僵尸破甲后仍抵抗普通寒冷",
+		tall.hp == 250 and tall.armor_hp == 0 and not tall.cold and tall.freeze_timer == 0)
+end
+
+do
 	local w = world({ "IceShroom" })
 	local car = H.spawn(w, "DriverZombie", 3)
 	car.x = w.board:col_center(8)

@@ -224,7 +224,7 @@ do
 		open_unit("GloomShroom")
 		local i18n = require "src.ui.i18n"
 		local facts = table.concat(scene.facts, "\n")
-		check("图鉴展示忧郁菇实际冷却与冒险解锁", facts:find(i18n.t("almanac.cooldown", "50"), 1, true)
+		check("图鉴展示忧郁菇 4.1 配表的 30 秒冷却与冒险解锁", facts:find(i18n.t("almanac.cooldown", "30"), 1, true)
 			and facts:find(i18n.t("almanac.adventure_reward", 17), 1, true))
 		check("图鉴展示忧郁菇的叠种与 Wiki 配方", #scene.obtain >= 2
 			and scene.obtain[1].note == i18n.t "almanac.upgrade"
@@ -1799,13 +1799,21 @@ do
 	local night18_picks = { 3, 5, 7, 19, 21, 23, 27, 29, 31, 35 }
 	eighteenth_battle:enter(app, { adventure_stage = 18, picks = night18_picks })
 	local night18 = eighteenth_battle.world
+	eighteenth_battle.intro_active = false
+	eighteenth_battle:frame(app, 0.25)
+	check("第 18 关首次展示紫卡说明时暂停出怪", eighteenth_battle.tips and night18.time == 0)
+	eighteenth_battle:mouse_button(app, 0, 1, 960, 540)
 	check("第 18 关预置可升级的大喷菇，三旗且可选忧郁菇", flag_count(night18) == 3
 		and night18:plant_at(5, 3).kind == "FumeShroom" and not night18:can_plant(4, 3, "GloomShroom")
 		and night18:can_plant(5, 3, "GloomShroom"))
-	eighteenth_battle:do_cmd { k = "plant", p = "GloomShroom", col = 5, row = 3, card = 10 }
+	local purple = eighteenth_battle.hud.cards[10]
+	eighteenth_battle:mouse_button(app, 0, 1, purple.x + purple.w / 2, purple.y + purple.h / 2)
+	eighteenth_battle:mouse_button(app, 0, 1, night18.board:col_center(5), night18.board:row_bottom(3) - night18.board.ch / 2)
 	eighteenth_battle.host:advance()
-	check("忧郁菇卡支付 125 阳光并原位升级", night18.sun == 25
-		and night18:plant_at(5, 3).kind == "GloomShroom")
+	local purple_cd = night18:cooldown_left("GloomShroom", 10)
+	check("忧郁菇卡支付 125 阳光原位升级并进入 30 秒冷却", night18.sun == 25
+		and night18:plant_at(5, 3).kind == "GloomShroom"
+		and purple_cd > 29.98 and purple_cd <= 30)
 	eighteenth_battle:enter(app, { adventure_stage = 18, picks = night18_picks })
 	finish_adventure(eighteenth_battle, nil, late_night_defense)
 	check("第 18 关通关解锁睡莲，重启后保留", first_reward(eighteenth_battle) == "LilyPad")

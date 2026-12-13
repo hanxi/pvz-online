@@ -344,21 +344,35 @@ do
 	H.check("附近只有魅惑僵尸时恢复远射", hp_lost(target) > 0 and plant.anim ~= "scaredidle")
 end
 
-H.section("忧郁菇 3x3")
+H.section("忧郁菇环形喷击")
 do
 	local w = night({ "GloomShroom" })
 	local gloom = H.plant(w, "GloomShroom", 4, 3)
 	local up = z(w, "NormalZombie", 2, 4)
-	local front = z(w, "NormalZombie", 3, 5)
+	local front = z(w, "DoorZombie", 3, 5)
 	local back = z(w, "NormalZombie", 3, 3)
 	local far = z(w, "NormalZombie", 3, 7)
-	w:fire_projectile(gloom, Rules.plants.GloomShroom)
-	H.eq("起手喷击命中邻行", hp_lost(up), 20)
-	H.eq("背后邻格同样命中", hp_lost(back), 20)
+	local def = Rules.plants.GloomShroom
+	gloom.timer = 0
+	w:update_plants(1 / 60)
+	local last = 0
+	for pulse, frame in ipairs({ 36, 52, 68, 84 }) do
+		for _ = last + 1, frame - 1 do
+			w:update_plants(1 / 60)
+		end
+		H.eq(("第 %d 次喷击前一帧尚未结算"):format(pulse), hp_lost(up), (pulse - 1) * 20)
+		w:update_plants(1 / 60)
+		H.eq(("第 %d 帧命中邻行"):format(frame), hp_lost(up), pulse * 20)
+		last = frame
+	end
+	H.eq("身后邻格同样吃满四次喷击", hp_lost(back), 80)
 	H.eq("同行远处超出射程", hp_lost(far), 0)
-	gloom.timer = Rules.plants.GloomShroom.interval
-	H.tick(w, 0.7)
-	H.eq("一轮喷击在近处结算四次伤害", hp_lost(front), 80)
+	H.check("每次喷击同时伤害铁门和后方本体",
+		hp_lost(front) == 160 and front.armor2_hp == Rules.zombies.DoorZombie.armor2 - 80)
+	for _ = 85, 113 do
+		w:update_plants(1 / 60)
+	end
+	H.eq("到下一轮前只结算这四次喷击", hp_lost(up), 80)
 end
 
 H.section("抛物线溅射")

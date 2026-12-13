@@ -148,6 +148,13 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 
 其余橄榄帽来源仍需逐个核对。Lua 使用项目的铁器弹跳轨迹，橄榄高坚果僵尸的破甲造型暂用现有骨架。
 
+### 忧郁菇与寒冰高坚果僵尸
+
+- 忧郁菇的 4.1 配表条目 195628 给出 125 阳光、30 秒卡牌冷却、300 韧性和约 1.9 秒攻击间隔。动画控制器 6538 的攻击片段 4327 在 0.6、0.8667、1.1333、1.4 秒调用 `AnimShoot`。每次由 `GloomShroom.AttackZombie`（`0x21cb738`）在 2 Unity 单位的圆内重查地面敌人，行差上限 1，伤害类型 `NormalAll`。Lua 按 60Hz 的第 36、52、68、84 帧结算，攻击半径用草坪坐标近似客户端碰撞查询。 [忧郁菇](https://wiki.biligame.com/pvzrh/忧郁菇)
+- `TallIceNutZ.SetCold`（`0x22a10d8`）与 `SetFreeze`（`0x22a10f0`）均要求等级至少 1 才转交基础方法，破甲前后共用此检查。普通冰豆经 `Bullet_snowPea.HitZombie`（`0x203ef60`）加 10 点冻结值并结算伤害。满值时清零并提高后续阈值，普通冻结仍被抵抗。`BoardAction.CreateFreeze`（`0x209b50c–0x209b514`）在伤害和冻结之前跳过这一类型。Lua 已覆盖第 18 关可用的基础冰系攻击，高等级冻伤来源仍按各实体的实现进度接入。 [寒冰高坚果僵尸](https://wiki.biligame.com/pvzrh/寒冰高坚果僵尸)
+- `BoardAction.FireLineDamage.MoveNext`（`0x209d398–0x209d3d8`）对该类型用 `TotalFirstHealth`（`0x22d8ce0`）的三分之一向下取整。`TotalFirstHealth` 读取最大本体与一类防具韧性，基础伤害为 `(270 + 2200) // 3 = 823`。招式优先扣除一类防具的剩余韧性。Lua 保留现有僵尸骨架，破甲时的材质切换待接入。
+- `Zombie.AddfreezeLevel`（`0x22e2d40–0x22e2d8c`）达到阈值时以 100 为步长提高下一次冻结阈值，基础队列可升至 1000。Lua 当前的全局上限为 400，长时间反复冻结的行为仍待对齐。
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)

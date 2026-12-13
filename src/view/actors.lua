@@ -276,6 +276,10 @@ function Actors:update(world, dt)
 				end
 			elseif plant.doom_fume_ready_at then
 				rig:play(plant.anim, plant.anim == "shoot")
+			elseif plant.kind == "GloomShroom" and plant.anim == "attack" then
+				rig:play("attack", true)
+				rig.time = math.max(0, Rules.plants.GloomShroom.interval - plant.anim_timer)
+				anim_dt = 0
 			elseif plant.anim == "scaredidle" and rig:has_state("scaredidle") then
 				rig:play("scaredidle")
 			elseif is_shoot_state(plant.anim) and rig:has_state(plant.anim) then

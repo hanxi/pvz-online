@@ -1851,7 +1851,8 @@ local function can_butter(zombie)
 end
 
 local function apply_cold(zombie, seconds)
-	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie" or zombie.kind == "IronGargantuar" then
+	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie"
+		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie" then
 		return
 	end
 	zombie.cold = true
@@ -1860,7 +1861,7 @@ end
 
 local function freeze_zombie(self, zombie, seconds)
 	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie" or zombie.kind == "KirovZombie"
-		or zombie.kind == "IronGargantuar"
+		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie"
 		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
 	end
@@ -2133,7 +2134,7 @@ function World:trigger_instant(plant, def)
 		end
 	elseif effect == "freeze" then
 		for _, z in ipairs(self.zombies) do
-			if hostile(z) then
+			if hostile(z) and not (ice and z.kind == "TallIceNutZombie") then
 				targets[#targets + 1] = z
 			end
 		end
@@ -2153,6 +2154,9 @@ function World:trigger_instant(plant, def)
 	for _, z in ipairs(targets) do
 		if plant.kind == "Jalapeno" and z.kind == "DriverZombie" then
 			kill_zombie(self, z, "row")
+		elseif plant.kind == "Jalapeno" and z.kind == "TallIceNutZombie" then
+			-- 火线对寒冰高坚果僵尸按最大本体与一类防具总和的三分之一结算。
+			damage_zombie(self, z, z.max_hp // 3, effect)
 		elseif doom and z.hp - z.armor_hp <= damage then
 			kill_zombie(self, z, "ash")
 		elseif damage > 0 and not (ice and z.flying) then
@@ -3042,7 +3046,9 @@ function World:gold_coffee(col, row)
 	return true
 end
 
-local GLOOM_PULSE_GAP = 0.2
+-- 攻击动画在第 36、52、68、84 帧触发喷击。
+local GLOOM_FIRST_PULSE = 36 / 60
+local GLOOM_PULSE_GAP = 16 / 60
 local STAR_DIRECTIONS = {
 	{ -1, 0 }, { 0, -1 }, { 0, 1 }, { math.sqrt(3) / 2, -0.5 }, { math.sqrt(3) / 2, 0.5 },
 }
@@ -3063,16 +3069,20 @@ local function star_target(self, x, y, vx, vy, length)
 	return best, distance
 end
 
+local function gloom_target(self, plant, zombie)
+	return flat_target(self, zombie, false) and math.abs(plant.row - zombie.row) <= 1
+		and in_circle(self, plant, zombie, 200 / 135)
+end
+
 local function gloom_pulse(self, plant, def)
-	local hit = false
-	for i = 1, #self.zombies do
+	-- 破甲等亡语生成的敌人等下一次喷击再结算。
+	local count = #self.zombies
+	for i = 1, count do
 		local z = self.zombies[i]
-		if hostile(z) and not z.flying and in_circle(self, plant, z, 200 / 135) then
-			damage_zombie(self, z, def.dmg, "fume")
-			hit = true
+		if gloom_target(self, plant, z) then
+			damage_fume(self, z, def.dmg)
 		end
 	end
-	return hit
 end
 
 -- 射手开火：按 projectile 族生成子弹，或直接结算喷菇/地刺。
@@ -3129,10 +3139,13 @@ function World:fire_projectile(plant, def)
 
 	local fired, shot_anim = false, "shoot"
 	if plant.kind == "GloomShroom" then
-		fired = gloom_pulse(self, plant, def)
-		if fired then
-			plant.gloom_left = 3
-			plant.gloom_wait = GLOOM_PULSE_GAP
+		for _, zombie in ipairs(self.zombies) do
+			if gloom_target(self, plant, zombie) then
+				plant.gloom_left = 4
+				plant.gloom_wait = GLOOM_FIRST_PULSE
+				fired, shot_anim = true, "attack"
+				break
+			end
 		end
 	elseif proj == "fume" then
 		local through_shield = plant.kind == "FumeShroom"
@@ -3317,8 +3330,10 @@ function World:fire_projectile(plant, def)
 
 	if fired then
 		plant.anim = shot_anim
-		plant.anim_timer = 0.5
-		emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my })
+		plant.anim_timer = plant.kind == "GloomShroom" and def.interval or 0.5
+		if plant.kind ~= "GloomShroom" then
+			emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my })
+		end
 	end
 	return fired
 end

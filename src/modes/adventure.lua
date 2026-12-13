@@ -888,7 +888,7 @@ local stages = {
 	{ level = sixteenth_lawn, scene = "Night", rewards = { "PresentZombie" },
 		hint = "adventure.doom_lesson", pause_for_hint = true },
 	{ level = seventeenth_lawn, scene = "Night", rewards = { "GloomShroom" }, hint = "adventure.helmet_lesson", pause_for_hint = true },
-	{ level = eighteenth_lawn, scene = "Night", rewards = { "LilyPad" }, hint = "adventure.gloom_lesson" },
+	{ level = eighteenth_lawn, scene = "Night", rewards = { "LilyPad" }, hint = "adventure.gloom_lesson", pause_for_hint = true },
 	{ level = nineteenth_lawn, scene = "Pool", rewards = { "Squash" }, hint = "adventure.pool_lesson" },
 	{ level = twentieth_lawn, scene = "Pool", rewards = { "ThreePeater" } },
 	{ level = twenty_first_lawn, scene = "Pool", rewards = { "Tanglekelp" } },

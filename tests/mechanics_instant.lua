@@ -330,7 +330,7 @@ do
 	}
 	local very_slow = {
 		"CherryBomb", "IceShroom", "DoomShroom", "Jalapeno", "GatlingPea",
-		"TwinFlower", "GloomShroom", "CattailPlant", "WinterMelon",
+		"TwinFlower", "CattailPlant", "WinterMelon",
 		"GoldMagnet", "SpikeRock", "CobCannon", "Imitater",
 	}
 	local function assert_group(cd, ids)
@@ -341,6 +341,7 @@ do
 	assert_group(7.5, fast)
 	assert_group(30, slow)
 	assert_group(50, very_slow)
+	H.eq("忧郁菇采用融合版 4.1 配表的 30 秒冷却", Rules.plants.GloomShroom.cd, 30)
 end
 
 -- 15) 帧同步：新机制下回放哈希一致

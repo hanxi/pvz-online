@@ -96,6 +96,18 @@ if rigs.MagnetBlover then
 end
 
 local actors = require("src.view.actors").new()
+if rigs.GloomShroom then
+	local interval = require("src.battle.rules").plants.GloomShroom.interval
+	local plant = { id = 1, kind = "GloomShroom", anim = "attack", anim_timer = interval - 0.6 }
+	local world = { plants = { plant }, zombies = {} }
+	actors:update(world, 1 / 60)
+	local gloom = actors.plants[1].rig
+	check("忧郁菇播放攻击骨架，动作时间与喷击对齐", gloom.state == "attack" and math.abs(gloom.time - 0.6) < 1e-9)
+	plant.anim_timer = interval
+	actors:update(world, 1 / 60)
+	check("忧郁菇下一轮喷击重新从攻击动作首帧播放", gloom.state == "attack" and gloom.time == 0)
+end
+
 if rigs.CobCannon then
 	local plant = { id = 1, kind = "CobCannon", cannon_ready_at = 36, anim = "charge" }
 	local world = { plants = { plant }, zombies = {} }
