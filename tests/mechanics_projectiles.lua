@@ -23,6 +23,22 @@ local function hp_lost(zombie)
 end
 
 H.section("直线射手索敌")
+for _, lethal in ipairs({ false, true }) do
+	local w = world()
+	local target = z(w, "NormalZombie", 3, 6)
+	local impact_y = target.y - 65
+	if lethal then
+		target.hp = 20
+	end
+	w.projectiles[1] = { kind = "pea", row = 3, x = target.x - 16, y = impact_y, dmg = 20 }
+	w:update_projectiles(1 / 60)
+	local hits = H.events(w, "hit")
+	local case = lethal and "致死豌豆" or "非致死豌豆"
+	H.eq(case .. "只发一次命中特效", #hits, 1)
+	H.check(case .. "的命中特效在子弹高度", hits[1] and hits[1].kind == "pea" and hits[1].y == impact_y)
+	H.eq(case .. "的死亡事件", H.has_event(w, "zombie_die"), lethal)
+end
+
 do
 	local w = world({ "PeaShooter" })
 	H.plant(w, "PeaShooter", 3, 3)

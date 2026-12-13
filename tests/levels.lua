@@ -98,32 +98,16 @@ do
 	check("6 行泳池格高保持实测值 156", math.abs(pool.ch - 156) < 1e-6, tostring(pool.ch))
 end
 
--- 客户端把「没填」写成 0：首波/间隔按默认 20s，不能开场立刻刷怪。
+-- 1250 的两个原值是 0，Explore 沿用普通配置。
 do
-	local found
-	for _, stage in ipairs(stages) do
-		local detail = Catalog.stage_detail(stage.id) or {}
-		if stage.kind == "level" and tonumber(detail.firstWaveCountdown) == 0 then
-			found = stage
-			break
-		end
-	end
-	local level = found and Build.plan(found.id)
-	check("首波倒计时 0 视为未填（20s）", level ~= nil and level.waves[1]
-		and math.abs(level.waves[1].at - 20) < 0.01,
-		level and level.waves[1] and tostring(level.waves[1].at) or "no level")
+	local level = assert(Build.plan(1250))
+	check("Explore 零值沿用首波 15 秒与波间 30 秒", level.waves[1].at == 15 and level.waves[2].at == 45)
 end
 
--- 客户端缺 theSun 时用地图默认阳光（夜晚 300），不是一律 50。
+-- Explore 反序列化缺 theSun 时整数为 0，显式正值在传送带关也会写入。
 do
-	local lv
-	for _, stage in ipairs(stages) do
-		if stage.kind == "level" and stage.theSun == nil then
-			lv = Build.plan(stage.id)
-			break
-		end
-	end
-	check("缺初始阳光时用场景默认值", lv ~= nil and lv.sun and lv.sun >= 150, lv and tostring(lv.sun) or "no level")
+	check("1199 缺省初始阳光为 0", assert(Build.plan(1199)).sun == 0)
+	check("1181 传送带保留配置的 500 阳光", assert(Build.plan(1181)).sun == 500)
 end
 
 -- 单关最多 11 种不同植物：卡槽上限必须能装下，不能截掉最后一张。

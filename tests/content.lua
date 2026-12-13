@@ -98,8 +98,7 @@ do
 	local pool = Catalog.scene "Pool"
 	check("Pool 是 6 行", pool ~= nil and pool.rows == 6, pool and tostring(pool.rows))
 	local river = Catalog.scene "River"
-	check("River 水面逐格且 1-based", river ~= nil and river.waterCells and river.waterCells[1].row == 2,
-		river and river.waterCells and tostring(river.waterCells[1].row))
+	check("River 水面逐格记录 16 格", river ~= nil and river.waterCells and #river.waterCells == 16)
 end
 
 -- 图集清单（gen/data/atlas.lua）：包名是 cards / battle_XX（Web 边玩边下按关卡首用分包），

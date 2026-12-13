@@ -45,12 +45,9 @@ local function emit(self, ev)
 	self.events[#self.events + 1] = ev
 end
 
--- IZ 关吃掉一棵植物给多少阳光。
--- 客户端字段 dropSunPerPlant 几乎全是 0（少数关卡自定义），为 0 时按植物售价的一半
--- 结算并保底 25：向日葵类便宜但产出多、射手类贵但给得多，和客户端tips
--- 「吃掉向日葵/双子向日葵可以获取额外阳光」方向一致，也不会让高价值植物直接送超额阳光。
--- PVZ_IZ_DROP_FACTOR 仅用于调平衡时扫描参数，不参与常规玩法。
-local IZ_DROP_FACTOR = math.max(0, tonumber(os.getenv("PVZ_IZ_DROP_FACTOR") or "") or 0.5)
+local IZ_SUN_COUNTS = { SunFlower = 8, TwinFlower = 12 }
+local BRAIN_HP = 300
+local BRAIN_BITE_INTERVAL = 0.5
 
 -- 召唤/亡语的显式映射；未列出的实体用普通僵尸/小范围爆炸兜底，
 -- 但 audit-mechanics 会要求每个带 tag 的实体至少能命中这两张表之一。
@@ -94,16 +91,6 @@ local function is_water_row(self, row)
 	return self:row_all_water(row)
 end
 
-local function iz_plant_sun(level, kind)
-	local custom = level.dropSunPerPlant or 0
-	if custom > 0 then
-		return custom
-	end
-	local def = Rules.plants[kind]
-	local cost = def and def.cost or 50
-	return math.max(25, math.floor(cost * IZ_DROP_FACTOR + 0.5))
-end
-
 local function make_rng(seed)
 	local s = (seed or 20261209) % 2147483647
 	if s <= 0 then
@@ -123,6 +110,7 @@ function World.new(level)
 		time = 0,
 		sun = level.sun or 500,
 		plants = {},
+		_plant_updates = {},
 		zombies = {},
 		projectiles = {},
 		suns = {},
@@ -131,6 +119,7 @@ function World.new(level)
 		cooldowns = {},
 		next_id = 1,
 		next_wave = 1,
+		wave_start_time = not level.wave_start_plant and 0 or nil,
 		state = "playing",      -- playing / won / lost
 		events = {},
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
@@ -147,8 +136,12 @@ function World.new(level)
 	for row = 1, board.rows do
 		self.mowers[row] = { row = row, x = board.left - 46, used = false, active = false }
 	end
-	for _, kind in ipairs(level.deck) do
-		self.cooldowns[kind] = 0
+	for index, entry in ipairs(level.card_slots or level.deck) do
+		local key = level.card_slots and index or entry
+		self.cooldowns[key] = 0
+	end
+	if level.wave_interval and level.waves[1] then
+		self.wave_clock = { countdown = level.waves[1].at, held = 0, sample = 0 }
 	end
 	if level.conveyor then
 		self.conveyor = { timer = 1, interval = level.conveyor.interval or 5, items = {} }
@@ -168,7 +161,11 @@ function World.new(level)
 		self.brains = 0
 		-- 每条道尽头一个脑子（客户端 IZ 关："吃掉最左侧的所有脑子"）
 		self.brain_rows = {}
+		self.brain_hp = {}
 		self.brain_total = board.rows
+		for row = 1, board.rows do
+			self.brain_hp[row] = BRAIN_HP
+		end
 		for _, kind in ipairs(level.izZombies or {}) do
 			self.cooldowns[kind] = 0
 		end
@@ -188,9 +185,7 @@ function World.new(level)
 	return self
 end
 
--- IZ：能不能把僵尸放到这个格子。
--- 客户端给了 redlineColumn（0 基）：红线以右才是可投放区，
--- 这就是 1-5-x 里「在右侧超级坚果上放植物僵尸」的前提。
+-- 原版 SetRedLine 收配置值减 1（0 基）；Lua 棋盘用原配置值即可。
 function World:can_place_zombie(kind, row, col)
 	local def = Rules.zombies[kind]
 	if not def then
@@ -203,15 +198,18 @@ function World:can_place_zombie(kind, row, col)
 		if col < 1 or col > self.board.cols then
 			return false, "超出 Lawn"
 		end
-		local min_col = math.max(1, (self.level.redlineColumn or 0) + 1)
-		if col < min_col then
-			return false, "只能放在红线右侧"
+		if kind ~= "BungiZombie" and kind ~= "GoldBungiZombie" then
+			col = math.max(col, self.level.redlineColumn or 1)
+			if col > self.board.cols then
+				return false, "超出 Lawn"
+			end
 		end
 	end
 	-- 水路僵尸（wiki environment=水路：潜水/海豚/潜艇…）不能上岸；
 	-- 地面僵尸反过来可以涉水，空中僵尸不受地形限制。
 	if def.water then
-		local wet = col and self.board:is_water(row, col) or self:row_has_water(row)
+		local wet = (col and self.board:is_water(row, col))
+			or (not col and self:row_has_water(row))
 		if not wet then
 			return false, "只能放在水里"
 		end
@@ -222,12 +220,12 @@ function World:can_place_zombie(kind, row, col)
 	if self.sun < (def.cost or 50) then
 		return false, "阳光不足"
 	end
-	return true
+	return true, nil, col
 end
 
 -- col 可选：IZ 允许把僵尸直接放到指定格（可与格子上已有的植物重叠）
 function World:place_zombie(kind, row, col)
-	local ok, reason = self:can_place_zombie(kind, row, col)
+	local ok, reason, spawn_col = self:can_place_zombie(kind, row, col)
 	if not ok then
 		return false, reason
 	end
@@ -236,8 +234,8 @@ function World:place_zombie(kind, row, col)
 	self.cooldowns[kind] = def.cd and def.cd > 0 and def.cd or 0.5
 	local zombie = self:spawn_zombie(kind, row)
 	if zombie then
-		zombie.x = (col and self.board:col_center(col) + self.board.cw * 0.3) or (self.board.right - 12)
-		emit(self, { type = "spawn", kind = zombie.kind, row = row, col = col })
+		zombie.x = spawn_col and self.board:col_center(spawn_col) or (self.board.right - 12)
+		emit(self, { type = "spawn", kind = zombie.kind, row = row, col = spawn_col })
 	end
 	return zombie ~= nil
 end
@@ -304,13 +302,39 @@ function World:place_preplant(item)
 	return plant
 end
 
-function World:cooldown_left(kind)
-	return self.cooldowns[kind] or 0
+function World:cooldown_left(kind, slot)
+	local key = kind
+	if self.level.card_slots then
+		local _, card_key = self:plant_price(kind, slot)
+		key = card_key
+	end
+	return self.cooldowns[key] or 0
+end
+
+function World:plant_price(kind, slot)
+	local cards = self.level.card_slots
+	if not cards then
+		local def = Rules.plants[kind]
+		return def and def.cost or nil, kind
+	end
+	if slot then
+		local card = cards[slot]
+		if card and card.kind == kind then
+			return card.cost, slot
+		end
+		return nil
+	end
+	-- 自动打法与旧命令不指定卡槽时走主卡，仍受本局所选卡组约束。
+	for index, card in ipairs(cards) do
+		if card.kind == kind and not card.secondary then
+			return card.cost, index
+		end
+	end
 end
 
 function World:affordable(kind)
-	local def = Rules.plants[kind]
-	return def ~= nil and self.sun >= def.cost and (self.cooldowns[kind] or 0) <= 0
+	local cost, cooldown_key = self:plant_price(kind)
+	return cost ~= nil and self.sun >= cost and (self.cooldowns[cooldown_key] or 0) <= 0
 end
 
 -- 同格层叠用 plant.on 串成链（底 -> 顶），grid 只指向最上面那株。
@@ -431,7 +455,7 @@ local function span_partner(self, col, row, def)
 end
 
 -- free=true 时跳过阳光/冷却/传送带：只校验格子与层叠（手套移动用）。
-function World:can_plant(col, row, kind, free)
+function World:can_plant(col, row, kind, free, slot)
 	local def = Rules.plants[kind]
 	if not def then
 		return false, "未知植物"
@@ -515,13 +539,17 @@ function World:can_plant(col, row, kind, free)
 		end
 		return true
 	end
-	if (self.cooldowns[kind] or 0) > 0 then
+	local cost, cooldown_key = self:plant_price(kind, slot)
+	if not cost then
+		return false, "没有携带这张卡"
+	end
+	if (self.cooldowns[cooldown_key] or 0) > 0 then
 		return false, "冷却中"
 	end
-	if self.sun < def.cost then
+	if self.sun < cost then
 		return false, "阳光不足"
 	end
-	return true
+	return true, nil, cost, cooldown_key
 end
 
 -- 传送带关卡：卡不从阳光买，从带上取
@@ -561,8 +589,8 @@ function World:conveyor_add()
 	self.conveyor.items[#self.conveyor.items + 1] = kind
 end
 
-function World:plant(col, row, kind)
-	local ok, reason = self:can_plant(col, row, kind)
+function World:plant(col, row, kind, slot)
+	local ok, reason, cost, cooldown_key = self:can_plant(col, row, kind, false, slot)
 	if not ok then
 		return false, reason
 	end
@@ -578,8 +606,8 @@ function World:plant(col, row, kind)
 		if self.conveyor then
 			self:take_conveyor(kind)
 		else
-			self.sun = self.sun - def.cost
-			self.cooldowns[kind] = def.cd
+			self.sun = self.sun - cost
+			self.cooldowns[cooldown_key] = def.cd
 		end
 		target.asleep = false
 		emit(self, { type = "wake", kind = target.kind, col = col, row = row })
@@ -589,8 +617,8 @@ function World:plant(col, row, kind)
 	if self.conveyor then
 		self:take_conveyor(kind)
 	else
-		self.sun = self.sun - def.cost
-		self.cooldowns[kind] = def.cd
+		self.sun = self.sun - cost
+	self.cooldowns[cooldown_key] = def.cd
 	end
 	local existing = self.grid[key]
 	local upgrade = existing and EVOLVE_NEXT[existing.kind] and EVOLVE_NEXT[existing.kind][kind] or false
@@ -743,8 +771,16 @@ function World:move_plant(from_col, from_row, to_col, to_row)
 end
 
 function World:remove_plant(plant, reason)
-	if not plant then
+	if not plant or plant._removed then
 		return
+	end
+	plant._removed = true
+	if self.iz and reason == "zombie_damage" then
+		local count = IZ_SUN_COUNTS[plant.kind] or self.level.dropSunPerPlant or 0
+		for _ = 1, count do
+			local sun = self:spawn_plant_sun(plant, 25)
+			sun.iz_drop = true
+		end
 	end
 	-- 两格植物：两格的 grid 都指向同一株，移除时一起释放。
 	if plant.span_cells then
@@ -889,7 +925,7 @@ end
 
 -- 承托层（睡莲/花盆）上有植物时，僵尸/子弹先打上面那株；承托层在载荷死掉前不可被选中。
 local function targetable(plant)
-	return not (PLATFORM_LAYER[plant.layer] and plant.occupant)
+	return not plant._removed and not (PLATFORM_LAYER[plant.layer] and plant.occupant)
 end
 
 -- 同一格层叠时按 x 相等比 id：后放的在上层，先被攻击。
@@ -989,16 +1025,30 @@ local function kill_zombie(self, zombie, reason)
 end
 
 -- 伤害结算统一入口：命中事件、死亡与后续亡语都从里走，避免各分支漏结算。
-local function damage_zombie(self, zombie, amount, reason)
+local function reduce_zombie_hp(zombie, amount, bypass_second)
+	local armor2 = zombie.armor2_hp
+	local armor_hit = math.min(amount, zombie.armor_hp - (bypass_second and armor2 or 0))
+	zombie.hp = zombie.hp - amount
+	zombie.armor_hp = math.min(zombie.armor_hp - armor_hit, math.max(0, zombie.hp))
+	zombie.armor2_hp = math.min(bypass_second and armor2 or math.max(0, armor2 - amount), zombie.armor_hp)
+end
+
+local function damage_zombie(self, zombie, amount, reason, bypass_second, impact)
 	if not zombie or zombie.state == "die" then
 		return false
 	end
-	zombie.hp = zombie.hp - amount
+	reduce_zombie_hp(zombie, amount, bypass_second)
+	-- 直射命中使用子弹的落点，避免给同一发子弹额外生成脚底特效。
+	if impact then
+		emit(self, { type = "hit", kind = impact.kind, x = impact.x, y = impact.y })
+	end
 	if zombie.hp <= 0 then
 		kill_zombie(self, zombie, reason or "hit")
 		return true
 	end
-	emit(self, { type = "hit", kind = zombie.kind, x = zombie.x, y = zombie.y })
+	if not impact then
+		emit(self, { type = "hit", kind = zombie.kind, x = zombie.x, y = zombie.y })
+	end
 	return false
 end
 
@@ -1223,10 +1273,16 @@ end
 
 function World:zombie_explode(zombie, reason)
 	emit(self, { type = "explode", x = zombie.x, y = zombie.y })
+	local targets = {}
 	for i = #self.plants, 1, -1 do
 		local plant = self.plants[i]
 		if math.abs(plant.x - zombie.x) <= self.board.cw * 1.5
 			and math.abs(plant.y - zombie.y) <= self.board.ch * 1.5 then
+			targets[#targets + 1] = plant
+		end
+	end
+	for _, plant in ipairs(targets) do
+		if not plant._removed then
 			plant.hp = plant.hp - 1800
 			if plant.hp <= 0 then
 				self:remove_plant(plant, reason or "zombie_explode")
@@ -1291,7 +1347,12 @@ function World:spawn_zombie(kind, row)
 			def = wet
 		end
 	end
-	local hp = math.floor(def.hp * (self.level.hp_mult or 1) + 0.5)
+	-- 客户端分别缩放本体与两层护甲，再把每个血池截成整数。
+	local mult = self.level.hp_mult or 1
+	local body = def.body or (def.hp - (def.armor or 0))
+	local armor2 = math.floor((def.armor2 or 0) * mult)
+	local armor = math.floor((def.armor1 or def.armor or 0) * mult) + armor2
+	local hp = math.floor(body * mult) + armor
 	local zombie = {
 		id = self.next_id,
 		kind = kind,
@@ -1314,7 +1375,8 @@ function World:spawn_zombie(kind, row)
 		freeze_timer = 0,
 		charmed = false,
 		silenced = 0,
-		armor_hp = def.armor or 0,
+		armor_hp = armor,
+		armor2_hp = armor2,
 		metal = def.metal == true,
 		flying = def.flying == true,
 		summon_timer = 12,
@@ -1339,7 +1401,7 @@ function World:row_has_water(row)
 end
 
 -- 整行都是水：「下水」（换泳圈形态、标半截入水）只认这个。
--- 逐格河道（River 只有中间三格水）里僵尸走过水格仍是干格出身，按行判会把它
+-- 逐格河道里僵尸走过水格仍是干格出身，按行判会把它
 -- 误换成水形态并提速；与 Board:is_water 的逐格口径对齐后，这类关卡按注释
 -- 「没泳圈形态的僵尸直接涉水」处理。
 function World:row_all_water(row)
@@ -1371,30 +1433,90 @@ function World:pick_zombie_row(kind)
 	return water[self.rng(#water)]
 end
 
-function World:update_waves()
-	local waves = self.level.waves
-	while self.next_wave <= #waves and self.time >= waves[self.next_wave].at do
-		local wave = waves[self.next_wave]
-		for i, kind in ipairs(wave.list) do
-			local row = wave.rows and wave.rows[i] or self:pick_zombie_row(kind)
-			-- 关卡里显式指定的行也要给水路僵尸让路（数据上不会冲突，防将来手写波次）
-			if Rules.zombies[kind] and Rules.zombies[kind].water and not self:row_has_water(row) then
-				row = self:pick_zombie_row(kind)
-			end
-			local zombie = self:spawn_zombie(kind, row)
-			if zombie then
-				emit(self, { type = "spawn", kind = zombie.kind, row = row })
+local function wave_health(zombie)
+	return zombie.hp - 0.8 * zombie.armor2_hp
+end
+
+function World:spawn_wave(wave)
+	local number = self.next_wave
+	emit(self, { type = "wave", wave = number, big = wave.big == true,
+		last = number == #self.level.waves, warned = self.wave_clock and self.wave_clock.warning })
+	local health = 0
+	for i, kind in ipairs(wave.list) do
+		local row = wave.rows and wave.rows[i] or self:pick_zombie_row(kind)
+		if Rules.zombies[kind] and Rules.zombies[kind].water and not self:row_has_water(row) then
+			row = self:pick_zombie_row(kind)
+		end
+		local zombie = self:spawn_zombie(kind, row)
+		if zombie then
+			zombie.wave = number
+			health = health + wave_health(zombie)
+			emit(self, { type = "spawn", kind = zombie.kind, row = row })
+		end
+	end
+	self.next_wave = number + 1
+	return health
+end
+
+function World:update_waves(dt)
+	if not self.wave_start_time then
+		for _, plant in ipairs(self.plants) do
+			if plant.kind == self.level.wave_start_plant then
+				self.wave_start_time = self.time
+				break
 			end
 		end
-		-- 波次事件给表现层（警报/大波/BGM），不进 hash；大波与末波判定与 build.lua 一致。
-		emit(self, {
-			type = "wave",
-			wave = self.next_wave,
-			big = wave.big and true or false,
-			last = self.next_wave == #waves,
-		})
-		self.next_wave = self.next_wave + 1
+		if not self.wave_start_time then
+			return
+		end
 	end
+	local waves = self.level.waves
+	local clock = self.wave_clock
+	if not clock then
+		-- 手写波次以解锁出怪的时刻为起点，教学期间场上的阳光和卡片照常更新。
+		local elapsed = self.time - self.wave_start_time
+		while self.next_wave <= #waves and elapsed + 1e-9 >= waves[self.next_wave].at do
+			self:spawn_wave(waves[self.next_wave])
+		end
+		return
+	end
+	local wave = waves[self.next_wave]
+	if not wave then
+		return
+	end
+	clock.held = clock.held + dt
+	clock.countdown = clock.countdown - dt
+	if clock.threshold and not clock.warning then
+		clock.sample = clock.sample + dt
+		if clock.sample > 1 + 1e-9 then
+			clock.sample = 0
+			clock.health = 0
+			for _, z in ipairs(self.zombies) do
+				if z.wave == self.next_wave - 1 and hostile(z) then
+					clock.health = clock.health + wave_health(z)
+				end
+			end
+		end
+		if clock.held > 4.2 + 1e-9 and clock.health <= clock.threshold then
+			clock.countdown = math.min(clock.countdown, 1.8)
+			clock.held = 0
+		end
+	end
+	if clock.countdown > 1e-9 then
+		return
+	end
+	if wave.big and not clock.warning then
+		clock.warning = true
+		clock.countdown = 5
+		emit(self, { type = "wave_warning", wave = self.next_wave, last = wave.final == true })
+		return
+	end
+	clock.health = self:spawn_wave(wave)
+	clock.threshold = self.next_wave % 10 ~= 0
+		and clock.health * (0.4 + (self.rng(2501) - 1) / 10000) or 0
+	clock.countdown = self.level.wave_interval
+	clock.sample = 0
+	clock.warning = nil
 end
 
 local function row_has_zombie(self, row, min_x, rows)
@@ -1677,6 +1799,7 @@ function World:update_plant_tags(plant, def, dt)
 			if best then
 				best.hp = best.hp - (best.armor_hp or 0)
 				best.armor_hp = 0
+				best.armor2_hp = 0
 				best.metal = false
 				emit(self, { type = "magnet", kind = best.kind, row = best.row, x = best.x, y = best.y })
 				if best.hp <= 0 then
@@ -1758,9 +1881,15 @@ function World:trigger_plant_deathrattle(plant, def)
 end
 
 function World:update_plants(dt)
-	local zombie_rows = row_buckets(self, "_zombie_rows", self.zombies)
-	for i = #self.plants, 1, -1 do
-		local plant = self.plants[i]
+	-- 连锁爆炸可能在一株植物更新时移除多株，保留本帧的遍历顺序。
+	local updates, count = self._plant_updates, #self.plants
+	table.move(self.plants, 1, count, 1, updates)
+	for i = count, 1, -1 do
+		local plant = updates[i]
+		updates[i] = nil
+		if plant._removed then
+			goto continue
+		end
 		local def = Rules.plants[plant.kind]
 		if not def then
 			self:remove_plant(plant)
@@ -1823,7 +1952,10 @@ function World:update_plants(dt)
 				plant.anim = "idle"
 			end
 		end
-		self:update_plant_tags(plant, def, dt)
+		if not plant._removed then
+			self:update_plant_tags(plant, def, dt)
+		end
+		::continue::
 	end
 end
 
@@ -1834,7 +1966,7 @@ function World:explode(plant, def)
 			local dx = math.abs(z.x - plant.x)
 			local dy = math.abs(z.y - plant.y)
 			if dx <= self.board.cw * 1.5 and dy <= self.board.ch * 1.5 then
-				z.hp = z.hp - def.explode
+				reduce_zombie_hp(z, def.explode)
 				if z.hp <= 0 then
 					kill_zombie(self, z, "explode")
 				else
@@ -1868,7 +2000,7 @@ function World:update_projectiles(dt)
 						and math.abs(z.y - self.board:row_bottom(p.row)) <= self.board.ch * 1.1
 						and (not z.flying or p.air_target) then
 						local was_frozen = (z.freeze_timer or 0) > 0
-						damage_zombie(self, z, projectile_damage(p, z), "lob")
+						damage_zombie(self, z, projectile_damage(p, z), "lob", true)
 						if z.state ~= "die" then
 							if p.slow then
 								apply_cold(z, p.slow)
@@ -1907,10 +2039,7 @@ function World:update_projectiles(dt)
 							charm_zombie(self, p.owner)
 						end
 					end
-					if self.iz then
-						self.sun = self.sun + iz_plant_sun(self.level, hit.kind)
-					end
-					self:remove_plant(hit)
+					self:remove_plant(hit, "zombie_damage")
 				end
 				table.remove(self.projectiles, i)
 			elseif p.x < self.board.left - 80 then
@@ -1941,7 +2070,7 @@ function World:update_projectiles(dt)
 								z.hp = 1
 								charm_zombie(self, z)
 							else
-								damage_zombie(self, z, projectile_damage(p, z), p.kind)
+								damage_zombie(self, z, projectile_damage(p, z), p.kind, p.homing or dir < 0)
 							end
 							if z.state ~= "die" then
 								if p.slow then
@@ -1958,8 +2087,9 @@ function World:update_projectiles(dt)
 					if p.charm and hit.hp - p.dmg <= 0 then
 						hit.hp = 1
 						charm_zombie(self, hit)
+						emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 					else
-						damage_zombie(self, hit, projectile_damage(p, hit), p.kind)
+						damage_zombie(self, hit, projectile_damage(p, hit), p.kind, p.homing or dir < 0, p)
 					end
 					if hit.state ~= "die" then
 						if p.slow then
@@ -1969,7 +2099,6 @@ function World:update_projectiles(dt)
 							add_freeze_value(self, hit, p.freeze_value)
 						end
 					end
-					emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 				end
 				if not p.pierce then
 					table.remove(self.projectiles, i)
@@ -1981,8 +2110,36 @@ function World:update_projectiles(dt)
 	end
 end
 
+-- 返回本道是否已吃空。每只僵尸分别累计啃咬时间，冻结时由调用方暂停更新。
+function World:attack_brain(z, damage, dt)
+	local row = z.row
+	if self.brain_rows[row] then
+		return true
+	end
+	z.state = "attack"
+	if not z.brain_bite_timer then
+		z.brain_bite_timer = BRAIN_BITE_INTERVAL
+		return false
+	end
+	z.brain_bite_timer = z.brain_bite_timer - dt
+	if z.brain_bite_timer > 1e-9 then
+		return false
+	end
+	z.brain_bite_timer = z.brain_bite_timer + BRAIN_BITE_INTERVAL
+	local hp = math.max(0, self.brain_hp[row] - damage)
+	self.brain_hp[row] = hp
+	if hp > 0 then
+		return false
+	end
+	self.brain_rows[row] = true
+	self.brains = self.brains + 1
+	emit(self, { type = "brain", row = row, kind = z.kind })
+	return true
+end
+
 function World:update_zombies(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
+	local brain_x = self.board.left - 12
 	for i = #self.zombies, 1, -1 do
 		local z = self.zombies[i]
 		local def = Rules.zombies[z.kind]
@@ -2010,7 +2167,7 @@ function World:update_zombies(dt)
 				if target then
 					damage_zombie(self, target, def.dps * dt, "charmed")
 				else
-					local cells = def.speedCells or 0.13
+					local cells = (def.speedCells or 0.13) * (self.level.speed_mult or 1)
 					z.x = z.x + cells * self.board.cw * dt
 					if z.x > self.board.right + 40 then
 						table.remove(self.zombies, i)
@@ -2085,6 +2242,7 @@ function World:update_zombies(dt)
 					local rage = def.rage and z.hp < z.max_hp * 0.5 and 1.5 or 1
 					if target then
 						z.state = "attack"
+						z.brain_bite_timer = nil
 						-- 寒冷同时降低啃咬速度（客户端 0 级寒冷攻击速度减半）。
 						target.hp = target.hp - def.dps * rage * cold * dt
 						local target_def = Rules.plants[target.kind]
@@ -2094,26 +2252,18 @@ function World:update_zombies(dt)
 						if def.silence then
 							target.silenced = 5
 						end
-						if target.hp <= 0 then
+						if target.hp <= 0 and not target._removed then
 							emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
 							-- 魅惑菇/魅惑陷阱：被啃掉时翻转啃食者，植物本身仍被吃掉。
 							if target_def and target_def.effect == "charm" then
 								charm_zombie(self, z)
 							end
-							-- IZ：啃掉植物换阳光。客户端大多把 dropSunPerPlant 填 0，
-							-- 此时按植物自身价值结算（吃掉向日葵/双子向日葵自然更多），
-							-- 否则 IZ 关就只有开场那点固定阳光，绝大多数关卡不可能通关。
-							if self.iz then
-								self.sun = self.sun + iz_plant_sun(self.level, target.kind)
-							end
-							self:remove_plant(target)
+							self:remove_plant(target, "zombie_damage")
 							z.state = "walk"
 						end
-					else
+					elseif not z.brain_bite_timer then
 						z.state = "walk"
-						-- zombieSpeedAdder 是"速度加成"（0 = 基础速度，1.0 = 再快一倍），
-						-- 不是每秒加 1 格：按格/秒直接相加会让 1.0 的关卡僵尸快到没法玩。
-						local cells = (def.speedCells or 0.13) * (1 + (self.level.speed_adder or 0))
+						local cells = (def.speedCells or 0.13) * (self.level.speed_mult or 1)
 						local foot_col = math.floor((z.x - self.board.x) / self.board.cw) + 1
 						local ice = def.ice_rider and self.features[foot_col * 100 + z.row]
 						local ice_boost = (ice and ice.kind == "ice") and 1.5 or 1
@@ -2122,13 +2272,11 @@ function World:update_zombies(dt)
 					end
 					-- 到家门口：IZ 是吃脑子（玩家的目标），普通关是割草机/失败
 					if self.iz then
-						if z.x <= self.board.left - 12 then
-							if not self.brain_rows[z.row] then
-								self.brain_rows[z.row] = true
-								self.brains = (self.brains or 0) + 1
-								emit(self, { type = "brain", row = z.row, kind = z.kind })
+						if not target and z.x <= brain_x then
+							z.x = brain_x
+							if self:attack_brain(z, def.dmg * rage, dt * cold) then
+								table.remove(self.zombies, i)
 							end
-							table.remove(self.zombies, i)
 						end
 					elseif z.x <= self.board.left + 8 then
 						local mower = self.mowers[z.row]
@@ -2167,6 +2315,8 @@ function World:update_suns(dt)
 		end
 		if sun.life <= 0 then
 			table.remove(self.suns, i)
+		elseif sun.iz_drop and not sun.vy then
+			self:collect(sun)
 		end
 	end
 end
@@ -2222,6 +2372,23 @@ function World:hash()
 	mix(q(self.time))
 	mix(q(self.sun))
 	mix(self.next_wave or 0)
+	if self.level.card_slots then
+		for index = 1, #self.level.card_slots do
+			mix(q(self.cooldowns[index]))
+		end
+	end
+	if self.level.wave_start_plant then
+		mix(q(self.wave_start_time or -1))
+	end
+	local clock = self.wave_clock
+	if clock then
+		mix(q(clock.countdown))
+		mix(q(clock.held))
+		mix(q(clock.sample))
+		mix(q(clock.health))
+		mix(q(clock.threshold))
+		mix(clock.warning and 1 or 0)
+	end
 	mix(code_of(self.state or ""))
 	mix(#self.plants)
 	for _, p in ipairs(self.plants) do
@@ -2259,7 +2426,12 @@ function World:hash()
 		mix(q(z.freeze_cap))
 		mix(z.charmed and 1 or 0)
 		mix(q(z.armor_hp))
+		mix(q(z.armor2_hp))
+		mix(z.wave or 0)
 		mix(z.flying and 1 or 0)
+		if self.iz then
+			mix(q(z.brain_bite_timer))
+		end
 	end
 	mix(#self.projectiles)
 	for _, p in ipairs(self.projectiles) do
@@ -2271,6 +2443,10 @@ function World:hash()
 	for _, s in ipairs(self.suns) do
 		mix(q(s.x))
 		mix(q(s.y))
+		if self.iz then
+			mix(s.value)
+			mix(s.iz_drop and 1 or 0)
+		end
 	end
 	mix(#self.mowers)
 	for _, m in ipairs(self.mowers) do
@@ -2278,6 +2454,11 @@ function World:hash()
 		mix(m.used and 1 or 0)
 	end
 	mix(self.brains or 0)
+	if self.iz then
+		for _, hp in ipairs(self.brain_hp) do
+			mix(q(hp))
+		end
+	end
 	return h
 end
 
@@ -2298,8 +2479,8 @@ function World:tick(dt)
 	end
 	self:update_features(dt)
 
-	-- 传送带关没有阳光经济，不天降阳光；IZ 也一样（只能靠啃植物拿阳光）
-	if not self.conveyor and not self.iz then
+	-- 夜间、传送带与 IZ 跳过普通天降阳光。
+	if not self.board.nightTint and not self.conveyor and not self.iz then
 		self.sun_timer = self.sun_timer - dt
 		if self.sun_timer <= 0 then
 			self.sun_timer = Rules.sky_sun_interval
@@ -2319,7 +2500,7 @@ function World:tick(dt)
 		end
 	end
 
-	self:update_waves()
+	self:update_waves(dt)
 	self:update_plants(dt)
 	self:update_projectiles(dt)
 	self:update_zombies(dt)
@@ -2329,8 +2510,9 @@ function World:tick(dt)
 	-- 自动拾取：每帧收走场上当前阳光。倒序删除，collect 自己会从表里移除。
 	if self.auto_sun then
 		for i = #self.suns, 1, -1 do
-			if self.suns[i] then
-				self:collect(self.suns[i])
+			local sun = self.suns[i]
+			if not sun.iz_drop then
+				self:collect(sun)
 			end
 		end
 	end
@@ -2341,7 +2523,7 @@ function World:tick(dt)
 			if self.brains >= self.brain_total then
 				self.state = "won"
 				emit(self, { type = "win" })
-			elseif #self.zombies == 0 and self.sun < self.iz_min_cost then
+			elseif #self.zombies == 0 and #self.suns == 0 and self.sun < self.iz_min_cost then
 				self.state = "lost"
 				emit(self, { type = "lose" })
 			end

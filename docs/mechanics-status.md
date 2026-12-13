@@ -4,6 +4,9 @@
 **维护方式**：落地一条就从「未落地」挪到「已落地」并补测试；数据口径变了先改
 `tools/gen_data.py`，不要手改 `gen/`。
 
+本页的勾选记录 Lua 项目已具备的行为。与融合版 4.1 比对时，使用
+[APK 取证与验收规则](fusion-4.1-rules.md)和[逐关排查表](fusion-4.1-level-audit.md)。
+
 ## 1. 真值与入口
 
 | 层 | 位置 | 内容 |
@@ -13,14 +16,15 @@
 | 生成物 | `tools/gen_data.py` → `gen/data/*.lua` | 唯一运行时数据源；`gen/` 是生成物（gitignore） |
 | 投影 | `src/battle/units.lua` | `archetype`、`water/ground/soil/air/stack/dense`、`water_form`、`shooter/vault` |
 | 判定 | `src/battle/world.lua` | 种植、刷怪、选行、爆炸、弹道、啃咬、胜负、IZ |
-| 关卡合成 | `src/modes/build.lua` | 波次、血量倍率、速度加成、传送带、预置、IZ |
+| 关卡合成 | `src/modes/build.lua` | 波次、生命与速度倍率、传送带、预置、IZ |
 | 回归 | `tests/planting.lua`、`tests/zombies.lua`、`tests/modes.lua`、`tests/levels.lua`、`tests/interaction.lua`、`tests/meta.lua`、`tests/match_scene.lua` | 种植/僵尸地形/整局模拟/297 关冒烟/交互与元游戏/联机场景 |
 
 ## 2. 已落地
 
 | 机制 | 入口 | 回归 |
 | --- | --- | --- |
-| 关卡合成（波次/`firstWaveCountdown`/`nextWaveInterval`/血量倍率/速度加成/传送带/预置/卡槽/IZ 红线/掉落阳光） | `src/modes/build.lua` | `tests/modes.lua` |
+| 关卡合成（`firstWaveCountdown`/`nextWaveInterval`/候选僵尸/生命与速度倍率/传送带卡池/初始阳光/预置） | `src/modes/build.lua` | `tests/modes.lua` / `tests/levels.lua` |
+| Explore 出怪（难度 2 预算和种子抽样、按当前波血量提前出波、整十波警报与延迟） | `src/modes/build.lua` / `world.update_waves` | `tests/modes.lua` |
 | 种植地形：水路/坚实地面/厚实土壤/空中/可叠种 | `units.lua` + `world.can_plant` | `tests/planting.lua` |
 | 承托层与叠层：睡莲/花盆、南瓜、同层每格一株 | `world.plant` / `place_preplant` | `tests/planting.lua` |
 | 合理密植（小喷菇家族每格 3 株） | `world.can_plant`（`DENSE_MAX`） | `tests/planting.lua` |
@@ -29,7 +33,8 @@
 | 战斗骨架：射手/生产/爆发/墙/载具/辅助 | `units.archetype_of` + `world` | `tests/modes.lua` |
 | 冰豆寒冷/冻结值（10s 移动与攻速减半；10 点/发，满 100 冻 4s、上限逐次 +100 最高 400；对冻结目标 4 倍伤害） | `world` 的 `apply_cold` / `add_freeze_value` / `projectile_damage` | `tests/mechanics_cold.lua` |
 | 冲刺翻越、植物僵尸开火、割草机、胜负 | `world` | `tests/run.lua` |
-| IZ 玩法（放僵尸、红线、啃植物换阳光） | `world` `mode=iz` | `tests/modes.lua` |
+| IZ 玩法（红线落点、逐口啃脑子、按枚掉落与拾取阳光） | `world` `mode=iz` | `tests/modes.lua` / `tests/zombies.lua` |
+| 冒险前两关（主副卡选取、按卡槽扣费与冷却、种下向日葵后开始首波倒计时、通关解锁、重启接续） | `src/modes/adventure.lua` / `src/scenes/seed_select.lua` / `src/save.lua` | `tests/scenes.lua` |
 | 一次性植物效果族（78 株：bomb/row/global/freeze/chew/squash/mine/pull/charm/sun） | `traits.lua` + `world.trigger_instant` / `update_effect_plant` | `tests/mechanics_instant.lua` / `make audit-mechanics` |
 | 弹道族（pea/snow/lob/fume/star/multi/split/homing/spike/cannon） | `traits.lua` + `world.fire_projectile` / `update_projectiles` | `tests/mechanics_projectiles.lua` |
 | 植物 tag：磁力/魅惑/召唤/反伤/治疗/亡语/战吼/大招/防空/控制 | `traits.lua` + `units.lua` + `world` | `tests/mechanics_tags.lua` |
@@ -43,7 +48,7 @@
 | 升级叠种（`gen/data/evolve.lua`，保留底座链） | `gen_data.gen_evolve` + `world.can_plant` / `plant` | `tests/interaction.lua` |
 | 两格加农炮（`span=2`，占位/移动/铲除同步） | `traits.span` + `world.span_cells` | `tests/interaction.lua` |
 | 关卡 tips 富文本分页与 `levelType=11` 教程 | `src/ui/tips.lua` + `battle.lua` | `tests/ui.lua` / `tests/scenes.lua` |
-| 存档 v2：金币/库存/花园/成就/tips/统计（旧档可读） | `src/save.lua` | `tests/meta.lua` / `tests/save.lua` |
+| 存档 v2：金币/库存/花园/成就/tips/统计/冒险进度（旧档可读） | `src/save.lua` | `tests/meta.lua` / `tests/save.lua` / `tests/scenes.lua` |
 | Web 存档持久化：`save.json` 镜像到 localStorage（启动前回灌、`[SAVE-OK]` 回写、切后台兜底）；设置页可清除进度（保留语言/音量） | `website/src/save.ts` + `src/save.lua` 的 `clear_progress` | `tests/save.lua` / `tests/scenes.lua` |
 | 图鉴（双页签/分页/tag 筛选）与商店（金币购买） | `src/scenes/almanac.lua` / `shop.lua` | `tests/scenes.lua` / `tests/meta.lua` |
 | 禅境花园（浇水/施肥/除草/收获，状态落盘） | `src/meta/garden.lua` + `scenes/garden.lua` | `tests/meta.lua` / `tests/scenes.lua` |

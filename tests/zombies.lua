@@ -38,6 +38,11 @@ local function world_for(opts)
 		waves = opts.waves or {},
 		mode = opts.mode or "level",
 		izZombies = opts.izZombies,
+		izPlants = opts.izPlants,
+		dropSunPerPlant = opts.dropSunPerPlant,
+		redlineColumn = opts.redlineColumn,
+		hp_mult = opts.hp_mult,
+		speed_mult = opts.speed_mult,
 	})
 end
 
@@ -146,6 +151,19 @@ do
 		end
 	end
 	check("河道干格拒绝水路僵尸", dry)
+	local clamped = world_for({ mode = "iz", board = river, redlineColumn = 4 })
+	local ok, _, col = clamped:can_place_zombie("SnorkleZombie", 3, 3)
+	check("河道在实际落点检查水格", ok and col == 4
+		and not clamped:can_place_zombie("SnorkleZombie", 3, 8))
+	local lawn = world_for({ board = river })
+	check("河道边缘和中央水格需要睡莲",
+		lawn:can_plant(3, 3, "PeaShooter") and not lawn:can_plant(4, 3, "PeaShooter")
+		and lawn:can_plant(4, 1, "PeaShooter") and not lawn:can_plant(5, 1, "PeaShooter")
+		and not lawn:can_plant(6, 5, "PeaShooter") and lawn:can_plant(7, 5, "PeaShooter"))
+	for _, kind in ipairs({ "BungiZombie", "GoldBungiZombie" }) do
+		local eligible, _, special_col = clamped:can_place_zombie(kind, 1, 1)
+		check(kind .. " 保留红线左侧落点", eligible and special_col == 1)
+	end
 end
 
 -- 泳圈形态：普/路障/铁桶下水换 *Duck（同血、更快、带泳圈骨架）
@@ -167,7 +185,7 @@ do
 	check("水行僵尸带 in_water 标记", duck and duck.in_water == true)
 	check("陆行僵尸不带 in_water", land and land.in_water == false)
 
-	-- 河道（River）是逐格水：只有中间三格有水，行里大部分是干地。
+	-- 河道（River）是逐格水，行末刷怪点在干地。
 	-- 干格出身的僵尸不能按整行水换形（否则会按水形态的速度走），也不该标半截入水。
 	local river = Board.of("River")
 	local wr = world_for({ board = river })
@@ -192,6 +210,62 @@ do
 	local z = w3.zombies[1]
 	check("IZ 水行换泳圈形态", z and z.kind == "ZombieDuck", z and z.kind or "nil")
 	check("IZ 按原卡扣费", w3.sun == sun0 - (Rules.zombies.NormalZombie.cost or 50))
+end
+
+do
+	local world = world_for({ hp_mult = 1 / 3, speed_mult = 0.75 })
+	local z = world:spawn_zombie("BucketPaper", 1)
+	check("本体与两层护甲分别截断", z.hp == 822 and z.armor_hp == 732)
+	local before = z.x
+	world:update_zombies(1 / 60)
+	local expected = Rules.zombies.BucketPaper.speedCells * world.board.cw * 0.75 / 60
+	check("移动按速度倍率缩放", math.abs(before - z.x - expected) < 1e-6)
+end
+
+do
+	local world = world_for({ mode = "iz", izZombies = { "NormalZombie" } })
+	local z = world:spawn_zombie("NormalZombie", 1)
+	z.x = world.board.left - 12
+	world:tick(1 / 60)
+	check("抵达时脑子仍为 300 HP", world.brain_hp[1] == 300 and world.brains == 0)
+	for bite = 1, 6 do
+		for _ = 1, 30 do
+			world:tick(1 / 60)
+		end
+		check("普僵啃咬第 " .. bite .. " 口后扣除对应血量", world.brain_hp[1] == 300 - 50 * bite)
+	end
+	check("脑子只在最后一口计数", world.brains == 1 and world.brain_rows[1]
+		and not world.brain_rows[2] and #world.zombies == 0)
+end
+
+for _, count in ipairs({ 0, 3, 4 }) do
+	local world = world_for({ mode = "iz", dropSunPerPlant = count, izZombies = { "NormalZombie" },
+		sun = 50, izPlants = { { id = "PeaShooter", col = 3, row = 1, hp = 1 } },
+	})
+	check("普通 IZ 植物掉落样本可投兵", world:place_zombie("NormalZombie", 1, 3))
+	world:tick(1 / 60)
+	check("普通植物按配置掉落 " .. count .. " 枚", #world.suns == count and world.sun == 0
+		and #world.plants == 0)
+	-- 场上暂时无僵尸且无阳光余额时，仍允许空中的掉落结算。
+	table.remove(world.zombies)
+	for _ = 1, 60 do
+		world:tick(1 / 60)
+	end
+	check("自动拾取 " .. count .. " 枚普通阳光", world.sun == 25 * count
+		and world.stats.sun == 25 * count and #world.suns == 0
+		and world.state == (count > 0 and "playing" or "lost"))
+end
+
+do
+	local world = world_for({ mode = "iz" })
+	world:place_preplant({ id = "PeaShooter", col = 2, row = 1 })
+	world:place_preplant({ id = "SunFlower", col = 4, row = 1 })
+	local mine = world:place_preplant({ id = "PotatoMine", col = 3, row = 1 })
+	mine.armed = true
+	local z = world:spawn_zombie("SuperCherryZombie", 1)
+	z.x = mine.x
+	world:tick(1 / 60)
+	check("爆炸连锁同一帧移除多株后能继续运行", z.state == "die" and #world.plants == 0)
 end
 
 if failures > 0 then

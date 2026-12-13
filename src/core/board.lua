@@ -82,7 +82,7 @@ function Board.of(key)
 		ch = ch,
 		x = x,
 		y = y,
-		art = scene.art,   -- 背景贴图里网格左上角所在的贴图坐标（缺省按几何锚点）
+		art = scene.art,   -- 背景贴图的网格锚点与可选的草纹格距
 		slope = scene.slope or 0,
 		nightTint = scene.nightTint and true or false,
 		fog = scene.fog and true or false,

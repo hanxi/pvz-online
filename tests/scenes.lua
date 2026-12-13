@@ -133,7 +133,7 @@ do
 		end
 	end)
 	check("主菜单 enter+frame 不崩", ok, tostring(err))
-	check("主菜单 2×4 共八个入口", ok and #scene.buttons == 8,
+	check("主菜单八个常用入口和冒险入口", ok and #scene.buttons == 9,
 		ok and tostring(#scene.buttons) or "")
 	check("主菜单播 menu BGM", AUDIO.track == "menu", tostring(AUDIO.track))
 
@@ -168,6 +168,10 @@ do
 			check(("入口 %d -> %s"):format(i + 2, name), SWITCH and SWITCH.name == name,
 				SWITCH and SWITCH.name or "nil")
 		end
+		local adventure = scene.buttons[9]
+		scene:mouse_button(app, 0, 1, adventure.x + 10, adventure.y + 10)
+		scene:mouse_button(app, 0, 0, adventure.x + 10, adventure.y + 10)
+		check("冒险入口先进入战前选卡", SWITCH and SWITCH.name == "seed_select")
 	end
 end
 
@@ -809,6 +813,200 @@ do
 	local atlas = require "gen.data.atlas"
 	check("图集含官方铲子", atlas.fx_shovel ~= nil)
 	check("图集含官方手套", atlas.fx_glove ~= nil)
+end
+
+-- 冒险从新档选择主副卡，走真实发怪与清场，结算后重新加载磁盘存档。
+do
+	os.remove(TMP_SAVE)
+	Save.reset()
+	local SeedSelect = require "src.scenes.seed_select"
+	local Battle = require "src.scenes.battle"
+	local Adventure = require "src.modes.adventure"
+	local picker = setmetatable({}, { __index = SeedSelect })
+	picker:enter(app, { adventure_stage = 2 })
+	picker:frame(app, 0)
+	check("新档仅开放冒险第 1 关与两种植物", picker.stage == 1 and #picker.cards == 4
+		and picker.cards[1].kind == "PeaShooter" and picker.cards[3].kind == "SunFlower")
+	check("缺主卡、重复卡和越级卡组无法开战", Adventure.plan(1, 0, { 2 }) == nil
+		and Adventure.plan(1, 0, { 1, 1 }) == nil and Adventure.plan(2, 0, { 1, 3 }) == nil)
+	SWITCH = nil
+	click_button(picker, picker.buttons[#picker.buttons])
+	check("空卡组留在选卡页", not SWITCH and picker.toast ~= nil)
+	click_button(picker, picker.options[2])
+	check("未选主卡时点击副卡不会选入", not picker.options[2].active)
+	click_button(picker, picker.options[1])
+	click_button(picker, picker.options[2])
+	click_button(picker, picker.options[1])
+	check("撤掉主卡会同时撤掉副卡", not picker.options[1].active and not picker.options[2].active)
+	click_button(picker, picker.options[1])
+	click_button(picker, picker.buttons[#picker.buttons])
+	check("冒险第 1 关必须携带向日葵", not SWITCH and Adventure.plan(1, 0, { 1 }) == nil)
+	click_button(picker, picker.options[1])
+	for i = 1, 3 do
+		click_button(picker, picker.options[i])
+	end
+	click_button(picker, picker.buttons[#picker.buttons])
+	check("三张所选卡进入冒险战斗", SWITCH and SWITCH.name == "battle" and #SWITCH.params.picks == 3)
+
+	local scene = setmetatable({}, { __index = Battle })
+	scene:enter(app, SWITCH.params)
+	scene.intro_active = false
+	local world = scene.world
+	world.auto_sun = true
+	local second = scene.hud.cards[2]
+	local click_x, click_y
+	do
+		local sprites = require "src.view.sprites"
+		local get = sprites.get
+		local add, layer = fake_batch.add, fake_batch.layer
+		local material = package.loaded["ext.material.perspective_quad"]
+		local bg_id, bg_stream = 90001, {}
+		local sx, ox, oy, fy
+		sprites.get = function(name)
+			return name == "bg_Day" and bg_id or get(name)
+		end
+		package.loaded["ext.material.perspective_quad"] = {
+			sprite = function(id, opts)
+				if id ~= bg_id then
+					return nil
+				end
+				fy = opts.scale_y
+				return bg_stream
+			end,
+		}
+		local latest_layer
+		fake_batch.layer = function(_, s, x, y)
+			latest_layer = { s, x, y }
+		end
+		fake_batch.add = function(_, prim, ...)
+			if prim == bg_stream or prim == bg_id then
+				sx, ox, oy = table.unpack(latest_layer)
+			end
+			add(fake_batch, prim, ...)
+		end
+		local ok, err = pcall(scene.frame, scene, app, 0)
+		fake_batch.add, fake_batch.layer = add, layer
+		sprites.get = get
+		package.loaded["ext.material.perspective_quad"] = material
+		if ok and sx then
+			local sy = sx * (fy or 1)
+			-- 用底图的草纹坐标验证真实提交给渲染器的变换。
+			local bx, by = world.board:cell_rect(8, 5)
+			local tile_x, tile_y = 820, 447
+			check("白天草纹和后排格线对齐", math.abs(ox + tile_x * sx - bx) < 10
+				and math.abs(oy + tile_y * sy - by) < 10)
+			click_x, click_y = ox + 373 * sx, oy + 314 * sy
+		else
+			check("战斗绘制白天背景", false, tostring(err))
+		end
+	end
+	do
+		local Text = require "src.ui.text"
+		local draw = Text.draw
+		local price, badge
+		Text.draw = function(batch, style, label, x, y, w, h, ...)
+			if x >= second.x and x < second.x + second.w then
+				if y == second.y + 82 then
+					price = label
+				elseif y == second.y + 28 then
+					badge = label
+				end
+			end
+			return draw(batch, style, label, x, y, w, h, ...)
+		end
+		local ok, err = pcall(scene.hud.draw_top, scene.hud, app.batch, world, scene)
+		Text.draw = draw
+		check("副卡数字与副卡标记分开绘制", ok and price == "200" and badge == "副", tostring(err))
+	end
+	do
+		local waiting = require("src.battle.world").new(assert(Adventure.plan(1, 0, { 1, 3 })))
+		for _ = 1, 60 * 12 do
+			waiting:tick(1 / 60)
+		end
+		check("教学等待期间天降阳光且不出怪", #waiting.suns > 0 and waiting.next_wave == 1)
+		waiting:plant(1, 3, "SunFlower")
+		waiting:tick(1 / 60)
+		waiting:remove_plant(waiting:plant_at(1, 3), "shovel")
+		for _ = 1, 599 do
+			waiting:tick(1 / 60)
+		end
+		check("种下向日葵后尚未走满 10 秒时仍不出怪", waiting.next_wave == 1)
+		waiting:tick(1 / 60)
+		check("教学放行后完整倒计时且移除向日葵也继续", waiting.next_wave == 2)
+	end
+	scene:mouse_button(app, 0, 1, second.x + 8, second.y + 8)
+	check("同种副卡点中自己的卡槽", scene.selected == "PeaShooter" and scene.selected_slot == 2)
+	scene:mouse_button(app, 0, 1, click_x or -1, click_y or -1)
+	scene.host:advance()
+	check("豌豆副卡按 200 扣费并种出豌豆", world.sun == 300
+		and world:plant_at(2, 3) and world:plant_at(2, 3).kind == "PeaShooter")
+	check("未携带的植物及错误槽位被拒绝", not world:can_plant(2, 1, "CherryBomb")
+		and not world:can_plant(2, 1, "SunFlower", false, 2))
+	check("豌豆副卡使用后只冷却自己的卡槽", world:can_plant(2, 1, "PeaShooter", false, 1)
+		and world:cooldown_left("PeaShooter", 1) == 0 and world:cooldown_left("PeaShooter", 2) > 0)
+
+	for tick = 1, 60 * 250 do
+		if tick % 15 == 0 then
+			for row = 1, world.board.rows do
+				if not world:plant_at(2, row) and world:plant(2, row, "PeaShooter") then
+					break
+				end
+				if not world:plant_at(1, row) and world:plant(1, row, "SunFlower") then
+					break
+				end
+				if not world:plant_at(3, row) and world:plant(3, row, "PeaShooter") then
+					break
+				end
+			end
+		end
+		world:tick(1 / 60)
+		if world.state ~= "playing" then
+			break
+		end
+	end
+	scene:frame(app, 0)
+	check("打完第 1 关显示已解锁樱桃炸弹", world.state == "won" and scene.adventure_reward == "CherryBomb")
+	if scene.result_buttons then
+		click_button(scene, scene.result_buttons[1])
+	end
+	check("下一关回到冒险第 2 关选卡", SWITCH and SWITCH.name == "seed_select"
+		and SWITCH.params.adventure_stage == 2)
+	Save.reset()
+	local reopened = setmetatable({}, { __index = SeedSelect })
+	reopened:enter(app)
+	check("重启后接续第 2 关并可选樱桃炸弹", Save.adventure_cleared() == 1 and reopened.stage == 2
+		and reopened.cards[5] and reopened.cards[5].kind == "CherryBomb" and reopened.cards[5].cost == 150)
+	for _, index in ipairs({ 1, 3, 5 }) do
+		click_button(reopened, reopened.options[index])
+	end
+	click_button(reopened, reopened.buttons[#reopened.buttons])
+	local second_battle = setmetatable({}, { __index = Battle })
+	second_battle:enter(app, SWITCH.params)
+	second_battle:do_cmd { k = "plant", p = "CherryBomb", col = 2, row = 3, card = 3 }
+	second_battle.host:advance()
+	local cherry = second_battle.world:plant_at(2, 3)
+	check("第 2 关用新解锁的樱桃炸弹正常种植扣费", second_battle.adventure_stage == 2
+		and cherry and cherry.kind == "CherryBomb" and second_battle.world.sun == 350)
+	check("重复结算第 1 关不重复推进", not Save.complete_adventure(1) and Save.adventure_cleared() == 1)
+	Save.clear_progress()
+	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
+
+	local losing = setmetatable({}, { __index = Battle })
+	losing:enter(app, { adventure_stage = 1, picks = { 3 } })
+	losing.intro_active = false
+	assert(losing.world:plant(1, 3, "SunFlower", 1))
+	for _ = 1, 60 * 240 do
+		losing.world:tick(1 / 60)
+		if losing.world.state ~= "playing" then
+			break
+		end
+	end
+	losing:frame(app, 0)
+	check("只种向日葵失败后没有解锁或推进冒险", losing.world.state == "lost"
+		and Save.adventure_cleared() == 0 and not losing.adventure_reward)
+	click_button(losing, losing.result_buttons[1])
+	check("失败后重试仍带同一批卡", SWITCH and SWITCH.name == "battle"
+		and SWITCH.params.adventure_stage == 1 and #SWITCH.params.picks == 1 and SWITCH.params.picks[1] == 3)
 end
 
 os.remove(TMP_SAVE)

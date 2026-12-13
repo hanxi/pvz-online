@@ -289,7 +289,8 @@ end
 local function project_zombie(id, z)
 	-- 装甲并入血量池：客户端是「先掉装甲再掉本体」，本版先按总量算，
 	-- 装甲破损的换图交给 P5 的 art 层（art.rig 里有 armor 部件曲线）。
-	local armor = num(z.armor1, 0) + num(z.armor2, 0)
+	local armor1, armor2 = num(z.armor1, 0), num(z.armor2, 0)
+	local armor = armor1 + armor2
 	local body = math.max(1, math.floor(num(z.hp, 270) + 0.5))
 	local dmg = num(z.dmg, DEFAULT.zombie_dmg)
 	local cells = num(z.speedCells, DEFAULT.zombie_speed_cells)
@@ -303,6 +304,8 @@ local function project_zombie(id, z)
 		hp = body + armor,
 		body = body,
 		armor = armor,
+		armor1 = armor1,
+		armor2 = armor2,
 		speedCells = cells,
 		dmg = dmg,
 		dps = dmg * 2,          -- 一次啃咬 0.5s

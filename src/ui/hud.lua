@@ -21,8 +21,9 @@ local CARD_R = theme.RADIUS.card_sm
 local ART_X, ART_Y, ART_W, ART_H = 8, 28, CARD_W - 16, 52
 -- 立绘在槽里的最大高度（槽内留 6px 上下气口）
 local ART_FIT = 40
-local COST_W, COST_H = 64, 24
+local COST_W, COST_H = 80, 24
 local COST_X, COST_Y = (CARD_W - COST_W) / 2, CARD_H - COST_H - 6
+local BADGE_W, BADGE_H = 38, 21
 
 -- 顶栏高度按 APK 帧量测：棕色条 0..136，138 起已是草坪。
 -- 超过 Pool 场景的网格上沿（grid.y=172）就会把第 1 行植物的头顶压暗。
@@ -67,7 +68,7 @@ function Hud.new(level)
 	self.overlay_alpha = 0
 	self.visuals = {}       -- kind -> { art = id, w, h } / { rig = Rig } / false（确认无外观）
 	-- IZ 的卡组是僵尸（花阳光放僵尸），普通关是植物
-	self.deck = (self.iz and level.izZombies) or level.deck
+	self.deck = (self.iz and level.izZombies) or level.card_slots or level.deck
 
 	local c = theme.colors
 
@@ -106,6 +107,9 @@ function Hud.new(level)
 	self.sel_ring = theme.chunk(CARD_W + 10, CARD_H + 10, c.lime, CARD_R + 5)
 	self.cost_rim = theme.chunk(COST_W + 4, COST_H + 4, c.ink, (COST_H + 4) / 2)
 	self.cost_bg = theme.pill(COST_W, COST_H, c.yellow)
+	if level.card_slots then
+		self.secondary_badge = theme.pill(BADGE_W, BADGE_H, c.yellow)
+	end
 
 	-- 波次进度：棕底胶囊槽 + 青柠胶囊填充（轨道用深棕：青柠/奶油只有 1.3:1，
 	-- 色弱或灰度下看不出进度；青柠/深棕 7.3:1）
@@ -114,7 +118,9 @@ function Hud.new(level)
 		WAVE.h / 2)
 
 	self.cards = {}
-	for i, kind in ipairs(self.deck or {}) do
+	for i, entry in ipairs(self.deck or {}) do
+		local slot = level.card_slots and i or nil
+		local kind = slot and entry.kind or entry
 		local x = CARD_X + (i - 1) * (CARD_W + CARD_GAP)
 		local masks = {}
 		for k = 1, MASK_STEPS do
@@ -124,6 +130,8 @@ function Hud.new(level)
 		end
 		self.cards[i] = {
 			kind = kind,
+			slot = slot,
+			secondary = slot and entry.secondary,
 			x = x,
 			y = CARD_Y,
 			w = CARD_W,
@@ -293,9 +301,10 @@ function Hud:draw_top(batch, world, scene)
 		if not def then
 			goto continue
 		end
-		local cd = world:cooldown_left(card.kind)
-		local affordable = world.conveyor ~= nil or (world.sun >= def.cost and cd <= 0)
-		local selected = scene.selected == card.kind
+		local cd = world:cooldown_left(card.kind, card.slot)
+		local cost = card.slot and world:plant_price(card.kind, card.slot) or def.cost
+		local affordable = world.conveyor ~= nil or (cost and world.sun >= cost and cd <= 0)
+		local selected = scene.selected == card.kind and (not card.slot or scene.selected_slot == card.slot)
 		-- 选中时整张卡抬起 3px，并在外圈套一枚青柠光环
 		local lift = selected and 3 or 0
 		local x, y = card.x, card.y - lift
@@ -325,7 +334,13 @@ function Hud:draw_top(batch, world, scene)
 
 		self.cost_rim:draw(batch, x + COST_X - 2, y + COST_Y - 2)
 		self.cost_bg:draw(batch, x + COST_X, y + COST_Y)
-		text.draw(batch, 1, world.conveyor and "-" or tostring(def.cost),
+		local price = world.conveyor and "-" or tostring(cost)
+		if card.secondary then
+			self.secondary_badge:draw(batch, x + ART_X, y + ART_Y)
+			text.draw(batch, 2, i18n.t "adventure.secondary_badge",
+				x + ART_X, y + ART_Y, BADGE_W, BADGE_H, c.text_ink)
+		end
+		text.draw(batch, #price > 4 and 8 or 1, price,
 			x + COST_X, y + COST_Y, COST_W, COST_H, c.text_ink)
 
 		if cd > 0 and not world.conveyor then
@@ -376,7 +391,9 @@ function Hud:draw_wave(batch, world)
 		return
 	end
 	local wave_no = math.min(world.next_wave, #world.level.waves)
-	text.draw(batch, 2, i18n.t("battle.wave", wave_no, #world.level.waves),
+	local label = world.level.wave_start_plant and not world.wave_start_time
+		and i18n.t "adventure.plant_first" or i18n.t("battle.wave", wave_no, #world.level.waves)
+	text.draw(batch, 2, label,
 		BAR.x + WAVE.dx, BAR.y + WAVE.dy, WAVE.w, WAVE.h, c.text_ink)
 end
 

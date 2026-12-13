@@ -16,6 +16,7 @@ local Save = require "src.save"
 local Button = require "src.ui.button"
 local theme = require "src.ui.theme"
 local Day = require "src.modes.day"
+local Adventure = require "src.modes.adventure"
 local Actors = require "src.view.actors"
 local Hud = require "src.ui.hud"
 local assets = require "src.boot.assets"
@@ -24,13 +25,8 @@ local perf = require "src.core.perf"
 local i18n = require "src.ui.i18n"
 local Tips = require "src.ui.tips"
 local Achievements = require "src.data.achievements"
--- 世界层裁剪：贴片锚点在网格上，等比放大后背景会向上溢出画布（露在顶栏上方）。
+-- 世界层裁剪：背景对齐网格后可能伸出画布。
 local has_clip, matclip = pcall(require, "soluna.material.clip")
--- 背景纵向拉伸用（见 draw_background 的泳池说明）；单测/无 side module 时退 1.8。
-local has_pq, pqmat = pcall(require, "ext.material.perspective_quad")
-if not has_pq then
-	pqmat = nil
-end
 
 local M = {}
 
@@ -93,8 +89,7 @@ local INTRO_TEXT = {
 	{ at = 3.02, key = "battle.go" },
 }
 
--- 场景美术（客户端 1400×600 贴片）等比 1.8 放大后，把美术里的锚点对到网格左上角。
--- 与网页版 src/render/scenes.ts 同一套实测值（APK 1920×1080 帧归一化互相关 1.8 最优）。
+-- 未单独标定格距的背景沿用 1.8 倍与对应几何的贴图锚点。
 local ART_SCALE = 1.8
 local ART_ANCHOR = {
 	day = { x = 223, y = 86.3 },
@@ -146,8 +141,16 @@ end
 -- 资源门控（Web 边玩边下）：先把本关要用的图集包 + 骨架 lua 等到本地再建 World。
 -- App:activate 在 enter 之前调用；native / PVZ_STREAM=0 下返回 nil，行为不变。
 function M:preload(params)
+	if params and params.adventure_stage then
+		local level = Adventure.plan(params.adventure_stage, Save.adventure_cleared(), params.picks)
+		return level and assets.level_need(nil, Adventure.assets(level)) or nil
+	end
 	local id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
 	return assets.level_need(id)
+end
+
+function M:restart(app)
+	app:switch("battle", self.adventure_params or { stage_id = self.stage_id })
 end
 
 -- 暂停 / 结算共用同一张卡片：位置和尺寸只在这里算，别在几处各写一份。
@@ -190,7 +193,7 @@ local function make_pause_buttons(self, app)
 			press = c.mint_lo,
 			on_click = function()
 				audio.play "click"
-				app:switch("battle", { stage_id = self.stage_id })
+				self:restart(app)
 			end,
 		},
 		Button.new {
@@ -213,6 +216,16 @@ end
 function M:enter(app, params)
 	-- 关卡来源：调用方传 stage_id（选关页）或 PVZ_STAGE 环境变量（调试/验收）
 	self.stage_id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
+	self.adventure_stage = params and params.adventure_stage
+	if self.adventure_stage then
+		self.stage_id = nil
+		self.level = Adventure.plan(self.adventure_stage, Save.adventure_cleared(), params.picks)
+		if not self.level then
+			return app:switch "seed_select"
+		end
+		self.adventure_params = { adventure_stage = self.adventure_stage, picks = params.picks }
+		self.level.name = i18n.t("adventure.stage", self.adventure_stage)
+	end
 	-- 联机：Match 实例随参数带进来，seed/stage 来自房间服的 start 消息。
 	self.match = params and params.match_client or nil
 	self.match_waiting = false
@@ -459,11 +472,11 @@ function M:do_cmd(cmd)
 end
 
 -- IZ 自动打法：行里有植物就抵在右侧放「植物僵尸」开火洗地，
--- 行里没植物了就放能突进的僵尸去吃脑子。投放列不能越过红线。
+-- 行里没植物了就放能突进的僵尸去吃脑子。
 function M:autoplay_iz()
 	local world = self.world
 	local board = world.board
-	local min_col = math.max(1, (world.level.redlineColumn or 0) + 1)
+	local min_col = math.max(1, world.level.redlineColumn or 1)
 	local right = board.cols
 
 	local shooters, dashers, others = {}, {}, {}
@@ -580,49 +593,24 @@ function M:handle_events()
 			audio.play "lose"
 		elseif kind == "plant_eaten" then
 			audio.play "chomp"
+		elseif kind == "wave_warning" then
+			audio.play "siren"
 		elseif kind == "wave" then
-			-- 末波直接切 boss 曲；大波拉警报，普通波只报一次波次音。
+			-- Explore 在发怪前播放警报，手写波次沿用发怪时的音效。
 			if ev.last then
 				audio.music "boss"
-			elseif ev.big then
+			elseif ev.big and not ev.warned then
 				audio.play "siren"
-			else
+			elseif not ev.big then
 				audio.play "wave"
 			end
 		end
 	end
 end
 
-local function bg_name(self)
-	-- 背景按场景取 assets/backgrounds/client/scenes/<SceneType>.webp（atlas 名 bg_<SceneType>）；
-	-- 旧关卡没有 sceneKey，回退到白天。
-	if not self._bg_name then
-		self._bg_name = "bg_Day"
-		local key = self.level and self.level.sceneKey
-		if key and sprites.get("bg_" .. key) then
-			self._bg_name = "bg_" .. key
-		end
-	end
-	return self._bg_name
-end
-
--- 泳池贴片的纵向倍率要单独算：客户端 6 行泳池行距 156（割草机中心
--- 250/407/…/1026），而 1400×600 贴片按 1.8 等比放大只有 143.5/行，
--- 水带会整体偏上（客户端实机水带 487..784，1.8 倍时只有 461..699，
--- 第 3 行以上的水会漫到第 2 行、第 4 行底却坐在陆地上）。
--- 按「锚点到底边 = rows 行」反推：sy = rows*ch/(贴片高-锚点y) ≈ 1.96；
--- 横向仍用 1.8（列距 153 对齐）。核心 batch 只有单标量缩放，纵向拉伸走
--- extlua 的 perspective_quad（骨骼的非均匀部件也走它）。
-local function bg_stream(id, fy)
-	-- stream 缓存与失效统一在 pq_stream（换关重排末页会改背景贴片 uv）
-	return pq_stream.sprite(id, {
-		sin_angle = 0, cos_angle = 1, scale_x = 1, scale_y = fy,
-	})
-end
-
 local function draw_background(self, batch)
 	batch:add(self.bg, 0, 0)
-	local name = bg_name(self)
+	local name = "bg_" .. (self.level.sceneKey or "Day")
 	local bg = sprites.get(name)
 	local b = self.board
 	if not bg then
@@ -630,25 +618,24 @@ local function draw_background(self, batch)
 		return
 	end
 	local geom = (self.scene and self.scene.geometry) or "day"
-	-- 背景锚点优先用场景自己的 art（同一 geometry 下 BigPool/旅行屋顶/海滩的
-	-- 网格左上角在贴图上的位置并不一样）；缺省才退到 geometry 实测值。
+	-- 贴图的草纹格距按场景标定，点击、悬停和实体仍共用 Board 的逻辑格。
 	local anchor = b.art or ART_ANCHOR[geom] or ART_ANCHOR.day
-	local sx, sy = ART_SCALE, ART_SCALE
-	if geom == "pool" and pqmat then
+	local sx = anchor.cw and b.cw / anchor.cw or ART_SCALE
+	local sy = anchor.ch and b.ch / anchor.ch or sx
+	if geom == "pool" and not anchor.ch then
+		-- 泳池按锚点至贴图底边覆盖全部水陆行，保证水带与第 3、4 行对齐。
 		local _, ih = sprites.size(name)
 		if ih and ih > anchor.y then
 			sy = b.rows * b.ch / (ih - anchor.y)
 		end
 	end
-	-- 材质里的 scale_y 按 1% 量化，取整后的水带误差 < 2px。
+	-- 平移使用材质实际量化后的倍率，避免缩放后把网格锚点带偏。
 	local fy = math.floor((sy / sx) * 100 + 0.5) / 100
-	local stream = (fy ~= 1) and bg_stream(bg, fy) or nil
-	batch:layer(sx, b.x - anchor.x * sx, b.y - anchor.y * sy)
-	if stream then
-		batch:add(stream, 0, 0)
-	else
-		batch:add(bg, 0, 0)
-	end
+	local stream = fy ~= 1 and pq_stream.sprite(bg, {
+		sin_angle = 0, cos_angle = 1, scale_x = 1, scale_y = fy,
+	})
+	batch:layer(sx, b.x - anchor.x * sx, b.y - anchor.y * sx * (stream and fy or 1))
+	batch:add(stream or bg, 0, 0)
 	batch:layer()
 end
 
@@ -820,14 +807,15 @@ local function draw_hover(self, batch)
 	end
 	local col, row = self.board:cell_at(self.mx, self.my)
 	if col then
-		local x, y = self.board:cell_rect(col, row)
 		local ok
 		if self.world.iz then
-			-- IZ：放到点中的格子上（红线以右，允许与坚果重叠）
-			ok = self.world:can_place_zombie(self.selected, row, col)
+			local can_place, _, spawn_col = self.world:can_place_zombie(self.selected, row, col)
+			ok = can_place
+			col = spawn_col or col
 		else
-			ok = self.world:can_plant(col, row, self.selected)
+			ok = self.world:can_plant(col, row, self.selected, false, self.selected_slot)
 		end
+		local x, y = self.board:cell_rect(col, row)
 		batch:add(ok and self.hover or self.hover_bad, x + 3, y + 3)
 	end
 	-- 手上那张卡对应实体跟着鼠标走（和客户端一致），格线高亮的是松手后的落点。
@@ -1091,7 +1079,14 @@ local function draw_overlay(self, batch, t)
 		text.draw(batch, 5, i18n.t "battle.pause_hint", px, py + 208, PANEL_W, 44, c.text_dim)
 	elseif self.world.state == "won" then
 		text.draw(batch, 7, i18n.t "battle.win", px, py + 36, PANEL_W, 150, c.text_ink)
-		text.draw(batch, 5, i18n.t "battle.win_sub", px, py + 196, PANEL_W, 44, c.text_dim)
+		local message = i18n.t "battle.win_sub"
+		if self.adventure_reward then
+			local name = i18n.unit_name(self.adventure_reward, Rules.plants[self.adventure_reward].name)
+			message = i18n.t("adventure.unlocked", name)
+		elseif self.adventure_save_failed then
+			message = i18n.t "adventure.save_failed"
+		end
+		text.draw(batch, 5, message, px, py + 196, PANEL_W, 44, c.text_dim)
 	else
 		text.draw(batch, 7, i18n.t "battle.lose", px, py + 36, PANEL_W, 150, c.text_ink)
 		text.draw(batch, 5, i18n.t "battle.lose_sub", px, py + 196, PANEL_W, 44, c.text_dim)
@@ -1118,6 +1113,15 @@ local function next_stage_id(id, kind)
 	return nil
 end
 
+local function save_adventure_result(self)
+	if self.adventure_stage > Save.adventure_cleared() then
+		self.adventure_save_failed = not Save.complete_adventure(self.adventure_stage)
+		if not self.adventure_save_failed then
+			self.adventure_reward = Adventure.reward(self.adventure_stage)
+		end
+	end
+end
+
 function M:ensure_result(app)
 	if self.result_buttons then
 		return self.result_buttons
@@ -1127,9 +1131,18 @@ function M:ensure_result(app)
 	-- 联机局不提供「下一关」：两端同一局打完就回联机页，避免单端重开跑偏。
 	local nxt = won and not self.match and self.stage_id
 		and next_stage_id(self.stage_id, self.level.kind) or nil
+	local next_adventure = won and self.adventure_stage and Adventure.next_stage(self.adventure_stage)
 	local first_label
+	local back_label = i18n.t "battle.back_select"
 	if self.match then
 		first_label = i18n.t "battle.match_back"
+	elseif self.adventure_stage then
+		first_label = won and (next_adventure and i18n.t "battle.next" or i18n.t "adventure.back")
+			or i18n.t "battle.retry"
+		if self.adventure_save_failed then
+			first_label = i18n.t "adventure.save_retry"
+		end
+		back_label = next_adventure and i18n.t "adventure.back" or i18n.t "adventure.reselect"
 	else
 		first_label = won and (nxt and i18n.t "battle.next" or i18n.t "battle.levels")
 			or i18n.t "battle.retry"
@@ -1147,6 +1160,19 @@ function M:ensure_result(app)
 					app:switch "match"
 					return
 				end
+				if self.adventure_stage then
+					if self.adventure_save_failed then
+						save_adventure_result(self)
+						self.result_buttons = nil
+					elseif next_adventure then
+						app:switch("seed_select", { adventure_stage = next_adventure })
+					elseif won then
+						app:switch "main_menu"
+					else
+						self:restart(app)
+					end
+					return
+				end
 				if won and nxt then
 					local level = Build.plan(nxt)
 					if level then
@@ -1158,7 +1184,7 @@ function M:ensure_result(app)
 					app:switch "level_select"
 					return
 				end
-				app:switch("battle", { stage_id = self.stage_id })
+				self:restart(app)
 			end,
 		},
 		Button.new {
@@ -1166,13 +1192,21 @@ function M:ensure_result(app)
 			y = py + 300,
 			w = 320,
 			h = 76,
-			label = i18n.t "battle.back_select",
+			label = back_label,
 			color = theme.colors.mint,
 			hover = theme.colors.mint_hi,
 			press = theme.colors.mint_lo,
 			on_click = function()
 				audio.play "click"
-				app:switch "level_select"
+				if self.adventure_stage then
+					if next_adventure then
+						app:switch "main_menu"
+					else
+						app:switch("seed_select", { adventure_stage = self.adventure_stage })
+					end
+				else
+					app:switch "level_select"
+				end
 			end,
 		},
 	}
@@ -1240,9 +1274,11 @@ function M:frame(app, t)
 	end
 
 	-- 结算：胜利用一次就记档（星星 = 3 - 用掉的割草机）
-	if not self.rewarded and self.world.state ~= "playing" and self.stage_id then
+	if not self.rewarded and self.world.state ~= "playing" and (self.stage_id or self.adventure_stage) then
 		self.rewarded = true
-		if self.world.state == "won" then
+		if self.world.state == "won" and self.adventure_stage then
+			save_adventure_result(self)
+		elseif self.world.state == "won" then
 			local used = 0
 			for _, mower in ipairs(self.world.mowers) do
 				if mower.used then
@@ -1490,14 +1526,17 @@ function M:mouse_button(app, button, state, x, y)
 		return
 	end
 
-	local _, kind = self.hud:card_at(x, y, self.world)
+	local slot, kind = self.hud:card_at(x, y, self.world)
 	if kind then
+		slot = self.level.card_slots and slot or nil
 		self.tool = nil
 		self.glove_from = nil
-		if self.selected == kind then
+		if self.selected == kind and self.selected_slot == slot then
 			self.selected = nil
+			self.selected_slot = nil
 		else
 			self.selected = kind
+			self.selected_slot = slot
 		end
 		audio.play "select"
 		return
@@ -1572,13 +1611,14 @@ function M:mouse_button(app, button, state, x, y)
 				end
 				return
 			end
-			local ok, reason = self.world:can_plant(col, row, self.selected)
+			local ok, reason = self.world:can_plant(col, row, self.selected, false, self.selected_slot)
 			if not ok then
 				toast(self, reason)
 				audio.play "error"
 			else
-				self:do_cmd { k = "plant", col = col, row = row, p = self.selected }
+				self:do_cmd { k = "plant", col = col, row = row, p = self.selected, card = self.selected_slot }
 				self.selected = nil
+				self.selected_slot = nil
 			end
 		end
 	end
@@ -1612,7 +1652,7 @@ function M:key(app, keycode, state)
 			app:switch "main_menu"
 		end
 	elseif keycode == 82 then -- R
-		app:switch("battle", { stage_id = self.stage_id })
+		self:restart(app)
 	elseif keycode == 32 then -- space
 		if self.world.state == "playing" then
 			self:toggle_pause()
@@ -1623,6 +1663,7 @@ function M:key(app, keycode, state)
 		local card = list[idx]
 		if card then
 			self.selected = card.kind
+			self.selected_slot = card.slot
 		end
 	end
 end

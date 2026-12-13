@@ -8,6 +8,8 @@
 - 素材自包含：572 套骨架、6290 张部件贴图、549 张立绘、19 张场景背景，干净克隆即可构建。
 - 文档入口：[AGENTS.md](AGENTS.md)（操作约定）、[docs/conventions.md](docs/conventions.md)（规范）、
   [docs/mechanics-status.md](docs/mechanics-status.md)（机制落地清单与缺口）、
+  [融合版 4.1 玩法规则](docs/fusion-4.1-rules.md)（APK 取证、逐关排查和实体索引）、
+  [融合版 4.1 数值](docs/fusion-4.1-numbers.md)（生效公式、模拟器记录和逐关标量）、
   [docs/engine-notes.md](docs/engine-notes.md)（引擎约束）、
   [docs/asset-streaming.md](docs/asset-streaming.md)（Web 资源分层）、
   [docs/issue-ui-antialias.md](docs/issue-ui-antialias.md)（圆角锯齿：SDF 与 SSAA），
@@ -115,12 +117,16 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
 
 ## 已实现
 
-- **297 关**：冒险 205 关 + 我是僵尸 92 关。关卡数据来自客户端 TextAsset，
+- **冒险模式**：主菜单的「冒险模式」进入战前选卡。新档可带豌豆射手和向日葵，副卡按两倍价格结算，主副卡各自冷却。第一关种下向日葵后开始首波倒计时。
+  通关后自动保存进度，第 1 关解锁樱桃炸弹，第 2 关解锁坚果。两关使用项目自己的草坪和波次。
+  [战前选卡与解锁规则](docs/fusion-4.1-rules.md#战前选卡与植物解锁)
+- **297 关**：植物挑战 205 关 + 自定义我是僵尸 92 关。关卡数据来自客户端 TextAsset，
   `data/client/stages.json` 的 `maxWave / theSun / prePlant / usePlant / zombiesToAppear /
-  izPlants / zombietTypes` 已与 APK 原文核对（APK 不含逐波构成，波次由 `build.lua` 生成）。
-- **关卡运行时**：`src/modes/build.lua` 构造 level（卡池去重、预置植物裁边、42 关传送带、
-  IZ 卡组；首波/间隔 0 视为未填；僵尸按 `summonLevel` 解锁、`summonWeight` 加权；
-  每 10 波与末波为大波）。
+  izPlants / zombietTypes` 已与 APK 原文核对。这批关卡资源提供出怪候选池，
+  普通配方关按难度 2 的预算生成出怪名单。 [融合版 4.1 波次与难度](docs/fusion-4.1-rules.md#3-波次难度与出怪)
+- **关卡运行时**：`src/modes/build.lua` 从关卡明细读取僵尸候选、首波、波间、倍率、初始阳光
+  和预置。Explore 波次缺省时采用首波 15 秒、波间 30 秒，并按当前波血量缩短倒计时。42 个传送带关保留源卡池的重复条目。
+  IZ 支持红线落点、逐口扣脑子血量与按枚掉落阳光。 [IZ 玩法与基准](docs/iz-balance.md)
 - **战斗表现**：左右扫场入场 + 准备/安放/开战大字；种植无入土动画，满尺寸落位并喷崩土粒子；
   选卡后骨架首帧跟随光标；枪口火光、命中与爆炸特效；割草机、三层太阳。
   入场可用 `PVZ_SKIP_INTRO=1` 跳过。

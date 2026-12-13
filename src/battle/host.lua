@@ -15,7 +15,7 @@ local World = nil
 -- 命令 → World 调用（回放与联机走同一份实现）
 function Host.apply_cmd(world, cmd)
 	if cmd.k == "plant" then
-		return world:plant(cmd.col, cmd.row, cmd.p)
+		return world:plant(cmd.col, cmd.row, cmd.p, cmd.card)
 	elseif cmd.k == "place_zombie" then
 		return world:place_zombie(cmd.p, cmd.row, cmd.col)
 	elseif cmd.k == "collect" then

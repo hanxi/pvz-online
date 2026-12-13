@@ -83,6 +83,13 @@ function M:enter(app)
 			audio.play "click"
 			app:switch("settings", { return_to = "main_menu" })
 		end),
+		Button.new {
+			x = 110, y = 688, w = 320, h = 72, label = i18n.t "menu.adventure",
+			on_click = function()
+				audio.play "click"
+				app:switch "seed_select"
+			end,
+		},
 	}
 
 	self.stats = i18n.t("menu.stats",
@@ -162,7 +169,7 @@ function M:frame(app, t)
 	text.draw(batch, 4, "01 / 01", 1640, self.footer.y + 10, 220, 44, c.text_yellow, "r")
 
 	if self.toast then
-		text.draw(batch, 4, self.toast, 110, 710, 980, 60, c.text_ink)
+		text.draw(batch, 4, self.toast, 110, 804, 980, 60, c.text_ink)
 	end
 end
 

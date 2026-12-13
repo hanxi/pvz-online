@@ -115,6 +115,143 @@ check("预置植物被保留", pre_total > 0, tostring(pre_total))
 print(("  统计  普通关 %d / IZ %d，波次 %d，出怪 %d 只，预置 %d 棵")
 	:format(by_kind.level or 0, by_kind.iz or 0, wave_total, zombie_total, pre_total))
 
+-- 4.1 取证样本：1034 的生效生命倍率为 1，1250 的配置为 0.9。
+do
+	local w1034 = World.new(assert(Build.plan(1034)))
+	check("1034 读取首波 5 秒、波间 20 秒", w1034.level.waves[1].at == 5 and w1034.level.waves[2].at == 25)
+	check("1034 传送带保留 9 张卡及重复项", #w1034.level.conveyor.list == 9
+		and w1034.level.conveyor.list[2] == "PeaShooter" and w1034.level.conveyor.list[6] == "PeaShooter")
+	local z1034 = w1034:spawn_zombie("NormalZombie", 1)
+	check("1034 普僵 270 HP", z1034.hp == 270 and z1034.max_hp == 270)
+	check("1034 零速度字段回退至倍率 1", w1034.level.speed_mult == 1)
+	local w1250 = World.new(assert(Build.plan(1250)))
+	local z1250 = w1250:spawn_zombie("NormalZombie", 1)
+	check("1250 普僵 243 HP", z1250.hp == 243 and z1250.max_hp == 243)
+	check("1173 速度字段 1 保持基础速度", assert(Build.plan(1173)).speed_mult == 1)
+end
+
+do
+	local level = assert(Build.plan(1157))
+	local found_jackbox = false
+	for _, wave in ipairs(level.waves) do
+		for _, kind in ipairs(wave.list) do
+			found_jackbox = found_jackbox or kind == "JackboxZombie"
+		end
+	end
+	check("1157 第 1 波只有 1 点，预算不足时改派普僵", #level.waves[1].list == 1
+		and level.waves[1].list[1] == "NormalZombie")
+	check("1157 预算充足后可以抽到关卡候选玩偶匣僵尸", found_jackbox)
+end
+
+local function advance_until_event(world, event_type, wave_number, seconds)
+	for _ = 1, seconds * 60 do
+		world:tick(1 / 60)
+		for _, event in ipairs(world.events) do
+			if event.type == event_type and event.wave == wave_number then
+				return world.time, event
+			end
+		end
+	end
+end
+
+do
+	local level = assert(Build.plan(1034))
+	local budget_ok = true
+	for number, wave in ipairs(level.waves) do
+		local spent = 0
+		for index, kind in ipairs(wave.list) do
+			if not (wave.big and index == #wave.list) then
+				spent = spent + Rules.zombies[kind].summonLevel
+			end
+		end
+		budget_ok = budget_ok and spent == math.max(1, 5 * number // 3)
+	end
+	check("1034 难度 2 用点数预算，旗帜波额外派旗手", budget_ok
+		and level.waves[10].list[#level.waves[10].list] == "FlagZombie")
+
+	local slow = World.new(level)
+	local first = advance_until_event(slow, "wave", 1, 6)
+	local second = advance_until_event(slow, "wave", 2, 21)
+	check("1034 保持第一波存活时在 5 秒和 25 秒出怪", first and second
+		and math.abs(first - 5) < 1e-6 and math.abs(second - 25) < 1e-6)
+
+	local fast = World.new(level)
+	first = advance_until_event(fast, "wave", 1, 6)
+	local z = assert(fast.zombies[1])
+	local mower = fast.mowers[z.row]
+	mower.used, mower.active, mower.x = true, true, z.x
+	second = advance_until_event(fast, "wave", 2, 5)
+	check("1034 快速清空第一波可以提前出第二波", z.state == "die" and first and second
+		and second - first >= 2.8 and second - first < 2.9, tostring(second))
+end
+
+do
+	local world = World.new({ board = assert(Build.plan(1034)).board, deck = {}, wave_interval = 20,
+		waves = { { at = 0, list = { "DoorZombie" } }, { at = 20, list = { "NormalZombie" } } },
+	})
+	world:tick(1 / 60)
+	local z = assert(world.zombies[1])
+	check("铁门出生时按 270 + 1100 × 20% 计量", math.abs(world.wave_clock.health - 490) < 1e-6)
+	world.projectiles[1] = { kind = "pea", row = z.row, x = z.x - 10, y = z.y, dmg = 20 }
+	world:tick(1 / 60)
+	check("正面命中使铁门剩余二类防具降为 1080", z.armor2_hp == 1080)
+	world.projectiles[1] = { kind = "lob", row = z.row, x = z.x, y = z.y, dmg = 20, arc = true }
+	for _ = 1, 60 do
+		world:tick(1 / 60)
+	end
+	check("投掷绕过二类防具后更新当前波血量", z.armor2_hp == 1080
+		and math.abs(world.wave_clock.health - 466) < 1e-6, tostring(world.wave_clock.health))
+end
+
+do
+	local level = assert(Build.plan(1116))
+	local world = World.new(level)
+	world.next_wave = 9
+	world.wave_clock.countdown = 0
+	check("1116 第 9 波的提前出兵阈值为 0", advance_until_event(world, "wave", 9, 1)
+		and world.wave_clock.threshold == 0)
+	local z = assert(world.zombies[1])
+	for i = 2, #world.zombies do
+		world.zombies[i].charmed = true
+	end
+	local hold = advance_until_event(world, "wave_warning", 10, 6)
+	check("第 9 波仍有存活敌人时不缩短到旗帜警报", not hold and world.next_wave == 10)
+	z.charmed = true
+	local warning = advance_until_event(world, "wave_warning", 10, 4)
+	check("第 10 波警报发出时未刷怪", warning and world.next_wave == 10)
+	local spawn, event = advance_until_event(world, "wave", 10, 6)
+	check("第 10 波警报 5 秒后才派兵", warning and spawn and event.warned
+		and event.big and math.abs(spawn - warning - 5) < 1e-6)
+
+	world = World.new(level)
+	world.next_wave = 39
+	world.wave_clock.countdown = 0
+	world:tick(1 / 60)
+	check("1116 第 39 波标记末波并直接发怪", world.events[1] and world.events[1].type == "wave"
+		and world.events[1].last and not world.events[1].big and world.events[2].type == "spawn"
+		and #world.zombies > 0 and world.state == "playing")
+end
+
+-- 101 的原版红线实参为 0 基列 2，Lua 第 3 列正好有两株向日葵。
+do
+	local world = World.new(assert(Build.plan(101)))
+	check("101 线左可以投普僵", world:place_zombie("NormalZombie", 2, 2))
+	check("101 左侧投放落在 Lua 第 3 列", world.zombies[1]
+		and world.zombies[1].x == world.board:col_center(3))
+	for _ = 1, 60 do
+		world:tick(1 / 60)
+	end
+	check("101 线右可以投普僵", world:place_zombie("NormalZombie", 4, 4))
+	check("101 右侧投放保留点击列", world.zombies[2]
+		and world.zombies[2].x == world.board:col_center(4))
+	for _ = 1, 120 * 60 do
+		world:tick(1 / 60)
+	end
+	check("101 两株产阳光植物共入账 500", world.sun == 700 and world.stats.sun == 500,
+		tostring(world.sun))
+	check("101 只吃空投兵的两路", world.brains == 2 and world.brain_rows[2] and world.brain_rows[4])
+end
+
 -- 抽一个真实关卡跑到结束：波次必须能推进，胜负必须收敛
 do
 	local level = Build.plan(1018)
@@ -174,13 +311,14 @@ do
 	check("存在传送带关卡", conv ~= nil)
 	if conv then
 		local world = World.new(conv)
+		local initial_sun = world.sun
 		world.conveyor.timer = 0
 		world:tick(1 / 60)
 		check("传送带会产出卡", #world.conveyor.items > 0, tostring(#world.conveyor.items))
 		local kind = world.conveyor.items[1]
 		local ok, reason = world:plant(1, 1, kind)
 		check("传送带卡可直接种下", ok, tostring(reason))
-		check("传送带种卡不扣阳光", world.sun == 0, tostring(world.sun))
+		check("传送带种卡不扣阳光", world.sun == initial_sun, tostring(world.sun))
 	end
 end
 
@@ -379,7 +517,7 @@ do
 					local row = ((lane - 1) % level.board.rows) + 1
 					lane = lane + 1
 					if cheapest and not world.brain_rows[row] then
-						-- 投放列不越过红线（线以右才是可投放区）
+						-- 保留历史基线打法的固定点击列，便于与旧结果比较。
 						local col = math.max(1, (level.redlineColumn or 0) + 1)
 						if world:can_place_zombie(cheapest, row, col) then
 							world:place_zombie(cheapest, row, col)

@@ -20,6 +20,7 @@ local function empty()
 		version = 2,
 		cleared = {},     -- [1018] = { stars = 1, time = 123.4 }；落盘时键转字符串
 		last_stage = nil,
+		adventure_cleared = 0,
 		stats = { plays = 0, wins = 0, iz_cleared = 0, no_mower_wins = 0, planted = 0, harvests = 0 },
 		settings = {},
 		coins = 0,
@@ -79,6 +80,7 @@ local function normalize(t)
 		end
 	end
 	d.last_stage = tonumber(t.last_stage) or nil
+	d.adventure_cleared = math.max(0, math.tointeger(tonumber(t.adventure_cleared) or 0) or 0)
 	if type(t.stats) == "table" then
 		for key in pairs(d.stats) do
 			d.stats[key] = math.max(0, tonumber(t.stats[key]) or 0)
@@ -192,6 +194,23 @@ end
 function M.cleared(id)
 	local d = M.load()
 	return d.cleared[tonumber(id) or id] ~= nil
+end
+
+function M.adventure_cleared()
+	return M.load().adventure_cleared or 0
+end
+
+function M.complete_adventure(stage)
+	local d = M.load()
+	if stage ~= M.adventure_cleared() + 1 then
+		return false
+	end
+	d.adventure_cleared = stage
+	if M.save() then
+		return true
+	end
+	d.adventure_cleared = stage - 1
+	return false
 end
 
 function M.stars(id)

@@ -181,7 +181,7 @@ gen/ build/    管线生成物
 | 卡面只有文字、立绘区空白 | 缺 portrait 时 `Hud:card_visual` 用骨架 idle 首帧兜底；两者都缺才空（小清单构建会出现） |
 | 关卡 `prePlant` 落到草坪外 | 客户端数据允许；validate 只告警，构建时按场景行列裁剪 |
 | IZ 关报 `mower` 或打不过 | IZ 没有割草机（`world.mowers = {}`）；关卡难度未复制客户端系数，基准通关率见 `docs/iz-balance.md` |
-| 卡牌冷却导致自动打法种不下同类植物 | 冷却按 kind 共享（与客户端一致）；换植物或等 CD |
+| 卡牌冷却导致自动打法种不下同类植物 | 固定卡栏按 kind 记冷却，冒险主副卡各按卡槽结算；自动打法默认用主卡 |
 | 关卡实体数对不上 312/114 | 闭包含 `prePlant` / `izPlants`，实际 482 植物 / 121 僵尸 |
 | 关卡列表把 `level1` 排到最后 | 排序用 `stages.lua` 的 `order`，不是 client id |
 

@@ -139,7 +139,7 @@ end
 M.make_need = make_need
 
 -- 关卡需要的文件；不启用流式时返回 nil（调用方直接进场景）
-function M.level_need(stage_id)
+function M.level_need(stage_id, authored)
 	if not M.enabled then
 		return nil
 	end
@@ -148,8 +148,8 @@ function M.level_need(stage_id)
 		return nil
 	end
 	local Catalog = require "src.data.catalog"
-	local stage, detail
-	if stage_id then
+	local stage, detail = authored, authored
+	if not authored and stage_id then
 		stage = Catalog.stage(stage_id)
 		detail = Catalog.stage_detail(stage_id)
 	end
@@ -188,6 +188,13 @@ function M.level_need(stage_id)
 	for _, key in ipairs(ENTITY_LISTS) do
 		for _, id in ipairs(detail[key] or {}) do
 			ids[#ids + 1] = id
+		end
+	end
+	-- 配方关也可能刷出候选表之外的保底普僵和固定旗手。
+	if stage.kind == "level" and detail.levelType ~= 11 then
+		ids[#ids + 1] = "NormalZombie"
+		if (detail.maxWave or 20) >= 10 then
+			ids[#ids + 1] = "FlagZombie"
 		end
 	end
 	for _, key in ipairs(PLACEMENT_LISTS) do

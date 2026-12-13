@@ -77,7 +77,7 @@ function H.level(opts)
 		redlineColumn = opts.redlineColumn,
 		conveyor = opts.conveyor,
 		hp_mult = opts.hp_mult,
-		speed_adder = opts.speed_adder,
+		speed_mult = opts.speed_mult,
 		features = opts.features,
 		glove_cd = opts.glove_cd,
 		auto_sun = opts.auto_sun,

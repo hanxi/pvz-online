@@ -247,6 +247,39 @@ do
 		check("本关需求含下水换形（*Duck）的包", #missing == 0, table.concat(missing, ","))
 	end
 
+	-- 1157 的关卡候选里没有这两种实体，Explore 的改派与旗手仍需要素材。
+	do
+		local needs = {}
+		for _, file in ipairs(assets.level_need(1157).files) do
+			needs[file] = true
+		end
+		for _, kind in ipairs({ "NormalZombie", "FlagZombie" }) do
+			local info = stream.entities[kind]
+			if info and info.rig then
+				check("1157 本关需求包含 " .. kind .. " 的骨架", needs[info.rig] == true)
+			end
+		end
+	end
+
+	-- 冒险关没有 Catalog id，门控用所选植物与本关波次计算资源闭包。
+	do
+		local Adventure = require "src.modes.adventure"
+		local level = assert(Adventure.plan(2, 1, { 1, 3, 5 }))
+		local need = assets.level_need(nil, Adventure.assets(level))
+		local files, bundles = {}, {}
+		for _, file in ipairs(need.files) do
+			files[file] = true
+		end
+		for _, bundle in ipairs(need.bundles) do
+			bundles[bundle] = true
+		end
+		check("冒险第 2 关按白天场景和卡面装包", bundles[stream.scenes.Day] and bundles.cards)
+		local cherry = stream.entities.CherryBomb
+		if cherry and cherry.rig then
+			check("冒险第 2 关装载新解锁植物的骨架", files[cherry.rig] == true)
+		end
+	end
+
 	-- 教程关 usePlant 为空，Build 会退回起步卡组（向日葵/寒冰射手等）；
 	-- need 必须按同一份卡组收集包，否则它们的头/射击部件（battle_01）不会装。
 	do

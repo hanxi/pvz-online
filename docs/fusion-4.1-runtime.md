@@ -1,0 +1,62 @@
+# 融合版 4.1 运行时覆盖与事件记录
+
+现有资料足够修正已定位的共用规则，逐关验收仍需要关卡生效条件和实战分支证据。下面的运行时读取与取证均使用 [同一份 4.1 APK](fusion-4.1-numbers.md#取证结果) 的 `PVZ 4.1 Test` 实例。
+
+## 覆盖情况
+
+| 范围 | 已核对 | 尚缺的证据 |
+| --- | --- | --- |
+| 204 个配方关 | 在原版游戏线程调用 `ExploreDataManager.GetExploreData`，取到全部 204 个已编号对象。逐字段比对 **3,167** 个显式顶层字段，卡池、候选僵尸、提示和预置也按原列表顺序比对。所有输入一致，浮点按 APK 的单精度表示核对。 | 每关的实际开局覆盖、出怪轨迹、特定单位与特殊机制。相同输入字段可以共用已验证的初始化逻辑，实战记录仍按样本标注。 |
+| 92 个自定义 IZ | 通过原版 `InGameUI_IZ.GetCustomIZData(string)` 取到全部 92 个对象。比对 **736** 个运行时可映射的显式顶层字段，以及 **3,229** 条预置里的 **37,287** 个显式子字段。当前快照的 `308` 卡池因重复 JSON 键而与运行时不同。`506` 的文本 `references` 在 `IZData` 中无对应字段。 | 地形与特殊卡的落点、特殊死亡原因与正数掉落字段、失败条件和各关解法。 |
+| `100093` | TextAsset `level1` 使用 `CustomLevel=11`、编号 `1`、地图 `1`、最大波数 `20`、普僵候选。4.1 的 `LevelType` 枚举另列 `Advanture=0` 和 `NewAdvanture=8`。 | 需要通过自定义关入口追该资源的实际使用路径。已录的冒险 1-1 可作为白天冒险教程样本。 |
+| 单位规则 | 基础数值表和单位索引已覆盖项目关卡引用。本轮复核了普通出怪、配方初始化、传送带、手套初始化和 IZ 的实际调用。 | 逐实体技能时序、弹道与命中、状态叠加、模式特例、非整旗尾波及最终胜负事件。 |
+
+APK 是 Unity IL2CPP 构建。用 Il2CppDumper v6.7.46 恢复了 68 个程序集的类型和方法索引，首个程序集 `Assembly-CSharp.dll` 有 4,638 个类型定义。生成的 C# 声明记录签名、字段偏移和地址。执行体位于 `libil2cpp.so`，下文结论结合 ARM64 指令及游戏实际调用。 [Il2CppDumper v6.7.46](https://github.com/Perfare/Il2CppDumper/releases/tag/v6.7.46)
+
+在隔离测试实例内临时用 ADB 启用 MuMu 的调试权限，Frida 17.31.1 连接 **ARM64 转译侧**。测试实例安装包的 SHA-256 与本地 APK 一致。跟踪记录传参、对象字段和返回值，动作由 ADB 点击正常游戏界面发起。遍历关卡目录时，在游戏线程调用原有两种读取函数。IZ 键取 TextAsset 名中 `CustomIZ` 后的部分，保留全角标点。 [Frida Android 转译侧说明](https://frida.re/news/2021/02/10/frida-14-2-released/#realms)
+
+## 冒险选卡冷却
+
+- `CardUI` 实例的 `CD` 和 `fullCD` 分别位于 `0x44` 和 `0x48`，`Mouse.theCardOnMouse` 位于 `0x58`。普通种植成功路径在 `Mouse.TryToSetPlantByCard` 的 `0x2320930–0x2320974` 读取当前手上的卡并写它的 `CD`。种植另一张同类卡时，写入目标随 `theCardOnMouse` 改变。
+- `CardUI.CDUpdate` 在 `0x20529b8–0x2052a04` 推进当前实例的 `CD` 并与该实例的 `fullCD` 比较。普通主卡和副卡分别计时。融合、免费冷却及模式专用分支另有条件，本次对照针对普通种植。Lua 用卡槽编号保存这份状态。
+
+## 冒险教学与波次暂停
+
+`Board.NewZombieUpdate` 在 `0x208b090–0x208b094` 检查 `eventWaveCountdownPaused`。暂停时在 `0x208b0f4–0x208b114` 的倒计时扣减之前返回。冒险 1-1 的实测先等种植向日葵，后续还能观察到融合教学和补卡。Lua 第一关以种下向日葵作为项目自编波次的起点，继续处理等待期间的阳光。 [冒险 1-1 实测](fusion-4.1-numbers.md#冒险-1-1-对局样本)
+
+## 配方关 `1034` 寒冰射手
+
+难度 2，速度 ×1.00。从开局放任出怪至第 9 波，未摆植物。小推车自行触发，因此后期样本包含自然清怪造成的提前出波。
+
+| 调用或状态 | 运行时读取 |
+| --- | --- |
+| `ExploreDataManager.GetExploreData(1034)` → `Board.SetUniqueLevel` | 应用前棋盘阳光 **500**、当前首波倒计时 **15**。应用后阳光 **0**、首波倒计时 **5**、波间 **20**。`BoardConfig.firstWaveArrivedTimer` 仍为 **15**，当局首波读取的是 `Board.timeUntilNextWave`。配置层生命倍率 **1**、速度字段 **0**。 |
+| `InitZombieList.InitZombie` → `Board.Start` → `Board.SetPrePlants` | 出怪候选以 `LevelType=4`、`levelNumber=1034`、地图枚举 **0** 初始化。进入 `Board.Start` 时，最大波数已经设成 **20**。`SetPrePlants` 读取 **5** 条预置。 |
+| `ConveyManager.GetCardPool`、`Glove.Start` | 带读取 **9** 个卡池条目并保留重复项。`BoardConfig.conveyInterval` 仍是 **6**，实际 `ConveyManager.interval` 为 **5.5**。手套 `fullCD=10`、初始 `CD=10`、`coolSpeed=1`。本次未使用卡，抽卡事件累计到 **13** 次后停止，直到倒在第 9 波仍未追加。 |
+| `BoardSpawner.SummonZombies` → `CreateZombie.SetZombie` | 首波普僵 **270/270 HP**、伤害 **50**、初始速度标量 **1.02387**。第二波观测到一只 **270 HP**、一类护甲 **370** 的敌人。第三波观测到一只 **270 HP**、二类护甲 **1100** 的敌人。类型、行和随机速度以每局事件为准。 |
+| `Board.NewZombieUpdate` | 普通出波后倒计时重置为 **20**。第 1、2、3 波生成时的 `holdOnTime` 分别为 **5.01667、25.01661、45.01632**，说明普通发怪可以跨波累计。第 7 波小推车清怪后，相邻采样观察到剩余倒计时 **7.96667 → 1.43333**、`holdOnTime` **33.86650 → 0.36667**。ARM64 `0x208b148–0x208b1fc` 确认比较的是 `holdOnTime > 4.2`，执行缩短时取 `min(剩余倒计时, 1.8)` 并清零累计值。第 9 波生成后 `zombieSpawnHealth=0`。 |
+
+## 配方关 `1116` 冰瓜的末波分支
+
+`1116` 的配表 `maxWave=39`。复核同一 APK 的 `Board.NewZombieUpdate` 指令后，普通入口的执行顺序如下。
+
+- `0x208b2a0–0x208b2c8` 用递增前的波号判断是否进入整十波警报分支。把当前波 **9、19、29、38** 代入该段的 32 位乘加、循环右移和无符号比较，前三项跳到 `0x208b408`，**38** 直接走普通派兵的递增入口。
+- `0x208b408–0x208b570` 处理旗帜事件、警报状态和等待时间。`0x208b578–0x208b584` 才将当前波号加 1。末波检查位于 `0x208b624–0x208b62c`，此时将递增后的波号与 `maxWave` 比较。
+- 普通 `1116` 从第 **38** 波进入第 **39** 波时直接进入末波分支，跳过整十波警报等待。这个结论来自 APK 指令和配表。本轮 MuMu 测试实例启动后未报告 Android 进程就绪，尚未录制原版第 39 波的画面与附加派兵。
+
+## IZ `101` 光茵荏苒
+
+- `Board.InitIZSettings` 进场时阳光从 **500** 覆盖为 **300**。`BrainManager.SetBrain` 为 0 基行 **0–4** 各创建 **300 HP** 的脑子。随后关卡红线值 **3** 对应 `Board.SetRedLine` 的实参 **2**。当局 `minOriginalSpeed` 与 `maxOriginalSpeed` 均为 **1.3**，两只普僵生成时的 `theOriginSpeed` 也都是 **1.3**。
+- `Mouse.LeftClickWithSomeThing` 记录一次 0 基列 **1**、世界横坐标 **-3.55556** 的线左输入。它成功创建普僵并扣 **50** 阳光。正常线右输入样本为 0 基列 **3**、横坐标 **-0.74074**，同样扣 **50**。`Mouse.TryToSetZombieByCard` 的普通 IZ 分支把出生列取为 `max(点击列, redLineColumn)`，按 `1.35 × 出生列 − 4.8` 计算传给 `CreateZombie.SetZombie` 的横坐标。手套正携带僵尸、蹦极僵尸（45）、黄金蹦极僵尸（63）跳过这一段钳制。其他落点校验仍在各自分支执行。指令地址为 `0x2322dcc–0x2322e84`，普通 IZ 创建调用位于 `0x2323218`。
+- 两株植物死亡后，`Plant.GiveSunInIZ` 分别对应类型 **1** 和 **1033**。`CoinSun.SetCost` 对普通向日葵生成 **8** 个、双子向日葵生成 **12** 个对象，每枚面额 **25**。两次部署共扣 **100**，阳光从 **300** 最终到 **700**。
+- 两只普僵各调用 `Zombie.AttackBrain` **6** 次，每次 **50**。两路脑子都是 **300 → 250 → 200 → 150 → 100 → 50 → 0**，随后各触发一次 `Brain.DieEvent`。Lua 已按逐口伤害结算，接触到第一口的精确动画时点仍待核对。
+
+普通横移还受动画影响。`Zombie.MoveXUpdate` 在 `0x22dcc80` 调用 `Animator.get_deltaPosition`，随后累加到 `_accumulatedRootMotionDelta`。因此初始速度标量和录像测得的格/秒之间要经过具体步态与动画时序。 [录像的位移样本](fusion-4.1-numbers.md#iz-101-光茵荏苒对局样本)
+
+## IZ `308` 的卡池差异
+
+`308CustomIZ3-5-1` 的 APK TextAsset 重复写了 `zombietTypes`，按文件顺序分别是 `[304]`（`BlackFootball_b`）和 `[213]`（`ObsidianImpZombie`）。当前仓库快照保留后一处。原版 `CustomIZManager.LoadLevelData` 读取 TextAsset 并反序列化后，`GetCustomIZData("3-5-1")` 返回前一处 `[304]`。进入「推波助澜 3-5-1」后，自选界面显示唯一一张 **0 费**卡。逐关验收应使用 `[304]`。
+
+以保留键顺序及重复项的方式重新解析全部 **297** 份 TextAsset，只有 `308` 含重复键。该关 `theSun` 也写了两次，两处均为 **0**。`dropSunPerPlant=0` 和 `redlineColumn=-20` 同样与运行时一致。
+
+该关有 **6 路**和 **30 条**植物预置。`Board.InitIZSettings` 结束时敌人数为 0，随后在玩家未放卡的情况下出现一批 **10** 次 `CreateZombie.SetZombie` 调用，类型均为 **110**（`RandomPlusZombie`）。初始本体 **270 HP**、一类护甲 **720**。这批自动生成与玩家卡池分别记录，进场提示也明确说明本关会自动推进。尚未记录自动脚本的完整结束条件。

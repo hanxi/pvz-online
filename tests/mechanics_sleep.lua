@@ -14,6 +14,16 @@ local function zombie_at(w, row, col)
 	return z
 end
 
+H.section("天降阳光")
+do
+	local day = world("Day")
+	local night = world("Night")
+	H.tick(day, 8)
+	H.tick(night, 8)
+	H.eq("白天自然掉落一枚阳光", #day.suns, 1)
+	H.eq("夜间跳过自然掉落", #night.suns, 0)
+end
+
 H.section("投影")
 do
 	H.check("大喷菇是夜间植物", Rules.plants.FumeShroom.nocturnal == true)
