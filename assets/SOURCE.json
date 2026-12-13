@@ -6,8 +6,8 @@
     "portraits/wiki、backgrounds/wiki：data/pvzrh/4.1/{sprites,maps-bg,maps}.json 的路径溯源（刻意保留）",
     "portraits/client：cards 包会打包的立绘（清单实体 + 关卡闭包里没骨架但有立绘的实体，口径见 tools/assets_closure.py）",
     "backgrounds/client：scenes/ 19 张场景背景（菜单/选关背景已删除，UI 自绘）",
-    "anim-rigs/：tools/manifest/rig_entities.full.json 引用的 572 套骨架 JSON",
-    "anim-parts/：上述骨架实际引用的 6290 张部件贴图 + index.json 子集",
+    "anim-rigs/：tools/manifest/rig_entities.full.json 引用的 574 套骨架 JSON（含 LawnMower / PoolCleaner 两套道具）",
+    "anim-parts/：上述骨架实际引用的 6321 张部件贴图 + index.json 子集",
     "fx/：弹道、粒子、阳光、割草机等玩法美术",
     "fonts/：NotoSansSC-Regular.ttf 完整静态 Regular 源字体（SIL OFL；系统字体优先，构建时裁成 build/fonts 小字库）"
   ],
@@ -24,8 +24,8 @@
     "anim/（Spine 烘焙帧，骨骼动画改用 anim-rigs + anim-parts 渲染，已从快照移除）"
   ],
   "counts": {
-    "anim-rigs": 572,
-    "anim-parts": 6290,
+    "anim-rigs": 574,
+    "anim-parts": 6321,
     "portraits/client": 549,
     "backgrounds/client": 19
   },
@@ -40,6 +40,7 @@
     "rigs": "18 套：BlowerPumpkin、LaternMagnet、SqusahPumpkin、ScaredSun、SuperFume、Present、BigGatling、CacstusStar、HugeWallNut、PickaxeStar、ThreeNut1、IronFume、TorchSpike、PortalPea、UltimateFume、DancerPolZombie、SuperPolevault、YellowFootbal。除 SuperFume（APK 里没有 Animator，只能 rest pose）外都带 idle/shoot/walk 等状态与曲线",
     "nameMismatch": "APK 美术名带客户端自己的拼写：BloverPumpkin / LanternMagnet / SquashPumpkin / ScaredySun / BigGatlingPea / CactusStar / PiackaxeStar / HugeNut / BucketFume / ThreeNut / TorchMine / ProtalPea / Ultimatefume1，按名字直接匹配会漏",
     "portraitsFromWiki": "11 张：BigSeaShroom、PortalPea、ExtraPot、plant-0222、plant-1426、GarlicDoubleShooter、CactusUmbrella、UltimatePotatoNut、SeaCactus、Jalakelp（植物）、IceZombie（僵尸）。这些实体在 APK 里只有 Skeleton 数据或干脆没有 prefab，只能取 wiki 立绘",
-    "noArt": "Tower_* 塔防植物 9 个在 APK 里既无 prefab 也无部件贴图，wiki 只有塔防卡片图，仍为占位"
+    "noArt": "Tower_* 塔防植物 9 个在 APK 里既无 prefab 也无部件贴图，wiki 只有塔防卡片图，仍为占位",
+    "props": "2 套道具（2026-12-13，清单里单列 props 段，随 fx 一起进 battle_00 常驻包）：LawnMower（割草机，states=move/shoot/state_3795944341）、PoolCleaner（泳池清洁车，states=idle_land/idle_water/move_land/water）。两者都是 root scale 0.3 / 0.215 的缩放 prefab，导入时把 root 缩放折进单位换算。PoolCleaner 靠 SpriteMask（m_MaskInteraction=VisibleOutsideMask，矩形盖住 body1 与四个轮子）实现「半截泡在水里」，导入时把 Mask 的显隐曲线取反折成这些部件的 active 曲线，src/view/rig.lua 不需要知道遮罩；Mask 在 prefab 里默认关、只在 move_water 里打开，而 idle_water 是停在水里的常态，所以按 MASK_ON_CLIPS 点名补齐。body2（水面船体）/whitewater1（尾迹）在 prefab 里默认关闭、由 C# 打开，按 SCRIPT_VISIBLE 补了 active=1"
   }
 }

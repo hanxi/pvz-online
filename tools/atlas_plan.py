@@ -300,7 +300,8 @@ def card_items():
 def load_entities(path=None):
     data = load_json(path or MANIFEST)
     items = []
-    for kind in ("plants", "zombies"):
+    # props：割草机/泳池清洁车，骨架与实体同构但不参与关卡出怪，分包见 split_battle
+    for kind in ("plants", "zombies", "props"):
         for key, rig_file in data.get(kind, {}).items():
             items.append((kind, key, rig_file))
     return items
@@ -377,7 +378,7 @@ def entity_rig_files(manifest_data, aliases):
     （export_rig 按清单键写文件，别名源没有自己的 lua）。
     """
     out = {}
-    for kind in ("plants", "zombies"):
+    for kind in ("plants", "zombies", "props"):
         for key, rig in (manifest_data.get(kind) or {}).items():
             out[key] = {"rig": rig, "key": key}
     for kind in ("plants", "zombies"):
@@ -391,6 +392,8 @@ def split_battle(parts, bgs, fxs, rig_sids, manifest_data, aliases):
     """按「关卡顺序首次使用」把战斗素材分到 battle_00.. / battle_extra。
 
     - 特效/弹道（fx）任何一关都要用，放第一包；
+    - props（割草机/泳池清洁车）每关都有，也跟着 fx 进第一包——它们没有关卡引用，
+      按普通实体走会落到 battle_extra（正常流程不下载），骨骼就永远等不到部件；
     - 场景背景按其场景第一次出现的那一关归包；
     - 同一实体的部件只进同一包（切包只发生在实体之间）；
     - 没被任何关卡引用的部件/背景单独 battle_extra（正常流程不下载）。
@@ -398,6 +401,7 @@ def split_battle(parts, bgs, fxs, rig_sids, manifest_data, aliases):
     rig_of = entity_rig_files(manifest_data, aliases)
     by_name = {it["name"]: it for it in parts}
     bg_by_name = {it["name"]: it for it in bgs}
+    prop_rigs = list((manifest_data.get("props") or {}).values())
     bundles = []
     cur = {"items": [], "texel": 0}
     taken = {}
@@ -423,6 +427,8 @@ def split_battle(parts, bgs, fxs, rig_sids, manifest_data, aliases):
         cur["texel"] += size
 
     take(fxs)
+    for rig_file in prop_rigs:
+        take([by_name.get("p" + sid) for sid in sorted(rig_sids.get(rig_file, ()))])
     for scene, ids in stage_requests():
         take([bg_by_name.get("bg_" + scene)] if scene else [])
         seen = set()

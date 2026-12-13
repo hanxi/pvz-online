@@ -416,6 +416,82 @@ do
 			check("割草机和小游艇绘制不崩", ok, tostring(err))
 		end
 
+		-- 骨架优先：部件包就绪时走 LawnMower/PoolCleaner 的骨骼，单图只是兜底。
+		-- 这里把 sprites.bundle 伪装成已载入，验证 battle.lua 真的按行建了骨架、
+		-- 触发的割草机先播拉绳启动（shoot）再转行驶（move）。
+		do
+			local sprites = require "src.view.sprites"
+			local bundle, get = sprites.bundle, sprites.get
+			local add, layer = fake_batch.add, fake_batch.layer
+			local parts, drawn_x, drawn_y = {}, nil, nil
+			local PART_BASE = 880000
+			sprites.bundle = function(name)
+				return name == "battle_00" and {} or nil
+			end
+			sprites.get = function(name)
+				local sid = name:match("^p(%d+)$")
+				return sid and (PART_BASE + tonumber(sid)) or get(name)
+			end
+			fake_batch.layer = function(_, s, ...)
+				-- 骨架走 layer(缩放, 旋转, x, y)，单图走 layer(缩放, x, y)，两种都认
+				local a, b, c = ...
+				if c ~= nil then
+					drawn_x, drawn_y = b, c
+				else
+					drawn_x, drawn_y = a, b
+				end
+				layer(fake_batch, s, ...)
+			end
+			fake_batch.add = function(_, prim, ...)
+				if type(prim) == "number" and prim >= PART_BASE then
+					parts[#parts + 1] = { id = prim, x = drawn_x, y = drawn_y }
+				end
+				add(fake_batch, prim, ...)
+			end
+			local mower1 = scene.world.mowers[1]
+			local ok2, err2 = pcall(function()
+				scene.mower_rigs = {}
+				scene.intro_active = false
+				scene:frame(app, 0)
+				check("割草机/清洁车按骨架绘制", #parts >= 60, tostring(#parts))
+				local missing = nil
+				for row = 1, scene.board.rows do
+					if not scene.mower_rigs[row] then
+						missing = missing or row
+					end
+				end
+				check("每行都建了骨架实例", missing == nil, tostring(missing))
+				check("水路用清洁车骨架", scene.mower_rigs[3] ~= nil
+					and scene.mower_rigs[3].state.move == "water")
+				check("陆路用割草机骨架", scene.mower_rigs[1] ~= nil
+					and scene.mower_rigs[1].state.move == "move")
+
+				-- 触发第 1 行：先拉绳启动，播到末帧后转行驶
+				mower1.used, mower1.active = true, true
+				parts = {}
+				scene:frame(app, 0)
+				local slot = scene.mower_rigs[1]
+				check("触发后先播启动", slot.rig.state == "shoot", tostring(slot.rig.state))
+				local near = false
+				for _, p in ipairs(parts) do
+					if math.abs(p.x - mower1.x) < 200 then
+						near = true
+						break
+					end
+				end
+				check("启动帧按逻辑位置画出割草机", #parts >= 10 and near, tostring(#parts))
+				-- 直接把拉绳时间推到末帧（不跑满 40 帧：本关会在中途结算，场景就换掉了）
+				slot.rig.time = slot.rig:clip_length()
+				scene:frame(app, 0)
+				check("启动播完转行驶", slot.rig.state == "move", tostring(slot.rig.state))
+			end)
+			sprites.bundle, sprites.get = bundle, get
+			fake_batch.add, fake_batch.layer = add, layer
+			mower1.used, mower1.active = false, false
+			scene.mower_rigs = {}
+			check("骨架路径不崩", ok2, tostring(err2))
+		end
+
 		-- 收阳光：逻辑立即入账，表现层先飞回 HUD，落地后才把数字补上。
 		scene.intro_active = false
 		local sun = scene.world:spawn_sun(520, 420, 0, 25)

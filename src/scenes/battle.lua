@@ -4,6 +4,8 @@ local quad = require "soluna.material.quad"
 local config = require "src.config"
 local text = require "src.ui.text"
 local sprites = require "src.view.sprites"
+local rig = require "src.view.rig"
+local rigs = require "gen.rigs"
 local pq_stream = require "src.view.pq_stream"
 local audio = require "src.audio.audio"
 local Scenes = require "src.core.scenes"
@@ -36,6 +38,17 @@ local HOVER_BAD = 0x55ff4444
 -- 割草机和小游艇随战斗特效包加载。
 local MOWER_ART = "fx_mower"
 local POOL_CLEANER_ART = "fx_mower_pool_cleaner"
+-- 割草机（陆路）与泳池清洁车（水路，界面里叫「小游艇」）的骨架来自 APK 的
+-- LawnMowerPrefab / PoolCleanerPrefab，部件随第一包（与 fx 同包）走，见
+-- tools/atlas_plan.py 的 split_battle。骨架是首选，单图与彩色 quad 依次兜底。
+local MOWER_RIG = { land = "LawnMower", water = "PoolCleaner" }
+-- 状态口径来自 APK 的 AnimatorController：
+--   陆路 move / shoot（shoot 是拉绳启动，0.45s，只播一次）
+--   水路 idle_water / water（water 就是 move_water 行驶），另有 idle_land / move_land 备用
+local MOWER_STATES = {
+	land = { idle = nil, start = "shoot", move = "move" },
+	water = { idle = "idle_water", start = nil, move = "water" },
+}
 -- 阳光是三层叠图（Sun3+Sun2+Sun1），缩放按外层星芒直径算，见 src/view/sun.lua。
 local SUN_SIZE = 96
 -- 收阳光：从原位置沿弧线飞向 HUD 太阳图标，落地后才把数字补上。
@@ -348,6 +361,8 @@ function M:enter(app, params)
 		{ rim = 3, rim_color = 0xff393e48 })
 	self.mower_body = quad.quad(54, 34, 0xff556055)
 	self.mower_top = quad.quad(54, 10, 0xffaa3333)
+	-- 每行割草机/清洁车的骨架实例（懒建，见 mower_slot）
+	self.mower_rigs = {}
 	self.bullet_pea = quad.quad(20, 20, 0xff5fbf3a)
 	self.bullet_snow = quad.quad(20, 20, 0xff86d8ff)
 	self.bullet_glow_pea = quad.quad(10, 10, 0xffa8e878)
@@ -656,6 +671,60 @@ local function draw_graves(self, batch, world)
 	end
 end
 
+-- 每行的割草机/清洁车骨架实例（懒建：骨架数据与部件包都要到齐才能建）。
+-- 水路和陆路是两套骨架，所以按行缓存，行属性在整场战斗里不变。
+-- 建不出来时不要缓存失败：包是流式到的，缓存 false 会让骨架永远上不了场。
+-- 目标高度按格高走（陆路 0.66 格、水路 0.72 格，与替换前的贴图大小一致）。
+local function mower_slot(self, row, water)
+	local slot = self.mower_rigs[row]
+	if slot then
+		return slot
+	end
+	local key = water and MOWER_RIG.water or MOWER_RIG.land
+	local meta = rigs[key]
+	local unit = (meta and meta.height and meta.height > 0)
+		and ((water and 0.72 or 0.66) * self.board.ch / meta.height) or nil
+	local instance = unit and rig.new(key, { unit = unit }) or nil
+	if not instance then
+		return nil
+	end
+	slot = {
+		rig = instance,
+		height = meta.height * unit,
+		state = water and MOWER_STATES.water or MOWER_STATES.land,
+	}
+	self.mower_rigs[row] = slot
+	return slot
+end
+
+-- 停靠 / 拉绳启动 / 行驶。启动只在陆路有（shoot），播完（once 停在末帧）转行驶。
+local function mower_advance(slot, mower, dt)
+	local r = slot.rig
+	local states = slot.state
+	local want
+	if mower.used and mower.active then
+		local starting = states.start and (r.state ~= states.start
+			or r.time < r:clip_length() - 0.001)
+		want = starting and states.start or states.move
+	else
+		want = states.idle
+	end
+	if want ~= r.state then
+		r:play(want, want ~= nil and want == states.start)
+	end
+	r:update(dt)
+end
+
+local function update_mowers(self, world, dt)
+	for _, mower in ipairs(world.mowers) do
+		local water = self.board:row_is_water(mower.row)
+		local slot = mower_slot(self, mower.row, water)
+		if slot then
+			mower_advance(slot, mower, dt)
+		end
+	end
+end
+
 local function draw_mowers(self, batch, world)
 	local board = self.board
 	local mw = board.cw * 0.96
@@ -671,7 +740,13 @@ local function draw_mowers(self, batch, world)
 			local icon = sprites.get(art)
 			local iw, ih = sprites.size(art)
 			local bottom = board:row_bottom(row)
-			if icon and iw > 0 and ih > 0 then
+			local slot = mower_slot(self, row, water)
+			if slot then
+				-- 骨骼按脚底中心对齐：陆路压 6px 贴地，水路在格内垂直居中。
+				-- 水平方向沿用 mower.x（碰撞点）当锚点，包围盒中心离原点不到 0.2u。
+				local y = water and (bottom - (board.ch - slot.height) / 2) or (bottom - 6)
+				slot.rig:draw(batch, mower.x, y)
+			elseif icon and iw > 0 and ih > 0 then
 				local s = math.min(mw / iw, mh / ih)
 				local x = right + (mower.x - home) - iw * s
 				local y = water and bottom - (board.ch + ih * s) / 2 or bottom - 6 - ih * s
@@ -1298,6 +1373,7 @@ function M:frame(app, t)
 		self.world.events = {}
 	end
 	self.actors:update(self.world, (self.paused or self.world.state ~= "playing") and 0 or dt * steps)
+	update_mowers(self, self.world, (self.paused or self.world.state ~= "playing") and 0 or dt * steps)
 	if not self.paused then
 		update_fx(self, dt * steps)
 		update_dirt(self, dt * steps)

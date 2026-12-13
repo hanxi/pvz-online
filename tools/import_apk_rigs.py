@@ -21,6 +21,9 @@
   python3 tools/import_apk_rigs.py --write               # 写回 assets/，之后跑 make assets rigs assets-update
   python3 tools/import_apk_rigs.py --only PortalPea      # 只处理指定实体
   python3 tools/import_apk_rigs.py --apk /path/to.apk    # 换 APK
+
+除植物/僵尸外，PROPS 里的玩法道具（割草机 LawnMower、泳池清洁车 PoolCleaner）也走
+同一套导出：它们的骨架进清单的 props 段，不是关卡实体，见 split_battle 的常驻包口径。
 """
 import argparse
 import json
@@ -67,7 +70,30 @@ REST_ONLY = [
     ("SuperFume", "SuperFume"),
 ]
 
-KIND = {"plants": "plants", "zombies": "zombies"}
+# 玩法道具：割草机与泳池水道的清洁车（“小游艇”）。它们不是关卡实体（没有出怪/卡池
+# 引用），但同样是有 Animator 的 prefab，骨架结构与植物/僵尸同构，所以照样导成
+# assets/anim-rigs + anim-parts，清单里单独放 props 段（atlas_plan 会把它们的部件
+# 打进第一包，见 split_battle）。
+PROPS = [
+    ("LawnMower", "LawnMowerPrefab"),
+    ("PoolCleaner", "PoolCleanerPrefab"),
+]
+
+# 显隐由客户端 C# 控制的部件：动画只动 transform 或换图，不动 m_IsActive，所以照抄
+# 曲线的话它们永远是 prefab 里的默认关闭状态。按「哪个状态动了它就说明它该开着」补齐：
+#   PoolCleaner_body2       水位船体（水面上的那截船身），只在两个 water 状态有位置曲线
+#   PoolCleaner_whitewater1 尾迹水花，只在 move_water 里换图
+SCRIPT_VISIBLE = {
+    "PoolCleaner_body2": ("idle_water", "move_water"),
+    "PoolCleaner_whitewater1": ("move_water",),
+}
+
+# 语义上「一定在水里」的 clip。APK 只在 move_water 里把 Mask 动画打开，idle_water
+# （停在水里的常态）没动它，而 prefab 里 Mask 默认是关的——照抄会画出整台带轮子的
+# 机器浮在水面。这里点名补齐，让停在水里也是「半截泡着」。
+MASK_ON_CLIPS = ("idle_water",)
+
+KIND = {"plants": "plants", "zombies": "zombies", "props": "props"}
 ZOMBIE_HINT = ("Zombie", "Gargantuar", "Imp", "Pol", "Polevault", "Football")
 
 
@@ -174,6 +200,11 @@ class Extractor:
                 node["order"] = sr.get("m_SortingOrder", 0)
                 col = sr.get("m_Color") or {}
                 node["color"] = [col.get(k, 1.0) for k in ("r", "g", "b", "a")]
+                # 2 = VisibleOutsideMask：被 SpriteMask 盖住的部分不画（见 apply_sprite_masks）。
+                # 只有非 0 才写进 JSON，免得给 570 套普通骨架平白加字段。
+                mask = int(sr.get("m_MaskInteraction") or 0)
+                if mask:
+                    node["mask"] = mask
             nodes.append(node)
             for ch in tree["m_Children"]:
                 walk(ch["m_PathID"], path, rel)
@@ -274,6 +305,157 @@ def export_entity(ex, name, ctrl_id, tr_id):
             state_name = f"state_{h}"
         state_clips[state_name] = names_for_state
     return {"entity": name, "parts": nodes, "states": state_clips, "clips": clips}
+
+
+def _world_boxes(ex, nodes):
+    """每个部件的 rest pose 世界包围盒（Unity 单位）与节点世界位置。
+
+    只处理平移/缩放（这些 prefab 的部件都不旋转），够用来判断部件是否落在遮罩矩形内。
+    """
+    by_path = {n["path"]: n for n in nodes}
+    boxes = {}
+    origin = {}
+
+    def acc(path, seen):
+        if path in seen:
+            return (0.0, 0.0, 1.0, 1.0)
+        seen = seen | {path}
+        node = by_path[path]
+        parent = path.rsplit("/", 1)[0] if "/" in path else None
+        if parent and parent in by_path:
+            px, py, psx, psy = acc(parent, seen)
+        else:
+            px, py, psx, psy = 0.0, 0.0, 1.0, 1.0
+        is_root = node is nodes[0]
+        lx, ly = (0.0, 0.0) if is_root else node["position"][:2]
+        sx, sy = node["scale"][0], node["scale"][1]
+        return (px + lx * psx, py + ly * psy, psx * sx, psy * sy)
+
+    for node in nodes:
+        x, y, sx, sy = acc(node["path"], frozenset())
+        origin[node["path"]] = (x, y, sx, sy)
+        sid = node.get("spriteId") or 0
+        if not sid:
+            continue
+        rect = ex.sprite_rect.get(sid)
+        pivot = ex.sprite_pivot.get(sid)
+        if not rect or not pivot:
+            continue
+        w = rect[2] / 100.0 * abs(sx)
+        h = rect[3] / 100.0 * abs(sy)
+        left = x - pivot[0] * w
+        bottom = y - pivot[1] * h
+        boxes[node["path"]] = (left, bottom, left + w, bottom + h)
+    return boxes, origin
+
+
+def apply_sprite_masks(ex, rig, root_tr):
+    """把 SpriteMask 的效果折进骨架数据（目前只有泳池清洁车用到）。
+
+    Unity 的 SpriteMask 用「遮罩精灵的 alpha」裁掉 m_MaskInteraction=VisibleOutsideMask
+    的渲染器。PoolCleaner 靠它在水里把水下部分（机身 body1 与四个轮子）挡住，只留
+    漏斗/吸管/水面船体和尾迹，画出来才是「半截泡在水里」。Mask 节点在 move_water 里
+    才被打开，被挡的部件在 rest pose 下整个落在遮罩矩形内，所以等价于「Mask 一开就
+    不画这些部件」——把 Mask 的显隐曲线取反写到它们的 active 通道上即可，
+    src/view/rig.lua 不需要知道遮罩这回事。没动画 Mask 的水状态见 MASK_ON_CLIPS。
+    """
+    nodes = rig["parts"]
+    by_path = {n["path"]: n for n in nodes}
+    boxes, origin = _world_boxes(ex, nodes)
+
+    masks = []
+    def walk(tr):
+        tree = ex.byid[tr].read_typetree()
+        go = ex.byid[tree["m_GameObject"]["m_PathID"]].read_typetree()
+        name = go.get("m_Name", "")
+        for c in go.get("m_Component", []):
+            co = ex.byid.get(c["component"]["m_PathID"])
+            if co is None or co.type.name != "SpriteMask":
+                continue
+            sm = co.read_typetree()
+            sid = (sm.get("m_Sprite") or {}).get("m_PathID", 0)
+            masks.append((name, sid))
+        for ch in tree["m_Children"]:
+            walk(ch["m_PathID"])
+    walk(root_tr)
+
+    masked = [n for n in nodes if n.get("mask") == 2]
+    if not masks or not masked:
+        return 0
+
+    # 遮罩矩形（世界空间）用来核对「被挡部件是否整体在遮罩里」
+    for name, sid in masks:
+        node = by_path.get(name)
+        rect = ex.sprite_rect.get(sid)
+        if node is None or not rect:
+            continue
+        x, y, sx, sy = origin[node["path"]]
+        w = rect[2] / 100.0 * abs(sx)
+        h = rect[3] / 100.0 * abs(sy)
+        pivot = ex.sprite_pivot.get(sid) or (0.5, 0.5)
+        box = (x - pivot[0] * w, y - pivot[1] * h,
+               x + (1 - pivot[0]) * w, y + (1 - pivot[1]) * h)
+        for part in masked:
+            pb = boxes.get(part["path"])
+            if not pb:
+                continue
+            inside = (pb[0] >= box[0] - 0.02 and pb[1] >= box[1] - 0.02
+                      and pb[2] <= box[2] + 0.02 and pb[3] <= box[3] + 0.02)
+            if not inside:
+                print("  warn: %s 部分超出遮罩 %s（等价隐藏会多切一点）"
+                      % (part["name"], name))
+
+    # 把 Mask 的显隐曲线取反挂到被挡部件上
+    changed = 0
+    mask_names = {m[0] for m in masks}
+    for cname, clip in rig["clips"].items():
+        channels = clip.get("active") or []
+        src = None
+        for ch in channels:
+            if ch["path"].rsplit("/", 1)[-1] in mask_names:
+                src = ch
+                break
+        if src is not None:
+            # active 通道的关键帧值是标量（group_keys 按 "v" 摊平），取反即「遮罩开=不画」
+            keys = [{"t": k["t"], "v": 0.0 if float(k["v"]) >= 0.5 else 1.0}
+                    for k in src["keys"]]
+        elif cname in MASK_ON_CLIPS:
+            keys = [{"t": 0.0, "v": 0.0}]
+        else:
+            continue
+        for part in masked:
+            for ch in channels:
+                if ch["path"] == part["path"]:
+                    ch["keys"] = keys
+                    break
+            else:
+                channels.append({"path": part["path"], "keys": keys})
+            changed += 1
+        clip["active"] = channels
+    return changed
+
+
+def enable_script_visible(rig):
+    """按 SCRIPT_VISIBLE 给「由 C# 控制显隐」的部件补 active 通道。"""
+    by_name = {p["name"]: p for p in rig["parts"]}
+    state_clips = {}
+    for state, clips in rig["states"].items():
+        for cname in clips:
+            state_clips.setdefault(cname, []).append(state)
+    changed = 0
+    for cname, clip in rig["clips"].items():
+        # 状态名与 clip 名可能不同（water 状态播的是 move_water），两边都认
+        names = set(state_clips.get(cname, [])) | {cname}
+        for name, wanted in SCRIPT_VISIBLE.items():
+            part = by_name.get(name)
+            if part is None or part.get("active") or not set(wanted) & names:
+                continue
+            channels = clip.setdefault("active", [])
+            if any(ch["path"] == part["path"] for ch in channels):
+                continue
+            channels.append({"path": part["path"], "keys": [{"t": 0.0, "v": 1.0}]})
+            changed += 1
+    return changed
 
 
 def rest_pose_entity(ex, name, go_name):
@@ -420,10 +602,35 @@ def main():
             manifest.setdefault("plants", {})[entity] = entity
         done.append(entity)
 
+    for entity, prefab in PROPS:
+        if not wanted(entity):
+            continue
+        hit = roots.get(prefab)
+        if not hit:
+            print("MISS %-18s %s（没有带 Animator 的 prefab 根）" % (entity, prefab))
+            continue
+        rig = export_entity(ex, entity, hit[0], hit[1])
+        if rig is None:
+            print("MISS %-18s %s（节点上没有贴图）" % (entity, prefab))
+            continue
+        masked = apply_sprite_masks(ex, rig, hit[1])
+        enabled = enable_script_visible(rig)
+        print("ok   %-18s parts=%-3d states=%-46s clips=%d ← %s（props%s%s）" % (
+            entity, len(rig["parts"]), ",".join(sorted(rig["states"])),
+            len(rig["clips"]), prefab,
+            "，%d 条遮罩曲线" % masked if masked else "",
+            "，%d 条脚本显隐" % enabled if enabled else ""))
+        if args.write:
+            with open(os.path.join(RIGS, entity + ".json"), "w", encoding="utf-8") as fh:
+                json.dump(rig, fh, ensure_ascii=False)
+            new_parts += write_parts(ex, used_sprites(rig), index)
+            manifest.setdefault("props", {})[entity] = entity
+        done.append(entity)
+
     if args.write and done:
         with open(INDEX, "w", encoding="utf-8") as fh:
             json.dump(index, fh, ensure_ascii=False)
-        for kind in ("plants", "zombies"):
+        for kind in ("plants", "zombies", "props"):
             if isinstance(manifest.get(kind), dict):
                 manifest[kind] = dict(sorted(manifest[kind].items()))
         with open(MANIFEST, "w", encoding="utf-8") as fh:

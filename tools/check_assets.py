@@ -59,7 +59,7 @@ def closure():
     m = manifest()
 
     rigs = set()
-    for kind in ("plants", "zombies"):
+    for kind in ("plants", "zombies", "props"):
         for rig in (m.get(kind) or {}).values():
             rigs.add((ASSETS / "anim-rigs" / (str(rig) + ".json")).resolve())
 

@@ -145,9 +145,15 @@ def main():
 
     out = Path(args.out) if args.out else MANIFEST
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(
-        json.dumps({"plants": plants, "zombies": zombies}, ensure_ascii=False, indent=1) + "\n",
-        encoding="utf-8")
+    # props（割草机/清洁车）不是关卡实体，本脚本推不出来；重写清单时按原样保留，
+    # 否则 make assets-full 会把它们连同骨架一起丢出闭包。
+    props = {}
+    if out.exists():
+        props = (json.loads(out.read_text(encoding="utf-8")) or {}).get("props") or {}
+    data = {"plants": plants, "zombies": zombies}
+    if props:
+        data["props"] = dict(sorted(props.items()))
+    out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print("wrote %s（接着跑 make rigs assets atlas-report 看预算）" % out)
     return 0
 

@@ -576,5 +576,9 @@
   "ZombieDuck": "ZombieDuck",
   "ZombieEndoFlame": "ZombieEndoFlame",
   "ZombieLoonNut": "ZombieLoonNut"
+ },
+ "props": {
+  "LawnMower": "LawnMower",
+  "PoolCleaner": "PoolCleaner"
  }
 }

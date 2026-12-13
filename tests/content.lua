@@ -134,6 +134,30 @@ do
 	check("小游艇随 battle_00 加载", cleaner and cleaner.bundle == "battle_00"
 		and cleaner.w > 0 and cleaner.h > 0)
 
+	-- 割草机/清洁车的骨架（清单 props 段 → gen/rigs + 部件）。它们没有关卡引用，
+	-- 按普通实体分包会落到 battle_extra（正常流程不下载），所以必须跟 fx 一起进第一包。
+	local okr, rigs = pcall(require, "gen.rigs")
+	for _, key in ipairs { "LawnMower", "PoolCleaner" } do
+		local meta = okr and rigs and rigs[key]
+		check("gen/rigs 含 " .. key, meta ~= nil and (meta.height or 0) > 0,
+			meta and tostring(meta.height) or "nil")
+		check(key .. " 骨架随 battle_00 加载", meta ~= nil and meta.bundle == "battle_00",
+			meta and tostring(meta.bundle) or "nil")
+		local okt, tier = pcall(require, meta and meta.tier or "gen.rigs")
+		local body = okt and tier and tier[key]
+		check(key .. " 骨架数据有部件", body ~= nil and #(body.parts or {}) > 0,
+			body and tostring(#(body.parts or {})) or "nil")
+		-- 部件贴图必须真的进了图集，否则骨架画不出来
+		local missing = nil
+		for _, part in ipairs((body or {}).parts or {}) do
+			if part.sprite > 0 and not (atlas and atlas["p" .. part.sprite]) then
+				missing = part.sprite
+				break
+			end
+		end
+		check(key .. " 部件都在图集里", body ~= nil and missing == nil, tostring(missing))
+	end
+
 	-- 卡面命名：cards 包的条目名必须直接是实体 key——HUD 走 sprites.get(card.kind)，
 	-- 一旦打包名带上 ui_/fx_ 前缀或写错别名，卡面就只剩底卡与价格。
 	local cards, bad_card = 0, {}

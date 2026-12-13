@@ -70,7 +70,8 @@ def lua_str(s):
 def load_manifest(path=None):
     data = json.loads(Path(path or MANIFEST).read_text(encoding="utf-8"))
     items = []
-    for kind in ("plants", "zombies"):
+    # props：割草机/泳池清洁车这类玩法道具，骨架结构与实体一致，只是没有关卡引用
+    for kind in ("plants", "zombies", "props"):
         for key, rig_file in data.get(kind, {}).items():
             items.append((kind, key, rig_file))
     return items
