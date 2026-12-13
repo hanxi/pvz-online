@@ -2368,7 +2368,8 @@ do
 					end
 				elseif col and zombie.in_water and w:plant(col, row, "Tanglekelp") then
 					return
-				elseif col and zombie.kind == "JackboxZombie" and w:plant(col, row, "Squash") then
+				elseif col and (zombie.kind == "JackboxZombie"
+					or w.level.seed == 20270107 and zombie.kind == "PaperZombie") and w:plant(col, row, "Squash") then
 					return
 				end
 			end
@@ -2448,6 +2449,8 @@ do
 				fog.light_at(w.plants, 8, 3) == 1 and fog.light_at(w.plants, 9, 2) == 0
 				and not w.fog[5].covered and w.fog[#w.fog].covered)
 		elseif stage == 30 then
+			check("第 30 关空草坪开局，入场时教学计时未开始",
+				#w.plants == 0 and w.time == 0 and w.lumos_lesson == 1 and battle.lesson_panel and not battle.tips)
 			local lamp_card, cactus_card
 			for i, card in ipairs(w.level.card_slots) do
 				if card.kind == "Plantern" then lamp_card = i end
@@ -2456,6 +2459,63 @@ do
 			check("冒险仙人掌卡能与路灯花原位融合", lamp_card and cactus_card
 				and w:plant(6, 6, "Plantern", lamp_card) and w:plant(6, 6, "Cactus", cactus_card)
 				and w:plant_at(6, 6).kind == "LanternCactus" and w.sun == 0)
+			battle:enter(app, { adventure_stage = stage, picks = picks })
+			w = battle.world
+			battle.intro_active = false
+			local Text = require "src.ui.text"
+			local draw = Text.draw
+			local hint_visible = false
+			Text.draw = function(batch, style, label, ...)
+				hint_visible = hint_visible or label == i18n.t "adventure.lumos_fog"
+				return draw(batch, style, label, ...)
+			end
+			local ok, err = pcall(battle.frame, battle, app, 0)
+			Text.draw = draw
+			check("第 30 关入场后绘制第一条光照提示", ok and hint_visible, tostring(err))
+
+			local frame = 1
+			local function advance_to(target)
+				for _ = frame + 1, target do
+					w:tick(1 / 60)
+				end
+				frame = target
+			end
+			advance_to(4 * 60)
+			check("第 30 关四秒时切换光照提示，常规波次仍暂停",
+				w.lumos_lesson == 2 and #w.plants == 0 and w.next_wave == 1)
+			advance_to(8 * 60 - 1)
+			check("第 30 关第八秒前不生成演示路灯花", w.lumos_lesson == 2 and #w.plants == 0)
+			advance_to(8 * 60)
+			local lamp = w:plant_at(6, 1)
+			check("第 30 关第八秒免费生成演示路灯花", w.lumos_lesson == 3
+				and lamp and lamp.kind == "Plantern" and w.sun == 150 and w.next_wave == 1)
+			advance_to(13 * 60)
+			local cactus = w:plant_at(5, 1)
+			local fog = require "src.battle.fog"
+			check("第 30 关第十三秒生成一级光照的流光仙人掌",
+				w.lumos_lesson == 4 and cactus and cactus.kind == "LanternCactus"
+				and fog.light_at(w.plants, 5, 1) == 1)
+			advance_to(17 * 60)
+			local brighter, wind = w:plant_at(5, 6), w:plant_at(8, 2)
+			check("第 30 关第十七秒布置三级光照并派出两路演示普僵",
+				w.lumos_lesson == 5 and brighter and brighter.kind == "LanternCactus"
+				and fog.light_at(w.plants, 5, 6) == 3 and wind and wind.kind == "Blover"
+				and #w.zombies == 2 and w.zombies[1].kind == "NormalZombie" and w.zombies[1].row == 1
+				and w.zombies[2].kind == "NormalZombie" and w.zombies[2].row == 6 and w.next_wave == 1)
+			advance_to(32 * 60 - 1)
+			check("第 30 关演示阶段没有推进常规波次", w.lumos_lesson == 5 and not w.wave_start_time
+				and w.next_wave == 1 and w.fog.blown_at and w.stats.killed == 2)
+			advance_to(32 * 60)
+			check("第 30 关第三十二秒进入五秒收尾", w.lumos_lesson == 6 and w.next_wave == 1)
+			advance_to(37 * 60 - 1)
+			check("第 30 关首波仍未开始", w.lumos_lesson == 6 and w.next_wave == 1)
+			advance_to(37 * 60)
+			check("第 30 关第三十七秒开始常规首波",
+				not w.lumos_lesson and w.next_wave == 2 and #w.zombies == 1 and w.zombies[1].wave == 1)
+			local replay = World.new(assert(Adventure.plan(30, 74, { 1 }, false)))
+			check("第 30 关二周目空草坪开局，跳过光照教学并保留已解锁锤子",
+				#replay.plants == 0 and not replay.lumos_lesson and not replay.level.lumos_lesson
+				and replay.wave_start_time == 0 and replay.hammer_ready_at == 0 and flag_count(replay) == 3)
 			battle:enter(app, { adventure_stage = stage, picks = picks })
 			w = battle.world
 		end

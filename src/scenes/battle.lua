@@ -292,7 +292,7 @@ function M:enter(app, params)
 	self.board = self.level.board or require("src.core.board").legacy()
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
-	self.lesson_panel = (self.level.pea_lesson or self.level.kelp_lesson or self.level.heat_lesson)
+	self.lesson_panel = (self.level.pea_lesson or self.level.kelp_lesson or self.level.heat_lesson or self.level.lumos_lesson)
 		and theme.frame(LESSON_X, LESSON_Y, LESSON_W, 48, theme.colors.cream, 18) or nil
 	self.hammer_marker = self.level.hammer_enabled and theme.pill(28, 28, 0xcff8cb47) or nil
 	self.coin_marker = self.level.money and theme.pill(62, 34, theme.colors.yellow) or nil
@@ -1596,8 +1596,7 @@ function M:frame(app, t)
 	if self.match then
 		self.match:update(dt)
 	end
-	-- 入场只挡输入和 HUD，不冻结世界：否则传送带/计时类关卡会晚开局，
-	-- 结算（state 已不是 playing）时立即结束入场，按钮才可点。
+	-- 传送带等计时关在入场时照常开局。光照教学等 HUD 可见后开始，给首条提示留足时间。
 	if self.intro_active then
 		self.intro_t = self.intro_t + dt
 		if self.intro_t >= INTRO_LEN or self.world.state ~= "playing" then
@@ -1619,7 +1618,8 @@ function M:frame(app, t)
 			end
 		end
 	end
-	if not self.paused and not (self.tips and self.level.pause_for_hint) and self.world.state == "playing" then
+	if not self.paused and not (self.tips and self.level.pause_for_hint)
+		and not (self.intro_active and self.world.lumos_lesson) and self.world.state == "playing" then
 		for _ = 1, steps do
 			if self.host then
 				local progressed = self.host:advance()
@@ -1788,6 +1788,8 @@ function M:frame(app, t)
 		lesson_text = "adventure.kelp_lesson"
 	elseif self.world.kelp_lesson_until then
 		lesson_text = "adventure.kelp_lesson_end"
+	elseif self.world.lumos_lesson then
+		lesson_text = self.level.lumos_lesson[self.world.lumos_lesson].hint
 	end
 	if not self.intro_active and not lesson_text then
 		self.hud:draw_wave(batch, self.world)

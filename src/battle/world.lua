@@ -167,7 +167,7 @@ function World.new(level)
 		next_id = 1,
 		next_wave = 1,
 		wave_start_time = not (level.wave_start_plant or level.wave_start_move or level.wave_start_present
-			or level.gold_lesson or level.kelp_lesson or level.heat_lesson) and 0 or nil,
+			or level.gold_lesson or level.kelp_lesson or level.heat_lesson or level.lumos_lesson) and 0 or nil,
 		state = "playing",      -- playing / won / lost
 		events = {},
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
@@ -188,6 +188,7 @@ function World.new(level)
 		rng = make_rng(level.seed),
 		pea_lesson = level.pea_lesson and 1 or nil,
 		heat_lesson = level.heat_lesson and 1 or nil,
+		lumos_lesson = level.lumos_lesson and 1 or nil,
 		lesson_used = level.pea_lesson and {} or nil,
 		stats = { planted = 0, killed = 0, sun = 0 },
 	}, World)
@@ -2963,6 +2964,15 @@ function World:spawn_wave(wave)
 	return health
 end
 
+function World:place_lesson_plant(item)
+	local plant = self:plant_at(item.col, item.row)
+	while plant do
+		self:remove_plant(plant, "upgrade")
+		plant = self:plant_at(item.col, item.row)
+	end
+	self:place_preplant(item)
+end
+
 function World:update_heat_lesson()
 	if self.time + 1e-9 < 4 or self:alive_zombies() > 0 then
 		return true
@@ -2974,12 +2984,7 @@ function World:update_heat_lesson()
 		return false
 	end
 	for _, item in ipairs(phase.plants) do
-		local plant = self:plant_at(item.col, item.row)
-		while plant do
-			self:remove_plant(plant, "upgrade")
-			plant = self:plant_at(item.col, item.row)
-		end
-		self:place_preplant(item)
+		self:place_lesson_plant(item)
 	end
 	for _, row in ipairs(phase.rows) do
 		for index = 1, phase.count do
@@ -2991,7 +2996,37 @@ function World:update_heat_lesson()
 	return true
 end
 
+function World:update_lumos_lesson()
+	local lesson = self.level.lumos_lesson
+	local step = self.lumos_lesson
+	local phase = lesson[step + 1]
+	if not phase then
+		local finish = lesson[step]
+		if self.time + 1e-9 >= finish.at + finish.first_wave_delay then
+			self.lumos_lesson = nil
+		end
+		return
+	end
+	if self.time + 1e-9 < phase.at then
+		return
+	end
+	self.lumos_lesson = step + 1
+	for _, item in ipairs(phase.plants or {}) do
+		self:place_lesson_plant(item)
+	end
+	for _, row in ipairs(phase.rows or {}) do
+		local zombie = self:spawn_zombie("NormalZombie", row)
+		zombie.x = self.board:col_center(self.board.cols)
+	end
+	if phase.first_wave_delay then
+		self.wave_start_time = phase.at + phase.first_wave_delay - self.level.waves[1].at
+	end
+end
+
 function World:update_waves(dt)
+	if self.lumos_lesson then
+		self:update_lumos_lesson()
+	end
 	if self.heat_lesson and self:update_heat_lesson() then
 		return
 	end
@@ -6176,8 +6211,8 @@ function World:hash()
 		mix(q(self.kelp_lesson_until))
 		mix(q(self.wave_start_time or -1))
 	end
-	if self.level.heat_lesson then
-		mix(self.heat_lesson or 0)
+	if self.level.heat_lesson or self.level.lumos_lesson then
+		mix(self.heat_lesson or self.lumos_lesson or 0)
 		mix(q(self.wave_start_time or -1))
 	end
 	local clock = self.wave_clock

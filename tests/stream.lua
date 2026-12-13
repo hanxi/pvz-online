@@ -552,9 +552,9 @@ do
 			bundles[name] = true
 		end
 		check("雾夜预载夜晚泳池背景", bundles[stream.scenes.NightPool] == true)
-		for _, kind in ipairs({ "Plantern", "LanternCactus", "BalloonZombie", "SeaShroom", "Cactus" }) do
+		for _, kind in ipairs({ "Plantern", "LanternCactus", "Blover", "BalloonZombie", "SeaShroom", "Cactus" }) do
 			local unit = assert(stream.entities[kind])
-			check("雾夜预载所选、预置和出怪的骨架 " .. kind, unit.rig and files[unit.rig] == true)
+			check("雾夜预载所选、演示和出怪的骨架 " .. kind, unit.rig and files[unit.rig] == true)
 		end
 	end
 

@@ -558,7 +558,6 @@ local function thirtieth_lawn()
 	return {
 		sun = 150,
 		seed = 20270107,
-		pre = { { id = "Plantern", col = 5, row = 6 }, { id = "LanternCactus", col = 4, row = 6 } },
 		waves = {
 			{ at = 24, list = { "NormalZombie" }, rows = { 4 } },
 			{ at = 51, list = { "BalloonZombie", "ConeZombie" }, rows = { 6, 3 } },
@@ -569,6 +568,24 @@ local function thirtieth_lawn()
 			{ at = 202, list = { "FlagZombie", "BalloonZombie", "PaperZombie", "ConeZombie", "NormalZombie" },
 				rows = { 1, 2, 5, 4, 3 }, big = true, final = true },
 		},
+	}
+end
+
+local function lumos_lesson()
+	return {
+		{ at = 0, hint = "adventure.lumos_fog" },
+		{ at = 4, hint = "adventure.lumos_light" },
+		{ at = 8, hint = "adventure.lumos_radius", plants = { { id = "Plantern", col = 6, row = 1 } } },
+		{ at = 13, hint = "adventure.lumos_fusion", plants = { { id = "LanternCactus", col = 5, row = 1 } } },
+		{
+			at = 17, hint = "adventure.lumos_compare", rows = { 1, 6 },
+			plants = {
+				{ id = "LanternCactus", col = 5, row = 6 }, { id = "Plantern", col = 6, row = 6 },
+				{ id = "Plantern", col = 5, row = 5 }, { id = "Plantern", col = 6, row = 5 },
+				{ id = "Blover", col = 8, row = 2 },
+			},
+		},
+		{ at = 32, hint = "adventure.lumos_end", first_wave_delay = 5 },
 	}
 end
 
@@ -896,7 +913,7 @@ local stages = {
 	{ level = twenty_seventh_lawn, scene = "Pool", conveyor = true, rewards = { "SeaShroom" } },
 	{ level = twenty_eighth_lawn, scene = "NightPool", rewards = { "Plantern" }, opening_hint = "adventure.sun_sea_lesson" },
 	{ level = twenty_ninth_lawn, scene = "NightPool", rewards = { "Cactus" } },
-	{ level = thirtieth_lawn, scene = "NightPool", rewards = { "hammer" }, hint = "adventure.lumos_lesson" },
+	{ level = thirtieth_lawn, scene = "NightPool", rewards = { "hammer" }, lumos_lesson = true },
 	{ level = thirty_first_lawn, scene = "NightPool", rewards = { "Blover" }, hint = "adventure.hammer_lesson" },
 	{ level = thirty_second_lawn, scene = "NightPool", rewards = { "StarFruit" }, hint = "adventure.kirov_lesson" },
 	{ level = thirty_third_lawn, scene = "NightPool", rewards = { "Pumpkin" }, hint = "adventure.miner_lesson" },
@@ -1128,6 +1145,9 @@ function M.plan(stage, cleared, picks, dave_enabled)
 			},
 		}
 	end
+	if spec.lumos_lesson and cleared < stage then
+		level.lumos_lesson = lumos_lesson()
+	end
 	if spec.gold_lesson and cleared < stage then
 		level.gold_lesson = true
 		level.money = level.money + 1000
@@ -1177,6 +1197,11 @@ function M.assets(level)
 	end
 	for _, phase in ipairs(level.heat_lesson or {}) do
 		for _, item in ipairs(phase.plants) do
+			plants[#plants + 1] = item.id
+		end
+	end
+	for _, phase in ipairs(level.lumos_lesson or {}) do
+		for _, item in ipairs(phase.plants or {}) do
 			plants[#plants + 1] = item.id
 		end
 	end
