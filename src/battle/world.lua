@@ -1805,6 +1805,8 @@ local function kill_zombie(self, zombie, reason)
 	zombie.state = "die"
 	zombie.jackbox_open_left = nil
 	zombie.kirov_reload_left = nil
+	zombie.miner_phase, zombie.miner_clip_time, zombie.miner_phase_at = nil, nil, nil
+	zombie.miner_bite_time = nil
 	zombie.hp = 0
 	zombie.die_timer = 1.3
 	if not zombie.charmed then
@@ -2066,7 +2068,8 @@ local function thaw_zombie(zombie)
 end
 
 local function apply_cold(zombie, seconds, projectile_hit)
-	if zombie.state == "die" or zombie.underground or zombie.scholar_roar_left or Rules.zombies[zombie.kind].ice_rider
+	if zombie.state == "die" or zombie.underground and not zombie.miner_phase
+		or zombie.scholar_roar_left or Rules.zombies[zombie.kind].ice_rider
 		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie"
 		or projectile_hit and World.scholar_protected(zombie) then
 		return
@@ -2077,7 +2080,7 @@ local function apply_cold(zombie, seconds, projectile_hit)
 end
 
 local function freeze_zombie(self, zombie, seconds)
-	if zombie.state == "die" or zombie.underground or zombie.scholar_roar_left
+	if zombie.state == "die" or zombie.underground and not zombie.miner_phase or zombie.scholar_roar_left
 		or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "KirovZombie"
 		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie"
 		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
@@ -2131,6 +2134,7 @@ local function charm_zombie(self, zombie)
 	zombie.state = "walk"
 	zombie.anim = "walk"
 	zombie.smash_elapsed = nil
+	zombie.miner_bite_time = nil
 	zombie.trident_delay, zombie.trident_windup = nil, nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
@@ -2153,6 +2157,22 @@ end
 
 local function submerged(self, zombie)
 	return zombie.kind == "SnorkleZombie" and not zombie.snorkel_exposed and snorkel_in_water(self, zombie)
+end
+
+function World.bite_clip(before, advance, length, events)
+	local age = before + advance
+	local bites = 0
+	for _, event in ipairs(events) do
+		bites = bites + (math.floor((age - event + 1e-9) / length) - math.floor((before - event + 1e-9) / length))
+	end
+	return age % length, bites
+end
+
+function World.miner_bites(zombie, dt)
+	local timing = Rules.miner.bite
+	local time, bites = World.bite_clip(zombie.miner_bite_time or 0, dt * timing.rate, timing.length, timing.events)
+	zombie.miner_bite_time = time
+	return bites
 end
 
 local function update_snorkel(self, zombie, attacking, dt)
@@ -2191,13 +2211,8 @@ local function update_snorkel(self, zombie, attacking, dt)
 		zombie.snorkel_phase, zombie.snorkel_time = "backtoswim", 0
 	else
 		-- eat 每个循环只在两个 PlayEatSound 事件上结算啃咬。
-		local before = zombie.snorkel_time
-		local age = before + dt * 1.5
-		local bites = 0
-		for _, event in ipairs(Rules.snorkel_bites) do
-			bites = bites + (math.floor((age - event + 1e-9) / 2) - math.floor((before - event + 1e-9) / 2))
-		end
-		zombie.snorkel_time = age % 2
+		local time, bites = World.bite_clip(zombie.snorkel_time, dt * 1.5, 2, Rules.snorkel_bites)
+		zombie.snorkel_time = time
 		return bites
 	end
 	return 0
@@ -3970,8 +3985,50 @@ local LUMOS_MAGNET = {
 	[3] = { radius_sq = (700 / 135) ^ 2, rows = 5, digest = 5 },
 }
 
+function World:start_miner_phase(zombie, phase)
+	zombie.miner_phase = phase
+	zombie.miner_clip_time = Rules.miner[phase].from
+	zombie.miner_phase_at = self.time
+end
+
+function World:touch_miner_barrier(zombie, row)
+	if not row then
+		return false
+	end
+	for i = 1, row.n do
+		local plant = row[i]
+		if Rules.miner.barriers[plant.kind] and targetable(plant)
+			and math.abs(plant.x - zombie.x) <= Rules.zombie_attack_range + 14 then
+			self:start_miner_phase(zombie, "surprise")
+			return true
+		end
+	end
+	return false
+end
+
+function World:update_miner_phase(zombie, dt, anim_speed)
+	-- 磁力菇先于僵尸更新。记录阶段的起始帧，避免同一逻辑帧提前跑完整帧动画。
+	if self.time <= zombie.miner_phase_at then
+		return
+	end
+	local phase = zombie.miner_phase
+	local timing = Rules.miner[phase]
+	zombie.miner_clip_time = zombie.miner_clip_time + dt * timing.rate * (phase == "dizzy" and anim_speed or 1)
+	if zombie.miner_clip_time + 1e-9 >= timing.to then
+		zombie.underground = false
+		if phase == "rise" then
+			self:start_miner_phase(zombie, "dizzy")
+		else
+			zombie.miner_phase, zombie.miner_clip_time, zombie.miner_phase_at = nil, nil, nil
+		end
+	end
+end
+
 local function magnet_equipment(zombie)
 	local kind = zombie.kind
+	if kind == "MinerZombie" then
+		return zombie.metal and zombie.underground and not zombie.miner_phase and "tool" or nil
+	end
 	-- 铁桶读报的报纸留在二类血池，武装铁桶豌豆的铁门可在下一次吸取。
 	if Rules.bucket_carriers[kind] and zombie.armor_hp > zombie.armor2_hp then
 		return "first"
@@ -4096,8 +4153,8 @@ local function update_magnet(self, plant, dt, basic)
 	end
 	if best.kind == "IronGargantuar" then
 		best.hp = math.min(best.hp, best.max_hp // 3)
-	elseif best.kind == "MinerZombie" then
-		best.underground = false
+	elseif best.kind == "MinerZombie" and best.underground and not best.miner_phase then
+		self:start_miner_phase(best, "surprise")
 	elseif POGO_ZOMBIES[best.kind] then
 		lose_pogo_jumper(best)
 	end
@@ -5127,7 +5184,7 @@ local function find_duel_target(zombie, rows)
 	if not row then
 		return nil
 	end
-	local facing = zombie.charmed and 1 or -1
+	local facing = (zombie.charmed or zombie.kind == "MinerZombie" and zombie.moving_right) and 1 or -1
 	local best, distance = nil, Rules.zombie_attack_range + 10
 	for i = 1, row.n do
 		local other = row[i]
@@ -5776,6 +5833,11 @@ function World:update_zombies(dt)
 				end
 				z.squash_launch_height, z.squash_launch_vy = nil, nil
 			end
+			if z.miner_phase then
+				local speed = z.slow_timer > 0 and COLD_SPEED or 1
+				self:update_miner_phase(z, dt, (frozen or buttered) and 0 or speed * (self.level.speed_mult or 1))
+				goto continue
+			end
 			if frozen or buttered then
 				goto continue
 			end
@@ -5857,9 +5919,13 @@ function World:update_zombies(dt)
 			end
 			if z.underground then
 				z.x = z.x - zombie_move_cells(self, z, def) * self.board.cw * dt
+				if self:touch_miner_barrier(z, plant_rows[z.row]) then
+					goto continue
+				end
 				if z.x <= self.board.left + 8 then
 					z.x = self.board.left + 8
-					z.underground, z.moving_right, z.flip, z.metal = false, true, true, false
+					z.moving_right, z.flip, z.metal = true, true, false
+					self:start_miner_phase(z, "rise")
 				end
 				goto continue
 			end
@@ -5889,6 +5955,8 @@ function World:update_zombies(dt)
 					local bites = z.kind == "SnorkleZombie" and update_snorkel(self, z, true, dt * cold)
 					if z.kind == "ElitePaperZombie" then
 						bites = World.scholar_bites(z, dt * cold)
+					elseif z.kind == "MinerZombie" then
+						bites = World.miner_bites(z, dt * cold)
 					end
 					if bites ~= 0 then
 						damage_zombie(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * rage, "charmed")
@@ -5897,6 +5965,7 @@ function World:update_zombies(dt)
 				elseif z.charmed then
 					z.state = "walk"
 					z.scholar_bite_left = nil
+					z.miner_bite_time = nil
 					if z.kind == "SnorkleZombie" then
 						update_snorkel(self, z, false, dt * cold)
 					end
@@ -6040,6 +6109,8 @@ function World:update_zombies(dt)
 						bites = update_snorkel(self, z, target ~= nil, dt * cold)
 					elseif z.kind == "ElitePaperZombie" and target then
 						bites = World.scholar_bites(z, dt * cold)
+					elseif z.kind == "MinerZombie" and target then
+						bites = World.miner_bites(z, dt * cold)
 					end
 					if target then
 						z.state = "attack"
@@ -6077,9 +6148,11 @@ function World:update_zombies(dt)
 							end
 							self:remove_plant(target, "zombie_damage")
 							z.scholar_bite_left = nil
+							z.miner_bite_time = nil
 							z.state = "walk"
 						end
 					elseif not z.brain_bite_timer then
+						z.miner_bite_time = nil
 						if not (self.iz and z.x <= brain_x and not z.moving_right) then
 							z.scholar_bite_left = nil
 						end
@@ -6510,6 +6583,14 @@ function World:hash()
 		if z.kind == "MinerZombie" or z.kind == "SnowDolphinrider" then
 			mix(z.underground and 1 or 0)
 			mix(z.moving_right and 1 or 0)
+			if z.miner_phase then
+				mix(code_of(z.miner_phase))
+				mix(q(z.miner_clip_time))
+				mix(q(z.miner_phase_at))
+			end
+			if z.miner_bite_time then
+				mix(q(z.miner_bite_time))
+			end
 		end
 		if POGO_ZOMBIES[z.kind] then
 			mix(z.metal and 1 or 0)

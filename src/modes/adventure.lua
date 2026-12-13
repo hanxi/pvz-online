@@ -627,7 +627,6 @@ local function thirty_third_lawn()
 	return {
 		sun = 150,
 		seed = 20270110,
-		pre = { { id = "StarFruit", col = 3, row = 2 } },
 		waves = {
 			{ at = 20, list = { "NormalZombie" }, rows = { 3 } },
 			{ at = 44, list = { "ConeZombie", "NormalZombie" }, rows = { 6, 4 } },
@@ -915,7 +914,7 @@ local stages = {
 	{ level = thirtieth_lawn, scene = "NightPool", rewards = { "hammer" }, lumos_lesson = true },
 	{ level = thirty_first_lawn, scene = "NightPool", rewards = { "Blover" }, first_opening_hint = "adventure.hammer_lesson" },
 	{ level = thirty_second_lawn, scene = "NightPool", rewards = { "StarFruit" } },
-	{ level = thirty_third_lawn, scene = "NightPool", rewards = { "Pumpkin" }, hint = "adventure.miner_lesson" },
+	{ level = thirty_third_lawn, scene = "NightPool", rewards = { "Pumpkin" } },
 	{ level = thirty_fourth_lawn, scene = "NightPool", rewards = { "Magnetshroom" }, hint = "adventure.whale_lesson" },
 	{ level = thirty_fifth_lawn, scene = "NightPool", rewards = { "CattailPlant" }, hint = "adventure.magnet_lesson" },
 	{ level = thirty_sixth_lawn, scene = "NightPool", conveyor = true, rewards = { "Cabbagepult" },

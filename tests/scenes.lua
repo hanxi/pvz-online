@@ -2537,8 +2537,20 @@ do
 		Save.adventure_cleared() == 30 and #Adventure.cards(30) == #Adventure.cards(29))
 
 	local function late_fog_defense(w)
-		if w.level.seed == 20270110 and w:plant(1, 5, "SunFlower") then
-			return
+		local miner_stage = w.level.seed == 20270110
+		local whale_stage = w.level.seed == 20270111
+		-- 气球波次之前攒足三叶草的费用，其他时段照常用阳光铺防线。
+		local reserve_sun = miner_stage and (w.time >= 95 and w.time <= 132 or w.time >= 185 and w.time <= 220)
+			or whale_stage and (w.time >= 80 and w.time <= 118 or w.time >= 162 and w.time <= 219)
+		if (miner_stage or whale_stage) and not reserve_sun then
+			for _, row in ipairs({ 5, 6, 1, 2 }) do
+				if not w:plant_at(1, row) and w:plant(1, row, "SunFlower") then
+					return
+				end
+			end
+			if w.time >= 42 and not w:plant_at(3, 2) and w:plant(3, 2, "StarFruit") then
+				return
+			end
 		end
 		if w.level.seed == 20270109 and not w:plant_at(3, 5) and w:plant(3, 5, "Cactus") then
 			return
@@ -2567,6 +2579,9 @@ do
 			end
 		end
 		if not w:plant_at(2, 4) and w:plant(2, 4, "SeaShroom") then
+			return
+		end
+		if reserve_sun and w.sun <= 100 then
 			return
 		end
 		fog_defense(w)
@@ -2621,10 +2636,10 @@ do
 			local replay = assert(Adventure.plan(31, 75, { 1 }, false))
 			check("二周目第 31 关保留锤子和下一面旗，跳过首轮开场提示",
 				replay.hammer_enabled and not replay.opening_hint and flag_count(World.new(replay)) == 3)
-		elseif stage == 32 then
+		else
 			battle.intro_active = false
 			battle:frame(app, 0)
-			check("第 32 关从空雾夜泳池开局，初始 150 阳光，无专项教学",
+			check(("第 %d 关从空雾夜泳池开局，初始 150 阳光，无专项教学"):format(stage),
 				w.board.key == "NightPool" and #w.plants == 0 and w.sun == 150 and not battle.tips
 				and not w.level.opening_hint and w.time > 0)
 			local pool = {}
@@ -2638,8 +2653,9 @@ do
 			local kinds = {}
 			for kind in pairs(pool) do kinds[#kinds + 1] = kind end
 			table.sort(kinds)
-			check("第 32 关编队覆盖五种基础敌人", table.concat(kinds, ",")
-				== "BucketZombie,ConeZombie,JackboxZombie,KirovZombie,NormalZombie")
+			local expected = stage == 32 and "BucketZombie,ConeZombie,JackboxZombie,KirovZombie,NormalZombie"
+				or "BalloonZombie,ConeZombie,JackboxZombie,MinerZombie,NormalZombie,PolevaulterZombie"
+			check(("第 %d 关编队覆盖完整敌人池"):format(stage), table.concat(kinds, ",") == expected)
 		end
 		finish_adventure(battle, nil, late_fog_defense)
 		check(("第 %d 关清场并结算奖励"):format(stage),

@@ -496,7 +496,7 @@ do
 	H.check("待结算的落点会影响状态哈希", replay:hash() ~= other:hash())
 end
 
-H.section("矿工与飞艇")
+H.section("矿工潜行与出土")
 do
 	local w = H.world({ scene = "Night", deck = { "PeaShooter", "WallNut", "Magnetshroom" } })
 	local pea = H.plant(w, "PeaShooter", 2, 2)
@@ -508,17 +508,65 @@ do
 		and miner.x < front.x and miner.hp == miner.max_hp and #w.projectiles == 0)
 	miner.x = w.board.left + 9
 	H.tick_once(w)
-	H.check("矿工从左端出土后朝右，且未触发割草机", not miner.underground and miner.moving_right
-		and not w.mowers[2].used)
+	local edge = miner.x
+	H.check("矿工抵达左端进入出土，掉头且未触发割草机", miner.miner_phase == "rise"
+		and miner.moving_right and miner.flip and not miner.metal and not w.mowers[2].used)
+	H.tick(w, 90 / 60)
+	H.check("自然出土第 90 帧仍在出土且没有移动", miner.miner_phase == "rise" and miner.x == edge)
+	H.tick_once(w)
+	H.check("自然出土第 91 帧进入晕眩", miner.miner_phase == "dizzy" and not miner.underground)
 	miner.x = pea.x - 10
+	H.tick(w, 203 / 60)
+	H.check("晕眩时矿工不会啃咬脚边植物", miner.miner_phase == "dizzy" and pea.hp == pea.max_hp)
 	H.tick_once(w)
-	H.check("出土矿工从植物后方啃咬", miner.state == "attack" and pea.hp < pea.max_hp)
+	H.check("常速晕眩第 204 帧结束", not miner.miner_phase and pea.hp == pea.max_hp)
+	H.tick(w, 30 / 60)
+	H.check("矿工从植物后方开始啃咬，第一口前不扣韧性", miner.state == "attack" and pea.hp == pea.max_hp)
+	H.tick_once(w)
+	H.check("矿工啃咬动画第 31 帧结算 50 伤害", pea.hp == pea.max_hp - 50)
+	H.tick(w, 41 / 60)
+	H.check("啃咬第 72 帧还未结算第二口", pea.hp == pea.max_hp - 50)
+	H.tick_once(w)
+	H.check("同一轮啃咬第 73 帧再造成 50 伤害", pea.hp == pea.max_hp - 100)
+end
+do
+	local w = H.world({ scene = "Night", deck = { "Magnetshroom", "WallNut" } })
 	local magnet = H.plant(w, "Magnetshroom", 4, 4)
+	local anchor = H.plant(w, "WallNut", 3, 4)
 	local stripped = H.spawn(w, "MinerZombie", 4)
-	stripped.x, magnet.magnet_timer = magnet.x + 10, 1 / 60
+	stripped.x, magnet.magnet_timer = anchor.x + 10, 1 / 60
+	local x = stripped.x
 	H.tick_once(w)
-	H.check("磁力菇使矿工提前出土并保持朝左", not stripped.underground and not stripped.moving_right
-		and not stripped.metal and stripped.hp == stripped.max_hp)
+	H.check("磁力菇使矿工在原位提前出土，保持朝左且失去镐", stripped.miner_phase == "surprise"
+		and stripped.x == x and not stripped.moving_right and not stripped.metal and stripped.hp == stripped.max_hp)
+	H.tick(w, 103 / 60)
+	H.check("失镐出土第 103 帧仍未移动或啃咬", stripped.miner_phase == "surprise"
+		and stripped.x == x and anchor.hp == anchor.max_hp)
+	H.tick_once(w)
+	H.check("失镐出土第 104 帧直接恢复地面状态", not stripped.miner_phase and not stripped.underground)
+	H.tick(w, 31 / 60)
+	H.check("失镐出土后仍攻击左侧植物", stripped.state == "attack" and anchor.hp == anchor.max_hp - 50)
+end
+do
+	local w = H.world({ scene = "Night" })
+	local barrier = assert(w:place_preplant({ id = "PickaxePumpkin", col = 6, row = 2 }))
+	local miner = H.spawn(w, "MinerZombie", 2)
+	miner.x = barrier.x + 12
+	H.tick_once(w)
+	H.check("潜行碰到矿工南瓜时带镐出土并保持朝左", miner.miner_phase == "surprise"
+		and miner.metal and not miner.moving_right and barrier.hp == barrier.max_hp)
+	local magnet = assert(w:place_preplant({ id = "Magnetshroom", col = 8, row = 2 }))
+	H.tick(w, 104 / 60)
+	H.check("由南瓜阻挡的矿工出土后仍持镐，磁力菇不重复触发出土",
+		miner.metal and not miner.miner_phase and not miner.underground and magnet.magnet_timer == 0)
+end
+do
+	local w = H.world({ scene = "Night" })
+	local mine = assert(w:place_preplant({ id = "PotatoMine", col = 6, row = 2 }))
+	local miner = H.spawn(w, "MinerZombie", 2)
+	mine.armed, miner.x = true, mine.x
+	H.tick_once(w)
+	H.check("已出土的土豆雷可炸到潜行矿工", mine._removed and miner.state == "die")
 end
 H.section("飞艇投弹与坠落")
 local function hit_kirov(w, kirov, magnetic)

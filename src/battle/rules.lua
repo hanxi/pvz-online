@@ -37,6 +37,14 @@ Rules.snorkel_bites = { 40 / 60, 90 / 60 }
 Rules.trident = { release = 41 / 60, gravity = 9.81, row_height = 1.56 }
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }
 Rules.jackbox = { open = 65 / 60, anim_rate = 2 }
+Rules.miner = {
+	-- 按 Animator 的归一化进入位置、退出位置和播放速率换算片段时间。
+	rise = { clip = "landing", from = 0.02109479 * (163 / 60), to = 0.85796124 * (163 / 60), rate = 1.5 },
+	surprise = { clip = "landing 1", from = 0.04421739 * (152 / 60), to = 0.72821850 * (152 / 60), rate = 1 },
+	dizzy = { clip = "dizzy", from = 0, to = 0.84375 * (193 / 60), rate = 0.8 },
+	bite = { events = { 55 / 60, 130 / 60 }, length = 162 / 60, rate = 1.8 },
+	barriers = { UltimatePotatoNut = true, IFVPumpkin = true, PickaxePumpkin = true },
+}
 Rules.kirov = {
 	reload = 110 / 60,
 	anim_rate = 0.5,

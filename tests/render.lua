@@ -226,6 +226,24 @@ if rigs.KirovZombie then
 		and actor.once and actor.time == 0.75 and zombie.state ~= "die")
 end
 
+if rigs.MinerZombie then
+	local zombie = { id = 1, kind = "MinerZombie", state = "walk", underground = true, metal = true }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[1].rig
+	check("矿工潜行播放挖掘动画", actor.state == "dig" and not actor.sprite_overrides)
+	zombie.miner_phase, zombie.miner_clip_time, zombie.metal = "rise", 0.55, false
+	actors:update(world, 0)
+	check("自然出土按逻辑时钟播放起身并隐藏矿镐", actor.state == "landing" and actor.once
+		and actor.time == 0.55 and actor.sprite_overrides[23568] == 0)
+	zombie.miner_phase, zombie.miner_clip_time, zombie.underground = "dizzy", 0.25, false
+	actors:update(world, 0)
+	check("自然出土后播放晕眩", actor.state == "dizzy" and actor.time == 0.25)
+	zombie.miner_phase, zombie.miner_clip_time = "surprise", 0.5
+	actors:update(world, 0)
+	check("失镐使用另一段出土动画", actor.state == "landing 1" and actor.time == 0.5)
+end
+
 if rigs.SuperPogoZombie then
 	local zombie = { id = 1, kind = "SuperPogoZombie", state = "pogo_charge", metal = true }
 	local world = { plants = {}, zombies = { zombie } }
