@@ -36,7 +36,13 @@ APK 是 Unity IL2CPP 构建。用 Il2CppDumper v6.7.46 恢复了 68 个程序集
 
 ### 冒险第 28 关复测
 
-Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既有测试档。在主菜单显示第 4 章第 1 关，进入后 HUD 显示冒险第 28 关、难度 2、150 初始阳光。ADB 的 960×540 截图确认场景为六行雾夜泳池，出怪图鉴列出普通僵尸、路障僵尸和旗帜僵尸。实战截图中的进度条可见两枚红旗标记，Wiki 的关卡页记录一旗。该测试档曾使用游戏的通关功能预置完成标记，首轮旗数仍需用独立初始档复测。 [第 28 关](https://wiki.biligame.com/pvzrh/冒险模式_第28关)
+Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既有测试档。在主菜单显示第 4 章第 1 关，进入后 HUD 显示冒险第 28 关、难度 2、150 初始阳光。ADB 的 960×540 截图确认场景为六行雾夜泳池，出怪图鉴列出普通僵尸、路障僵尸和旗帜僵尸。两次实战截图的进度条均可见两枚红旗标记，Wiki 的关卡页记录一旗。该测试档曾使用游戏的通关功能预置完成标记，需结合读档时的周目修正判断。 [第 28 关](https://wiki.biligame.com/pvzrh/冒险模式_第28关)
+
+### 经典冒险的波数和周目
+
+4.1 ARM64 的 `WaveManager.GetMaxWave`（`0x24a22b8`）先查关卡注册表。经典冒险（`LevelType=0`）的默认分支调用 `InitAdvWave`（`0x24a24e4`）。第 4–45 关从 `0xcbed24` 的整数表读取波数，第 1–3 关默认 10 波。第 28 关对应表值 10。该方法在 `advantureZhouMu > 1` 时固定加 10，第三周目仍只加 10。 `InitZombieList.InitZombie` 将结果写入 `Board.theMaxWave`，`LevelProgress.WaveFlagCount`（`0x23a0cfc`）在常规进度条分支中以每 10 波一旗计算。按默认分支，第 28 关首轮 10 波一旗，后续周目 20 波两旗。
+
+`SaveInfo.LoadPlayerData` 先从文件读入 `advZhouMu`。在 `0x2340784–0x23407d8`，若 `advLevelCompleted[45]` 已设置且当前周目不大于 1，内存中的 `advantureZhouMu` 会被写成 2。预置终关通关标记的测试档因此可在文件仍记为 1 时加载二周目波数。第 28 关的首轮实战应使用未标记终关通关的测试档核对。
 
 ## 冒险机械保龄球与机械坚果
 

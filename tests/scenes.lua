@@ -2628,6 +2628,29 @@ do
 	local conveyor_replay = Adventure.plan(45, 89)
 	check("后续周目的传送带仍跳过选卡", conveyor_replay.conveyor and not conveyor_replay.card_slots
 		and #conveyor_replay.waves == #Adventure.plan(45, 44).waves + 10)
+	for stage = 1, 45 do
+		local first_picks, replay_picks
+		if not Adventure.is_conveyor(stage) then
+			local required = Adventure.required_plant(stage)
+			first_picks, replay_picks = { 1 }, { 1 }
+			if required then
+				for index, card in ipairs(Adventure.cards(stage - 1, stage)) do
+					if card.kind == required and not card.secondary then
+						first_picks[1] = index
+						break
+					end
+				end
+			end
+		end
+		local first = assert(Adventure.plan(stage, stage - 1, first_picks))
+		for _, previous_rounds in ipairs({ 1, 2 }) do
+			local level = assert(Adventure.plan(stage, previous_rounds * 45 + stage - 1, replay_picks, false))
+			local wave = level.waves[#first.waves]
+			check(("冒险第 %d 关第 %d 周目固定增加十波和一旗"):format(stage, previous_rounds + 1),
+				#level.waves == #first.waves + 10 and flag_count({ level = level }) == flag_count({ level = first }) + 1
+				and wave.big and wave.list[2] == "FlagZombie" and wave.at == first.waves[#first.waves].at)
+		end
+	end
 	Save.clear_progress()
 	check("清除进度会重置冒险周目并保留戴夫选卡开关", Save.adventure_cleared() == 0
 		and #Adventure.cards(0) == 4 and Save.get("adventure_dave") == false)

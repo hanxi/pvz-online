@@ -19,6 +19,7 @@ local function first_lawn()
 			end
 		end
 	end
+	level.waves[#level.waves].big = true
 	return level
 end
 
@@ -31,7 +32,7 @@ local function second_lawn()
 			{ at = 32, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 4 } },
 			{ at = 51, list = { "ConeZombie", "NormalZombie", "NormalZombie" }, rows = { 3, 1, 5 } },
 			{ at = 72, list = { "NormalZombie", "ConeZombie", "NormalZombie" }, rows = { 4, 4, 2 } },
-			{ at = 96, list = { "FlagZombie", "NormalZombie", "ConeZombie", "ConeZombie" }, final = true },
+			{ at = 96, list = { "FlagZombie", "NormalZombie", "ConeZombie", "ConeZombie" }, big = true, final = true },
 		},
 	}
 end
@@ -1032,7 +1033,7 @@ local function add_replay_waves(level)
 			end
 		end
 	end
-	-- 在末波前增加出怪批次，保留首轮的出怪顺序和旗波数量。
+	-- 二周目起固定增加十波，每十波增加一面旗。
 	local final = table.remove(level.waves)
 	local at = level.waves[#level.waves].at
 	local gap = final.at - at
@@ -1040,7 +1041,12 @@ local function add_replay_waves(level)
 		local index = 1 + (level.seed + i - 1) % #regular
 		local entry = regular[index]
 		at = at + gap
-		level.waves[#level.waves + 1] = { at = at, list = { entry.kind }, rows = entry.row and { entry.row } }
+		local wave = { at = at, list = { entry.kind }, rows = entry.row and { entry.row } }
+		if i == 1 then
+			wave.list[2] = "FlagZombie"
+			wave.big = true
+		end
+		level.waves[#level.waves + 1] = wave
 	end
 	final.at = at + gap
 	level.waves[#level.waves + 1] = final
