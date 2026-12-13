@@ -664,12 +664,6 @@ local function thirty_fifth_lawn()
 	return {
 		sun = 150,
 		seed = 20270112,
-		-- 两组网络之间留空，玩家可以用自己的磁力植物把两组接起来。
-		pre = {
-			{ id = "Magnetshroom", col = 3, row = 2 }, { id = "SeaMagnet", col = 3, row = 3 },
-			{ id = "SeaMagnet", col = 4, row = 4 }, { id = "MagnetStar", col = 4, row = 5 },
-			{ id = "MagnetCactus", col = 7, row = 5 }, { id = "Magnetshroom", col = 8, row = 6 },
-		},
 		waves = {
 			{ at = 22, list = { "NormalZombie" }, rows = { 3 } },
 			{ at = 49, list = { "BucketZombie", "ConeZombie" }, rows = { 4, 2 } },
@@ -682,6 +676,39 @@ local function thirty_fifth_lawn()
 			{ at = 212, list = { "FlagZombie", "SuperJackboxZombie", "KirovZombie", "ConeZombie", "NormalZombie" },
 				rows = { 4, 6, 5, 2, 3 }, big = true, final = true },
 		},
+	}
+end
+
+local function magnet_lesson()
+	return {
+		{ at = 0, hint = "adventure.magnet_intro" },
+		{
+			at = 5, hint = "adventure.magnet_neighbors",
+			plants = {
+				{ id = "Magnetshroom", col = 4, row = 1 }, { id = "Magnetshroom", col = 3, row = 2 },
+				{ id = "Blover", col = 9, row = 1 },
+			},
+		},
+		{
+			at = 17, hint = "adventure.magnet_chain",
+			plants = { { id = "SeaMagnet", col = 3, row = 3 }, { id = "SeaMagnet", col = 4, row = 4 } },
+		},
+		{
+			at = 29, hint = "adventure.magnet_group",
+			plants = { { id = "MagnetStar", col = 4, row = 5 }, { id = "MagnetStar", col = 5, row = 6 } },
+		},
+		{
+			at = 41, hint = "adventure.magnet_split",
+			plants = {
+				{ id = "MagnetCactus", col = 7, row = 5 }, { id = "Magnetshroom", col = 8, row = 6 },
+				{ id = "Blover", col = 9, row = 1 },
+			},
+		},
+		{
+			at = 47, hint = "adventure.magnet_join",
+			plants = { { id = "SeaMagnet", col = 5, row = 3 }, { id = "SeaMagnet", col = 6, row = 4 } },
+		},
+		{ at = 53, hint = "adventure.magnet_end", first_wave_delay = 5 },
 	}
 end
 
@@ -916,7 +943,7 @@ local stages = {
 	{ level = thirty_second_lawn, scene = "NightPool", rewards = { "StarFruit" } },
 	{ level = thirty_third_lawn, scene = "NightPool", rewards = { "Pumpkin" } },
 	{ level = thirty_fourth_lawn, scene = "NightPool", rewards = { "Magnetshroom" } },
-	{ level = thirty_fifth_lawn, scene = "NightPool", rewards = { "CattailPlant" }, hint = "adventure.magnet_lesson" },
+	{ level = thirty_fifth_lawn, scene = "NightPool", rewards = { "CattailPlant" }, magnet_lesson = true },
 	{ level = thirty_sixth_lawn, scene = "NightPool", conveyor = true, rewards = { "Cabbagepult" },
 		hint = "adventure.fog_belt_lesson" },
 	{ level = thirty_seventh_lawn, scene = "Roof", rewards = { "Pot" }, hint = "adventure.roof_lesson" },
@@ -1119,7 +1146,7 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.cattail_unlocked = cleared >= 35
 	level.adventure_hint = cleared < stage and spec.hint or nil
 	level.opening_hint = spec.opening_hint or (cleared < stage and spec.first_opening_hint or nil)
-	level.pause_for_hint = stage == 35 or spec.gold_lesson or spec.pause_for_hint
+	level.pause_for_hint = spec.gold_lesson or spec.pause_for_hint
 	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
 	if spec.kelp_lesson and cleared < stage then
 		level.kelp_lesson = 4
@@ -1145,6 +1172,9 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	end
 	if spec.lumos_lesson and cleared < stage then
 		level.lumos_lesson = lumos_lesson()
+	end
+	if spec.magnet_lesson and not replay then
+		level.magnet_lesson = magnet_lesson()
 	end
 	if spec.gold_lesson and cleared < stage then
 		level.gold_lesson = true
@@ -1182,6 +1212,9 @@ function M.assets(level)
 	if seen.Gargantuar or seen.IronGargantuar then
 		add_zombies({ "ImpZombie" })
 	end
+	if seen.SuperJackboxZombie then
+		add_zombies({ "JackboxZombie" })
+	end
 	if seen.SuperDriver then
 		add_zombies({ "DriverZombie" })
 	end
@@ -1193,14 +1226,12 @@ function M.assets(level)
 	for _, kind in ipairs(level.deck) do
 		available[kind] = true
 	end
-	for _, phase in ipairs(level.heat_lesson or {}) do
-		for _, item in ipairs(phase.plants) do
-			plants[#plants + 1] = item.id
-		end
-	end
-	for _, phase in ipairs(level.lumos_lesson or {}) do
-		for _, item in ipairs(phase.plants or {}) do
-			plants[#plants + 1] = item.id
+	for _, lesson in ipairs({ "heat_lesson", "lumos_lesson", "magnet_lesson" }) do
+		for _, phase in ipairs(level[lesson] or {}) do
+			for _, item in ipairs(phase.plants or {}) do
+				plants[#plants + 1] = item.id
+				available[item.id] = true
+			end
 		end
 	end
 	if available.Caltrop and available.Jalapeno then

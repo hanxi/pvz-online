@@ -2732,12 +2732,86 @@ do
 			battle:enter(app, { adventure_stage = stage, picks = picks })
 			w = battle.world
 		else
+			check("第 35 关空草坪开局，起始阳光 150",
+				#w.plants == 0 and w.sun == 150 and w.time == 0 and w.magnet_lesson == 1
+				and battle.lesson_panel and not battle.tips)
 			battle.intro_active = false
-			battle:frame(app, 0)
-			check("第 35 关磁力说明停住对局时钟，并通过绘制流程", battle.tips and w.time == 0)
-			battle:close_tips()
-			battle:frame(app, 0)
-			check("关闭磁力说明后战斗时钟推进", w.time > 0)
+			local Text = require "src.ui.text"
+			local draw = Text.draw
+			local hint_visible = false
+			Text.draw = function(batch, style, label, ...)
+				hint_visible = hint_visible or label == i18n.t "adventure.magnet_intro"
+				return draw(batch, style, label, ...)
+			end
+			local ok, err = pcall(battle.frame, battle, app, 0)
+			Text.draw = draw
+			check("第 35 关显示磁力提示，同时推进战斗计时", ok and hint_visible and w.time > 0, tostring(err))
+			local frame = 1
+			local function advance_to(target)
+				for _ = frame + 1, target do
+					w:tick(1 / 60)
+				end
+				frame = target
+			end
+			local function plant_kind(col, row)
+				local plant = w:plant_at(col, row)
+				return plant and plant.kind
+			end
+			local function connects(first, last)
+				local reached = { [first] = true }
+				local changed = true
+				while changed and not reached[last] do
+					changed = false
+					w:magnet_links(function(a, b)
+						if reached[a] ~= reached[b] then
+							reached[a], reached[b], changed = true, true, true
+						end
+					end)
+				end
+				return reached[last]
+			end
+			advance_to(5 * 60 - 1)
+			check("第 35 关第五秒前场地保持空旷", w.magnet_lesson == 1 and #w.plants == 0)
+			advance_to(5 * 60)
+			check("第五秒免费摆放一对磁力菇和三叶草", w.magnet_lesson == 2
+				and plant_kind(3, 2) == "Magnetshroom" and plant_kind(4, 1) == "Magnetshroom"
+				and plant_kind(9, 1) == "Blover" and w.sun == 150)
+			advance_to(17 * 60)
+			local first_wind = w.fog.blown_at
+			check("第十七秒加上海磁力菇并已吹散雾", w.magnet_lesson == 3 and first_wind
+				and plant_kind(3, 3) == "SeaMagnet" and plant_kind(4, 4) == "SeaMagnet"
+				and connects(w:plant_at(3, 2), w:plant_at(4, 4)))
+			advance_to(29 * 60)
+			check("第二十九秒磁性杨桃经水路加入第一组", w.magnet_lesson == 4
+				and plant_kind(4, 5) == "MagnetStar" and plant_kind(5, 6) == "MagnetStar"
+				and connects(w:plant_at(3, 2), w:plant_at(5, 6)))
+			advance_to(41 * 60)
+			check("第四十一秒放置第二组和第二株三叶草", w.magnet_lesson == 5
+				and plant_kind(7, 5) == "MagnetCactus" and plant_kind(8, 6) == "Magnetshroom"
+				and plant_kind(9, 1) == "Blover" and connects(w:plant_at(7, 5), w:plant_at(8, 6))
+				and not connects(w:plant_at(3, 2), w:plant_at(7, 5)))
+			advance_to(47 * 60)
+			check("第四十七秒补上海磁力菇接通两组", w.magnet_lesson == 6 and w.fog.blown_at > first_wind
+				and plant_kind(5, 3) == "SeaMagnet" and plant_kind(6, 4) == "SeaMagnet"
+				and connects(w:plant_at(3, 2), w:plant_at(8, 6)) and w.sun == 150
+				and not w.wave_start_time and #w.zombies == 0)
+			advance_to(53 * 60)
+			check("第五十三秒显示收尾提示并启动出怪倒计时", w.magnet_lesson == 7
+				and w.wave_start_time and w.next_wave == 1)
+			advance_to(58 * 60 - 1)
+			check("第五十八秒前没有常规出怪", w.magnet_lesson == 7 and #w.zombies == 0)
+			advance_to(58 * 60)
+			check("第五十八秒结束磁力教学并派出首波僵尸", not w.magnet_lesson
+				and w.next_wave == 2 and #w.zombies == 1 and w.zombies[1].wave == 1)
+
+			local replay = World.new(assert(Adventure.plan(35, 79, { 1 }, false)))
+			check("第 35 关二周目跳过演示，空场开局并增加一旗",
+				#replay.plants == 0 and replay.sun == 150 and replay.wave_start_time == 0
+				and not replay.magnet_lesson and flag_count(replay) == 5)
+			battle:enter(app, { adventure_stage = stage, picks = picks })
+			w = battle.world
+			battle.intro_active = false
+			for _ = 1, 5 * 60 do battle.host:advance() end
 			for _, card in ipairs(battle.hud.cards) do
 				if card.kind == "Plantern" then
 					battle:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
@@ -2749,7 +2823,7 @@ do
 			battle:mouse_button(app, 0, 1, x, y)
 			battle.host:advance()
 			battle:frame(app, 0)
-			check("第 35 关从顶栏选路灯花叠在预置磁力菇上",
+			check("第 35 关从顶栏选路灯花叠在演示磁力菇上",
 				w:plant_at(3, 2).kind == "LaternMagnet" and w.sun == 125)
 			w:place_preplant { id = "Plantern", col = 2, row = 1 }
 			w:place_preplant { id = "Plantern", col = 3, row = 1 }
@@ -2786,6 +2860,12 @@ do
 			check("第 34 关读档保留磁力菇主副卡", Save.adventure_cleared() == 34
 				and primary.kind == "Magnetshroom" and not primary.secondary
 				and secondary.kind == "Magnetshroom" and secondary.secondary)
+		else
+			local unlocked = Adventure.cards(35)
+			local primary, secondary = unlocked[#unlocked - 1], unlocked[#unlocked]
+			check("第 35 关读档保留猫尾草主副卡", Save.adventure_cleared() == 35
+				and primary.kind == "CattailPlant" and not primary.secondary
+				and secondary.kind == "CattailPlant" and secondary.secondary)
 		end
 	end
 

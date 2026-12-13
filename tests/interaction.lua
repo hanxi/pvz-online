@@ -1130,12 +1130,35 @@ do
 	H.near("自然爆炸后移速翻倍", (x - clown.x) / w.board.cw * 60, 0.6, 1e-6)
 	local late = H.spawn(w, "SuperJackboxZombie", 1)
 	late.jackbox_timer = 1
-	w.rng = function() return 1 end
+	w.rng = function(n) return n end
 	w.projectiles[1] = { kind = "pea", row = 1, x = late.x - 14, y = late.y - 45, dmg = late.hp }
 	w:update_projectiles(1 / 60)
 	local child = w.zombies[#w.zombies]
-	H.check("持匣小丑王亡语生成同位置的普通玩偶匣", late.state == "die" and child.kind == "JackboxZombie"
-		and child.row == late.row and child.x == late.x)
+	H.check("持匣小丑王亡语生成同位置同阵营的普通玩偶匣", late.state == "die"
+		and child.kind == "JackboxZombie" and child.row == late.row and child.x == late.x
+		and child.charmed == late.charmed)
+	H.near("亡语生成的普通玩偶匣重新抽取 4.40 至 7.54 秒的计时", child.jackbox_timer, 7.54, 1e-6)
+end
+do
+	local w = H.world({ scene = "Night" })
+	local early = H.spawn(w, "SuperJackboxZombie", 1)
+	w.rng = function(n) return n end
+	w.projectiles[1] = { kind = "pea", row = 1, x = early.x - 14, y = early.y - 45, dmg = early.hp }
+	w:update_projectiles(1 / 60)
+	H.check("亡语要求抽值严格大于剩余时间，开局同值不触发", early.state == "die" and #w.zombies == 1)
+
+	local swept = H.spawn(w, "SuperJackboxZombie", 2)
+	swept.jackbox_timer = 1
+	local mower = w.mowers[2]
+	mower.x, mower.active = swept.x, true
+	w:update_mowers(1 / 60)
+	H.check("小丑王被割草机清除时没有亡语", swept.state == "die" and #w.zombies == 2)
+
+	local disarmed = H.spawn(w, "SuperJackboxZombie", 3)
+	disarmed.jackbox_timer, disarmed.metal = 1, false
+	w.projectiles[1] = { kind = "pea", row = 3, x = disarmed.x - 14, y = disarmed.y - 45, dmg = disarmed.hp }
+	w:update_projectiles(1 / 60)
+	H.check("丢失盒子的小丑王正常受击死亡也没有亡语", disarmed.state == "die" and #w.zombies == 3)
 end
 do
 	local w = H.world({ scene = "Night", deck = { "Blover", "Magnetshroom" } })

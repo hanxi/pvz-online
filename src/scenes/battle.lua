@@ -292,7 +292,8 @@ function M:enter(app, params)
 	self.board = self.level.board or require("src.core.board").legacy()
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
-	self.lesson_panel = (self.level.pea_lesson or self.level.kelp_lesson or self.level.heat_lesson or self.level.lumos_lesson)
+	self.lesson_panel = (self.level.pea_lesson or self.level.kelp_lesson or self.level.heat_lesson
+		or self.level.lumos_lesson or self.level.magnet_lesson)
 		and theme.frame(LESSON_X, LESSON_Y, LESSON_W, 48, theme.colors.cream, 18) or nil
 	self.hammer_marker = self.level.hammer_enabled and theme.pill(28, 28, 0xcff8cb47) or nil
 	self.coin_marker = self.level.money and theme.pill(62, 34, theme.colors.yellow) or nil
@@ -1630,7 +1631,8 @@ function M:frame(app, t)
 		end
 	end
 	if not self.paused and not (self.tips and self.level.pause_for_hint)
-		and not (self.intro_active and self.world.lumos_lesson) and self.world.state == "playing" then
+		and not (self.intro_active and (self.world.lumos_lesson or self.world.magnet_lesson))
+		and self.world.state == "playing" then
 		for _ = 1, steps do
 			if self.host then
 				local progressed = self.host:advance()
@@ -1801,6 +1803,8 @@ function M:frame(app, t)
 		lesson_text = "adventure.kelp_lesson_end"
 	elseif self.world.lumos_lesson then
 		lesson_text = self.level.lumos_lesson[self.world.lumos_lesson].hint
+	elseif self.world.magnet_lesson then
+		lesson_text = self.level.magnet_lesson[self.world.magnet_lesson].hint
 	end
 	if not self.intro_active and not lesson_text then
 		self.hud:draw_wave(batch, self.world)

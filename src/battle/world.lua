@@ -168,7 +168,8 @@ function World.new(level)
 		next_id = 1,
 		next_wave = 1,
 		wave_start_time = not (level.wave_start_plant or level.wave_start_move or level.wave_start_present
-			or level.gold_lesson or level.kelp_lesson or level.heat_lesson or level.lumos_lesson) and 0 or nil,
+			or level.gold_lesson or level.kelp_lesson or level.heat_lesson
+			or level.lumos_lesson or level.magnet_lesson) and 0 or nil,
 		state = "playing",      -- playing / won / lost
 		events = {},
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
@@ -190,6 +191,7 @@ function World.new(level)
 		pea_lesson = level.pea_lesson and 1 or nil,
 		heat_lesson = level.heat_lesson and 1 or nil,
 		lumos_lesson = level.lumos_lesson and 1 or nil,
+		magnet_lesson = level.magnet_lesson and 1 or nil,
 		lesson_used = level.pea_lesson and {} or nil,
 		stats = { planted = 0, killed = 0, sun = 0 },
 	}, World)
@@ -1797,7 +1799,7 @@ local function damage_plant(self, plant, damage, reason)
 	end
 end
 
-local function kill_zombie(self, zombie, reason)
+local function kill_zombie(self, zombie, reason, normal_death)
 	if zombie.state == "die" or zombie._death_done or zombie.kirov_crash_at then
 		return
 	end
@@ -1826,11 +1828,13 @@ local function kill_zombie(self, zombie, reason)
 			if reason ~= "chew" and reason ~= "squash" and reason ~= "ash" then
 				self:open_blind_box(zombie)
 			end
-		elseif zombie.kind == "SuperJackboxZombie" then
-			if zombie.metal and self.rng(100) <= 100 * (1 - zombie.jackbox_timer / zombie.jackbox_duration) then
+		elseif zombie.kind == "SuperJackboxZombie" and normal_death and zombie.metal then
+			local sample = (self.rng(1000000) - 1) / 999999
+			if sample * zombie.jackbox_duration > zombie.jackbox_timer then
 				self:zombie_explode(zombie, "jackbox")
 				local child = self:spawn_zombie("JackboxZombie", zombie.row)
 				child.x, child.charmed = zombie.x, zombie.charmed
+				child.jackbox_timer = 4.40 + (self.rng(1000000) - 1) / 999999 * 3.14
 			end
 		elseif zombie.kind == "MachineNutZombie" then
 			spawn_machine_deathrattle(self, zombie)
@@ -1964,7 +1968,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		return true
 	end
 	if zombie.hp <= bypassed_hp then
-		kill_zombie(self, zombie, reason or "hit")
+		kill_zombie(self, zombie, reason or "hit", true)
 		return true
 	end
 	if zombie.kind == "Gargantuar" and not zombie.imp_thrown and not zombie.imp_throw_elapsed and not zombie.charmed
@@ -3030,21 +3034,21 @@ function World:update_heat_lesson()
 	return true
 end
 
-function World:update_lumos_lesson()
-	local lesson = self.level.lumos_lesson
-	local step = self.lumos_lesson
+function World:update_timed_lesson(field)
+	local lesson = self.level[field]
+	local step = self[field]
 	local phase = lesson[step + 1]
 	if not phase then
 		local finish = lesson[step]
 		if self.time + 1e-9 >= finish.at + finish.first_wave_delay then
-			self.lumos_lesson = nil
+			self[field] = nil
 		end
 		return
 	end
 	if self.time + 1e-9 < phase.at then
 		return
 	end
-	self.lumos_lesson = step + 1
+	self[field] = step + 1
 	for _, item in ipairs(phase.plants or {}) do
 		self:place_lesson_plant(item)
 	end
@@ -3059,7 +3063,9 @@ end
 
 function World:update_waves(dt)
 	if self.lumos_lesson then
-		self:update_lumos_lesson()
+		self:update_timed_lesson("lumos_lesson")
+	elseif self.magnet_lesson then
+		self:update_timed_lesson("magnet_lesson")
 	end
 	if self.heat_lesson and self:update_heat_lesson() then
 		return
@@ -6441,8 +6447,8 @@ function World:hash()
 		mix(q(self.kelp_lesson_until))
 		mix(q(self.wave_start_time or -1))
 	end
-	if self.level.heat_lesson or self.level.lumos_lesson then
-		mix(self.heat_lesson or self.lumos_lesson or 0)
+	if self.level.heat_lesson or self.level.lumos_lesson or self.level.magnet_lesson then
+		mix(self.heat_lesson or self.lumos_lesson or self.magnet_lesson or 0)
 		mix(q(self.wave_start_time or -1))
 	end
 	local clock = self.wave_clock
