@@ -3783,6 +3783,7 @@ function World:fire_projectile(plant, def, phase)
 	elseif CAB_PULTS[plant.kind] or CORN_PULTS[plant.kind] or plant.kind == "Melonpult" then
 		local target
 		local melon = plant.kind == "Melonpult"
+		local ordinary_corn = plant.kind == "Cornpult"
 		for _, zombie in ipairs(self.zombies) do
 			if hostile(zombie) and zombie.state ~= "thrown"
 				and not zombie.flying and not zombie.underground and zombie.row == plant.row
@@ -3791,36 +3792,40 @@ function World:fire_projectile(plant, def, phase)
 				target = zombie
 			end
 		end
-		if phase == "windup" then
-			if target then
-				plant.cabbage_shot_at = self.time + Rules.cabbage.release
-				plant.anim, plant.anim_timer = "shoot", Rules.cabbage.shoot_exit
-			end
-			return target ~= nil
-		end
-		if target then
+		local pending = phase == "lob_release" and plant.lob_kind
+		if target or pending then
 			local corn = CORN_PULTS[plant.kind]
-			local butter = corn and self.rng(4) == 1
-			local kind = corn and (butter and "butter" or "kernel") or "cabbage"
-			if melon then
-				kind = "melon"
-			elseif plant.kind == "GoldCabbage" then
-				kind = "gold_cabbage"
+			local kind = pending or "cabbage"
+			if not pending then
+				if corn then
+					local pot = ordinary_corn and plant.on and plant.on.kind
+					local odds = (pot == "CornPot" or pot == "SuperCaltropPot") and 2 or 4
+					kind = self.rng(odds) == 1 and "butter" or "kernel"
+				elseif melon then
+					kind = "melon"
+				elseif plant.kind == "GoldCabbage" then
+					kind = "gold_cabbage"
+				end
 			end
-			local shot = add(plant.row, { kind = kind, dmg = butter and corn or def.dmg })
-			shot.coin_on_hit = butter and plant.kind == "GoldCorn" and self.money and 100 or nil
-			if melon or kind == "cabbage" then
+			shot_anim = kind == "butter" and "shoot2" or "shoot"
+			if phase == "windup" then
+				local timing = ordinary_corn and Rules.corn or Rules.cabbage
+				plant.lob_shot_at, plant.lob_kind = self.time + timing.release, kind
+				plant.anim, plant.anim_timer = shot_anim, timing.shoot_exit
+				return true
+			end
+			local shot = add(plant.row, { kind = kind, dmg = kind == "butter" and corn or def.dmg })
+			shot.coin_on_hit = kind == "butter" and plant.kind == "GoldCorn" and self.money and 100 or nil
+			shot.fixed_lob = ordinary_corn or nil
+			if not target then
+				local x = self.board:col_center(self.board.cols)
+				aim_arc(shot, { id = 0, x = x, y = plant.y, row = plant.row }, 1.5)
+			elseif ordinary_corn or melon or kind == "cabbage" then
 				aim_lob(self, shot, target)
 				shot.melon_pot = melon and plant.on and plant.on.kind == "MelonPot" or nil
 			else
 				aim_arc(shot, target)
 			end
-			shot_anim = butter and "shoot2" or "shoot"
-			fired = true
-		elseif phase == "cabbage_release" then
-			local shot = add(plant.row, { kind = "cabbage" })
-			local x = self.board:col_center(self.board.cols)
-			aim_arc(shot, { id = 0, x = x, y = plant.y, row = plant.row }, 1.5)
 			fired = true
 		end
 	elseif proj == "lob" or proj == "cannon" then
@@ -3982,7 +3987,7 @@ function World:fire_projectile(plant, def, phase)
 	end
 
 	if fired then
-		if phase ~= "cabbage_release" then
+		if phase ~= "lob_release" then
 			plant.anim = shot_anim
 			plant.anim_timer = plant.kind == "GloomShroom" and def.interval or 0.5
 		end
@@ -4458,8 +4463,8 @@ function World:update_plants(dt)
 			if plant.threepeater_extra_at then
 				plant.threepeater_extra_at = plant.threepeater_extra_at + slowed
 			end
-			if plant.cabbage_shot_at then
-				plant.cabbage_shot_at = plant.cabbage_shot_at + slowed
+			if plant.lob_shot_at then
+				plant.lob_shot_at = plant.lob_shot_at + slowed
 			end
 			if self.time + 1e-9 >= plant.wet_until then
 				plant.wet_until = nil
@@ -4527,13 +4532,19 @@ function World:update_plants(dt)
 		elseif plant.kind == "ScaredyShroom" and scares_plant(self, plant) then
 			plant.anim = "scaredidle"
 			plant.anim_timer = 0
-		elseif plant.kind == "Cabbagepult" then
-			if plant.cabbage_shot_at and self.time + 1e-9 >= plant.cabbage_shot_at then
-				plant.cabbage_shot_at = nil
-				self:fire_projectile(plant, def, "cabbage_release")
+		elseif plant.kind == "Cabbagepult" or plant.kind == "Cornpult" then
+			if plant.lob_shot_at and self.time + 1e-9 >= plant.lob_shot_at then
+				self:fire_projectile(plant, def, "lob_release")
+				plant.lob_shot_at, plant.lob_kind = nil, nil
 			end
 			plant.timer = plant.timer - dt
-			if plant.timer <= 1e-9 then
+			if plant.kind == "Cornpult" then
+				-- 空行也重抽下一次检查时间，黄油只在允许出手时抽取。
+				if plant.timer < -1e-9 then
+					plant.timer = def.interval * (0.95 + (self.rng(1001) - 1) / 10000)
+					self:fire_projectile(plant, def, "windup")
+				end
+			elseif plant.timer <= 1e-9 then
 				plant.timer = self:fire_projectile(plant, def, "windup") and def.interval or 0.2
 			end
 		elseif plant.kind == "ThreePeater" then
@@ -4825,7 +4836,7 @@ function World:hit_lob_landing(p, landing)
 	local direct, distance
 	for _, zombie in ipairs(self.zombies) do
 		if zombie.row == landing.row and zombie.state ~= "thrown" and lob_target(zombie)
-			and (p.kind == "cabbage" or not submerged(self, zombie)) then
+			and (p.kind == "cabbage" or p.fixed_lob or not submerged(self, zombie)) then
 			local gap = landing.x - zombie.x
 			if gap >= -14 and gap <= 34 and (not direct or math.abs(gap) < distance) then
 				direct, distance = zombie, math.abs(gap)
@@ -4833,7 +4844,10 @@ function World:hit_lob_landing(p, landing)
 		end
 	end
 	if direct then
-		damage_zombie(self, direct, p.dmg, "lob", true, p)
+		local killed = damage_zombie(self, direct, p.dmg, "lob", true, p)
+		if not killed and p.kind == "butter" and can_butter(direct) then
+			direct.butter_timer = 4
+		end
 	else
 		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 	end
@@ -4924,7 +4938,7 @@ function World:update_projectiles(dt)
 				p.x = p.start_x + (target.x - p.start_x) * t
 				local ty = target.y - self.board.ch * 0.45
 				local lift = 4
-				if p.kind == "melon" or p.kind == "cabbage" then
+				if p.kind == "melon" or p.kind == "cabbage" or p.fixed_lob then
 					lift = THROW_GRAVITY / 2 * p.travel^2
 				elseif p.kind == "trident" then
 					lift = Rules.trident.gravity / (2 * Rules.trident.row_height) * p.travel^2
@@ -4943,7 +4957,7 @@ function World:update_projectiles(dt)
 					basketball_impact(self, p, target)
 				elseif p.kind == "melon" then
 					melon_impact(self, p, target)
-				elseif p.kind == "cabbage" then
+				elseif p.kind == "cabbage" or p.fixed_lob then
 					self:hit_lob_landing(p, target)
 				elseif p.kind == "cannon" then
 					for index = 1, #self.zombies do
@@ -6608,7 +6622,11 @@ function World:hash()
 			mix(q(p.threepeater_extra_at))
 		elseif p.kind == "Cabbagepult" then
 			mix(q(p.timer))
-			mix(q(p.cabbage_shot_at))
+			mix(q(p.lob_shot_at))
+		elseif p.kind == "Cornpult" then
+			mix(q(p.timer))
+			mix(q(p.lob_shot_at))
+			mix(p.lob_kind and code_of(p.lob_kind) or 0)
 		end
 		if p.squash_started then
 			mix(q(p.squash_started))
@@ -6926,7 +6944,7 @@ function World:hash()
 			end
 			if p.kind == "cannon" then
 				mix(q(p.arc_target.y))
-			elseif p.kind == "melon" or p.kind == "cabbage" or p.kind == "trident" then
+			elseif p.kind == "melon" or p.kind == "cabbage" or p.kind == "trident" or p.fixed_lob then
 				mix(q(p.arc_target.x))
 				mix(q(p.arc_target.y))
 				if p.kind == "melon" then

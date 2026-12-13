@@ -3146,6 +3146,10 @@ do
 		local battle = setmetatable({}, { __index = Battle })
 		battle:enter(app, params)
 		local w = assert(battle.world)
+		local function click_roof_cell(col, row)
+			local x, y, width, height = w.board:screen_cell_rect(col, row)
+			battle:mouse_button(app, 0, 1, x + width / 2, y + height / 2)
+		end
 		check(("第 %d 关屋顶地形、300 阳光、旗数符合配置"):format(stage), w.board.key == "Roof" and w.level.roof_rules
 			and w.board.cols == 10 and w.board.rows == 5 and w.sun == 300 and flag_count(w) == (stage >= 43 and 4 or stage >= 41 and 3 or stage >= 39 and 2 or 1))
 		if stage == 37 then
@@ -3181,10 +3185,6 @@ do
 				if card.kind == "Cabbagepult" then
 					cabbage_slot = i
 				end
-			end
-			local function click_roof_cell(col, row)
-				local x, y, width, height = w.board:screen_cell_rect(col, row)
-				battle:mouse_button(app, 0, 1, x + width / 2, y + height / 2)
 			end
 			if battle.tips then battle:close_tips() end
 			battle:key(app, 48 + cabbage_slot, 1)
@@ -3230,6 +3230,49 @@ do
 			local replay = World.new(assert(Adventure.plan(38, 82, { 1 }, false)))
 			check("第 38 关二周目保留十五盆并增加一旗",
 				#replay.plants == 15 and flag_count(replay) == 2 and replay.sun == 300)
+		end
+		if stage == 39 then
+			local pot_rows, pool = {}, {}
+			for _, plant in ipairs(w.plants) do
+				if plant.kind == "Pot" then
+					pot_rows[plant.row] = (pot_rows[plant.row] or 0) + 1
+				end
+			end
+			for _, wave in ipairs(w.level.waves) do
+				for _, kind in ipairs(wave.list) do pool[kind] = true end
+			end
+			local count = 0
+			for _ in pairs(pool) do count = count + 1 end
+			check("第 39 关开局每行三个花盆，直接进入两旗战斗",
+				#w.plants == 15 and table.concat(pot_rows, ",") == "3,3,3,3,3" and not battle.tips)
+			check("第 39 关常规编队包含普僵、路障和铁桶", count == 4
+				and pool.NormalZombie and pool.ConeZombie and pool.BucketZombie and pool.FlagZombie)
+			local replay = World.new(assert(Adventure.plan(39, 83, { 1 }, false)))
+			check("第 39 关二周目保留十五盆并增加一旗",
+				#replay.plants == 15 and flag_count(replay) == 3 and replay.sun == 300)
+
+			local corn_slot
+			for i, card in ipairs(w.level.card_slots) do
+				if card.kind == "Cornpult" then corn_slot = i end
+			end
+			battle.intro_active = false
+			battle:key(app, 48 + assert(corn_slot), 1)
+			click_roof_cell(3, 3)
+			battle.host:advance()
+			local corn = w:plant_at(3, 3)
+			check("第 39 关从战前选择的玉米卡花费 100 阳光，在斜坡花盆种下",
+				corn and corn.kind == "Cornpult" and corn.on.kind == "Pot" and w.sun == 200
+				and math.abs(w.cooldowns[corn_slot] - 7.5) < 0.02)
+			local bucket = w:spawn_zombie("BucketZombie", 3)
+			bucket.x = w.board:col_center(8)
+			for _ = 1, 6 * 60 do
+				battle.host:advance()
+				if bucket.armor_hp < 1100 then break end
+			end
+			check("第 39 关玉米越过斜坡并先消耗铁桶韧性",
+				(bucket.armor_hp == 1080 or bucket.armor_hp == 1060) and bucket.hp - bucket.armor_hp == 270)
+			battle:enter(app, params)
+			w = battle.world
 		end
 		if stage == 40 then
 			battle.intro_active = false
@@ -3522,6 +3565,12 @@ do
 			check("领取玉米投手后接续第 39 关战前选卡",
 				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 39)
 		end
+		if stage == 39 and w.state == "won" then
+			SWITCH = nil
+			click_button(battle, battle.result_buttons[1])
+			check("领取大蒜后接续第 40 关战前选卡",
+				SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 40)
+		end
 		Save.reset()
 		if stage == 37 then
 			local unlocked = Adventure.cards(37)
@@ -3535,6 +3584,12 @@ do
 			check("第 38 关读档保留玉米投手主副卡", Save.adventure_cleared() == 38
 				and primary.kind == "Cornpult" and not primary.secondary
 				and secondary.kind == "Cornpult" and secondary.secondary and secondary.cost == 2 * primary.cost)
+		elseif stage == 39 then
+			local unlocked = Adventure.cards(39)
+			local primary, secondary = unlocked[#unlocked - 1], unlocked[#unlocked]
+			check("第 39 关读档保留大蒜主副卡", Save.adventure_cleared() == 39
+				and primary.kind == "Garlic" and not primary.secondary
+				and secondary.kind == "Garlic" and secondary.secondary and secondary.cost == 2 * primary.cost)
 		end
 	end
 	cards = Adventure.cards(44)

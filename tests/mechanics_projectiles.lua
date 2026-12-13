@@ -589,11 +589,81 @@ do
 end
 
 H.section("玉米粒和黄油")
+for _, choice in ipairs({ "kernel", "butter" }) do
+	local w = H.world({ scene = "Roof", deck = { "Cornpult" } })
+	local plant = H.plant(w, "Cornpult", 3, 2)
+	local butter = choice == "butter"
+	local draws = {}
+	w.rng = function(n)
+		draws[#draws + 1] = n
+		if n == 1001 then return butter and n or 1 end
+		return butter and 1 or n
+	end
+	plant.timer = 0
+	H.tick_once(w)
+	H.check("玉米空行时仍重抽时间，等待中的目标不会触发额外抽签",
+		table.concat(draws, ",") == "1001" and plant.anim == "idle" and #w.projectiles == 0)
+	H.near("玉米检测周期在 2.85 到 3.15 秒之间", plant.timer, butter and 3.15 or 2.85)
+	local target = z(w, "BucketZombie", 2, 8)
+	target.freeze_timer = 3
+	H.tick(w, 1 / 60)
+	H.check("空行抽签后刚入场的目标等待下一次检测", #draws == 1 and #w.projectiles == 0)
+	plant.timer = 0
+	H.tick_once(w)
+	H.check("玉米在起手时抽选对应的动画和弹种",
+		table.concat(draws, ",") == "1001,1001,4" and plant.anim == (butter and "shoot2" or "shoot")
+		and #w.projectiles == 0)
+	H.tick(w, 19 / 60)
+	H.check("第 20 帧前玉米仍未出手", #draws == 3 and #w.projectiles == 0)
+	target.x = w.board:col_center(9)
+	H.tick_once(w)
+	local shot = w.projectiles[1]
+	H.check("玉米第 20 帧按出手时的目标位置发射，弹种保持不变",
+		shot and shot.kind == choice and shot.travel == 1.5 and shot.arc_target.x == target.x and #draws == 3)
+	H.tick(w, 88 / 60)
+	H.check("玉米远投落地前未扣除铁桶韧性", target.armor_hp == 1100 and #w.projectiles == 1)
+	H.tick_once(w)
+	H.check("玉米远投落点结算铁桶和黄油定身", target.hp - target.armor_hp == 270
+		and target.armor_hp == (butter and 1060 or 1080) and ((target.butter_timer or 0) > 0) == butter)
+end
+
+do
+	local w = H.world({ scene = "Roof", deck = { "Cornpult" } })
+	w:place_preplant { id = "CornPot", row = 2, col = 3 }
+	local plant = H.plant(w, "Cornpult", 3, 2)
+	local target = z(w, "NormalZombie", 2, 4)
+	target.x = plant.x + 0.4 * w.board.cw
+	w.rng = function(n) assert(n == 2); return 1 end
+	assert(w:fire_projectile(plant, Rules.plants.Cornpult))
+	local shot = w.projectiles[1]
+	H.check("玉米盆把黄油概率提高到一半，贴身时飞行 0.1 秒",
+		shot.kind == "butter" and shot.travel == 0.1)
+	target.x = w.board:col_center(6)
+	w:update_projectiles(0.1)
+	H.check("目标离开出手时预计落点后不再受到黄油伤害", hp_lost(target) == 0 and not target.butter_timer)
+end
+
+do
+	local w = H.world({ scene = "Roof", deck = { "Cornpult" } })
+	local plant = H.plant(w, "Cornpult", 3, 2)
+	local target = z(w, "NormalZombie", 2, 6)
+	plant.timer = 0
+	w.rng = function(n) return n == 4 and 1 or 501 end
+	H.tick_once(w)
+	target.row = 3
+	H.tick(w, 20 / 60)
+	local shot = w.projectiles[1]
+	H.check("目标换行后依旧在出手帧向本路末端投出已选中的黄油",
+		shot and shot.kind == "butter" and shot.arc_target.row == 2
+		and shot.arc_target.x == w.board:col_center(w.board.cols))
+end
+
 do
 	local w = world({ "Cornpult" })
 	local plant = H.plant(w, "Cornpult", 3, 2)
 	local target = z(w, "DoorZombie", 2, 6)
 	local other = z(w, "NormalZombie", 3, 6)
+	target.state = "attack"
 	local shield = target.armor2_hp
 	w.rng = function(n) assert(n == 4); return 4 end
 	assert(w:fire_projectile(plant, Rules.plants.Cornpult))
@@ -619,6 +689,7 @@ do
 		return 1
 	end
 	local pogo = z(w, "PogoZombie", 2, 5)
+	pogo.state = "attack"
 	assert(w:fire_projectile(plant, Rules.plants.Cornpult))
 	w:update_projectiles(3)
 	H.check("持杆跳跳承受黄油伤害但免疫定身", hp_lost(pogo) == 40 and not pogo.butter_timer)
@@ -1036,6 +1107,8 @@ do
 	local scholar = z(w, "ElitePaperZombie", 2, 7)
 	local corn = H.plant(w, "Cornpult", 2, 2)
 	local function shoot_corn(draw)
+		-- 只推进投掷物，给落点计算一个原地停留的目标。
+		if scholar.state == "walk" then scholar.state = "attack" end
 		w.rng = function(n) assert(n == 4); return draw end
 		assert(w:fire_projectile(corn, Rules.plants.Cornpult))
 		w:update_projectiles(3)
