@@ -26,6 +26,12 @@ APK 是 Unity IL2CPP 构建。用 Il2CppDumper v6.7.46 恢复了 68 个程序集
 
 第 2、3 关在 `TutorManager.Update` 的 `0xcbde8b` 跳表进入默认返回路径。`AnimUIOver.ShowText` 在 `0x2022038–0x202205c` 为两关选择开场提示，`0x2022074` 将显示时间设为 10 秒。第 2 关讲解融合提示，第 3 关说明融合后的坚果会回满韧性。Lua 用入场提示承载说明，选卡后标出所有可合法融合的格子。 [第 2 关](https://wiki.biligame.com/pvzrh/冒险模式_第2关) · [第 3 关](https://wiki.biligame.com/pvzrh/冒险模式_第3关)
 
+#### 第 4 关手套教学取证
+
+`TutorManager.Update` 分派到 `0x224ecb4`。步骤表 `0xcbdea3` 依次进入 `0x224ed44`、`0x224ed80`、`0x224edc4` 和 `0x224eecc`。前两段提示分别等待 4 秒和 5 秒，然后在原版第三行清理并放置第十列的双子向日葵（1033）和第六列的樱桃坚果（1003）。脚本持有教学双子的引用，在 `0x224eefc–0x224ef0c` 检查该植株仍可用且其零基列号小于等于 4。条件通过后转入 `0x22522cc` 放行倒计时，5 秒后常规出怪。Lua 目前在完成一次合法移动后等待 12 秒，教学目标及计时仍待接入。 [第 4 关](https://wiki.biligame.com/pvzrh/冒险模式_第4关)
+
+第 4 关首周目表值为 20 波。`InitZombieList.AdvantureZombieTypeSpawn`（`0x243587c–0x24358d0`、`0x2435dc4–0x2435de0`）登记枚举 0、2、9、3，对应普僵、路障、橄榄球和撑杆。Wiki 的出场表列出普僵、路障和撑杆。橄榄球的实际出场条件待实战核对。 [第 4 关](https://wiki.biligame.com/pvzrh/冒险模式_第4关)
+
 ## 冒险入门豌豆与阳光弹
 
 | 4.1 ARM64 方法 | 核对结果 |
