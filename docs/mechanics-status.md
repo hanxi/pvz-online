@@ -34,7 +34,7 @@
 | 冰豆寒冷/冻结值（10s 移动与攻速减半；10 点/发，满 100 冻 4s、上限逐次 +100 最高 400；对冻结目标 4 倍伤害） | `world` 的 `apply_cold` / `add_freeze_value` / `projectile_damage` | `tests/mechanics_cold.lua` |
 | 冲刺翻越、植物僵尸开火、割草机、胜负 | `world` | `tests/run.lua` |
 | IZ 玩法（红线落点、逐口啃脑子、按枚掉落与拾取阳光） | `world` `mode=iz` | `tests/modes.lua` / `tests/zombies.lua` |
-| 冒险前两关（主副卡选取、按卡槽扣费与冷却、种下向日葵后开始首波倒计时、通关解锁、重启接续） | `src/modes/adventure.lua` / `src/scenes/seed_select.lua` / `src/save.lua` | `tests/scenes.lua` |
+| 冒险前五关（主副卡选取、按卡槽扣费与冷却、种植和移动教学、植物与手套解锁、重启接续） | `src/modes/adventure.lua` / `src/scenes/seed_select.lua` / `src/save.lua` | `tests/scenes.lua` / `tests/stream.lua` |
 | 一次性植物效果族（78 株：bomb/row/global/freeze/chew/squash/mine/pull/charm/sun） | `traits.lua` + `world.trigger_instant` / `update_effect_plant` | `tests/mechanics_instant.lua` / `make audit-mechanics` |
 | 弹道族（pea/snow/lob/fume/star/multi/split/homing/spike/cannon） | `traits.lua` + `world.fire_projectile` / `update_projectiles` | `tests/mechanics_projectiles.lua` |
 | 植物 tag：磁力/魅惑/召唤/反伤/治疗/亡语/战吼/大招/防空/控制 | `traits.lua` + `units.lua` + `world` | `tests/mechanics_tags.lua` |

@@ -11,16 +11,28 @@ local text = require "src.ui.text"
 local theme = require "src.ui.theme"
 
 local M = {}
-local PANEL_W, PANEL_H, GAP, PANEL_Y = 350, 450, 24, 326
+local PANEL_H, GAP, PANEL_Y = 450, 24, 326
 
 function M:preload()
 	return assets.hub_need()
+end
+
+function M:chosen_count()
+	local count = 0
+	for _, button in ipairs(self.options) do
+		count = count + (button.active and 1 or 0)
+	end
+	return count
 end
 
 function M:toggle_card(index)
 	local button = self.options[index]
 	if self.cards[index].secondary and not self.options[index - 1].active then
 		Common.toast(self, i18n.t "adventure.need_main")
+		return
+	end
+	if not button.active and self:chosen_count() >= Adventure.max_cards then
+		Common.toast(self, i18n.t("adventure.card_limit", Adventure.max_cards))
 		return
 	end
 	button.active = not button.active
@@ -64,18 +76,20 @@ function M:enter(app, params)
 	end
 	local c = theme.colors
 	local columns = #self.cards // 2
-	local x0 = (1920 - columns * PANEL_W - (columns - 1) * GAP) // 2
+	local panel_w = math.min(350, (1656 - (columns - 1) * GAP) // columns)
+	self.panel_w = panel_w
+	local x0 = (1920 - columns * panel_w - (columns - 1) * GAP) // 2
 	for i, card in ipairs(self.cards) do
-		local x = x0 + ((i - 1) // 2) * (PANEL_W + GAP)
+		local x = x0 + ((i - 1) // 2) * (panel_w + GAP)
 		if not card.secondary then
 			if card.kind == required then
 				self.required_index = i
 			end
 			self.panels[#self.panels + 1] = { kind = card.kind, x = x,
-				shape = theme.card(x, PANEL_Y, PANEL_W, PANEL_H, c.cream_hi) }
+				shape = theme.card(x, PANEL_Y, panel_w, PANEL_H, c.cream_hi) }
 		end
 		local button = Button.new {
-			x = x + 24, y = PANEL_Y + (card.secondary and 346 or 270), w = PANEL_W - 48, h = 58,
+			x = x + 24, y = PANEL_Y + (card.secondary and 346 or 270), w = panel_w - 48, h = 58,
 			label = i18n.t(card.secondary and "adventure.secondary" or "adventure.main", card.cost),
 			style = 2, color = c.mint, active_color = c.lime,
 			on_click = function() self:toggle_card(i) end,
@@ -102,21 +116,18 @@ function M:frame(app, t)
 	for _, panel in ipairs(self.panels) do
 		panel.shape.draw(batch)
 		local name = i18n.unit_name(panel.kind, Rules.plants[panel.kind].name)
-		text.draw(batch, 5, name, panel.x, PANEL_Y + 28, PANEL_W, 48, c.text_ink)
+		text.draw(batch, 5, name, panel.x, PANEL_Y + 28, self.panel_w, 48, c.text_ink)
 		local art = sprites.get(panel.kind)
 		if art then
 			local w, h = sprites.size(panel.kind)
 			local scale = math.min(198 / w, 168 / h)
-			batch:layer(scale, panel.x + (PANEL_W - w * scale) / 2, PANEL_Y + 80 + (168 - h * scale) / 2)
+			batch:layer(scale, panel.x + (self.panel_w - w * scale) / 2, PANEL_Y + 80 + (168 - h * scale) / 2)
 			batch:add(art, 0, 0)
 			batch:layer()
 		end
 	end
-	local count = 0
-	for _, button in ipairs(self.options) do
-		count = count + (button.active and 1 or 0)
-	end
-	text.draw(batch, 2, self.toast or i18n.t("adventure.card_count", count), 360, 848, 1056, 64, c.text_ink, "r")
+	local status = self.toast or i18n.t("adventure.card_count", self:chosen_count(), Adventure.max_cards)
+	text.draw(batch, 2, status, 360, 848, 1056, 64, c.text_ink, "r")
 	Common.draw_buttons(self, batch, t)
 end
 

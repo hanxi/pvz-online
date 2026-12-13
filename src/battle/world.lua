@@ -119,7 +119,7 @@ function World.new(level)
 		cooldowns = {},
 		next_id = 1,
 		next_wave = 1,
-		wave_start_time = not level.wave_start_plant and 0 or nil,
+		wave_start_time = not (level.wave_start_plant or level.wave_start_move) and 0 or nil,
 		state = "playing",      -- playing / won / lost
 		events = {},
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
@@ -706,6 +706,9 @@ end
 -- 手套移动：只校验目标格，不耗阳光、不进卡片冷却。
 -- 两格植物（加农炮）不参与移动，避免一半身体留在原位。
 function World:can_move_plant(from_col, from_row, to_col, to_row)
+	if self.level.glove_enabled == false then
+		return false, "手套尚未解锁"
+	end
 	if (self.glove_timer or 0) > 0 then
 		return false, "手套冷却中"
 	end
@@ -760,6 +763,9 @@ function World:move_plant(from_col, from_row, to_col, to_row)
 	self.grid[to_key] = plant
 	if (self.level.glove_cd or 0) > 0 then
 		self.glove_timer = self.level.glove_cd
+	end
+	if self.level.wave_start_move and not self.wave_start_time then
+		self.wave_start_time = self.time
 	end
 	emit(self, {
 		type = "move",
@@ -1459,16 +1465,16 @@ function World:spawn_wave(wave)
 end
 
 function World:update_waves(dt)
-	if not self.wave_start_time then
+	if not self.wave_start_time and self.level.wave_start_plant then
 		for _, plant in ipairs(self.plants) do
 			if plant.kind == self.level.wave_start_plant then
 				self.wave_start_time = self.time
 				break
 			end
 		end
-		if not self.wave_start_time then
-			return
-		end
+	end
+	if not self.wave_start_time then
+		return
 	end
 	local waves = self.level.waves
 	local clock = self.wave_clock
@@ -2377,7 +2383,7 @@ function World:hash()
 			mix(q(self.cooldowns[index]))
 		end
 	end
-	if self.level.wave_start_plant then
+	if self.level.wave_start_plant or self.level.wave_start_move then
 		mix(q(self.wave_start_time or -1))
 	end
 	local clock = self.wave_clock

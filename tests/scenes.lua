@@ -815,13 +815,38 @@ do
 	check("图集含官方手套", atlas.fx_glove ~= nil)
 end
 
--- 冒险从新档选择主副卡，走真实发怪与清场，结算后重新加载磁盘存档。
+-- 冒险从新档选卡，按真实发怪与清场结算，并重新加载磁盘存档。
 do
 	os.remove(TMP_SAVE)
 	Save.reset()
 	local SeedSelect = require "src.scenes.seed_select"
 	local Battle = require "src.scenes.battle"
 	local Adventure = require "src.modes.adventure"
+	local function finish_adventure(battle)
+		battle.intro_active = false
+		local w = battle.world
+		w.auto_sun = true
+		for tick = 1, 60 * 250 do
+			if tick % 15 == 0 then
+				for row = 1, w.board.rows do
+					if not w:plant_at(2, row) and w:plant(2, row, "PeaShooter") then
+						break
+					end
+					if not w:plant_at(1, row) and w:plant(1, row, "SunFlower") then
+						break
+					end
+					if not w:plant_at(3, row) and w:plant(3, row, "PeaShooter") then
+						break
+					end
+				end
+			end
+			w:tick(1 / 60)
+			if w.state ~= "playing" then
+				break
+			end
+		end
+		battle:frame(app, 0)
+	end
 	local picker = setmetatable({}, { __index = SeedSelect })
 	picker:enter(app, { adventure_stage = 2 })
 	picker:frame(app, 0)
@@ -945,26 +970,7 @@ do
 	check("豌豆副卡使用后只冷却自己的卡槽", world:can_plant(2, 1, "PeaShooter", false, 1)
 		and world:cooldown_left("PeaShooter", 1) == 0 and world:cooldown_left("PeaShooter", 2) > 0)
 
-	for tick = 1, 60 * 250 do
-		if tick % 15 == 0 then
-			for row = 1, world.board.rows do
-				if not world:plant_at(2, row) and world:plant(2, row, "PeaShooter") then
-					break
-				end
-				if not world:plant_at(1, row) and world:plant(1, row, "SunFlower") then
-					break
-				end
-				if not world:plant_at(3, row) and world:plant(3, row, "PeaShooter") then
-					break
-				end
-			end
-		end
-		world:tick(1 / 60)
-		if world.state ~= "playing" then
-			break
-		end
-	end
-	scene:frame(app, 0)
+	finish_adventure(scene)
 	check("打完第 1 关显示已解锁樱桃炸弹", world.state == "won" and scene.adventure_reward == "CherryBomb")
 	if scene.result_buttons then
 		click_button(scene, scene.result_buttons[1])
@@ -987,7 +993,74 @@ do
 	local cherry = second_battle.world:plant_at(2, 3)
 	check("第 2 关用新解锁的樱桃炸弹正常种植扣费", second_battle.adventure_stage == 2
 		and cherry and cherry.kind == "CherryBomb" and second_battle.world.sun == 350)
+	check("解锁前不显示手套且移动指令被拒绝", not second_battle.hud.show_glove
+		and not second_battle.world:move_plant(2, 3, 1, 3))
 	check("重复结算第 1 关不重复推进", not Save.complete_adventure(1) and Save.adventure_cleared() == 1)
+	finish_adventure(second_battle)
+	check("打完第 2 关解锁坚果", second_battle.adventure_reward == "WallNut")
+
+	local third_battle = setmetatable({}, { __index = Battle })
+	third_battle:enter(app, { adventure_stage = 3, picks = { 1, 3, 7 } })
+	check("第 3 关可以带坚果且手套尚未开启", third_battle.hud.cards[3].kind == "WallNut"
+		and not third_battle.hud.show_glove and not Adventure.plan(4, 2, { 1, 3 }))
+	finish_adventure(third_battle)
+	check("打完第 3 关解锁手套而不增加植物卡", third_battle.adventure_reward == "glove"
+		and Save.adventure_cleared() == 3 and #Adventure.cards(3) == #Adventure.cards(2))
+	click_button(third_battle, third_battle.result_buttons[1])
+	check("第 3 关结算进入第 4 关选卡", SWITCH and SWITCH.name == "seed_select"
+		and SWITCH.params.adventure_stage == 4)
+	Save.reset()
+	local fourth_battle = setmetatable({}, { __index = Battle })
+	fourth_battle:enter(app, { adventure_stage = 4, picks = { 1, 3 } })
+	fourth_battle.intro_active = false
+	local practice = fourth_battle.world
+	for _ = 1, 60 * 14 do
+		practice:tick(1 / 60)
+	end
+	check("第 4 关读档可用手套，移动练习前等待出怪", fourth_battle.hud.show_glove
+		and practice.next_wave == 1 and practice.wave_start_time == nil and #practice.suns > 0)
+	local nut = practice:plant_at(7, 2)
+	check("无效移动不结束教学", not practice:move_plant(7, 2, 7, 2) and practice.wave_start_time == nil)
+	fourth_battle:mouse_button(app, 0, 1, 1614, 54)
+	fourth_battle:mouse_button(app, 0, 1, practice.board:col_center(7), practice.board:row_bottom(2) - 30)
+	fourth_battle:mouse_button(app, 0, 1, practice.board:col_center(5), practice.board:row_bottom(2) - 30)
+	fourth_battle.host:advance()
+	check("手套经战斗输入移动坚果并开始首波倒计时", nut and practice:plant_at(5, 2) == nut
+		and not practice:plant_at(7, 2) and practice.wave_start_time ~= nil and practice.glove_timer > 0)
+	for _ = 1, 718 do
+		practice:tick(1 / 60)
+	end
+	check("手套教学首波倒计时未满时不出怪", practice.next_wave == 1)
+	practice:tick(1 / 60)
+	check("移动后满 12 秒出现首波", practice.next_wave == 2)
+	finish_adventure(fourth_battle)
+	check("打完第 4 关解锁土豆雷", fourth_battle.adventure_reward == "PotatoMine"
+		and Adventure.cards(4)[9].kind == "PotatoMine")
+
+	local fifth_battle = setmetatable({}, { __index = Battle })
+	fifth_battle:enter(app, { adventure_stage = 5, picks = { 1, 3, 9 } })
+	fifth_battle:do_cmd { k = "plant", p = "PotatoMine", col = 6, row = 4, card = 3 }
+	fifth_battle.host:advance()
+	local mine = fifth_battle.world:plant_at(6, 4)
+	check("第 5 关可正常种土豆雷", mine and mine.kind == "PotatoMine")
+	finish_adventure(fifth_battle)
+	check("打完第 5 关解锁大嘴花", fifth_battle.adventure_reward == "Chomper")
+	Save.reset()
+	local replay = setmetatable({}, { __index = SeedSelect })
+	replay:enter(app)
+	replay:frame(app, 0)
+	check("通关后重开可在六种植物中选卡", replay.stage == 5 and #replay.panels == 6
+		and replay.cards[11].kind == "Chomper"
+		and replay.options[1].x >= 132 and replay.options[12].x + replay.options[12].w <= 1788)
+	for index = 1, 12 do
+		click_button(replay, replay.options[index])
+	end
+	check("选卡 UI 与建关都限制十张", replay:chosen_count() == 10 and replay.toast ~= nil
+		and not Adventure.plan(5, 5, { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }))
+	click_button(replay, replay.options[1])
+	click_button(replay, replay.options[11])
+	check("取消主副卡后能换入新解锁植物", replay:chosen_count() == 9 and replay.options[11].active)
+
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
 

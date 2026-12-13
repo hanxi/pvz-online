@@ -88,11 +88,10 @@ function Hud.new(level)
 	self.pause = theme.frame(PAUSE.x, PAUSE.y, PAUSE.w, PAUSE.h, c.lime, PAUSE.h / 2)
 
 	-- 铲子/手套：未选中用奶油底，选中换成青柠；手套冷却时压半透明遮罩。
-	-- 移动植物不只限有 gloveCD 的关卡：缺省冷却按 10s 算（build.lua），
-	-- 所以除 IZ 外都显示手套入口。
+	-- 冒险按通关进度开手套。挑战关缺省冷却按 10s 算（build.lua）。
 	self.shovel_btn = theme.frame(SHOVEL.x, SHOVEL.y, SHOVEL.w, SHOVEL.h, c.cream, SHOVEL.h / 2)
 	self.shovel_on = theme.frame(SHOVEL.x, SHOVEL.y, SHOVEL.w, SHOVEL.h, c.lime, SHOVEL.h / 2)
-	self.show_glove = not self.iz
+	self.show_glove = not self.iz and level.glove_enabled ~= false
 	if self.show_glove then
 		self.glove_btn = theme.frame(GLOVE.x, GLOVE.y, GLOVE.w, GLOVE.h, c.cream, GLOVE.h / 2)
 		self.glove_on = theme.frame(GLOVE.x, GLOVE.y, GLOVE.w, GLOVE.h, c.lime, GLOVE.h / 2)
@@ -391,8 +390,14 @@ function Hud:draw_wave(batch, world)
 		return
 	end
 	local wave_no = math.min(world.next_wave, #world.level.waves)
-	local label = world.level.wave_start_plant and not world.wave_start_time
-		and i18n.t "adventure.plant_first" or i18n.t("battle.wave", wave_no, #world.level.waves)
+	local label = i18n.t("battle.wave", wave_no, #world.level.waves)
+	if not world.wave_start_time then
+		if world.level.wave_start_plant then
+			label = i18n.t "adventure.plant_first"
+		elseif world.level.wave_start_move then
+			label = i18n.t "adventure.move_first"
+		end
+	end
 	text.draw(batch, 2, label,
 		BAR.x + WAVE.dx, BAR.y + WAVE.dy, WAVE.w, WAVE.h, c.text_ink)
 end

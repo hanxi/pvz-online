@@ -1080,7 +1080,9 @@ local function draw_overlay(self, batch, t)
 	elseif self.world.state == "won" then
 		text.draw(batch, 7, i18n.t "battle.win", px, py + 36, PANEL_W, 150, c.text_ink)
 		local message = i18n.t "battle.win_sub"
-		if self.adventure_reward then
+		if self.adventure_reward == "glove" then
+			message = i18n.t "adventure.glove_unlocked"
+		elseif self.adventure_reward then
 			local name = i18n.unit_name(self.adventure_reward, Rules.plants[self.adventure_reward].name)
 			message = i18n.t("adventure.unlocked", name)
 		elseif self.adventure_save_failed then
