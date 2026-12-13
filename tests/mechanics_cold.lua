@@ -71,6 +71,17 @@ end
 
 H.section("冻结值")
 do
+	local w = world({ "IceShroom" })
+	local car = H.spawn(w, "DriverZombie", 3)
+	car.x = w.board:col_center(8)
+	snow_hit(w, car)
+	local ice = H.plant(w, "IceShroom", 2, 3)
+	w:trigger_instant(ice, Rules.plants.IceShroom)
+	H.check("雪橇车受到冰系伤害，免疫寒冷和冻结", car.hp < car.max_hp and not car.cold
+		and car.slow_timer == 0 and car.freeze_timer == 0 and car.freeze_value == 0)
+end
+
+do
 	local w = world()
 	local zombie = H.spawn(w, "Gargantuar", 3)
 	zombie.x = 700

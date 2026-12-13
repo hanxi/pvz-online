@@ -1207,7 +1207,7 @@ local FREEZE_CAP_MAX = 400
 local ICE_PEA_FREEZE_VALUE = 10
 
 local function freeze_zombie(self, zombie, seconds)
-	if zombie.state == "die" then
+	if zombie.state == "die" or zombie.kind == "DriverZombie" then
 		return
 	end
 	zombie.freeze_timer = math.max(zombie.freeze_timer or 0, seconds or FREEZE_TIME)
@@ -1217,7 +1217,7 @@ local function freeze_zombie(self, zombie, seconds)
 end
 
 local function apply_cold(zombie, seconds)
-	if zombie.state == "die" then
+	if zombie.state == "die" or zombie.kind == "DriverZombie" then
 		return
 	end
 	zombie.cold = true
@@ -1227,7 +1227,7 @@ end
 -- 冻结值：每次达到上限触发 4s 冻结，随后上限 +100（最高 400）。
 -- 冻结由冻结值触发时先清零；冻结结束后的清零靠这次清零 + 上限提升表达。
 local function add_freeze_value(self, zombie, amount)
-	if not zombie or zombie.state == "die" or (zombie.freeze_timer or 0) > 0 then
+	if not zombie or zombie.state == "die" or zombie.kind == "DriverZombie" or (zombie.freeze_timer or 0) > 0 then
 		return
 	end
 	zombie.freeze_cap = zombie.freeze_cap or FREEZE_CAP_START
@@ -1405,7 +1405,9 @@ function World:trigger_instant(plant, def)
 	end
 
 	for _, z in ipairs(targets) do
-		if doom and z.hp - z.armor_hp <= damage then
+		if plant.kind == "Jalapeno" and z.kind == "DriverZombie" then
+			kill_zombie(self, z, "row")
+		elseif doom and z.hp - z.armor_hp <= damage then
 			kill_zombie(self, z, "ash")
 		elseif damage > 0 and not (ice and z.flying) then
 			damage_zombie(self, z, damage, effect)
@@ -1629,6 +1631,7 @@ function World:spawn_zombie(kind, row)
 		jackbox_timer = 4,
 		shoot_timer = 0,
 		vaulted = false,
+		driver_charge_until = def.crushes and self.time + 3 or nil,
 	}
 	self.next_id = self.next_id + 1
 	self.zombies[#self.zombies + 1] = zombie
@@ -2480,6 +2483,15 @@ local function find_duel_target(zombie, rows)
 	return best
 end
 
+local function zombie_move_cells(self, zombie, def, dancing_speed)
+	if zombie.driver_charge_until then
+		return self.time < zombie.driver_charge_until and def.speedCells or 0.15
+	end
+	local pole_lost = zombie.vaulted or zombie.vault_blocked
+	local speed = dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
+	return speed * (self.level.speed_mult or 1)
+end
+
 function World:update_zombies(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	local duel_rows
@@ -2520,8 +2532,7 @@ function World:update_zombies(dt)
 					goto continue
 				elseif z.charmed then
 					z.state = "walk"
-					local base_speed = ((z.vaulted or z.vault_blocked) and def.vault_landed_speed) or def.speedCells or 0.13
-					local cells = base_speed * (self.level.speed_mult or 1)
+					local cells = zombie_move_cells(self, z, def)
 					z.x = z.x + cells * self.board.cw * cold * rage * dt
 					if z.x > self.board.right + 40 then
 						table.remove(self.zombies, i)
@@ -2559,6 +2570,18 @@ function World:update_zombies(dt)
 						end
 					end
 					local target = find_target(self, z, plant_rows)
+					if target and def.crushes then
+						local punctured = target.kind == "Caltrop"
+						emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
+						self:remove_plant(target, "zombie_damage")
+						if punctured then
+							kill_zombie(self, z, "spike")
+						end
+						if z.state == "die" then
+							goto continue
+						end
+						target = nil
+					end
 					local dancing_speed
 					if def.dance_minion then
 						dancing_speed = dance_speed(self, z, def, target, dt * cold)
@@ -2625,11 +2648,9 @@ function World:update_zombies(dt)
 						end
 					elseif not z.brain_bite_timer then
 						z.state = "walk"
-						local pole_lost = z.vaulted or z.vault_blocked
-						local base_speed = dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
-						local cells = base_speed * (self.level.speed_mult or 1)
+						local cells = zombie_move_cells(self, z, def, dancing_speed)
 						local foot_col = math.floor((z.x - self.board.x) / self.board.cw) + 1
-						local ice = def.ice_rider and self.features[foot_col * 100 + z.row]
+						local ice = def.ice_rider and not def.crushes and self.features[foot_col * 100 + z.row]
 						local ice_boost = (ice and ice.kind == "ice") and 1.5 or 1
 						local speed = cells * self.board.cw * cold * rage * ice_boost
 						z.x = z.x - speed * dt
@@ -2803,6 +2824,9 @@ function World:hash()
 		mix(z.wave or 0)
 		mix(z.flying and 1 or 0)
 		mix(z.vaulted and 1 or z.vault_blocked and 2 or 0)
+		if z.driver_charge_until then
+			mix(q(z.driver_charge_until))
+		end
 		if z.dance_timer then
 			mix(q(z.dance_timer))
 			mix(z.dance_walking and 1 or 0)

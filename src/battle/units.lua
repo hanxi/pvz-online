@@ -14,7 +14,10 @@
 --   platform  tags 含「载具」                睡莲/花盆
 --   support   其余                           静态阻挡（未知机制的最小可玩兜底）
 local M = {}
-local VAULT_LANDED_SPEED = { PolevaulterZombie = 0.08, DancerPolZombie = 0.08, DancePolZombie2 = 0.08 }
+local VAULT_LANDED_SPEED = {
+	PolevaulterZombie = 0.08, DancerPolZombie = 0.08, DancePolZombie2 = 0.08,
+	Dolphinrider = 0.19,
+}
 
 local Traits = require "src.battle.traits"
 
@@ -306,6 +309,7 @@ local function project_zombie(id, z)
 		cells = DEFAULT.zombie_speed_cells
 	end
 	local tags = z.tags or {}
+	local crushes = id == "DriverZombie"
 	return {
 		id = id,
 		name = z.name or id,
@@ -332,7 +336,7 @@ local function project_zombie(id, z)
 		water_form = (z.waterForm and z.waterForm ~= "Nothing" and z.waterForm ~= id) and z.waterForm or nil,
 		-- 「植物僵尸」会边走向左开火；「冲刺」遇到普通植物可以翻越一次
 		shooter = not NUT_ZOMBIES[id] and has_tag(tags, "植物僵尸"),
-		vault = id ~= "JacksonZombie" and has_tag(tags, "冲刺"),
+		vault = not crushes and id ~= "JacksonZombie" and has_tag(tags, "冲刺"),
 		vault_minion = id == "DancerPolZombie" and "DancePolZombie2" or nil,
 		dance_minion = id == "JacksonZombie" and "DancerPolZombie" or nil,
 		vault_landed_speed = VAULT_LANDED_SPEED[id],
@@ -350,6 +354,7 @@ local function project_zombie(id, z)
 		-- 雪橇车/冰车：沿路铺冰道，自己踩在冰道上时提速。
 		lays_ice = Traits.ice_rider(id),
 		ice_rider = Traits.ice_rider(id),
+		crushes = crushes,
 		art = z.art,
 	}
 end

@@ -280,6 +280,17 @@ do
 	H.check("被高坚果挡下后无法翻越下一株坚果", not pole.vaulted and pole.state == "attack"
 		and rear.hp < rear.max_hp)
 end
+do
+	local w = world("Pool", { "LilyPad" })
+	local pad = H.plant(w, "LilyPad", 6, 3)
+	local rider = z(w, "Dolphinrider", 3, 6)
+	rider.x = pad.x + 5
+	w:tick(1 / 60)
+	H.check("海豚骑士翻越睡莲", rider.vaulted and rider.x < pad.x and pad.hp == pad.max_hp)
+	local x = rider.x
+	H.tick(w, 1)
+	H.check("海豚骑士失去坐骑后每秒移动 0.19 格", math.abs(x - rider.x - w.board.cw * 0.19) < 1e-6)
+end
 
 H.section("僵尸亡语")
 do

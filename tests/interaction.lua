@@ -197,30 +197,55 @@ do
 end
 
 do
-	local w = H.world({ scene = "Day", deck = { "Jalapeno" } })
+	local w = H.world({ scene = "Day", deck = { "WallNut", "Caltrop", "DoomNut" } })
+	local wall = H.plant(w, "WallNut", 6, 2)
+	local spikes = H.plant(w, "Caltrop", 4, 2)
+	local car = H.spawn(w, "DriverZombie", 2)
+	car.x = wall.x + 5
+	w:tick(1 / 60)
+	H.check("雪橇车碾掉坚果后继续走", not w:plant_at(6, 2) and car.state == "walk"
+		and not car.vaulted and car.x > wall.x)
+	car.x = spikes.x + 5
+	w:tick(1 / 60)
+	H.check("地刺扎破雪橇车轮胎后消耗", car.state == "die" and not w:plant_at(4, 2))
+
+	local explosive = H.plant(w, "DoomNut", 6, 4)
+	local next_car = H.spawn(w, "DriverZombie", 4)
+	next_car.x = explosive.x + 5
+	w:tick(1 / 60)
+	H.check("碾压触发亡语并炸毁雪橇车", next_car.state == "die" and not w:plant_at(6, 4))
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "Jalapeno" }, hp_mult = 3 })
 	w:set_feature(2, 1, "ice", 30)
 	w:set_feature(4, 1, "ice", 30)
 	w:set_feature(3, 2, "ice", 30)
+	local car = H.spawn(w, "DriverZombie", 1)
+	car.x = w.board:col_center(8)
 	H.plant(w, "Jalapeno", 3, 1)
 	H.tick(w, 1.3)
 	H.check("辣椒清掉整行冰道", w:feature_at(2, 1) == nil and w:feature_at(4, 1) == nil)
 	H.check("辣椒不清其他行", w:feature_at(3, 2) ~= nil)
 	H.check("辣椒不留下弹坑", w:feature_at(3, 1) == nil)
+	H.check("高韧性雪橇车也会被火爆辣椒直接炸毁", car.max_hp > 1800 and car.state == "die")
 end
 
 do
-	local function run(ice)
-		local w = H.world({ scene = "Day", features = ice and { { kind = "ice", col = 8, row = 2 } } or nil })
-		local z = H.spawn(w, "DriverZombie", 2)
-		z.x = w.board:col_center(8)
-		z.ice_timer = 999
-		local x0 = z.x
-		H.tick(w, 0.2)
-		return x0 - z.x
-	end
-	local normal = run(false)
-	local fast = run(true)
-	H.check("冰道让雪橇车提速", fast > normal + 0.5, ("%.2f vs %.2f"):format(fast, normal))
+	local w = H.world({ scene = "Day", speed_mult = 2, features = {
+		{ kind = "ice", col = 8, row = 2 },
+	} })
+	local z = H.spawn(w, "DriverZombie", 2)
+	z.x = w.board:col_center(8)
+	local x = z.x
+	H.tick(w, 0.5)
+	H.check("雪橇车入场以 0.52 格每秒行进，冰道和关卡倍率不提速",
+		math.abs((x - z.x) / w.board.cw - 0.52 * 0.5) < 1e-6)
+	H.tick(w, 3)
+	x = z.x
+	H.tick(w, 1)
+	H.check("雪橇车入场三秒后以 0.15 格每秒行进",
+		math.abs((x - z.x) / w.board.cw - 0.15) < 1e-6)
 end
 
 H.section("升级")

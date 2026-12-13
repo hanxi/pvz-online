@@ -133,6 +133,9 @@ function Actors.state_for(zombie, rig)
 		return "attack"
 	end
 	if water then
+		if zombie.kind == "Dolphinrider" and not (zombie.vaulted or zombie.vault_blocked) and rig:has_state("ride") then
+			return "ride"
+		end
 		if rig:has_state("swim") then
 			return "swim"
 		elseif rig:has_state("water") then

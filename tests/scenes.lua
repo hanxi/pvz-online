@@ -924,6 +924,10 @@ do
 	local pole = rig_with { walk = true, walk2 = true, attack = true }
 	check("翻越后切到无撑杆步态", Actors.state_for({ state = "walk", vaulted = true }, pole) == "walk2")
 	check("被挡下后也切到无撑杆步态", Actors.state_for({ state = "walk", vault_blocked = true }, pole) == "walk2")
+	local dolphin = rig_with { ride = true, swim = true, eat = true }
+	check("海豚骑士翻越前骑乘，翻越后游泳",
+		Actors.state_for({ kind = "Dolphinrider", state = "walk", in_water = true }, dolphin) == "ride"
+		and Actors.state_for({ kind = "Dolphinrider", state = "walk", in_water = true, vaulted = true }, dolphin) == "swim")
 end
 
 -- 工具入口：移动植物不只限有 gloveCD 的关卡；IZ 不显示。
