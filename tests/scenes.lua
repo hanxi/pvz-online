@@ -2609,6 +2609,23 @@ do
 			battle:frame(app, 0)
 			check("在斜坡上点击坚果融合机械碎片，经由战斗命令结算",
 				wall._removed and w:plant_at(col, row).kind == "MachineNut-3" and #w.equipment == 0)
+			local nut = w:place_preplant { id = "WallNut", col = 2, row = 5 }
+			local umbrella = w:place_preplant { id = "Umbrellaleaf", col = 2, row = 4 }
+			local truck = w:spawn_zombie("CatapultZombie", 5)
+			truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.1
+			for _ = 1, 204 do battle.host:advance() end
+			local ball = w.projectiles[1]
+			check("第 41 关投篮车瞄准斜坡上的第二列", ball and ball.kind == "basketball"
+				and ball.arc_target.col == 2 and ball.arc_target.row == 5)
+			for _ = 1, 120 do battle.host:advance() end
+			check("第 41 关屋顶保护伞拦截飞行两秒的篮球",
+				nut.hp == nut.max_hp and umbrella.anim == "block" and #w.projectiles == 0)
+			battle:mouse_button(app, 0, 1, 1730, 54)
+			local umbrella_x, umbrella_y, umbrella_w, umbrella_h = w.board:screen_cell_rect(2, 4)
+			battle:mouse_button(app, 0, 1, umbrella_x + umbrella_w / 2, umbrella_y + umbrella_h / 2)
+			for _ = 1, 204 do battle.host:advance() end
+			check("第 41 关铲掉保护伞后下一发篮球扣 60 韧性",
+				umbrella._removed and nut.hp == nut.max_hp - 60)
 			battle:enter(app, params)
 			w = battle.world
 		end

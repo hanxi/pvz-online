@@ -144,6 +144,14 @@ Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体�
 
 `Magnetshroom.TryAttrackZombie` 在 `0x214e314–0x214e3b0` 清空铁门的二类防具池，将门转交为 `BucketType.Door=10`，并调用 `DestoryHand` 切换失门状态。兼有铁桶和铁门的铁桶豌豆铁门僵尸先失去铁桶，再失去铁门。磁力菇可供玩家拾取，磁力三叶草也可把铁门释放到场上。`Bucket.Recipes` 无铁门配方，`Plant.UseItem` 的通用修补分支给符合条件的植物回复 500 韧性。 [铁门](https://wiki.biligame.com/pvzrh/铁门)
 
+### 投篮车的锁定、飞行与落点
+
+`CatapultZombie` 构造函数在 `0x225b540–0x225b544` 写入 25 发。`CataUpdate`（`0x225b0d8`）检查剩余弹量、载具位置和魅惑状态。`SearchPlantUpdate` 在 `0x225b2c4–0x225b354` 选取同路且在车前、水平距离最远的植物，跳过浮空、地刺类及由 `TypeMgr.IsPickaxeStar` 判定的植物。同一距离保留最先遍历到的候选。有可用候选时，仅在 `_target` 为空时写入新目标（`0x225b3bc–0x225b3f0`）。`AnimShoot` 成功发射后清空 `_target`。Lua 保留基准 3.4 秒发射间隔，以屋顶网格坐标近似允许投篮的区间。 [投篮车僵尸](https://wiki.biligame.com/pvzrh/投篮车僵尸)
+
+普通投篮的 `0x225a6dc–0x225a75c` 扣除一发弹药、设置 60 伤害，并向 `Bullet.ThrowTo(Plant, …)` 传入 2 秒飞行时间。爆破型的 `0x225b6f0–0x225b710` 在剩余弹量大于 20 时发篮球，之后改发 `Bullet_superCherry`，依旧传入 2 秒（`0x225b7b0–0x225b7d8`）。`Bullet.ThrowTo`（`0x26b0dcc`）读取发射时的目标位置，并调用 `SetSpeed` 解算抛物线。Lua 固定落点，允许到达时击中该格补种的植物。爆炸樱桃可以在空地引爆，见 `Bullet_superCherry.HitLand`（`0x20450d4`）。爆炸对普通植物的 1000 伤害由 `BombCherry` 初始化（`0x206c8a8`）。Lua 以十字相邻格和当前斜坡投影模拟命中，Unity 碰撞体与动画的首发帧仍待实测。 [爆破投篮车](https://wiki.biligame.com/pvzrh/爆破投篮车僵尸)
+
+抛射物碰到植物时，`Bullet.Blocked` 在 `0x26afbac–0x26afbc0` 查询目标格附近的三乘三格。叶子保护伞拦下篮球后无自损，拦下 `Bullet_superCherry` 时在 `0x21a2280–0x21a22c8` 承受 100 伤害。两个投篮车型号均被 `Bullet.AllowSputter` 排除，普通型的 31 号在 `0x26b1598–0x26b15b8` 的掩码内，爆破型的 112 号在 `0x26b1560–0x26b1564` 被排除。火焰豌豆直击仍结算，溅射不会由投篮车触发或伤到它。 [叶子保护伞](https://wiki.biligame.com/pvzrh/叶子保护伞)
+
 ## 冒险机械保龄球与机械坚果
 
 下列数值来自 4.1 ARM64 指令，地址为相对 `libil2cpp.so` 的 RVA。本轮复核采用静态分析。原版的碰撞体尺寸、屋顶落点和动画时序仍需实机测量。

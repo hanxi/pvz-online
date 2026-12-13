@@ -212,6 +212,8 @@ local function project_plant(id, p)
 	def.control = Traits.control(tp)
 	def.magnet = has_tag(p.tags, "磁力")
 	def.umbrella = has_tag(p.categories, "UmbrellaPlants") or id == "Umbrellaleaf"
+	def.caltrop = has_tag(p.categories, "CaltropPlants") or has_tag(p.categories, "SpikeRockPlants")
+	def.pickaxe_star = has_tag(p.categories, "PickaxeStars")
 	-- 客户端先判小路灯和火炬类，再判可照亮大片迷雾的路灯类。
 	if has_tag(p.categories, "TorchPlants") or has_tag(p.categories, "SmallPlanternPlants") then
 		def.fog_light = "cross"

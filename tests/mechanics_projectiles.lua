@@ -573,6 +573,22 @@ do
 		hp_lost(shield) == 40 and shield.armor2_hp == armor and hp_lost(behind) == 0)
 end
 
+do
+	for _, kind in ipairs({ "CatapultZombie", "CherryCatapultZombie" }) do
+		local w, shooter, truck = torch_lane("PeaShooter", kind)
+		local nearby = z(w, "NormalZombie", 3, 6)
+		nearby.x = truck.x + 50
+		shoot_through_torch(w, shooter)
+		H.check(kind .. " 被火豆直击时阻止溅射", hp_lost(truck) == 40 and hp_lost(nearby) == 0)
+
+		local other_world, other_shooter, target = torch_lane("PeaShooter", "NormalZombie")
+		local beside = z(other_world, kind, 3, 6)
+		beside.x = target.x + 50
+		shoot_through_torch(other_world, other_shooter)
+		H.check(kind .. " 在邻近时免疫火豆溅射", hp_lost(target) == 40 and hp_lost(beside) == 0)
+	end
+end
+
 H.section("雾夜防空")
 do
 	local w = world({ "Cactus", "WallNut" })
@@ -662,6 +678,41 @@ do
 	H.eq("两行以外不受溅射", distant.hp, distant.max_hp)
 end
 
+H.section("投篮车落点")
+do
+	local w = world()
+	local first = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+	local truck = w:spawn_zombie("CatapultZombie", 3)
+	truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.1
+	w:update_zombies(1)
+	local later = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	w:update_zombies(2.4)
+	local shot = w.projectiles[1]
+	H.check("瞄准后种到更靠左的植物在下一发才成为目标", shot and shot.arc_target.col == 4)
+	H.check("手套能移走原落点的坚果", w:move_plant(4, 3, 5, 3))
+	local replacement = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+	for _ = 1, 119 do w:update_projectiles(1 / 60) end
+	H.check("篮球飞行未满 2 秒，原目标和补种目标都未受伤",
+		#w.projectiles == 1 and first.hp == first.max_hp and replacement.hp == replacement.max_hp)
+	w:update_projectiles(1 / 60)
+	H.check("篮球命中原落点的补种植物", first.hp == first.max_hp and replacement.hp == replacement.max_hp - 60)
+	w:update_zombies(3.4)
+	H.check("下一发重新寻找最左的目标", w.projectiles[1] and w.projectiles[1].arc_target.col == later.col)
+end
+
+do
+	local w = world()
+	local flying = w:place_preplant { id = "PeaBlover", col = 2, row = 3 }
+	local pickaxe = w:place_preplant { id = "PickaxeStar", col = 3, row = 3 }
+	local spikes = w:place_preplant { id = "FireSpikeRock", col = 4, row = 3 }
+	local nut = w:place_preplant { id = "WallNut", col = 6, row = 3 }
+	local truck = w:spawn_zombie("CatapultZombie", 3)
+	truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.1
+	w:update_zombies(3.4)
+	H.check("投篮车索敌跳过浮空植物、矿工杨桃和地刺王类",
+		flying and pickaxe and spikes and w.projectiles[1] and w.projectiles[1].arc_target.col == nut.col)
+end
+
 do
 	local w = H.world({ scene = "Day", deck = { "WallNut", "Umbrellaleaf" } })
 	local nut = H.plant(w, "WallNut", 3, 3)
@@ -684,6 +735,10 @@ do
 	w:update_zombies(3.4)
 	w:update_projectiles(3.4)
 	H.check("无保护伞时十字范围扣 1000", nut.hp == nut.max_hp - 1000 and nearby.hp == nearby.max_hp - 1000)
+	w:update_zombies(3.4)
+	w:remove_plant(nut)
+	w:update_projectiles(2)
+	H.check("爆炸樱桃落到已铲空的格子也会伤害十字相邻格", nearby.hp == nearby.max_hp - 2000)
 end
 
 H.finish()

@@ -3522,6 +3522,7 @@ end
 
 local function fire_splash_immune(zombie)
 	return zombie.armor2_hp > 0 or Rules.zombies[zombie.kind].ice_rider
+		or zombie.kind == "CatapultZombie" or zombie.kind == "CherryCatapultZombie"
 		or zombie.kind == "LadderZombie" or zombie.kind == "SuperLadderZombie" or zombie.kind == "MachineNutZombie"
 end
 
@@ -3557,12 +3558,21 @@ local function hit_firepea(self, projectile, hit)
 	end
 end
 
-local function basketball_impact(self, p, target)
-	if target._removed then
-		return
+local function basketball_plant(plant)
+	while plant do
+		local def = Rules.plants[plant.kind]
+		if plant.hp > 0 and not def.air and not def.caltrop then
+			return plant
+		end
+		plant = plant.on
 	end
+end
+
+local function basketball_impact(self, p, landing)
 	local cherry = p.kind == "cherry_basketball"
-	local umbrella = umbrella_for(self, target.col, target.row)
+	local col, row = landing.col, landing.row
+	local target = basketball_plant(self:plant_at(col, row))
+	local umbrella = target and umbrella_for(self, col, row)
 	if umbrella then
 		umbrella_block(self, umbrella)
 		if cherry then
@@ -3582,14 +3592,23 @@ local function basketball_impact(self, p, target)
 	end
 	if cherry then
 		for _, offset in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
-			local plant = self:plant_at(target.col + offset[1], target.row + offset[2])
+			local plant = basketball_plant(self:plant_at(col + offset[1], row + offset[2]))
 			if plant then
 				hit(plant)
 			end
 		end
+	elseif target and target.layer == "Pumpkin" then
+		local inside = basketball_plant(target.on)
+		if inside and not PLATFORM_LAYER[inside.layer] then
+			target = inside
+		end
 	end
-	hit(target)
-	emit(self, { type = cherry and "explode" or "hit", kind = p.kind, x = p.x, y = p.y })
+	if target then
+		hit(target)
+	end
+	if target or cherry then
+		emit(self, { type = cherry and "explode" or "hit", kind = p.kind, x = p.x, y = p.y })
+	end
 end
 
 local function melon_impact(self, p, target)
@@ -3646,8 +3665,9 @@ function World:update_projectiles(dt)
 
 		if p.arc_target then
 			local target = p.arc_target
-			p.progress = math.min(1, p.progress + dt / p.travel)
-			local t = p.progress
+			local progress = p.progress + dt / p.travel
+			local t = progress >= 1 - 1e-9 and 1 or progress
+			p.progress = t
 			p.x = p.start_x + (target.x - p.start_x) * t
 			local ty = target.y - self.board.ch * 0.45
 			p.y = p.start_y + (ty - p.start_y) * t - self.board.ch * 4 * t * (1 - t)
@@ -4028,23 +4048,28 @@ local function catapult_fire(self, zombie, row, dt)
 	local cherry = zombie.kind == "CherryCatapultZombie" and zombie.basketballs <= 20
 	local limit = self.board:col_center(self.board.cols) - self.board.cw * (cherry and 26.5 or 10.5) / 135
 	if not row or zombie.basketballs == 0 or zombie.x > limit then
+		zombie.catapult_target, zombie.catapult_timing = nil, nil
 		return false
 	end
-	local target
+	local candidate
 	for i = 1, row.n do
 		local plant = row[i]
+		local def = Rules.plants[plant.kind]
 		if targetable(plant) and plant.hp > 0 and plant.x <= zombie.x
-			and not (plant.kind == "Caltrop" or plant.kind == "SpikeRock") then
-			if not cherry and plant.layer == "Pumpkin" and plant.on and not PLATFORM_LAYER[plant.on.layer] then
-				plant = plant.on
-			end
-			if not target or plant.x < target.x or (plant.x == target.x and plant.id > target.id) then
-				target = plant
-			end
+			and not def.air and not def.caltrop and not def.pickaxe_star
+			and (not candidate or plant.x < candidate.x) then
+			candidate = plant
 		end
 	end
-	if not target then
+	if not candidate then
+		zombie.catapult_target, zombie.catapult_timing = nil, nil
 		return false
+	end
+	-- 抛投动画开始时锁定植物，出手后下一发才重新索敌。
+	local target = zombie.catapult_target
+	if not target or target._removed then
+		target = candidate
+		zombie.catapult_target = target
 	end
 	zombie.state = "shoot"
 	zombie.shoot_timer = (zombie.catapult_timing and zombie.shoot_timer or 3.4) - dt
@@ -4053,7 +4078,11 @@ local function catapult_fire(self, zombie, row, dt)
 		zombie.shoot_timer = zombie.shoot_timer + 3.4
 		zombie.basketballs = zombie.basketballs - 1
 		zombie.catapult_shot_until = self.time + 0.6
-		launch_arc(self, cherry and "cherry_basketball" or "basketball", zombie, target, cherry and 1000 or 60)
+		zombie.catapult_target = nil
+		-- 原版按出手时的坐标计算速度，手套移动不会改变已发射的落点。
+		local landing = { id = target.id, col = target.col, row = target.row, x = target.x, y = target.y }
+		local shot = launch_arc(self, cherry and "cherry_basketball" or "basketball", zombie, landing, cherry and 1000 or 60)
+		shot.travel = 2
 	end
 	return true
 end
@@ -4790,6 +4819,7 @@ function World:hash()
 			mix(z.basketballs)
 			mix(q(z.shoot_timer))
 			mix(z.catapult_timing and 1 or 0)
+			mix(z.catapult_target and z.catapult_target.id or 0)
 		end
 		if z.ladder_target then
 			mix(z.ladder_target.id)
@@ -4871,7 +4901,7 @@ function World:hash()
 			mix(p.arc_target.id)
 			mix(q(p.progress))
 			mix(q(p.travel))
-			if p.kind == "cannon" then
+			if p.kind == "cannon" or p.kind == "basketball" or p.kind == "cherry_basketball" then
 				mix(q(p.arc_target.x))
 			end
 			if self.money then
