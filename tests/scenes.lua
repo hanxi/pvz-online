@@ -2105,6 +2105,136 @@ do
 	check("第 33 关读档保留南瓜主副卡", Save.adventure_cleared() == 33
 		and cards[#cards - 1].kind == "Pumpkin" and cards[#cards].secondary)
 
+	for offset, reward in ipairs({ "Magnetshroom", "CattailPlant" }) do
+		local stage = 33 + offset
+		local select = setmetatable({}, { __index = SeedSelect })
+		select:enter(app)
+		select:frame(app, 0)
+		local want = {
+			PeaShooter = true, SunFlower = true, LilyPad = true, SeaShroom = true, Tanglekelp = true,
+			Cactus = true, Blover = true, StarFruit = true, SmallPuff = true, Magnetshroom = true,
+		}
+		local picks = {}
+		for i, card in ipairs(select.cards) do
+			if want[card.kind] and not card.secondary then
+				picks[#picks + 1] = i
+			end
+		end
+		check(("第 %d 关从存档读取选卡池"):format(stage), select.stage == stage and #picks == 8 + offset)
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, { adventure_stage = stage, picks = picks })
+		local w = assert(battle.world)
+		check(("第 %d 关是四旗雾夜，初始阳光 150"):format(stage), flag_count(w) == 4
+			and w.sun == 150 and w.board.key == "NightPool")
+		if stage == 35 then
+			battle.intro_active = false
+			battle:frame(app, 0)
+			check("第 35 关磁力说明停住对局时钟，并通过绘制流程", battle.tips and w.time == 0)
+			battle:close_tips()
+			battle:frame(app, 0)
+			check("关闭磁力说明后战斗时钟推进", w.time > 0)
+		end
+		finish_adventure(battle, nil, late_fog_defense)
+		check(("第 %d 关清场并解锁 %s"):format(stage, reward),
+			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
+		if stage == 35 and w.state == "won" then
+			SWITCH = nil
+			click_button(battle, battle.result_buttons[1])
+			check("猫尾草奖励结算后直接进入第 36 关传送带", SWITCH and SWITCH.name == "battle"
+				and SWITCH.params.adventure_stage == 36 and not SWITCH.params.picks)
+		end
+		Save.reset()
+	end
+
+	local fog_belt = setmetatable({}, { __index = Battle })
+	fog_belt:enter(app, { adventure_stage = 36 })
+	local belt = assert(fog_belt.world)
+	check("第 36 关直入四旗雾夜传送带，没有卡槽和初始阳光", flag_count(belt) == 4
+		and belt.board.key == "NightPool" and not belt.level.card_slots and belt.sun == 0)
+	for _ = 1, 239 do
+		belt:tick(1 / 60)
+	end
+	check("四秒前传送带为空", #belt.conveyor.items == 0)
+	belt:tick(1 / 60)
+	check("第四秒传送带送出一张卡", #belt.conveyor.items == 1 and belt.conveyor.interval == 4)
+	local draw_counts = {}
+	local weights = require("src.battle.world").new(belt.level)
+	for roll = 1, 33 do
+		weights.rng = function(n)
+			assert(n == 33)
+			return roll
+		end
+		weights.conveyor.items = {}
+		weights:conveyor_add()
+		local kind = weights.conveyor.items[1]
+		draw_counts[kind] = (draw_counts[kind] or 0) + 1
+	end
+	check("第 36 关九种带卡中寒冰菇只有普通带卡四分之一的抽中权重",
+		draw_counts.IceShroom == 1 and draw_counts.LilyPad == 4 and draw_counts.Magnetshroom == 4)
+
+	local function fog_belt_defense(w)
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and not zombie.underground then
+				local priority = zombie.kind == "KirovZombie" or zombie.kind == "SuperJackboxZombie"
+					or zombie.kind == "IronBalloonZombie" or zombie.x < w.board:col_center(2)
+				if priority and w:hammer(math.floor(zombie.x), math.floor(zombie.y - w.board.ch * 0.45)) then
+					return
+				end
+			end
+		end
+		for _, row in ipairs({ 3, 4 }) do
+			if w:plant(2, row, "LilyPad") then
+				return
+			end
+			local support = w:plant_at(2, row)
+			if support and support.kind == "LilyPad" and w:fertilize(2, row) then
+				return
+			end
+			for col = 5, 8 do
+				if w:plant(col, row, "SeaShroom") then
+					return
+				end
+			end
+		end
+		for _, row in ipairs({ 5, 2, 6, 1 }) do
+			local p = w:plant_at(4, row)
+			if not p and w:plant(4, row, "Cactus") then
+				return
+			elseif p and p.kind == "Cactus" and w:plant(4, row, "Magnetshroom") then
+				return
+			end
+		end
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" then
+				if zombie.kind == "BalloonZombie" and zombie.flying and w:plant(8, 2, "Blover") then
+					return
+				elseif zombie.kind == "SuperJackboxZombie" and zombie.metal
+					and w:plant(6, zombie.row, "Magnetshroom") then
+					return
+				end
+			end
+		end
+		if #w.conveyor.items >= 5 then
+			for _, kind in ipairs(w.conveyor.items) do
+				for _, row in ipairs({ 2, 5, 1, 6, 4, 3 }) do
+					if w:plant(7, row, kind) or w:plant(9, row, kind) then
+						return
+					end
+				end
+			end
+		end
+	end
+
+	fog_belt:enter(app, { adventure_stage = 36 })
+	finish_adventure(fog_belt, nil, fog_belt_defense)
+	check("第 36 关从零阳光用传送带清场并解锁卷心菜投手",
+		fog_belt.world.state == "won" and first_reward(fog_belt) == "Cabbagepult"
+		and Save.adventure_cleared() == 36, fog_belt.world.state)
+	Save.reset()
+	cards = Adventure.cards(36)
+	check("读档保留第 36 关通关和卷心菜主副卡",
+		Save.adventure_cleared() == 36 and cards[#cards - 1].kind == "Cabbagepult" and cards[#cards].secondary)
+
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
 

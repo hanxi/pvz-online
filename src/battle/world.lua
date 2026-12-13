@@ -15,6 +15,7 @@ local ok_evolve, EvolveData = pcall(require, "gen.data.evolve")
 local EVOLVE_NEXT = (ok_evolve and type(EvolveData) == "table" and EvolveData.next) or {}
 local FERTILIZER_UPGRADES = { WallNut = "TallNut", FumeShroom = "GloomShroom", Caltrop = "SpikeRock" }
 local ADVENTURE_FUSION = { Cactus = "Plantern", Plantern = "Cactus" }
+local BALLOON_GROUND_ARMOR = { BalloonZombie = 0, IronBalloonZombie = 2200 }
 local TORCH_PEAS = {
 	PeaShooter = true, ThreePeater = true, DoubleShooter = true, GatlingPea = true,
 	SplitPea = true, SnowPea = true,
@@ -479,8 +480,15 @@ local function upgrade_result(level, existing, kind)
 	if not existing then
 		return nil
 	end
-	if level.card_slots and ADVENTURE_FUSION[existing.kind] == kind then
+	if (level.adventure or level.card_slots) and ADVENTURE_FUSION[existing.kind] == kind then
 		return "LanternCactus"
+	end
+	if level.adventure then
+		if kind == "Magnetshroom" and Rules.magnet_fusions[existing.kind] then
+			return Rules.magnet_fusions[existing.kind]
+		elseif kind == "Cactus" and existing.kind == "Magnetshroom" then
+			return "MagnetCactus"
+		end
 	end
 	if EVOLVE_NEXT[existing.kind] and EVOLVE_NEXT[existing.kind][kind] then
 		return kind
@@ -513,7 +521,7 @@ function World:can_plant(col, row, kind, free, slot)
 	local upgrade = upgrade_result(self.level, existing, kind)
 	-- 空着的承托层（睡莲/花盆）：这一格还能再站一株
 	local carrier = existing and PLATFORM_LAYER[existing.layer] and not existing.occupant and existing or nil
-	if upgrade == "LanternCactus" and existing.on and PLATFORM_LAYER[existing.on.layer] then
+	if upgrade and existing.on and PLATFORM_LAYER[existing.on.layer] then
 		carrier = existing.on
 	end
 	if existing and ((kind == "Present" and self.level.present_plants) or kind == "PresentZombie") then
@@ -536,10 +544,13 @@ function World:can_plant(col, row, kind, free, slot)
 	end
 
 	if kind ~= "PresentZombie" then
-		local ok, reason = terrain_ok(self, col, row, def, carrier)
+		local ok, reason = terrain_ok(self, col, row, upgrade and Rules.plants[upgrade] or def, carrier)
 		if not ok then
 			return false, reason
 		end
+	end
+	if kind == "CattailPlant" and not (carrier and carrier.kind == "LilyPad") then
+		return false, "猫尾草需要睡莲底座"
 	end
 
 	if self.level.card_slots and not free and not upgrade then
@@ -631,12 +642,28 @@ function World:conveyor_add()
 	if not self.conveyor then
 		return
 	end
-	local list = self.level.conveyor.list
-	local capacity = self.level.conveyor.capacity
+	local spec = self.level.conveyor
+	local list, capacity = spec.list, spec.capacity
 	if not list or #list == 0 or (capacity and #self.conveyor.items >= capacity) then
 		return
 	end
-	local kind = list[self.rng(#list)]
+	local kind
+	if spec.weights then
+		local total = 0
+		for _, id in ipairs(list) do
+			total = total + (spec.weights[id] or spec.default_weight)
+		end
+		local draw = self.rng(total)
+		for _, id in ipairs(list) do
+			draw = draw - (spec.weights[id] or spec.default_weight)
+			if draw <= 0 then
+				kind = id
+				break
+			end
+		end
+	else
+		kind = list[self.rng(#list)]
+	end
 	self.conveyor.items[#self.conveyor.items + 1] = kind
 end
 
@@ -778,6 +805,30 @@ function World:plant_at(col, row)
 	return self.grid[col * 100 + row]
 end
 
+-- 只访问右侧和下一行的四个相邻格，每条磁力连线只画一次。
+local MAGNET_NEIGHBORS = { { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } }
+
+function World:magnet_links(visit)
+	for _, plant in ipairs(self.plants) do
+		if Rules.plants[plant.kind].magnet then
+			for _, offset in ipairs(MAGNET_NEIGHBORS) do
+				local neighbor = self:plant_at(plant.col + offset[1], plant.row + offset[2])
+				while neighbor do
+					if Rules.plants[neighbor.kind].magnet then
+						visit(plant, neighbor)
+						break
+					end
+					neighbor = neighbor.on
+				end
+			end
+		end
+	end
+end
+
+local function can_fertilize_cattail(self, plant)
+	return self.level.cattail_unlocked and plant and plant.kind == "LilyPad" and not plant.occupant
+end
+
 function World:can_fertilize(col, row)
 	if not self.fertilizer_stock or self.fertilizer_stock <= 0 or self.state ~= "playing" then
 		return false
@@ -789,7 +840,8 @@ function World:can_fertilize(col, row)
 	local top = self:plant_at(col, row)
 	local plant = top
 	while plant do
-		if plant.hp < plant.max_hp or (plant.chew_cd or 0) > 0
+		if plant.hp < plant.max_hp or (plant.chew_cd or 0) > 0 or (plant.magnet_timer or 0) > 0
+			or can_fertilize_cattail(self, plant)
 			or (plant.kind == "PotatoMine" and not plant.armed)
 			or (plant == top and FERTILIZER_UPGRADES[plant.kind]) then
 			return true
@@ -810,6 +862,9 @@ function World:fertilize(col, row)
 		if plant.chew_cd then
 			plant.chew_cd = 0
 		end
+		if plant.magnet_timer then
+			plant.magnet_timer = 0
+		end
 		if plant.kind == "PotatoMine" then
 			plant.armed = true
 		end
@@ -818,6 +873,8 @@ function World:fertilize(col, row)
 	local upgrade = FERTILIZER_UPGRADES[top.kind]
 	if upgrade then
 		upgrade_plant(self, top, upgrade)
+	elseif can_fertilize_cattail(self, top) then
+		self:place_preplant { id = "CattailPlant", col = col, row = row }
 	end
 	self.fertilizer_stock = self.fertilizer_stock - 1
 	return true
@@ -1093,7 +1150,7 @@ local function find_target(zombie, rows, crushes)
 		return nil
 	end
 	local best, best_x
-	local facing = zombie.miner_reverse and -1 or 1
+	local facing = zombie.moving_right and -1 or 1
 	for i = 1, b.n do
 		local plant = b[i]
 		if plant.hp > 0 and targetable(plant)
@@ -1141,6 +1198,10 @@ local function blocks_vault(plant)
 	return false
 end
 
+local function has_jackbox(kind)
+	return kind == "JackboxZombie" or kind == "SuperJackboxZombie"
+end
+
 local function kill_zombie(self, zombie, reason)
 	if zombie.state == "die" or zombie._death_done then
 		return
@@ -1161,6 +1222,12 @@ local function kill_zombie(self, zombie, reason)
 		if zombie.kind == Rules.zombie_gift.land then
 			if reason ~= "chew" and reason ~= "squash" and reason ~= "ash" then
 				self:open_blind_box(zombie)
+			end
+		elseif zombie.kind == "SuperJackboxZombie" then
+			if zombie.metal and self.rng(100) <= 100 * (1 - zombie.jackbox_timer / zombie.jackbox_duration) then
+				self:zombie_explode(zombie, "jackbox")
+				local child = self:spawn_zombie("JackboxZombie", zombie.row)
+				child.x, child.charmed = zombie.x, zombie.charmed
 			end
 		elseif def.deathrattle and not Rules.doll_next[zombie.kind] then
 			self:summon_deathrattle(zombie, def)
@@ -1193,7 +1260,21 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if zombie.underground and reason ~= "bomb" and reason ~= "row" and reason ~= "mine" then
 		return false
 	end
-	if zombie.kind == "BalloonZombie" and zombie.flying then
+	if impact and impact.magnetic then
+		if zombie.kind == "IronBalloonZombie" and zombie.flying then
+			amount = math.max(500, amount * 10)
+		elseif zombie.metal and zombie.armor_hp > 0 and not has_jackbox(zombie.kind) then
+			amount = amount * 2
+		end
+		if impact.kind == "cactus" and zombie.kind == "KirovZombie" then
+			zombie.interference = (zombie.interference or 0) + 1
+		end
+	end
+	if BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying then
+		if zombie.kind == "IronBalloonZombie" and (reason == "bomb" or reason == "row") and amount >= 1800 then
+			kill_zombie(self, zombie, reason)
+			return true
+		end
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor_hp))
 		if impact then
 			emit(self, { type = "hit", kind = impact.kind, x = impact.x, y = impact.y })
@@ -1203,6 +1284,11 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 			if self:row_all_water(zombie.row) then
 				kill_zombie(self, zombie, "drown")
 				return true
+			end
+			if zombie.kind == "IronBalloonZombie" then
+				zombie.armor_hp = math.floor(BALLOON_GROUND_ARMOR[zombie.kind] * (self.level.hp_mult or 1))
+				zombie.hp = zombie.hp + zombie.armor_hp
+				zombie.max_hp = zombie.hp
 			end
 		end
 		return false
@@ -1214,6 +1300,20 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	-- 直射命中使用子弹的落点，避免给同一发子弹额外生成脚底特效。
 	if impact then
 		emit(self, { type = "hit", kind = impact.kind, x = impact.x, y = impact.y })
+	end
+	if zombie.interference == 10 then
+		kill_zombie(self, zombie, "crash")
+		local x = zombie.x - self.board.cw
+		emit(self, { type = "explode", x = x, y = zombie.y })
+		for index = 1, #self.zombies do
+			local other = self.zombies[index]
+			local dx = (other.x - x) / self.board.cw
+			local dy = (other.y - zombie.y) / self.board.ch
+			if other.state ~= "die" and not other.flying and dx * dx + dy * dy <= (200 / 135) ^ 2 then
+				damage_zombie(self, other, 1000, "crash")
+			end
+		end
+		return true
 	end
 	if zombie.hp <= bypassed_hp then
 		kill_zombie(self, zombie, reason or "hit")
@@ -1257,7 +1357,7 @@ local ICE_PEA_FREEZE_VALUE = 10
 
 local function freeze_zombie(self, zombie, seconds)
 	if zombie.state == "die" or zombie.underground or zombie.kind == "DriverZombie" or zombie.kind == "KirovZombie"
-		or (zombie.kind == "BalloonZombie" and zombie.flying) then
+		or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
 	end
 	zombie.freeze_timer = math.max(zombie.freeze_timer or 0, seconds or FREEZE_TIME)
@@ -1280,7 +1380,7 @@ local function add_freeze_value(self, zombie, amount)
 	if not zombie or zombie.state == "die" or zombie.kind == "DriverZombie" or (zombie.freeze_timer or 0) > 0 then
 		return
 	end
-	if zombie.underground or zombie.kind == "KirovZombie" or (zombie.kind == "BalloonZombie" and zombie.flying) then
+	if zombie.underground or zombie.kind == "KirovZombie" or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
 	end
 	zombie.freeze_cap = zombie.freeze_cap or FREEZE_CAP_START
@@ -1352,7 +1452,7 @@ function World:hammer(x, y)
 			local def = Rules.zombies[zombie.kind]
 			if zombie.kind == "KirovZombie" then
 				kill_zombie(self, zombie, "hammer")
-			elseif zombie.flying and zombie.kind ~= "BalloonZombie" then
+			elseif zombie.flying and BALLOON_GROUND_ARMOR[zombie.kind] == nil then
 				reduce_zombie_hp(zombie, zombie.armor_hp)
 				zombie.flying = false
 				local col = self.board:cell_at(zombie.x, zombie.y - 1)
@@ -1560,7 +1660,7 @@ end
 
 function World:zombie_explode(zombie, reason)
 	emit(self, { type = "explode", x = zombie.x, y = zombie.y })
-	local jackbox = zombie.kind == "JackboxZombie" and reason == "jackbox"
+	local jackbox = has_jackbox(zombie.kind) and reason == "jackbox"
 	local targets = {}
 	if not (jackbox and zombie.charmed) then
 		for i = #self.plants, 1, -1 do
@@ -1719,8 +1819,13 @@ function World:spawn_zombie(kind, row)
 		end
 	end
 	local hp, armor, armor2 = zombie_health(self, def)
+	if kind == "IronBalloonZombie" then
+		local body = hp - armor
+		armor = math.floor(500 * (self.level.hp_mult or 1))
+		hp = body + armor
+	end
 	local jackbox_timer = 4
-	if kind == "JackboxZombie" then
+	if has_jackbox(kind) then
 		if self.rng(100) <= 5 then
 			jackbox_timer = (439 + self.rng(315)) / 100
 		else
@@ -1757,6 +1862,7 @@ function World:spawn_zombie(kind, row)
 		kirov_bomb_timer = kind == "KirovZombie" and 3 or nil,
 		summon_timer = 12,
 		jackbox_timer = jackbox_timer,
+		jackbox_duration = kind == "SuperJackboxZombie" and jackbox_timer or nil,
 		shoot_timer = 0,
 		vaulted = false,
 		driver_charge_until = def.crushes and self.time + 3 or nil,
@@ -2016,6 +2122,22 @@ local function nearest_any(self, x, flat)
 	return best
 end
 
+local function cattail_target(self)
+	local air, ground
+	for _, zombie in ipairs(self.zombies) do
+		if flat_target(self, zombie, true) then
+			if zombie.flying then
+				if not air or zombie.x < air.x then
+					air = zombie
+				end
+			elseif not ground or zombie.x < ground.x then
+				ground = zombie
+			end
+		end
+	end
+	return air or ground
+end
+
 local GLOOM_PULSE_GAP = 0.2
 local STAR_DIRECTIONS = {
 	{ -1, 0 }, { 0, -1 }, { 0, 1 }, { math.sqrt(3) / 2, -0.5 }, { math.sqrt(3) / 2, 0.5 },
@@ -2080,8 +2202,11 @@ function World:fire_projectile(plant, def)
 			pierce = opts.pierce,
 			pierce_left = opts.pierce_left,
 			arc = opts.arc,
+			arc_target = opts.arc_target,
 			target_x = opts.target_x,
 			homing = opts.homing,
+			cattail_target = opts.cattail_target,
+			magnetic = plant.kind == "MagnetCactus" or plant.kind == "MagnetStar",
 			air_target = opts.air_target or def.air_target,
 			air_only = opts.air_only,
 			charm = def.charm == true,
@@ -2125,6 +2250,21 @@ function World:fire_projectile(plant, def)
 				end
 			end
 		end
+	elseif plant.kind == "Cabbagepult" then
+		local target
+		for _, zombie in ipairs(self.zombies) do
+			if hostile(zombie) and not zombie.flying and not zombie.underground and zombie.row == plant.row
+				and zombie.x >= plant.x and (not target or zombie.x < target.x) then
+				target = zombie
+			end
+		end
+		if target then
+			local shot = add(plant.row, { arc_target = target })
+			shot.travel = math.max(0.35, math.abs(target.x - shot.x) / Rules.pea_speed)
+			shot.progress = 0
+			shot.start_x, shot.start_y = shot.x, shot.y
+			fired = true
+		end
 	elseif proj == "lob" or proj == "cannon" then
 		local z = proj == "cannon" and nearest_any(self, plant.x)
 			or nearest_in_row(self, plant.row, plant.x, plant.x, self.board.right + 80)
@@ -2136,7 +2276,7 @@ function World:fire_projectile(plant, def)
 				splash_radius = proj == "cannon" and self.board.cw * 1.5 or self.board.cw * 1.0,
 			}) ~= nil
 		end
-	elseif plant.kind == "Cactus" or plant.kind == "LanternCactus" then
+	elseif plant.kind == "Cactus" or plant.kind == "LanternCactus" or plant.kind == "MagnetCactus" then
 		local air = false
 		for _, z in ipairs(self.zombies) do
 			if hostile(z) and z.flying and z.row == plant.row and z.x >= plant.x then
@@ -2146,7 +2286,7 @@ function World:fire_projectile(plant, def)
 		end
 		if air or target_in_row(self, plant.row, plant.x, def) then
 			local options = { kind = "cactus", air_only = air }
-			if plant.kind == "Cactus" then
+			if plant.kind ~= "LanternCactus" then
 				shot_anim = air and "shoot2" or "shoot1"
 			end
 			if plant.kind == "LanternCactus" then
@@ -2181,7 +2321,7 @@ function World:fire_projectile(plant, def)
 				add(plant.row, { x_offset = -18 * extra })
 			end
 		end
-	elseif plant.kind == "StarFruit" then
+	elseif plant.kind == "StarFruit" or plant.kind == "MagnetStar" then
 		local y = plant.y - self.board.ch * 0.45
 		for _, direction in ipairs(STAR_DIRECTIONS) do
 			if star_target(self, plant.x, y, direction[1], direction[2], math.huge) then
@@ -2211,6 +2351,13 @@ function World:fire_projectile(plant, def)
 				fired = add(plant.row, { dir = -1 }) ~= nil or fired
 				break
 			end
+		end
+	elseif plant.kind == "CattailPlant" then
+		local target = cattail_target(self)
+		if target then
+			add(plant.row, { kind = "cactus", x_offset = -20, cattail_target = target })
+			add(plant.row, { kind = "cactus", cattail_target = target })
+			fired = true
 		end
 	elseif proj == "homing" then
 		local z = nearest_any(self, plant.x, true)
@@ -2260,6 +2407,46 @@ function World:summon_ally(plant, def)
 	return true
 end
 
+local function update_magnet(self, plant, dt, basic)
+	plant.magnet_timer = math.max(0, (plant.magnet_timer or 0) - dt)
+	if plant.magnet_timer > 1e-9 then
+		return
+	end
+	local best, distance
+	for _, zombie in ipairs(self.zombies) do
+		if hostile(zombie) and zombie.metal and (not zombie.flying or not basic and zombie.kind ~= "IronBalloonZombie")
+			and (zombie.armor_hp > 0 or has_jackbox(zombie.kind) or zombie.underground) then
+			local dx = (zombie.x - plant.x) / self.board.cw
+			local dy = (zombie.y - plant.y) / self.board.ch
+			local gap = basic and dx * dx + dy * dy or math.abs(dx)
+			local within = basic and gap <= (400 / 135) ^ 2 or not basic and gap <= 3.5 and math.abs(dy) <= 1
+			if within and (not distance or gap < distance) then
+				best, distance = zombie, gap
+			end
+		end
+	end
+	plant.magnet_timer = basic and 0 or 12
+	if not best then
+		return
+	end
+	if basic then
+		plant.magnet_timer = 15
+	end
+	if plant.kind == "SeaMagnet" then
+		plant.magnet_absorbed = math.min((plant.magnet_absorbed or 0) + 1, 3)
+		if plant.magnet_absorbed == 3 then
+			plant.magnet_timer = 10
+		end
+	end
+	best.hp = best.hp - best.armor_hp
+	best.armor_hp, best.armor2_hp = 0, 0
+	best.metal, best.underground = false, false
+	emit(self, { type = "magnet", kind = best.kind, row = best.row, x = best.x, y = best.y })
+	if best.hp <= 0 or best.kind == "IronBalloonZombie" then
+		kill_zombie(self, best, "magnet")
+	end
+end
+
 function World:update_plant_tags(plant, def, dt)
 	if plant.asleep then
 		return
@@ -2268,32 +2455,12 @@ function World:update_plant_tags(plant, def, dt)
 		plant.silenced = plant.silenced - dt
 		return
 	end
-	if def.magnet then
-		plant.magnet_timer = (plant.magnet_timer or 12) - dt
-		if plant.magnet_timer <= 0 then
-			plant.magnet_timer = 12
-			local best
-			for _, z in ipairs(self.zombies) do
-				if hostile(z) and z.metal and ((z.armor_hp or 0) > 0 or z.kind == "JackboxZombie" or z.underground)
-					and math.abs(z.row - plant.row) <= 1
-					and math.abs(z.x - plant.x) <= self.board.cw * 3.5 then
-					if not best or math.abs(z.x - plant.x) < math.abs(best.x - plant.x) then
-						best = z
-					end
-				end
-			end
-			if best then
-				best.hp = best.hp - (best.armor_hp or 0)
-				best.armor_hp = 0
-				best.armor2_hp = 0
-				best.metal = false
-				best.underground = false
-				emit(self, { type = "magnet", kind = best.kind, row = best.row, x = best.x, y = best.y })
-				if best.hp <= 0 then
-					kill_zombie(self, best, "magnet")
-				end
-			end
-		end
+	if plant.kind == "Magnetshroom" or plant.kind == "SeaMagnet" then
+		update_magnet(self, plant, dt, true)
+	elseif def.magnet and plant.kind ~= "MagnetStar" and plant.kind ~= "MagnetCactus" then
+		-- 其他磁力分支沿用原有吸取周期，等单株规则核对后再细分。
+		plant.magnet_timer = plant.magnet_timer or 12
+		update_magnet(self, plant, dt, false)
 	end
 	if def.summon and (plant.kind ~= "PresentZombie" or self.iz) then
 		plant.summon_timer = (plant.summon_timer or 15) - dt
@@ -2563,8 +2730,21 @@ function World:update_projectiles(dt)
 		local p = self.projectiles[i]
 		local dir = p.dir or 1
 
-		-- 抛物线（西瓜/卷心菜/玉米/玉米炮）：飞到落点后溅射
-		if p.arc then
+		if p.arc_target then
+			local target = p.arc_target
+			p.progress = math.min(1, p.progress + dt / p.travel)
+			local t = p.progress
+			p.x = p.start_x + (target.x - p.start_x) * t
+			local ty = target.y - self.board.ch * 0.45
+			p.y = p.start_y + (ty - p.start_y) * t - self.board.ch * 4 * t * (1 - t)
+			if t == 1 then
+				if hostile(target) and not target.flying then
+					damage_zombie(self, target, p.dmg, "lob", true, p)
+				end
+				table.remove(self.projectiles, i)
+			end
+		-- 通用投掷弹在落点结算溅射。
+		elseif p.arc then
 			local tx = p.target_x or p.x
 			local step = Rules.pea_speed * dt
 			if tx > p.x then
@@ -2594,6 +2774,26 @@ function World:update_projectiles(dt)
 				end
 				emit(self, { type = "explode", x = p.x, y = p.y })
 				table.remove(self.projectiles, i)
+			end
+		elseif p.cattail_target then
+			local target = p.cattail_target
+			if not flat_target(self, target, true) then
+				target = cattail_target(self)
+			end
+			if not target then
+				table.remove(self.projectiles, i)
+			else
+				p.cattail_target = target
+				local dx, dy = target.x - p.x, target.y - self.board.ch * 0.45 - p.y
+				local distance = math.sqrt(dx * dx + dy * dy)
+				local step = Rules.pea_speed * dt
+				if distance <= step then
+					p.x, p.y = p.x + dx, p.y + dy
+					damage_zombie(self, target, p.dmg, p.kind, false, p)
+					table.remove(self.projectiles, i)
+				else
+					p.x, p.y = p.x + dx / distance * step, p.y + dy / distance * step
+				end
 			end
 		elseif p.kind == "star" then
 			local step = Rules.pea_speed * dt
@@ -2770,7 +2970,7 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 	end
 	local pole_lost = zombie.vaulted or zombie.vault_blocked
 	local speed = dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
-	if zombie.kind == "BalloonZombie" and not zombie.flying then
+	if BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and not zombie.flying then
 		speed = 0.1
 	elseif zombie.kind == "MinerZombie" and not zombie.underground then
 		speed = 0.13
@@ -2830,21 +3030,26 @@ function World:update_zombies(dt)
 					end
 				end
 				local cold = z.slow_timer > 0 and COLD_SPEED or 1
-				local rage = def.rage and z.hp < z.max_hp * 0.5 and 1.5 or 1
+			local rage = z.jackbox_rage and 2 or (def.rage and z.hp < z.max_hp * 0.5 and 1.5 or 1)
 			if z.underground then
 				z.x = z.x - zombie_move_cells(self, z, def) * self.board.cw * dt
 				if z.x <= self.board.left + 8 then
 					z.x = self.board.left + 8
-					z.underground, z.miner_reverse, z.flip, z.metal = false, true, true, false
+					z.underground, z.moving_right, z.flip, z.metal = false, true, true, false
 				end
 				goto continue
 			end
-			if z.kind == "JackboxZombie" and z.metal then
+			if has_jackbox(z.kind) and z.metal then
 				z.jackbox_timer = z.jackbox_timer - dt
 				if z.jackbox_timer <= 1e-9 then
 					self:zombie_explode(z, "jackbox")
-					kill_zombie(self, z, "jackbox")
-					goto continue
+					if z.kind == "JackboxZombie" then
+						kill_zombie(self, z, "jackbox")
+						goto continue
+					end
+					z.metal = false
+					z.jackbox_rage = true
+					rage = 2
 				end
 			end
 				local target = find_duel_target(z, duel_rows)
@@ -2875,7 +3080,7 @@ function World:update_zombies(dt)
 				end
 				if z.kirov_bomb_timer then
 					drop_kirov_bomb(self, z, plant_rows[z.row], def.dmg, dt)
-				elseif def.jackbox and z.kind ~= "JackboxZombie" then
+				elseif def.jackbox and not has_jackbox(z.kind) then
 					z.jackbox_timer = (z.jackbox_timer or 4) - dt
 					if z.jackbox_timer <= 0 then
 						self:zombie_explode(z, "jackbox")
@@ -2895,7 +3100,7 @@ function World:update_zombies(dt)
 						end
 					end
 					local target
-					if not ((z.kind == "BalloonZombie" or z.kind == "KirovZombie") and z.flying) then
+					if not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target = find_target(z, plant_rows, def.crushes)
 					end
 					if target and def.crushes then
@@ -2920,11 +3125,17 @@ function World:update_zombies(dt)
 						dancing_speed = dance_speed(self, z, def, target, dt * cold)
 					end
 					if target and def.vault and not (z.vaulted or z.vault_blocked) then
-						if blocks_vault(target) then
+						local whale = z.kind == "SnowDolphinrider"
+						if not whale and blocks_vault(target) then
 							z.vault_blocked = true
 						else
 							z.vaulted = true
-							z.x = math.min(z.x, target.x - self.board.cw * 0.7)
+							if whale then
+								z.x = math.max(self.board.left + 8, z.x - self.board.cw * 3)
+								z.moving_right, z.flip = true, true
+							else
+								z.x = math.min(z.x, target.x - self.board.cw * 0.7)
+							end
 							emit(self, { type = "vault", kind = z.kind, row = z.row, x = z.x })
 							if def.vault_minion then
 								summon_dancers(self, z, def.vault_minion)
@@ -2986,10 +3197,10 @@ function World:update_zombies(dt)
 						local ice = def.ice_rider and not def.crushes and self.features[foot_col * 100 + z.row]
 						local ice_boost = (ice and ice.kind == "ice") and 1.5 or 1
 						local speed = cells * self.board.cw * cold * rage * ice_boost
-						z.x = z.x + speed * dt * (z.miner_reverse and 1 or -1)
+						z.x = z.x + speed * dt * (z.moving_right and 1 or -1)
 					end
 					-- 到家门口：IZ 是吃脑子（玩家的目标），普通关是割草机/失败
-					if z.miner_reverse then
+					if z.moving_right then
 						if z.x > self.board.right + 40 then
 							table.remove(self.zombies, i)
 						end
@@ -3130,6 +3341,10 @@ function World:hash()
 		mix(q(p.hp))
 		mix(p.armed and 1 or 0)
 		mix(q(p.chew_cd))
+		if p.magnet_timer then
+			mix(q(p.magnet_timer))
+			mix(p.magnet_absorbed or 0)
+		end
 		mix(q(p.lunge))
 		if p.gloom_left then
 			mix(p.gloom_left)
@@ -3173,16 +3388,21 @@ function World:hash()
 		mix(q(z.armor2_hp))
 		mix(z.wave or 0)
 		mix(z.flying and 1 or 0)
-		if z.kind == "JackboxZombie" then
+		if has_jackbox(z.kind) then
 			mix(z.metal and 1 or 0)
 			mix(q(z.jackbox_timer))
+			if z.jackbox_duration then
+				mix(q(z.jackbox_duration))
+				mix(z.jackbox_rage and 1 or 0)
+			end
 		end
 		if z.kirov_bomb_timer then
 			mix(q(z.kirov_bomb_timer))
+			mix(z.interference or 0)
 		end
-		if z.kind == "MinerZombie" then
+		if z.kind == "MinerZombie" or z.kind == "SnowDolphinrider" then
 			mix(z.underground and 1 or 0)
-			mix(z.miner_reverse and 1 or 0)
+			mix(z.moving_right and 1 or 0)
 		end
 		mix(z.vaulted and 1 or z.vault_blocked and 2 or 0)
 		if z.driver_charge_until then
@@ -3205,6 +3425,17 @@ function World:hash()
 		mix(code_of(p.kind))
 		mix(p.row)
 		mix(q(p.x))
+		if p.cattail_target then
+			mix(p.cattail_target.id)
+			mix(q(p.y))
+		end
+		if p.arc_target then
+			mix(p.arc_target.id)
+			mix(q(p.progress))
+		end
+		if p.magnetic then
+			mix(1)
+		end
 		if p.kind == "firepea" then
 			mix(q(p.dmg))
 		end

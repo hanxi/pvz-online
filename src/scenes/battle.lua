@@ -268,6 +268,11 @@ function M:enter(app, params)
 	self.world = World.new(self.level)
 	self.hammer_marker = self.level.hammer_enabled and theme.pill(28, 28, 0xcff8cb47) or nil
 	local board = self.board
+	self.magnet_line = {
+		theme.pill(board.cw, 3, 0xdbffffff),
+		theme.pill(board.ch, 3, 0xdbffffff),
+		theme.pill(math.sqrt(board.cw ^ 2 + board.ch ^ 2), 3, 0xdbffffff),
+	}
 	self.fog_art = self.world.fog and FogArt.new(board) or nil
 	if self.fog_art and has_clip then
 		self.fog_x = board:cell_rect(math.max(1, board.cols - 4), 1)
@@ -1298,7 +1303,8 @@ function M:ensure_result(app)
 						save_adventure_result(self)
 						self.result_buttons = nil
 					elseif next_adventure then
-						app:switch("seed_select", { adventure_stage = next_adventure })
+						local scene = Adventure.is_conveyor(next_adventure) and "battle" or "seed_select"
+						app:switch(scene, { adventure_stage = next_adventure })
 					elseif won then
 						app:switch "main_menu"
 					else
@@ -1385,7 +1391,7 @@ function M:frame(app, t)
 			end
 		end
 	end
-	if not self.paused and self.world.state == "playing" then
+	if not self.paused and not (self.tips and self.level.pause_for_hint) and self.world.state == "playing" then
 		for _ = 1, steps do
 			if self.host then
 				local progressed = self.host:advance()
@@ -1498,6 +1504,13 @@ function M:frame(app, t)
 		(1 - zoom) * config.design.h / 2)
 	draw_graves(self, batch, self.world)
 	draw_mowers(self, batch, self.world)
+	self.world:magnet_links(function(a, b)
+		local dx, dy = b.x - a.x, b.y - a.y
+		local line = self.magnet_line[dy == 0 and 1 or dx == 0 and 2 or 3]
+		batch:layer(1, math.atan(dy, dx), a.x, a.y - self.board.ch * 0.44)
+		line:draw(batch, 0, -1.5)
+		batch:layer()
+	end)
 	self.actors:draw_plants(batch, self.world, function(b, plant)
 		draw_placeholder(self, b, plant)
 	end, self.board.cw)

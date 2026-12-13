@@ -15,7 +15,7 @@
 --   support   其余                           静态阻挡（未知机制的最小可玩兜底）
 local M = {}
 local VAULT_LANDED_SPEED = {
-	PolevaulterZombie = 0.08, DancerPolZombie = 0.08, DancePolZombie2 = 0.08,
+	PolevaulterZombie = 0.08, DancerPolZombie = 0.08, DancePolZombie2 = 0.08, SnowDolphinrider = 0.19,
 	Dolphinrider = 0.19,
 }
 
@@ -301,7 +301,7 @@ local function has_tag(tags, want)
 end
 
 -- 坚果头的植物僵尸只有啃咬，植物僵尸标签也用于识别防具类。
-local NUT_ZOMBIES = { BucketNutZombie = true, CherryNutZombie = true }
+local NUT_ZOMBIES = { BucketNutZombie = true, CherryNutZombie = true, IronBalloonZombie = true }
 
 local function project_zombie(id, z)
 	-- 装甲并入血量池：客户端是「先掉装甲再掉本体」，本版先按总量算，
@@ -336,7 +336,7 @@ local function project_zombie(id, z)
 		-- 地形：wiki environment 的「水路」僵尸只能刷在有水的行（泳池/河道）；
 		-- 「地面」僵尸可以涉水（原版就是涉水/泳圈形态），「空中」不受地形限制。
 		-- 「地面、水路」这种双地形（究极小鬼快艇）按不限制处理。
-		water = z.environment == "水路",
+		water = z.environment == "水路" or id == "SnowDolphinrider",
 		-- 泳圈形态：客户端 waterForm 把普僵/路障/铁桶下水换成 *Duck（更快、带泳圈骨架）；
 		-- 指向自己的条目（究极僵尸等）不换形。这不是“能不能下水”的许可表。
 		water_form = (z.waterForm and z.waterForm ~= "Nothing" and z.waterForm ~= id) and z.waterForm or nil,

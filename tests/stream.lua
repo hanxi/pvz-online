@@ -447,8 +447,12 @@ do
 		for _, spec in ipairs({
 			{ stage = 32, kinds = { "KirovZombie", "Plantern", "Cactus" } },
 			{ stage = 33, kinds = { "MinerZombie", "StarFruit" } },
+			{ stage = 34, kinds = { "SnowDolphinrider", "MinerZombie" } },
+			{ stage = 35, kinds = { "MagnetStar", "SeaMagnet", "MagnetCactus", "SuperJackboxZombie" } },
+			{ stage = 36, kinds = { "IronBalloonZombie", "MagnetCactus", "MagnetStar", "SeaMagnet", "CattailPlant" } },
 		}) do
-			local level = assert(Adventure.plan(spec.stage, spec.stage - 1, { 1 }))
+			local picks = not Adventure.is_conveyor(spec.stage) and { 1 } or nil
+			local level = assert(Adventure.plan(spec.stage, spec.stage - 1, picks))
 			local files = {}
 			for _, path in ipairs(assets.level_need(nil, Adventure.assets(level)).files) do
 				files[path] = true

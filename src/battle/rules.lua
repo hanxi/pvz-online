@@ -111,6 +111,7 @@ Rules.pea_speed = 320
 Rules.mower_speed = 620
 Rules.zombie_attack_range = 26
 Rules.doll_next = { DollDiamond = "DollGold", DollGold = "DollSilver", DollSilver = "ConeZombie" }
+Rules.magnet_fusions = { StarFruit = "MagnetStar", SeaShroom = "SeaMagnet", Cactus = "MagnetCactus" }
 Rules.zombie_gift = {
 	land = "RandomPlusZombie",
 	water = { "ZombieDuck", "ConeZombieDuck", "BucketZombieDuck" },

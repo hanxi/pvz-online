@@ -186,9 +186,9 @@ do
 	H.check("已经飞出的豌豆穿过潜水僵尸", snorkel.hp == snorkel.max_hp and #w.projectiles == 1)
 	local lob = H.plant(w, "Cabbagepult", 1, 3)
 	H.check("投手可以索敌潜水僵尸", w:fire_projectile(lob, Rules.plants.Cabbagepult))
-	local shot = w.projectiles[#w.projectiles]
-	shot.x = shot.target_x
-	w:update_projectiles(1 / 60)
+	for _ = 1, 180 do
+		w:update_projectiles(1 / 60)
+	end
 	H.check("投掷可以命中潜水目标", snorkel.hp < snorkel.max_hp)
 
 	snorkel.x = pea.x + 20
@@ -217,6 +217,41 @@ do
 	end
 	H.check("右上和右下斜线命中", hp_lost(a) > 0 and hp_lost(b) > 0)
 	H.check("同一行正前方的目标避开五条射线", hp_lost(front) == 0)
+end
+
+H.section("猫尾草和磁力尖刺")
+do
+	local w = H.world({ scene = "Pool", deck = { "LilyPad", "CattailPlant" } })
+	H.check("猫尾草不能直接种在水面", not w:can_plant(3, 4, "CattailPlant"))
+	local lily = H.plant(w, "LilyPad", 3, 4)
+	local cattail = H.plant(w, "CattailPlant", 3, 4)
+	local near = z(w, "NormalZombie", 4, 4)
+	local air = z(w, "BalloonZombie", 1, 5)
+	H.check("猫尾草保留睡莲底座，连射两发优先飞向跨行气球",
+		cattail.on == lily and w:fire_projectile(cattail, Rules.plants.CattailPlant)
+		and #w.projectiles == 2 and w.projectiles[1].cattail_target == air and w.projectiles[2].cattail_target == air)
+	for _ = 1, 180 do
+		w:update_projectiles(1 / 60)
+	end
+	H.check("两发尖刺先打破气球再伤害本体", not air.flying and air.hp == 250 and hp_lost(near) == 0)
+end
+do
+	local w = world({ "MagnetCactus" })
+	local cactus = H.plant(w, "MagnetCactus", 3, 2)
+	local air = z(w, "KirovZombie", 2, 5)
+	local ground = z(w, "NormalZombie", 2, 4)
+	local outside = z(w, "NormalZombie", 5, 4)
+	for shot = 1, 10 do
+		assert(w:fire_projectile(cactus, Rules.plants.MagnetCactus))
+		for _ = 1, 120 do
+			w:update_projectiles(1 / 60)
+		end
+		if shot == 9 then
+			H.check("前九发干扰尖刺未击坠飞艇", air.interference == 9 and air.state ~= "die" and hp_lost(ground) == 0)
+		end
+	end
+	H.check("第十发尖刺使飞艇坠毁并击中落点附近地面僵尸",
+		air.state == "die" and ground.state == "die" and hp_lost(outside) == 0)
 end
 
 H.section("分裂")
@@ -291,6 +326,21 @@ end
 
 H.section("抛物线溅射")
 do
+	local w = world({ "Cabbagepult" })
+	local cabbage = H.plant(w, "Cabbagepult", 2, 3)
+	local target = z(w, "DoorZombie", 3, 5)
+	local neighbor = z(w, "NormalZombie", 4, 5)
+	local behind = z(w, "NormalZombie", 3, 6)
+	local shield = target.armor2_hp
+	H.check("卷心菜投手锁定本行最前方的地面目标", w:fire_projectile(cabbage, Rules.plants.Cabbagepult)
+		and #w.projectiles == 1 and w.projectiles[1].arc_target == target)
+	for _ = 1, 90 do
+		w:update_projectiles(1 / 60)
+	end
+	H.check("卷心菜单体造成 40 伤害并绕过铁门", hp_lost(target) == 40 and target.armor2_hp == shield
+		and hp_lost(neighbor) == 0 and hp_lost(behind) == 0)
+end
+do
 	local w = world({ "Melonpult" })
 	H.plant(w, "Melonpult", 2, 3)
 	local same = z(w, "NormalZombie", 3, 5)
@@ -302,7 +352,8 @@ end
 
 H.section("追踪")
 do
-	local w = H.world({ scene = "Pool", deck = { "CattailPlant" } })
+	local w = H.world({ scene = "Pool", deck = { "CattailPlant", "LilyPad" } })
+	H.plant(w, "LilyPad", 2, 3)
 	H.plant(w, "CattailPlant", 2, 3)
 	local far = z(w, "NormalZombie", 5, 8)
 	H.tick(w, 4.5)

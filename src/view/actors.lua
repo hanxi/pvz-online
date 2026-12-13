@@ -122,7 +122,7 @@ function Actors.state_for(zombie, rig)
 	if zombie.state == "die" then
 		if zombie.kind == "KirovZombie" and rig:has_state("crash") then
 			return "crash", true
-		elseif zombie.kind == "MinerZombie" and rig:has_state("death") then
+		elseif (zombie.kind == "MinerZombie" or zombie.kind == "SuperJackboxZombie") and rig:has_state("death") then
 			return "death", true
 		end
 		if water and rig:has_state("drowning") then
@@ -130,7 +130,7 @@ function Actors.state_for(zombie, rig)
 		end
 		return "die", true
 	elseif zombie.state == "attack" then
-		if zombie.kind == "MinerZombie" and rig:has_state("eat") then
+		if (zombie.kind == "MinerZombie" or zombie.kind == "SuperJackboxZombie") and rig:has_state("eat") then
 			return "eat"
 		end
 		if water and rig:has_state("attack_water") then
@@ -143,11 +143,13 @@ function Actors.state_for(zombie, rig)
 	if zombie.underground and rig:has_state("dig") then
 		return "dig"
 	end
-	if zombie.kind == "BalloonZombie" and not zombie.flying and rig:has_state("walk2") then
+	if (zombie.kind == "BalloonZombie" or zombie.kind == "IronBalloonZombie")
+		and not zombie.flying and rig:has_state("walk2") then
 		return "walk2"
 	end
 	if water then
-		if zombie.kind == "Dolphinrider" and not (zombie.vaulted or zombie.vault_blocked) and rig:has_state("ride") then
+		if (zombie.kind == "Dolphinrider" or zombie.kind == "SnowDolphinrider")
+			and not (zombie.vaulted or zombie.vault_blocked) and rig:has_state("ride") then
 			return "ride"
 		end
 		if rig:has_state("swim") then
@@ -199,6 +201,8 @@ function Actors:update(world, dt)
 				-- 逻辑层的发射计时（0.5s）比 shoot clip（约 1.03s）短，
 				-- 直接切回 idle 会把发射动作腰斩（头部回弹），看起来像“顿一下”。
 				-- 这里让 shoot 自己播完（once 会在末尾 clamp），下一帧再回 idle。
+			elseif plant.kind == "SeaMagnet" and plant.magnet_absorbed == 3 and rig:has_state("idle2") then
+				rig:play("idle2")
 			else
 				rig:play("idle")
 			end

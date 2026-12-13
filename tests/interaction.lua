@@ -363,7 +363,7 @@ do
 		and miner.x < front.x and miner.hp == miner.max_hp and #w.projectiles == 0)
 	miner.x = w.board.left + 9
 	H.tick_once(w)
-	H.check("矿工从左端出土后朝右，且未触发割草机", not miner.underground and miner.miner_reverse
+	H.check("矿工从左端出土后朝右，且未触发割草机", not miner.underground and miner.moving_right
 		and not w.mowers[2].used)
 	miner.x = pea.x - 10
 	H.tick_once(w)
@@ -372,7 +372,7 @@ do
 	local stripped = H.spawn(w, "MinerZombie", 4)
 	stripped.x, magnet.magnet_timer = magnet.x + 10, 1 / 60
 	H.tick_once(w)
-	H.check("磁力菇使矿工提前出土并保持朝左", not stripped.underground and not stripped.miner_reverse
+	H.check("磁力菇使矿工提前出土并保持朝左", not stripped.underground and not stripped.moving_right
 		and not stripped.metal and stripped.hp == stripped.max_hp)
 end
 do
@@ -391,6 +391,115 @@ do
 	local x = kirov.x
 	H.tick(w, 1.05)
 	H.check("三叶草击退飞艇", kirov.state ~= "die" and kirov.x > x)
+end
+
+H.section("白鲸骑士")
+do
+	local w = H.world({ scene = "NightPool", deck = { "LilyPad", "TallNut" } })
+	local tall = w:place_preplant { id = "TallNut", col = 7, row = 3 }
+	local rider = H.spawn(w, "SnowDolphinrider", 3)
+	rider.x = tall.x + 5
+	local x = rider.x
+	H.tick_once(w)
+	H.check("白鲸跳过水路高坚果并折返", rider.vaulted and rider.moving_right and rider.flip
+		and tall.hp == tall.max_hp and rider.x < x - w.board.cw * 2.9)
+	x = rider.x
+	H.tick_once(w)
+	H.near("白鲸折返游速为每秒 0.19 格", (rider.x - x) / w.board.cw * 60, 0.19, 1e-6)
+end
+
+H.section("磁力连接与吸取")
+do
+	local level = H.level({ scene = "NightPool", deck = { "SeaShroom", "Magnetshroom" } })
+	level.adventure, level.fertilizer_interval, level.fertilizer_start = true, 70, 1
+	local w = require("src.battle.world").new(level)
+	w:place_preplant { id = "Magnetshroom", col = 4, row = 2 }
+	H.plant(w, "SeaShroom", 5, 3)
+	H.check("磁力菇卡叠在海蘑菇上，保留直种水路的性质", w:plant(5, 3, "Magnetshroom")
+		and w:plant_at(5, 3).kind == "SeaMagnet" and not w:plant_at(5, 3).on)
+	local far = w:place_preplant { id = "MagnetStar", col = 7, row = 5 }
+	local bridge = w:place_preplant { id = "SeaMagnet", col = 6, row = 4 }
+	w:place_preplant { id = "Pumpkin", col = 6, row = 4 }
+	local function links()
+		local count = 0
+		w:magnet_links(function() count = count + 1 end)
+		return count
+	end
+	H.eq("磁力线跨斜格并穿过南瓜壳，走成一条连通链", links(), 3)
+	w:remove_plant(bridge, "shovel")
+	H.eq("移除中间磁力株会让两端断开", links(), 1)
+	H.check("断开的磁力杨桃仍在场", w:plant_at(7, 5) == far)
+
+	local magnet = w:plant_at(4, 2)
+	local outside = H.spawn(w, "BucketZombie", 5)
+	local near = H.spawn(w, "DoorZombie", 2)
+	outside.x, near.x = magnet.x, magnet.x + w.board.cw * 2
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
+	H.check("磁力菇首个合法目标立即吸取，圆外不吸", near.armor_hp == 0 and outside.armor_hp > 0
+		and magnet.magnet_timer == 15)
+	local next_target = H.spawn(w, "BucketZombie", 2)
+	next_target.x = magnet.x + w.board.cw * 2
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 14.99)
+	H.check("消化结束前不再吸第二件", next_target.armor_hp > 0)
+	H.check("肥料立即结束消化", w:fertilize(4, 2) and magnet.magnet_timer == 0)
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
+	H.check("施肥后可重新吸取", next_target.armor_hp == 0 and magnet.magnet_timer == 15)
+	local sea = w:plant_at(5, 3)
+	for absorbed = 1, 3 do
+		local target = H.spawn(w, "BucketZombie", 3)
+		target.x = sea.x + w.board.cw
+		w:update_plant_tags(sea, Rules.plants.SeaMagnet, 15)
+		H.check(("海磁力菇完成第 %d 次吸取并按成长状态消化"):format(absorbed),
+			sea.magnet_absorbed == absorbed and sea.magnet_timer == (absorbed == 3 and 10 or 15))
+	end
+end
+
+H.section("小丑王和铁桶坚果气球")
+do
+	local w = H.world({ scene = "Night", deck = { "WallNut" } })
+	local nut = H.plant(w, "WallNut", 5, 2)
+	local clown = H.spawn(w, "SuperJackboxZombie", 2)
+	clown.x, clown.jackbox_timer = nut.x + w.board.cw, 1 / 60
+	H.tick_once(w)
+	H.check("小丑王的自然爆炸摧毁植物，自身存活并进入狂暴",
+		not w:plant_at(5, 2) and not clown.metal and clown.jackbox_rage and clown.state ~= "die")
+	local x = clown.x
+	H.tick_once(w)
+	H.near("自然爆炸后移速翻倍", (x - clown.x) / w.board.cw * 60, 0.6, 1e-6)
+	local late = H.spawn(w, "SuperJackboxZombie", 1)
+	late.jackbox_timer = 1
+	w.rng = function() return 1 end
+	w.projectiles[1] = { kind = "pea", row = 1, x = late.x - 14, y = late.y - 45, dmg = late.hp }
+	w:update_projectiles(1 / 60)
+	local child = w.zombies[#w.zombies]
+	H.check("持匣小丑王亡语生成同位置的普通玩偶匣", late.state == "die" and child.kind == "JackboxZombie"
+		and child.row == late.row and child.x == late.x)
+end
+do
+	local w = H.world({ scene = "Night", deck = { "Blover", "Magnetshroom" } })
+	local iron = H.spawn(w, "IronBalloonZombie", 2)
+	iron.x = w.board:col_center(7)
+	H.plant(w, "Blover", 2, 2)
+	H.tick(w, 1.05)
+	H.check("铁气球免疫三叶草并保持空中防具", iron.flying and iron.armor_hp == 500 and iron.hp == 770)
+	local magnet = H.plant(w, "Magnetshroom", 5, 2)
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
+	H.check("磁力菇无法吸走还在飞行的铁气球", iron.armor_hp == 500 and magnet.magnet_timer == 0)
+	w.projectiles[1] = { kind = "cactus", row = 2, x = iron.x - 14, y = iron.y - 45, dmg = 40,
+		magnetic = true, air_target = true }
+	w:update_projectiles(1 / 60)
+	H.check("磁力尖刺击落铁气球，陆路换成 2200 韧性防具", not iron.flying and iron.armor_hp == 2200
+		and iron.hp == 2470)
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
+	H.check("磁力菇吸走落地防具时铁桶坚果气球死亡", iron.state == "die")
+end
+do
+	local w = H.world({ scene = "NightPool" })
+	local iron = H.spawn(w, "IronBalloonZombie", 4)
+	w.projectiles[1] = { kind = "cactus", row = 4, x = iron.x - 14, y = iron.y - 45, dmg = 500,
+		air_target = true }
+	w:update_projectiles(1 / 60)
+	H.check("铁桶坚果气球坠入水路时溺亡", not iron.flying and iron.state == "die" and iron.armor_hp == 0)
 end
 
 H.section("升级")

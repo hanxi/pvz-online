@@ -184,6 +184,9 @@ local DICT = {
 		["adventure.hammer_lesson"] = "点击锤子或按 4 拿起工具，再点击战场发动范围锤击。锤子每 60 秒可使用一次。",
 		["adventure.kirov_lesson"] = "飞艇经过植物上方会投弹。用仙人掌攻击飞艇，或用三叶草将它推远并暂时吹开迷雾。",
 		["adventure.miner_lesson"] = "矿工会钻到防线后面再出土。杨桃能向身后发射星星，也可以用磁力菇吸走矿镐。",
+		["adventure.whale_lesson"] = "白鲸骑士会从水路冲来，翻过植物后转身。高坚果也挡不住这次跳跃。",
+		["adventure.magnet_lesson"] = "相邻八格的磁力植物会用白线连成一组。试着在两组之间补种磁力植物，把它们连起来。磁力菇吸走铁器后需要消化，肥料可立即结束消化。",
+		["adventure.fog_belt_lesson"] = "传送带每 4 秒送来一张卡。铁桶坚果气球不怕三叶草，可以用磁力仙人掌击落，再让磁力菇吸走防具。",
 		["adventure.save_failed"] = "进度保存失败",
 		["adventure.save_retry"] = "重试保存",
 
@@ -431,6 +434,9 @@ local DICT = {
 		["adventure.hammer_lesson"] = "Click the hammer or press 4, then click the lawn to strike an area. The hammer recharges in 60 seconds.",
 		["adventure.kirov_lesson"] = "Zomppelins bomb the plants below. Cacti can target them. Blover pushes them back and clears the fog for a while.",
 		["adventure.miner_lesson"] = "Diggers surface behind your defenses. Starfruit can shoot backward, and Magnet-shrooms can take their picks.",
+		["adventure.whale_lesson"] = "Beluga riders charge through the pool, leap over plants, and turn around. Even a Tall-nut cannot stop the leap.",
+		["adventure.magnet_lesson"] = "Neighboring magnetic plants link into a network. Add magnetic plants between the groups to connect them. Magnet-shrooms digest the metal they collect. Fertilizer ends digestion immediately.",
+		["adventure.fog_belt_lesson"] = "The belt delivers a card every 4 seconds. Use a Magnet Cactus to bring down Bucknut-copters, then a Magnet-shroom to take their armor. Blover cannot blow them away.",
 		["adventure.save_failed"] = "Could not save progress",
 		["adventure.save_retry"] = "Retry saving",
 

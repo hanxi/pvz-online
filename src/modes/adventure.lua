@@ -610,6 +610,73 @@ local function thirty_third_lawn()
 	}
 end
 
+local function thirty_fourth_lawn()
+	return {
+		sun = 150,
+		seed = 20270111,
+		waves = {
+			{ at = 23, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 46, list = { "ConeZombie", "NormalZombie" }, rows = { 4, 2 } },
+			{ at = 63, list = { "FlagZombie", "SnowDolphinrider", "NormalZombie" }, rows = { 5, 3, 6 }, big = true },
+			{ at = 86, list = { "MinerZombie", "ConeZombie" }, rows = { 2, 1 } },
+			{ at = 107, list = { "FlagZombie", "BalloonZombie", "ConeZombie" }, rows = { 2, 5, 4 }, big = true },
+			{ at = 133, list = { "JackboxZombie", "NormalZombie" }, rows = { 6, 3 } },
+			{ at = 157, list = { "FlagZombie", "MinerZombie", "SnowDolphinrider" }, rows = { 6, 1, 4 }, big = true },
+			{ at = 183, list = { "NormalZombie", "BalloonZombie" }, rows = { 3, 5 } },
+			{ at = 208, list = { "FlagZombie", "SnowDolphinrider", "ConeZombie", "BalloonZombie", "JackboxZombie" },
+				rows = { 1, 4, 2, 6, 5 }, big = true, final = true },
+		},
+	}
+end
+
+local function thirty_fifth_lawn()
+	return {
+		sun = 150,
+		seed = 20270112,
+		-- 两组网络之间留空，玩家可以用自己的磁力植物把两组接起来。
+		pre = {
+			{ id = "Magnetshroom", col = 3, row = 2 }, { id = "SeaMagnet", col = 3, row = 3 },
+			{ id = "SeaMagnet", col = 4, row = 4 }, { id = "MagnetStar", col = 4, row = 5 },
+			{ id = "MagnetCactus", col = 7, row = 5 }, { id = "Magnetshroom", col = 8, row = 6 },
+		},
+		waves = {
+			{ at = 22, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 49, list = { "BucketZombie", "ConeZombie" }, rows = { 4, 2 } },
+			{ at = 68, list = { "FlagZombie", "DoorZombie", "NormalZombie" }, rows = { 2, 2, 6 }, big = true },
+			{ at = 88, list = { "BucketNutZombie", "NormalZombie" }, rows = { 5, 4 } },
+			{ at = 111, list = { "FlagZombie", "KirovZombie", "ConeZombie" }, rows = { 1, 5, 3 }, big = true },
+			{ at = 138, list = { "SuperJackboxZombie", "ConeZombie" }, rows = { 6, 5 } },
+			{ at = 161, list = { "FlagZombie", "BucketZombie", "DoorZombie" }, rows = { 2, 3, 6 }, big = true },
+			{ at = 184, list = { "NormalZombie", "BucketNutZombie" }, rows = { 4, 2 } },
+			{ at = 212, list = { "FlagZombie", "SuperJackboxZombie", "KirovZombie", "ConeZombie", "NormalZombie" },
+				rows = { 4, 6, 5, 2, 3 }, big = true, final = true },
+		},
+	}
+end
+
+local function thirty_sixth_lawn()
+	return {
+		sun = 0,
+		seed = 20270113,
+		conveyor = { interval = 4, first_delay = 4, capacity = 8, list = {
+			"LilyPad", "SeaShroom", "Plantern", "Cactus", "StarFruit", "Blover", "Pumpkin", "Magnetshroom", "IceShroom",
+		}, weights = { IceShroom = 1 }, default_weight = 4 },
+		waves = {
+			{ at = 34, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 54, list = { "ConeZombie", "NormalZombie" }, rows = { 2, 4 } },
+			{ at = 75, list = { "FlagZombie", "SnowDolphinrider", "BalloonZombie" }, rows = { 3, 4, 5 }, big = true },
+			{ at = 96, list = { "MinerZombie", "JackboxZombie" }, rows = { 2, 6 } },
+			{ at = 116, list = { "FlagZombie", "IronBalloonZombie", "NormalZombie" },
+				rows = { 2, 5, 3 }, big = true },
+			{ at = 142, list = { "BucketZombie", "KirovZombie" }, rows = { 4, 5 } },
+			{ at = 163, list = { "FlagZombie", "SuperJackboxZombie", "ConeZombie" }, rows = { 6, 6, 2 }, big = true },
+			{ at = 187, list = { "SnowDolphinrider", "JackboxZombie" }, rows = { 3, 5 } },
+			{ at = 214, list = { "FlagZombie", "IronBalloonZombie", "KirovZombie", "MinerZombie", "NormalZombie" },
+				rows = { 2, 4, 5, 6, 3 }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
@@ -644,6 +711,10 @@ local stages = {
 	{ level = thirty_first_lawn, scene = "NightPool", rewards = { "Blover" }, hint = "adventure.hammer_lesson" },
 	{ level = thirty_second_lawn, scene = "NightPool", rewards = { "StarFruit" }, hint = "adventure.kirov_lesson" },
 	{ level = thirty_third_lawn, scene = "NightPool", rewards = { "Pumpkin" }, hint = "adventure.miner_lesson" },
+	{ level = thirty_fourth_lawn, scene = "NightPool", rewards = { "Magnetshroom" }, hint = "adventure.whale_lesson" },
+	{ level = thirty_fifth_lawn, scene = "NightPool", rewards = { "CattailPlant" }, hint = "adventure.magnet_lesson" },
+	{ level = thirty_sixth_lawn, scene = "NightPool", conveyor = true, rewards = { "Cabbagepult" },
+		hint = "adventure.fog_belt_lesson" },
 }
 
 function M.can_enter(stage, cleared)
@@ -740,6 +811,7 @@ function M.plan(stage, cleared, picks)
 		end
 	end
 	local level = spec.level()
+	level.adventure = true
 	level.sceneKey = spec.scene or "Day"
 	level.board = Board.of(level.sceneKey)
 	level.mushrooms_awake = true
@@ -751,7 +823,9 @@ function M.plan(stage, cleared, picks)
 	level.glove_enabled = cleared >= GLOVE_UNLOCK_STAGE
 	level.glove_cd = 10
 	level.hammer_enabled = stage > 30 and cleared >= 30
+	level.cattail_unlocked = cleared >= 35
 	level.adventure_hint = cleared < stage and spec.hint or nil
+	level.pause_for_hint = stage == 35
 	if stage > FERTILIZER_UNLOCK_STAGE then
 		level.fertilizer_interval = 70
 	end
@@ -792,6 +866,16 @@ function M.assets(level)
 		end
 		if available.Plantern and available.Cactus then
 			plants[#plants + 1] = "LanternCactus"
+		end
+		if available.Magnetshroom then
+			for kind, fused in pairs(Rules.magnet_fusions) do
+				if available[kind] then
+					plants[#plants + 1] = fused
+				end
+			end
+		end
+		if level.cattail_unlocked and available.LilyPad then
+			plants[#plants + 1] = "CattailPlant"
 		end
 	end
 	return {
