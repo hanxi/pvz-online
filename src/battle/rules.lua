@@ -162,6 +162,36 @@ Rules.helmet_fusions = {
 	UltimatePortalSniper = "UltimateHelmetGatling",
 }
 Rules.helmet_carriers = { FootballZombie = true, TallNutFootballZombie = true }
+Rules.lily_crops = {
+	SunFlower = true, WallNut = true, FumeShroom = true, DoomShroom = true,
+	Squash = true, ThreePeater = true, Jalapeno = true, TorchWood = true,
+}
+Rules.doom_pad_allowed = { DoomShroom = true, Curse_Peashooter = true, Curse_Sunflower = true, Curse_Pumpkin = true }
+-- 睡莲自动种植时可使用的 4.1 载荷配方。其他已接入的融合走战斗的配方判定。
+Rules.lily_fusions = {
+	{ "SunFlower", "SunFlower", "TwinFlower" },
+	{ "WallNut", "WallNut", "BigWallNut" },
+	{ "SunFlower", "WallNut", "SunNut" },
+	{ "SunFlower", "FumeShroom", "BigSunShroom" },
+	{ "WallNut", "FumeShroom", "NutFume" },
+	{ "SunFlower", "Squash", "SunSquash" },
+	{ "WallNut", "Squash", "SquashNut" },
+	{ "FumeShroom", "Squash", "FumeSquash" },
+	{ "WallNut", "ThreePeater", "ThreeNut1" },
+	{ "FumeShroom", "ThreePeater", "ThreeFume" },
+	{ "Squash", "ThreePeater", "ThreeSquash" },
+	{ "SunFlower", "Jalapeno", "SunJalapeno" },
+	{ "WallNut", "Jalapeno", "FireNut" },
+	{ "FumeShroom", "Jalapeno", "FireFume" },
+	{ "Squash", "Jalapeno", "JalaSquash" },
+	{ "ThreePeater", "Jalapeno", "DarkThreePeater" },
+	{ "SunFlower", "TorchWood", "TorchSunflower" },
+	{ "WallNut", "TorchWood", "NutTorch" },
+	{ "FumeShroom", "TorchWood", "TorchFume" },
+	{ "Squash", "TorchWood", "SquashTorch" },
+	{ "ThreePeater", "TorchWood", "ThreeTorch" },
+	{ "Jalapeno", "TorchWood", "JalaTorch" },
+}
 Rules.magnet_second_items = { DoorZombie = "door", IronPeaDoorZombie = "door", LadderZombie = "ladder" }
 Rules.zombie_gift = {
 	land = "RandomPlusZombie",

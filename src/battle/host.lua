@@ -38,7 +38,7 @@ function Host.apply_cmd(world, cmd)
 	elseif cmd.k == "use_machine_fragment" then
 		return world:use_equipment(cmd.col, cmd.row, cmd.slot)
 	elseif cmd.k == "shovel" then
-		local plant = world:plant_at(cmd.col, cmd.row)
+		local plant = world:shovel_target(cmd.col, cmd.row)
 		if plant then
 			world:remove_plant(plant, "shovel")
 			return true

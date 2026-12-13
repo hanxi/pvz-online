@@ -96,6 +96,22 @@ if rigs.MagnetBlover then
 end
 
 local actors = require("src.view.actors").new()
+do
+	local pads = require("src.view.actors").new()
+	pads.appear.LilyPad = { sprite = 1, w = 100, h = 74 }
+	pads.appear.SunFlower = { sprite = 2, w = 70, h = 100 }
+	local pad = { id = 1, kind = "LilyPad", x = 100, y = 100, lily_crop = "SunFlower" }
+	local world = { plants = { pad }, board = { screen_y = function(_, _, y) return y end } }
+	local drawn = {}
+	local render = { layer = function() end, add = function(_, id) drawn[#drawn + 1] = id end }
+	pads:draw_plants(render, world, nil, 120)
+	check("染色睡莲渲染载荷图标", #drawn == 2 and drawn[1] == 1 and drawn[2] == 2)
+	pads.appear.SunFlower = false
+	drawn = {}
+	pads:draw_plants(render, world, nil, 120)
+	check("载荷图标未装载时睡莲仍可绘制", #drawn == 1 and drawn[1] == 1)
+end
+
 if rigs.GloomShroom then
 	local interval = require("src.battle.rules").plants.GloomShroom.interval
 	local plant = { id = 1, kind = "GloomShroom", anim = "attack", anim_timer = interval - 0.6 }

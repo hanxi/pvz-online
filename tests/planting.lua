@@ -248,6 +248,104 @@ do
 	check("南瓜是叠种层的唯一来源", Rules.plants.Pumpkin.layer == "Pumpkin")
 end
 
+do
+	local level = level_for({ "LilyPad", "SunFlower", "WallNut", "FumeShroom" })
+	level.adventure, level.mushrooms_awake = true, true
+	local w = World.new(level)
+	assert(w:plant(2, 3, "LilyPad"))
+	local lily = w:plant_at(2, 3)
+	assert(w:plant(2, 3, "SunFlower"))
+	local sun = w.sun
+	for _ = 1, 5400 do
+		w:update_plants(1 / 60)
+	end
+	check("阳光睡莲累积到 90 秒时上方仍是向日葵",
+		lily.lily_crop == "SunFlower" and w:plant_at(2, 3).kind == "SunFlower")
+	w:update_plants(1 / 60)
+	local twin = w:plant_at(2, 3)
+	check("超过 90 秒免费生成向日葵并融合为双子向日葵",
+		twin.kind == "TwinFlower" and twin.on == lily and lily.occupant == twin and w.sun == sun)
+	w:remove_plant(twin, "shovel")
+	check("铲去载荷后睡莲保留染色", w:plant_at(2, 3) == lily and lily.lily_crop == "SunFlower")
+	assert(w:plant(2, 3, "WallNut"))
+	w:update_plants(1 / 60)
+	check("支持的材料可以重新染色", lily.lily_crop == "WallNut")
+
+	local fume_lily = w:place_preplant { id = "LilyPad", col = 4, row = 3 }
+	local fume = w:place_preplant { id = "FumeShroom", col = 4, row = 3 }
+	w:update_plants(1 / 60)
+	fume_lily.lily_growth = 90
+	w:update_plants(1 / 60)
+	check("相同大喷菇无法融合时保留原株并清零睡莲计时",
+		w:plant_at(4, 3) == fume and fume_lily.lily_growth == 0)
+	w:remove_plant(fume, "shovel")
+	local shell = w:place_preplant { id = "Pumpkin", col = 4, row = 3 }
+	fume_lily.lily_growth = 90
+	w:update_plants(1 / 60)
+	check("空着的南瓜内免费产出大喷菇，保留睡莲和南瓜",
+		w:plant_at(4, 3) == shell and shell.on.kind == "FumeShroom"
+		and shell.on.on == fume_lily and fume_lily.occupant == shell.on and w.sun == sun - 50)
+end
+
+do
+	local level = level_for({ "LilyPad", "DoomShroom", "PeaShooter", "CattailPlant" })
+	level.adventure, level.mushrooms_awake, level.cattail_unlocked = true, true, true
+	level.fertilizer_interval = 70
+	local w = World.new(level)
+	assert(w:plant(2, 3, "LilyPad"))
+	assert(w:plant(2, 3, "DoomShroom"))
+	w:trigger_instant(w:plant_at(2, 3), Rules.plants.DoomShroom)
+	local pad = w:plant_at(2, 3)
+	check("水中毁灭菇爆点留下毁灭睡莲",
+		pad and pad.kind == "LilyPad" and pad.lily_crop == "DoomShroom" and not w:feature_at(2, 3))
+	if pad and pad.lily_crop == "DoomShroom" then
+		check("毁灭睡莲不能被铲除或移动",
+			not w:shovel_target(2, 3) and not w:can_move_plant(2, 3, 3, 3))
+		w:remove_plant(pad, "zombie_damage")
+		check("毁灭睡莲免疫伤害移除", w:plant_at(2, 3) == pad)
+		assert(w:plant(2, 3, "PeaShooter"))
+		w:update_plants(1 / 60)
+		check("毁灭睡莲杀死种在上方的普通植物", w:plant_at(2, 3) == pad)
+		local swimmer = w:spawn_zombie("NormalZombie", 3)
+		swimmer.x = pad.x + 5
+		w:update_zombies(1 / 60)
+		check("毁灭睡莲无法挡住水路僵尸", swimmer.state == "walk" and swimmer.x < pad.x + 5)
+		local giant = w:spawn_zombie("Gargantuar", 2)
+		giant.row, giant.x, giant.y = 3, pad.x + 5, pad.y
+		w:update_zombies(1 / 60)
+		check("毁灭睡莲也不会触发巨人砸击", giant.state == "walk" and not giant.smash_elapsed)
+		local calls, range = 0
+		w.rng = function(n)
+			calls, range = calls + 1, n
+			return 1
+		end
+		pad.doom_pad_wait = 1
+		for _ = 1, 59 do
+			w:update_plants(1 / 60)
+		end
+		check("毁灭睡莲只在其抽取时刻掷骰", calls == 0)
+		w:update_plants(1 / 60)
+		local spawned = w:plant_at(2, 3)
+		check("单株毁灭睡莲按 0.5% 阈值尝试免费生产",
+			calls == 1 and range == 200 and spawned.kind == "DoomShroom" and spawned.on == pad)
+		w:trigger_instant(spawned, Rules.plants.DoomShroom)
+		check("再次爆炸沿用原有毁灭睡莲", w:plant_at(2, 3) == pad and pad.doom_pad_wait < 1.01)
+		local second = w:place_preplant { id = "LilyPad", col = 4, row = 4 }
+		w:dye_lily(second, "DoomShroom")
+		for _ = 1, 60 do
+			w:update_plants(1 / 60)
+		end
+		check("两株毁灭睡莲分摊抽取阈值，仍在等待的新株不抽取",
+			calls == 2 and range == 400 and w:plant_at(4, 4) == second)
+		w:trigger_instant(w:plant_at(2, 3), Rules.plants.DoomShroom)
+		w.fertilizer_stock = 1
+		check("肥料把毁灭睡莲转成猫尾草", w:fertilize(2, 3)
+			and pad._removed and w:plant_at(2, 3).kind == "CattailPlant")
+		check("猫尾草卡也可替换毁灭睡莲", w:plant(4, 4, "CattailPlant")
+			and second._removed and not w:plant_at(4, 4).on)
+	end
+end
+
 if failures > 0 then
 	print(("\nFAILED: %d"):format(failures))
 	os.exit(1)

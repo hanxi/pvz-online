@@ -1873,6 +1873,10 @@ do
 	local pool19_params = SWITCH.params
 	nineteenth_battle:enter(app, pool19_params)
 	local pool19 = nineteenth_battle.world
+	nineteenth_battle.intro_active = false
+	nineteenth_battle:frame(app, 0.25)
+	check("第 19 关首次展示睡莲染色教学时暂停出怪", nineteenth_battle.tips and pool19.time == 0)
+	nineteenth_battle:mouse_button(app, 0, 1, 960, 540)
 	check("首个泳池关是 300 阳光、四条陆路两条水路、一旗",
 		pool19.sun == 300 and pool19.board.key == "Pool" and pool19.board.rows == 6 and pool19.board.cols == 10
 		and pool19:row_all_water(3) and pool19:row_all_water(4) and not pool19:row_has_water(5)
@@ -1890,6 +1894,12 @@ do
 		pool19:tick(1 / 60)
 	end
 	check("白天泳池有天降阳光", #pool19.suns > 0)
+	nineteenth_battle:do_cmd { k = "plant", p = "LilyPad", col = 2, row = 4, card = 6 }
+	nineteenth_battle:do_cmd { k = "plant", p = "SunFlower", col = 2, row = 4, card = 2 }
+	nineteenth_battle.host:advance()
+	local sunflower = pool19:plant_at(2, 4)
+	check("第 19 关在睡莲上种向日葵会把睡莲染色",
+		sunflower and sunflower.kind == "SunFlower" and sunflower.on.lily_crop == "SunFlower")
 	local duck_target = pool19:spawn_zombie("NormalZombie", 3)
 	duck_target.x = pool19.board:col_center(5)
 	for _ = 1, 60 do

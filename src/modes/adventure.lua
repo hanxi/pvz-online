@@ -889,7 +889,7 @@ local stages = {
 		hint = "adventure.doom_lesson", pause_for_hint = true },
 	{ level = seventeenth_lawn, scene = "Night", rewards = { "GloomShroom" }, hint = "adventure.helmet_lesson", pause_for_hint = true },
 	{ level = eighteenth_lawn, scene = "Night", rewards = { "LilyPad" }, hint = "adventure.gloom_lesson", pause_for_hint = true },
-	{ level = nineteenth_lawn, scene = "Pool", rewards = { "Squash" }, hint = "adventure.pool_lesson" },
+	{ level = nineteenth_lawn, scene = "Pool", rewards = { "Squash" }, hint = "adventure.pool_lesson", pause_for_hint = true },
 	{ level = twentieth_lawn, scene = "Pool", rewards = { "ThreePeater" } },
 	{ level = twenty_first_lawn, scene = "Pool", rewards = { "Tanglekelp" } },
 	{ level = twenty_second_lawn, scene = "Pool", rewards = { "Jalapeno" }, hint = "adventure.kelp_lesson" },
@@ -1155,6 +1155,13 @@ function M.assets(level)
 	end
 	if available.FumeShroom and available.DoomShroom then
 		plants[#plants + 1] = "DoomFume"
+	end
+	if available.LilyPad then
+		for _, recipe in ipairs(Rules.lily_fusions) do
+			if available[recipe[1]] and available[recipe[2]] and Rules.plants[recipe[3]] then
+				plants[#plants + 1] = recipe[3]
+			end
+		end
 	end
 	if available.PeaShooter then
 		for _, fusion in ipairs({ "PeaSunflower", "DoubleShooter", "SplitPea", "GatlingPea" }) do

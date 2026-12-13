@@ -305,7 +305,7 @@ end
 -- 预置植物：不耗阳光、不进冷却，直接落格（IZ 与配方关大量使用）。
 -- 客户端同一格可能有层叠条目（睡莲 + 载荷、花盆/南瓜 + 植物），这里按 layer 挂接：
 -- 睡莲先到时载荷站在它上面；若数据把睡莲写在后面，把它补到底座。
-function World:place_preplant(item)
+function World:place_preplant(item, carrier)
 	local def = Rules.plants[item.id]
 	if not def then
 		return nil
@@ -333,7 +333,18 @@ function World:place_preplant(item)
 		pre = true,
 	}
 	self.next_id = self.next_id + 1
-	if not existing then
+	if carrier and carrier.occupant then
+		-- 睡莲可把新产出的植物夹在承托层和同格外壳之间。
+		local cover = carrier.occupant
+		plant.on, plant.occupant = carrier, cover
+		carrier.occupant, cover.on = plant, plant
+		for i, planted in ipairs(self.plants) do
+			if planted == cover then
+				table.insert(self.plants, i, plant)
+				break
+			end
+		end
+	elseif not existing then
 		self.plants[#self.plants + 1] = plant
 		self.grid[key] = plant
 	elseif PLATFORM_LAYER[plant.layer] then
@@ -831,6 +842,90 @@ local function upgrade_plant(self, existing, kind)
 	return plant
 end
 
+function World:dye_lily(lily, kind)
+	lily.lily_crop = kind
+	if kind == "DoomShroom" then
+		lily.lily_growth = 0
+		lily.doom_pad_wait = 91
+	end
+end
+
+function World:grow_lily_crop(lily)
+	local kind, col, row = lily.lily_crop, lily.col, lily.row
+	local target = lily.occupant
+	while target and target.layer ~= "Default" do
+		target = target.occupant
+	end
+	if self:feature_at(col, row) then
+		return
+	end
+	if target then
+		local result = upgrade_result(self.level, target, kind)
+		if not result then
+			for _, recipe in ipairs(Rules.lily_fusions) do
+				local a, b = recipe[1], recipe[2]
+				if a == kind and b == target.kind or b == kind and a == target.kind then
+					result = recipe[3]
+					break
+				end
+			end
+		end
+		if result and Rules.plants[result] then
+			upgrade_plant(self, target, result)
+		end
+	elseif terrain_ok(self, col, row, Rules.plants[kind], lily) then
+		local crop = self:place_preplant({ id = kind, col = col, row = row }, lily)
+		emit(self, { type = "plant", kind = kind, col = col, row = row })
+		self:trigger_battlecry(crop, Rules.plants[kind])
+	end
+end
+
+function World:update_lily(lily, dt)
+	if lily.lily_crop == "DoomShroom" then
+		local occupant = lily.occupant
+		while occupant do
+			local next_plant = occupant.occupant
+			if not Rules.doom_pad_allowed[occupant.kind] and not Rules.plants[occupant.kind].air then
+				self:remove_plant(occupant, "doom_pad", true)
+			end
+			occupant = next_plant
+		end
+		lily.doom_pad_wait = lily.doom_pad_wait - dt
+		if lily.doom_pad_wait <= 1e-9 then
+			lily.doom_pad_wait = lily.doom_pad_wait + 1
+			local count = 0
+			for _, plant in ipairs(self.plants) do
+				if plant.lily_crop == "DoomShroom" then
+					count = count + 1
+				end
+			end
+			if self.rng(200 * count) == 1 then
+				self:grow_lily_crop(lily)
+			end
+		end
+		return
+	end
+	local occupant = lily.occupant
+	while occupant do
+		local kind = occupant.kind
+		if Rules.lily_crops[kind] and not Rules.plants[kind].air then
+			if lily.lily_crop ~= kind then
+				self:dye_lily(lily, kind)
+			end
+			break
+		end
+		occupant = occupant.occupant
+	end
+	if lily.lily_crop and lily.lily_crop ~= "DoomShroom" then
+		lily.lily_growth = (lily.lily_growth or 0) + dt
+		if lily.lily_growth > 90 + 1e-9 then
+			-- 原版先清零再尝试落格，放置失败也重新计时。
+			lily.lily_growth = 0
+			self:grow_lily_crop(lily)
+		end
+	end
+end
+
 local function spawn_equipment(self, kind, source, magnet)
 	local board = self.board
 	local part = {
@@ -1042,6 +1137,10 @@ function World:plant(col, row, kind, slot)
 		end
 		return true
 	end
+	if kind == "CattailPlant" and existing and existing.lily_crop == "DoomShroom" then
+		self:remove_plant(existing, "upgrade")
+		existing = nil
+	end
 
 	local partner, second_pot
 	if self.level.adventure and kind == "CobCannon" then
@@ -1110,6 +1209,17 @@ end
 
 function World:plant_at(col, row)
 	return self.grid[col * 100 + row]
+end
+
+function World:shovel_target(col, row)
+	local plant = self:plant_at(col, row)
+	if not plant then
+		return nil, "这里没有植物"
+	end
+	if plant.lily_crop == "DoomShroom" then
+		return nil, "毁灭睡莲不能铲除"
+	end
+	return plant
 end
 
 -- 只访问右侧和下一行的四个相邻格，每条磁力连线只画一次。
@@ -1193,6 +1303,9 @@ function World:fertilize(col, row)
 	if upgrade then
 		upgrade_plant(self, top, upgrade)
 	elseif can_fertilize_cattail(self, top) then
+		if top.lily_crop == "DoomShroom" then
+			self:remove_plant(top, "upgrade")
+		end
 		self:place_preplant { id = "CattailPlant", col = col, row = row }
 	end
 	self.fertilizer_stock = self.fertilizer_stock - 1
@@ -1211,6 +1324,9 @@ function World:can_move_plant(from_col, from_row, to_col, to_row)
 	local plant = from_col and self:plant_at(from_col, from_row)
 	if not plant then
 		return false, "这里没有植物"
+	end
+	if plant.lily_crop == "DoomShroom" then
+		return false, "毁灭睡莲不能移动"
 	end
 	if self.ladders[plant.col * 100 + plant.row] then
 		return false, "有扶梯的格子不能移动植物"
@@ -1276,7 +1392,7 @@ function World:move_plant(from_col, from_row, to_col, to_row)
 end
 
 function World:remove_plant(plant, reason, keep_occupant)
-	if not plant or plant._removed then
+	if not plant or plant._removed or (plant.lily_crop == "DoomShroom" and reason ~= "upgrade") then
 		return
 	end
 	plant._removed = true
@@ -1457,7 +1573,8 @@ end
 
 -- 承托层（睡莲/花盆）上有植物时，僵尸/子弹先打上面那株；承托层在载荷死掉前不可被选中。
 local function targetable(plant)
-	return not plant._removed and not (PLATFORM_LAYER[plant.layer] and plant.occupant)
+	return not plant._removed and plant.lily_crop ~= "DoomShroom"
+		and not (PLATFORM_LAYER[plant.layer] and plant.occupant)
 end
 
 -- 同一格层叠时按 x 相等比 id：后放的在上层，先被攻击。
@@ -1609,6 +1726,9 @@ end
 
 -- 受伤和被移除分开，调用方可先处理魅惑、啃咬事件和攻击状态。
 local function damage_plant(self, plant, damage, reason)
+	if plant.lily_crop == "DoomShroom" then
+		return
+	end
 	local guard
 	if plant.kind ~= MACHINE_NUT and self.machine_nut_count > 0 then
 		for _, candidate in ipairs(self.plants) do
@@ -2192,15 +2312,20 @@ function World:trigger_instant(plant, def)
 	end
 	-- 原版毁灭菇留弹坑；火爆辣椒清掉整行冰道。
 	if doom then
-		if not self.board:is_water(plant.row, plant.col) then
+		local water = self.board:is_water(plant.row, plant.col)
+		if not water then
 			self:set_feature(plant.col, plant.row, "crater", 180)
 			emit(self, { type = "crater", col = plant.col, row = plant.row })
 		end
 		-- 从顶层移除，避免先删底座时留下悬空植物。
 		local same_tile = self:plant_at(plant.col, plant.row)
-		while same_tile do
+		while same_tile and same_tile.lily_crop ~= "DoomShroom" do
 			self:remove_plant(same_tile)
 			same_tile = self:plant_at(plant.col, plant.row)
+		end
+		if water and self.level.adventure and not same_tile then
+			local lily = self:place_preplant { id = "LilyPad", col = plant.col, row = plant.row }
+			self:dye_lily(lily, "DoomShroom")
 		end
 	elseif effect == "row" then
 		for col = 1, self.board.cols do
@@ -3735,6 +3860,8 @@ function World:update_plants(dt)
 			update_cannon(self, plant, def)
 		elseif self.level.adventure and plant.kind == "DoomFume" then
 			update_doom_fume(self, plant, def)
+		elseif self.level.adventure and plant.kind == "LilyPad" then
+			self:update_lily(plant, dt)
 		elseif plant.kind == "CornUmbrella" then
 			update_corn_umbrella(self, plant)
 		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
@@ -4682,7 +4809,7 @@ local function gargantuar_plant_cells(self, zombie, reach, hits)
 			local has_target, keep_lily = false, false
 			while plant do
 				local def = Rules.plants[plant.kind]
-				if plant.hp > 0 and not def.air and not def.pickaxe_star then
+				if plant.hp > 0 and plant.lily_crop ~= "DoomShroom" and not def.air and not def.pickaxe_star then
 					has_target = true
 					if not hits then
 						return true
@@ -4695,7 +4822,7 @@ local function gargantuar_plant_cells(self, zombie, reach, hits)
 				-- 落锤取受影响格的各层。格内有抗压植物时，原版跳过该格的睡莲。
 				plant = top
 				while plant do
-					if plant.hp > 0 and not Rules.plants[plant.kind].air and not seen[plant]
+					if plant.hp > 0 and plant.lily_crop ~= "DoomShroom" and not Rules.plants[plant.kind].air and not seen[plant]
 						and not (keep_lily and plant.layer == "Lily") then
 						hits[#hits + 1] = plant
 						seen[plant] = true
@@ -4765,7 +4892,7 @@ local function iron_gargantuar_contact(self, zombie, row)
 	local reach = Rules.zombie_attack_range + 14
 	for i = row and row.n or 0, 1, -1 do
 		local plant = row[i]
-		if not plant._removed and plant.hp > 0 then
+		if not plant._removed and plant.hp > 0 and plant.lily_crop ~= "DoomShroom" then
 			local def = Rules.plants[plant.kind]
 			local gap = x - plant.x
 			if plant.span_cells and (gap < -20 or gap > reach) then
@@ -5386,6 +5513,11 @@ function World:hash()
 		mix(q(p.lunge))
 		if p.machine_element then
 			mix(code_of(p.machine_element))
+		end
+		if p.lily_crop then
+			mix(code_of(p.lily_crop))
+			mix(q(p.lily_growth))
+			mix(q(p.doom_pad_wait))
 		end
 		if p.cannon_ready_at then
 			mix(q(p.cannon_ready_at))

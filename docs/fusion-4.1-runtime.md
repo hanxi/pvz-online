@@ -158,8 +158,9 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 ### 染色睡莲
 
 - `LilyPad.FixedUpdate`（`0x2148588`）调用 `MixUpdate`。同格植物的类型在 `0x214801c–0x21480e0` 经分类和白名单检查后写入睡莲的载荷字段，再调用 `ChangeSprite`。白名单包含向日葵、坚果、大喷菇、毁灭菇、窝瓜、三线射手、火爆辣椒和火炬树桩。第 19 关已经能带入前四项。 [睡莲](https://wiki.biligame.com/pvzrh/睡莲) · [冒险第 19 关](https://wiki.biligame.com/pvzrh/冒险模式_第19关)
-- 普通染色睡莲由 `SummonUpdate`（`0x2147c9c`）累加 `deltaTime × growSpeed`。严格超过 90 时清零计时，再用载荷类型向原格发起一次 `CreatePlant.SetPlant`。种植结果由格上已有植物与融合规则决定。默认速度为 1。通过 `AdvantureData.GetResult(25, 1)` 的奖励检查后速度额外增加 0.2，对应约 75 秒达到阈值。 [睡莲](https://wiki.biligame.com/pvzrh/睡莲)
-- 毁灭菇载荷走 `DoomUpdate.MoveNext`（`0x21486c4`）。先等待 90000 毫秒，其后每 1000 毫秒抽取一次。给定同类列表中有 `N` 株毁灭菇载荷睡莲，单株抽中阈值为 `0.005 / N`，在 `0x2148c68–0x2148ce0` 比较后决定是否尝试在原格生产毁灭菇。Lua 的染色、产出与格上植物交互仍待接入。 [睡莲](https://wiki.biligame.com/pvzrh/睡莲)
+- 普通染色睡莲由 `SummonUpdate`（`0x2147c9c`）累加 `deltaTime × growSpeed`。严格超过 90 时清零计时，再用载荷类型向原格发起一次 `CreatePlant.SetPlant`。Lua 在空位产出新株，有匹配配方时融合，失败时也重计。默认速度为 1。通过 `AdvantureData.GetResult(Pool1, First)` 的星辉冒险奖励检查后，4.1 的静态值额外增加 0.2，对应约 75 秒达到阈值。这项星辉奖励暂未接入 Lua。 [睡莲](https://wiki.biligame.com/pvzrh/睡莲)
+- 毁灭菇载荷走 `DoomUpdate.MoveNext`（`0x21486c4`）。先等待 90000 毫秒，其后每 1000 毫秒抽取一次。给定同类列表中有 `N` 株毁灭菇载荷睡莲，单株抽中阈值为 `0.005 / N`，在 `0x2148c68–0x2148ce0` 比较后决定是否尝试在原格生产毁灭菇。`BoardAction.SetPit`（`0x209a4c8–0x209a4e8`）在水路创建睡莲。`MixUpdate` 的 `0x2148038–0x2148080` 清除同格不兼容的普通载荷，`0x2148324–0x2148368` 关闭碰撞。Lua 中毁灭睡莲免伤、无法铲除或移动，猫尾草卡和肥料可以替换它。 [睡莲](https://wiki.biligame.com/pvzrh/睡莲)
+- Lua 用现有植物图标标记睡莲对应的载荷。自动融合覆盖当前战斗配方与已核对的常见载荷配方。巨型坚果等缺少运行时实体的融合产物及其他尚未接入的配方仍待补齐。
 
 ### 普通扶梯的架设、回收和修补
 

@@ -380,6 +380,9 @@ function Actors:draw_plants(batch, world, placeholder, cw)
 				placeholder(batch, plant, y)
 			end
 		end
+		if plant.lily_crop then
+			draw_portrait(batch, self:appearance(plant.lily_crop), plant.x + 0.22 * cw, y - 1, 0.19 * self.plant_h)
+		end
 	end
 end
 

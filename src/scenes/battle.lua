@@ -2018,8 +2018,9 @@ function M:mouse_button(app, button, state, x, y)
 		if not col then
 			return
 		end
-		if not self.world:plant_at(col, row) then
-			toast(self, "这里没有植物")
+		local target, reason = self.world:shovel_target(col, row)
+		if not target then
+			toast(self, reason)
 			audio.play "error"
 			return
 		end
