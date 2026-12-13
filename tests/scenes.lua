@@ -364,6 +364,58 @@ do
 		check("预置植物落地", #scene.world.plants > 0, tostring(#scene.world.plants))
 		check("有绘制调用", draws > 0, tostring(draws))
 
+		-- 从真实战斗帧记录每一行提交的贴图与位置。
+		do
+			local sprites = require "src.view.sprites"
+			local get = sprites.get
+			local add, layer = fake_batch.add, fake_batch.layer
+			local cart, boat = 90002, 90003
+			local ids = { fx_mower = cart, fx_mower_pool_cleaner = boat }
+			sprites.get = function(name)
+				return ids[name] or get(name)
+			end
+			local records, draw_x, draw_y
+			fake_batch.layer = function(_, s, x, y)
+				draw_x, draw_y = x, y
+				layer(fake_batch, s, x, y)
+			end
+			fake_batch.add = function(_, prim, ...)
+				if prim == cart or prim == boat then
+					records[#records + 1] = { id = prim, x = draw_x, y = draw_y }
+				end
+				add(fake_batch, prim, ...)
+			end
+			scene.intro_active = false
+			local mower = scene.world.mowers[3]
+			local start_x = mower.x
+			local ok, err = pcall(function()
+				records = {}
+				scene:frame(app, 0)
+				local drawn = {}
+				for row, record in ipairs(records) do
+					drawn[row] = record.id
+				end
+				check("泳池只有第 3、4 行画小游艇", table.concat(drawn, ",")
+					== table.concat({ cart, cart, boat, boat, cart, cart }, ","))
+
+				local idle = records[3]
+				records = {}
+				mower.used, mower.active = true, true
+				scene:frame(app, 0)
+				local active = records[3]
+				check("启动后小游艇随逻辑位置前进", idle and active and active.id == boat
+					and active.x > idle.x and active.y == idle.y)
+				records = {}
+				mower.active = false
+				scene:frame(app, 0)
+				check("清扫结束后隐藏小游艇", #records == 5)
+			end)
+			sprites.get = get
+			fake_batch.add, fake_batch.layer = add, layer
+			mower.used, mower.active, mower.x = false, false, start_x
+			check("割草机和小游艇绘制不崩", ok, tostring(err))
+		end
+
 		-- 收阳光：逻辑立即入账，表现层先飞回 HUD，落地后才把数字补上。
 		scene.intro_active = false
 		local sun = scene.world:spawn_sun(520, 420, 0, 25)

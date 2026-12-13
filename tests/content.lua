@@ -130,6 +130,9 @@ do
 		check("atlas 含 " .. name, info ~= nil and info.w > 0,
 			info and ("%s %dx%d"):format(info.bundle, info.w, info.h) or "nil")
 	end
+	local cleaner = atlas and atlas.fx_mower_pool_cleaner
+	check("小游艇随 battle_00 加载", cleaner and cleaner.bundle == "battle_00"
+		and cleaner.w > 0 and cleaner.h > 0)
 
 	-- 卡面命名：cards 包的条目名必须直接是实体 key——HUD 走 sprites.get(card.kind)，
 	-- 一旦打包名带上 ui_/fx_ 前缀或写错别名，卡面就只剩底卡与价格。

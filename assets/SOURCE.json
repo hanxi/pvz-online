@@ -33,6 +33,7 @@
   "fonts": "系统字体优先；工程内保留完整 NotoSansSC-Regular.ttf（SIL OFL）作为源，make font 按游戏文案裁成 build/fonts/NotoSansSC-Regular.ttf，只有裁后文件进 runtime",
   "fontSource": "https://github.com/google/fonts/tree/main/ofl/notosanssc （Noto Sans SC，SIL OFL 1.1；源文件为静态 Regular TTF）",
   "notes": "webp 由 tools/pack_atlas.py 构建期转 PNG；copyright 归游戏方，仅非商业同人研究",
+  "originalArt": ["fx/mower/pool_cleaner.png"],
   "apkBackfill": {
     "at": "2026-12-11",
     "tool": "tools/import_apk_rigs.py（曲线解码 tools/decode_curves.py；APK 放 tmp/pvz4.1.apk，--self-check 自检、--write 落盘）",

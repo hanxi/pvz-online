@@ -33,8 +33,9 @@ local M = {}
 local HOVER_OK = 0x33ffe066
 local HOVER_BAD = 0x55ff4444
 
--- 玩法美术（割草机随特效包进战斗）；UI 切片已不再使用。
+-- 割草机和小游艇随战斗特效包加载。
 local MOWER_ART = "fx_mower"
+local POOL_CLEANER_ART = "fx_mower_pool_cleaner"
 -- 阳光是三层叠图（Sun3+Sun2+Sun1），缩放按外层星芒直径算，见 src/view/sun.lua。
 local SUN_SIZE = 96
 -- 收阳光：从原位置沿弧线飞向 HUD 太阳图标，落地后才把数字补上。
@@ -640,30 +641,31 @@ local function draw_background(self, batch)
 end
 
 local function draw_mowers(self, batch, world)
-	-- IZ 关没有割草机（world.mowers = {}），不能按下标去取
-	-- assets/fx/mower/mower.webp（图集名 fx_mower）；缺图时退回彩色 quad 占位
-	local icon = sprites.get(MOWER_ART)
-	local iw, ih = sprites.size(MOWER_ART)
-	-- 大小按格子走：客户端的割草机差不多一格宽（以前写死 58×40，只有小方块那么大）
-	local mw = self.board.cw * 0.96
-	local mh = self.board.ch * 0.66
-	-- mower.x 是碰撞用的逻辑位置，从草坪左沿 -46 起步向右滚；图里的车身在画面右半，
-	-- 所以把图的右缘钉在「第一列左沿 + cw*0.14」上，滚动时整张图跟着逻辑位置走。
-	local home = self.board.left - 46
-	for row = 1, self.board.rows do
-		local mower = world.mowers[row]
-		if mower and (not mower.used or mower.active) then
-			local y = self.board:row_bottom(row)
+	local board = self.board
+	local mw = board.cw * 0.96
+	local mh = board.ch * 0.66
+	-- 逻辑起点在左沿外 46px，贴图右缘按同样的位移推进。
+	local home = board.left - 46
+	local right = board.left + board.cw * 0.14
+	for _, mower in ipairs(world.mowers) do
+		if not mower.used or mower.active then
+			local row = mower.row
+			local water = board:row_is_water(row)
+			local art = water and POOL_CLEANER_ART or MOWER_ART
+			local icon = sprites.get(art)
+			local iw, ih = sprites.size(art)
+			local bottom = board:row_bottom(row)
 			if icon and iw > 0 and ih > 0 then
 				local s = math.min(mw / iw, mh / ih)
-				local x = self.board.left + self.board.cw * 0.14 - mw + (mower.x - home)
-				batch:layer(s, x, y - 6 - ih * s)
+				local x = right + (mower.x - home) - iw * s
+				local y = water and bottom - (board.ch + ih * s) / 2 or bottom - 6 - ih * s
+				batch:layer(s, x, y)
 				batch:add(icon, 0, 0)
 				batch:layer()
-			else
+			elseif not water then
 				local x = mower.x - 2
-				batch:add(self.mower_body, x, y - 40)
-				batch:add(self.mower_top, x, y - 36)
+				batch:add(self.mower_body, x, bottom - 40)
+				batch:add(self.mower_top, x, bottom - 36)
 			end
 		end
 	end

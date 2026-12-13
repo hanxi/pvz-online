@@ -128,7 +128,7 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
   和预置。Explore 波次缺省时采用首波 15 秒、波间 30 秒，并按当前波血量缩短倒计时。42 个传送带关保留源卡池的重复条目。
   IZ 支持红线落点、逐口扣脑子血量与按枚掉落阳光。 [IZ 玩法与基准](docs/iz-balance.md)
 - **战斗表现**：左右扫场入场 + 准备/安放/开战大字；种植无入土动画，满尺寸落位并喷崩土粒子；
-  选卡后骨架首帧跟随光标；枪口火光、命中与爆炸特效；割草机、三层太阳。
+  选卡后骨架首帧跟随光标；枪口火光、命中与爆炸特效；陆路割草机、水路小游艇、三层太阳。
   入场可用 `PVZ_SKIP_INTRO=1` 跳过。
 - **场景几何**：20 个场景（19 张背景；5~7 行、泳池水格、屋顶斜坡），
   `src/core/scenes.lua` + `src/core/board.lua` 提供网格与落点。
@@ -345,6 +345,7 @@ Animator，只能导 rest pose（静态姿势，不播动画）。
 ## 许可
 
 代码（`src/`、`clibs/`、`tools/`、`tests/`、`website/`、`Makefile`、`run.sh`）以 MIT 授权，
-见 [LICENSE](LICENSE)。`assets/`、`data/` 解包自《植物大战僵尸》客户端与 wiki，
+见 [LICENSE](LICENSE)。除 [素材清单](assets/SOURCE.json) 标明的项目原创美术外，
+`assets/`、`data/` 的游戏内容解包自《植物大战僵尸》客户端与 wiki，
 版权归原权利方，仅供非商业同人学习，不随 MIT 授权；`assets/fonts/NotoSansSC-Regular.ttf`
 按 SIL OFL 1.1 授权。`3rd/` 下各库版权见其仓库。
