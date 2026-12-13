@@ -9,6 +9,7 @@
     "DoomTorch-2": "DoomTorch",
     "MachineNut-3": "MachineNut",
     "UltimateSeaShroom-3": "UltimateSeaShroom",
+    "LaternMagnet": "LanternMagnet",
 
     "_known_gap_note": "下面 44 个是 297 关卡池/预置里出现过、但 anim-rigs 全量 1559 套里没有对应文件的纯数据实体（新版融合体/塔防变体）。确认无美术，不做瞎映射，运行时可玩但无外观；补到美术后删掉对应行即可。",
     "BigGatling": null,
@@ -28,7 +29,6 @@
     "JalaPeashooter": null,
     "Jalakelp": null,
     "LanternUmbrella": null,
-    "LaternMagnet": null,
     "MagnetMelon": null,
     "PeaNut": null,
     "PickaxeStar": null,

@@ -553,6 +553,58 @@ do
 	end
 end
 
+H.section("流光磁力菇")
+do
+	for _, recipe in ipairs({ { "Magnetshroom", "Plantern" }, { "Plantern", "Magnetshroom" } }) do
+		local level = H.level({ scene = "NightPool", deck = recipe, sun = 150 })
+		level.adventure = true
+		local w = require("src.battle.world").new(level)
+		local base = H.plant(w, recipe[1], 8, 2)
+		local ok = w:plant(8, 2, recipe[2])
+		local fused = w:plant_at(8, 2)
+		H.check("路灯花与磁力菇可双向叠种，按材料卡价扣阳光",
+			ok and base._removed and fused.kind == "LaternMagnet" and w.sun == 25)
+		H.tick_once(w)
+		local cleared = 0
+		for _, cloud in ipairs(w.fog) do
+			if not cloud.covered then
+				cleared = cleared + 1
+			end
+		end
+		H.check("流光磁力菇照亮本格和相邻四格", cleared == 5)
+	end
+end
+
+do
+	local light_cells = { { 4, 1 }, { 5, 1 }, { 6, 1 }, { 4, 2 } }
+	local ranges = { 200, 500, 600, 700, 700 }
+	local digestion = { 15, 11, 7.5, 5, 5 }
+	for light = 0, 4 do
+		local w = H.world({ scene = "NightPool", deck = { "LaternMagnet", "Plantern" } })
+		local magnet = H.plant(w, "LaternMagnet", 5, 2)
+		for i = 1, light do
+			w:place_preplant { id = "Plantern", col = light_cells[i][1], row = light_cells[i][2] }
+		end
+		local radius = ranges[light + 1] / 135
+		local target = H.spawn(w, "BucketZombie", 2)
+		local outside = H.spawn(w, "BucketZombie", 2)
+		local door = H.spawn(w, "DoorZombie", 2)
+		local flyer = H.spawn(w, "BalloonZombie", 2)
+		local other_row = H.spawn(w, "NormalZombie", 3)
+		target.x = magnet.x + w.board.cw * (radius - 0.05)
+		outside.x = magnet.x - w.board.cw * (radius + 0.05)
+		door.x = target.x + w.board.cw * 0.4
+		flyer.x, other_row.x, other_row.y = target.x, target.x, target.y
+		w:update_plant_tags(magnet, Rules.plants.LaternMagnet, 1 / 60)
+		H.check(("%d 级光照采用对应吸取半径和消化时间"):format(light),
+			target.armor_hp == 0 and outside.armor_hp > 0 and magnet.magnet_timer == digestion[light + 1])
+		H.check(("%d 级光照仅在二级起对同一行地面目标产生光爆"):format(light),
+			door.armor2_hp == Rules.zombies.DoorZombie.armor2
+			and door.hp == door.max_hp - (light >= 2 and 200 or 0)
+			and flyer.hp == flyer.max_hp and other_row.hp == other_row.max_hp)
+	end
+end
+
 H.section("小丑王和铁桶坚果气球")
 do
 	local w = H.world({ scene = "Night", deck = { "WallNut" } })

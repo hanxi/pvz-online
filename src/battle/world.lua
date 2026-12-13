@@ -539,10 +539,11 @@ local function upgrade_result(level, existing, kind)
 		if pea_recipe and pea_recipe[kind] and Rules.plants[pea_recipe[kind]] then
 			return pea_recipe[kind]
 		end
-		if kind == "Magnetshroom" and Rules.magnet_fusions[existing.kind] then
-			return Rules.magnet_fusions[existing.kind]
-		elseif kind == "Cactus" and existing.kind == "Magnetshroom" then
-			return "MagnetCactus"
+		-- 海磁力菇需要海蘑菇作底座，其余配方允许交换底座。
+		local material = kind == "Magnetshroom" and existing.kind
+			or existing.kind == "Magnetshroom" and kind ~= "SeaShroom" and kind
+		if material and Rules.magnet_fusions[material] then
+			return Rules.magnet_fusions[material]
 		end
 		if level.money and kind == "Marigold" and SILVER_FUSIONS[existing.kind] then
 			return SILVER_FUSIONS[existing.kind]
@@ -2978,6 +2979,12 @@ end
 
 local MAGNET_RADIUS_SQ = (400 / 135) ^ 2
 local MAGNET_FATAL_ARMOR = { BucketNutZombie = true, IronBalloonZombie = true, TallNutFootballZombie = true }
+local LUMOS_MAGNET = {
+	[0] = { radius_sq = (200 / 135) ^ 2, rows = 2, digest = 15 },
+	[1] = { radius_sq = (500 / 135) ^ 2, rows = 3, digest = 11 },
+	[2] = { radius_sq = (600 / 135) ^ 2, rows = 4, digest = 7.5 },
+	[3] = { radius_sq = (700 / 135) ^ 2, rows = 5, digest = 5 },
+}
 
 local function magnet_equipment(zombie)
 	local kind = zombie.kind
@@ -3009,6 +3016,13 @@ local function update_magnet(self, plant, dt, basic)
 	if plant.kind == "SeaMagnet" and (plant.magnet_timer or 0) > 0 then
 		plant.magnet_digested = math.min((plant.magnet_digested or 0) + 1, 3)
 	end
+	local light = plant.kind == "LaternMagnet" and Fog.light_at(self.plants, plant.col, plant.row)
+	local radius_sq, rows = MAGNET_RADIUS_SQ, 2
+	local digest = plant.magnet_digested == 3 and 10 or 15
+	if light then
+		local params = LUMOS_MAGNET[math.min(3, light)]
+		radius_sq, rows, digest = params.radius_sq, params.rows, params.digest
+	end
 	local best, equipment, distance
 	for _, zombie in ipairs(self.zombies) do
 		local item = hostile(zombie) and magnet_equipment(zombie)
@@ -3016,7 +3030,7 @@ local function update_magnet(self, plant, dt, basic)
 			local dx = (zombie.x - plant.x) / self.board.cw
 			local dy = (zombie.y - plant.y) / self.board.ch
 			local gap = basic and dx * dx + dy * dy or math.abs(dx)
-			local within = basic and gap <= MAGNET_RADIUS_SQ and math.abs(zombie.row - plant.row) <= 2
+			local within = basic and gap <= radius_sq and math.abs(zombie.row - plant.row) <= rows
 				or not basic and gap <= 3.5 and math.abs(dy) <= 1
 			if within and (not distance or gap < distance) then
 				best, equipment, distance = zombie, item, gap
@@ -3028,7 +3042,7 @@ local function update_magnet(self, plant, dt, basic)
 		for key, ladder in pairs(self.ladders) do
 			local dy = ladder.row - plant.row
 			local gap = (ladder.col - plant.col) ^ 2 + dy ^ 2
-			if gap <= MAGNET_RADIUS_SQ and math.abs(dy) <= 2 and
+			if gap <= radius_sq and math.abs(dy) <= rows and
 				(not distance or gap < distance or (gap == distance and ladder_key and key < ladder_key)) then
 				ladder_key, distance, ladder_id = key, gap, ladder
 			end
@@ -3039,22 +3053,36 @@ local function update_magnet(self, plant, dt, basic)
 		return
 	end
 	if basic then
-		plant.magnet_timer = plant.magnet_digested == 3 and 10 or 15
+		plant.magnet_timer = digest
 	end
 	if ladder_key then
 		self.ladders[ladder_key] = nil
-		emit(self, { type = "magnet", kind = "LadderZombie", row = ladder_id.row, x = ladder_id.x, y = ladder_id.y })
-		return
-	end
-	-- 总池扣掉被吸走的护甲血量，保留其他护甲与本体。
-	if equipment == "first" then
+	elseif equipment == "first" then
+		-- 总池扣掉被吸走的护甲血量，保留其他护甲与本体。
 		best.hp = best.hp - (best.armor_hp - best.armor2_hp)
 		best.armor_hp = best.armor2_hp
 	elseif equipment == "second" then
 		best.hp = best.hp - best.armor2_hp
 		best.armor_hp = best.armor_hp - best.armor2_hp
 		best.armor2_hp = 0
-	elseif best.kind == "IronGargantuar" then
+	end
+	local target = ladder_id or best
+	if light and light >= 2 then
+		emit(self, { type = "magnet_flash", x = target.x, y = target.y - self.board.ch * 0.45 })
+		for index = 1, #self.zombies do
+			local zombie = self.zombies[index]
+			if zombie.row == target.row and flat_target(self, zombie, false)
+				and in_circle(self, target, zombie, 100 / 135) then
+				damage_zombie(self, zombie, Rules.plants.LaternMagnet.dmg, "magnet", true)
+			end
+		end
+	end
+	emit(self, { type = "magnet", kind = ladder_id and "LadderZombie" or best.kind,
+		row = target.row, x = target.x, y = target.y })
+	if ladder_key then
+		return
+	end
+	if best.kind == "IronGargantuar" then
 		best.hp = math.min(best.hp, best.max_hp // 3)
 	elseif best.kind == "MinerZombie" then
 		best.underground = false
@@ -3062,7 +3090,6 @@ local function update_magnet(self, plant, dt, basic)
 		best.vault_blocked = true
 	end
 	best.metal = false
-	emit(self, { type = "magnet", kind = best.kind, row = best.row, x = best.x, y = best.y })
 	if best.hp <= 0 or MAGNET_FATAL_ARMOR[best.kind] then
 		kill_zombie(self, best, "magnet")
 	end
@@ -3076,7 +3103,7 @@ function World:update_plant_tags(plant, def, dt)
 		plant.silenced = plant.silenced - dt
 		return
 	end
-	if plant.kind == "Magnetshroom" or plant.kind == "SeaMagnet" then
+	if plant.kind == "Magnetshroom" or plant.kind == "SeaMagnet" or plant.kind == "LaternMagnet" then
 		update_magnet(self, plant, dt, true)
 	elseif def.magnet and plant.kind ~= "MagnetStar" and plant.kind ~= "MagnetCactus" then
 		-- 其他磁力分支沿用原有吸取周期，等单株规则核对后再细分。

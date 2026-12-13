@@ -415,6 +415,7 @@ do
 		local scenarios = {
 			{ level = assert(Adventure.plan(26, 25, { 1 })), kinds = { "Caltrop", "SpikeRock" } },
 			{ level = assert(Adventure.plan(27, 26)), kinds = { "ThreePeater", "TorchWood", "LilyPad", "Tanglekelp" } },
+			{ level = assert(Adventure.plan(36, 35)), kinds = { "Plantern", "Magnetshroom", "LaternMagnet" } },
 		}
 		for _, spec in ipairs(scenarios) do
 			local need = assets.level_need(nil, Adventure.assets(spec.level))
@@ -424,9 +425,9 @@ do
 			end
 			for _, kind in ipairs(spec.kinds) do
 				local unit = assert(stream.entities[kind])
-				check("冒险预载由肥料或传送带带入的骨架 " .. kind, unit.rig and files[unit.rig] == true)
+				check("冒险预载可带入或融合的骨架 " .. kind, unit.rig and files[unit.rig] == true)
 				for _, pack in ipairs(unit.bundles) do
-					check("冒险预载由肥料或传送带带入的素材 " .. kind .. " " .. pack,
+					check("冒险预载可带入或融合的素材 " .. kind .. " " .. pack,
 						files[("build/atlas/%s.dl"):format(pack)] == true)
 				end
 			end

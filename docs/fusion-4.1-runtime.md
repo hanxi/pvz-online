@@ -81,6 +81,19 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 
 `AttrackItem` 在 `0x214ebd0–0x214ebdc` 写入消化倒计时。`Plant.UpdateAttributeCountdown` 在倒计时归零时触发属性回调，`SeaMagnet.AttributeEvent`（`0x216b078`）在回调中累计消化次数，第三件消化完毕后才写入 10 秒，作用于第四件及以后。`Fertilize.Upgrade`（`0x230bec8–0x230bee0`）把正数倒计时限制在 0.5 秒以内，完成回调仍由计时器触发。Lua 已结算拆除与消化，铁器作为可拖拽物的表现和融合交互仍待接入。 [磁力菇](https://wiki.biligame.com/pvzrh/磁力菇) · [海磁力菇](https://wiki.biligame.com/pvzrh/海磁力菇)
 
+### 流光磁力菇的光照和光爆
+
+`LanternMagnet.MagnetUpdate`（`0x21415d4`）在消化计时归零后调用 `SetRange`（`0x2141618`），按当时的光照等级选择吸取半径与下一次消化时间。吸取沿用基础磁力菇的范围查询，并检查目标行差。光照变化会影响下一次吸取。
+
+| 光照等级 | 查询半径（Unity 单位） | 最大行差 | 消化时间（秒） |
+| --- | --- | --- | --- |
+| 0 | 2 | 2 | 15 |
+| 1 | 5 | 3 | 11 |
+| 2 | 6 | 4 | 7.5 |
+| 3 及以上 | 7 | 5 | 5 |
+
+`AttrackItem`（`0x21416bc`）在二级光照起以铁器吸取位置为中心，查询半径 1 Unity 单位，向同一行可攻击的地面敌人造成 200 点穿过二类防具的伤害。Lua 以僵尸或梯子的棋盘坐标为中心，并用已有闪光表现光爆。流光磁力菇的关卡资源使用 `LaternMagnet`，APK 类型名为 `LanternMagnet`。它按小路灯分类照亮本格及上下左右，附近的路灯花提供吸取所需的光照等级。 [流光磁力菇](https://wiki.biligame.com/pvzrh/流光磁力菇)
+
 ## 冒险机械保龄球与机械坚果
 
 下列数值来自 4.1 ARM64 指令，地址为相对 `libil2cpp.so` 的 RVA。本轮复核采用静态分析。原版的碰撞体尺寸、屋顶落点和动画时序仍需实机测量。

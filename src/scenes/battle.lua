@@ -1268,7 +1268,7 @@ function M:fx_from_event(ev)
 		self:spawn_fx(kind, ev.x, ev.y, scale, 0.3)
 	elseif ev.type == "explode" then
 		self:spawn_fx("explode", ev.x, ev.y, 2.2, 0.5)
-	elseif ev.type == "hammer" or ev.type == "gold_power" or ev.type == "umbrella" then
+	elseif ev.type == "hammer" or ev.type == "gold_power" or ev.type == "umbrella" or ev.type == "magnet_flash" then
 		self:spawn_fx("flash", ev.x, ev.y, 1.4, 0.35)
 	elseif ev.type == "freeze" then
 		self:spawn_fx("freeze", ev.x, ev.y, 2.0, 0.4)

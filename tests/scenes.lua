@@ -2189,7 +2189,8 @@ do
 		select:frame(app, 0)
 		local want = {
 			PeaShooter = true, SunFlower = true, LilyPad = true, SeaShroom = true, Tanglekelp = true,
-			Cactus = true, Blover = true, StarFruit = true, SmallPuff = true, Magnetshroom = true,
+			Cactus = true, Blover = stage == 34, StarFruit = true, SmallPuff = true, Magnetshroom = true,
+			Plantern = stage == 35,
 		}
 		local picks = {}
 		for i, card in ipairs(select.cards) do
@@ -2210,6 +2211,36 @@ do
 			battle:close_tips()
 			battle:frame(app, 0)
 			check("关闭磁力说明后战斗时钟推进", w.time > 0)
+			for _, card in ipairs(battle.hud.cards) do
+				if card.kind == "Plantern" then
+					battle:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
+					break
+				end
+			end
+			local x = w.board:col_center(3)
+			local y = w.board:row_bottom(2) - w.board.ch / 2
+			battle:mouse_button(app, 0, 1, x, y)
+			battle.host:advance()
+			battle:frame(app, 0)
+			check("第 35 关从顶栏选路灯花叠在预置磁力菇上",
+				w:plant_at(3, 2).kind == "LaternMagnet" and w.sun == 125)
+			w:place_preplant { id = "Plantern", col = 2, row = 1 }
+			w:place_preplant { id = "Plantern", col = 3, row = 1 }
+			local target = assert(w:spawn_zombie("BucketZombie", 2))
+			local target_x = w.board:col_center(6)
+			target.x = target_x
+			battle:frame(app, 0)
+			local flash
+			for _, effect in ipairs(battle.fx) do
+				if effect.kind == "flash" and effect.x == target_x then
+					flash = effect
+					break
+				end
+			end
+			check("第 35 关二级光照吸走铁桶并在目标处提交光爆",
+				target.armor_hp == 0 and target.hp == 70 and flash ~= nil)
+			battle:enter(app, { adventure_stage = stage, picks = picks })
+			w = battle.world
 		end
 		finish_adventure(battle, nil, late_fog_defense)
 		check(("第 %d 关清场并结算奖励"):format(stage),
