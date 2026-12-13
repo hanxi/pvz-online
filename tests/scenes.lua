@@ -2030,6 +2030,81 @@ do
 	check("重启后保存第 30 关进度，锤子没有进入种子卡槽",
 		Save.adventure_cleared() == 30 and #Adventure.cards(30) == #Adventure.cards(29))
 
+	local function late_fog_defense(w)
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and not zombie.charmed then
+				local x = math.floor(zombie.x)
+				local y = math.floor(zombie.y - w.board.ch * 0.45)
+				if (zombie.x < w.board:col_center(2) or zombie.kind == "DoorZombie" or zombie.kind == "KirovZombie"
+					or (zombie.kind == "MinerZombie" and not zombie.underground))
+					and w:hammer(x, y) then
+					return
+				end
+				if zombie.flying and zombie.kind == "BalloonZombie" then
+					for col = 2, 4 do
+						if w:plant(col, 6, "Blover") then
+							return
+						end
+					end
+				elseif not zombie.flying and not zombie.underground then
+					local col, row = w.board:cell_at(zombie.x - w.board.cw, zombie.y - 1)
+					if col and not w:plant_at(col, row) and w:plant(col, row, "SmallPuff") then
+						return
+					end
+				end
+			end
+		end
+		if not w:plant_at(2, 4) and w:plant(2, 4, "SeaShroom") then
+			return
+		end
+		fog_defense(w)
+	end
+
+	for offset, reward in ipairs({ "Blover", "StarFruit", "Pumpkin" }) do
+		local stage = 30 + offset
+		local select = setmetatable({}, { __index = SeedSelect })
+		select:enter(app)
+		select:frame(app, 0)
+		local want = {
+			PeaShooter = true, SunFlower = true, LilyPad = true, SeaShroom = true, Tanglekelp = true,
+			Squash = true, Cactus = true, Blover = true, StarFruit = true, SmallPuff = true,
+		}
+		local picks = {}
+		for i, card in ipairs(select.cards) do
+			if want[card.kind] and not card.secondary then
+				picks[#picks + 1] = i
+			end
+		end
+		check(("读档后可从正常选卡进入第 %d 关"):format(stage), select.stage == stage and #picks == 7 + offset)
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, { adventure_stage = stage, picks = picks })
+		local w = assert(battle.world)
+		check(("第 %d 关启用锤子且保留预期旗数"):format(stage), w.hammer_ready_at == 0
+			and battle.hud:hammer_at(1470, 105) and flag_count(w) == (stage == 31 and 2 or 3))
+		if stage == 31 then
+			battle.intro_active, battle.tips = false, nil
+			battle:key(app, 52, 1)
+			check("第 31 关按 4 拿起锤子", battle.tool == "hammer")
+			local z = assert(w:spawn_zombie("NormalZombie", 2))
+			z.x = w.board:col_center(6)
+			battle:mouse_button(app, 0, 1, z.x, z.y - w.board.ch * 0.45)
+			battle.host:advance()
+			check("点击战场经输入命令落锤并进入冷却", z.state == "die" and battle.tool == nil
+				and w.hammer_ready_at - w.time > 59.9)
+			battle:mouse_button(app, 0, 1, 1470, 105)
+			check("冷却中点击锤子仍不可选", battle.tool == nil)
+			battle:enter(app, { adventure_stage = stage, picks = picks })
+			w = battle.world
+		end
+		finish_adventure(battle, nil, late_fog_defense)
+		check(("第 %d 关清场并解锁 %s"):format(stage, reward),
+			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
+		Save.reset()
+	end
+	local cards = Adventure.cards(33)
+	check("第 33 关读档保留南瓜主副卡", Save.adventure_cleared() == 33
+		and cards[#cards - 1].kind == "Pumpkin" and cards[#cards].secondary)
+
 	Save.clear_progress()
 	check("清除进度同时重置冒险解锁", Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
 

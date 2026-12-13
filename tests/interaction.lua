@@ -322,6 +322,77 @@ do
 	H.check("磁力菇吸走无防具血池的玩偶匣并阻止自爆", not disarmed.metal and disarmed.state ~= "die")
 end
 
+H.section("锤子")
+do
+	local host = require "src.battle.host"
+	local level = H.level({ scene = "Day" })
+	local World = require "src.battle.world"
+	local locked = World.new(level)
+	H.check("锤子在未解锁的战斗中拒绝命令", not host.apply_cmd(locked, { k = "hammer", x = 900, y = 460 }))
+	level.hammer_enabled = true
+	local w = World.new(level)
+	local front = H.spawn(w, "NormalZombie", 2)
+	local back = H.spawn(w, "BucketZombie", 2)
+	local balloon = H.spawn(w, "BalloonZombie", 2)
+	local distant = H.spawn(w, "NormalZombie", 5)
+	local ally = H.spawn(w, "NormalZombie", 2)
+	local center = w.board:col_center(6)
+	front.x, back.x, balloon.x, distant.x, ally.x = center, center + 50, center + 70, center, center
+	ally.charmed = true
+	local x, y = math.floor(center), math.floor(front.y - w.board.ch * 0.45)
+	H.check("棋盘外的落锤被拒绝且不会进入冷却", not host.apply_cmd(w, { k = "hammer", x = -1, y = y })
+		and w.hammer_ready_at == 0)
+	H.check("锤子范围击中多个敌人，保留范围外及魅惑单位",
+		host.apply_cmd(w, { k = "hammer", x = x, y = y }) and front.state == "die" and back.state == "die"
+		and distant.state ~= "die" and ally.state ~= "die")
+	H.check("锤子打破气球但保留陆路本体", not balloon.flying and balloon.hp == 270)
+	H.check("冷却未到不能落锤", not host.apply_cmd(w, { k = "hammer", x = x, y = y }) and w.hammer_ready_at == 60)
+	w.time = 60
+	H.check("满 60 秒重新可用", host.apply_cmd(w, { k = "hammer", x = x, y = y }) and w.hammer_ready_at == 120)
+end
+
+H.section("矿工与飞艇")
+do
+	local w = H.world({ scene = "Night", deck = { "PeaShooter", "WallNut", "Magnetshroom" } })
+	local pea = H.plant(w, "PeaShooter", 2, 2)
+	local front = H.plant(w, "WallNut", 6, 2)
+	local miner = H.spawn(w, "MinerZombie", 2)
+	miner.x = front.x + 10
+	H.tick(w, 1)
+	H.check("地下矿工越过植物且避开普通射手", miner.underground and front.hp == front.max_hp
+		and miner.x < front.x and miner.hp == miner.max_hp and #w.projectiles == 0)
+	miner.x = w.board.left + 9
+	H.tick_once(w)
+	H.check("矿工从左端出土后朝右，且未触发割草机", not miner.underground and miner.miner_reverse
+		and not w.mowers[2].used)
+	miner.x = pea.x - 10
+	H.tick_once(w)
+	H.check("出土矿工从植物后方啃咬", miner.state == "attack" and pea.hp < pea.max_hp)
+	local magnet = H.plant(w, "Magnetshroom", 4, 4)
+	local stripped = H.spawn(w, "MinerZombie", 4)
+	stripped.x, magnet.magnet_timer = magnet.x + 10, 1 / 60
+	H.tick_once(w)
+	H.check("磁力菇使矿工提前出土并保持朝左", not stripped.underground and not stripped.miner_reverse
+		and not stripped.metal and stripped.hp == stripped.max_hp)
+end
+do
+	local w = H.world({ scene = "Night", deck = { "WallNut", "Blover" } })
+	local nut = H.plant(w, "WallNut", 6, 2)
+	w:place_preplant({ id = "WallNut", col = 6, row = 1 })
+	local outside = w:plant_at(6, 1)
+	local kirov = H.spawn(w, "KirovZombie", 2)
+	kirov.x = nut.x + 8
+	H.tick(w, 2.99)
+	H.check("飞艇在首个投弹周期前仍在飞行", kirov.flying and nut.hp == nut.max_hp)
+	H.tick(w, 0.3)
+	H.check("飞艇只炸同路落点周围的植物", kirov.state == "walk" and nut.hp == nut.max_hp - 500
+		and outside.hp == outside.max_hp)
+	H.plant(w, "Blover", 2, 4)
+	local x = kirov.x
+	H.tick(w, 1.05)
+	H.check("三叶草击退飞艇", kirov.state ~= "die" and kirov.x > x)
+end
+
 H.section("升级")
 do
 	local level = H.level({ scene = "Day", deck = { "Caltrop", "SpikeRock" } })

@@ -556,6 +556,60 @@ local function thirtieth_lawn()
 	}
 end
 
+local function thirty_first_lawn()
+	return {
+		sun = 150,
+		seed = 20270108,
+		waves = {
+			{ at = 22, list = { "NormalZombie" }, rows = { 4 } },
+			{ at = 50, list = { "DoorZombie", "ConeZombie" }, rows = { 5, 3 } },
+			{ at = 78, list = { "BalloonZombie", "PaperZombie" }, rows = { 2, 6 } },
+			{ at = 105, list = { "FlagZombie", "DoorZombie", "ConeZombie" }, rows = { 1, 2, 4 }, big = true },
+			{ at = 137, list = { "NormalZombie", "PaperZombie" }, rows = { 3, 5 } },
+			{ at = 176, list = { "FlagZombie", "DoorZombie", "BalloonZombie", "ConeZombie", "NormalZombie" },
+				rows = { 6, 2, 5, 4, 1 }, big = true, final = true },
+		},
+	}
+end
+
+local function thirty_second_lawn()
+	return {
+		sun = 150,
+		seed = 20270109,
+		pre = { { id = "Plantern", col = 6, row = 5 }, { id = "Cactus", col = 3, row = 5 } },
+		waves = {
+			{ at = 21, list = { "NormalZombie" }, rows = { 4 } },
+			{ at = 47, list = { "ConeZombie", "NormalZombie" }, rows = { 6, 2 } },
+			{ at = 72, list = { "FlagZombie", "KirovZombie", "ConeZombie" }, rows = { 2, 5, 3 }, big = true },
+			{ at = 96, list = { "JackboxZombie", "NormalZombie" }, rows = { 1, 4 } },
+			{ at = 121, list = { "BucketZombie", "ConeZombie" }, rows = { 3, 5 } },
+			{ at = 145, list = { "FlagZombie", "NormalZombie", "BucketZombie" }, rows = { 1, 3, 6 }, big = true },
+			{ at = 179, list = { "JackboxZombie", "ConeZombie" }, rows = { 2, 4 } },
+			{ at = 214, list = { "FlagZombie", "KirovZombie", "BucketZombie", "NormalZombie", "ConeZombie" },
+				rows = { 6, 5, 4, 1, 2 }, big = true, final = true },
+		},
+	}
+end
+
+local function thirty_third_lawn()
+	return {
+		sun = 150,
+		seed = 20270110,
+		pre = { { id = "StarFruit", col = 3, row = 2 } },
+		waves = {
+			{ at = 20, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 44, list = { "ConeZombie", "NormalZombie" }, rows = { 6, 4 } },
+			{ at = 69, list = { "MinerZombie", "ConeZombie" }, rows = { 2, 1 } },
+			{ at = 96, list = { "FlagZombie", "PolevaulterZombie", "ConeZombie" }, rows = { 5, 6, 3 }, big = true },
+			{ at = 123, list = { "BalloonZombie", "NormalZombie" }, rows = { 5, 4 } },
+			{ at = 152, list = { "FlagZombie", "MinerZombie", "JackboxZombie" }, rows = { 1, 2, 6 }, big = true },
+			{ at = 177, list = { "PolevaulterZombie", "ConeZombie", "NormalZombie" }, rows = { 2, 4, 5 } },
+			{ at = 211, list = { "FlagZombie", "MinerZombie", "BalloonZombie", "NormalZombie", "ConeZombie" },
+				rows = { 6, 2, 5, 1, 3 }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
@@ -587,6 +641,9 @@ local stages = {
 	{ level = twenty_eighth_lawn, scene = "NightPool", rewards = { "Plantern" }, hint = "adventure.fog_lesson" },
 	{ level = twenty_ninth_lawn, scene = "NightPool", rewards = { "Cactus" }, hint = "adventure.plantern_lesson" },
 	{ level = thirtieth_lawn, scene = "NightPool", rewards = { "hammer" }, hint = "adventure.lumos_lesson" },
+	{ level = thirty_first_lawn, scene = "NightPool", rewards = { "Blover" }, hint = "adventure.hammer_lesson" },
+	{ level = thirty_second_lawn, scene = "NightPool", rewards = { "StarFruit" }, hint = "adventure.kirov_lesson" },
+	{ level = thirty_third_lawn, scene = "NightPool", rewards = { "Pumpkin" }, hint = "adventure.miner_lesson" },
 }
 
 function M.can_enter(stage, cleared)
@@ -693,6 +750,7 @@ function M.plan(stage, cleared, picks)
 	level.present_plants = mains and mains.Present and PRESENT_PLANTS or nil
 	level.glove_enabled = cleared >= GLOVE_UNLOCK_STAGE
 	level.glove_cd = 10
+	level.hammer_enabled = stage > 30 and cleared >= 30
 	level.adventure_hint = cleared < stage and spec.hint or nil
 	if stage > FERTILIZER_UNLOCK_STAGE then
 		level.fertilizer_interval = 70

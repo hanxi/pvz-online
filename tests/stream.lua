@@ -442,6 +442,24 @@ do
 		end
 	end
 
+	do
+		local Adventure = require "src.modes.adventure"
+		for _, spec in ipairs({
+			{ stage = 32, kinds = { "KirovZombie", "Plantern", "Cactus" } },
+			{ stage = 33, kinds = { "MinerZombie", "StarFruit" } },
+		}) do
+			local level = assert(Adventure.plan(spec.stage, spec.stage - 1, { 1 }))
+			local files = {}
+			for _, path in ipairs(assets.level_need(nil, Adventure.assets(level)).files) do
+				files[path] = true
+			end
+			for _, kind in ipairs(spec.kinds) do
+				local unit = assert(stream.entities[kind])
+				check(("第 %d 关预载 %s 骨架"):format(spec.stage, kind), unit.rig and files[unit.rig] == true)
+			end
+		end
+	end
+
 	-- 教程关 usePlant 为空，Build 会退回起步卡组（向日葵/寒冰射手等）；
 	-- need 必须按同一份卡组收集包，否则它们的头/射击部件（battle_01）不会装。
 	do

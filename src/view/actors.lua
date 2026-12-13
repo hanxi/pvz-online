@@ -120,17 +120,28 @@ end
 function Actors.state_for(zombie, rig)
 	local water = zombie.in_water
 	if zombie.state == "die" then
+		if zombie.kind == "KirovZombie" and rig:has_state("crash") then
+			return "crash", true
+		elseif zombie.kind == "MinerZombie" and rig:has_state("death") then
+			return "death", true
+		end
 		if water and rig:has_state("drowning") then
 			return "drowning", true
 		end
 		return "die", true
 	elseif zombie.state == "attack" then
+		if zombie.kind == "MinerZombie" and rig:has_state("eat") then
+			return "eat"
+		end
 		if water and rig:has_state("attack_water") then
 			return "attack_water"
 		elseif water and rig:has_state("eat") then
 			return "eat"
 		end
 		return "attack"
+	end
+	if zombie.underground and rig:has_state("dig") then
+		return "dig"
 	end
 	if zombie.kind == "BalloonZombie" and not zombie.flying and rig:has_state("walk2") then
 		return "walk2"

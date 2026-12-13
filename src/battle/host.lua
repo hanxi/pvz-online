@@ -22,6 +22,8 @@ function Host.apply_cmd(world, cmd)
 		return world:collect_id(cmd.id)
 	elseif cmd.k == "fertilize" then
 		return world:fertilize(cmd.col, cmd.row)
+	elseif cmd.k == "hammer" then
+		return world:hammer(cmd.x, cmd.y)
 	elseif cmd.k == "shovel" then
 		local plant = world:plant_at(cmd.col, cmd.row)
 		if plant then

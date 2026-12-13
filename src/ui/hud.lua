@@ -35,6 +35,7 @@ local PANEL_R = 22
 local PANEL_TAIL = 26
 local SUN = { x = 24, y = 16, w = 252, h = 104 }
 local FERTILIZER = { x = 1448, y = 22, w = 100, h = 64 }
+local HAMMER = { x = 1438, y = 92, w = 120, h = 38 }
 -- 铲子/手套在暂停胶囊左侧；卡槽最多 11 张（到 x=1456）不打架。
 -- 图标用 APK 解包的正式切片（assets/fx/shovel、assets/fx/glove），由 battle_00 预载。
 local GLOVE = { x = 1564, y = 22, w = 100, h = 64 }
@@ -102,6 +103,11 @@ function Hud.new(level)
 		local b = FERTILIZER
 		self.fertilizer_btn = theme.frame(b.x, b.y, b.w, b.h, c.cream, b.h / 2)
 		self.fertilizer_on = theme.frame(b.x, b.y, b.w, b.h, c.lime, b.h / 2)
+	end
+	if level.hammer_enabled then
+		local b = HAMMER
+		self.hammer_btn = theme.frame(b.x, b.y, b.w, b.h, c.cream, b.h / 2)
+		self.hammer_on = theme.frame(b.x, b.y, b.w, b.h, c.lime, b.h / 2)
 	end
 
 	-- 种子卡：薄荷圆角卡 + 奶油立绘槽 + 黄色价签胶囊
@@ -247,6 +253,11 @@ function Hud:fertilizer_at(x, y)
 	return self.fertilizer_btn and x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h
 end
 
+function Hud:hammer_at(x, y)
+	local b = HAMMER
+	return self.hammer_btn and x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h
+end
+
 -- 顶栏底色：底板只覆盖阳光胶囊与卡槽（APK 的种子槽是 804×88 的圆角木板）。
 -- 世界实体要比这一层更上：原版僵尸头会压过种子槽，见 src/scenes/battle.lua。
 function Hud:draw_band(batch)
@@ -389,6 +400,14 @@ function Hud:draw_top(batch, world, scene)
 		text.draw(batch, 2, i18n.t "battle.fertilizer", b.x, b.y + 5, b.w, 25, c.text_ink)
 		local remaining = count > 0 and tostring(count) or ("%ds"):format(math.ceil(world.fertilizer_due - world.time))
 		text.draw(batch, 2, remaining, b.x, b.y + 29, b.w, 28, c.text_dim)
+	end
+	if self.hammer_btn then
+		local b = HAMMER
+		local remaining = math.ceil(world.hammer_ready_at - world.time - 1e-9)
+		local caption = remaining > 0 and i18n.t("battle.hammer_time", remaining) or i18n.t "battle.hammer"
+		local frame = scene.tool == "hammer" and self.hammer_on or self.hammer_btn
+		frame:draw(batch)
+		text.draw(batch, 2, caption, b.x, b.y, b.w, b.h, theme.colors.text_ink)
 	end
 
 	-- 暂停胶囊

@@ -71,6 +71,7 @@ local PROJ_ART = {
 	pea = "fx_projectiles_ProjectilePea",
 	snow = "fx_projectiles_ProjectileSnowPea",
 	spore = "fx_projectiles_PuffShroom_puff1_15072",
+	star = "fx_projectiles_Projectile_star",
 	cactus = "fx_projectiles_ProjectileCactus",
 	firepea = "fx_particles_splat_0",
 	zpea = "fx_projectiles_ProjectileZombie",
@@ -265,6 +266,7 @@ function M:enter(app, params)
 	self.board = self.level.board or require("src.core.board").legacy()
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
+	self.hammer_marker = self.level.hammer_enabled and theme.pill(28, 28, 0xcff8cb47) or nil
 	local board = self.board
 	self.fog_art = self.world.fog and FogArt.new(board) or nil
 	if self.fog_art and has_clip then
@@ -621,6 +623,8 @@ function M:handle_events()
 			audio.play "sun"
 		elseif kind == "mower" then
 			audio.play "mower"
+		elseif kind == "hammer" then
+			audio.play "hammer"
 		elseif kind == "win" then
 			audio.stop_music(0.6)
 			audio.play "win"
@@ -863,6 +867,8 @@ local function draw_tool_cursor_screen(self, batch)
 		draw_tool_cursor(self, batch, "fx_shovel", 16)
 	elseif self.tool == "glove" then
 		draw_tool_cursor(self, batch, "fx_glove", 0)
+	elseif self.tool == "hammer" and self.board:cell_at(self.mx, self.my) then
+		self.hammer_marker:draw(batch, self.mx - 14, self.my - 14)
 	end
 end
 
@@ -1106,6 +1112,8 @@ function M:fx_from_event(ev)
 		self:spawn_fx(kind, ev.x, ev.y, scale, 0.3)
 	elseif ev.type == "explode" then
 		self:spawn_fx("explode", ev.x, ev.y, 2.2, 0.5)
+	elseif ev.type == "hammer" then
+		self:spawn_fx("flash", ev.x, ev.y, 1.4, 0.35)
 	elseif ev.type == "freeze" then
 		self:spawn_fx("freeze", ev.x, ev.y, 2.0, 0.4)
 	elseif ev.type == "chew" then
@@ -1581,6 +1589,21 @@ function M:mouse_move(app, x, y)
 	end
 end
 
+function M:toggle_hammer()
+	local ready_at = self.world.hammer_ready_at
+	if not ready_at or self.paused or self.tips or self.intro_active or self.world.state ~= "playing" then
+		return
+	end
+	if self.world.time + 1e-9 < ready_at then
+		toast(self, i18n.t "battle.hammer_wait")
+		audio.play "error"
+		return
+	end
+	self.tool = self.tool ~= "hammer" and "hammer" or nil
+	self.selected, self.selected_slot, self.glove_from = nil, nil, nil
+	audio.play "select"
+end
+
 function M:mouse_button(app, button, state, x, y)
 	-- 入场中点击/ESC 直接跳过相机与大字，不把点击当成种植物。
 	if self.intro_active then
@@ -1653,6 +1676,16 @@ function M:mouse_button(app, button, state, x, y)
 		return
 	end
 	if self.paused or self.world.state ~= "playing" then
+		return
+	end
+	if self.hud:hammer_at(x, y) then
+		self:toggle_hammer()
+		return
+	end
+	if self.tool == "hammer" and self.board:cell_at(x, y) then
+		if self:do_cmd { k = "hammer", x = math.floor(x), y = math.floor(y) } then
+			self.tool = nil
+		end
 		return
 	end
 	if self.hud:fertilizer_at(x, y) then
@@ -1825,6 +1858,8 @@ function M:key(app, keycode, state)
 		if self.world.state == "playing" then
 			self:toggle_pause()
 		end
+	elseif keycode == 52 and self.level.hammer_enabled then
+		self:toggle_hammer()
 	elseif keycode >= 49 and keycode <= 57 then
 		local idx = keycode - 48
 		local list = self.hud:card_list(self.world)

@@ -205,12 +205,18 @@ end
 H.section("五向")
 do
 	local w = world({ "StarFruit" })
-	H.plant(w, "StarFruit", 2, 3)
+	local star = H.plant(w, "StarFruit", 2, 3)
 	local a = z(w, "NormalZombie", 1, 8)
 	local b = z(w, "NormalZombie", 5, 8)
-	H.tick(w, 5.0)
-	H.check("最上行受伤", hp_lost(a) > 0)
-	H.check("最下行受伤", hp_lost(b) > 0)
+	local front = z(w, "NormalZombie", 3, 8)
+	a.x, b.x = star.x + w.board.ch * 2 * math.sqrt(3), star.x + w.board.ch * 2 * math.sqrt(3)
+	H.check("杨桃沿斜线索敌并同时发射五发", w:fire_projectile(star, Rules.plants.StarFruit)
+		and #w.projectiles == 5)
+	for _ = 1, 180 do
+		w:update_projectiles(1 / 60)
+	end
+	H.check("右上和右下斜线命中", hp_lost(a) > 0 and hp_lost(b) > 0)
+	H.check("同一行正前方的目标避开五条射线", hp_lost(front) == 0)
 end
 
 H.section("分裂")
