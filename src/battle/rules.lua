@@ -120,7 +120,10 @@ Rules.pea_fusions = {
 }
 
 if Units.rebuild() then
-	Units.override(TUNED_PLANTS, nil)
+	-- 客户端 attackDamage 是啃咬伤害，豌豆另用图鉴记录的射击数值。
+	Units.override(TUNED_PLANTS, {
+		PeaShooterZombie = { shot_damage = 20, interval = 1.5 },
+	})
 	Rules.plants = Units.plants
 	Rules.zombies = Units.zombies
 	Rules.unit = Units

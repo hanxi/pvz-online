@@ -1397,39 +1397,63 @@ do
 		and SWITCH.params.adventure_stage == 4)
 	Save.reset()
 	local fourth_battle = setmetatable({}, { __index = Battle })
-	fourth_battle:enter(app, { adventure_stage = 4, picks = { 1, 3 } })
+	fourth_battle:enter(app, { adventure_stage = 4, picks = { 1, 3, 5, 7 } })
 	fourth_battle.intro_active = false
-	local practice = fourth_battle.world
-	for _ = 1, 60 * 14 do
-		practice:tick(1 / 60)
+	do
+		local practice = fourth_battle.world
+		local function advance(frames)
+			for _ = 1, frames do practice:tick(1 / 60) end
+		end
+		check("第 4 关读档可用手套并显示教学提示", fourth_battle.hud.show_glove
+			and fourth_battle.lesson_panel and practice.glove_lesson == 1 and #practice.plants == 0)
+		assert(practice:plant(1, 3, "SunFlower"))
+		advance(239)
+		check("手套第一条提示显示到第 4 秒", practice.glove_lesson == 1)
+		advance(1)
+		check("手套第二条提示开始后仍无示范植物", practice.glove_lesson == 2 and #practice.plants == 1)
+		advance(299)
+		assert(practice:plant(1, 3, "SunFlower"))
+		check("手套示范植物在第 9 秒之前不会出现", practice.glove_demo == nil)
+		advance(1)
+		local demo = assert(practice.glove_demo)
+		local col, row = demo.col, demo.row
+		check("第 9 秒布置教学双子与樱桃坚果，天降阳光照常", demo.kind == "TwinFlower"
+			and practice:plant_at(col - 1, row).kind == "CherryNut" and #practice.suns > 0)
+		fourth_battle:do_cmd { k = "shovel", col = col, row = row }
+		fourth_battle.host:advance()
+		check("误铲教学双子后会补种并继续等待移动", demo._removed and practice.glove_demo ~= demo
+			and practice.glove_demo == practice:plant_at(col, row) and practice.next_wave == 1)
+		demo = assert(practice.glove_demo)
+		check("无效移动不结束教学", not practice:move_plant(col, row, col, row))
+		assert(practice:move_plant(1, 3, 2, 3))
+		advance(601)
+		check("把另一株双子移进左半场仍等待", practice.wave_start_time == nil and practice.next_wave == 1)
+		assert(practice:move_plant(col, row, col + 1, row))
+		advance(601)
+		check("教学双子在右半场也能移动，移动后继续等待", practice.wave_start_time == nil and practice.next_wave == 1)
+		fourth_battle:mouse_button(app, 0, 1, 1614, 54)
+		fourth_battle:mouse_button(app, 0, 1, practice.board:col_center(col + 1), practice.board:row_bottom(row) - 30)
+		fourth_battle:mouse_button(app, 0, 1, practice.board:col_center(5), practice.board:row_bottom(1) - 30)
+		fourth_battle.host:advance()
+		check("手套经战斗输入把同一株教学双子移到左半场", practice:plant_at(5, 1) == demo
+			and not practice:plant_at(col + 1, row) and practice.glove_lesson == 4
+			and practice.wave_clock.countdown == 5 and practice.glove_timer > 0)
+		advance(299)
+		check("手套教学首波倒计时未满时不出怪", practice.next_wave == 1)
+		advance(1)
+		check("移动后满 5 秒出现首波", practice.next_wave == 2)
 	end
-	check("第 4 关读档可用手套，移动练习前等待出怪", fourth_battle.hud.show_glove
-		and practice.next_wave == 1 and practice.wave_start_time == nil and #practice.suns > 0)
-	local nut = practice:plant_at(7, 2)
-	check("无效移动不结束教学", not practice:move_plant(7, 2, 7, 2) and practice.wave_start_time == nil)
-	fourth_battle:mouse_button(app, 0, 1, 1614, 54)
-	fourth_battle:mouse_button(app, 0, 1, practice.board:col_center(7), practice.board:row_bottom(2) - 30)
-	fourth_battle:mouse_button(app, 0, 1, practice.board:col_center(5), practice.board:row_bottom(2) - 30)
-	fourth_battle.host:advance()
-	check("手套经战斗输入移动坚果并开始首波倒计时", nut and practice:plant_at(5, 2) == nut
-		and not practice:plant_at(7, 2) and practice.wave_start_time ~= nil and practice.glove_timer > 0)
-	for _ = 1, 718 do
-		practice:tick(1 / 60)
-	end
-	check("手套教学首波倒计时未满时不出怪", practice.next_wave == 1)
-	practice:tick(1 / 60)
-	check("移动后满 12 秒出现首波", practice.next_wave == 2)
-	finish_adventure(fourth_battle)
+	finish_adventure(fourth_battle, nil, defend_opening)
 	check("打完第 4 关解锁土豆雷", first_reward(fourth_battle) == "PotatoMine"
 		and Adventure.cards(4)[9].kind == "PotatoMine")
 
 	local fifth_battle = setmetatable({}, { __index = Battle })
-	fifth_battle:enter(app, { adventure_stage = 5, picks = { 1, 3, 9 } })
+	fifth_battle:enter(app, { adventure_stage = 5, picks = { 1, 3, 9, 5, 7 } })
 	fifth_battle:do_cmd { k = "plant", p = "PotatoMine", col = 6, row = 4, card = 3 }
 	fifth_battle.host:advance()
 	local mine = fifth_battle.world:plant_at(6, 4)
 	check("第 5 关可正常种土豆雷", mine and mine.kind == "PotatoMine")
-	finish_adventure(fifth_battle)
+	finish_adventure(fifth_battle, nil, defend_opening)
 	check("打完第 5 关解锁大嘴花", first_reward(fifth_battle) == "Chomper")
 	Save.reset()
 	local replay = setmetatable({}, { __index = SeedSelect })
@@ -1448,8 +1472,8 @@ do
 	check("取消主副卡后能换入新解锁植物", replay:chosen_count() == 9 and replay.options[11].active)
 
 	local sixth_battle = setmetatable({}, { __index = Battle })
-	sixth_battle:enter(app, { adventure_stage = 6, picks = { 1, 3, 5, 11 } })
-	finish_adventure(sixth_battle)
+	sixth_battle:enter(app, { adventure_stage = 6, picks = { 1, 3, 5, 7, 9, 11 } })
+	finish_adventure(sixth_battle, nil, defend_opening)
 	check("第 6 关打完套娃波次并解锁礼盒", first_reward(sixth_battle) == "Present"
 		and Save.adventure_cleared() == 6)
 	click_button(sixth_battle, sixth_battle.result_buttons[1])

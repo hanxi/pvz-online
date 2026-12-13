@@ -293,7 +293,7 @@ function M:enter(app, params)
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
 	self.lesson_panel = (self.level.pea_lesson or self.level.kelp_lesson or self.level.heat_lesson
-		or self.level.lumos_lesson or self.level.magnet_lesson)
+		or self.level.lumos_lesson or self.level.magnet_lesson or self.level.glove_lesson)
 		and theme.frame(LESSON_X, LESSON_Y, LESSON_W, 48, theme.colors.cream, 18) or nil
 	self.hammer_marker = self.level.hammer_enabled and theme.pill(28, 28, 0xcff8cb47) or nil
 	self.coin_marker = self.level.money and theme.pill(62, 34, theme.colors.yellow) or nil
@@ -1810,7 +1810,9 @@ function M:frame(app, t)
 	end
 	-- 波次进度留在实体之上：它贴在最后一行地面，被僵尸脚踩住就读不出来了。
 	local lesson_text = PEA_LESSON_TEXT[self.world.pea_lesson] or HEAT_LESSON_TEXT[self.world.heat_lesson]
-	if self.world.kelp_demo then
+	if self.world.glove_lesson and self.world.next_wave == 1 then
+		lesson_text = self.level.glove_lesson[self.world.glove_lesson].hint
+	elseif self.world.kelp_demo then
 		lesson_text = "adventure.kelp_lesson"
 	elseif self.world.kelp_lesson_until then
 		lesson_text = "adventure.kelp_lesson_end"

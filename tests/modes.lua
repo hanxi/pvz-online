@@ -250,12 +250,23 @@ do
 		end
 		check(("冒险第 %d 关第 %d 周目有 %d 波，预算和旗波随波号推进"):format(stage, round, count), valid)
 	end
-	local opening_pool = { "NormalZombie", "NormalZombie,ConeZombie", "NormalZombie,ConeZombie,BucketZombie" }
+	local opening_pool = {
+		"NormalZombie",
+		"NormalZombie,ConeZombie",
+		"NormalZombie,ConeZombie,BucketZombie",
+		"NormalZombie,ConeZombie,PolevaulterZombie",
+		"NormalZombie,ConeZombie,BucketZombie,PeaShooterZombie",
+		"NormalZombie,ConeZombie,BucketZombie,DollDiamond",
+	}
 	for stage, roster in ipairs(opening_pool) do
 		for round = 1, 3 do
 			local picks = stage == 1 and round == 1 and { 1, 3 } or { 1 }
 			local level = assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), picks, false))
-			check_adventure_waves(stage, round, 10, level)
+			check_adventure_waves(stage, round, stage >= 4 and 20 or 10, level)
+			if stage == 4 then
+				check(("冒险第 4 关第 %d 周目手套教学按周目开启"):format(round),
+					(level.glove_lesson ~= nil) == (round == 1))
+			end
 			if round == 1 then
 				local valid = table.concat(level.wave_pool or {}, ",") == roster
 				local allowed = {}
@@ -269,7 +280,7 @@ do
 			end
 		end
 	end
-	for stage = 2, 3 do
+	for _, stage in ipairs({ 2, 3, 5, 6 }) do
 		local world = World.new(assert(Adventure.plan(stage, stage - 1, { 1 })))
 		local first_opening = advance_until_event(world, "wave", 1, 16)
 		local second_opening = advance_until_event(world, "wave", 2, 31)

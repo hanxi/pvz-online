@@ -170,7 +170,7 @@ function World.new(level)
 		next_wave = 1,
 		wave_start_time = not (level.wave_start_plant or level.wave_start_move or level.wave_start_present
 			or level.gold_lesson or level.kelp_lesson or level.heat_lesson
-			or level.lumos_lesson or level.magnet_lesson) and 0 or nil,
+			or level.lumos_lesson or level.magnet_lesson or level.glove_lesson) and 0 or nil,
 		state = "playing",      -- playing / won / lost
 		events = {},
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
@@ -190,6 +190,7 @@ function World.new(level)
 		sun_timer = Rules.sky_sun_interval,
 		rng = make_rng(level.seed),
 		pea_lesson = level.pea_lesson and 1 or nil,
+		glove_lesson = level.glove_lesson and 1 or nil,
 		heat_lesson = level.heat_lesson and 1 or nil,
 		lumos_lesson = level.lumos_lesson and 1 or nil,
 		magnet_lesson = level.magnet_lesson and 1 or nil,
@@ -904,6 +905,21 @@ local function upgrade_plant(self, existing, kind)
 	return plant
 end
 
+function World:fuse_plant(existing, material, result)
+	local plant = upgrade_plant(self, existing, result)
+	if result == "SunSeaShroom" then
+		self:spawn_plant_sun(plant, 25)
+		self:spawn_plant_sun(plant, 25)
+	end
+	if material == "Marigold" and SILVER_FUSIONS[existing.kind] == result then
+		self.gold_tool = true
+		if result == "SilverPot" then
+			self.sun = self.sun + 25
+		end
+	end
+	return plant
+end
+
 function World:dye_lily(lily, kind)
 	lily.lily_crop = kind
 	if kind == "DoomShroom" then
@@ -1190,17 +1206,7 @@ function World:plant(col, row, kind, slot)
 	local upgrade = upgrade_result(self.level, existing, kind)
 
 	if upgrade then
-		local plant = upgrade_plant(self, existing, upgrade)
-		if upgrade == "SunSeaShroom" then
-			self:spawn_plant_sun(plant, 25)
-			self:spawn_plant_sun(plant, 25)
-		end
-		if kind == "Marigold" and SILVER_FUSIONS[existing.kind] == upgrade then
-			self.gold_tool = true
-			if upgrade == "SilverPot" then
-				self.sun = self.sun + 25
-			end
-		end
+		self:fuse_plant(existing, kind, upgrade)
 		return true
 	end
 	if kind == "CattailPlant" and existing and existing.lily_crop == "DoomShroom" then
@@ -1407,8 +1413,8 @@ function World:can_move_plant(from_col, from_row, to_col, to_row)
 	if from_col == to_col and from_row == to_row then
 		return false, "已经在目标格"
 	end
-	local target = to_col and self:plant_at(to_col, to_row)
-	if upgrade_result(self.level, target, plant.kind) then
+	local target = to_col and to_row and self:plant_at(to_col, to_row)
+	if not self.level.adventure and upgrade_result(self.level, target, plant.kind) then
 		return false, "目标格是升级底座，请直接种植升级"
 	end
 	return self:can_plant(to_col, to_row, plant.kind, true)
@@ -1420,32 +1426,32 @@ function World:move_plant(from_col, from_row, to_col, to_row)
 		return false, reason
 	end
 	local plant = self:plant_at(from_col, from_row)
-	local from_key = from_col * 100 + from_row
 	local to_key = to_col * 100 + to_row
-
-	-- 从源格链上摘下来：下面是承托层/底座时，把 grid 让给它。
-	local below = plant.on
-	if below then
-		below.occupant = nil
-		self.grid[from_key] = below
-	else
-		self.grid[from_key] = nil
-	end
-	plant.on = nil
-
-	-- 挂到目标格：与 plant() 同一套承托层/叠层规则。
 	local existing = self.grid[to_key]
-	local carrier = (existing and PLATFORM_LAYER[existing.layer] and not existing.occupant) and existing or nil
-	local attach = carrier or existing
-	plant.on = attach
-	if attach then
-		attach.occupant = plant
+	local upgrade = upgrade_result(self.level, existing, plant.kind)
+
+	if upgrade then
+		local material = plant.kind
+		self:remove_plant(plant, "upgrade")
+		plant = self:fuse_plant(existing, material, upgrade)
+	else
+		-- 摘下源格植物时把格子让回原有承托层，挂到目标格时沿用种植的层叠规则。
+		local below = plant.on
+		if below then
+			below.occupant = nil
+		end
+		self.grid[from_col * 100 + from_row] = below
+
+		plant.on = existing
+		if existing then
+			existing.occupant = plant
+		end
+		plant.col = to_col
+		plant.row = to_row
+		plant.x = self.board:col_center(to_col)
+		plant.y = self.board:row_bottom(to_row)
+		self.grid[to_key] = plant
 	end
-	plant.col = to_col
-	plant.row = to_row
-	plant.x = self.board:col_center(to_col)
-	plant.y = self.board:row_bottom(to_row)
-	self.grid[to_key] = plant
 	if (self.level.glove_cd or 0) > 0 then
 		self.glove_timer = self.level.glove_cd
 	end
@@ -3154,6 +3160,33 @@ function World:update_timed_lesson(field)
 	end
 end
 
+function World:update_glove_lesson()
+	if self.glove_lesson == 4 then
+		if self.next_wave > 1 then
+			self.glove_lesson = nil
+		end
+		return false
+	end
+	local lesson = self.level.glove_lesson
+	if self.glove_lesson < 3 then
+		self:update_timed_lesson("glove_lesson")
+		if self.glove_lesson == 3 then
+			local item = lesson[3].plants[1]
+			self.glove_demo = self:plant_at(item.col, item.row)
+		end
+	elseif self.glove_demo._removed then
+		-- 误铲教学双子后仍能练习，避免首波一直等待已移除的植物。
+		local item = lesson[3].plants[1]
+		self:place_lesson_plant(item)
+		self.glove_demo = self:plant_at(item.col, item.row)
+	elseif self.glove_demo.col <= self.board.cols // 2 then
+		-- 只认教学植株，无论玩家把它挪到左半边的哪一行。
+		self.glove_lesson, self.glove_demo, self.wave_start_time = 4, nil, self.time
+		self.wave_clock.countdown = lesson[4].first_wave_delay
+	end
+	return true
+end
+
 do
 	local function clear_tile(self, col, row)
 		local plant = self:plant_at(col, row)
@@ -3222,6 +3255,9 @@ do
 end
 
 function World:update_waves(dt)
+	if self.glove_lesson and self:update_glove_lesson() then
+		return
+	end
 	if self.lumos_lesson then
 		self:update_timed_lesson("lumos_lesson")
 	elseif self.magnet_lesson then
@@ -6533,7 +6569,7 @@ function World:update_zombies(dt)
 					-- 植物僵尸：边走边朝左开火（与行走/啃咬独立，所以被坚果墙挡住时也能隔墙打）
 					if def.shooter then
 						z.shoot_timer = z.shoot_timer - dt
-						if z.shoot_timer <= 0 and find_shoot_target(self, z, plant_rows) then
+						if z.shoot_timer <= 1e-9 and find_shoot_target(self, z, plant_rows) then
 							z.shoot_timer = (def.interval or 1.4) / cold
 							self.projectiles[#self.projectiles + 1] = {
 								id = self.next_id,
@@ -6541,7 +6577,7 @@ function World:update_zombies(dt)
 								row = z.row,
 								x = z.x - 18,
 								y = z.y - 60,
-								dmg = def.dmg,
+								dmg = def.shot_damage or def.dmg,
 								dir = -1,          -- 向左飞，打植物
 								owner = z,         -- 魅惑陷阱被子弹打死时翻转开火者
 								zombie_bullet = true,
@@ -6821,6 +6857,11 @@ function World:hash()
 	end
 	if self.pea_lesson then
 		mix(self.pea_lesson)
+	end
+	if self.level.glove_lesson then
+		mix(self.glove_lesson or 0)
+		mix(self.glove_demo and self.glove_demo.id or 0)
+		mix(q(self.wave_start_time or -1))
 	end
 	if self.level.wave_start_plant or self.level.wave_start_move or self.level.wave_start_present or self.level.gold_lesson then
 		mix(q(self.wave_start_time or -1))

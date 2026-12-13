@@ -46,6 +46,26 @@ local function world_for(opts)
 	})
 end
 
+do
+	local w = world_for({ board = Board.of("Day") })
+	local target = w:place_preplant { id = "WallNut", col = 2, row = 3 }
+	local shooter = w:spawn_zombie("PeaShooterZombie", 3)
+	shooter.x = w.board:col_center(9)
+	w:tick(1 / 60)
+	check("豌豆射手僵尸子弹为 20 伤害，啃咬数值仍为 50",
+		w.projectiles[1] and w.projectiles[1].dmg == 20 and Rules.zombies.PeaShooterZombie.dmg == 50)
+	local first = w.projectiles[1]
+	for _ = 1, 89 do w:tick(1 / 60) end
+	check("豌豆射手僵尸未满 1.5 秒只发一颗豌豆", #w.projectiles == 1 and w.projectiles[1] == first)
+	w:tick(1 / 60)
+	check("豌豆射手僵尸满 1.5 秒发出第二颗豌豆", #w.projectiles == 2)
+	for _ = 1, 180 do
+		w:tick(1 / 60)
+		if target.hp < target.max_hp then break end
+	end
+	check("第一颗豌豆命中坚果扣 20 韧性", target.hp == target.max_hp - 20)
+end
+
 -- 投影：只有 env=水路 的僵尸被标记；地面/空中/双地形都不限制
 do
 	local counts = { water = 0, all = 0 }

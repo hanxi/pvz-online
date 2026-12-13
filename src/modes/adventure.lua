@@ -41,18 +41,20 @@ local function fourth_lawn()
 	return {
 		sun = 500,
 		seed = 20261212,
-		pre = { { id = "WallNut", col = 7, row = 2 } },
-		wave_start_move = true,
-		waves = {
-			{ at = 12, list = { "NormalZombie" }, rows = { 2 } },
-			{ at = 31, list = { "PolevaulterZombie", "NormalZombie" }, rows = { 2, 4 } },
-			{ at = 50, list = { "ConeZombie", "NormalZombie", "PolevaulterZombie" }, rows = { 3, 1, 5 } },
-			{ at = 73, list = { "FlagZombie", "PolevaulterZombie", "ConeZombie", "NormalZombie" },
-				rows = { 3, 4, 2, 5 }, big = true },
-			{ at = 96, list = { "PolevaulterZombie", "ConeZombie", "NormalZombie" }, rows = { 1, 5, 3 } },
-			{ at = 123, list = { "FlagZombie", "ConeZombie", "PolevaulterZombie", "PolevaulterZombie", "ConeZombie" },
-				rows = { 2, 1, 3, 4, 5 }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "PolevaulterZombie" },
+	}
+end
+
+local function glove_lesson()
+	return {
+		{ at = 0, hint = "adventure.glove_intro" },
+		{ at = 4, hint = "adventure.glove_move" },
+		{ at = 9, hint = "adventure.glove_practice", plants = {
+			{ id = "TwinFlower", col = 7, row = 2 },
+			{ id = "CherryNut", col = 6, row = 2 },
+		} },
+		{ hint = "adventure.glove_done", first_wave_delay = 5 },
 	}
 end
 
@@ -60,16 +62,8 @@ local function fifth_lawn()
 	return {
 		sun = 500,
 		seed = 20261213,
-		waves = {
-			{ at = 17, list = { "NormalZombie" }, rows = { 4 } },
-			{ at = 34, list = { "ConeZombie", "NormalZombie" }, rows = { 2, 3 } },
-			{ at = 54, list = { "PeaShooterZombie", "NormalZombie", "ConeZombie" }, rows = { 4, 1, 5 } },
-			{ at = 78, list = { "FlagZombie", "BucketZombie", "ConeZombie", "PeaShooterZombie" },
-				rows = { 1, 2, 3, 5 }, big = true },
-			{ at = 101, list = { "NormalZombie", "PeaShooterZombie", "BucketZombie" }, rows = { 5, 2, 4 } },
-			{ at = 130, list = { "FlagZombie", "PeaShooterZombie", "ConeZombie", "BucketZombie", "PeaShooterZombie" },
-				rows = { 3, 1, 2, 4, 5 }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "PeaShooterZombie" },
 	}
 end
 
@@ -77,16 +71,8 @@ local function sixth_lawn()
 	return {
 		sun = 500,
 		seed = 20261214,
-		waves = {
-			{ at = 19, list = { "NormalZombie" }, rows = { 2 } },
-			{ at = 37, list = { "ConeZombie", "NormalZombie" }, rows = { 5, 1 } },
-			{ at = 58, list = { "BucketZombie", "NormalZombie" }, rows = { 3, 4 } },
-			{ at = 81, list = { "FlagZombie", "ConeZombie", "ConeZombie", "NormalZombie" },
-				rows = { 2, 3, 5, 1 }, big = true },
-			{ at = 102, list = { "DollDiamond", "NormalZombie" }, rows = { 2, 4 } },
-			{ at = 137, list = { "FlagZombie", "BucketZombie", "ConeZombie", "BucketZombie", "NormalZombie" },
-				rows = { 5, 1, 3, 4, 2 }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "DollDiamond" },
 	}
 end
 
@@ -868,7 +854,7 @@ local stages = {
 	{ level = first_lawn, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" }, opening_hint = "adventure.fusion_targets" },
 	{ level = third_lawn, rewards = { "glove" }, opening_hint = "adventure.nut_fusion" },
-	{ level = fourth_lawn, rewards = { "PotatoMine" } },
+	{ level = fourth_lawn, rewards = { "PotatoMine" }, glove_lesson = true },
 	{ level = fifth_lawn, rewards = { "Chomper" } },
 	{ level = sixth_lawn, rewards = { "Present" } },
 	{ level = seventh_lawn, wave_start_present = true },
@@ -1110,6 +1096,9 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.opening_hint = spec.opening_hint or (cleared < stage and spec.first_opening_hint or nil)
 	level.pause_for_hint = spec.pause_for_hint
 	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
+	if spec.glove_lesson and not replay then
+		level.glove_lesson = glove_lesson()
+	end
 	if spec.kelp_lesson and cleared < stage then
 		level.kelp_lesson = 4
 		level.pre = {
@@ -1198,7 +1187,7 @@ function M.assets(level)
 	for _, kind in ipairs(level.deck) do
 		available[kind] = true
 	end
-	for _, lesson in ipairs({ "heat_lesson", "lumos_lesson", "magnet_lesson" }) do
+	for _, lesson in ipairs({ "glove_lesson", "heat_lesson", "lumos_lesson", "magnet_lesson" }) do
 		for _, phase in ipairs(level[lesson] or {}) do
 			for _, item in ipairs(phase.plants or {}) do
 				plants[#plants + 1] = item.id

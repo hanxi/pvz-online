@@ -61,6 +61,40 @@ do
 	H.check("冷却结束可再移", w:can_move_plant(4, 2, 5, 1) == true)
 end
 
+H.section("冒险手套融合")
+do
+	local Adventure = require "src.modes.adventure"
+	local World = require "src.battle.world"
+	local level = assert(Adventure.plan(4, 3, { 1, 3, 7 }))
+	local w = World.new(level)
+	local flower = H.plant(w, "SunFlower", 2, 1)
+	local base = H.plant(w, "WallNut", 4, 1)
+	base.hp = 50
+	local sun, source_cd, target_cd = w.sun, w:cooldown_left("SunFlower", 2), w:cooldown_left("WallNut", 3)
+	local cmd = { k = "move", from = { col = 2, row = 1 }, to = { col = 4, row = 1 } }
+	H.check("手套允许落到符合叠种配方的目标格", w:can_move_plant(2, 1, 4, 1))
+	H.check("手套可用既有移动命令完成融合", Host.apply_cmd(w, cmd))
+	local fused = w:plant_at(4, 1)
+	H.check("手套融合消耗两株材料并在目标格生成满韧性的阳光坚果",
+		flower._removed and base._removed and not w:plant_at(2, 1) and fused.kind == "SunNut" and fused.hp == 4000)
+	H.check("手套融合只扣手套冷却，保留阳光及两张卡的冷却",
+		w.glove_timer == 10 and w.sun == sun and w:cooldown_left("SunFlower", 2) == source_cd
+		and w:cooldown_left("WallNut", 3) == target_cd)
+end
+
+do
+	local Adventure = require "src.modes.adventure"
+	local World = require "src.battle.world"
+	local w = World.new(assert(Adventure.plan(44, 43, { 3, 7 })))
+	local from_pot, to_pot = w:plant_at(2, 1), w:plant_at(4, 1)
+	H.plant(w, "SunFlower", 2, 1)
+	H.plant(w, "WallNut", 4, 1)
+	H.check("屋顶手套融合保留源格花盆和目标格承托层", w:move_plant(2, 1, 4, 1)
+		and w:plant_at(2, 1) == from_pot and not from_pot.occupant
+		and w:plant_at(4, 1).kind == "SunNut" and w:plant_at(4, 1).on == to_pot
+		and to_pot.occupant == w:plant_at(4, 1))
+end
+
 do
 	-- 关卡未填 gloveCD：移动功能仍可用，且不产生冷却（build 层缺省时才补 10s）。
 	local w = H.world({ scene = "Day", deck = { "PeaShooter" } })
