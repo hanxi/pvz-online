@@ -225,6 +225,13 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 - 书本掉落时，继承的 `PaperZombie.SecondArmorFall`（`0x2288d98`）触发掉书动画并写入状态 5。学者僵尸 prefab 45149 使用控制器 6989，`losePaper` 片段 5608 长度 2 秒，速率为 1。在片段的第 1.916667 秒（60 Hz 第 115 帧），`AngrySound`（`0x2289310`）播放怒吼并将状态改为 6。Lua 遇到原有冻结和黄油时暂停掉书动作，已有寒冷会延缓动作。
 - 控制器内 `walk` 和 `walk2` 默认速率为 0.4 和 4，`attack` 和 `attack2` 分别为 2 和 6。两段攻击动画都长 2 秒，在片段第 1.083333 秒调用 `Zombie.PlayEatSound`（`0x22cae2c`），随后调用啃咬结算。Lua 按这两个速率，在接触植物后第 33 帧或第 11 帧结算首口 400 伤害，随后每 60 帧或 20 帧结算一次。怒吼后的行进速度乘以 10。Unity 的状态混合、碰撞边界和已有控制效果的组合待实机对照。 [学者僵尸](https://wiki.biligame.com/pvzrh/学者僵尸)
 
+### 第 28 关开场提示与阳光海蘑菇
+
+- 首周目 10 波、一旗，六行雾夜泳池，初始阳光 150。`InitZombieList.AdvantureZombieTypeSpawn` 第 28 关入口（`0x24356cc`）跳到共有分支（`0x24356f4–0x2435720`），登记普僵与路障僵尸，旗帜僵尸随旗波入场。首通解锁路灯花。 [第 28 关](https://wiki.biligame.com/pvzrh/冒险模式_第28关)
+- 开场结束后，`AnimUIOver.ShowText` 从第 28 关分支（`0x20222ec`）读出介绍阳光海蘑菇的文案，沿用 10 秒战场提示，期间允许操作。现有 Lua 的雾夜说明待换成这一提示。 [第 28 关](https://wiki.biligame.com/pvzrh/冒险模式_第28关)
+- 阳光海蘑菇由海蘑菇作底座、向日葵作叠种材料。客户端植物枚举名为 `SeaSunShroom=1077`，组件和 Lua 关卡 ID 都是 `SunSeaShroom`。配表给出的生产间隔为 15 秒，韧性 300，卡价 25，冷却 7.5 秒。`SunSeaShroom.Start`（`0x21b7e78`）设首段成长倒计时 20 秒，`AttributeEvent`（`0x21b7e9c`）第一次成长后再设 40 秒。第三段自种下后满 60 秒开始。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇) · [融合配方](https://wiki.biligame.com/pvzrh/海蘑菇/融合配方)
+- `SunSeaShroom.ProduceSun`（`0x21b7f80`）按生长阶段依次生成小阳光、普通阳光和大阳光，经典冒险对应 15、25、50。通用 `Producer.ProducerUpdate`（`0x21b36d4`）在周期归零时将后续倒计时设为基础间隔乘以 0.95–1.05，并先播放 0.5 秒发亮再生成阳光。首次生产倒计时和白昼睡眠表现待核对。现有 Lua 有该植物的卡面与骨架，叠种入口、成长和生产结算待接入。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇)
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)
