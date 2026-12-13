@@ -4,7 +4,7 @@
 --   native  直接关窗口（soluna.app().quit()），进程结束；
 --   wasm    浏览器不允许脚本关闭「不是自己打开的」标签页，能做的只有尝试
 --           window.close()。所以这里停掉 BGM、打一个 [QUIT] 标记，由
---           website/src/main.ts 先试关页面；关不掉就切到「已退出」结束页，
+--           platform/web/src/main.ts 先试关页面；关不掉就切到「已退出」结束页，
 --           让玩家自己关标签页——而不是把游戏留在那里假装退了。
 --
 -- 场景不要直接 require("soluna.app").quit()：那把 Web 端做成「画面定格、只能刷新」。

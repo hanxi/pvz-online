@@ -8,7 +8,7 @@
   禁止在 `update(dt)` 里等待网络、文件或锁。
 - 逻辑固定 60Hz；`src/core`、`src/data`、`src/battle`、`src/modes` 不 `require "soluna"`，
   保证能用 soluna 自带 Lua（`make host-lua`）无头测试。
-- 目标平台 macOS / Linux / Windows；Web（wasm）由 `website/` 站点壳加载预构建运行时。
+- 桌面平台为 macOS / Linux / Windows，Android 走 NDK 原生构建。Web 试玩壳加载预构建的 wasm。
 
 ## 2. 目录与依赖
 
@@ -18,7 +18,9 @@
 | `clibs/` | 自有 C 模块：`tls`、`lsocket`、`netjs`、`pvzmat` | 上游源码、Lua |
 | `3rd/` | submodule：soluna / lsocket / mbedtls / jsonlua | 我们写的代码 |
 | `patches/` | 对上游的本地补丁 + 说明 | 成品代码 |
-| `website/` | wasm 站点壳 | 引擎/游戏源码 |
+| `platform/web/` | wasm 试玩壳 | 引擎/游戏源码 |
+| `platform/android/` | NDK 构建、Activity 和 Android 启动桥接 | 通用游戏逻辑和素材副本 |
+| `website/` | 官网首页、介绍与下载入口 | 试玩运行时源码 |
 | `assets/` `data/` | 闭包素材与配表快照 | 生成物 |
 | `gen/` `build/` | 管线生成物（不入库） | 手写文件 |
 | `tools/` `tests/` `docs/` | 脚本、测试、文档 | 运行时依赖 |
@@ -142,7 +144,7 @@
   流式资源（asset-streaming）、历史问题（issue-*）。路径、命令、协议变更当次提交更新。
 - 分支 `main`；提交信息 `type(scope): 中文摘要`，type 取
   `feat|fix|refactor|test|docs|chore`。
-- 生成物与本地产物不入库：`gen/`、`build/`、`.shots/`、`website/public/{game,runtime}`。
+- 生成物与本地产物不入库：`gen/`、`build/`、`.shots/`、`platform/web/public/{game,runtime}`。
 - submodule 只改指针，不改内容；上游修复后删补丁并同步 `patches/*/README.md`。
 - 不提交私钥、token、`.env`；只提交公开的 CA bundle。
 

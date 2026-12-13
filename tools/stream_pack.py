@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """把站点 manifest 拆成「首包」与「更新包」清单（手机小包 / 应用内更新用）。
 
-口径只有一份：website/public/game/manifest.json（prepare-runtime.mjs 生成，
+口径只有一份：platform/web/public/game/manifest.json（prepare-runtime.mjs 生成，
 boot 来自站点文件集减去各层，tiers 来自 build/stream_plan.json）。
 Web 按场景需求下载，initial 标记给端上的打包/更新器用。
 
@@ -14,7 +14,7 @@ Web 按场景需求下载，initial 标记给端上的打包/更新器用。
     python3 tools/stream_pack.py --package full            # 汇总
     python3 tools/stream_pack.py --package small --files   # 首包文件清单
     python3 tools/stream_pack.py --package small --update-files
-    python3 tools/stream_pack.py --manifest <path> ...     # 默认 website/public/game/manifest.json
+    python3 tools/stream_pack.py --manifest <path> ...     # 默认 platform/web/public/game/manifest.json
 """
 import argparse
 import json
@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-GAME = ROOT / "website" / "public" / "game"
+GAME = ROOT / "platform" / "web" / "public" / "game"
 
 
 def split(manifest, package):

@@ -103,7 +103,8 @@ src/       Lua 运行时（唯一会被 require 的源码根）
 clibs/     自有 C 模块：tls / lsocket / netjs（wasm 桥）/ pvzmat（材质）
 3rd/       vendored submodule（soluna / lsocket / mbedtls / jsonlua）
 patches/   上游补丁目录与历史记录
-website/   wasm 站点壳（只加载预构建运行时）
+platform/  Android 原生接入与 Web 试玩壳，共用 src/ 和素材
+website/   官网首页、介绍和下载入口
 assets/ data/  素材与配表快照（572 套骨架、6290 张部件、549 张立绘、19 张背景）
 gen/ build/    管线生成物
 ```
@@ -114,7 +115,7 @@ gen/ build/    管线生成物
 
 **工作区约束**
 
-- 不要手改 `gen/`、`build/`、`website/public/{game,runtime}`（生成物且已 gitignore）。
+- 不要手改 `gen/`、`build/`、`platform/web/public/{game,runtime}`（生成物且已 gitignore）。
 - 不直接编辑 `3rd/` 下的 submodule。Soluna 按上面的改动原则处理，其他上游补丁放到
   `patches/<module>/` 并更新说明。
 - 同步 submodule 用 `make setup`。遇到 `modified content` 先核实具体差异和来源。
@@ -192,18 +193,18 @@ gen/ build/    管线生成物
 | 骨骼镜像缺缩放 / `Can't load extlua pvzmat` | native 跑 `make pvzmat`，wasm 跑 `make web-ext`；`main.game` 必须保留 `extlua_preload : pvzmat` |
 | Web 报 `No preload extlua 'ext.material.sdf_rrect'` | `bin/wasm/pvzmat.wasm` 是 gitignore 的产物，比 `clibs/` 旧就缺新注册的模块：`make web-ext` 重编；`--dev` 下 `tools/run_web.sh` 已自动用镜像的 side 阶段重编 |
 | 启动期报错后整页无响应、F5 也没用（只能开新标签） | `src/main.lua` 是 ltask 的 start 服务，抛错会让它退出，wasm 主线程卡在帧握手、旧文档卸载不掉。启动期由 `src/main.lua` 的 xpcall 兜底 + 返回空回调，错误以 `[BOOT]` 上屏；运行期的帧/输入回调由 `src/boot/guard.lua` 逐帧兜住（`[FRAME-ERR]`/`[INPUT-ERR]`，同一错误限流），服务不再退出，改完 F5 就能重来。Lua 的 print 会被 ltask 日志服务加 `[时间][级别]` 前缀，站点壳按行内标记定位，别用 `startsWith`/`^` 锚定。回归在 `tests/boot.lua` |
-| Web 上 `PVZ_STREAM=0` / `PVZ_ATLAS_TRACE=1` 不生效 | wasm 里 `os.getenv` 读 `Module.ENV`；用 query string（`?pvz_stream=0`），由 `website/src/main.ts` 注入 |
+| Web 上 `PVZ_STREAM=0` / `PVZ_ATLAS_TRACE=1` 不生效 | wasm 里 `os.getenv` 读 `Module.ENV`；用 query string（`?pvz_stream=0`），由 `platform/web/src/main.ts` 注入 |
 | 选关页所有卡都挂「已通关」/ `save.json` 变成几 MB | `cleared` 用数字 id 当键时，`3rd/jsonlua` 会按数组写成 `[null … null, 记录]`，回读的 `json.null` 占位又被当成通关记录（赢一关 = 小于该 id 的关卡全通关），多轮读写下占位还会被回收成密集的 `{stars=1,time=0}`。落盘键必须转字符串（`Save.save` 的 `to_disk`）；读档只认 `time > 0` 且 id 在内容表里的记录，其它一律丢掉并在加载时直接重写清洗。回归在 `tests/save.lua` |
-| Web 刷新后进度/设置全丢 | Lua 的 `io` 只落 MEMFS：要靠站点壳把 `save.json` 镜像进 `localStorage`（`website/src/save.ts`）。壳在启动前灌回 MEMFS，靠 `[SAVE-OK]` 标记回写；这个标记只在 `PVZ_SAVE_STORE=1`（`SAVE_ENV`）时打，native 不打。隐私模式/禁用存储只告警不落盘，控制台看 `[save]`。清站点数据等于删档 |
+| Web 刷新后进度/设置全丢 | Lua 的 `io` 只落 MEMFS：要靠站点壳把 `save.json` 镜像进 `localStorage`（`platform/web/src/save.ts`）。壳在启动前灌回 MEMFS，靠 `[SAVE-OK]` 标记回写；这个标记只在 `PVZ_SAVE_STORE=1`（`SAVE_ENV`）时打，native 不打。隐私模式/禁用存储只告警不落盘，控制台看 `[save]`。清站点数据等于删档 |
 | 想清进度重玩 | 设置页「存档」行的「清除进度」要点两次（3 秒内确认），只重置通关/金币/成就/统计/tips，语言与音量保留；实现是 `Save.clear_progress`（回归在 `tests/save.lua` / `tests/scenes.lua`） |
 | Web 进关卡卡在进度条 / 实体隐形 | 跑 `make audit-stream`；按 `make data assets rigs` 重生成，检查 `build/stream_plan.json` 不是旧的 |
 | Web 点开始/选关后整页卡死 | 装包与 `enter` 不能在输入回调里让出；`src/app.lua` 用 `pending`/`entering` + `App:gate_frame`，回归在 `tests/app.lua` |
 | Web 上按 Esc / 点退出后画面定格、只能刷新 | 场景里不要直接 `require("soluna.app").quit()`；退出统一走 `src/platform.lua`：wasm 先停 BGM、只打 `[QUIT]` 标记，由站点壳 `window.close()`（浏览器只允许关脚本自己开的窗口，拦下时切「已退出」结束页），native 才真关窗口。主菜单 Esc 不做事，退出入口在设置页 |
-| `--dev` 改站点壳不生效 | 壳来自镜像；改 `website/src/*.ts`、`index.html` 要正常构建一次镜像 |
+| `--dev` 改站点壳不生效 | 壳来自镜像；改 `platform/web/src/*.ts`、`index.html` 要正常构建一次镜像 |
 | `--dev` 报 `create mountpoint … read-only file system` | 父目录是只读挂载；`tools/run_web.sh` 已在 `build/dev/html/game/` 占出挂载点，别删这一步 |
 | 8090 被占 / 地址漂到 8100 | 重跑会先删同名容器与占着目标端口的本项目容器（`pvz-web-*` / 同镜像），固定回原端口；别用 `--port` 绕过，否则浏览器还开着旧地址。仍占用说明是别的进程，按打印的 pid 处理 |
 | Web 首屏仍拉 `battle_*` | `manifest.json` 还是扁平数组：重跑 `prepare:runtime`；不要误删 `build/stream_plan.json` |
-| Web 黑屏 / 只有画布 | 正常启动前只有 canvas；加载页在 `website/index.html`，背景缺失会退回绿色渐变。手机的横屏提示在最上层（`z-index` 15），加载失败的错误条在它之上 |
+| Web 黑屏 / 只有画布 | 正常启动前只有 canvas；加载页在 `platform/web/index.html`，背景缺失会退回绿色渐变。手机的横屏提示在最上层（`z-index` 15），加载失败的错误条在它之上 |
 | Web 进游戏几秒后才有 BGM | 音频在后台层；`src/audio/audio.lua` 的 `tick` 会重试；一直无声看 `[AUDIO] music 失败` |
 | Web UI 圆角有台阶 | 圆角走片元 SDF（`clibs/pvzmat` 的 `rrect`），不依赖超采样；文字/精灵靠 `main.game` 的 `high_dpi : true` + 站点壳抬 DPR（`?pvz_ss=1` 回退）。原理见 [docs/issue-ui-antialias.md](docs/issue-ui-antialias.md)；不要改回 `sample_count=4` |
 | 回退横条路径漏缝 / 描边不均 | 只在单测 / 没编 pvzmat / `PVZ_UI_SDF=0` 时才会走到：band 按整窗口像素切、在 `layer(1.0001/S)` 里画，rim 内圈高是 `h - 2*rim`、`rim_px = round(rim*S)` 上下共用。回归在 `tests/ui.lua` |
@@ -215,8 +216,8 @@ gen/ build/    管线生成物
 | 向日葵的阳光原地出现 / 植物脚下一个黄球 | 客户端 `CoinSun` 是抛体：初速 `(Random.Range(-1.5,1.5), 4.0)` 格/秒、重力 12 格/秒²、落到出生点下方 0.5 格定住（`world.spawn_plant_sun` 的 `rules.sun_pop_*`）。产阳光没有「太阳粒子」：客户端是 `Producer.SunBright` 让花盘发亮，骨架只有 idle 做不出来，别再用 `sun.webp` 黄球顶替 |
 | 选卡后没有跟随预览 | `draw_hover` 用 `Actors:draw_ghost` 画骨架首帧；别只画格子高亮 |
 | 手机点哪儿都没反应 | wasm 的 sokol 只发 `touch_begin/moved/end` 且 `preventDefault`；`src/app.lua` 的 `cb.touch_*` 翻译成鼠标，删掉就全平台不可点 |
-| 手机竖屏只看到窄带 | 版面是 1920×1080 横版；`website/src/mobile.ts` 先试全屏 + `orientation.lock('landscape')`（Android Chrome），锁不住（iOS Safari）才在顶部浮一条提示；主屏启动靠 `manifest.json` 的 `orientation` |
+| 手机竖屏只看到窄带 | 版面是 1920×1080 横版；`platform/web/src/mobile.ts` 先试全屏 + `orientation.lock('landscape')`（Android Chrome），锁不住（iOS Safari）才在顶部浮一条提示；主屏启动靠 `manifest.json` 的 `orientation` |
 | 设置切 English 后中文变方框 | zh/en 共用一组带拉丁字形的 CJK 候选；切语言要 `i18n.set_lang` + `fonts.load` + `text.init` + `text.clear` |
-| 新加文案里某个汉字显示成方框（其余字正常） | `build/fonts` 还是旧子集：改了文案没重跑 `make font`。`make audit-font` 会打印缺字和来源文件；Web 端字体已不走 24h 缓存（`website/_headers`），但重建后仍要重新出站点/镜像 |
+| 新加文案里某个汉字显示成方框（其余字正常） | `build/fonts` 还是旧子集：改了文案没重跑 `make font`。`make audit-font` 会打印缺字和来源文件；Web 端字体已不走 24h 缓存（`platform/web/_headers`），但重建后仍要重新出站点/镜像 |
 | 新增界面找不到客户端 UI 图 | `assets/ui` 已删除；全部用 `src/ui/theme.lua` 自绘，玩法美术在 `assets/fx` |
 | GUI 截图/启动异常 | 沙箱内 Metal 会偶发白屏；GUI 操作在沙箱外跑 |

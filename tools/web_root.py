@@ -1,6 +1,6 @@
 """开发模式（`tools/run_web.sh --dev`）的站点清单生成器。
 
-正式构建走 `website/scripts/prepare-runtime.mjs`（拷贝文件 + 写清单）；本地开发
+正式构建走 `platform/web/scripts/prepare-runtime.mjs`（拷贝文件 + 写清单）；本地开发
 不想为了改一行 Lua 重建镜像，所以这里只做「算清单」这一件事：
 
   build/dev/html/game/manifest.json  ← 仓库里的文件集合 + build/stream_plan.json
@@ -10,7 +10,7 @@
 浏览器就生效；只有**新增/删除文件**（新 Lua 模块、图集页数变化）需要重跑本脚本
 或加 `--watch` 让它自己盯着。
 
-口径必须与 `website/scripts/prepare-runtime.mjs` 的 GAME_ENTRIES / skipFile /
+口径必须与 `platform/web/scripts/prepare-runtime.mjs` 的 GAME_ENTRIES / skipFile /
 buildManifest 保持一致。那边是交付口径，这边是开发口径；改了一处记得改另一处
 （`make audit-stream` 只校验 stream.lua 与 stream_plan.json，管不到这里）。
 

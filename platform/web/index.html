@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <!-- 移动端：viewport-fit=cover 让 env(safe-area-inset-*) 生效，user-scalable=no 挡掉
+         双指缩放与双击放大（游戏自己处理触点，页面不该缩放）。横屏门见 src/mobile.ts。 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a1a0a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="植物大战僵尸" />
+    <!-- 主屏启动（PWA）的方向：Android 一律读它，iOS 16.4+ 的主屏 Web App 也读；
+         文件由 scripts/prepare-runtime.mjs 生成 -->
+    <link rel="manifest" href="%BASE_URL%manifest.json" />
+    <title>植物大战僵尸 · Soluna</title>
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+
+    <!-- 首屏加载：soluna 还没起来，先用 HTML/CSS 画「游戏背景 + 胶囊进度条」，
+         省得几十个文件下载期间只有一块黑屏。启动出第一帧后整块淡出。 -->
+    <div id="loading">
+      <div class="ld-bg"></div>
+      <div class="ld-scrim"></div>
+      <div class="ld-card">
+        <div class="ld-brand">植物大战僵尸</div>
+        <div class="ld-sub">SOLUNA · LUA WEB</div>
+        <div class="ld-track">
+          <div id="ld-fill" class="ld-fill"></div>
+        </div>
+        <div class="ld-meta">
+          <span id="ld-stage">正在读取清单…</span>
+          <span id="ld-count">0 / 0</span>
+        </div>
+        <div id="ld-tip" class="ld-tip">给豌豆射手一点阳光…</div>
+      </div>
+    </div>
+
+    <!-- 横屏：手机上第一次抬手就静默申请全屏 + 锁横屏（src/mobile.ts），不让玩家先看提示；
+         只有平台做不到（iOS Safari）且画面确实是竖屏时，才在顶部浮这一条，不拦输入。 -->
+    <div id="rotate" hidden role="status">
+      <span id="rotate-text" class="rt-text">竖屏画面偏小</span>
+      <button id="rotate-go" class="rt-btn" type="button">全屏横屏</button>
+      <button id="rotate-skip" class="rt-close" type="button" aria-label="关闭提示">×</button>
+    </div>
+
+    <!-- status：致命错误（加载失败 / 运行时退出）；hint：后台预取进度（不拦输入） -->
+    <div id="status" role="status"></div>
+    <div id="hint" role="status" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

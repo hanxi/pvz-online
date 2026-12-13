@@ -1,0 +1,263 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 0 * * *'
+  workflow_dispatch:
+    inputs:
+      full_release:
+        description: '同时构建各平台并更新 Nightly Release'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pvz-nightly
+  cancel-in-progress: false
+
+jobs:
+  web:
+    name: Build official site and offline Web
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: web-dist
+          outputs: type=local,dest=${{ runner.temp }}/pvz-site
+          build-args: |
+            PIP_INDEX_URL=https://pypi.org/simple
+            NPM_REGISTRY=https://registry.npmjs.org
+          cache-from: type=gha,scope=pvz-web
+          cache-to: type=gha,scope=pvz-web,mode=max
+      - name: Package Web build
+        run: |
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/pvz-site/build-revision.txt"
+          python3 tools/package_release.py web "$RUNNER_TEMP/pvz-site" "$RUNNER_TEMP/pvz-web-offline.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pvz-web-offline
+          path: ${{ runner.temp }}/pvz-web-offline.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Deploy Web to Cloudflare Workers
+    needs: [web, release]
+    if: >-
+      !cancelled() && needs.web.result == 'success' &&
+      (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && !inputs.full_release))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: pvz-web-offline
+          path: ${{ runner.temp }}/pvz-web
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore the packaged site
+        run: |
+          unzip -q "$RUNNER_TEMP/pvz-web/pvz-web-offline.zip" 'site/*' -d "$RUNNER_TEMP/pvz-web"
+          mv "$RUNNER_TEMP/pvz-web/site" website/dist
+          test "$(cat website/dist/build-revision.txt)" = "$GITHUB_SHA"
+      - name: Deploy and check the live build
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEMO_URL: ${{ vars.PVZ_DEMO_URL }}
+        run: |
+          set -o pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || {
+            echo '缺少 CLOUDFLARE_API_TOKEN 或 CLOUDFLARE_ACCOUNT_ID' >&2
+            exit 1
+          }
+          npx --yes wrangler@4 deploy 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          if [[ -z "$DEMO_URL" ]]; then
+            DEMO_URL=$(awk 'match($0, /https:\/\/[A-Za-z0-9._-]+\.workers\.dev/) { print substr($0,RSTART,RLENGTH); exit }' "$RUNNER_TEMP/deploy.log")
+          fi
+          test -n "$DEMO_URL" || { echo '自定义域名需要设置 Actions 变量 PVZ_DEMO_URL' >&2; exit 1; }
+          site=${DEMO_URL%/}
+          for attempt in 1 2 3 4 5; do
+            live=$(curl -fsS "$site/build-revision.txt?run=$GITHUB_RUN_ID" || true)
+            [[ "$live" == "$GITHUB_SHA" ]] && break
+            sleep 3
+          done
+          test "$live" = "$GITHUB_SHA"
+          curl -fsS "$site/" -o /dev/null
+          curl -fsSI "$site/play/" > "$RUNNER_TEMP/play-headers.txt"
+          grep -Eiq '^cross-origin-opener-policy: same-origin' "$RUNNER_TEMP/play-headers.txt"
+          grep -Eiq '^cross-origin-embedder-policy: require-corp' "$RUNNER_TEMP/play-headers.txt"
+          curl -fsS "$site/play/game/manifest.json" -o /dev/null
+          printf '[官网与在线试玩](%s/)\n' "$site" >> "$GITHUB_STEP_SUMMARY"
+
+  desktop:
+    name: Build ${{ matrix.platform }} ${{ matrix.arch }}
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.full_release)
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, platform: linux, arch: x64, suffix: tar.gz}
+          - {runner: macos-15, platform: macos, arch: arm64, suffix: tar.gz}
+          - {runner: macos-15-intel, platform: macos, arch: x64, suffix: tar.gz}
+          - {runner: windows-2025, platform: windows, arch: x64, suffix: zip}
+    env:
+      PACKAGE: pvz-${{ matrix.platform }}-${{ matrix.arch }}.${{ matrix.suffix }}
+      # Soluna 子模块的补丁按 LF 制作，检出时保留源码的换行。
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pillow numpy fonttools
+        shell: bash
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libglu1-mesa-dev libx11-dev \
+            libxrandr-dev libxi-dev libxxf86vm-dev libxcursor-dev libasound2-dev libfontconfig1-dev xvfb xauth
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: make mingw-w64-ucrt-x86_64-gcc
+      - name: Apply engine patches on Windows
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: make engine-patches
+      - name: Build Soluna with MSVC
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: 3rd/soluna
+        run: ./bin/luamake-bin/bin/win32/luamake.exe -mode release -compiler msvc -crt static soluna
+      - name: Build and package Windows game
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          make data assets rigs pvzmat lsocket tls CC=gcc PYTHON=python
+          python tools/package_release.py desktop windows "$(cygpath -u "$RUNNER_TEMP")/$PACKAGE"
+      - name: Build and package Unix game
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          make data assets rigs engine lsocket tls PYTHON=python
+          python tools/package_release.py desktop '${{ matrix.platform }}' "$RUNNER_TEMP/$PACKAGE"
+      - name: Verify game on Linux
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/pvz-tests"
+          ln -s "$RUNNER_TEMP/pvz-tests" tmp
+          make test-http test-ws test-tls test-hub test-web verify PYTHON=python
+      - name: Start the packaged Linux game
+        if: runner.os == 'Linux'
+        run: |
+          mkdir "$RUNNER_TEMP/pvz-smoke"
+          tar -xf "$RUNNER_TEMP/$PACKAGE" -C "$RUNNER_TEMP/pvz-smoke"
+          cd "$RUNNER_TEMP/pvz-smoke/pvz"
+          status=0
+          log="$RUNNER_TEMP/pvz-smoke.log"
+          timeout 20s xvfb-run -a ./play.sh > "$log" 2>&1 || status=$?
+          if [[ "$status" != 124 ]] || ! grep -Fq '[FONT]' "$log" || grep -Eq '\[(BOOT|FRAME-ERR)\]' "$log"; then
+            cat "$log"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pvz-${{ matrix.platform }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/${{ env.PACKAGE }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: Build native Android APK
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.full_release)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android toolchain
+        run: |
+          sdkmanager 'ndk;28.2.13676358' 'platforms;android-35' 'build-tools;35.0.0'
+          python -m pip install pillow numpy fonttools
+      - name: Build native game
+        env:
+          PVZ_ANDROID_KEYSTORE_BASE64: ${{ secrets.PVZ_ANDROID_KEYSTORE_BASE64 }}
+          PVZ_ANDROID_STORE_PASSWORD: ${{ secrets.PVZ_ANDROID_STORE_PASSWORD }}
+          PVZ_ANDROID_KEY_PASSWORD: ${{ secrets.PVZ_ANDROID_KEY_PASSWORD }}
+          PVZ_ANDROID_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          if [[ -z "$PVZ_ANDROID_KEYSTORE_BASE64" ]]; then
+            mkdir -p "$HOME/.android"
+            test -f "$HOME/.android/debug.keystore" || keytool -genkeypair \
+              -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android \
+              -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
+          else
+            export PVZ_ANDROID_KEY_ALIAS=pvz-nightly
+          fi
+          export PVZ_ANDROID_VERSION_NAME="nightly-$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER"
+          make engine-patches host-lua data assets rigs PYTHON=python
+          bash platform/android/build.sh "$RUNNER_TEMP/pvz-android" "$RUNNER_TEMP/pvz-android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pvz-android
+          path: ${{ runner.temp }}/pvz-android.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish Nightly prerelease
+    needs: [web, desktop, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pvz-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/pvz-release
+      - name: Publish all platforms together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/publish_nightly.sh "$RUNNER_TEMP/pvz-release"

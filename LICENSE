@@ -23,7 +23,7 @@ SOFTWARE.
 -------------------------------------------------------------------------------
 
 This license covers the source code only (src/, clibs/, tools/, tests/,
-website/, Makefile, run.sh). The game assets under assets/ and data/
+platform/, website/, Makefile, run.sh). The game assets under assets/ and data/
 (textures, audio, fonts, extracted configs) belong to their original rights
 holders and are NOT covered by the MIT grant; they are included solely for
 non-commercial fan study and offline play. Third-party code under 3rd/ is

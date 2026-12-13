@@ -1,6 +1,20 @@
 # soluna 本地补丁
 
-当前使用原版 Soluna `f43453b`，已包含[空白图集页初始化修复](../../docs/issue-texquad-uv-bleed.md)。
+固定版本是 Soluna `f43453b`，已包含[空白图集页初始化修复](../../docs/issue-texquad-uv-bleed.md)。
+
+## `0006-android-native`
+
+原版 `entry.c` 在 NDK 下匹配 `__linux__`，选择桌面 OpenGL 和 X11 IME。用 Android 工具链
+编译未补丁的 `src/entry.c` 会触发 Sokol 的 `unknown 3D API selected for Android`。
+即使 Android 构建独立生成 GLES 着色器，编译选项也无法让原版 `entry.c` 采用它们，
+因为该文件自己定义了图形后端并直接调用 Linux IME。Sokol 还会在 NativeActivity 启动时
+用空参数调用 `sokol_main`，应用需要为 APK 路径和 extlua 提供入口。
+
+补丁使用 Sokol 自带的 NativeActivity 与 OpenGL ES 3.1，把启动参数交给项目侧的
+`platform/android/host.c`，系统字体和手柄采用无设备的默认分支，URL 交给 Activity。
+着色器、打包、APK 资源挂载及签名均在项目侧。`make engine-patches` 与 Docker runtime
+使用同一补丁，桌面和 wasm 继续走原平台分支。上游支持独立的 Android 启动参数和 GLES
+后端后即可撤销。验证方法见 [Android 原生构建](../../platform/android/README.md)。
 
 ## 历史
 

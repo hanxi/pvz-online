@@ -167,7 +167,7 @@ JS 数组队列不共享；必须走共享内存 + 原子锁。`socket.available
   浏览器不支持自定义 ping；终态前先取完已投递消息。
 - fetch 桥：整块 body；`redirect: "follow"`、`credentials: "omit"`；取消用
   AbortController；不自动重试；`https → http` 判错（与 native 对齐）。
-- 站点需 COOP/COEP 才能用 pthread；`docker/nginx.conf` 与 `website/_headers` 已配。
+- 站点需 COOP/COEP 才能用 pthread；`docker/nginx.conf` 与 `platform/web/_headers` 已配。
 
 ## 帧同步合作
 

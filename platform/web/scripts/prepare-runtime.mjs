@@ -14,7 +14,7 @@
 //   SOLUNA_RUNTIME_DIR=<目录>              整目录拷贝（pthread 版还会产出 *.worker.js）
 //   SOLUNA_JS_PATH=<js> SOLUNA_WASM_PATH=<wasm>   只拷两个文件
 
-// 不参与 C/Lua 编译：emcc 构建属于 3rd/soluna，见 website/README.md。
+// 不参与 C/Lua 编译：emcc 构建属于 3rd/soluna，见 platform/web/README.md。
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -22,7 +22,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 const websiteDir = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
-const rootDir = path.resolve(websiteDir, '..')
+const rootDir = path.resolve(websiteDir, '../..')
 const runtimeDir = path.join(websiteDir, 'public', 'runtime')
 const gameDir = path.join(websiteDir, 'public', 'game')
 
@@ -300,7 +300,7 @@ function addAudioTiers(paths, tiers, deferred) {
 
 async function copyDeployHeaders() {
   // Cloudflare Pages 的响应头文件（COOP/COEP + 压缩/缓存规则）。public/ 是生成 目录，
-  // 源文件放在 website/_headers，这里拷过去，dist/_headers 会被 Pages 读取；
+  // 源文件放在 platform/web/_headers，这里拷过去，dist/_headers 会被 Pages 读取；
   // nginx 托管用不到它（头在 docker/nginx.conf），两处口径要一起改。
   await copyFile(path.join(websiteDir, '_headers'), path.join(websiteDir, 'public', '_headers'))
 }

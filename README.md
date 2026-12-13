@@ -3,7 +3,7 @@
 基于 [cloudwu/soluna](https://github.com/cloudwu/soluna)（Sokol + ltask，Lua 5.5）的
 植物大战僵尸复刻。单线程渲染循环，战斗逻辑固定 60Hz，网络层自研。
 
-- 引擎使用 `3rd/soluna` 的原版 `f43453b`。骨骼贴图和 UI 圆角各有一个外部材质 ID，
+- 引擎固定在 Soluna `f43453b`，Android 的适配见 [补丁说明](patches/soluna/README.md)。骨骼贴图和 UI 圆角各有一个外部材质 ID，
   `main.game` 用 `high_dpi : true` 开启超采样。
 - 素材自包含：572 套骨架、6290 张部件贴图、549 张立绘、19 张场景背景，干净克隆即可构建。
 - 文档入口：[AGENTS.md](AGENTS.md)（操作约定）、[docs/conventions.md](docs/conventions.md)（规范）、
@@ -15,6 +15,13 @@
   [docs/asset-streaming.md](docs/asset-streaming.md)（Web 资源分层）、
   [docs/issue-ui-antialias.md](docs/issue-ui-antialias.md)（圆角锯齿：SDF 与 SSAA），
   [docs/network.md](docs/network.md)（网络层）。
+
+## Nightly 下载与在线试玩
+
+每天自动构建并部署官网和在线试玩。Windows、macOS、Linux、原生 Android 与离线 Web
+都可在 [Nightly 预发布](https://github.com/hanxi/pvz-online/releases/tag/nightly) 下载。
+手动更新演示站可在 GitHub Actions 中运行 **Nightly**，保持 `full_release` 关闭即可。
+平台要求、启动方式和部署配置见 [官网与 Nightly 发布](website/README.md)。
 
 ## 快速开始
 
@@ -73,12 +80,12 @@ make web-dev
 make web-dev WEB_ARGS="--watch"   # 新增/删除文件时自动重算清单
 ```
 
-站点壳（`website/src/*.ts`、`index.html`）来自镜像，改壳要正常构建一次。
+站点壳（`platform/web/src/*.ts`、`index.html`）来自镜像，改壳要正常构建一次。
 浏览器需要 WebGPU 与 `crossOriginIsolated`（pthread + SharedArrayBuffer），
 `docker/nginx.conf` 已带 COOP/COEP。
 
 Web 端的存档：Lua 的 `io` 只落在 MEMFS（刷新即失），所以站点壳把 `save.json`
-镜像到浏览器 `localStorage`（`website/src/save.ts`）：启动前先灌回 MEMFS，Lua 每次落盘
+镜像到浏览器 `localStorage`（`platform/web/src/save.ts`）：启动前先灌回 MEMFS，Lua 每次落盘
 后按 `[SAVE-OK]` 标记回写，`pagehide` / 切后台再兜底刷一次。清浏览器站点数据等于删档。
 
 Web 首屏只等字体、配表和运行时代码。后台预取卡面、菜单音频和选关列表首关的素材，
@@ -93,9 +100,8 @@ Web 侧 query 会转成 `PVZ_*` 环境变量；另有站点壳参数：
 | `?pvz_ss=1` / `?pvz_ss=N` | 回退 1× / 指定超采样倍数（默认把 devicePixelRatio 抬到至少 2，封顶 3；`=0` 只是不覆盖 dpr） |
 | `?pvz_rotate=1` / `0` | 强制显示 / 关闭手机竖屏提示层 |
 
-推送 `main` 会自动部署到 Cloudflare Workers（静态资源，`wrangler.jsonc`）；
-工作流用 Secrets `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`，本机可
-`npx wrangler@4 login && make deploy`。细节见 [website/README.md](website/README.md)。
+官网在 `/`，线上试玩在 `/play/`。本地游戏容器仍从 `/` 启动。
+官网部署复用 Nightly 的 Web 静态产物，见 [website/README.md](website/README.md)。
 
 ## 无头开发 / 测试（Docker）
 
@@ -362,7 +368,7 @@ Animator，只能导 rest pose（静态姿势，不播动画）。
 
 ## 许可
 
-代码（`src/`、`clibs/`、`tools/`、`tests/`、`website/`、`Makefile`、`run.sh`）以 MIT 授权，
+代码（`src/`、`clibs/`、`tools/`、`tests/`、`platform/`、`website/`、`Makefile`、`run.sh`）以 MIT 授权，
 见 [LICENSE](LICENSE)。除 [素材清单](assets/SOURCE.json) 标明的项目原创美术外，
 `assets/`、`data/` 的游戏内容解包自《植物大战僵尸》客户端与 wiki，
 版权归原权利方，仅供非商业同人学习，不随 MIT 授权；`assets/fonts/NotoSansSC-Regular.ttf`

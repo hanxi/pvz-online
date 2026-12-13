@@ -5,7 +5,7 @@
 #   runtime    native + emcc 编出 soluna.js + soluna.wasm + worker（只依赖 3rd/）
 #   side       extlua side module：材质 + 网络桥 → pvzmat.wasm（只依赖 clibs/ + make.lua）
 #   resources  配表/图集/音频/骨骼 → gen/ + build/（只依赖 data/、assets/、tools/）
-#   site       node 把运行时与游戏文件打进 website/ 的 vite 站点 → nginx 静态托管，
+#   site       node 把运行时与游戏文件打进 platform/web/ 的 vite 试玩站点 → nginx 静态托管，
 #              附带 pthread 必需的 COOP/COEP 响应头
 #
 # 另有一个 dev 阶段（tools/dev.sh 用）：只到 toolchain，不 COPY 源码，运行时以
@@ -174,22 +174,24 @@ COPY tools ./tools
 COPY data ./data
 COPY assets ./assets
 RUN make data assets rigs
+COPY src ./src
+RUN make font audit-font
 
 FROM ${NODE_IMAGE} AS site
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 WORKDIR /src
 RUN npm install -g pnpm@10.33.0 --registry=$NPM_REGISTRY
 
-# 站点依赖单独一层：只跟 website/package.json 走，改 Lua / 素材不会重装
-COPY website/package.json website/package.json
-RUN cd website && pnpm install --reporter=silent --registry=$NPM_REGISTRY
+# 站点依赖单独一层，改 Lua / 素材不会重装。
+COPY platform/web/package.json platform/web/package.json
+RUN cd platform/web && pnpm install --reporter=silent --registry=$NPM_REGISTRY
 
 # prepare:runtime 读的是仓库根布局，这里只搬它要的目录
 COPY main.game main.game
 COPY src src
 # src/save.lua 运行期 require "3rd.jsonlua.json"（纯 Lua 库，自包含单文件）
 COPY 3rd/jsonlua/json.lua 3rd/jsonlua/json.lua
-COPY website website
+COPY platform/web platform/web
 COPY --from=resources /src/gen gen
 COPY --from=resources /src/build/fonts build/fonts
 COPY --from=resources /src/assets/audio assets/audio
@@ -210,9 +212,25 @@ RUN grep -Fxq 'extlua_preload : pvzmat' main.game \
 	&& grep -Fxq 'extlua_material : { perspective_quad sdf_rrect }' main.game
 
 ENV SOLUNA_RUNTIME_DIR=/opt/runtime
-RUN cd website && pnpm run build
+RUN cd platform/web && pnpm run build
+
+FROM ${NODE_IMAGE} AS official-site
+WORKDIR /out
+COPY website/index.html website/style.css ./
+COPY assets/backgrounds/client/scenes/Day.webp art/lawn.webp
+COPY assets/portraits/client/plants/PeaShooter.png art/pea.png
+COPY assets/portraits/client/plants/SunFlower.png art/sunflower.png
+COPY assets/portraits/client/plants/WallNut.png art/wallnut.png
+COPY assets/portraits/client/plants/GatlingPea.png art/gatling.png
+COPY assets/portraits/client/zombies/BucketZombie.png art/bucket.png
+COPY assets/portraits/client/zombies/NormalZombie.png art/zombie.png
+COPY --from=site /src/platform/web/dist/ ./play/
+RUN sed '/^\/[^*]/s|^/|/play/|' play/_headers > _headers && unlink play/_headers
+
+FROM scratch AS web-dist
+COPY --from=official-site /out/ /
 
 FROM ${NGINX_IMAGE}
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=site /src/website/dist /usr/share/nginx/html
+COPY --from=site /src/platform/web/dist /usr/share/nginx/html
 EXPOSE 8080

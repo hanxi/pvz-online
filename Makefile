@@ -15,6 +15,9 @@ else ifeq ($(UNAME_S),Linux)
     LUAMAKE := bin/luamake-bin/bin/linux/luamake
   endif
   ENGINE := bin/linux/release/soluna
+else ifneq ($(findstring MINGW,$(UNAME_S)),)
+  LUAMAKE := bin/luamake-bin/bin/win32/luamake.exe
+  ENGINE := bin/windows/release/soluna.exe
 endif
 
 # 图集/立绘等脚本要 Pillow；宿主机上常出现「系统 python3 有、brew python3 没有」，
@@ -40,9 +43,14 @@ NETLIB_EXT := $(if $(filter Darwin,$(UNAME_S)),dylib,$(if $(findstring MINGW,$(U
 # 仅 lsocket-test 使用：宿主 lua 进程导出 lua_*，链接 dylib 时允许未定义。
 # 游戏用的 lsocket 是 extlua 模块，自带 API 替身，不需要该参数。
 NETLIB_LDFLAGS := $(if $(filter Darwin,$(UNAME_S)),-undefined dynamic_lookup,)
+LSOCKET_SRC := 3rd/lsocket/lsocket.c
 ifneq (,$(findstring MINGW,$(UNAME_S)))
   NET_LIBS := -lws2_32
   TLS_LIBS := -lbcrypt -lws2_32
+  NATIVE_MODULE_LDFLAGS := -static-libgcc
+  LSOCKET_SRC += 3rd/lsocket/win_compat.c
+  # lsocket 自带 inet_ntop，避免新版 SDK 同时声明同名 Winsock 函数。
+  LSOCKET_CFLAGS := -D_WIN32_WINNT=0x0502
 else
   NET_LIBS :=
   TLS_LIBS :=
@@ -135,24 +143,19 @@ dev-down:
 dev-clean:
 	sh tools/dev.sh clean
 
-# 产出站点产物 website/dist（与 CI 同一条路径：docker 构建 → 取镜像里的 nginx 目录）。
+# 产出官网和 /play/ 试玩，使用与 CI 相同的 Docker web-dist 导出阶段。
 # 国内拉镜像慢时：make web-dist DOCKERHUB=docker1.hanxi.cc
 web-dist:
 	@command -v docker >/dev/null 2>&1 || { echo "需要 docker：站点产物由镜像里的 Dockerfile 生成" >&2; exit 1; }
-	docker build --build-arg DOCKERHUB=$(if $(DOCKERHUB),$(DOCKERHUB),docker.io) -t pvz-web:local .
-	@cid=$$(docker create pvz-web:local); \
-	rm -rf website/dist; mkdir -p website/dist; \
-	docker cp "$$cid:/usr/share/nginx/html/." website/dist/; \
-	docker rm "$$cid" >/dev/null; \
-	rm -f website/dist/50x.html; \
-	test -f website/dist/_headers || { echo "website/dist/_headers 缺失：检查 website/_headers 与 prepare-runtime.mjs" >&2; exit 1; }; \
-	du -sh website/dist
+	rm -rf website/dist
+	docker buildx build --build-arg DOCKERHUB=$(if $(DOCKERHUB),$(DOCKERHUB),docker.io) --target web-dist --output type=local,dest=website/dist .
+	@test -f website/dist/_headers && test -f website/dist/play/index.html
 
 # 发布到 Cloudflare Workers（wrangler.jsonc 里 assets = website/dist）。
 # 没配 CI 时的手动路径：先 npx wrangler@4 login（浏览器 OAuth，token 只落本机），
 # 再 make deploy；仓库里的自动部署用 Actions + 同名 token（见 website/README.md）。
 deploy:
-	@test -f website/dist/_headers || $(MAKE) web-dist
+	@(test -f website/dist/_headers && test -f website/dist/play/index.html) || $(MAKE) web-dist
 	@command -v npx >/dev/null 2>&1 || { echo "需要 Node.js/npx（wrangler 靠它跑）" >&2; exit 1; }
 	@npx --yes wrangler@4 whoami >/dev/null 2>&1 || { echo "未登录 Cloudflare：先执行 npx wrangler@4 login" >&2; exit 1; }
 	npx --yes wrangler@4 deploy
@@ -175,6 +178,9 @@ ifeq ($(UNAME_S),Darwin)
   else
     SHDC := 3rd/soluna/bin/sokol-tools-bin/bin/osx/sokol-shdc
   endif
+else ifneq ($(findstring MINGW,$(UNAME_S)),)
+  SHADER_SLANG := hlsl4
+  SHDC := 3rd/soluna/bin/sokol-tools-bin/bin/win32/sokol-shdc.exe
 else
   SHADER_SLANG := glsl430
   ifeq ($(UNAME_M),aarch64)
@@ -190,7 +196,7 @@ pvzmat:
 	@mkdir -p build/lib $(PVZMAT_GEN)
 	chmod +x $(SHDC) 2>/dev/null || true
 	$(SHDC) --input clibs/pvzmat/perspective_quad.glsl --output $(PVZMAT_GEN)/perspective_quad.glsl.h --slang $(SHADER_SLANG) --format sokol
-	$(CC) -O2 -fPIC -shared \
+	$(CC) -O2 -fPIC -shared $(NATIVE_MODULE_LDFLAGS) \
 		-I3rd/soluna/3rd/lua -I3rd/soluna/extlua -I3rd/soluna/3rd -I$(PVZMAT_GEN) \
 		-o build/lib/pvzmat.$(NETLIB_EXT) \
 		clibs/pvzmat/pvz_material.c 3rd/soluna/extlua/materialapi.c 3rd/soluna/extlua/extlua.c
@@ -201,8 +207,8 @@ pvzmat:
 # 目录约定：3rd/ 只放 vendored 上游，我们自己的 C 模块与包装放 clibs/。
 lsocket:
 	@mkdir -p build/lib
-	$(CC) -O2 -fPIC -shared -I3rd/soluna/3rd/lua -I3rd/lsocket -o build/lib/lsocket.$(NETLIB_EXT) \
-		3rd/lsocket/lsocket.c clibs/lsocket/lsocket_extlua.c 3rd/soluna/extlua/extlua.c $(NET_LIBS)
+	$(CC) -O2 -fPIC -shared $(NATIVE_MODULE_LDFLAGS) $(LSOCKET_CFLAGS) -I3rd/soluna/3rd/lua -I3rd/lsocket -o build/lib/lsocket.$(NETLIB_EXT) \
+		$(LSOCKET_SRC) clibs/lsocket/lsocket_extlua.c 3rd/soluna/extlua/extlua.c $(NET_LIBS)
 
 # TLS（mbedTLS，Apache-2.0）：编成 extlua 外部模块，tls.c 复用 lsocket 的 raw socket。
 # macOS/Linux 直接 -shared；MinGW 额外链 bcrypt（mbedTLS entropy）与 ws2_32。
@@ -211,7 +217,7 @@ TLS_INC := -I3rd/mbedtls/include
 
 tls:
 	@mkdir -p build/lib
-	$(CC) -O2 -fPIC -shared $(TLS_INC) -I3rd/soluna/3rd/lua -o build/lib/tls.$(NETLIB_EXT) \
+	$(CC) -O2 -fPIC -shared $(NATIVE_MODULE_LDFLAGS) $(TLS_INC) -I3rd/soluna/3rd/lua -o build/lib/tls.$(NETLIB_EXT) \
 		clibs/tls/tls.c clibs/tls/tls_extlua.c $(MBEDTLS_SRC) 3rd/soluna/extlua/extlua.c $(TLS_LIBS)
 
 # 宿主 lua 自测用普通 C 模块（require "tls"）
@@ -223,7 +229,7 @@ tls-test:
 # 用 soluna 自带 Lua 头编译普通 C 模块，供 make test-ws 在宿主 lua 下直接 require
 lsocket-test:
 	@mkdir -p build/lib/test
-	$(CC) -O2 -fPIC -shared -I$(LUA_INC_TEST) -I3rd/lsocket -o build/lib/test/lsocket.$(NETLIB_EXT) 3rd/lsocket/lsocket.c $(NETLIB_LDFLAGS) $(NET_LIBS)
+	$(CC) -O2 -fPIC -shared $(LSOCKET_CFLAGS) -I$(LUA_INC_TEST) -I3rd/lsocket -o build/lib/test/lsocket.$(NETLIB_EXT) $(LSOCKET_SRC) $(NETLIB_LDFLAGS) $(NET_LIBS)
 
 # runtime 字库：完整 Noto 源字体 → build/fonts（只保留 src/ 与配表实际用字）。
 # 新增文案后重跑；缺字直接报错，避免上线后方框。
@@ -364,7 +370,7 @@ audit-stream: host-lua
 
 # 手机小包 / 应用内更新：把站点 manifest 拆成「首包」与「更新包」
 # PACK=small（前 N 关小包，需 INITIAL_LEVELS>0）/ PACK=full（整包，无更新包）/ auto
-# 需先 (cd website && pnpm run prepare:runtime)；口径不成立时直接报错
+# 需先 (cd platform/web && pnpm run prepare:runtime)；口径不成立时直接报错
 PACK ?= auto
 stream-packs:
 	python3 tools/stream_pack.py --package $(PACK)

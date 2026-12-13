@@ -1,0 +1,157 @@
+diff --git a/src/entry.c b/src/entry.c
+--- a/src/entry.c
++++ b/src/entry.c
+@@ -21,9 +21,14 @@
+ 
+ #define SOKOL_WGPU
+ 
++#elif defined(__ANDROID__)
++
++#define SOKOL_GLES3
++
+ #elif defined(__linux__)
+ 
+ #define SOKOL_GLCORE
++#define SOLUNA_DESKTOP_LINUX
+ 
+ #else
+ 
+@@ -53,7 +58,7 @@
+ #if defined(_MSC_VER) || defined(__MINGW32__) || defined(__MINGW64__)
+ #include "platform/windows/soluna_windows_ime.h"
+ #endif
+-#if defined(__linux__)
++#if defined(SOLUNA_DESKTOP_LINUX)
+ #include "platform/linux/soluna_linux_ime.h"
+ #endif
+ #if defined(__EMSCRIPTEN__)
+@@ -75,6 +80,10 @@
+ #elif defined(__EMSCRIPTEN__)
+ 
+ #define PLATFORM "wasm"
++
++#elif defined(__ANDROID__)
++
++#define PLATFORM "android"
+ 
+ #elif defined(__linux__)
+ 
+@@ -475,7 +484,7 @@
+ 
+ static int
+ lset_ime_rect(lua_State *L) {
+-#if defined(__APPLE__) || defined(_MSC_VER) || defined(__MINGW32__) || defined(__MINGW64__) || defined(__linux__) || defined(__EMSCRIPTEN__)
++#if defined(__APPLE__) || defined(_MSC_VER) || defined(__MINGW32__) || defined(__MINGW64__) || defined(SOLUNA_DESKTOP_LINUX) || defined(__EMSCRIPTEN__)
+ 	if (lua_isnoneornil(L, 1)) {
+ 		g_soluna_ime_rect.text_color = 0;
+ 		g_soluna_ime_rect.valid = false;
+@@ -511,7 +520,7 @@
+ 	soluna_win32_apply_ime_rect();
+ #elif defined(__APPLE__)
+ 	soluna_macos_apply_ime_rect();
+-#elif defined(__linux__)
++#elif defined(SOLUNA_DESKTOP_LINUX)
+ 	soluna_linux_update_spot();
+ #elif defined(__EMSCRIPTEN__)
+ 	soluna_wasm_apply_rect();
+@@ -814,7 +823,7 @@
+ #if defined(__APPLE__)
+ 	soluna_macos_install_ime();
+ #endif
+-#if defined(__linux__)
++#if defined(SOLUNA_DESKTOP_LINUX)
+ 	soluna_linux_ensure_im();
+ #endif
+ #if defined(_MSC_VER) || defined(__MINGW32__) || defined(__MINGW64__)
+@@ -886,7 +895,7 @@
+ 		lua_close(L);
+ 		CTX->quitL = NULL;
+ 	}
+-#if defined(__linux__)
++#if defined(SOLUNA_DESKTOP_LINUX)
+ 	soluna_linux_shutdown_ime();
+ #endif
+ #if defined(__EMSCRIPTEN__)
+@@ -909,7 +918,7 @@
+ 		return;
+ 	}
+ #endif
+-#if defined(__linux__)
++#if defined(SOLUNA_DESKTOP_LINUX)
+ 	if (soluna_linux_should_skip_event(ev)) {
+ 		return;
+ 	}
+@@ -924,7 +933,7 @@
+ 		soluna_win32_apply_ime_rect();
+ 	}
+ #endif
+-#if defined(__linux__)
++#if defined(SOLUNA_DESKTOP_LINUX)
+ 	soluna_linux_handle_event(ev);
+ #endif
+ #if defined(__EMSCRIPTEN__)
+@@ -956,6 +965,11 @@
+ 		return 0;
+ 	}
+ }
++
++#if defined(__ANDROID__)
++// NativeActivity has no argv. The application host supplies its game arguments.
++#define sokol_main soluna_android_main
++#endif
+ 
+ sapp_desc
+ sokol_main(int argc, char* argv[]) {
+diff --git a/src/font_system.c b/src/font_system.c
+--- a/src/font_system.c
++++ b/src/font_system.c
+@@ -178,7 +178,7 @@
+ 	return 1;
+ }
+ 
+-#elif defined(__EMSCRIPTEN__)
++#elif defined(__EMSCRIPTEN__) || defined(__ANDROID__)
+ 
+ static int
+ lttfdata(lua_State *L) {
+diff --git a/src/gamepad.c b/src/gamepad.c
+--- a/src/gamepad.c
++++ b/src/gamepad.c
+@@ -182,7 +182,7 @@
+     return 0;
+ }
+ 
+-#elif defined(__linux__)
++#elif defined(__linux__) && !defined(__ANDROID__)
+ 
+ #include <fcntl.h>
+ #include <unistd.h>
+@@ -246,7 +246,7 @@
+     return 0;
+ }
+ 
+-#elif defined(__EMSCRIPTEN__)
++#elif defined(__EMSCRIPTEN__) || defined(__ANDROID__)
+ 
+ static int
+ gamepad_getstate(int index, struct gamepad_state *state) {
+diff --git a/src/openurl.c b/src/openurl.c
+--- a/src/openurl.c
++++ b/src/openurl.c
+@@ -37,6 +37,16 @@
+ static void
+ open_url(lua_State *L, const char *url) {
+   soluna_wasm_call_open_url(url);
++}
++
++#elif defined(__ANDROID__)
++
++extern void soluna_android_open_url(const char *url);
++
++static void
++open_url(lua_State *L, const char *url) {
++  (void)L;
++  soluna_android_open_url(url);
+ }
+ 
+ #elif defined(__APPLE__) || defined(__linux__)

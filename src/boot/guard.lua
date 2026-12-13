@@ -45,7 +45,7 @@ local function count_of(msg)
 	return n
 end
 
--- 前缀给站点壳用：website/src/main.ts 把 [FRAME-ERR]/[INPUT-ERR] 显示到底部错误条，
+-- 前缀给站点壳用：platform/web/src/main.ts 把 [FRAME-ERR]/[INPUT-ERR] 显示到底部错误条，
 -- 不开 DevTools 也能看到「游戏出错了、按 F5 重来」。
 -- 用独立的 -ERR 命名空间，别占 [FRAME]：src/app.lua 的 PVZ_FRAME_TRACE 逐帧打点
 -- 也是这个前缀，站点壳会把它当成运行期错误刷屏。

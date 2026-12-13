@@ -1,53 +1,84 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <meta charset="utf-8" />
-    <!-- 移动端：viewport-fit=cover 让 env(safe-area-inset-*) 生效，user-scalable=no 挡掉
-         双指缩放与双击放大（游戏自己处理触点，页面不该缩放）。横屏门见 src/mobile.ts。 -->
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a1a0a" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="植物大战僵尸" />
-    <!-- 主屏启动（PWA）的方向：Android 一律读它，iOS 16.4+ 的主屏 Web App 也读；
-         文件由 scripts/prepare-runtime.mjs 生成 -->
-    <link rel="manifest" href="%BASE_URL%manifest.json" />
-    <title>植物大战僵尸 · Soluna</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#263e1b">
+    <meta name="description" content="基于 Soluna 引擎的植物大战僵尸同人游戏。在线试玩，或下载 Windows、macOS、Linux、Android 和离线 Web 版。">
+    <link rel="icon" href="./art/sunflower.png" type="image/png">
+    <link rel="stylesheet" href="./style.css">
+    <title>植物大战僵尸 · Soluna Lua 版</title>
   </head>
   <body>
-    <canvas id="canvas"></canvas>
-
-    <!-- 首屏加载：soluna 还没起来，先用 HTML/CSS 画「游戏背景 + 胶囊进度条」，
-         省得几十个文件下载期间只有一块黑屏。启动出第一帧后整块淡出。 -->
-    <div id="loading">
-      <div class="ld-bg"></div>
-      <div class="ld-scrim"></div>
-      <div class="ld-card">
-        <div class="ld-brand">植物大战僵尸</div>
-        <div class="ld-sub">SOLUNA · LUA WEB</div>
-        <div class="ld-track">
-          <div id="ld-fill" class="ld-fill"></div>
-        </div>
-        <div class="ld-meta">
-          <span id="ld-stage">正在读取清单…</span>
-          <span id="ld-count">0 / 0</span>
-        </div>
-        <div id="ld-tip" class="ld-tip">给豌豆射手一点阳光…</div>
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="./"><img src="./art/sunflower.png" alt="" width="36" height="38">植物大战僵尸</a>
+        <nav aria-label="主导航">
+          <a href="#about">游戏介绍</a>
+          <a href="#downloads">下载</a>
+          <a href="./play/">在线试玩 <span aria-hidden="true">↗</span></a>
+        </nav>
       </div>
-    </div>
+    </header>
 
-    <!-- 横屏：手机上第一次抬手就静默申请全屏 + 锁横屏（src/mobile.ts），不让玩家先看提示；
-         只有平台做不到（iOS Safari）且画面确实是竖屏时，才在顶部浮这一条，不拦输入。 -->
-    <div id="rotate" hidden role="status">
-      <span id="rotate-text" class="rt-text">竖屏画面偏小</span>
-      <button id="rotate-go" class="rt-btn" type="button">全屏横屏</button>
-      <button id="rotate-skip" class="rt-close" type="button" aria-label="关闭提示">×</button>
-    </div>
+    <main class="wrap">
+      <section class="hero" aria-labelledby="title">
+        <div class="hero-copy">
+          <p class="edition">SOLUNA · LUA 版</p>
+          <h1 id="title">植物大战<span>僵尸</span></h1>
+          <p class="intro">收集阳光，栽种植物，把僵尸挡在草坪另一头。重走经典冒险，也试试把两株植物种成新的搭档。</p>
+          <div class="actions">
+            <a class="button primary" href="./play/"><span aria-hidden="true">▶</span> 在线试玩</a>
+            <a class="button" href="#downloads">下载 Nightly <span aria-hidden="true">↓</span></a>
+          </div>
+          <p class="requirements">在线试玩需要支持 WebGPU 的浏览器。</p>
+        </div>
+        <div class="lawn" aria-hidden="true">
+          <img class="lawn-bg" src="./art/lawn.webp" alt="" fetchpriority="high">
+          <img class="unit sunflower" src="./art/sunflower.png" alt="">
+          <img class="unit pea" src="./art/pea.png" alt="">
+          <img class="unit wallnut" src="./art/wallnut.png" alt="">
+          <img class="unit zombie" src="./art/zombie.png" alt="">
+          <img class="unit bucket" src="./art/bucket.png" alt="">
+        </div>
+      </section>
 
-    <!-- status：致命错误（加载失败 / 运行时退出）；hint：后台预取进度（不拦输入） -->
-    <div id="status" role="status"></div>
-    <div id="hint" role="status" hidden></div>
-    <script type="module" src="/src/main.ts"></script>
+      <section id="about" class="section" aria-labelledby="about-title">
+        <h2 id="about-title">今天怎么玩？</h2>
+        <div class="modes">
+          <article class="mode">
+            <img src="./art/sunflower.png" alt="" width="66" height="70" loading="lazy">
+            <div><h3>冒险闯关</h3><p>从白天草坪一路走到夜晚、泳池和屋顶，通关解锁下一批植物。</p></div>
+          </article>
+          <article class="mode">
+            <img src="./art/gatling.png" alt="" width="70" height="70" loading="lazy">
+            <div><h3>植物融合</h3><p>把兼容的植物种在同一格，试出新的攻击方式和防守组合。</p></div>
+          </article>
+          <article class="mode">
+            <img src="./art/bucket.png" alt="" width="40" height="70" loading="lazy">
+            <div><h3>益智挑战</h3><p>换到僵尸这一边，用有限的阳光和僵尸组合攻破植物防线。</p></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="downloads" class="section downloads" aria-labelledby="downloads-title">
+        <div class="downloads-head">
+          <div><h2 id="downloads-title">下载 Nightly</h2><p>每日构建的预发布版。选择对应平台的下载包。</p></div>
+          <a href="https://github.com/hanxi/pvz-online/releases/tag/nightly">发布说明与校验值 <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="download-list">
+          <div class="download"><h3>Windows</h3><a href="https://github.com/hanxi/pvz-online/releases/download/nightly/pvz-windows-x64.zip">x64 · ZIP <span aria-hidden="true">↓</span></a></div>
+          <div class="download"><h3>macOS</h3><a href="https://github.com/hanxi/pvz-online/releases/download/nightly/pvz-macos-arm64.tar.gz">Apple 芯片 <span aria-hidden="true">↓</span></a><a href="https://github.com/hanxi/pvz-online/releases/download/nightly/pvz-macos-x64.tar.gz">Intel 芯片 <span aria-hidden="true">↓</span></a></div>
+          <div class="download"><h3>Linux</h3><a href="https://github.com/hanxi/pvz-online/releases/download/nightly/pvz-linux-x64.tar.gz">x64 · tar.gz <span aria-hidden="true">↓</span></a></div>
+          <div class="download"><h3>Android</h3><a href="https://github.com/hanxi/pvz-online/releases/download/nightly/pvz-android.apk">原生 APK <span aria-hidden="true">↓</span></a></div>
+          <div class="download"><h3>离线 Web</h3><a href="https://github.com/hanxi/pvz-online/releases/download/nightly/pvz-web-offline.zip">本地试玩包 · ZIP <span aria-hidden="true">↓</span></a></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap footer">
+      <p>基于 Soluna 的同人游戏。游戏素材版权归原权利方所有。</p>
+      <a href="https://github.com/hanxi/pvz-online">GitHub 源码 <span aria-hidden="true">↗</span></a>
+    </footer>
   </body>
 </html>

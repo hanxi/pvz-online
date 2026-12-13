@@ -8,7 +8,7 @@ export interface SolunaModule {
   FS: {
     mkdir: (path: string) => void
     writeFile: (path: string, data: Uint8Array | string, options?: { canOwn?: boolean }) => void
-    /** 存档镜像用（website/src/save.ts）：读回 Lua 刚写的 save.json */
+    /** 存档镜像用（platform/web/src/save.ts）：读回 Lua 刚写的 save.json */
     readFile: (path: string, options?: { encoding?: 'utf8' }) => string | Uint8Array
     /** 只查存在性，不读文件；save.json 可能还没被写过 */
     analyzePath: (path: string) => { exists: boolean }
@@ -37,7 +37,7 @@ export interface StartOptions {
   onError?: (reason: unknown) => void
   /**
    * Lua 侧 print / printErr 的原文。不传就打到 console；传了由调用方决定怎么展示
-   * （启动期错误靠 [BOOT] 前缀识别，见 website/src/main.ts）。
+   * （启动期错误靠 [BOOT] 前缀识别，见 platform/web/src/main.ts）。
    */
   onLog?: (text: string) => void
   /** 运行时实例化完成（preRun 里）回调，供后台预取继续写 MEMFS */

@@ -89,7 +89,7 @@ Web 端的开关分两类：
 
 ## 站点壳
 
-`website/scripts/prepare-runtime.mjs` 生成分层 manifest：
+`platform/web/scripts/prepare-runtime.mjs` 生成分层 manifest：
 
 ```json
 { "mode": "stream",
@@ -108,7 +108,7 @@ Web 端的开关分两类：
 - `main.ts` 等 boot 后启动 Soluna。`AssetLoader` 接收 Lua 发出的 `[ASSET-NEED]` /
   `[ASSET-PREFETCH]`，只接受清单内的延迟文件，合并重复请求。并发上限 6，场景需求优先于
   排队中的预取，文件到齐就写入 MEMFS。单个文件最多重试 2 次，后续进场时仍可重新请求失败文件。
-- 首屏加载页（`website/index.html` 的 `#loading`）：背景图 + 奶油卡片 + 胶囊进度条 +
+- 首屏加载页（`platform/web/index.html` 的 `#loading`）：背景图 + 奶油卡片 + 胶囊进度条 +
   贴士；soluna 出图后淡出。背景缺失退回草坪绿。
 - 音频拆两层：`audio`（菜单曲 + 21 个音效，约 1.4MB，插在 cards 之后）与
   `audio_bgm`（其余 8 首，约 11.2MB，选曲时按首请求）。BGM 晚到时

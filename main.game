@@ -6,7 +6,7 @@ background : 0x0a1a0a
 texture_size : 2048
 sprite_max : 0x20000
 # 超采样（等效 SSAA）：后备缓冲 = CSS×dpr，浏览器合成时缩回。Web 端 dpr 由站点壳抬到
-# ≥2（website/src/main.ts）；坐标空间保持上游语义，不依赖引擎补丁。
+# ≥2（platform/web/src/main.ts）；坐标空间保持上游语义，不依赖引擎补丁。
 # native 在 dpr=1 的屏幕上无变化，macOS Retina 会变成 4 倍填充（未验性能，不想要就删这行）。
 high_dpi : true
 # 骨骼部件与无纹理圆角使用各自的材质 ID，交给 Soluna 分批。

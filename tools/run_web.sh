@@ -17,7 +17,7 @@
 # build/dev/html，然后把 src/、gen/、build/atlas、build/audio、main.game… 直接
 # 挂进容器；改完存盘刷新浏览器即可，不需要任何 docker build。只有「新增/删除
 # 文件」（新 Lua 模块、图集页数变化）才要重跑本命令或加 --watch 让它自动重写清单。
-# 站点壳（website/src/*.ts、index.html）变了不在此列：那要正常构建一次镜像。
+# 站点壳（platform/web/src/*.ts、index.html）变了不在此列：那要正常构建一次镜像。
 # side module（bin/wasm/pvzmat.wasm）例外：它由 clibs/ + make.lua 编出，挂的是
 # 工作区那份，比源码旧时自动用镜像的 side 阶段重编（不劳驾 emsdk、不用重建整个镜像）。
 #
@@ -227,7 +227,7 @@ if [ "$DEV" = 1 ]; then
 	#   shell  浏览器直接加载的壳，--dev 下改了看不到，必须重建镜像；
 	#   build  只在镜像构建期跑的脚本（prepare:runtime 等），影响的是镜像里的站点
 	#          产物与 make web-dist，--dev 的清单由 tools/web_root.py 现场算，不受影响。
-	# website/ 下的 README、_headers、dist 不进壳，不管；public/ 整体是 prepare:runtime
+	# platform/web/ 下的 README、_headers、dist 不参与 nginx 试玩壳检查。public/ 是 prepare:runtime
 	# 的产物（仓库里没有跟踪文件），本地跑过构建就会比镜像新，也不参与判定。
 	IMAGE_CREATED=$(docker image inspect "$IMAGE" --format '{{.Created}}')
 	STALE=$(python3 - "$IMAGE_CREATED" <<'PY'
@@ -248,18 +248,18 @@ def newer(paths):
 
 
 shell = [
-    'website/index.html',
-    'website/package.json',
-    'website/vite.config.ts',
-    'website/tsconfig.json',
+    'platform/web/index.html',
+    'platform/web/package.json',
+    'platform/web/vite.config.ts',
+    'platform/web/tsconfig.json',
     'docker/nginx.conf',
 ]
-for root, dirs, files in os.walk('website/src'):
+for root, dirs, files in os.walk('platform/web/src'):
     dirs[:] = [d for d in dirs if d not in ('node_modules', 'dist')]
     shell.extend(os.path.join(root, name) for name in files)
 
 build = []
-for root, dirs, files in os.walk('website/scripts'):
+for root, dirs, files in os.walk('platform/web/scripts'):
     dirs[:] = [d for d in dirs if d != 'node_modules']
     build.extend(os.path.join(root, name) for name in files)
 

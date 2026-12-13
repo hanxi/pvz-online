@@ -13,3 +13,6 @@
 *.dll binary
 *.wasm binary
 *.apk binary
+
+# 统一 diff 的上下文行以空格开头，保留原文件里的制表符和空行。
+patches/soluna/*.patch whitespace=-blank-at-eol,-space-before-tab

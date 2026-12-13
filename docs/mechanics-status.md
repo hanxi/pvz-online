@@ -51,7 +51,7 @@
 | 两格加农炮（占位与铲除同步，冒险中融合两株玉米投手并手动瞄准） | `traits.span` + `world.span_cells` | `tests/interaction.lua` |
 | 关卡 tips 富文本分页与 `levelType=11` 教程 | `src/ui/tips.lua` + `battle.lua` | `tests/ui.lua` / `tests/scenes.lua` |
 | 存档 v2：金币/库存/花园/成就/tips/统计/冒险进度（旧档可读） | `src/save.lua` | `tests/meta.lua` / `tests/save.lua` / `tests/scenes.lua` |
-| Web 存档持久化：`save.json` 镜像到 localStorage（启动前回灌、`[SAVE-OK]` 回写、切后台兜底）；设置页可清除进度（保留语言/音量） | `website/src/save.ts` + `src/save.lua` 的 `clear_progress` | `tests/save.lua` / `tests/scenes.lua` |
+| Web 存档持久化：`save.json` 镜像到 localStorage（启动前回灌、`[SAVE-OK]` 回写、切后台兜底）；设置页可清除进度（保留语言/音量） | `platform/web/src/save.ts` + `src/save.lua` 的 `clear_progress` | `tests/save.lua` / `tests/scenes.lua` |
 | 图鉴（双页签/分页/tag 筛选）与商店（金币购买） | `src/scenes/almanac.lua` / `shop.lua` | `tests/scenes.lua` / `tests/meta.lua` |
 | 禅境花园（浇水/施肥/除草/收获，状态落盘） | `src/meta/garden.lua` + `scenes/garden.lua` | `tests/meta.lua` / `tests/scenes.lua` |
 | 成就（8 条谓词、进度、手动领取） | `src/data/achievements.lua` + `scenes/achievements.lua` | `tests/meta.lua` / `tests/scenes.lua` |

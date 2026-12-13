@@ -1,5 +1,5 @@
 // Cloudflare Workers 静态资源托管（没有 Worker 脚本，只发布 assets）。
-// 部署：npx wrangler deploy（CI 由 .github/workflows/deploy-workers.yml 用
+// 部署：npx wrangler deploy（CI 由 .github/workflows/nightly.yml 用
 // CLOUDFLARE_API_TOKEN 调；本机可以先 npx wrangler@4 login 再 make deploy）。
 //
 // 站点产物由 Docker 构建生成到 website/dist（gen/、build/、soluna.wasm 都不是仓库

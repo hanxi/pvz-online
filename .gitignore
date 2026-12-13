@@ -5,6 +5,7 @@
 /.shots/
 /tmp/
 /save.json
+/website/dist/
 *.log
 __pycache__/
 *.pyc

@@ -4,7 +4,7 @@
 -- 写失败（只读目录、沙箱）只告警不抛错：存档坏了不能让游戏起不来。
 --
 -- Web（wasm）端的 io 只落在 MEMFS，刷新即失：站点壳用浏览器 localStorage 做镜像
--- （website/src/save.ts）。壳侧没有跨层调用入口，只能靠 print 标记通信，所以
+-- （platform/web/src/save.ts）。壳侧没有跨层调用入口，只能靠 print 标记通信，所以
 -- 写成功后打一行 [SAVE-OK]；native 不注入 PVZ_SAVE_STORE，免得每次落盘都刷日志。
 local json = require "3rd.jsonlua.json"
 

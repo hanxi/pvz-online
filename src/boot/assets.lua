@@ -382,7 +382,7 @@ function Gate:draw(batch)
 	Progress.draw(batch, self.label, self.done, self.total)
 end
 
--- 跨线程写入探针：站点壳在 soluna 启动之后写这个文件（website/src/main.ts），
+-- 跨线程写入探针：站点壳在 soluna 启动之后写这个文件（platform/web/src/main.ts），
 -- 两秒内读不到就说明「主线程后写的文件 Lua worker 看不见」，边玩边下不成立，
 -- 直接报错并降级，而不是让玩家对着进度条等到 60s 超时。
 local PROBE = "__pvz_stream_probe"

@@ -63,7 +63,7 @@ if ok then
 	return cb
 end
 
--- [BOOT] 前缀给站点壳用：website/src/main.ts 把后面这段显示到页面上的错误条，
+-- [BOOT] 前缀给站点壳用：platform/web/src/main.ts 把后面这段显示到页面上的错误条，
 -- 不打开 DevTools 也能看到为什么起不来。
 print("[BOOT] 启动失败：" .. tostring(cb))
 
