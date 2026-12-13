@@ -234,6 +234,53 @@ do
 		and w.zombies[2].row == 1 and w.zombies[3].row == 2 and w.zombies[4].row == 2)
 end
 
+H.section("撑杆翻越")
+do
+	local w = H.world({ scene = "Day", pre = {
+		{ id = "WallNut", col = 6, row = 3 },
+		{ id = "WallNut", col = 4, row = 3 },
+	} })
+	local front, rear = w:plant_at(6, 3), w:plant_at(4, 3)
+	local pole = z(w, "PolevaulterZombie", 3, 6)
+	pole.x = front.x + 5
+	w:tick(1 / 60)
+	H.check("撑杆僵尸完整越过第一株普通坚果", pole.vaulted and pole.x < front.x and front.hp == front.max_hp)
+	local x = pole.x
+	H.tick(w, 1)
+	H.check("落地后每秒移动 0.08 格", math.abs(x - pole.x - w.board.cw * 0.08) < 1e-6)
+	pole.x = rear.x + 5
+	w:tick(1 / 60)
+	H.check("第二株普通坚果会被啃咬", pole.state == "attack" and rear.hp < rear.max_hp)
+end
+do
+	local w = world("Day", { "GarlicNut" })
+	local nut = H.plant(w, "GarlicNut", 5, 3)
+	local pole = z(w, "PolevaulterZombie", 3, 5)
+	pole.x = nut.x + 5
+	w:tick(1 / 60)
+	H.check("标准体型的大蒜坚果可被越过", nut.max_hp >= 3000 and pole.vaulted and nut.hp == nut.max_hp)
+end
+do
+	local w = H.world({ scene = "Day", pre = {
+		{ id = "TallNutFootball", col = 6, row = 3, hp = 20 },
+		{ id = "Pumpkin", col = 6, row = 3 },
+		{ id = "WallNut", col = 4, row = 3 },
+	} })
+	local tall = w:plant_at(6, 3)
+	local pole = z(w, "PolevaulterZombie", 3, 6)
+	pole.x = tall.x + 5
+	w:tick(1 / 60)
+	H.check("低韧性且带南瓜外壳的高坚果仍能挡住撑杆", pole.vault_blocked and not pole.vaulted
+		and pole.state == "attack" and pole.x > tall.x)
+	w:remove_plant(tall, "shovel")
+	w:remove_plant(w:plant_at(6, 3), "shovel")
+	local rear = w:plant_at(4, 3)
+	pole.x = rear.x + 5
+	w:tick(1 / 60)
+	H.check("被高坚果挡下后无法翻越下一株坚果", not pole.vaulted and pole.state == "attack"
+		and rear.hp < rear.max_hp)
+end
+
 H.section("僵尸亡语")
 do
 	local w = world("Day")

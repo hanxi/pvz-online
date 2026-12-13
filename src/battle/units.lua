@@ -190,6 +190,7 @@ local function project_plant(id, p)
 		air = (p.layer == "Fly") or (not layer_known and env["空中"] == true),
 		stack = (p.layer == "Pumpkin") or (not layer_known and env["可以叠种"] == true),
 		dense = env["合理密植"] == true,
+		blocks_vault = contains_id(p.bodySize, "高耸") or id == "TallNut",
 	}
 
 	-- 机制分类：一次性植物的效果族、射手弹道族、夜间植物。

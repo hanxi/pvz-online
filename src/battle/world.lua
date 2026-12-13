@@ -1097,8 +1097,17 @@ local function find_shoot_target(self, zombie, rows)
 	return best
 end
 
--- 高大家伙（高坚果/超级坚果）挡撑杆跳：客户端 tips「可以翻越一颗植物，但会被高坚果阻挡」
-local VAULT_BLOCK_HP = 3000
+local function blocks_vault(plant)
+	-- 南瓜会先被啃咬，里面的高耸植物仍能挡住翻越。
+	while plant do
+		local def = Rules.plants[plant.kind]
+		if def and def.blocks_vault then
+			return true
+		end
+		plant = plant.on
+	end
+	return false
+end
 
 local function kill_zombie(self, zombie, reason)
 	if zombie.state == "die" or zombie._death_done then
@@ -2511,7 +2520,7 @@ function World:update_zombies(dt)
 					goto continue
 				elseif z.charmed then
 					z.state = "walk"
-					local base_speed = (z.vaulted and def.vault_landed_speed) or def.speedCells or 0.13
+					local base_speed = ((z.vaulted or z.vault_blocked) and def.vault_landed_speed) or def.speedCells or 0.13
 					local cells = base_speed * (self.level.speed_mult or 1)
 					z.x = z.x + cells * self.board.cw * cold * rage * dt
 					if z.x > self.board.right + 40 then
@@ -2554,17 +2563,18 @@ function World:update_zombies(dt)
 					if def.dance_minion then
 						dancing_speed = dance_speed(self, z, def, target, dt * cold)
 					end
-					local can_vault = target and target.kind ~= "TallNut"
-						and (target.kind == "WallNut" or target.max_hp < VAULT_BLOCK_HP)
-					if can_vault and def.vault and not z.vaulted then
-						-- 撑杆僵尸落到第一棵普通植物左侧，高坚果会阻挡。
-						z.vaulted = true
-						z.x = math.min(z.x, target.x - self.board.cw * 0.7)
-						emit(self, { type = "vault", kind = z.kind, row = z.row, x = z.x })
-						if def.vault_minion then
-							summon_dancers(self, z, def.vault_minion)
+					if target and def.vault and not (z.vaulted or z.vault_blocked) then
+						if blocks_vault(target) then
+							z.vault_blocked = true
+						else
+							z.vaulted = true
+							z.x = math.min(z.x, target.x - self.board.cw * 0.7)
+							emit(self, { type = "vault", kind = z.kind, row = z.row, x = z.x })
+							if def.vault_minion then
+								summon_dancers(self, z, def.vault_minion)
+							end
+							target = nil
 						end
-						target = nil
 					end
 					-- 植物僵尸：边走边朝左开火（与行走/啃咬独立，所以被坚果墙挡住时也能隔墙打）
 					if def.shooter then
@@ -2615,7 +2625,8 @@ function World:update_zombies(dt)
 						end
 					elseif not z.brain_bite_timer then
 						z.state = "walk"
-						local base_speed = dancing_speed or (z.vaulted and def.vault_landed_speed) or def.speedCells or 0.13
+						local pole_lost = z.vaulted or z.vault_blocked
+						local base_speed = dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
 						local cells = base_speed * (self.level.speed_mult or 1)
 						local foot_col = math.floor((z.x - self.board.x) / self.board.cw) + 1
 						local ice = def.ice_rider and self.features[foot_col * 100 + z.row]
@@ -2791,7 +2802,7 @@ function World:hash()
 		mix(q(z.armor2_hp))
 		mix(z.wave or 0)
 		mix(z.flying and 1 or 0)
-		mix(z.vaulted and 1 or 0)
+		mix(z.vaulted and 1 or z.vault_blocked and 2 or 0)
 		if z.dance_timer then
 			mix(q(z.dance_timer))
 			mix(z.dance_walking and 1 or 0)

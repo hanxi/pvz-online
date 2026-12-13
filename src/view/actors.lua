@@ -139,6 +139,9 @@ function Actors.state_for(zombie, rig)
 			return "water"
 		end
 	end
+	if (zombie.vaulted or zombie.vault_blocked) and rig:has_state("walk2") then
+		return "walk2"
+	end
 	return "walk"
 end
 M.state_for = Actors.state_for   -- 给单测用（模块返回的是 M，不是实例元表）

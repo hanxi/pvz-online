@@ -921,6 +921,9 @@ do
 	check("陆上仍用 walk", Actors.state_for({ state = "walk", in_water = false }, duck) == "walk")
 	check("无水中状态的僵尸涉水走 walk",
 		Actors.state_for({ state = "walk", in_water = true }, plain) == "walk")
+	local pole = rig_with { walk = true, walk2 = true, attack = true }
+	check("翻越后切到无撑杆步态", Actors.state_for({ state = "walk", vaulted = true }, pole) == "walk2")
+	check("被挡下后也切到无撑杆步态", Actors.state_for({ state = "walk", vault_blocked = true }, pole) == "walk2")
 end
 
 -- 工具入口：移动植物不只限有 gloveCD 的关卡；IZ 不显示。

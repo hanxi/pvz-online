@@ -384,6 +384,7 @@ def gen_units():
                 "interval": pick(cp.get("attackInterval"), wp.get("attackInterval")),
                 "produce": pick(cp.get("produceInterval"), wp.get("production")),
                 "layer": cp.get("layer"),
+                "bodySize": wp.get("bodySize"),
                 "categories": cp.get("categories") or [],
                 "planting": wp.get("planting") or [],
                 "kinds": wp.get("kinds") or [],
