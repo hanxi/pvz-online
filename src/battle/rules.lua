@@ -43,7 +43,7 @@ if Units.rebuild() then
 	-- 卡片冷却按原版三档校准：fast=7.5s、slow=30s、very slow=50s。
 	-- 客户端数据（融合版）在部分基础植物上把档位写错，例如高坚果 50s、
 	-- 海蘑菇 7.5s、路灯花 15s、三叶草 15s、咖啡豆 30s、忧郁菇 30s、
-	-- 机枪射手/吸金磁/双子向日葵 7.5s、金盏花 7.5s、模仿者 300s。
+	-- 机枪射手/吸金磁/双子向日葵 7.5s、模仿者 300s。
 	-- 只修这些基础植物，融合体仍用客户端自己的冷却；新增基础植物走同一张表。
 	local CLASSIC_RECHARGE = {
 		-- very slow 50s
@@ -58,7 +58,7 @@ if Units.rebuild() then
 		TallNut = 30,       -- 与坚果同档（slow），原版明确写 identical recharge time
 		SeaShroom = 30,     -- 免费但 slow
 		Plantern = 30,      -- slow
-		Marigold = 30,      -- 金盏花在原版是 slow
+		Marigold = 30,      -- 旧的挑战关采用经典档位，融合冒险在 World 按 7.5s 结算
 		-- fast 7.5s
 		Blover = 7.5,       -- fast
 		CoffeeBean = 7.5,   -- fast
@@ -95,6 +95,16 @@ else
 		copy.dmg = 50
 		Rules.zombies[id] = copy
 	end
+end
+
+-- 银卷心菜只出现在冒险教学和融合中，客户端配方关闭包不包含它。
+if Rules.plants.Cabbagepult and not Rules.plants.SilverCabbage then
+	local def = {}
+	for key, value in pairs(Rules.plants.Cabbagepult) do
+		def[key] = value
+	end
+	def.id, def.name, def.cost, def.dmg = "SilverCabbage", "银卷心菜投手", 125, 60
+	Rules.plants.SilverCabbage = def
 end
 
 Rules.sky_sun_interval = 7.5

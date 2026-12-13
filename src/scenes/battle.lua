@@ -76,6 +76,9 @@ local PROJ_ART = {
 	cabbage = "p20800", -- 卷心菜投手手里的菜球
 	kernel = "p9930",  -- 玉米投手的玉米粒
 	butter = "p9304",
+	basketball = "p17615",
+	gold_cabbage = "p20800",
+	gold_bomb = "p9304",
 	firepea = "fx_particles_splat_0",
 	zpea = "fx_projectiles_ProjectileZombie",
 }
@@ -103,6 +106,7 @@ local FX_FRAMES = {
 	flash = { "fx_particles_SunExplosionPowie" },
 	melon = { "fx_particles_melonSplat" },
 	butter = { "fx_particles_Cornpult_butter_splat" },
+	basketball = { "fx_particles_basketball" },
 	spike = { "fx_particles_hit" },
 }
 -- 入场：先左右扫一遍草坪，再播「准备 / 安放 / 开战」大字。
@@ -271,6 +275,7 @@ function M:enter(app, params)
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
 	self.hammer_marker = self.level.hammer_enabled and theme.pill(28, 28, 0xcff8cb47) or nil
+	self.coin_marker = self.level.money and theme.pill(62, 34, theme.colors.yellow) or nil
 	local board = self.board
 	self.magnet_line = {
 		theme.pill(board.cw, 3, 0xdbffffff),
@@ -631,6 +636,14 @@ function M:handle_events()
 			audio.play "explode"
 		elseif kind == "sun_collect" then
 			audio.play "sun"
+		elseif kind == "coin_collect" or kind == "gold_power" or kind == "umbrella" then
+			audio.play "select"
+		elseif kind == "gold_lesson" then
+			if self.world.gold_lesson == 2 then
+				toast(self, i18n.t("adventure.gold_link"))
+			elseif not self.world.gold_lesson then
+				toast(self, i18n.t("adventure.gold_done"))
+			end
 		elseif kind == "mower" then
 			audio.play "mower"
 		elseif kind == "hammer" then
@@ -819,7 +832,10 @@ local function draw_suns(self, batch, world)
 	for _, sun in ipairs(world.suns) do
 		local y = world.board:screen_y(sun.x, sun.y)
 		-- 三层星芒太阳；图集本帧还没到时退回一个黄圆，别让阳光隐形
-		if not sun_art.draw(batch, sun.x, y, SUN_SIZE) then
+		if sun.coin and self.coin_marker then
+			self.coin_marker:draw(batch, sun.x - 31, y - 17)
+			text.draw(batch, 2, tostring(sun.value), sun.x - 31, y - 17, 62, 34, theme.colors.text_ink)
+		elseif not sun_art.draw(batch, sun.x, y, SUN_SIZE) then
 			batch:add(self.sun_bg, sun.x - 26, y - 26)
 		end
 	end
@@ -886,6 +902,7 @@ end
 
 local function draw_zombie_status(self, batch, world)
 	local butter = sprites.get(PROJ_ART.butter)
+	local target = sprites.get("p16676")
 	for _, z in ipairs(world.zombies) do
 		if z.state ~= "die" then
 			local y = self.board:screen_y(z.x, z.y) - (z.flying and 26 * self.actors.cell_scale or 0)
@@ -902,17 +919,48 @@ local function draw_zombie_status(self, batch, world)
 				batch:layer()
 			end
 		end
+		if target and z.bungi_col and z.state ~= "die" then
+			local y = self.board:screen_y(z.x, z.y) - self.board.ch * 0.45
+			batch:layer(1.6, z.x - 20, y - 21)
+			batch:add(target, 0, 0)
+			batch:layer()
+		end
+	end
+end
+
+local function draw_ladders(self, batch, world)
+	local art = sprites.get("p24022")
+	if not art then
+		return
+	end
+	local w, h = sprites.size("p24022")
+	if h == 0 then
+		return
+	end
+	local s = world.board.ch * 0.7 / h
+	for row = 1, world.board.rows do
+		for col = 1, world.board.cols do
+			local plant = world.ladders[col * 100 + row]
+			if plant then
+				local foot = self.board:screen_y(plant.x, plant.y)
+				batch:layer(s, plant.x - w * s / 2, foot - h * s)
+				batch:add(art, 0, 0)
+				batch:layer()
+			end
+		end
 	end
 end
 
 local function draw_hover(self, batch)
-	if self.tool == "shovel" or self.tool == "fertilizer" then
+	if self.tool == "shovel" or self.tool == "fertilizer" or self.tool == "gold_coffee" then
 		local col, row = self.board:screen_cell_at(self.mx, self.my)
 		if col then
 			local x, y = self.board:screen_cell_rect(col, row)
 			local ok
 			if self.tool == "fertilizer" then
 				ok = self.world:can_fertilize(col, row)
+			elseif self.tool == "gold_coffee" then
+				ok = self.world:can_gold_coffee(col, row)
 			else
 				ok = self.world:plant_at(col, row) ~= nil
 			end
@@ -1132,7 +1180,7 @@ function M:fx_from_event(ev)
 		self:spawn_fx(kind, ev.x, ev.y, scale, 0.3)
 	elseif ev.type == "explode" then
 		self:spawn_fx("explode", ev.x, ev.y, 2.2, 0.5)
-	elseif ev.type == "hammer" then
+	elseif ev.type == "hammer" or ev.type == "gold_power" or ev.type == "umbrella" then
 		self:spawn_fx("flash", ev.x, ev.y, 1.4, 0.35)
 	elseif ev.type == "freeze" then
 		self:spawn_fx("freeze", ev.x, ev.y, 2.0, 0.4)
@@ -1531,6 +1579,9 @@ function M:frame(app, t)
 	self.actors:draw_plants(batch, self.world, function(b, plant, foot)
 		draw_placeholder(self, b, plant, foot)
 	end, self.board.cw)
+	if next(self.world.ladders) then
+		draw_ladders(self, batch, self.world)
+	end
 	self.actors:draw_zombies(batch, self.world)
 	draw_zombie_status(self, batch, self.world)
 	draw_dirt(self, batch)
@@ -1634,6 +1685,15 @@ function M:toggle_hammer()
 	audio.play "select"
 end
 
+function M:toggle_gold_coffee()
+	if not self.world.gold_tool or self.paused or self.tips or self.intro_active or self.world.state ~= "playing" then
+		return
+	end
+	self.tool = self.tool ~= "gold_coffee" and "gold_coffee" or nil
+	self.selected, self.selected_slot, self.glove_from = nil, nil, nil
+	audio.play "select"
+end
+
 function M:mouse_button(app, button, state, x, y)
 	-- 入场中点击/ESC 直接跳过相机与大字，不把点击当成种植物。
 	if self.intro_active then
@@ -1712,6 +1772,10 @@ function M:mouse_button(app, button, state, x, y)
 		self:toggle_hammer()
 		return
 	end
+	if self.world.gold_tool and self.hud:gold_at(x, y) then
+		self:toggle_gold_coffee()
+		return
+	end
 	if self.tool == "hammer" and self.board:screen_cell_at(x, y) then
 		local board_y = y - self.board:slope_offset(x)
 		if self:do_cmd { k = "hammer", x = math.floor(x), y = math.floor(board_y) } then
@@ -1760,6 +1824,17 @@ function M:mouse_button(app, button, state, x, y)
 		return
 	end
 
+	if self.tool == "gold_coffee" then
+		local col, row = self.board:screen_cell_at(x, y)
+		if col and self.world:can_gold_coffee(col, row) then
+			if self:do_cmd { k = "gold_coffee", col = col, row = row } then
+				self.tool = nil
+			end
+		elseif col then
+			toast(self, i18n.t "battle.gold_target")
+		end
+		return
+	end
 	if self.tool == "fertilizer" then
 		local col, row = self.board:screen_cell_at(x, y)
 		if col then
@@ -1892,6 +1967,8 @@ function M:key(app, keycode, state)
 		end
 	elseif keycode == 52 and self.level.hammer_enabled then
 		self:toggle_hammer()
+	elseif keycode == 69 and self.world.gold_tool then
+		self:toggle_gold_coffee()
 	elseif keycode >= 49 and keycode <= 57 then
 		local idx = keycode - 48
 		local list = self.hud:card_list(self.world)

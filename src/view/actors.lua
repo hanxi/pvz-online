@@ -100,15 +100,16 @@ end
 
 function Actors:plant_actor(plant)
 	local actor = self.plants[plant.id]
-	if not actor then
+	if not actor or actor.kind ~= plant.kind then
 		local h = self:height_for(plant.kind, plant.layer)
-		local r = make_rig(plant.kind, h)
+		local art = plant.kind == "SilverCabbage" and not rigs[plant.kind] and "Cabbagepult" or plant.kind
+		local r = make_rig(art, h)
 		if not r then
 			return nil
 		end
 		r:play("idle")
 		-- 种下去立刻满尺寸的 idle（原版没有入土动画，见文件头注释），不带 age。
-		actor = { rig = r, entity = plant, height = h }
+		actor = { rig = r, entity = plant, height = h, kind = plant.kind }
 		self.plants[plant.id] = actor
 	end
 	return actor
@@ -119,6 +120,9 @@ end
 -- 会让它踩在水底、腿和鞋全露在外面。没有这些状态的僵尸（普通/路障…）涉水照常走。
 function Actors.state_for(zombie, rig)
 	local water = zombie.in_water
+	if zombie.bungi_timer and zombie.state ~= "die" then
+		return "attack", true
+	end
 	if zombie.state == "die" then
 		if zombie.kind == "KirovZombie" and rig:has_state("crash") then
 			return "crash", true
@@ -143,10 +147,11 @@ function Actors.state_for(zombie, rig)
 	if zombie.underground and rig:has_state("dig") then
 		return "dig"
 	end
-	if zombie.kind == "PogoZombie" and zombie.metal then
+	if (zombie.kind == "PogoZombie" or zombie.kind == "SuperPogoZombie") and zombie.metal then
 		return "walk"
 	end
-	if zombie.kind == "PogoZombie" and rig:has_state("walk2") then
+	if (zombie.kind == "PogoZombie" or zombie.kind == "SuperPogoZombie"
+		or zombie.kind == "LadderZombie" and zombie.armor2_hp == 0) and rig:has_state("walk2") then
 		return "walk2"
 	end
 	if (zombie.kind == "BalloonZombie" or zombie.kind == "IronBalloonZombie")
@@ -188,7 +193,8 @@ function Actors:zombie_actor(zombie)
 end
 
 local function is_shoot_state(anim)
-	return anim == "shoot" or anim == "shoot1" or anim == "shoot2"
+	return anim == "shoot" or anim == "shoot1" or anim == "shoot2" or anim == "shoot3"
+		or anim == "supershoot" or anim == "block"
 end
 
 function Actors:update(world, dt)
@@ -228,6 +234,17 @@ function Actors:update(world, dt)
 		if actor then
 			actor.entity = zombie
 			local state, once = Actors.state_for(zombie, actor.rig)
+			if zombie.state ~= "die" then
+				if zombie.ladder_until and zombie.ladder_until > world.time then
+					state, once = "set", true
+				elseif zombie.basketballs and zombie.state == "shoot" then
+					if (zombie.catapult_shot_until or 0) > world.time then
+						state, once = "shoot", true
+					else
+						state, once = "rest", false
+					end
+				end
+			end
 			actor.rig:play(state, once)
 			actor.rig:update(zombie.state ~= "die" and (zombie.butter_timer or 0) > 1e-9 and 0 or dt)
 		end
@@ -274,6 +291,9 @@ function Actors:draw_zombies(batch, world)
 	end
 	table.sort(list, zombie_sort)
 	for _, zombie in ipairs(list) do
+		if zombie.bungi_timer and zombie.bungi_timer > 1.5 then
+			goto continue
+		end
 		local actor = self.zombies[zombie.id]
 		local foot = world.board:screen_y(zombie.x, zombie.y)
 		if actor then
@@ -296,6 +316,7 @@ function Actors:draw_zombies(batch, world)
 			-- 立绘兜底不处理镜像：客户端僵尸立绘本身朝左，与 walk 默认朝向一致
 			draw_portrait(batch, self:appearance(zombie.kind), zombie.x, foot, self.zombie_h)
 		end
+		::continue::
 	end
 end
 

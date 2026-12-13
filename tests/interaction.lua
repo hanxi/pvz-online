@@ -656,4 +656,100 @@ do
 	H.check("两侧都占时拒绝", w:can_plant(5, 2, "CobCannon") == false)
 end
 
+H.section("屋顶僵尸与防御")
+do
+	local w = H.world({ scene = "Day", deck = { "WallNut", "Magnetshroom" } })
+	local nut = H.plant(w, "WallNut", 5, 2)
+	local ladder = w:spawn_zombie("LadderZombie", 2)
+	ladder.x = nut.x + 10
+	w:update_zombies(1 / 60)
+	H.check("扶梯僵尸遇到坚果时留下第二层护甲作为梯子",
+		w.ladders[502] == nut and ladder.armor2_hp == 0 and not ladder.metal)
+	H.check("有梯子的坚果禁止用手套移动", not w:can_move_plant(5, 2, 4, 2))
+	local walker = w:spawn_zombie("NormalZombie", 2)
+	walker.x = nut.x + 10
+	w:update_zombies(1 / 60)
+	H.check("普通僵尸经过有梯子的坚果而不啃咬", walker.x < nut.x + 10 and nut.hp == nut.max_hp)
+	local magnet = H.plant(w, "Magnetshroom", 4, 2)
+	magnet.asleep = false
+	w:update_plants(1 / 60)
+	H.check("磁力菇可吸走已架设的梯子", w.ladders[502] == nil and w:can_move_plant(5, 2, 3, 2))
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "WallNut", "Pumpkin", "Umbrellaleaf" } })
+	local target = H.plant(w, "WallNut", 3, 3)
+	local shell = H.plant(w, "Pumpkin", 3, 3)
+	local umbrella = H.plant(w, "Umbrellaleaf", 4, 2)
+	local truck = w:spawn_zombie("CatapultZombie", 3)
+	truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.1
+	H.tick(w, 3.4)
+	H.eq("投篮车在 3.4 秒后发出第一颗球", truck.basketballs, 24)
+	H.tick(w, 2)
+	H.eq("相邻行列的保护伞拦截篮球", target.hp, target.max_hp)
+	w:remove_plant(umbrella)
+	H.tick(w, 3.4)
+	H.eq("没有保护伞时篮球打中内层而非南瓜", target.hp, target.max_hp - 60)
+	H.eq("南瓜不承受普通篮球伤害", shell.hp, shell.max_hp)
+
+	umbrella = H.plant(w, "Umbrellaleaf", 2, 2)
+	local bungi = w:spawn_zombie("BungiZombie", 1)
+	w:update_zombies(1 / 60)
+	H.check("蹦极优先选南瓜，落点标记跟随目标行列",
+		bungi.bungi_plant == shell and bungi.row == 3 and bungi.bungi_col == 3)
+	bungi.bungi_timer = 1 / 60
+	w:update_zombies(1 / 60)
+	H.check("保护伞驱逐蹦极并保留目标", not shell._removed and w.zombies[#w.zombies] == truck)
+	w:remove_plant(umbrella)
+	bungi = w:spawn_zombie("BungiZombie", 1)
+	bungi.bungi_timer = 1 / 60
+	w:update_zombies(1 / 60)
+	H.check("无保护伞时只盗走南瓜", shell._removed and w:plant_at(3, 3) == target)
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "WallNut", "Umbrellaleaf" } })
+	local nut = H.plant(w, "WallNut", 6, 3)
+	local roller = w:spawn_zombie("MachineNutZombie", 3)
+	roller.x = nut.x + 10
+	w:update_zombies(1 / 60)
+	H.check("机械保龄球碾压扣 1000 并转向", nut.hp == nut.max_hp - 1000 and roller.reroute_row ~= nil)
+	local umbrella = H.plant(w, "Umbrellaleaf", 6, 4)
+	roller = w:spawn_zombie("MachineNutZombie", 4)
+	roller.x = umbrella.x + 10
+	w:update_zombies(1 / 60)
+	H.check("机械保龄球撞伞后停止滚动", roller.roll_stopped and umbrella.hp == umbrella.max_hp)
+	local jumper = w:spawn_zombie("SuperPogoZombie", 1)
+	local x = w.board:col_center(8)
+	jumper.x = x
+	H.tick(w, 299 / 60)
+	H.check("瓜跳蓄力不足五秒时停在原地", jumper.x == x and not jumper.big_jump_done)
+	H.tick(w, 1 / 60)
+	H.near("瓜跳蓄满跨越 320/135 格", jumper.x, x - 320 / 135 * w.board.cw)
+end
+
+H.section("金咖啡豆")
+do
+	local Adventure = require "src.modes.adventure"
+	local picks = {}
+	for i, card in ipairs(Adventure.cards(42, 42)) do
+		if not card.secondary and (card.kind == "Cabbagepult" or card.kind == "Marigold") then
+			picks[#picks + 1] = i
+		end
+	end
+	local level = assert(Adventure.plan(42, 42, picks))
+	local World = require "src.battle.world"
+	local a, b = World.new(level), World.new(level)
+	local coffee = { k = "gold_coffee", col = 2, row = 3 }
+	for _, w in ipairs({ a, b }) do
+		H.check("重玩时从基础卡融合银卷心菜", w:plant(2, 3, "Cabbagepult") and w:plant(2, 3, "Marigold"))
+		H.eq("冒险金盏花按 7.5 秒冷却", w.cooldowns[2], 7.5)
+		H.check("银卷心菜融合直接开放金咖啡豆", w.gold_tool and w:can_gold_coffee(2, 3))
+		H.check("金咖啡豆经帧命令升级", Host.apply_cmd(w, coffee) and w:plant_at(2, 3).kind == "GoldCabbage")
+		H.eq("升级扣除 1000 钱币", w.money, 2000)
+		H.check("同株冷却时拒绝重复扣款", not Host.apply_cmd(w, coffee) and w.money == 2000)
+	end
+	H.eq("同关同指令保留相同状态哈希", a:hash(), b:hash())
+end
+
 H.finish()

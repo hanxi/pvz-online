@@ -16,7 +16,7 @@
 local M = {}
 local VAULT_LANDED_SPEED = {
 	PolevaulterZombie = 0.08, DancerPolZombie = 0.08, DancePolZombie2 = 0.08, SnowDolphinrider = 0.19,
-	Dolphinrider = 0.19, PogoZombie = 0.21,
+	Dolphinrider = 0.19, PogoZombie = 0.21, SuperPogoZombie = 0.21,
 }
 
 local Traits = require "src.battle.traits"
@@ -194,6 +194,7 @@ local function project_plant(id, p)
 		stack = (p.layer == "Pumpkin") or (not layer_known and env["可以叠种"] == true),
 		dense = env["合理密植"] == true,
 		blocks_vault = contains_id(p.bodySize, "高耸") or id == "TallNut",
+		giant = p.bodySize == "巨型",
 	}
 
 	-- 机制分类：一次性植物的效果族、射手弹道族、夜间植物。
@@ -210,6 +211,7 @@ local function project_plant(id, p)
 	def.air_target = Traits.air_target(tp)
 	def.control = Traits.control(tp)
 	def.magnet = has_tag(p.tags, "磁力")
+	def.umbrella = has_tag(p.categories, "UmbrellaPlants") or id == "Umbrellaleaf"
 	def.charm = has_tag(p.tags, "魅惑")
 	def.summon = has_tag(p.tags, "召唤")
 	def.thorns = has_tag(p.tags, "反伤")
@@ -301,7 +303,7 @@ local function has_tag(tags, want)
 end
 
 -- 坚果头的植物僵尸只有啃咬，植物僵尸标签也用于识别防具类。
-local NUT_ZOMBIES = { BucketNutZombie = true, CherryNutZombie = true, IronBalloonZombie = true }
+local NUT_ZOMBIES = { BucketNutZombie = true, CherryNutZombie = true, IronBalloonZombie = true, SuperPogoZombie = true }
 
 local function project_zombie(id, z)
 	-- 装甲并入血量池：客户端是「先掉装甲再掉本体」，本版先按总量算，
@@ -315,7 +317,7 @@ local function project_zombie(id, z)
 		cells = DEFAULT.zombie_speed_cells
 	end
 	local tags = z.tags or {}
-	local crushes = id == "DriverZombie"
+	local crushes = id == "DriverZombie" or id == "CatapultZombie"
 	return {
 		id = id,
 		name = z.name or id,
@@ -342,7 +344,8 @@ local function project_zombie(id, z)
 		water_form = (z.waterForm and z.waterForm ~= "Nothing" and z.waterForm ~= id) and z.waterForm or nil,
 		-- 「植物僵尸」会边走向左开火；「冲刺」遇到普通植物可以翻越一次
 		shooter = not NUT_ZOMBIES[id] and has_tag(tags, "植物僵尸"),
-		vault = not crushes and id ~= "JacksonZombie" and has_tag(tags, "冲刺"),
+		vault = id == "SuperPogoZombie"
+			or (not crushes and id ~= "LadderZombie" and id ~= "JacksonZombie" and has_tag(tags, "冲刺")),
 		vault_minion = id == "DancerPolZombie" and "DancePolZombie2" or nil,
 		dance_minion = id == "JacksonZombie" and "DancerPolZombie" or nil,
 		vault_landed_speed = VAULT_LANDED_SPEED[id],

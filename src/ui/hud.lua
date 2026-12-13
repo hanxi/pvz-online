@@ -36,6 +36,7 @@ local PANEL_TAIL = 26
 local SUN = { x = 24, y = 16, w = 252, h = 104 }
 local FERTILIZER = { x = 1448, y = 22, w = 100, h = 64 }
 local HAMMER = { x = 1438, y = 92, w = 120, h = 38 }
+local GOLD = { x = 1567, y = 92, w = 326, h = 38 }
 -- 铲子/手套在暂停胶囊左侧；卡槽最多 11 张（到 x=1456）不打架。
 -- 图标用 APK 解包的正式切片（assets/fx/shovel、assets/fx/glove），由 battle_00 预载。
 local GLOVE = { x = 1564, y = 22, w = 100, h = 64 }
@@ -108,6 +109,11 @@ function Hud.new(level)
 		local b = HAMMER
 		self.hammer_btn = theme.frame(b.x, b.y, b.w, b.h, c.cream, b.h / 2)
 		self.hammer_on = theme.frame(b.x, b.y, b.w, b.h, c.lime, b.h / 2)
+	end
+	if level.money then
+		local b = GOLD
+		self.gold_btn = theme.frame(b.x, b.y, b.w, b.h, c.cream, b.h / 2)
+		self.gold_on = theme.frame(b.x, b.y, b.w, b.h, c.yellow, b.h / 2)
 	end
 
 	-- 种子卡：薄荷圆角卡 + 奶油立绘槽 + 黄色价签胶囊
@@ -256,6 +262,11 @@ end
 function Hud:hammer_at(x, y)
 	local b = HAMMER
 	return self.hammer_btn and x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h
+end
+
+function Hud:gold_at(x, y)
+	local b = GOLD
+	return self.gold_btn and x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h
 end
 
 -- 顶栏底色：底板只覆盖阳光胶囊与卡槽（APK 的种子槽是 804×88 的圆角木板）。
@@ -408,6 +419,12 @@ function Hud:draw_top(batch, world, scene)
 		local frame = scene.tool == "hammer" and self.hammer_on or self.hammer_btn
 		frame:draw(batch)
 		text.draw(batch, 2, caption, b.x, b.y, b.w, b.h, theme.colors.text_ink)
+	end
+	if self.gold_btn and world.gold_tool then
+		local b = GOLD
+		local frame = scene.tool == "gold_coffee" and self.gold_on or self.gold_btn
+		frame:draw(batch)
+		text.draw(batch, 2, i18n.t("battle.gold_money", world.money), b.x, b.y, b.w, b.h, c.text_ink)
 	end
 
 	-- 暂停胶囊

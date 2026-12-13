@@ -737,6 +737,56 @@ local function thirty_ninth_lawn()
 	}
 end
 
+local function fortieth_lawn()
+	return {
+		sun = 300, seed = 20270117, pre = roof_pots(2, 4),
+		waves = {
+			{ at = 24, list = { "NormalZombie" }, rows = { 2 } },
+			{ at = 49, list = { "ConeZombie", "NormalZombie" }, rows = { 3, 1 } },
+			{ at = 72, list = { "LadderZombie", "BucketZombie" }, rows = { 2, 4 } },
+			{ at = 94, list = { "FlagZombie", "DoorZombie", "NormalZombie" }, rows = { 1, 3, 5 }, big = true },
+			{ at = 118, list = { "BucketNutZombie", "ConeZombie" }, rows = { 4, 5 } },
+			{ at = 146, list = { "DoorZombie", "LadderZombie" }, rows = { 3, 2 } },
+			{ at = 176, list = { "FlagZombie", "LadderZombie", "BucketNutZombie", "ConeZombie", "NormalZombie" },
+				rows = { 3, 2, 4, 1, 5 }, big = true, final = true },
+		},
+	}
+end
+
+local function forty_first_lawn()
+	local pre = roof_pots(2, 4)
+	pre[#pre + 1] = { id = "Pot", col = 3, row = 3 }
+	return {
+		sun = 300, seed = 20270118, pre = pre,
+		waves = {
+			{ at = 25, list = { "NormalZombie" }, rows = { 3 } },
+			{ at = 49, list = { "ConeZombie", "NormalZombie" }, rows = { 4, 2 } },
+			{ at = 73, list = { "FlagZombie", "CatapultZombie", "BungiZombie" }, rows = { 5, 3, 2 }, big = true },
+			{ at = 101, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 1 } },
+			{ at = 127, list = { "FlagZombie", "MachineNutZombie", "ConeZombie" }, rows = { 1, 4, 5 }, big = true },
+			{ at = 157, list = { "BungiZombie", "NormalZombie" }, rows = { 2, 3 } },
+			{ at = 192, list = { "FlagZombie", "CatapultZombie", "MachineNutZombie", "ConeZombie", "NormalZombie" },
+				rows = { 5, 3, 2, 4, 1 }, big = true, final = true },
+		},
+	}
+end
+
+local function forty_second_lawn()
+	return {
+		sun = 300, seed = 20270119, pre = roof_pots(2, 4),
+		waves = {
+			{ at = 25, list = { "NormalZombie" }, rows = { 4 } },
+			{ at = 51, list = { "ConeZombie", "BucketZombie" }, rows = { 1, 5 } },
+			{ at = 74, list = { "FlagZombie", "CatapultZombie", "SuperPogoZombie" }, rows = { 3, 2, 4 }, big = true },
+			{ at = 105, list = { "NormalZombie", "ConeZombie" }, rows = { 5, 3 } },
+			{ at = 134, list = { "FlagZombie", "SuperPogoZombie", "BucketZombie" }, rows = { 1, 3, 2 }, big = true },
+			{ at = 163, list = { "CatapultZombie", "NormalZombie" }, rows = { 4, 5 } },
+			{ at = 199, list = { "FlagZombie", "SuperPogoZombie", "CatapultZombie", "ConeZombie", "BucketZombie" },
+				rows = { 1, 3, 2, 4, 5 }, big = true, final = true },
+		},
+	}
+end
+
 local stages = {
 	{ level = Day.level_1_1, rewards = { "CherryBomb" }, wave_start_plant = "SunFlower" },
 	{ level = second_lawn, rewards = { "WallNut" } },
@@ -778,6 +828,9 @@ local stages = {
 	{ level = thirty_seventh_lawn, scene = "Roof", rewards = { "Pot" }, hint = "adventure.roof_lesson" },
 	{ level = thirty_eighth_lawn, scene = "Roof", rewards = { "Cornpult" }, hint = "adventure.pogo_lesson" },
 	{ level = thirty_ninth_lawn, scene = "Roof", rewards = { "Garlic" }, hint = "adventure.corn_lesson" },
+	{ level = fortieth_lawn, scene = "Roof", rewards = { "Umbrellaleaf" }, hint = "adventure.ladder_lesson" },
+	{ level = forty_first_lawn, scene = "Roof", rewards = { "Marigold" }, hint = "adventure.umbrella_lesson" },
+	{ level = forty_second_lawn, scene = "Roof", rewards = { "Melonpult" }, hint = "adventure.gold_lesson", gold_lesson = true },
 }
 
 function M.can_enter(stage, cleared)
@@ -889,7 +942,19 @@ function M.plan(stage, cleared, picks)
 	level.hammer_enabled = stage > 30 and cleared >= 30
 	level.cattail_unlocked = cleared >= 35
 	level.adventure_hint = cleared < stage and spec.hint or nil
-	level.pause_for_hint = stage == 35
+	level.pause_for_hint = stage == 35 or spec.gold_lesson
+	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
+	if spec.gold_lesson and cleared < stage then
+		level.gold_lesson = true
+		level.money = level.money + 1000
+		local demo = {
+			{ id = "Marigold", col = 2, row = 3 },
+			{ id = "GoldPot", col = 3, row = 2 }, { id = "SilverCabbage", col = 3, row = 2 },
+			{ id = "GoldPot", col = 3, row = 4 }, { id = "GoldCorn", col = 3, row = 4 },
+			{ id = "GoldPot", col = 5, row = 3 }, { id = "GoldCorn", col = 5, row = 3 },
+		}
+		table.move(demo, 1, #demo, #level.pre + 1, level.pre)
+	end
 	if stage > FERTILIZER_UNLOCK_STAGE then
 		level.fertilizer_interval = 70
 	end
@@ -911,6 +976,9 @@ function M.assets(level)
 		if wave.grave_pool then
 			add_zombies(wave.grave_pool)
 		end
+	end
+	if seen.MachineNutZombie then
+		add_zombies({ "ImpZombie" })
 	end
 	local plants = level.deck
 	if level.fertilizer_interval then
@@ -940,6 +1008,11 @@ function M.assets(level)
 		end
 		if level.cattail_unlocked and available.LilyPad then
 			plants[#plants + 1] = "CattailPlant"
+		end
+		if level.gold_lesson or (level.money and available.Marigold) then
+			for _, kind in ipairs({ "Cabbagepult", "GoldCabbage", "SilverCorn", "GoldCorn", "SilverPot", "GoldPot" }) do
+				plants[#plants + 1] = kind
+			end
 		end
 	end
 	return {
