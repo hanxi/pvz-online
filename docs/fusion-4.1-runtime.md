@@ -392,6 +392,14 @@ Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体�
 
 `Magnetshroom.TryAttrackZombie` 在 `0x214e314–0x214e3b0` 清空铁门的二类防具池，将门转交为 `BucketType.Door=10`，并调用 `DestoryHand` 切换失门状态。兼有铁桶和铁门的铁桶豌豆铁门僵尸先失去铁桶，再失去铁门。磁力菇可供玩家拾取，磁力三叶草也可把铁门释放到场上。`Bucket.Recipes` 无铁门配方，`Plant.UseItem` 的通用修补分支给符合条件的植物回复 500 韧性。 [铁门](https://wiki.biligame.com/pvzrh/铁门)
 
+### 第 41 关屋顶保护伞与反弹篮球
+
+首周目为五行十列白天屋顶，300 起始阳光，30 波三旗，战前选卡，首通解锁金盏花。`WaveManager.InitAdvWave` 的表项为 30。`InitZombieList.AdvantureZombieTypeSpawn`（`0x2436e68–0x2436f10`，共享尾段 `0x2437284`）登记 0、2、45、31、40，即普僵、路障、蹦极、投篮车、机械保龄球。屋顶通用初始化放置 15 个花盆，`TutorManager.Update` 对 41 走默认返回。Lua 现有出怪覆盖这五种僵尸和旗帜，预置 11 个花盆并自绘保护伞说明。 [第 41 关](https://wiki.biligame.com/pvzrh/冒险模式_第41关)
+
+- 普通叶子保护伞的配表为 100 阳光、7.5 秒冷却、1000 韧性。`Bullet.Blocked`（`0x26afbac–0x26afbc0`）以被击中的植物为中心调用 `Lawnf.Get3x3Plants`。拦截普通篮球消耗 0 韧性。蹦极另走 `BlockBungi`，在抓取前就可以被弹走。 [叶子保护伞](https://wiki.biligame.com/pvzrh/叶子保护伞)
+- `Umbrellaleaf.Block`（`0x21a20f8–0x21a2150`）先禁用篮球碰撞器，再启动 `DelayBlock`。 `DelayBlock.MoveNext`（`0x21a2540`）等待 2.5 个固定物理帧。APK 的 `TimeManager` 给出每帧 0.02 秒，因此反弹的等待阈值为 0.05 秒。之后把篮球的水平速度翻倍、垂直速度反向（`0x21a25f0–0x21a2610`）。Lua 目前在拦截后直接移除篮球。
+- 普通保护伞预制体 130063 使用控制器 6803，`block` 片段 5023 在第 0 帧触发 `BlockStart`，第 45 帧（0.75 秒）触发 `BlockOver` 和 `AllBlockOver`。后者清除 `blocking` 状态（`0x21a252c`）。收伞后恢复触发撑伞动作，持续拦截期间的篮球照常结算。
+
 ### 投篮车的锁定、飞行与落点
 
 `CatapultZombie` 构造函数在 `0x225b540–0x225b544` 写入 25 发。`CataUpdate`（`0x225b0d8`）检查剩余弹量、载具位置和魅惑状态。`SearchPlantUpdate` 在 `0x225b2c4–0x225b354` 选取同路且在车前、水平距离最远的植物，跳过浮空、地刺类及由 `TypeMgr.IsPickaxeStar` 判定的植物。同一距离保留最先遍历到的候选。有可用候选时，仅在 `_target` 为空时写入新目标（`0x225b3bc–0x225b3f0`）。`AnimShoot` 成功发射后清空 `_target`。Lua 保留基准 3.4 秒发射间隔，以屋顶网格坐标近似允许投篮的区间。 [投篮车僵尸](https://wiki.biligame.com/pvzrh/投篮车僵尸)
