@@ -887,7 +887,7 @@ local stages = {
 	{ level = fifteenth_lawn, scene = "Night", rewards = { "DoomShroom" }, hint = "adventure.freeze_lesson" },
 	{ level = sixteenth_lawn, scene = "Night", rewards = { "PresentZombie" },
 		hint = "adventure.doom_lesson", pause_for_hint = true },
-	{ level = seventeenth_lawn, scene = "Night", rewards = { "GloomShroom" }, hint = "adventure.gift_lesson" },
+	{ level = seventeenth_lawn, scene = "Night", rewards = { "GloomShroom" }, hint = "adventure.helmet_lesson", pause_for_hint = true },
 	{ level = eighteenth_lawn, scene = "Night", rewards = { "LilyPad" }, hint = "adventure.gloom_lesson" },
 	{ level = nineteenth_lawn, scene = "Pool", rewards = { "Squash" }, hint = "adventure.pool_lesson" },
 	{ level = twentieth_lawn, scene = "Pool", rewards = { "ThreePeater" } },
@@ -1156,17 +1156,16 @@ function M.assets(level)
 	if available.FumeShroom and available.DoomShroom then
 		plants[#plants + 1] = "DoomFume"
 	end
-	for _, kind in ipairs(level.deck) do
-		if kind == "PeaShooter" then
-			for _, fusion in ipairs({ "PeaSunflower", "DoubleShooter", "SplitPea", "GatlingPea" }) do
-				plants[#plants + 1] = fusion
-			end
-			break
+	if available.PeaShooter then
+		for _, fusion in ipairs({ "PeaSunflower", "DoubleShooter", "SplitPea", "GatlingPea" }) do
+			plants[#plants + 1] = fusion
 		end
+		available.GatlingPea = true
 	end
 	if level.fertilizer_interval then
 		-- 施肥升级不要求把进阶植物放进卡槽，仍须提前下载外观。
 		plants[#plants + 1] = "TallNut"
+		available.TallNut = available.TallNut or available.WallNut
 		plants[#plants + 1] = "GloomShroom"
 		if available.Caltrop then
 			plants[#plants + 1] = "SpikeRock"
@@ -1203,6 +1202,16 @@ function M.assets(level)
 		-- 铁桶道具与铁桶僵尸共用贴图，融合产物无需事先带卡。
 		add_zombies({ "BucketZombie" })
 		for material, fused in pairs(Rules.bucket_fusions) do
+			if available[material] and Rules.plants[fused] then
+				plants[#plants + 1] = fused
+				available[fused] = true
+			end
+		end
+	end
+	if seen.TallNutFootballZombie or seen.FootballZombie or available.PresentZombie then
+		-- 橄榄帽道具复用普通橄榄球僵尸的防具部件。
+		add_zombies({ "FootballZombie" })
+		for material, fused in pairs(Rules.helmet_fusions) do
 			if available[material] and Rules.plants[fused] then
 				plants[#plants + 1] = fused
 			end

@@ -400,6 +400,26 @@ do
 
 	do
 		local Adventure = require "src.modes.adventure"
+		local level = assert(Adventure.plan(17, 16, { 1, 7 }))
+		local files, bundles = {}, {}
+		local need = assets.level_need(nil, Adventure.assets(level))
+		for _, file in ipairs(need.files) do
+			files[file] = true
+		end
+		for _, name in ipairs(need.bundles) do
+			bundles[name] = true
+		end
+		for _, kind in ipairs({ "FootballZombie", "TallNutFootball", "HelmetGatling" }) do
+			local unit = assert(stream.entities[kind])
+			check("第 17 关装载橄榄帽素材 " .. kind, unit.rig and files[unit.rig])
+			for _, name in ipairs(unit.bundles) do
+				check("第 17 关装载橄榄帽贴图包 " .. name, bundles[name])
+			end
+		end
+	end
+
+	do
+		local Adventure = require "src.modes.adventure"
 		local level = assert(Adventure.plan(17, 16, { 19, 33 }))
 		local files = {}
 		for _, file in ipairs(assets.level_need(nil, Adventure.assets(level)).files) do

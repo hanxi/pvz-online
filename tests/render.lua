@@ -131,6 +131,17 @@ for index, kind in ipairs({ "DoorZombie", "IronPeaDoorZombie" }) do
 	end
 end
 
+if rigs.FootballZombie then
+	local zombie = { id = 1, kind = "FootballZombie", state = "walk", armor_hp = 1400 }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[1].rig
+	check("橄榄球僵尸掉帽前佩戴头盔", not actor.sprite_overrides)
+	zombie.armor_hp = 0
+	actors:update(world, 0)
+	check("橄榄球僵尸掉帽后不再绘制头盔", actor.sprite_overrides and actor.sprite_overrides[7352] == 0)
+end
+
 if rigs.BungiZombie then
 	local grab_time = require("src.battle.rules").bungi_grab_time
 	local zombie = { id = 1, kind = "BungiZombie", state = "walk", bungi_timer = grab_time + 1 / 60 }

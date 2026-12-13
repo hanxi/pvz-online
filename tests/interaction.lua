@@ -692,6 +692,93 @@ do
 	H.eq("无人拾取的铁桶在八秒后消失", #w.equipment, 0)
 end
 
+H.section("橄榄帽道具")
+do
+	local level = H.level({ scene = "Roof", deck = { "Pot", "TallNut", "WallNut", "Magnetshroom" }, sun = 650 })
+	level.adventure = true
+	local w = require("src.battle.world").new(level)
+	local pot = H.plant(w, "Pot", 4, 1)
+	local tall = H.plant(w, "TallNut", 4, 1)
+	w:place_preplant { id = "Pot", col = 5, row = 1 }
+	H.plant(w, "WallNut", 5, 1)
+	local function hit(zombie, amount)
+		zombie.x = w.board:col_center(7)
+		w.projectiles = { { kind = "pea", row = zombie.row, x = zombie.x - 14, y = zombie.y - 45, dmg = amount } }
+		w:update_projectiles(1 / 60)
+	end
+
+	local carrier = H.spawn(w, "TallNutFootballZombie", 2)
+	hit(carrier, carrier.armor_hp)
+	H.check("击碎橄榄高坚果僵尸的一类防具时尚未掉帽", carrier.armor_hp == 0 and #w.equipment == 0)
+	hit(carrier, carrier.hp - 90)
+	H.check("橄榄高坚果僵尸剩三分之一韧性时尚未掉帽", carrier.hp == 90 and #w.equipment == 0)
+	hit(carrier, 1)
+	local helmet = w.equipment[1]
+	H.check("橄榄高坚果僵尸低于三分之一韧性时只掉一次帽", helmet and helmet.kind == "helmet" and carrier.hp == 89)
+	hit(carrier, 89)
+	H.check("橄榄帽掉落后击杀不会再掉一顶", #w.equipment == 1 and carrier.state == "die")
+	if helmet then
+		assert(w:pick_equipment(helmet.id, 1))
+		H.check("普通坚果不能使用橄榄帽，帽子仍在手上",
+			not w:use_equipment(5, 1) and w.held_equipment[1] == helmet)
+		local sun = w.sun
+		H.check("高坚果免费融合橄榄帽并保留花盆",
+			w:use_equipment(4, 1) and tall._removed and w:plant_at(4, 1).kind == "TallNutFootball"
+			and w:plant_at(4, 1).on == pot and w.sun == sun and #w.equipment == 0)
+	end
+
+	local football = H.spawn(w, "FootballZombie", 3)
+	hit(football, football.armor_hp)
+	H.check("普通橄榄球僵尸破甲后本体存活，场上没有可拾取的帽子",
+		football.armor_hp == 0 and football.hp == Rules.zombies.FootballZombie.body and #w.equipment == 0)
+	local other_carrier = H.spawn(w, "TallNutFootballZombie", 4)
+	hit(other_carrier, other_carrier.hp - 89)
+	local repair = w.equipment[1]
+	H.check("另一只橄榄高坚果僵尸也会独立掉帽", repair and repair.kind == "helmet")
+	if repair and tall._removed then
+		local upgraded = w:plant_at(4, 1)
+		upgraded.hp = 1
+		assert(w:pick_equipment(repair.id, 1))
+		H.check("橄榄帽为橄榄高坚果补满韧性",
+			w:use_equipment(4, 1) and upgraded.hp == 16000 and #w.equipment == 0)
+	end
+	for col, recipe in ipairs({ { "GatlingPea", "HelmetGatling" }, { "IronFume", "HelmetFume" } }) do
+		w:place_preplant { id = recipe[1], col = col, row = 1 }
+		local target = H.spawn(w, "TallNutFootballZombie", col)
+		hit(target, target.hp - 89)
+		local hat = w.equipment[#w.equipment]
+		H.check("橄榄帽可融合 " .. recipe[1], hat and w:pick_equipment(hat.id, 1)
+			and w:use_equipment(col, 1) and w:plant_at(col, 1).kind == recipe[2])
+	end
+end
+
+do
+	for _, kind in ipairs({ "FootballZombie", "TallNutFootballZombie" }) do
+		local level = H.level({ scene = "Night", deck = { "Magnetshroom" } })
+		level.adventure = true
+		local w = require("src.battle.world").new(level)
+		local magnet = H.plant(w, "Magnetshroom", 4, 2)
+		local zombie = H.spawn(w, kind, 2)
+		zombie.x = w.board:col_center(6)
+		H.tick_once(w)
+		local helmet = w.equipment[1]
+		H.check("磁力菇可吸取橄榄帽 " .. kind,
+			helmet and helmet.kind == "helmet" and helmet.magnet == magnet
+			and zombie.armor_hp == 0 and (zombie.state == "die") == (kind == "TallNutFootballZombie"))
+	end
+end
+
+do
+	local level = H.level({ scene = "Night", deck = { "DoomShroom" } })
+	level.adventure = true
+	local w = require("src.battle.world").new(level)
+	local doom = H.plant(w, "DoomShroom", 4, 2)
+	local zombie = H.spawn(w, "TallNutFootballZombie", 2)
+	zombie.x = doom.x
+	w:trigger_instant(doom, Rules.plants.DoomShroom)
+	H.check("灰烬击杀橄榄高坚果僵尸不掉帽", zombie.state == "die" and #w.equipment == 0)
+end
+
 H.section("磁力三叶草")
 do
 	for _, recipe in ipairs({ { "Blover", "Magnetshroom" }, { "Magnetshroom", "Blover" } }) do

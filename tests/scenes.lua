@@ -1736,6 +1736,44 @@ do
 
 	Save.reset()
 	local seventeenth_battle = setmetatable({}, { __index = Battle })
+	seventeenth_battle:enter(app, { adventure_stage = 17, picks = { 7, 15 } })
+	local helmet_lesson = seventeenth_battle.world
+	seventeenth_battle.intro_active = false
+	seventeenth_battle:frame(app, 0.25)
+	check("第 17 关首次显示橄榄帽教学并暂停出怪", seventeenth_battle.tips and helmet_lesson.time == 0
+		and seventeenth_battle.level.adventure_hint == "adventure.helmet_lesson")
+	seventeenth_battle:mouse_button(app, 0, 1, 960, 540)
+	local board = helmet_lesson.board
+	local nut_x, nut_y = board:col_center(4), board:row_bottom(2) - board.ch / 2
+	helmet_lesson.sun = 200
+	for _, card in ipairs(seventeenth_battle.hud.cards) do
+		seventeenth_battle:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
+		seventeenth_battle:mouse_button(app, 0, 1, nut_x, nut_y)
+		seventeenth_battle.host:advance()
+	end
+	local tall = helmet_lesson:plant_at(4, 2)
+	check("关闭教学后可从卡槽种下高坚果", not seventeenth_battle.tips and tall and tall.kind == "TallNut")
+	local carrier = helmet_lesson:spawn_zombie("TallNutFootballZombie", 2)
+	carrier.x = board:col_center(8)
+	helmet_lesson.projectiles = {
+		{ kind = "pea", row = 2, x = carrier.x - 14, y = carrier.y - 45, dmg = carrier.hp - 89 },
+	}
+	helmet_lesson:update_projectiles(1 / 60)
+	local helmet = helmet_lesson.equipment[1]
+	check("第 17 关敌人掉出可点击的橄榄帽", helmet and helmet.kind == "helmet")
+	if helmet then
+		seventeenth_battle:mouse_button(app, 0, 1, helmet.x, board:screen_y(helmet.x, helmet.y))
+		seventeenth_battle.host:advance()
+		check("实战点击地上的橄榄帽可拾取", helmet_lesson.held_equipment[1] == helmet)
+		local sun = helmet_lesson.sun
+		seventeenth_battle:mouse_button(app, 0, 1, nut_x, nut_y)
+		seventeenth_battle.host:advance()
+		local armored = helmet_lesson:plant_at(4, 2)
+		check("实战把帽子放到高坚果上即可免费融合", armored and armored.kind == "TallNutFootball"
+			and not helmet_lesson.held_equipment[1] and helmet_lesson.sun == sun)
+	end
+	check("重玩第 17 关跳过首次橄榄帽提示", not assert(Adventure.plan(17, 17, { 15 })).adventure_hint)
+
 	local night17_picks = { 3, 5, 7, 19, 21, 23, 27, 31, 33, 34 }
 	seventeenth_battle:enter(app, { adventure_stage = 17, picks = night17_picks })
 	local night17 = seventeenth_battle.world

@@ -28,6 +28,7 @@ local FLIP_TEST = tonumber(os.getenv("PVZ_FLIP_TEST") or "")
 
 -- 铁门被拆掉后，原版也移除握门用的三块手臂部件。
 local HIDE_DOOR = { [15974] = 0, [15804] = 0, [16433] = 0, [16595] = 0 }
+local HIDE_FOOTBALL_HELMET = { [7352] = 0 }
 -- 离手后移除巨人骨架上原先挂着的小鬼和白绳，罐子继续留在身上。
 local HIDE_CARRIED_IMP = {
 	[7966] = 0, [22033] = 0, [7959] = 0, [9290] = 0, [13247] = 0,
@@ -318,6 +319,8 @@ function Actors:update(world, dt)
 				actor.rig.sprite_overrides = damaged and IRON_GARGANTUAR_DAMAGED or IRON_GARGANTUAR_INTACT
 			elseif Rules.magnet_second_items[zombie.kind] == "door" then
 				actor.rig.sprite_overrides = zombie.armor2_hp == 0 and HIDE_DOOR or nil
+			elseif zombie.kind == "FootballZombie" then
+				actor.rig.sprite_overrides = zombie.armor_hp == 0 and HIDE_FOOTBALL_HELMET or nil
 			end
 			local state, once = Actors.state_for(zombie, actor.rig)
 			if zombie.state ~= "die" then

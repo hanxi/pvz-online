@@ -133,6 +133,21 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 | `MagnetDoom` | `BucketDoom` | 待纳入运行时实体 |
 | `MagnetMelon` | `IronMelon` | 已接入 |
 
+### 橄榄帽的掉落和使用
+
+- 普通橄榄球僵尸本体 270 韧性，一类防具 1400 韧性。4.1 的 `ZombieFootball.FirstArmorFall`（`0x22ed398`）在一类防具耗尽时激活掉帽粒子并设置碰撞面。橄榄高坚果僵尸本体 270 韧性，一类防具 4400 韧性。它在本体韧性低于 90 时由 `TallNutFootballZ.LoseHeadEvent`（`0x22a1738`）调用 `DropArmor`（`0x22a1748`），生成可拾取的帽子。高难度按缩放后的最大本体韧性计算。灰烬斩杀、压扁和吞噬路径可抑制掉落。 [橄榄帽](https://wiki.biligame.com/pvzrh/橄榄帽) · [橄榄高坚果僵尸](https://wiki.biligame.com/pvzrh/橄榄高坚果僵尸)
+- `Magnetshroom.TryAttrackZombie` 的分支 `0x214e3b8` 和 `0x214e3fc` 均生成可拾取的橄榄帽。前者只拆下普通橄榄球僵尸的防具，后者还会使橄榄高坚果僵尸死亡。落地的道具沿用铁器计时，4 秒开始闪烁，8 秒过期。
+- `Items/Helmet` 使用通用 `Bucket` 组件，`Bucket.Use` 会调用 `Plant.UseItem`。橄榄帽用在橄榄高坚果上按最大韧性回复，封顶 16000。其他符合通用修补条件的植物回复 500。Lua 用现有装备交互，融合保留承托与外层植物。 [橄榄帽配方](https://wiki.biligame.com/pvzrh/橄榄帽/融合配方)
+
+| 4.1 材料 | 结果 | Lua |
+| --- | --- | --- |
+| `TallNut` | `TallNutFootball` | 已接入 |
+| `GatlingPea` | `HelmetGatling` | 已接入 |
+| `IronFume` | `HelmetFume` | 已接入 |
+| `UltimatePortalSniper` | `UltimateHelmetGatling` | 待纳入运行时实体 |
+
+其余橄榄帽来源仍需逐个核对。Lua 使用项目的铁器弹跳轨迹，橄榄高坚果僵尸的破甲造型暂用现有骨架。
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)

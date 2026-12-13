@@ -156,6 +156,13 @@ Rules.bucket_carriers = {
 	BucketZombie = true, BucketZombieDuck = true, BucketPaper = true,
 	BucketNutZombie = true, IronPeaZombie = true, IronPeaDoorZombie = true, IronBalloonZombie = true,
 }
+Rules.helmet_fusions = {
+	GatlingPea = "HelmetGatling",
+	TallNut = "TallNutFootball",
+	IronFume = "HelmetFume",
+	UltimatePortalSniper = "UltimateHelmetGatling",
+}
+Rules.helmet_carriers = { FootballZombie = true, TallNutFootballZombie = true }
 Rules.magnet_second_items = { DoorZombie = "door", IronPeaDoorZombie = "door", LadderZombie = "ladder" }
 Rules.zombie_gift = {
 	land = "RandomPlusZombie",

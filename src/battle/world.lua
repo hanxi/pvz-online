@@ -932,6 +932,7 @@ function World:equipment_target(col, row, slot)
 		or not col or col < 1 or col > self.board.cols or not row or row < 1 or row > self.board.rows then
 		return nil
 	end
+	local fusions = part.kind == "bucket" and Rules.bucket_fusions or part.kind == "helmet" and Rules.helmet_fusions
 	local plant = self:plant_at(col, row)
 	while plant do
 		if part.kind == "machine" then
@@ -941,9 +942,11 @@ function World:equipment_target(col, row, slot)
 				return plant, nil, 500
 			end
 		else
-			local result = part.kind == "bucket" and Rules.bucket_fusions[plant.kind]
+			local result = fusions and fusions[plant.kind]
 			if result and Rules.plants[result] then
 				return plant, result
+			elseif part.kind == "helmet" and plant.kind == "TallNutFootball" then
+				return plant, nil, plant.max_hp
 			elseif IRON_REPAIRS[plant.kind] then
 				local repair = part.kind == "bucket" and BUCKET_HALF_HEAL[plant.kind] and plant.max_hp // 2 or 500
 				return plant, nil, repair
@@ -1685,6 +1688,12 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 end
 
 local BUCKET_BREAK_REASONS = { ash = true, bomb = true, chew = true, row = true, squash = true }
+local HELMET_BREAK_REASONS = { ash = true, chew = true, squash = true }
+
+local function drop_helmet(self, zombie, magnet)
+	zombie.helmet_dropped = true
+	spawn_equipment(self, "helmet", magnet or zombie, magnet)
+end
 
 local function damage_zombie(self, zombie, amount, reason, bypass_second, impact)
 	if not zombie or zombie.state == "die" then
@@ -1737,6 +1746,14 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		if 3 * (zombie.hp - zombie.armor_hp) < max_body then
 			zombie.bucket_dropped = true
 			spawn_equipment(self, "bucket", zombie)
+		end
+	end
+	if self.level.adventure and not self.iz and zombie.kind == "TallNutFootballZombie"
+		and not zombie.helmet_dropped and not HELMET_BREAK_REASONS[reason] then
+		-- 橄榄高坚果僵尸掉帽看的是本体断头阈值。
+		local max_body = math.floor(Rules.zombies[zombie.kind].body * (self.level.hp_mult or 1))
+		if 3 * (zombie.hp - zombie.armor_hp) < max_body then
+			drop_helmet(self, zombie)
 		end
 	end
 	-- 直射命中使用子弹的落点，避免给同一发子弹额外生成脚底特效。
@@ -3441,6 +3458,8 @@ local function update_magnet(self, plant, dt, basic)
 		if not self.iz and Rules.bucket_carriers[best.kind] and not best.bucket_dropped then
 			best.bucket_dropped = true
 			spawn_equipment(self, "bucket", plant, plant)
+		elseif self.level.adventure and not self.iz and Rules.helmet_carriers[best.kind] and not best.helmet_dropped then
+			drop_helmet(self, best, plant)
 		end
 	elseif equipment == "second" then
 		best.hp = best.hp - best.armor2_hp
@@ -5442,6 +5461,9 @@ function World:hash()
 		mix(q(z.armor_hp))
 		mix(q(z.armor2_hp))
 		if z.bucket_dropped then
+			mix(1)
+		end
+		if z.helmet_dropped then
 			mix(1)
 		end
 		mix(z.wave or 0)
