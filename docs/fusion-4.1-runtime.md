@@ -218,6 +218,12 @@ Windows 的独立 MuMu 测试实例使用 `advLevel=28`、`advZhouMu=1` 的既�
 - `AnimUIOver.Die` 在开场结束时调用 `AnimUIOver.ShowText`（`0x20218dc`）。经典冒险的第 26 关从跳转表进入 `0x20222e0`，读取地刺王升级提示，在 `0x2022708–0x202272c` 调用 `Core.InGameText.ShowText`，传入 10 秒和 `cover=false`。该路径按关次选文案，未检查周目，也未暂停出怪。Lua 用战场底部提示显示，并保留正常战斗输入。 [第 26 关提示](https://wiki.biligame.com/pvzrh/冒险模式_第26关)
 - `SpikeRock.KillCar`（`0x21718a0`）针对同排车辆调用扎胎虚方法，默认给地刺王扣 50 韧性。地刺南瓜外壳另有 500 韧性的分摊分支。普通雪橇车会直接爆炸，雪橇冰车由 `SuperDriverZombie.KillByCaltrop`（`0x229a830`）按剩余韧性是否高于上限一半决定半血伤害或引爆。Lua 在第 26 关复用已有的升级和车辆接触结算。 [地刺王](https://wiki.biligame.com/pvzrh/地刺王)
 
+### 第 27 关敌人池与学者僵尸
+
+- 首周目 40 波、四旗，首通解锁海蘑菇。`InitZombieList.AdvantureZombieTypeSpawn` 第 27 关分支（`0x2436604–0x243671c`）依次登记编号 0、2、19、16、14、15、20、18、17。即普僵、路障、海豚骑士、普通雪橇车、机械海豚、学者僵尸、三叉戟僵尸、雪橇冰车和潜水僵尸。卡池和发卡时间见[冒险传送带](#冒险传送带)。新版敌人池待接入 Lua 波次。 [第 27 关](https://wiki.biligame.com/pvzrh/冒险模式_第27关)
+- 学者僵尸本体韧性 720，书本为二类防具，韧性 1100。`ElitePaperZombie.TakeDamage`（`0x2265c80`）在读书状态把传入的伤害类型改为普通伤害。`BodyTakeDamage`（`0x2265c9c`）只在怒吼状态允许扣本体韧性。`Charred`（`0x2265cb4`）在怒吼前走普通爆炸伤害入口。掉书期间的 `Buttered` 和 `SetFreeze` 直接返回，阻止新的黄油和冻结结算。 [学者僵尸](https://wiki.biligame.com/pvzrh/学者僵尸)
+- 书本掉落时，继承的 `PaperZombie.SecondArmorFall`（`0x2288d98`）触发掉书动画并写入状态 5。学者僵尸 prefab 45149 使用控制器 6989，`losePaper` 片段 5608 长度 2 秒，速率为 1。在片段的第 1.916667 秒（60 Hz 第 115 帧），`AngrySound`（`0x2289310`）播放怒吼并将状态改为 6。控制器内 `walk` 和 `walk2` 默认速率分别为 0.4 和 4，`attack` 和 `attack2` 分别为 2 和 6。怒吼后的移速、啃咬速度倍率与图鉴的 10 倍、3 倍相符。掉书前已有控制效果及怒吼后的首口命中时间待实机核查。 [学者僵尸](https://wiki.biligame.com/pvzrh/学者僵尸)
+
 ### 普通扶梯的架设、回收和修补
 
 `LadderZombie.OnTriggerStay2D`（`0x227bfe8`）和 `OnTriggerEnter2D`（`0x227c12c`）等待持梯、未魅惑且尚未进入掉头阶段的扶梯僵尸接触同行植物。目标格需没有梯子，目标采用 `TypeMgr.GetPlantTag`（`0x249d198`）写入的坚果标签。坚果基础类、高坚果类和南瓜类属于候选，`TypeMgr.BigNut`（`0x249db68`）判定的大坚果类排除在外。动画 `set`（pathId 5938）在 0.5 秒触发 `AnimSetLadder`（`0x227c280`），这时才在目标格生成梯子并清空僵尸的二类护甲。Lua 从接触开始计时，保持现有的棋盘碰撞范围。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸)
