@@ -2927,15 +2927,20 @@ do
 	end
 
 	local w = H.world { scene = "Day" }
-	crush(w, roller(w, "red", 6, 2))
+	local red = roller(w, "red", 6, 2)
+	red.wave = 7
+	crush(w, red)
 	local ball = assert(w.rolling_balls[1])
 	H.check("红眼在死亡格生成火球和五个小鬼",
 		ball.kind == "fire" and ball.x == w.board:col_center(6) and ball.row == 2 and w:alive_zombies() == 5)
+	local registered_imps = 0
 	for _, z in ipairs(w.zombies) do
 		if z.kind == "ImpZombie" then
+			registered_imps = registered_imps + (z.wave and 1 or 0)
 			z.x = w.board:col_center(9)
 		end
 	end
+	H.eq("红眼保龄球召出的小鬼不登记到出怪波次", registered_imps, 0)
 	peas(w, ball, 1, 1)
 	H.eq("相邻行射击不会消耗火球拦弹次数", ball.blocks, 31)
 	peas(w, ball, 30, 2)
@@ -3322,8 +3327,8 @@ do
 	H.check("巨人停步蓄势，出手前没有生成小鬼", giant.x == x and #w.zombies == 1)
 	w:update_zombies(1 / 60)
 	local imp = w.zombies[2]
-	H.check("第 135 帧同一行的小鬼离手并继承波次",
-		giant.imp_thrown and imp and imp.kind == "ImpZombie" and imp.state == "thrown" and imp.row == 3 and imp.wave == 3)
+	H.check("第 135 帧同一行的小鬼离手，未登记为波次生成的僵尸",
+		giant.imp_thrown and imp and imp.kind == "ImpZombie" and imp.state == "thrown" and imp.row == 3 and imp.wave == nil)
 	if imp then
 		local start_x = imp.x
 		H.near("离手位置采用巨人的 Shoot 挂点", start_x, x - 3.097 / 1.35 * w.board.cw)

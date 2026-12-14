@@ -15,7 +15,7 @@ function M.picks(stage, replay)
 		wanted[stage == 34 and "CherryBomb" or "Melonpult"], wanted.IceShroom = true, true
 	else
 		wanted.Jalapeno = true
-		if stage == 34 then wanted.IceShroom = true end
+		if stage == 33 or stage == 34 then wanted.IceShroom = true end
 	end
 	local picks = {}
 	local cleared = stage - 1 + (replay and 45 or 0)
@@ -304,7 +304,8 @@ function M.defense(w, stage, replay)
 				if z and z.x < board:col_center(6.5) then
 					for c = 2, 5 do
 						if not w:plant_at(c, row) and place(c, row, "FumeShroom")
-							or seed(c, row, "FumeShroom") or replay and seed(c, row, "IceShroom") then return end
+							or seed(c, row, "FumeShroom")
+							or (replay or stage == 33) and seed(c, row, "IceShroom") then return end
 					end
 				end
 			end

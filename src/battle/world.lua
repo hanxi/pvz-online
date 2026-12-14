@@ -219,7 +219,7 @@ function World.new(level)
 		self.cooldowns[key] = level.card_slots and entry.initial_cd or 0
 	end
 	if level.wave_interval and level.waves[1] then
-		self.wave_clock = { countdown = level.waves[1].at, held = 0, sample = 0 }
+		self.wave_clock = { countdown = level.waves[1].at, held = 0, sample = 0, health = 0 }
 	end
 	if level.conveyor then
 		self.conveyor = { timer = level.conveyor.first_delay or 1, interval = level.conveyor.interval or 5, items = {} }
@@ -2120,7 +2120,7 @@ local function spawn_machine_deathrattle(self, zombie)
 		local child = self:spawn_zombie("ImpZombie", zombie.row)
 		local offset = (self.rng(201) - 101) / 100 * ROLLING_SPEED_SCALE * board.cw
 		child.x = math.max(board.left, zombie.x + offset)
-		child.charmed, child.wave = zombie.charmed, zombie.wave
+		child.charmed = zombie.charmed
 	end
 end
 
@@ -3274,7 +3274,8 @@ end
 function World:open_blind_box(zombie)
 	local pool = Rules.zombie_gift.contents
 	local z = self:spawn_zombie(pool[self.rng(#pool)], zombie.row)
-	z.x, z.charmed, z.wave = zombie.x, zombie.charmed, zombie.wave
+	-- 开箱时才把产物登记到棋盘的当前波。
+	z.x, z.charmed, z.wave = zombie.x, zombie.charmed, self.next_wave - 1
 	emit(self, { type = "summon", kind = zombie.kind, row = zombie.row, x = z.x })
 end
 
@@ -3949,6 +3950,19 @@ do
 end
 
 function World:update_waves(dt)
+	local clock = self.wave_clock
+	if clock then
+		-- 棋盘按独立时钟采样，刷怪和旗帜警报都不重置采样周期。
+		clock.sample = clock.sample + dt
+		if clock.sample > 1 + 1e-9 then
+			clock.sample, clock.health = 0, 0
+			for _, z in ipairs(self.zombies) do
+				if z.wave == self.next_wave - 1 and hostile(z) then
+					clock.health = clock.health + wave_health(z)
+				end
+			end
+		end
+	end
 	if self.practice_step and self:update_practice_lesson() then
 		return
 	end
@@ -4011,7 +4025,6 @@ function World:update_waves(dt)
 		return
 	end
 	local waves = self.level.waves
-	local clock = self.wave_clock
 	if not clock then
 		-- 手写波次以解锁出怪的时刻为起点，教学期间场上的阳光和卡片照常更新。
 		local elapsed = self.time - self.wave_start_time
@@ -4026,21 +4039,12 @@ function World:update_waves(dt)
 	end
 	clock.held = clock.held + dt
 	clock.countdown = clock.countdown - dt
-	if clock.threshold and not clock.warning then
-		clock.sample = clock.sample + dt
-		if clock.sample > 1 + 1e-9 then
-			clock.sample = 0
-			clock.health = 0
-			for _, z in ipairs(self.zombies) do
-				if z.wave == self.next_wave - 1 and hostile(z) then
-					clock.health = clock.health + wave_health(z)
-				end
-			end
-		end
-		if clock.held > 4.2 + 1e-9 and clock.health <= clock.threshold then
+	if clock.threshold and clock.held > 4.2 + 1e-9 and clock.health <= clock.threshold then
+		-- 旗帜警报有自己的等待时间，清场仍会重置提前出波的累计时钟。
+		if not clock.warning then
 			clock.countdown = math.min(clock.countdown, 1.8)
-			clock.held = 0
 		end
+		clock.held = 0
 	end
 	if clock.countdown > 1e-9 then
 		return
@@ -4051,11 +4055,12 @@ function World:update_waves(dt)
 		emit(self, { type = "wave_warning", wave = self.next_wave, last = wave.final == true })
 		return
 	end
-	clock.health = self:spawn_wave(wave)
+	local spawned_health = self:spawn_wave(wave)
+	-- 先计入新刷出的韧性，下次采样再按当前波重算。
+	clock.health = clock.health + spawned_health
 	clock.threshold = self.next_wave % 10 ~= 0
-		and clock.health * (0.4 + (self.rng(2501) - 1) / 10000) or 0
+		and spawned_health * (0.4 + (self.rng(2501) - 1) / 10000) or 0
 	clock.countdown = self.level.wave_interval
-	clock.sample = 0
 	clock.warning = nil
 end
 
@@ -7615,7 +7620,7 @@ local function update_gargantuar_throw(self, zombie, dt)
 		local child = self:spawn_zombie("ImpZombie", zombie.row)
 		child.x = zombie.x - IMP_THROW_OFFSET * self.board.cw
 		local col = math.floor((child.x - self.board.left) / self.board.cw) + 1
-		child.wave, child.state = zombie.wave, "thrown"
+		child.state = "thrown"
 		child.imp_height, child.imp_vy = 1.5, 1
 		child.imp_vx = col <= 6 and -2 or -3
 	end

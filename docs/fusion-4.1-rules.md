@@ -43,7 +43,7 @@ Windows 上的 MuMu 已运行同一份 4.1 APK 并取得对局样本。Lua 逐�
 - `Board.LevelUpdate` 周期性更新僵尸血量统计，随后在允许自然出怪的状态进入 `Board.NewZombieUpdate`。当血量满足阈值且累计 `holdOnTime > 4.2` 时，普通路径把剩余倒计时收短到至多 1.8 秒，并清零 `holdOnTime`。该累计值可跨普通波保留。常规阈值是出生时计量血量的 40%–65%，第 9、19、29…波阈值为 0。随机玩法有独立分支。 [血量与计时](fusion-4.1-numbers.md#倒计时与血量门槛) · [运行时记录](fusion-4.1-runtime.md#配方关-1034-寒冰射手)
 - `Board.NewZombieUpdate` 识别第 10、20 等旗帜波，触发 `HugeWaveEvent`，然后根据 `holdTimer3` 或请求状态进入发怪。普通路径先检查整十波警报，递增波号后再检查是否末波。`1116` 的第 39 波跳过整十波警报等待。 [末波指令核对](fusion-4.1-runtime.md#配方关-1116-冰瓜的末波分支)
 - 原始 `BoardConfig..ctor` 可读出 `firstWaveArrivedTimer=15`、`waveInterval=30`、`holdTimer=4.2`、`holdTimer2=1.8`、`holdTimer3=5` 秒，以及 `conveyInterval=6`。这些是构造起点。场景、模式和关卡可覆盖，需继续追 `Board.SetUniqueLevel`、配置读取和开场阶段，再解释具体关的缺省与 0。
-- Lua `plan_waves` 从关卡明细读取首波、波间和僵尸候选，Explore 缺省为 15 秒、30 秒。关卡名单按普通难度 2 的点数预算和种子生成，战斗按当前波剩余血量决定能否缩短倒计时。整十波先发出警报，再等 5 秒刷怪，其他末波直接进入清场流程。 [Lua 回归记录](fusion-4.1-numbers.md#lua-波次回归)
+- Lua `plan_waves` 从关卡明细读取首波、波间和僵尸候选，Explore 缺省为 15 秒、30 秒。关卡名单按普通难度 2 的点数预算和种子生成。战斗自开场按独立时钟采样当前波韧性，常规出波和旗帜警报期间均保留采样节奏。整十波先发出警报，再等 5 秒刷怪，其他末波直接进入清场流程。 [Lua 回归记录](fusion-4.1-numbers.md#lua-波次回归)
 
 ### 敌人预算与地形〔APK 逻辑和 Wiki〕
 

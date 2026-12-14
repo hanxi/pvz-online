@@ -177,12 +177,14 @@ do
 
 	local fast = World.new(level)
 	first = advance_until_event(fast, "wave", 1, 6)
+	check("1034 首波生成时保留开场以来累计的韧性采样时间", first and
+		math.abs(fast.wave_clock.sample - 56 / 60) < 1e-6)
 	local z = assert(fast.zombies[1])
 	local mower = fast.mowers[z.row]
 	mower.used, mower.active, mower.x = true, true, z.x
 	second = advance_until_event(fast, "wave", 2, 5)
-	check("1034 快速清空第一波可以提前出第二波", z.state == "die" and first and second
-		and second - first >= 2.8 and second - first < 2.9, tostring(second))
+	check("1034 快速清空第一波在第 305 帧采样，第 413 帧出第二波", z.state == "die" and second
+		and math.abs(second - 413 / 60) < 1e-6, tostring(second))
 end
 
 do
@@ -230,6 +232,55 @@ do
 	check("1116 第 39 波标记末波并直接发怪", world.events[1] and world.events[1].type == "wave"
 		and world.events[1].last and not world.events[1].big and world.events[2].type == "spawn"
 		and #world.zombies > 0 and world.state == "playing")
+end
+
+do
+	local level = assert(Build.plan(1116))
+	local world = World.new(level)
+	world.next_wave = 9
+	world.wave_clock.countdown = 0
+	advance_until_event(world, "wave", 9, 1)
+	check("第 9 波未清场时可以累积提前出波计时",
+		not advance_until_event(world, "wave_warning", 10, 6) and world.wave_clock.held > 6)
+	world.wave_clock.countdown = 0
+	local warning = advance_until_event(world, "wave_warning", 10, 1)
+	for _, zombie in ipairs(world.zombies) do
+		zombie.charmed = true
+	end
+	for _ = 1, 90 do
+		world:tick(1 / 60)
+	end
+	local clock = world.wave_clock
+	check("警报中仍会采样剩余韧性，清场后清零累计计时",
+		warning and clock.warning and clock.health == 0 and clock.held < 1.5 and world.next_wave == 10)
+	local spawn = advance_until_event(world, "wave", 10, 5)
+	check("警报中的清场不缩短旗波等待", warning and spawn and math.abs(spawn - warning - 5) < 1e-6)
+end
+
+do
+	local world = World.new({ board = assert(Build.plan(1034)).board, deck = {}, wave_interval = 20,
+		waves = {
+			{ at = 0, list = { "RandomPlusZombie" }, rows = { 1 } },
+			{ at = 20, list = { "NormalZombie" }, rows = { 2 } },
+			{ at = 40, list = { "NormalZombie" }, rows = { 3 } },
+		},
+	})
+	advance_until_event(world, "wave", 1, 1)
+	local box = assert(world.zombies[1])
+	local first_health = world.wave_clock.health
+	world.wave_clock.countdown = 0
+	advance_until_event(world, "wave", 2, 1)
+	check("新波韧性在下次周期采样前叠加到上次读数",
+		world.wave_clock.health == first_health + Rules.zombies.NormalZombie.body)
+	world.projectiles[1] = { kind = "pea", row = box.row, x = box.x - 10, y = box.y, dmg = box.hp }
+	world:update_projectiles(1 / 60)
+	local child = world.zombies[3]
+	check("上一波的盲盒在本波开箱时登记为本波敌人", child and child.wave == 2 and box.state == "die")
+	for _ = 1, 60 do
+		world:tick(1 / 60)
+	end
+	check("刷新后只统计新波，包括本波开箱的僵尸", child and
+		math.abs(world.wave_clock.health - (Rules.zombies.NormalZombie.body + child.hp - 0.8 * child.armor2_hp)) < 1e-6)
 end
 
 do
@@ -534,7 +585,7 @@ do
 		local early = advance_until_event(fast, "wave", 2, 7)
 		local scheduled = advance_until_event(normal, "wave", 2, 31)
 		check("清场提前派第二波，有敌时保持 30 秒波间倒计时",
-			early and early - b >= 2.8 and early - b < 2.9 and scheduled and math.abs(scheduled - a - 30) < 1e-6)
+			early and math.abs(early - 1023 / 60) < 1e-6 and scheduled and math.abs(scheduled - a - 30) < 1e-6)
 	end
 
 	local flag_test = World.new(first)

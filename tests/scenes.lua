@@ -4952,7 +4952,7 @@ do
 		local world = battle.world
 		if puff_secondary then
 			-- 撑杆关前期多积攒阳光，给末旗补后排火力。
-			finish_late_night(battle, puff_secondary, stage == 17 and 145 or stage == 18 and 135 or nil)
+			finish_late_night(battle, puff_secondary, stage == 17 and 205 or stage == 18 and 135 or nil)
 		elseif stage >= 13 then
 			finish_adventure(battle, nil, defend_classic_night)
 		else
