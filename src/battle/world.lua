@@ -3101,8 +3101,13 @@ end
 function World:pick_wave_row(kind, counts)
 	local best, fewest, protected = {}, math.huge, true
 	local def = Rules.zombies[kind]
+	-- 泳池的普通波次先筛路线，带泳圈形态的地面僵尸可以分到陆路或水路。
+	local water_only = def and def.water
+	local land_only = self.level.adventure and self.board.key == "Pool" and def
+		and not (def.water or def.water_form or def.flying)
 	for row = 1, self.board.rows do
-		if not (def and def.water) or self:row_has_water(row) then
+		local water = (water_only or land_only) and self:row_has_water(row)
+		if not (water_only and not water or land_only and water) then
 			local mower = self.mowers[row]
 			local mower_wave = mower and mower.started_wave
 			local blocked = mower_wave ~= nil and self.next_wave - mower_wave < 3

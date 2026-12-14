@@ -244,14 +244,8 @@ local function nineteenth_lawn()
 	return {
 		sun = 300,
 		seed = 20261227,
-		waves = {
-			{ at = 16, list = { "NormalZombie" }, rows = { 2 } },
-			{ at = 34, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 54, list = { "ConeZombie", "NormalZombie" }, rows = { 4, 5 } },
-			{ at = 75, list = { "ConeZombie", "NormalZombie" }, rows = { 1, 6 } },
-			{ at = 104, list = { "FlagZombie", "ConeZombie", "NormalZombie", "ConeZombie" },
-				rows = { 5, 3, 4, 2 }, big = true, final = true },
-		},
+		wave_count = 10,
+		wave_pool = { "NormalZombie", "ConeZombie" },
 	}
 end
 
@@ -259,14 +253,8 @@ local function twentieth_lawn()
 	return {
 		sun = 300,
 		seed = 20261228,
-		waves = {
-			{ at = 17, list = { "NormalZombie" }, rows = { 4 } },
-			{ at = 37, list = { "NormalZombie", "NormalZombie" }, rows = { 1, 6 } },
-			{ at = 59, list = { "ConeZombie", "NormalZombie" }, rows = { 3, 2 } },
-			{ at = 83, list = { "FootballZombie", "ConeZombie" }, rows = { 2, 4 } },
-			{ at = 114, list = { "FlagZombie", "FootballZombie", "ConeZombie", "NormalZombie" },
-				rows = { 6, 5, 3, 1 }, big = true, final = true },
-		},
+		wave_count = 10,
+		wave_pool = { "NormalZombie", "ConeZombie", "FootballZombie" },
 	}
 end
 
@@ -274,16 +262,8 @@ local function twenty_first_lawn()
 	return {
 		sun = 300,
 		seed = 20261229,
-		waves = {
-			{ at = 19, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 41, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 4 } },
-			{ at = 67, list = { "SnorkleZombie", "BucketZombie" }, rows = { 4, 2 } },
-			{ at = 95, list = { "FlagZombie", "ConeZombie", "NormalZombie" }, rows = { 5, 3, 6 }, big = true },
-			{ at = 120, list = { "SnorkleZombie", "NormalZombie" }, rows = { 3, 1 } },
-			{ at = 145, list = { "BucketZombie", "ConeZombie" }, rows = { 4, 2 } },
-			{ at = 179, list = { "FlagZombie", "SnorkleZombie", "BucketZombie", "NormalZombie", "ConeZombie" },
-				rows = { 6, 4, 3, 5, 2 }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "SnorkleZombie" },
 	}
 end
 
@@ -770,7 +750,7 @@ local stages = {
 	{ level = sixth_lawn, rewards = { "Present" } },
 	{ level = seventh_lawn, practice = gift_practice },
 	{ level = eighth_lawn, practice = bucket_practice, rewards = { "TallNut" } },
-	{ level = ninth_lawn, first_opening_hint = "adventure.tall_nut_hint", rewards = { "EndoFlame", "SmallPuff" } },
+	{ level = ninth_lawn, opening_hint = "adventure.tall_nut_hint", rewards = { "EndoFlame", "SmallPuff" } },
 	{ level = tenth_lawn, scene = "Night", graves = true, rewards = { "FumeShroom" }, puff_lesson = true },
 	{ level = eleventh_lawn, scene = "Night", graves = true, rewards = { "HypnoShroom", "Gravebuster" } },
 	{ level = twelfth_lawn, scene = "Night", graves = true, rewards = { "fertilizer" } },
@@ -778,12 +758,12 @@ local stages = {
 	{ level = fourteenth_lawn, scene = "Night", graves = true, rewards = { "IceShroom" } },
 	{ level = fifteenth_lawn, scene = "Night", graves = true, rewards = { "DoomShroom" }, night_lesson = FREEZE_LESSON },
 	{ level = sixteenth_lawn, scene = "Night", graves = true, rewards = { "PresentZombie" },
-		first_opening_hint = "adventure.doom_lesson" },
+		opening_hint = "adventure.doom_lesson" },
 	{ level = seventeenth_lawn, scene = "Night", graves = true, rewards = { "GloomShroom" },
-		first_opening_hint = "adventure.helmet_lesson" },
+		opening_hint = "adventure.helmet_lesson" },
 	{ level = eighteenth_lawn, scene = "Night", graves = true, rewards = { "LilyPad" },
-		first_opening_hint = "adventure.gloom_lesson" },
-	{ level = nineteenth_lawn, scene = "Pool", rewards = { "Squash" }, hint = "adventure.pool_lesson", pause_for_hint = true },
+		opening_hint = "adventure.gloom_lesson" },
+	{ level = nineteenth_lawn, scene = "Pool", rewards = { "Squash" }, opening_hint = "adventure.pool_lesson" },
 	{ level = twentieth_lawn, scene = "Pool", rewards = { "ThreePeater" } },
 	{ level = twenty_first_lawn, scene = "Pool", rewards = { "Tanglekelp" } },
 	{ level = twenty_second_lawn, scene = "Pool", rewards = { "Jalapeno" }, kelp_lesson = true },
@@ -795,7 +775,7 @@ local stages = {
 	{ level = twenty_eighth_lawn, scene = "NightPool", rewards = { "Plantern" }, opening_hint = "adventure.sun_sea_lesson" },
 	{ level = twenty_ninth_lawn, scene = "NightPool", rewards = { "Cactus" } },
 	{ level = thirtieth_lawn, scene = "NightPool", rewards = { "hammer" }, lumos_lesson = true },
-	{ level = thirty_first_lawn, scene = "NightPool", rewards = { "Blover" }, first_opening_hint = "adventure.hammer_lesson" },
+	{ level = thirty_first_lawn, scene = "NightPool", rewards = { "Blover" }, opening_hint = "adventure.hammer_lesson" },
 	{ level = thirty_second_lawn, scene = "NightPool", rewards = { "StarFruit" } },
 	{ level = thirty_third_lawn, scene = "NightPool", rewards = { "Pumpkin" } },
 	{ level = thirty_fourth_lawn, scene = "NightPool", rewards = { "Magnetshroom" } },
@@ -1025,7 +1005,7 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.cattail_unlocked = cleared >= 35
 	level.adventure_hint = cleared < stage and spec.hint or nil
 	level.night_lesson = not replay and spec.night_lesson or nil
-	level.opening_hint = spec.opening_hint or (cleared < stage and spec.first_opening_hint or nil)
+	level.opening_hint = spec.opening_hint
 	level.pause_for_hint = spec.pause_for_hint
 	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
 	if spec.glove_lesson and not replay then

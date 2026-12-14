@@ -302,9 +302,11 @@ do
 					and (level.night_lesson ~= nil) == ((stage == 13 or stage == 15) and round == 1))
 			end
 			if stage >= 16 then
-				check(("冒险第 %d 关第 %d 周目开场空场，首周目展示提示"):format(stage, round),
-					#(level.pre or {}) == 0 and not level.adventure_hint
-					and (level.opening_hint ~= nil) == (round == 1))
+				check(("冒险第 %d 关第 %d 周目开场空场并展示提示"):format(stage, round),
+					#(level.pre or {}) == 0 and not level.adventure_hint and level.opening_hint ~= nil)
+			elseif stage == 9 then
+				check(("冒险第 9 关第 %d 周目显示高坚果提示"):format(round),
+					level.opening_hint == "adventure.tall_nut_hint")
 			end
 			if round == 1 then
 				local valid = table.concat(level.wave_pool or {}, ",") == roster
@@ -319,7 +321,45 @@ do
 			end
 		end
 	end
-	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14, 16, 17, 18 }) do
+	local pool_rosters = {
+		{ "NormalZombie", "ConeZombie" },
+		{ "NormalZombie", "ConeZombie", "FootballZombie" },
+		{ "NormalZombie", "ConeZombie", "BucketZombie", "SnorkleZombie" },
+	}
+	for index, roster in ipairs(pool_rosters) do
+		local stage = index + 18
+		for round = 1, 3 do
+			local level = assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), { 1, 37 }, false))
+			check_adventure_waves(stage, round, stage == 21 and 20 or 10, level)
+			local allowed = { NormalZombie = true, FlagZombie = true }
+			for _, kind in ipairs(roster) do allowed[kind] = true end
+			local valid = table.concat(level.wave_pool, ",") == table.concat(roster, ",")
+			for number, wave in ipairs(level.waves) do
+				for _, kind in ipairs(wave.list) do
+					valid = valid and allowed[kind] and not (number < 10 and Rules.zombies[kind].elite)
+				end
+			end
+			check(("第 %d 关第 %d 周目从空泳池开局并使用本关候选"):format(stage, round),
+				valid and level.sceneKey == "Pool" and level.sun == 300 and #(level.pre or {}) == 0
+				and not level.adventure_hint
+				and (level.opening_hint ~= nil) == (stage == 19))
+		end
+	end
+	local pool = World.new(assert(Adventure.plan(21, 20, { 1, 37 })))
+	local counts = { 7, 7, 0, 0, 7, 7 }
+	for _, kind in ipairs({ "FlagZombie", "FootballZombie", "SnorkleZombie", "NormalZombie", "ConeZombie", "BucketZombie" }) do
+		local dry = kind == "FlagZombie" or kind == "FootballZombie"
+		local row = pool:pick_wave_row(kind, counts)
+		local z = pool:spawn_zombie(kind, row)
+		local expected = not dry and Rules.zombies[kind].water_form or kind
+		check("常规泳池波次选择合法路线并在入水时切换形态 " .. kind,
+			pool:row_all_water(row) == (not dry) and z.kind == expected)
+	end
+	local final = pool.level.waves[#pool.level.waves]
+	pool.zombies, pool.next_wave = {}, #pool.level.waves
+	pool:spawn_wave(final)
+	check("泳池常规末旗只派出当前波编队", #pool.zombies == #final.list and not pool.grave_rise)
+	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14, 16, 17, 18, 19, 20, 21 }) do
 		local world = World.new(assert(Adventure.plan(stage, stage - 1, { 1 })))
 		local first_opening = advance_until_event(world, "wave", 1, 16)
 		local second_opening = advance_until_event(world, "wave", 2, 31)

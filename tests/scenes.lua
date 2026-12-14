@@ -2256,7 +2256,8 @@ do
 		check("实战把帽子放到高坚果上即可免费融合", armored and armored.kind == "TallNutFootball"
 			and not helmet_lesson.held_equipment[1] and helmet_lesson.sun == sun)
 	end
-	check("重玩第 17 关跳过首次橄榄帽提示", not assert(Adventure.plan(17, 17, { 15 })).opening_hint)
+	check("重玩第 17 关仍显示橄榄帽提示",
+		assert(Adventure.plan(17, 17, { 15 })).opening_hint == "adventure.helmet_lesson")
 
 	local night17_picks = { 3, 5, 7, 19, 21, 23, 27, 31, 33, 34 }
 	seventeenth_battle:enter(app, { adventure_stage = 17, picks = night17_picks })
@@ -2349,114 +2350,232 @@ do
 		end
 	end
 
-	local pool_picker = setmetatable({}, { __index = SeedSelect })
-	pool_picker:enter(app)
-	pool_picker:frame(app, 0)
+	local function opening_pool_picks(stage, replay)
+		local deck = { PeaShooter = true, SunFlower = true, CherryBomb = true,
+			WallNut = true, LilyPad = true, DoomShroom = true }
+		if replay then
+			deck.Squash, deck.Melonpult, deck.IceShroom = true, true, true
+		else
+			deck.Squash, deck.PotatoMine = stage >= 20, true
+		end
+		local picks = {}
+		local lily_secondary, sun_secondary
+		for index, card in ipairs(Adventure.cards(stage - 1 + (replay and 45 or 0), stage)) do
+			if deck[card.kind] and (not card.secondary or card.kind == "LilyPad"
+				or not replay and card.kind == "SunFlower") then
+				picks[#picks + 1] = index
+				if card.secondary and card.kind == "LilyPad" then lily_secondary = #picks end
+				if card.secondary and card.kind == "SunFlower" then sun_secondary = #picks end
+			end
+		end
+		return picks, lily_secondary, sun_secondary
+	end
+
+	-- 先用土豆雷争取布置产阳光植物的时间。陆路与水路各留一列主火力。
+	local function defend_opening_pool(w, lily_secondary, sun_secondary)
+		local board = w.board
+		local nearest, pressure, snorkle = {}, {}, {}
+		for _, z in ipairs(w.zombies) do
+			if z.state ~= "die" and not z.charmed then
+				local row = z.row
+				pressure[row] = (pressure[row] or 0) + z.hp
+				if not nearest[row] or z.x < nearest[row].x then nearest[row] = z end
+				if z.kind == "SnorkleZombie" then snorkle[row] = true end
+			end
+		end
+		local function pad(col, row)
+			return w:plant(col, row, "LilyPad") or w:plant(col, row, "LilyPad", lily_secondary)
+		end
+		local function place(col, row, kind)
+			local target = w:plant_at(col, row)
+			if not target and board:is_water(row, col) then
+				return pad(col, row)
+			end
+			return w:plant(col, row, kind)
+		end
+		local rows = { 2, 5, 1, 6, 3, 4 }
+		for _, row in ipairs(rows) do
+			local z = nearest[row]
+			if z and z.x < board:col_center(6) then
+				local col = math.max(1, math.floor((z.x - board.left) / board.cw) + 1)
+				if (pressure[row] > 650 or col <= 3) then
+					for _, r in ipairs({ row, row - 1, row + 1 }) do
+						if w:plant(col, r, "CherryBomb") or w:plant(col - 1, r, "CherryBomb") then return end
+					end
+				end
+				if pressure[row] > 1450 or col <= 3 then
+					for _, r in ipairs({ row, row - 1, row + 1 }) do
+						if w:plant(col, r, "DoomShroom") or w:plant(col - 1, r, "DoomShroom") then return end
+					end
+				end
+				if z.hp > 400 or snorkle[row] or col <= 4 then
+					if w:plant(col - 1, row, "Squash") or w:plant(col, row, "Squash") then return end
+					if snorkle[row] and (w:plant(5, row, "PotatoMine") or w:plant(4, row, "PotatoMine")) then return end
+					if w:hammer(math.floor(z.x), math.floor(z.y - board.ch * 0.45)) then return end
+				end
+				if (col <= 5 or snorkle[row]) and place(math.min(4, col - 1), row, "WallNut") then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			local z = nearest[row]
+			if z and z.x > board:col_center(6.5) and not board:is_water(row, 3)
+				and w:plant(3, row, "PotatoMine") then return end
+			local shooter = w:plant_at(3, row)
+			if z and z.x < board:col_center(8.5) and (not shooter or shooter.layer == "Lily") then
+				if place(3, row, "Melonpult") or place(3, row, "PeaShooter") then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			if w.time < 30 and not board:is_water(row, 1) then
+				if w:plant(1, row, "SunFlower") then return end
+				if sun_secondary and not w:plant_at(1, row)
+					and w:plant(1, row, "SunFlower", sun_secondary) then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			if w.time >= 30 and place(1, row, "SunFlower") then return end
+		end
+		for _, row in ipairs(rows) do
+			if w:plant(2, row, "SunFlower") then return end
+		end
+		for _, row in ipairs(rows) do
+			if nearest[row] and place(3, row, "PeaShooter") then return end
+		end
+		for _, row in ipairs(rows) do
+			local col = 2
+			local attacker = w:plant_at(col, row)
+			if attacker and attacker.kind == "Melonpult" and w:plant(col, row, "IceShroom") then return end
+			if nearest[row] and (place(col, row, "Melonpult") or place(col, row, "PeaShooter")) then return end
+		end
+		for _, row in ipairs(rows) do
+			local front = w:plant_at(5, row)
+			if front and front.hp < front.max_hp * 0.4 and w:fertilize(5, row) then return end
+			if nearest[row] and place(5, row, "WallNut") then return end
+			if nearest[row] and front and front.kind == "WallNut" and w:plant(5, row, "PotatoMine") then return end
+		end
+		for _, row in ipairs(rows) do
+			if nearest[row] and w:plant(4, row, "PotatoMine") then return end
+			if w.sun > 225 and place(4, row, "PeaShooter") then return end
+		end
+	end
+
+
+	local function finish_opening_pool(battle, lily_secondary, sun_secondary)
+		finish_adventure(battle, nil, function(w)
+			defend_opening_pool(w, lily_secondary, sun_secondary)
+		end)
+	end
+
 	local i18n = require "src.ui.i18n"
-	check("第 19 关选卡显示昼间蘑菇价格和短标签",
-		pool_picker.stage == 19 and pool_picker.cards[37].kind == "LilyPad"
-		and pool_picker.cards[19].cost == 75 and pool_picker.cards[20].cost == 150
-		and pool_picker.options[20].label == i18n.t("adventure.secondary_compact", 150)
-		and Adventure.cards(18, 18)[20].cost == 0)
-	for _, index in ipairs({ 1, 3, 5, 19, 20, 37 }) do
-		click_button(pool_picker, pool_picker.options[index])
-	end
-	click_button(pool_picker, pool_picker.buttons[#pool_picker.buttons])
-	local nineteenth_battle = setmetatable({}, { __index = Battle })
-	local pool19_params = SWITCH.params
-	nineteenth_battle:enter(app, pool19_params)
-	local pool19 = nineteenth_battle.world
-	nineteenth_battle.intro_active = false
-	nineteenth_battle:frame(app, 0.25)
-	check("第 19 关首次展示睡莲染色教学时暂停出怪", nineteenth_battle.tips and pool19.time == 0)
-	nineteenth_battle:mouse_button(app, 0, 1, 960, 540)
-	check("首个泳池关是 300 阳光、四条陆路两条水路、一旗",
-		pool19.sun == 300 and pool19.board.key == "Pool" and pool19.board.rows == 6 and pool19.board.cols == 10
-		and pool19:row_all_water(3) and pool19:row_all_water(4) and not pool19:row_has_water(5)
-		and flag_count(pool19) == 1)
-	check("陆生植物下水前必须有睡莲", not pool19:can_plant(3, 3, "PeaShooter")
-		and not pool19:can_plant(3, 2, "LilyPad"))
-	nineteenth_battle:do_cmd { k = "plant", p = "LilyPad", col = 3, row = 3, card = 6 }
-	nineteenth_battle:do_cmd { k = "plant", p = "SmallPuff", col = 3, row = 3, card = 5 }
-	nineteenth_battle.host:advance()
-	local puff19 = pool19:plant_at(3, 3)
-	check("睡莲承托白天清醒的副卡小喷菇并按选卡价结算",
-		puff19 and puff19.on.kind == "LilyPad" and not puff19.asleep and pool19.sun == 125)
+	do
+		local pool_picker = setmetatable({}, { __index = SeedSelect })
+		pool_picker:enter(app)
+		pool_picker:frame(app, 0)
+		check("第 19 关选卡显示昼间蘑菇价格和短标签",
+			pool_picker.stage == 19 and pool_picker.cards[37].kind == "LilyPad"
+			and pool_picker.cards[19].cost == 75 and pool_picker.cards[20].cost == 150
+			and pool_picker.options[20].label == i18n.t("adventure.secondary_compact", 150)
+			and Adventure.cards(18, 18)[20].cost == 0)
+		for _, index in ipairs({ 1, 3, 5, 19, 20, 37 }) do
+			click_button(pool_picker, pool_picker.options[index])
+		end
+		click_button(pool_picker, pool_picker.buttons[#pool_picker.buttons])
+		local nineteenth_battle = setmetatable({}, { __index = Battle })
+		local pool19_params = SWITCH.params
+		nineteenth_battle:enter(app, pool19_params)
+		local pool19 = nineteenth_battle.world
+		nineteenth_battle.intro_active = false
+		nineteenth_battle:frame(app, 0.25)
+		check("第 19 关显示睡莲提示，首波照常计时", nineteenth_battle.toast
+			and nineteenth_battle.level.opening_hint == "adventure.pool_lesson"
+			and not nineteenth_battle.tips and pool19.time > 0 and pool19.next_wave == 1)
+		check("首个泳池关是 300 阳光、四条陆路两条水路、一旗",
+			pool19.sun == 300 and pool19.board.key == "Pool" and pool19.board.rows == 6 and pool19.board.cols == 10
+			and pool19:row_all_water(3) and pool19:row_all_water(4) and not pool19:row_has_water(5)
+			and flag_count(pool19) == 1)
+		check("陆生植物下水前必须有睡莲", not pool19:can_plant(3, 3, "PeaShooter")
+			and not pool19:can_plant(3, 2, "LilyPad"))
+		nineteenth_battle:do_cmd { k = "plant", p = "LilyPad", col = 3, row = 3, card = 6 }
+		nineteenth_battle:do_cmd { k = "plant", p = "SmallPuff", col = 3, row = 3, card = 5 }
+		nineteenth_battle.host:advance()
+		local puff19 = pool19:plant_at(3, 3)
+		check("睡莲承托白天清醒的副卡小喷菇并按选卡价结算",
+			puff19 and puff19.on.kind == "LilyPad" and not puff19.asleep and pool19.sun == 125)
 
-	for _ = 1, 60 * 8 do
-		pool19:tick(1 / 60)
-	end
-	check("白天泳池有天降阳光", #pool19.suns > 0)
-	nineteenth_battle:do_cmd { k = "plant", p = "LilyPad", col = 2, row = 4, card = 6 }
-	nineteenth_battle:do_cmd { k = "plant", p = "SunFlower", col = 2, row = 4, card = 2 }
-	nineteenth_battle.host:advance()
-	local sunflower = pool19:plant_at(2, 4)
-	check("第 19 关在睡莲上种向日葵会把睡莲染色",
-		sunflower and sunflower.kind == "SunFlower" and sunflower.on.lily_crop == "SunFlower")
-	local duck_target = pool19:spawn_zombie("NormalZombie", 3)
-	duck_target.x = pool19.board:col_center(5)
-	for _ = 1, 60 do
-		pool19:tick(1 / 60)
-	end
-	check("白天小喷菇能正常开火", #pool19.projectiles > 0 or duck_target.hp < duck_target.max_hp)
-	local duck19 = require("src.battle.world").new(nineteenth_battle.level)
-	for _ = 1, 60 * 35 do
-		duck19:tick(1 / 60)
-	end
-	check("同一普通僵尸在水路变成泳圈形态，陆路保持普通形态", duck19.zombies[1].kind == "NormalZombie"
-		and duck19.zombies[2].kind == "ZombieDuck" and duck19.zombies[2].row == 3)
-	nineteenth_battle:enter(app, pool19_params)
-	finish_adventure(nineteenth_battle, nil, pool_defense)
-	check("第 19 关通关解锁窝瓜", first_reward(nineteenth_battle) == "Squash" and Save.adventure_cleared() == 19)
+		for _ = 1, 60 * 8 do
+			pool19:tick(1 / 60)
+		end
+		check("白天泳池有天降阳光", #pool19.suns > 0)
+		nineteenth_battle:do_cmd { k = "plant", p = "LilyPad", col = 2, row = 4, card = 6 }
+		nineteenth_battle:do_cmd { k = "plant", p = "SunFlower", col = 2, row = 4, card = 2 }
+		nineteenth_battle.host:advance()
+		local sunflower = pool19:plant_at(2, 4)
+		check("第 19 关在睡莲上种向日葵会把睡莲染色",
+			sunflower and sunflower.kind == "SunFlower" and sunflower.on.lily_crop == "SunFlower")
+		local duck_target = pool19:spawn_zombie("NormalZombie", 3)
+		duck_target.x = pool19.board:col_center(5)
+		for _ = 1, 60 do
+			pool19:tick(1 / 60)
+		end
+		check("白天小喷菇能正常开火", #pool19.projectiles > 0 or duck_target.hp < duck_target.max_hp)
+		check("普通僵尸在水路换成泳圈形态", duck_target.kind == "ZombieDuck" and duck_target.row == 3)
+		local picks19, lily19, sun19 = opening_pool_picks(19)
+		nineteenth_battle:enter(app, { adventure_stage = 19, picks = picks19 })
+		finish_opening_pool(nineteenth_battle, lily19, sun19)
+		check("第 19 关通关解锁窝瓜", first_reward(nineteenth_battle) == "Squash" and Save.adventure_cleared() == 19)
 
-	Save.reset()
-	local twentieth_battle = setmetatable({}, { __index = Battle })
-	local pool20_params = { adventure_stage = 20, picks = { 1, 3, 5, 37, 39, 7 } }
-	twentieth_battle:enter(app, pool20_params)
-	local pool20 = twentieth_battle.world
-	check("第 20 关泳池一旗，读档可带窝瓜", pool20.board.key == "Pool" and pool20.sun == 300
-		and flag_count(pool20) == 1 and twentieth_battle.hud.cards[5].kind == "Squash")
-	for _, card_index in ipairs({ 4, 5, 6 }) do
-		local card = twentieth_battle.hud.cards[card_index]
-		twentieth_battle:do_cmd { k = "plant", p = card.kind, col = 4, row = 3, card = card_index }
-		twentieth_battle.host:advance()
-	end
-	local nut20 = pool20:plant_at(4, 3)
-	check("第 20 关实战睡莲上叠种窝瓜和坚果，融合体保留睡莲", nut20 and nut20.kind == "SquashNut"
-		and nut20.hp == 4000 and nut20.on and nut20.on.kind == "LilyPad" and nut20.on.occupant == nut20)
-	twentieth_battle:enter(app, pool20_params)
-	pool20 = twentieth_battle.world
-	for _, card_index in ipairs({ 6, 5 }) do
-		local card = twentieth_battle.hud.cards[card_index]
-		twentieth_battle:do_cmd { k = "plant", p = card.kind, col = 4, row = 1, card = card_index }
-		twentieth_battle.host:advance()
-	end
-	check("第 20 关陆地上先种坚果再种窝瓜也能融合", pool20:plant_at(4, 1)
-		and pool20:plant_at(4, 1).kind == "SquashNut")
-	twentieth_battle:enter(app, pool20_params)
-	finish_adventure(twentieth_battle, nil, pool_defense)
-	check("第 20 关通关解锁三线射手", first_reward(twentieth_battle) == "ThreePeater" and Save.adventure_cleared() == 20)
+		Save.reset()
+		local twentieth_battle = setmetatable({}, { __index = Battle })
+		local pool20_params = { adventure_stage = 20, picks = { 1, 3, 5, 37, 39, 7 } }
+		twentieth_battle:enter(app, pool20_params)
+		local pool20 = twentieth_battle.world
+		check("第 20 关泳池一旗，读档可带窝瓜", pool20.board.key == "Pool" and pool20.sun == 300
+			and flag_count(pool20) == 1 and twentieth_battle.hud.cards[5].kind == "Squash")
+		for _, card_index in ipairs({ 4, 5, 6 }) do
+			local card = twentieth_battle.hud.cards[card_index]
+			twentieth_battle:do_cmd { k = "plant", p = card.kind, col = 4, row = 3, card = card_index }
+			twentieth_battle.host:advance()
+		end
+		local nut20 = pool20:plant_at(4, 3)
+		check("第 20 关实战睡莲上叠种窝瓜和坚果，融合体保留睡莲", nut20 and nut20.kind == "SquashNut"
+			and nut20.hp == 4000 and nut20.on and nut20.on.kind == "LilyPad" and nut20.on.occupant == nut20)
+		twentieth_battle:enter(app, pool20_params)
+		pool20 = twentieth_battle.world
+		for _, card_index in ipairs({ 6, 5 }) do
+			local card = twentieth_battle.hud.cards[card_index]
+			twentieth_battle:do_cmd { k = "plant", p = card.kind, col = 4, row = 1, card = card_index }
+			twentieth_battle.host:advance()
+		end
+		check("第 20 关陆地上先种坚果再种窝瓜也能融合", pool20:plant_at(4, 1)
+			and pool20:plant_at(4, 1).kind == "SquashNut")
+		local picks20, lily20, sun20 = opening_pool_picks(20)
+		twentieth_battle:enter(app, { adventure_stage = 20, picks = picks20 })
+		finish_opening_pool(twentieth_battle, lily20, sun20)
+		check("第 20 关通关解锁三线射手", first_reward(twentieth_battle) == "ThreePeater" and Save.adventure_cleared() == 20)
 
-	Save.reset()
-	local next_picker = setmetatable({}, { __index = SeedSelect })
-	next_picker:enter(app)
-	next_picker:frame(app, 0)
-	local twenty_first_battle = setmetatable({}, { __index = Battle })
-	twenty_first_battle:enter(app, { adventure_stage = 21, picks = { 1, 3, 5, 37, 39, 41 } })
-	local pool21 = twenty_first_battle.world
-	check("第 21 关泳池两旗，新增三线射手的主副卡都在选卡范围内",
-		pool21.board.key == "Pool" and flag_count(pool21) == 2 and next_picker.stage == 21
-		and next_picker.cards[41].cost == 275 and next_picker.cards[42].cost == 550
-		and next_picker.options[42].y + next_picker.options[42].h <= 848)
-	twenty_first_battle:do_cmd { k = "plant", p = "LilyPad", col = 2, row = 3, card = 4 }
-	twenty_first_battle:do_cmd { k = "plant", p = "ThreePeater", col = 2, row = 3, card = 6 }
-	twenty_first_battle.host:advance()
-	check("第 21 关可用起始阳光在睡莲上部署三线射手",
-		pool21.sun == 0 and pool21:plant_at(2, 3).kind == "ThreePeater")
-	finish_adventure(twenty_first_battle, nil, pool_defense)
-	check("第 21 关通关解锁缠绕水草", first_reward(twenty_first_battle) == "Tanglekelp")
-	Save.reset()
-	check("重启后缠绕水草仍在可选卡池", Save.adventure_cleared() == 21 and Adventure.cards(21)[43].kind == "Tanglekelp")
+		Save.reset()
+		local next_picker = setmetatable({}, { __index = SeedSelect })
+		next_picker:enter(app)
+		next_picker:frame(app, 0)
+		local twenty_first_battle = setmetatable({}, { __index = Battle })
+		twenty_first_battle:enter(app, { adventure_stage = 21, picks = { 1, 3, 5, 37, 39, 41 } })
+		local pool21 = twenty_first_battle.world
+		check("第 21 关泳池两旗，新增三线射手的主副卡都在选卡范围内",
+			pool21.board.key == "Pool" and flag_count(pool21) == 2 and next_picker.stage == 21
+			and next_picker.cards[41].cost == 275 and next_picker.cards[42].cost == 550
+			and next_picker.options[42].y + next_picker.options[42].h <= 848)
+		twenty_first_battle:do_cmd { k = "plant", p = "LilyPad", col = 2, row = 3, card = 4 }
+		twenty_first_battle:do_cmd { k = "plant", p = "ThreePeater", col = 2, row = 3, card = 6 }
+		twenty_first_battle.host:advance()
+		check("第 21 关可用起始阳光在睡莲上部署三线射手",
+			pool21.sun == 0 and pool21:plant_at(2, 3).kind == "ThreePeater")
+		local picks21, lily21, sun21 = opening_pool_picks(21)
+		twenty_first_battle:enter(app, { adventure_stage = 21, picks = picks21 })
+		finish_opening_pool(twenty_first_battle, lily21, sun21)
+		check("第 21 关通关解锁缠绕水草", first_reward(twenty_first_battle) == "Tanglekelp")
+		Save.reset()
+		check("重启后缠绕水草仍在可选卡池", Save.adventure_cleared() == 21 and Adventure.cards(21)[43].kind == "Tanglekelp")
+	end
 
 	local function late_pool_defense(w, prefer_spikes)
 		if w.kelp_demo or w.kelp_lesson_until then
@@ -3112,8 +3231,9 @@ do
 			battle:enter(app, { adventure_stage = stage, picks = picks })
 			w = battle.world
 			local replay = assert(Adventure.plan(31, 75, { 1 }, false))
-			check("二周目第 31 关保留锤子和下一面旗，跳过首轮开场提示",
-				replay.hammer_enabled and not replay.opening_hint and flag_count(World.new(replay)) == 3)
+			check("二周目第 31 关保留锤子和开场提示，并增加一面旗",
+				replay.hammer_enabled and replay.opening_hint == "adventure.hammer_lesson"
+				and flag_count(World.new(replay)) == 3)
 		else
 			battle.intro_active = false
 			battle:frame(app, 0)
@@ -4666,6 +4786,32 @@ do
 			and world.next_wave == wave_count + 1 and not world.level.puff_lesson
 			and not world.level.night_lesson and not battle.adventure_rewards
 			and Save.adventure_cleared() == 45 + stage, world.state)
+		Save.reset()
+	end
+	for stage = 19, 21 do
+		local picker = setmetatable({}, { __index = SeedSelect })
+		picker:enter(app, { adventure_stage = stage })
+		picker:frame(app, 0)
+		local picks, lily_secondary = opening_pool_picks(stage, true)
+		for _, index in ipairs(picks) do
+			click_button(picker, picker.options[index])
+		end
+		click_button(picker, picker.buttons[#picker.buttons])
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, SWITCH.params)
+		if stage == 19 then
+			battle.intro_active = false
+			battle:frame(app, 0)
+			check("二周目第 19 关显示睡莲提示且倒计时继续",
+				battle.toast == i18n.t "adventure.pool_lesson" and not battle.tips and battle.world.time > 0)
+		end
+		finish_opening_pool(battle, lily_secondary)
+		local world = battle.world
+		local wave_count = stage == 21 and 30 or 20
+		check(("二周目第 %d 关从选卡入场并打完 %d 波，通关进度已保存"):format(stage, wave_count),
+			battle.adventure_stage == stage and world.state == "won" and #world.level.waves == wave_count
+			and world.next_wave == wave_count + 1
+			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, world.state)
 		Save.reset()
 	end
 	Save.clear_progress()
