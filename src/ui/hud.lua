@@ -9,6 +9,7 @@ local rig = require "src.view.rig"
 local rigs = require "gen.rigs"
 local Rules = require "src.battle.rules"
 local i18n = require "src.ui.i18n"
+local config = require "src.config"
 local sun_art = require "src.view.sun"
 
 local Hud = {}
@@ -33,7 +34,7 @@ local TOP_BAR_H = 138
 -- 做成全宽色条时，第 1 行右半场的僵尸头会整块压在条下（或反过来盖住条）。
 local PANEL_R = 22
 local PANEL_TAIL = 26
-local SUN = { x = 24, y = 16, w = 252, h = 104 }
+local SUN = config.sun_hud
 local FERTILIZER = { x = 1448, y = 22, w = 100, h = 64 }
 local HAMMER = { x = 1438, y = 92, w = 120, h = 38 }
 local GOLD = { x = 1567, y = 92, w = 326, h = 38 }
@@ -46,7 +47,7 @@ local BAR = { x = 1240, y = 1028, w = 380, h = 28 }
 local WAVE = { w = 216, h = 44, dx = 0, dy = -62 }
 -- 玩法美术（太阳/割草机）仍在 assets/fx，进战斗包；卡框与 HUD 其它元素自绘。
 -- 太阳是三层叠图（Sun3+Sun2+Sun1），见 src/view/sun.lua。
-local SUN_SIZE = 74
+local SUN_SIZE = SUN.icon_size
 
 local MASK_STEPS = 20
 -- 冷却/阳光不足的遮罩：半透明深棕（不能直接用不透明的 c.ink）
@@ -298,7 +299,7 @@ end
 -- 僵尸/植物/弹道会压过它们。波次进度单独留在上层，见 draw_wave。
 -- 阳光飞回动画的终点（HUD 太阳图标中心）；场景层用它做目标点，避免另写一份坐标。
 function Hud.sun_target()
-	return SUN.x + 22 + SUN_SIZE / 2, SUN.y + SUN.h / 2
+	return SUN.icon_x, SUN.icon_y
 end
 
 -- 工具按钮内容：官方铲子/手套切片（battle_00 预载），不再做自绘/文字回退。
@@ -339,7 +340,7 @@ function Hud:draw_top(batch, world, scene)
 
 	-- 阳光胶囊 + 三层太阳 + 棕色数字
 	self.sun:draw(batch)
-	if not sun_art.draw(batch, SUN.x + 22 + SUN_SIZE / 2, SUN.y + SUN.h / 2, SUN_SIZE) then
+	if not sun_art.draw(batch, SUN.icon_x, SUN.icon_y, SUN_SIZE) then
 		batch:add(self.sun_fallback, SUN.x + 24, SUN.y + (SUN.h - 56) / 2)
 	end
 	local sun_style, sun_str = Hud.sun_label(scene.sun_shown or world.sun)

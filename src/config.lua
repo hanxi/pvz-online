@@ -17,9 +17,13 @@ local CJK_FAMILIES = {
 }
 
 -- 全局常量：设计画布、棋盘几何、字体键、配色
+local sun_hud = { x = 24, y = 16, w = 252, h = 104, icon_size = 74 }
+sun_hud.icon_x = sun_hud.x + 22 + sun_hud.icon_size / 2
+sun_hud.icon_y = sun_hud.y + sun_hud.h / 2
 local M = {
 	-- 客户端设计画布 1920×1080，view/canvas 负责缩放到窗口
 	design = { w = 1920, h = 1080 },
+	sun_hud = sun_hud,
 
 	-- 字体：系统字体优先，找不到再用工程内兜底。
 	-- zh/en 用同一组 CJK 候选（都含拉丁字形），避免切英文后汉字变方框。

@@ -135,8 +135,8 @@ function M.defense(w, replay)
 			local target, best = nil, 0
 			for _, zombie in ipairs(zombies) do
 				local col = (zombie.x - board.left) / board.cw + 0.5
-				-- 弹药快用尽的投篮车即将碾压，趁它还在棋盘右侧停驻时先下锤。
-				local low_ammo = not replay and zombie.kind == "CatapultZombie" and zombie.basketballs <= 2
+				-- 在余弹较少的投篮车驶入布防区前下锤，给后排留出补种花盆的时间。
+				local low_ammo = zombie.kind == "CatapultZombie" and zombie.basketballs <= 6
 				local priority = low_ammo and 900 or zombie.kind == "MachineNutZombie" and 600
 					or zombie.kind == "CatapultZombie" and 450 or 0
 				if col < 10.6 and (col <= 2.9 or low_ammo or priority > 0 and col <= front_col + 0.7
@@ -217,6 +217,8 @@ function M.defense(w, replay)
 			end
 		end
 
+		-- 后段留出花盆加辣椒的预算，优先处理越过布防线的僵尸。
+		if replay and w.time > 135 and w.sun < 150 then return end
 		if w.fertilizer_stock > 0 then
 			for _, plant in ipairs(w.plants) do
 				if ((plant.kind == "NutUmbrella" or plant.kind == "SunNut") and plant.hp < 1700

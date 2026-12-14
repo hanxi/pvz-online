@@ -1754,6 +1754,28 @@ function World:spawn_sun(x, y, ty, value)
 	return sun
 end
 
+function World:spawn_sky_sun()
+	local board = self.board
+	if self.level.adventure then
+		local rules = Rules.adventure_sky_sun
+		local col = rules.first_col - 1 + self.rng(rules.last_col - rules.first_col + 1)
+		local x = board:col_center(col)
+		local grid_height = (board.key == "Roof" or board.rows == 6) and rules.pool_roof_grid_height or rules.land_grid_height
+		local y = board.top - board.ch * (0.5 + rules.spawn_height / grid_height)
+		local sun = self:spawn_sun(x, y, y)
+		-- CoinSun.Start 在移动类型分流前也会抽取一次抛体的初始横速。
+		self.rng(3001)
+		sun.sky_scale = rules.initial_scale
+		sun.sky_yunit = grid_height / board.ch
+	else
+		local left, right = board.left, board.right
+		local top, bottom = board.top, board.bottom
+		local x = left + 40 + self.rng(right - left - 80)
+		local ty = top + 60 + self.rng(bottom - top - 80)
+		self:spawn_sun(x, top - 60, ty)
+	end
+end
+
 -- 植物产出的阳光（向日葵、爆炸产阳光）：客户端不是原地刷一颗，而是给 CoinSun 一个
 -- 向上初速，靠重力落回（CoinSun.Start 的 (Random.Range(-1.5,1.5), 4.0)，
 -- CoinSun.PositionUpdate 里 velocity.y -= 12*dt，落到出生点下方 0.5 格才停）。
@@ -1771,7 +1793,8 @@ function World:spawn_plant_sun(plant, value)
 	return sun
 end
 
-function World:collect(sun)
+function World:collect(sun, arrived)
+	if not sun or (sun.sky_scale and not arrived) then return false end
 	for i = #self.suns, 1, -1 do
 		if self.suns[i] == sun then
 			table.remove(self.suns, i)
@@ -1782,7 +1805,7 @@ function World:collect(sun)
 			end
 			self.sun = self.sun + sun.value
 			self.stats.sun = self.stats.sun + sun.value
-			emit(self, { type = "sun_collect", x = sun.x, y = sun.y, value = sun.value })
+			emit(self, { type = "sun_collect", x = sun.x, y = sun.y, value = sun.value, arrived = arrived })
 			return true
 		end
 	end
@@ -1794,7 +1817,7 @@ function World:sun_at(x, y)
 	for i = #self.suns, 1, -1 do
 		local sun = self.suns[i]
 		local dx, dy = x - sun.x, y - sun.y
-		if dx * dx + dy * dy <= 46 * 46 then
+		if not sun.sky_scale and dx * dx + dy * dy <= 46 * 46 then
 			return sun
 		end
 	end
@@ -8053,9 +8076,30 @@ function World:update_zombies(dt)
 	end
 end
 
+function World:advance_sky_sun(sun, dt)
+	local board, rules, hud = self.board, Rules.adventure_sky_sun, config.sun_hud
+	local y = board:screen_y(sun.x, sun.y)
+	local dx, dy = hud.icon_x - sun.x, hud.icon_y - y
+	local step = math.min(1, rules.fly_rate * dt)
+	sun.x = sun.x + step * dx
+	sun.y = y + step * dy - board:slope_offset(sun.x)
+	-- 原版先用移动前的世界坐标判断是否进入收缩范围，再在收缩结束时入账。
+	local ux, uy = dx * 1.35 / board.cw, dy * sun.sky_yunit
+	if ux * ux + uy * uy <= rules.shrink_distance ^ 2 then
+		sun.sky_scale = sun.sky_scale * (1 - math.min(1, rules.shrink_rate * dt))
+	end
+	return sun.sky_scale <= rules.arrival_scale
+end
+
 function World:update_suns(dt)
 	for i = #self.suns, 1, -1 do
 		local sun = self.suns[i]
+		if sun.sky_scale then
+			if self:advance_sky_sun(sun, dt) then
+				self:collect(sun, true)
+			end
+			goto next_sun
+		end
 		if sun.vy then
 			-- 产出型阳光：客户端 CoinSun 的抛物线，落到落点（出生点下方半格）就定住
 			sun.vy = sun.vy + Rules.sun_pop_gravity * self.board.ch * dt
@@ -8075,6 +8119,7 @@ function World:update_suns(dt)
 		elseif sun.iz_drop and not sun.vy then
 			self:collect(sun)
 		end
+		::next_sun::
 	end
 end
 
@@ -8792,6 +8837,7 @@ function World:hash()
 	for _, s in ipairs(self.suns) do
 		mix(q(s.x))
 		mix(q(s.y))
+		if s.sky_scale then mix(q(s.sky_scale)) end
 		if self.money then
 			mix(s.coin and s.value or 0)
 		end
@@ -8841,13 +8887,11 @@ function World:tick(dt)
 	-- 夜间、传送带与 IZ 跳过普通天降阳光。
 	if not self.board.nightTint and not self.conveyor and not self.iz then
 		self.sun_timer = self.sun_timer - dt
-		if self.sun_timer <= 0 then
+		-- 经典冒险的计时严格小于零才触发。
+		local threshold = self.level.adventure and -1e-9 or 0
+		if self.sun_timer <= threshold then
 			self.sun_timer = Rules.sky_sun_interval
-			local left, right = self.board.left, self.board.right
-			local top, bottom = self.board.top, self.board.bottom
-			local x = left + 40 + self.rng(right - left - 80)
-			local ty = top + 60 + self.rng(bottom - top - 80)
-			self:spawn_sun(x, top - 60, ty, Rules.sky_sun_value)
+			self:spawn_sky_sun()
 		end
 	end
 

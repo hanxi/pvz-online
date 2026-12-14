@@ -44,6 +44,18 @@ function M.defend_pick_stage(w, stage)
 	local kelp_secondary = submarine_replay and 7 or nil
 	local board = w.board
 	local nearest, pressure = threats_by_row(w)
+	if submarine_replay then
+		-- 割草机已经用完的行先救场，再补其他行的阳光生产。
+		for row = 1, 6 do
+			local zombie = nearest[row]
+			if zombie and w.mowers[row].used and zombie.x < board:col_center(4.3) then
+				if fire_lane(w, row) or w:hammer(math.floor(zombie.x), math.floor(zombie.y - board.ch * 0.45)) then return end
+				for col = 3, 6 do
+					if w:fire_doom_fume(col, row) then return end
+				end
+			end
+		end
+	end
 	for _, row in ipairs(land_rows) do
 		local p = w:plant_at(1, row)
 		if not p and (w:plant(1, row, "SunFlower") or w:plant(1, row, "SunFlower", 2)) then return end

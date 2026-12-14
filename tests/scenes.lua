@@ -1339,7 +1339,7 @@ do
 		for _ = 1, 60 * 12 do
 			waiting:tick(1 / 60)
 		end
-		check("教学等待期间天降阳光且不出怪", #waiting.suns > 0 and waiting.next_wave == 1)
+		check("教学等待期间天降阳光自动入账且不出怪", waiting.sun == 525 and waiting.next_wave == 1)
 		waiting:plant(2, 3, "PeaShooter")
 		waiting:plant(1, 3, "SunFlower")
 		waiting:tick(1 / 60)
@@ -1479,7 +1479,7 @@ do
 		local demo = assert(practice.glove_demo)
 		local col, row = demo.col, demo.row
 		check("第 9 秒布置教学双子与樱桃坚果，天降阳光照常", demo.kind == "TwinFlower"
-			and practice:plant_at(col - 1, row).kind == "CherryNut" and #practice.suns > 0)
+			and practice:plant_at(col - 1, row).kind == "CherryNut" and practice.stats.sun >= 25)
 		fourth_battle:do_cmd { k = "shovel", col = col, row = row }
 		fourth_battle.host:advance()
 		check("误铲教学双子后会补种并继续等待移动", demo._removed and practice.glove_demo ~= demo
@@ -2617,10 +2617,10 @@ do
 		check("睡莲承托白天清醒的副卡小喷菇并按选卡价结算",
 			puff19 and puff19.on.kind == "LilyPad" and not puff19.asleep and pool19.sun == 125)
 
-		for _ = 1, 60 * 8 do
+		for _ = 1, 60 * 9 do
 			pool19:tick(1 / 60)
 		end
-		check("白天泳池有天降阳光", #pool19.suns > 0)
+		check("白天泳池有自动入账的天降阳光", pool19.sun == 150)
 		nineteenth_battle:do_cmd { k = "plant", p = "LilyPad", col = 2, row = 4, card = 6 }
 		nineteenth_battle:do_cmd { k = "plant", p = "SunFlower", col = 2, row = 4, card = 2 }
 		nineteenth_battle.host:advance()
@@ -3670,6 +3670,25 @@ do
 			local plant = w:plant_at(5, row)
 			if plant and plant.kind == "Melonpult" and w:plant(5, row, "IceShroom") then return end
 		end
+		if guard_catapults and w:affordable("Jalapeno") then
+			for _, row in ipairs(rows) do
+				local zombie = nearest[row]
+				if zombie and w.mowers[row].used and zombie.x < board:col_center(3.8) then
+					for col = 1, 3 do
+						if w:plant(col, row, "Jalapeno") then return end
+						if w.sun >= 150 and not w:plant_at(col, row) and w:plant(col, row, "Pot") then return end
+					end
+					-- 铲出一只后排花盆，给应急辣椒留种植位。
+					for col = 1, 3 do
+						local plant = w:shovel_target(col, row)
+						if plant and plant.on and plant.kind ~= "Jalapeno" and not plant.on._removed then
+							w:remove_plant(plant, "shovel")
+							if w:plant(col, row, "Jalapeno") then return end
+						end
+					end
+				end
+			end
+		end
 		if target_catapults then
 			if guard_catapults and w.next_wave >= 8 then
 				-- 两把伞罩住后排产阳光花盆，避免同一发樱桃打掉相邻几路的承托层。
@@ -3692,7 +3711,8 @@ do
 			-- 优先清掉开始投篮的车，给后排双子向日葵留下产阳光的时间。
 			if aim and (aim.basketballs < 23 or best > 2) then
 				if w:hammer(math.floor(math.min(aim.x, board.right - 2)), math.floor(aim.y - board.ch * 0.45)) then return end
-				if w.sun >= 150 then
+				-- 末两波攒一个辣椒冷却，留给已经冲过前排的目标。
+				if w.sun >= 150 and (not guard_catapults or w.next_wave < #w.level.waves - 1) then
 					for col = 8, 3, -1 do
 						if w:plant(col, aim.row, "Jalapeno") then return end
 						if col >= 7 and w.sun >= 160 and not w:plant_at(col, aim.row)

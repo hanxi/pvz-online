@@ -422,6 +422,18 @@ end
 Rules.sky_sun_interval = 7.5
 Rules.sky_sun_value = 25
 Rules.sun_life = 12
+Rules.adventure_sky_sun = {
+	first_col = 4,
+	last_col = 9,
+	spawn_height = 1,
+	land_grid_height = 1.67,
+	pool_roof_grid_height = 1.45,
+	fly_rate = 5,
+	shrink_distance = 1,
+	shrink_rate = 3,
+	initial_scale = 1.5,
+	arrival_scale = 0.3,
+}
 -- 产出型阳光（向日葵等）的弹道，照客户端 CoinSun.Start / PositionUpdate 的常量抄：
 -- 初速是 (Random.Range(-1.5, 1.5), 4.0)，每帧 velocity.y -= 12 * dt，
 -- 落到出生点下方 0.5 才停住。单位是格，用到时再乘 board.ch / board.cw。

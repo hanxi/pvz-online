@@ -1029,12 +1029,15 @@ end
 local function draw_suns(self, batch, world)
 	for _, sun in ipairs(world.suns) do
 		local y = world.board:screen_y(sun.x, sun.y)
+		local scale = sun.sky_scale and sun.sky_scale / Rules.adventure_sky_sun.initial_scale or 1
 		-- 三层星芒太阳；图集本帧还没到时退回一个黄圆，别让阳光隐形
 		if sun.coin and self.coin_marker then
 			self.coin_marker:draw(batch, sun.x - 31, y - 17)
 			text.draw(batch, 2, tostring(sun.value), sun.x - 31, y - 17, 62, 34, theme.colors.text_ink)
-		elseif not sun_art.draw(batch, sun.x, y, SUN_SIZE) then
-			batch:add(self.sun_bg, sun.x - 26, y - 26)
+		elseif not sun_art.draw(batch, sun.x, y, SUN_SIZE * scale) then
+			batch:layer(scale, sun.x - 26 * scale, y - 26 * scale)
+			batch:add(self.sun_bg, 0, 0)
+			batch:layer()
 		end
 	end
 end
@@ -1491,7 +1494,11 @@ function M:fx_from_event(ev)
 	elseif ev.type == "charm" then
 		self:spawn_fx("charm", ev.x, ev.y, 1.6, 0.45)
 	elseif ev.type == "sun_collect" then
-		spawn_sun_fly(self, ev.x, ev.y, ev.value)
+		if ev.arrived then
+			self.sun_shown = math.min(self.world.sun, self.sun_shown + ev.value)
+		else
+			spawn_sun_fly(self, ev.x, ev.y, ev.value)
+		end
 	elseif ev.type == "upgrade" then
 		self:spawn_fx("flash", ev.col and self.board:col_center(ev.col) or ev.x,
 			ev.row and self.board:row_bottom(ev.row) or ev.y, 1.0, 0.45)
