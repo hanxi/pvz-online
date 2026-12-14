@@ -360,7 +360,7 @@ function Actors:update(world, dt)
 			elseif plant.spike_attack_age and rig:has_state("attack") then
 				rig:play("attack", true)
 				rig.time = plant.spike_attack_age
-				rig.blend_t = plant.spike_attack_age / Rules.spike_vehicle_clips[plant.kind].rate
+				rig.blend_t = plant.spike_attack_age / Rules.spike_attacks[plant.kind].rate
 				anim_dt = 0
 			elseif is_shoot_state(plant.anim) and rig:has_state(plant.anim) then
 				rig:play(plant.anim, true)

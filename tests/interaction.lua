@@ -483,6 +483,140 @@ do
 		w:plant_at(5, 2) == spike and (distant.freeze_timer or 0) == 0)
 end
 
+H.section("地刺攻击帧与冻结值")
+do
+	local opts = { scene = "Pool", pre = { { id = "Caltrop", col = 5, row = 2 } } }
+	local w, same_seed, control = H.world(opts), H.world(opts), H.world(opts)
+	for _, world in ipairs({ w, same_seed }) do
+		world:plant_at(5, 2).timer = 0
+		world:update_plants(1 / 60)
+	end
+	H.check("空场地刺检查不会消耗出怪所用的随机序列",
+		w.rng(10000) == control.rng(10000) and w.rng(10000) == control.rng(10000))
+	same_seed.rng(10000)
+	same_seed.rng(10000)
+	H.check("同一种子下地刺查找间隔和逻辑哈希一致",
+		w:plant_at(5, 2).timer == same_seed:plant_at(5, 2).timer and w:hash() == same_seed:hash())
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "SpikeRock", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local door = H.spawn(w, "DoorZombie", 2)
+	local airborne = H.spawn(w, "PolevaulterZombie", 2)
+	local adjacent = H.spawn(w, "NormalZombie", 1)
+	local shield = door.armor2_hp
+	door.x = spike.x + 0.65 * w.board.cw
+	airborne.x, adjacent.x = spike.x, spike.x
+	airborne.pole_jump_time = 0.1
+	H.eq("地刺王首次主动查找也等满配表间隔", spike.timer, 1)
+	spike.timer = 0
+	w.spike_rng = function() return 1 end
+	w:update_plants(1 / 60)
+	H.check("地刺王用碰撞框索敌，起手时铁门僵尸仍满韧性",
+		spike.anim == "attack" and door.hp == door.max_hp)
+	H.near("主动查找的冷却下限为配表间隔减 0.1 秒", spike.timer, 0.9)
+	for _ = 1, 16 do w:update_plants(1 / 60) end
+	H.eq("生效帧之前铁门僵尸未受伤", door.hp, door.max_hp)
+	w:update_plants(1 / 60)
+	H.check("地刺王第 17 帧穿过二类防具扣 20 点",
+		door.hp == door.max_hp - 20 and door.armor2_hp == shield)
+	for _ = 1, 18 do w:update_plants(1 / 60) end
+	H.check("地刺王第 35 帧另扣 20 点且排除跳跃和邻行敌人",
+		door.hp == door.max_hp - 40 and door.armor2_hp == shield
+		and airborne.hp == airborne.max_hp and adjacent.hp == adjacent.max_hp)
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "Caltrop", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local departing = H.spawn(w, "NormalZombie", 2)
+	local arriving = H.spawn(w, "NormalZombie", 2)
+	departing.x = spike.x
+	arriving.x = spike.x + w.board.cw
+	spike.timer = 0
+	w:update_plants(1 / 60)
+	departing.x, arriving.x = arriving.x, departing.x
+	for _ = 1, 20 do w:update_plants(1 / 60) end
+	H.check("地刺命中时重新查找范围内的普通僵尸",
+		departing.hp == departing.max_hp and arriving.hp == arriving.max_hp - 20)
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "Caltrop", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local walker = H.spawn(w, "NormalZombie", 2)
+	walker.x, spike.timer = spike.x, 0
+	w:update_plants(1 / 60)
+	for _ = 1, 10 do w:update_plants(1 / 60) end
+	spike.timer = 0
+	w:update_plants(1 / 60)
+	H.check("攻击中的主动索敌保留下一次触发而不重置当前动作",
+		spike.spike_attack_queued and spike.spike_attack_age > 10 / 60)
+	for _ = 1, 36 do w:update_plants(1 / 60) end
+	H.check("前一段攻击结束后才开始下一段",
+		walker.hp == walker.max_hp - 20 and spike.spike_attack_age == 0)
+	for _ = 1, 20 do w:update_plants(1 / 60) end
+	H.eq("排队的攻击在自己的第 20 帧生效", walker.hp, walker.max_hp - 40)
+end
+
+do
+	local w = H.world({ scene = "Day", pre = { { id = "Caltrop", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local box = H.spawn(w, Rules.zombie_gift.land, 2)
+	box.x, box.hp, spike.timer = spike.x, 10, 0
+	w.rng = function() return 1 end
+	w:update_plants(1 / 60)
+	for _ = 1, 20 do w:update_plants(1 / 60) end
+	local spawned = w.zombies[2]
+	H.check("地刺打破盲盒当帧，开出的僵尸留到下一击",
+		box.state == "die" and spawned and spawned.kind == "NormalZombie" and spawned.hp == spawned.max_hp)
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "IceCaltrop", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local walker = H.spawn(w, "NormalZombie", 2)
+	walker.x, walker.freeze_value = spike.x, 80
+	spike.timer = 0
+	w:update_plants(1 / 60)
+	for _ = 1, 20 do w:update_plants(1 / 60) end
+	H.check("寒冰地刺首击结算 40 伤害、10 秒寒冷并增加 10 冻结值",
+		walker.hp == walker.max_hp - 40 and walker.cold and walker.slow_timer == 10
+		and walker.freeze_value == 90 and walker.freeze_timer == 0)
+	for _ = 1, 70 do w:update_plants(1 / 60) end
+	H.check("寒冰地刺再次命中达到阈值，冻结 4 秒并提高下次阈值",
+		walker.hp == walker.max_hp - 80 and walker.freeze_value == 0
+		and walker.freeze_timer == 4 and walker.freeze_cap == 200)
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "IceCaltrop", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local walker = H.spawn(w, "NormalZombie", 2)
+	walker.x, walker.hp, walker.red_heat = spike.x + 5, 55, true
+	spike.timer = 0
+	H.tick_once(w)
+	H.check("普通僵尸走过寒冰地刺时不会停下啃咬", walker.state == "walk" and walker.x < spike.x + 5)
+	local neighbor = H.spawn(w, "NormalZombie", 1)
+	neighbor.x = spike.x
+	H.tick(w, 20 / 60)
+	H.check("寒冰刺击保留红温伤害倍率，致死前解除红温",
+		walker.state == "die" and not walker.red_heat and neighbor.hp == neighbor.max_hp)
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "FireSpikeRock", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local walker = H.spawn(w, "NormalZombie", 2)
+	walker.x, spike.timer = spike.x, 0
+	w:update_plants(1 / 60)
+	for _ = 1, 17 do w:update_plants(1 / 60) end
+	H.check("火焰地刺王首击后附加红温", walker.hp == walker.max_hp - 40 and walker.red_heat)
+	for _ = 1, 18 do w:update_plants(1 / 60) end
+	H.eq("同一段动作第二击对红温目标造成 60 伤害", walker.hp, walker.max_hp - 100)
+end
+
 H.section("迷雾")
 do
 	local fog = require "src.battle.fog"
@@ -1586,9 +1720,11 @@ do
 	local spikes = assert(w:plant_at(5, 2))
 	local walker = H.spawn(w, "NormalZombie", 2)
 	walker.x = spikes.x + 5
-	H.tick(w, 1.1)
+	H.tick(w, 1.6)
 	H.check("普通僵尸走过地刺王，受到地刺伤害", walker.state == "walk"
 		and walker.max_hp - walker.hp == 40 and spikes.hp == 450)
+	walker.x = w.board:col_center(2)
+	H.tick(w, 0.2)
 	local car = H.spawn(w, "DriverZombie", 2)
 	car.x = spikes.x + 5
 	H.tick_once(w)

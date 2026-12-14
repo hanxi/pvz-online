@@ -265,7 +265,10 @@ do
 	H.check("火爆辣椒叠种在地刺上融合为火焰地刺",
 		w:plant(4, 2, "Jalapeno") and w:plant_at(4, 2).kind == "JalaSpike")
 	local source = z(w, "NormalZombie", 2, 4)
-	w:update_plants(0.8)
+	for _ = 1, 60 + 19 do w:update_plants(1 / 60) end
+	H.check("火焰地刺先索敌，攻击第 20 帧前未扣血或附加红温",
+		hp_lost(source) == 0 and not source.red_heat)
+	w:update_plants(1 / 60)
 	H.check("火焰地刺先扣 40，再附加红温", hp_lost(source) == 40 and source.red_heat)
 
 	local function hit(target, amount, kind, slow)

@@ -198,7 +198,7 @@ Rules.ice_road = {
 	driver_offset = (3.729 + 0.85) * 0.25,
 	sled_offset = (-3.092 + 0.85) * 0.25,
 }
-Rules.spike_vehicle_query = { 0, 0.5, 1, 2 }
+Rules.spike_attack_query = { 0, 0.5, 1, 2 }
 Rules.elemental_caltrop_damage_query = { 0, 0, 1, 1 }
 do
 	-- 攻击事件用片段时间，地刺王的攻击状态以 1.2 倍速播放。
@@ -210,7 +210,7 @@ do
 		trigger = { 0.023699, -0.124066, 0.718719, 0.526759 },
 		rate = 1.2, duration = 56 / 60, hits = { 20 / 60, 42 / 60 },
 	}
-	Rules.spike_vehicle_clips = {
+	Rules.spike_attacks = {
 		Caltrop = caltrop, IceCaltrop = caltrop, JalaSpike = caltrop,
 		SpikeRock = rock, FireSpikeRock = rock,
 	}
@@ -316,6 +316,10 @@ if Units.rebuild() then
 	})
 	Rules.plants = Units.plants
 	Rules.zombies = Units.zombies
+	for kind in pairs(Rules.spike_attacks) do
+		local plant = Rules.plants[kind]
+		if plant then plant.first = plant.interval end
+	end
 	Rules.unit = Units
 	if Rules.plants.SmallPuff then
 		Rules.plants.SmallPuff.range_cells = 10 / 3

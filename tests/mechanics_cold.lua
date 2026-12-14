@@ -176,7 +176,14 @@ do
 	snow_hit(w, zombie)
 	H.check("400 上限仍可触发冻结", (zombie.freeze_timer or 0) > 3.5,
 		tostring(zombie.freeze_timer))
-	H.eq("冻结上限不超过 400", zombie.freeze_cap, 400)
+	H.eq("达到 400 后下一次冻结阈值为 500", zombie.freeze_cap, 500)
+
+	zombie.freeze_timer = 0
+	zombie.freeze_value = 990
+	zombie.freeze_cap = 1000
+	snow_hit(w, zombie)
+	H.check("1000 阈值可以触发冻结，后续阈值仍为 1000",
+		zombie.freeze_timer > 3.5 and zombie.freeze_cap == 1000 and zombie.freeze_value == 0)
 end
 
 do

@@ -142,6 +142,7 @@ local function make_rng(seed)
 		s = s + 2147483646
 	end
 	return function(n)
+		if not n then return s end
 		s = (s * 16807) % 2147483647
 		return (s % n) + 1
 	end
@@ -192,6 +193,7 @@ function World.new(level)
 		auto_sun = level.auto_sun and true or false,
 		sun_timer = Rules.sky_sun_interval,
 		rng = make_rng(level.seed),
+		spike_rng = make_rng(level.seed and level.seed + 1 or 20261210),
 		pea_lesson = level.pea_lesson and 1 or nil,
 		glove_lesson = level.glove_lesson and 1 or nil,
 		puff_lesson = level.puff_lesson and 1 or nil,
@@ -1826,7 +1828,7 @@ local function find_target(self, zombie, rows, def)
 	for i = 1, b.n do
 		local plant = b[i]
 		if plant.hp > 0 and targetable(plant)
-			and (def.crushes or plant.kind ~= "Caltrop" and plant.kind ~= "SpikeRock" and plant.kind ~= "JalaSpike") then
+			and (def.crushes or not Rules.spike_attacks[plant.kind]) then
 			local front = plant.x * facing
 			local gap = zombie.x * facing - front
 			if gap >= -20 and gap <= Rules.zombie_attack_range + 14 then
@@ -2082,6 +2084,20 @@ local function lose_pogo_jumper(zombie)
 	end
 end
 
+local COLD_TIME = 10
+
+local function apply_cold(zombie, seconds, projectile_hit)
+	if zombie.state == "die" or zombie.underground and not zombie.miner_phase
+		or zombie.scholar_roar_left or Rules.zombies[zombie.kind].ice_rider
+		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie"
+		or projectile_hit and World.scholar_protected(zombie) then
+		return
+	end
+	zombie.red_heat = nil
+	zombie.cold = true
+	zombie.slow_timer = math.max(zombie.slow_timer or 0, seconds or COLD_TIME)
+end
+
 local function damage_zombie(self, zombie, amount, reason, bypass_second, impact)
 	if not zombie or zombie.state == "die" or zombie.kirov_crash_at then
 		return false
@@ -2103,6 +2119,9 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		local amplified = amount * 1.5
 		-- 原版离散伤害取整，保留 Lua 按固定帧结算的连续伤害精度。
 		amount = math.tointeger(amount) and math.floor(amplified) or amplified
+	end
+	if reason == "ice_spike" then
+		apply_cold(zombie, COLD_TIME, true)
 	end
 	local ground_armor = BALLOON_GROUND_ARMOR[zombie.kind]
 	if ground_armor and zombie.flying then
@@ -2249,11 +2268,10 @@ end
 -- 寒冷：移动与攻击速度都减半，持续 10s（客户端 0 级寒冷 coldSpeed = 0.5）。
 -- 冻结期间寒冷计时不流失；冻结值也不累计（客户端 freezeSpeed = 0）。
 local COLD_SPEED = 0.5
-local COLD_TIME = 10
 local FREEZE_TIME = 4
 local FREEZE_CAP_START = 100
 local FREEZE_CAP_STEP = 100
-local FREEZE_CAP_MAX = 400
+local FREEZE_CAP_MAX = 1000
 local ICE_PEA_FREEZE_VALUE = 10
 local MELON_RADIUS = 1.5
 local THROW_GRAVITY = 9.81 * 1.5 / 1.35 -- Unity 重力换算成格/秒²。
@@ -2273,18 +2291,6 @@ local function thaw_zombie(zombie)
 	zombie.freeze_value = 0
 	zombie.slow_timer = 0
 	zombie.cold = false
-end
-
-local function apply_cold(zombie, seconds, projectile_hit)
-	if zombie.state == "die" or zombie.underground and not zombie.miner_phase
-		or zombie.scholar_roar_left or Rules.zombies[zombie.kind].ice_rider
-		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie"
-		or projectile_hit and World.scholar_protected(zombie) then
-		return
-	end
-	zombie.red_heat = nil
-	zombie.cold = true
-	zombie.slow_timer = math.max(zombie.slow_timer or 0, seconds or COLD_TIME)
 end
 
 local function freeze_zombie(self, zombie, seconds)
@@ -2313,7 +2319,7 @@ local function freeze_zombie(self, zombie, seconds)
 	emit(self, { type = "freeze", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
 end
 
--- 冻结值：每次达到上限触发 4s 冻结，随后上限 +100（最高 400）。
+-- 冻结值：每次达到上限触发 4s 冻结，随后上限 +100（最高 1000）。
 -- 冻结由冻结值触发时先清零；冻结结束后的清零靠这次清零 + 上限提升表达。
 local function add_freeze_value(self, zombie, amount)
 	if not zombie or zombie.state == "die" or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "IronGargantuar"
@@ -5253,56 +5259,93 @@ local function boxes_overlap(cx, cy, half_width, half_height, x, y, target_half_
 end
 
 function World:start_spike_attack(plant)
-	if not plant.spike_attack_age then
+	if plant.spike_attack_age then
+		plant.spike_attack_queued = true
+	else
 		plant.spike_attack_age, plant.anim = 0, "attack"
 	end
 end
 
-function World:update_spike_vehicle_attack(plant, def, clip, dt)
-	local before = plant.spike_attack_age
-	local after = before + dt * clip.rate
-	for _, hit in ipairs(clip.hits) do
-		if before < hit - 1e-9 and after >= hit - 1e-9 then
-			local cx, cy, half_width, half_height = self:plant_collision_box(plant, nil, Rules.spike_vehicle_query)
-			local punctured = false
-			for _, zombie in ipairs(self.zombies) do
-				if hostile(zombie) and zombie.row == plant.row and Rules.zombies[zombie.kind].ice_rider
-					and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
-					punctured = true
-					if zombie.kind == "SuperDriver" and zombie.hp > zombie.max_hp / 2 then
-						damage_zombie(self, zombie, zombie.max_hp // 2, "spike")
-					else
-						kill_zombie(self, zombie, "spike")
-					end
-					if def.spike_rock then
-						damage_plant(self, plant, 50, "zombie_damage")
-					end
-				end
+function World:resolve_spike_attack(plant, def)
+	local cx, cy, half_width, half_height = self:plant_collision_box(plant, nil, Rules.spike_attack_query)
+	local punctured = false
+	for i = 1, #self.zombies do
+		local zombie = self.zombies[i]
+		if hostile(zombie) and zombie.row == plant.row and Rules.zombies[zombie.kind].ice_rider
+			and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
+			punctured = true
+			if zombie.kind == "SuperDriver" and zombie.hp > zombie.max_hp / 2 then
+				damage_zombie(self, zombie, zombie.max_hp // 2, "spike")
+			else
+				kill_zombie(self, zombie, "spike")
 			end
-			-- 同一个动画事件扎完轮胎后，再按普通刺击处理幸存车辆。
-			local searing = plant.kind == "JalaSpike" or plant.kind == "FireSpikeRock"
-			if plant.kind == "JalaSpike" or plant.kind == "IceCaltrop" then
-				cx, cy, half_width, half_height = self:plant_collision_box(plant, nil, Rules.elemental_caltrop_damage_query)
-			end
-			for _, zombie in ipairs(self.zombies) do
-				if zombie.kind == "SuperDriver" and hostile(zombie) and zombie.row == plant.row
-					and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
-					if not damage_zombie(self, zombie, def.dmg, "spike", true) and searing then
-						apply_red_heat(zombie)
-					end
-				end
-			end
-			if punctured and (not def.spike_rock or plant.hp <= 0) then
-				emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
-				self:remove_plant(plant, "zombie_damage", true)
-				return
+			if def.spike_rock then
+				damage_plant(self, plant, 50, "zombie_damage")
 			end
 		end
 	end
-	if after >= clip.duration - 1e-9 then
-		plant.spike_attack_age, plant.anim = nil, "idle"
-	else
-		plant.spike_attack_age = after
+
+	-- 扎胎后再查找刺击目标，寒冰和火焰地刺使用贴近脚底的伤害框。
+	local ice = plant.kind == "IceCaltrop"
+	local heat = plant.kind == "JalaSpike" or plant.kind == "FireSpikeRock"
+	if ice or plant.kind == "JalaSpike" then
+		cx, cy, half_width, half_height = self:plant_collision_box(plant, nil, Rules.elemental_caltrop_damage_query)
+	end
+	-- 每次查询只处理当时在场的碰撞体，刺击触发的新单位留到下一击。
+	for i = 1, #self.zombies do
+		local zombie = self.zombies[i]
+		if zombie.row == plant.row and not zombie.big_jump_vy and not zombie.bungi_timer
+			and flat_target(self, zombie, false)
+			and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
+			local killed = damage_zombie(self, zombie, def.dmg, ice and "ice_spike" or "spike", true)
+			if not killed then
+				if ice then
+					add_freeze_value(self, zombie, 10)
+				elseif heat then
+					apply_red_heat(zombie)
+				end
+			end
+		end
+	end
+	if punctured and (not def.spike_rock or plant.hp <= 0) then
+		emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
+		self:remove_plant(plant, "zombie_damage", true)
+	end
+end
+
+function World:update_spike_attack(plant, def, clip, dt)
+	local before = plant.spike_attack_age
+	if before then
+		local after = before + dt * clip.rate
+		for _, hit in ipairs(clip.hits) do
+			if before < hit - 1e-9 and after >= hit - 1e-9 then
+				self:resolve_spike_attack(plant, def)
+				if plant._removed then return end
+			end
+		end
+		if after >= clip.duration - 1e-9 then
+			plant.spike_attack_age, plant.anim = nil, "idle"
+			if plant.spike_attack_queued then
+				plant.spike_attack_queued = nil
+				self:start_spike_attack(plant)
+			end
+		else
+			plant.spike_attack_age = after
+		end
+	end
+	plant.timer = plant.timer - dt
+	if plant.timer <= 1e-9 then
+		-- 地刺以自己的随机序列调整查找间隔，防止空场检查改变出怪选行。
+		plant.timer = def.interval + (self.spike_rng(201) - 101) / 1000
+		local cx, cy, half_width, half_height = self:plant_collision_box(plant, nil, Rules.spike_attack_query)
+		for _, zombie in ipairs(self.zombies) do
+			if zombie.row == plant.row and not zombie.big_jump_vy and not zombie.bungi_timer
+				and flat_target(self, zombie, false)
+				and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
+				self:start_spike_attack(plant)
+				break
+			end
+		end
 	end
 end
 
@@ -5386,30 +5429,16 @@ function World:update_plants(dt)
 			if plant.fuse <= 0 then
 				self:trigger_instant(plant, def)
 			end
+		elseif Rules.spike_attacks[plant.kind] then
+			self:update_spike_attack(plant, def, Rules.spike_attacks[plant.kind], dt)
 		elseif def.spike then
-			local clip = Rules.spike_vehicle_clips[plant.kind]
-			if plant.spike_attack_age then
-				self:update_spike_vehicle_attack(plant, def, clip, dt)
-				if plant._removed then goto continue end
-			end
 			plant.timer = plant.timer - dt
 			if plant.timer <= 0 then
 				plant.timer = def.interval or 1
-				for _, z in ipairs(self.zombies) do
-					if hostile(z) and z.row == plant.row and not z.flying then
-						if clip and Rules.zombies[z.kind].ice_rider then
-							local x, y, width, height = self:plant_collision_box(plant, nil, Rules.spike_vehicle_query)
-							if boxes_overlap(x, y, width, height, self:zombie_collision_box(z)) then
-								self:start_spike_attack(plant)
-							end
-						elseif math.abs(z.x - plant.x) <= self.board.cw * 0.6 then
-							local damage = plant.kind == "SpikeRock" and def.dmg * 2 or def.dmg
-							local searing = plant.kind == "JalaSpike"
-							local killed = damage_zombie(self, z, damage, "spike", searing)
-							if searing and not killed and not z.underground then
-								apply_red_heat(z)
-							end
-						end
+				for _, zombie in ipairs(self.zombies) do
+					if hostile(zombie) and zombie.row == plant.row and not zombie.flying
+						and math.abs(zombie.x - plant.x) <= self.board.cw * 0.6 then
+						damage_zombie(self, zombie, def.dmg, "spike")
 					end
 				end
 			end
@@ -7285,7 +7314,7 @@ function World:crush_plants_in_contact(zombie, row)
 		local plant = row[i]
 		if plant.hp > 0 and targetable(plant, true) then
 			local def = Rules.plants[plant.kind]
-			local clip = driver and Rules.spike_vehicle_clips[plant.kind]
+			local clip = driver and Rules.spike_attacks[plant.kind]
 			if clip then
 				if boxes_overlap(cx, cy, half_width, half_height, self:plant_collision_box(plant, nil, clip.trigger)) then
 					contacts = contacts or {}
@@ -8043,6 +8072,7 @@ function World:hash()
 	end
 	mix(q(self.time))
 	mix(q(self.sun))
+	mix(self.spike_rng())
 	if self.money then
 		mix(self.money)
 		mix(self.gold_tool and 1 or 0)
@@ -8134,10 +8164,11 @@ function World:hash()
 		if p.wet_until then
 			mix(q(p.wet_until))
 		end
-		if Rules.spike_vehicle_clips[p.kind] then
+		if Rules.spike_attacks[p.kind] then
 			mix(q(p.timer))
 			mix(p.spike_attack_age and 1 or 0)
 			mix(q(p.spike_attack_age))
+			mix(p.spike_attack_queued and 1 or 0)
 		end
 		if p.kind == "ThreePeater" then
 			mix(q(p.timer))
