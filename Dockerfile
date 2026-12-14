@@ -192,6 +192,7 @@ COPY src src
 # src/save.lua 运行期 require "3rd.jsonlua.json"（纯 Lua 库，自包含单文件）
 COPY 3rd/jsonlua/json.lua 3rd/jsonlua/json.lua
 COPY platform/web platform/web
+COPY platform/branding platform/branding
 COPY --from=resources /src/gen gen
 COPY --from=resources /src/build/fonts build/fonts
 COPY --from=resources /src/assets/audio assets/audio
@@ -217,6 +218,7 @@ RUN cd platform/web && pnpm run build
 FROM ${NODE_IMAGE} AS official-site
 WORKDIR /out
 COPY website/index.html website/style.css ./
+COPY platform/branding/icon.svg ./
 COPY assets/backgrounds/client/scenes/Day.webp art/lawn.webp
 COPY assets/portraits/client/plants/PeaShooter.png art/pea.png
 COPY assets/portraits/client/plants/SunFlower.png art/sunflower.png

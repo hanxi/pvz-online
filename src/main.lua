@@ -20,6 +20,14 @@ local function boot(...)
 	local guard = require "src.boot.guard"
 
 	soluna.set_window_title "植物大战僵尸 · Soluna"
+	local platform = soluna.platform
+	if platform == "windows" or platform == "macos" or platform == "linux" then
+		local icon = require("soluna.file").load "platform/branding/icon-192.png"
+		if icon then
+			local data, w, h = require("soluna.image").load(icon)
+			soluna.set_icon { data = data, w = w, h = h }
+		end
+	end
 
 	local args = ...
 

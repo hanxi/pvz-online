@@ -10,6 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+BRANDING = ROOT / "platform/branding"
 NATIVE = {
     "windows": ("soluna.exe", "dll", "Play.cmd"),
     "macos": ("soluna", "dylib", "Play.command"),
@@ -70,6 +71,7 @@ def desktop(platform, output):
     # Windows Nightly 使用 MSVC，Soluna 按编译器名区分 Windows 构建目录。
     engine_platform = "msvc" if platform == "windows" else platform
     files[engine] = ROOT / "3rd/soluna/bin" / engine_platform / "release" / engine
+    files["platform/branding/icon-192.png"] = BRANDING / "icon-192.png"
     for name in ("pvzmat", "lsocket", "tls"):
         relative = f"build/lib/{name}.{extension}"
         files[relative] = ROOT / relative
@@ -102,9 +104,26 @@ def android_assets(output):
             archive.write(path, name)
 
 
+def android_icon(resources):
+    from PIL import Image
+
+    # 自适应图标图层是 108 dp，把完整图案放进 66 dp 的安全区。
+    directory = resources / "drawable-nodpi"
+    directory.mkdir(parents=True, exist_ok=True)
+    with Image.open(BRANDING / "icon-512.png") as source:
+        foreground = source.resize((192, 192), Image.Resampling.LANCZOS)
+    layer = Image.new("RGBA", (324, 324))
+    layer.paste(foreground, (66, 66))
+    layer.save(directory / "ic_launcher_foreground.png")
+
+
 def web(site, output):
     manifest = json.loads((site / "play/game/manifest.json").read_text(encoding="utf-8"))
-    required = ["index.html", "_headers", "play/index.html", "play/game/manifest.json"]
+    required = [
+        "index.html", "icon.svg", "_headers", "play/index.html", "play/manifest.json",
+        "play/game/manifest.json",
+        "play/icon.svg", "play/icon-192.png", "play/icon-512.png",
+    ]
     required += [f"play/{manifest['runtime']}{name}" for name in ("soluna.js", "soluna.wasm")]
     required += [f"play/game/{file}" for file in manifest["urls"].values()]
     entries = manifest["boot"] + [file for tier in manifest["tiers"] for file in tier["files"]]
@@ -140,7 +159,8 @@ def main():
     browser = subparsers.add_parser("web")
     browser.add_argument("site", type=Path)
     android = subparsers.add_parser("android-assets")
-    for subparser in (native, browser, android):
+    icon = subparsers.add_parser("android-icon")
+    for subparser in (native, browser, android, icon):
         subparser.add_argument("output", type=Path)
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -148,8 +168,10 @@ def main():
         desktop(args.platform, args.output)
     elif args.kind == "web":
         web(args.site, args.output)
-    else:
+    elif args.kind == "android-assets":
         android_assets(args.output)
+    else:
+        android_icon(args.output)
 
 
 if __name__ == "__main__":

@@ -309,6 +309,13 @@ async function copyDeployHeaders() {
 // Web App 也读它（Safari 标签页里没有全屏/方向锁，只能靠 mobile.ts 的提示）。
 // 文件名用 .json：静态托管/nginx 默认就把它当 application/json，不会被当附件下载。
 async function writeWebAppManifest() {
+  const publicDir = path.join(websiteDir, 'public')
+  const icons = [192, 512].map(size => ({
+    src: `icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png',
+  }))
+  for (const file of ['icon.svg', ...icons.map(icon => icon.src)]) {
+    await copyFile(path.join(rootDir, 'platform', 'branding', file), path.join(publicDir, file))
+  }
   const manifest = {
     name: '植物大战僵尸 · Soluna',
     short_name: '植物大战僵尸',
@@ -319,8 +326,9 @@ async function writeWebAppManifest() {
     orientation: 'landscape',
     background_color: '#0a1a0a',
     theme_color: '#0a1a0a',
+    icons,
   }
-  const file = path.join(websiteDir, 'public', 'manifest.json')
+  const file = path.join(publicDir, 'manifest.json')
   await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`)
 }
 

@@ -20,6 +20,7 @@
 | `patches/` | 对上游的本地补丁 + 说明 | 成品代码 |
 | `platform/web/` | wasm 试玩壳 | 引擎/游戏源码 |
 | `platform/android/` | NDK 构建、Activity 和 Android 启动桥接 | 通用游戏逻辑和素材副本 |
+| `platform/branding/` | 各平台共用的应用图标 SVG 和 PNG | 游戏运行时素材 |
 | `website/` | 官网首页、介绍与下载入口 | 试玩运行时源码 |
 | `assets/` `data/` | 闭包素材与配表快照 | 生成物 |
 | `gen/` `build/` | 管线生成物（不入库） | 手写文件 |
