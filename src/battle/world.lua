@@ -3568,7 +3568,7 @@ do
 		local step = self.gold_lesson
 		local demo = self.level.gold_lesson
 		if self.time + 1e-9 < (self.gold_lesson_at or 0) then
-			return true
+			return
 		end
 		if step == "intro" then
 			plant_demo(self, demo.marigold, "Pot")
@@ -3601,17 +3601,21 @@ do
 		else
 			for _, zombie in ipairs(self.zombies) do
 				if hostile(zombie) then
-					return true
+					return
 				end
 			end
 			for row = 1, self.board.rows do
 				clear_tile(self, demo.corn_column, row)
 			end
 			self.gold_lesson, self.gold_lesson_at = nil, nil
-			self.wave_start_time = self.time + 5 - self.level.waves[1].at
+			if self.wave_clock then
+				self.wave_start_time = self.time
+				self.wave_clock.countdown = 5
+			else
+				self.wave_start_time = self.time + 5 - self.level.waves[1].at
+			end
 			emit(self, { type = "gold_lesson", step = "done" })
 		end
-		return self.gold_lesson ~= nil
 	end
 end
 
@@ -3659,7 +3663,8 @@ function World:update_waves(dt)
 		end
 		return
 	end
-	if self.gold_lesson and self:update_gold_lesson() then
+	if self.gold_lesson then
+		self:update_gold_lesson()
 		return
 	end
 	if not self.wave_start_time and self.level.wave_start_plant then

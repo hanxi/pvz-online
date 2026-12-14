@@ -3770,6 +3770,7 @@ do
 		click_button(select, select.buttons[#select.buttons])
 	end
 
+	local GoldRoof = require "tests.lib.gold_roof_adventure"
 	local roof_wave_cards = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true,
 		Marigold = true, Melonpult = true, Jalapeno = true, DoomShroom = true, CherryBomb = true, IceShroom = true }
 	for offset, reward in ipairs({ "Pot", "Cornpult", "Garlic", "Umbrellaleaf", "Marigold", "Melonpult", "CobCannon", false }) do
@@ -3780,14 +3781,17 @@ do
 		local want = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true, Cornpult = true,
 			Garlic = stage < 44, Umbrellaleaf = true, Marigold = stage < 44, Jalapeno = stage >= 40,
 			Melonpult = stage >= 43, CobCannon = stage == 44, WallNut = stage == 44 }
-		local early_roof = stage == 37 or stage == 39
+		local early_roof = stage == 37 or stage == 39 or stage == 40
 		if early_roof then
 			want.IceShroom, want.DoomShroom, want.Jalapeno, want.CherryBomb = true, true, true, true
 		end
+		if stage == 42 then want = GoldRoof.cards(false) end
 		choose_roof_cards(select, stage == 43 and roof_wave_cards or want)
+		local total_picks = (stage == 42 or stage == 44) and 10
+			or 2 + offset + (early_roof and 4 or stage >= 40 and 1 or 0)
 		check(("第 %d 关可从读档后的选卡入口进入"):format(stage),
 			SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage
-			and #SWITCH.params.picks == (stage == 44 and 10 or 2 + offset + (early_roof and 4 or stage >= 40 and 1 or 0)))
+			and #SWITCH.params.picks == total_picks)
 		if stage == 41 then
 			check("第 41 关卡池排成三行，价格按钮留足一行宽度",
 				select.panels[#select.panels].y == select.panels[1].y + 2 * (select.layout.height + 12)
@@ -3947,7 +3951,8 @@ do
 			for i, card in ipairs(w.level.card_slots) do
 				if card.kind == "Garlic" then garlic_slot = i end
 			end
-			battle:key(app, 48 + assert(garlic_slot), 1)
+			local garlic_card = assert(battle.hud.cards[garlic_slot])
+			battle:mouse_button(app, 0, 1, garlic_card.x + garlic_card.w / 2, garlic_card.y + garlic_card.h / 2)
 			click_roof_cell(4, 1)
 			battle.host:advance()
 			local garlic = w:plant_at(4, 1)
@@ -4183,12 +4188,14 @@ do
 				if not w.gold_lesson then break end
 			end
 			check("金玉米联动打完演示战并自动清理教学列",
-				w.next_wave == 1 and w.wave_start_time and not w.gold_lesson
+				w.next_wave == 1 and w.wave_start_time and not w.gold_lesson and w.wave_clock.countdown == 5
 				and not w:plant_at(5, 1) and not w:plant_at(5, 3) and not w:plant_at(5, 5))
 			for _ = 1, 299 do battle.host:advance() end
 			check("演示结束五秒之前保留第一波", w.next_wave == 1)
 			battle.host:advance()
 			check("演示结束满五秒放行第一波", w.next_wave == 2)
+			battle:enter(app, params)
+			w = battle.world
 		end
 		if stage == 43 then
 			check_terminal_roof(w, stage, "BucketNutZombie,BucketZombie,ConeZombie,Gargantuar,NormalZombie")
@@ -4313,14 +4320,15 @@ do
 			battle:enter(app, assert(SWITCH).params)
 			w = battle.world
 		end
-		finish_adventure(battle, nil, function(world)
+		local defend = stage == 42 and GoldRoof.defense(w, false) or function(world)
 			if stage >= 43 or early_roof then
 				defend_four_flags(world, stage == 44, early_roof)
 			else
 				roof_defense(world, stage)
 			end
-		end)
-		local full_waves = stage <= 38 and 10 or stage == 39 and 20 or #w.level.waves
+		end
+		finish_adventure(battle, nil, defend)
+		local full_waves = stage <= 38 and 10 or stage <= 40 and 20 or stage == 41 and 7 or stage == 42 and 30 or 40
 		check(("第 %d 关清场并结算奖励"):format(stage),
 			w.state == "won" and #w.level.waves == full_waves and w.next_wave == full_waves + 1
 			and first_reward(battle) == (reward or nil)
@@ -4771,19 +4779,21 @@ do
 	end
 	local roof_replay_cards = { SunFlower = true, Cabbagepult = true, Pot = true, Magnetshroom = true,
 		Melonpult = true, IceShroom = true, DoomShroom = true, Jalapeno = true, CherryBomb = true }
-	for stage = 37, 39 do
+	for _, stage in ipairs({ 37, 38, 39, 40, 42 }) do
+		if stage == 42 then assert(Save.complete_adventure(86)) end
 		local picker = setmetatable({}, { __index = SeedSelect })
 		picker:enter(app, { adventure_stage = stage })
 		picker:frame(app, 0)
-		choose_roof_cards(picker, roof_replay_cards)
+		choose_roof_cards(picker, stage == 42 and GoldRoof.cards(true) or roof_replay_cards)
 		assert(SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage)
 		local battle = setmetatable({}, { __index = Battle })
 		battle:enter(app, SWITCH.params)
 		local w = battle.world
-		local waves = stage == 39 and 30 or 20
+		local waves = stage <= 38 and 20 or stage <= 40 and 30 or 40
 		check(("二周目第 %d 关保留花盆，十五秒后出怪"):format(stage),
-			#w.plants == (stage == 37 and 25 or 15) and w.wave_clock.countdown == 15)
-		finish_adventure(battle, nil, defend_four_flags)
+			#w.plants == (stage == 37 and 25 or 15) and w.wave_clock.countdown == 15 and not w.gold_lesson)
+		local defend = stage == 42 and GoldRoof.defense(w, true) or defend_four_flags
+		finish_adventure(battle, nil, defend)
 		Save.reset()
 		check(("二周目第 %d 关打完 %d 波，通关记录可重读"):format(stage, waves),
 			w.state == "won" and #w.level.waves == waves and w.next_wave == waves + 1

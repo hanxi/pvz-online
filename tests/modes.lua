@@ -428,12 +428,14 @@ do
 		end
 	end
 	local roof_opening = {
-		{ count = 10, pots = 25, pool = "NormalZombie,ConeZombie" },
-		{ count = 10, pots = 15, pool = "NormalZombie,ConeZombie,PogoZombie" },
-		{ count = 20, pots = 15, pool = "NormalZombie,ConeZombie,BucketZombie" },
+		{ stage = 37, count = 10, pots = 25, pool = "NormalZombie,ConeZombie" },
+		{ stage = 38, count = 10, pots = 15, pool = "NormalZombie,ConeZombie,PogoZombie" },
+		{ stage = 39, count = 20, pots = 15, pool = "NormalZombie,ConeZombie,BucketZombie" },
+		{ stage = 40, count = 20, pots = 15, pool = "NormalZombie,ConeZombie,BucketZombie,DoorZombie,LadderZombie,BucketNutZombie" },
+		{ stage = 42, count = 30, pots = 15, pool = "NormalZombie,ConeZombie,BucketZombie,SuperPogoZombie,CatapultZombie" },
 	}
-	for offset, spec in ipairs(roof_opening) do
-		local stage = 36 + offset
+	for _, spec in ipairs(roof_opening) do
+		local stage = spec.stage
 		for round = 1, 3 do
 			local level = assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), { 1 }, false))
 			check_adventure_waves(stage, round, spec.count, level)
@@ -441,7 +443,9 @@ do
 			for _, item in ipairs(level.pre) do pots = pots and item.id == "Pot" end
 			check(("第 %d 关第 %d 周目使用屋顶花盆与本关候选"):format(stage, round),
 				level.sceneKey == "Roof" and level.roof_rules and level.sun == 300 and not level.conveyor
-				and not level.opening_hint and #level.pre == spec.pots and pots
+				and #level.pre == spec.pots and pots
+				and level.opening_hint == (stage == 42 and round == 1 and "adventure.gold_intro" or nil)
+				and (level.gold_lesson ~= nil) == (stage == 42 and round == 1)
 				and table.concat(level.wave_pool or {}, ",") == spec.pool)
 		end
 	end
@@ -476,7 +480,7 @@ do
 	for _, kind in ipairs(Adventure.assets(lesson22).usePlant) do loaded_plants[kind] = true end
 	check("第 22 关只带豌豆射手也会预载三线水草射手", loaded_plants.Threekelp)
 	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14, 16, 17, 18, 19, 20, 21, 23, 25, 26, 27,
-		28, 29, 31, 32, 33, 34, 36, 37, 38, 39 }) do
+		28, 29, 31, 32, 33, 34, 36, 37, 38, 39, 40 }) do
 		local picks = not Adventure.is_conveyor(stage) and { 1 } or nil
 		local world = World.new(assert(Adventure.plan(stage, stage - 1, picks)))
 		local first_opening = advance_until_event(world, "wave", 1, 16)

@@ -517,16 +517,8 @@ end
 local function fortieth_lawn()
 	return {
 		sun = 300, seed = 20270117, pre = roof_pots(2, 4, 6),
-		waves = {
-			{ at = 24, list = { "NormalZombie" }, rows = { 2 } },
-			{ at = 49, list = { "ConeZombie", "NormalZombie" }, rows = { 3, 1 } },
-			{ at = 72, list = { "LadderZombie", "BucketZombie" }, rows = { 2, 4 } },
-			{ at = 94, list = { "FlagZombie", "DoorZombie", "NormalZombie" }, rows = { 1, 3, 5 }, big = true },
-			{ at = 118, list = { "BucketNutZombie", "ConeZombie" }, rows = { 4, 5 } },
-			{ at = 146, list = { "DoorZombie", "LadderZombie" }, rows = { 3, 2 } },
-			{ at = 176, list = { "FlagZombie", "LadderZombie", "BucketNutZombie", "ConeZombie", "NormalZombie" },
-				rows = { 3, 2, 4, 1, 5 }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie", "LadderZombie", "BucketNutZombie" },
 	}
 end
 
@@ -553,16 +545,8 @@ end
 local function forty_second_lawn()
 	return {
 		sun = 300, seed = 20270119, pre = roof_pots(2, 4, 6),
-		waves = {
-			{ at = 25, list = { "NormalZombie" }, rows = { 4 } },
-			{ at = 51, list = { "ConeZombie", "BucketZombie" }, rows = { 1, 5 } },
-			{ at = 74, list = { "FlagZombie", "CatapultZombie", "SuperPogoZombie" }, rows = { 3, 2, 4 }, big = true },
-			{ at = 105, list = { "NormalZombie", "ConeZombie" }, rows = { 5, 3 } },
-			{ at = 134, list = { "FlagZombie", "SuperPogoZombie", "BucketZombie" }, rows = { 1, 3, 2 }, big = true },
-			{ at = 163, list = { "CatapultZombie", "NormalZombie" }, rows = { 4, 5 } },
-			{ at = 199, list = { "FlagZombie", "SuperPogoZombie", "CatapultZombie", "ConeZombie", "BucketZombie" },
-				rows = { 1, 3, 2, 4, 5 }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "SuperPogoZombie", "CatapultZombie" },
 	}
 end
 
