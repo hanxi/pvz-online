@@ -389,6 +389,22 @@ if rigs.FootballZombie then
 	check("橄榄球僵尸掉帽后不再绘制头盔", actor.sprite_overrides and actor.sprite_overrides[7352] == 0)
 end
 
+for _, kind in ipairs({ "JackboxZombie", "SuperJackboxZombie" }) do
+	if rigs[kind] then
+		local zombie = { id = 1, kind = kind, state = "pop", metal = true }
+		local world = { plants = {}, zombies = { zombie } }
+		actors:update(world, 0)
+		local actor = actors.zombies[1].rig
+		check(kind .. " 持匣开箱时保留道具部件", not actor.sprite_overrides)
+		zombie.metal, zombie.state = false, "walk"
+		actors:update(world, 0)
+		local hidden = actor.sprite_overrides
+		check(kind .. " 缴械后隐藏盒身、摇柄和弹出的玩偶",
+			hidden and hidden[20247] == 0 and hidden[13405] == 0 and hidden[15114] == 0
+			and hidden[16326] == 0 and hidden[16158] == 0 and hidden[18017] == nil)
+	end
+end
+
 if rigs.BungiZombie then
 	local grab_time = require("src.battle.rules").bungi_grab_time
 	local zombie = { id = 1, kind = "BungiZombie", state = "walk", bungi_timer = grab_time + 1 / 60 }

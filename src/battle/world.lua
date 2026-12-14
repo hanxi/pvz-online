@@ -1269,7 +1269,7 @@ function World:equipment_target(col, row, slot)
 	if part.kind == "fertilizer" then
 		return self:fertilizer_candidate(col, row)
 	end
-	local fusions = part.kind == "bucket" and Rules.bucket_fusions or part.kind == "helmet" and Rules.helmet_fusions
+	local fusions = Rules.equipment_fusions[part.kind]
 	local plant = self:plant_at(col, row)
 	while plant do
 		if part.kind == "machine" then
@@ -2126,7 +2126,8 @@ end
 
 -- 受伤和被移除分开，调用方可先处理魅惑、啃咬事件和攻击状态。
 local function damage_plant(self, plant, damage, reason)
-	if plant.lily_crop == "DoomShroom" or plant.kind == "Squash" and plant.squash_started then
+	if plant.kind == "PickaxeStar" or plant.lily_crop == "DoomShroom"
+		or plant.kind == "Squash" and plant.squash_started then
 		return
 	end
 	local guard
@@ -3212,7 +3213,11 @@ function World:zombie_explode(zombie, reason)
 			local plant = self.plants[i]
 			if jackbox then
 				if plant.kind ~= "SpikeRock" and in_circle(self, plant, zombie, 200 / 135) then
-					targets[#targets + 1] = plant
+					-- 玩偶匣爆炸时，玩偶南瓜保护同格的所有种植层。
+					local shell = self:plant_at(plant.col, plant.row)
+					if not shell or shell.kind ~= "JackboxPumpkin" then
+						targets[#targets + 1] = plant
+					end
 				end
 			elseif math.abs(plant.x - zombie.x) <= self.board.cw * 1.5
 				and math.abs(plant.y - zombie.y) <= self.board.ch * 1.5 then
@@ -4672,6 +4677,7 @@ function World:fire_projectile(plant, def, phase)
 			cattail_target = opts.cattail_target,
 			magnetic = plant.kind == "MagnetCactus" or plant.kind == "MagnetStar",
 			iron_star = plant.kind == "IronStar" or nil,
+			star_weapon = opts.star_weapon,
 			air_target = opts.air_target or def.air_target,
 			air_only = opts.air_only,
 			charm = def.charm == true,
@@ -4896,7 +4902,8 @@ function World:fire_projectile(plant, def, phase)
 				add(plant.row, { x_offset = offset })
 			end
 		end
-	elseif plant.kind == "StarFruit" or plant.kind == "MagnetStar" or plant.kind == "IronStar" then
+	elseif plant.kind == "StarFruit" or plant.kind == "MagnetStar" or plant.kind == "IronStar"
+		or plant.kind == "JackboxStar" or plant.kind == "PickaxeStar" then
 		local y = plant.y - self.board.ch * 0.45
 		for _, direction in ipairs(STAR_DIRECTIONS) do
 			if star_target(self, plant.x, y, direction[1], direction[2], math.huge) then
@@ -4905,8 +4912,9 @@ function World:fire_projectile(plant, def, phase)
 			end
 		end
 		if fired then
+			local weapon = plant.kind == "JackboxStar" and "jackbox" or plant.kind == "PickaxeStar" and "pickaxe" or nil
 			for _, direction in ipairs(STAR_DIRECTIONS) do
-				add(plant.row, { kind = "star", x = plant.x, y = y, vx = direction[1], vy = direction[2] })
+				add(plant.row, { kind = "star", x = plant.x, y = y, vx = direction[1], vy = direction[2], star_weapon = weapon })
 			end
 		end
 	elseif proj == "star" then
@@ -5002,7 +5010,7 @@ function World:summon_ally(plant, def)
 	return true
 end
 
-local function magnet_box_in_range(x, y, units_per_x, units_per_y, radius_sq, cx, cy, half_width, half_height)
+local function circle_overlaps_box(x, y, units_per_x, units_per_y, radius_sq, cx, cy, half_width, half_height)
 	local dx = math.max(0, math.abs(cx - x) - half_width) * units_per_x
 	local dy = math.max(0, math.abs(cy - y) - half_height) * units_per_y
 	return dx * dx + dy * dy <= radius_sq
@@ -5123,7 +5131,7 @@ local function update_magnet(self, plant, dt, basic)
 			end
 			if basic then
 				if math.abs(zombie.row - plant.row) <= rows
-					and magnet_box_in_range(center_x, center_y, units_per_x, units_per_y, radius_sq,
+					and circle_overlaps_box(center_x, center_y, units_per_x, units_per_y, radius_sq,
 						self:zombie_collision_box(zombie)) then
 					best, equipment = zombie, item
 					break
@@ -5144,7 +5152,7 @@ local function update_magnet(self, plant, dt, basic)
 				local ladder_x = ladder.x + 0.3 / units_per_x
 				local ladder_y = board:physics_y(ladder.x, ladder.y) - 0.6 / units_per_y
 				if whole_lawn or math.abs(ladder.row - plant.row) <= rows
-					and magnet_box_in_range(center_x, center_y, units_per_x, units_per_y, radius_sq,
+					and circle_overlaps_box(center_x, center_y, units_per_x, units_per_y, radius_sq,
 						ladder_x, ladder_y, 0.7315 / units_per_x, 0.343 / units_per_y) then
 					ladder_key, ladder_id = key, ladder
 				end
@@ -5175,9 +5183,17 @@ local function update_magnet(self, plant, dt, basic)
 		best.armor_hp = best.armor_hp - best.armor2_hp
 		best.armor2_hp = 0
 	end
-	local second_item = ladder_key and "ladder" or equipment == "second" and Rules.magnet_second_items[best.kind]
-	if basic and not self.iz and second_item then
-		spawn_equipment(self, second_item, plant, plant)
+	local item_kind = ladder_key and "ladder" or equipment == "second" and Rules.magnet_second_items[best.kind]
+		or equipment == "tool" and Rules.magnet_tool_items[best.kind]
+	if basic and not self.iz and item_kind then
+		spawn_equipment(self, item_kind, plant, plant)
+	end
+	if item_kind == "jackbox" then
+		-- 光爆可能打死刚失去玩偶匣的小丑王，此时不会触发持匣亡语。
+		best.metal = false
+		if best.jackbox_open_left then
+			best.jackbox_open_left, best.state = nil, "walk"
+		end
 	end
 	local target = ladder_id or best
 	if light and light >= 2 then
@@ -6637,6 +6653,23 @@ local function move_cannon_projectile(board, p, progress)
 	end
 end
 
+function World:explode_jackbox_star(p, hit)
+	local board = self.board
+	local units_per_x, units_per_y = 1.35 / board.cw, board:unity_row_height() / board.ch
+	local y = board:physics_y(p.x, p.y)
+	local row = hit and hit.row or p.row
+	emit(self, { type = "explode", x = p.x, y = p.y })
+	for i = 1, #self.zombies do
+		local zombie = self.zombies[i]
+		if zombie.row == row and flat_target(self, zombie, false)
+			and not zombie.big_jump_vy and not zombie.bungi_timer and zombie.kind ~= "ZombieBoss2"
+			and (zombie == hit or circle_overlaps_box(p.x, y, units_per_x, units_per_y, 1.5 ^ 2,
+				self:zombie_collision_box(zombie))) then
+			damage_zombie(self, zombie, p.dmg, "bomb")
+		end
+	end
+end
+
 function World:update_projectiles(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	for i = #self.projectiles, 1, -1 do
@@ -6763,6 +6796,12 @@ function World:update_projectiles(dt)
 					p.x, p.y = to_x, to_y
 				end
 			end
+		elseif p.star_weapon and p.vx > 0 and self.board:roof_land_height(p.x) < 0 then
+			-- 屋顶坡面会减去右向位移乘 0.22，星弹以零相对高度出膛。
+			if p.star_weapon == "jackbox" then
+				self:explode_jackbox_star(p)
+			end
+			table.remove(self.projectiles, i)
 		elseif p.kind == "star" or p.radial then
 			local step = Rules.pea_speed * dt
 			local hit, at = star_target(self, p.x, p.y, p.vx, p.vy, step)
@@ -6773,9 +6812,14 @@ function World:update_projectiles(dt)
 			if blocked then
 				table.remove(self.projectiles, i)
 			elseif hit then
-				-- 铁星在命中时把当前二类防具韧性加入普通伤害，无论飞行方向。
-				local damage = p.iron_star and p.dmg + hit.armor2_hp or p.dmg
-				damage_zombie(self, hit, damage, p.kind, not p.iron_star and p.vx < 0, p)
+				if p.star_weapon == "jackbox" then
+					self:explode_jackbox_star(p, hit)
+				else
+					-- 铁星把二类防具韧性加入伤害，矿工星也按普通防具顺序结算。
+					local damage = p.iron_star and p.dmg + hit.armor2_hp or p.dmg
+					local bypass = not p.iron_star and p.star_weapon ~= "pickaxe" and p.vx < 0
+					damage_zombie(self, hit, damage, p.kind, bypass, p)
+				end
 				table.remove(self.projectiles, i)
 			elseif p.x < self.board.left - 80 or p.x > self.board.right + 80
 				or p.y < self.board.top - 80 or p.y > self.board.bottom + 80 then
@@ -7063,7 +7107,7 @@ function World:update_kirov_bombs(dt)
 			for _, plant in ipairs(self.plants) do
 				if plant.row == bomb.row and targetable(plant, true) and math.abs(plant.x - bomb.x) <= radius then
 					local top = self:plant_at(plant.col, plant.row)
-					if not (top and top ~= plant and top.layer == "Pumpkin") then
+					if not (top and (top.kind == "JackboxPumpkin" or top ~= plant and top.layer == "Pumpkin")) then
 						hits[#hits + 1] = plant
 					end
 				end
@@ -9157,6 +9201,7 @@ function World:hash()
 			mix(q(p.vx))
 			mix(q(p.vy))
 			if p.iron_star then mix(1) end
+			if p.star_weapon then mix(code_of(p.star_weapon)) end
 		end
 		if p.kind == "sun_pea" or p.sun_on_hit then
 			mix(p.sun_on_hit and 1 or 0)

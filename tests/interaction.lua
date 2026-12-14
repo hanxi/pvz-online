@@ -2389,6 +2389,118 @@ do
 		and not wind.magnet_item and w:equipment_at(recovered.x, recovered.y) == recovered)
 end
 
+H.section("磁吸玩偶匣和矿工镐")
+do
+	for _, case in ipairs({
+		{ "JackboxZombie", "jackbox", "MagnetPumpkin", "JackboxPumpkin" },
+		{ "SuperJackboxZombie", "jackbox", "MagnetStar", "JackboxStar" },
+		{ "MinerZombie", "pickaxe", "MagnetPumpkin", "PickaxePumpkin" },
+		{ "MinerZombie", "pickaxe", "MagnetStar", "PickaxeStar" },
+	}) do
+		local zombie_kind, item_kind, base, result = table.unpack(case)
+		local w = H.world({ scene = "NightPool", sun = 0, pre = {
+			{ id = "Magnetshroom", col = 2, row = 1 },
+			{ id = "WallNut", col = 3, row = 1 },
+			{ id = base, col = 4, row = 1 },
+		} })
+		local magnet = w:plant_at(2, 1)
+		local z = H.spawn(w, zombie_kind, 1)
+		z.x = w.board:col_center(3)
+		if item_kind == "jackbox" then
+			z.jackbox_open_left, z.state = 0.3, "pop"
+		end
+		H.tick_once(w)
+		local part = magnet.magnet_item
+		H.check(zombie_kind .. " 被吸走的装备可以拾取",
+			part and part.kind == item_kind and not z.metal and w:equipment_at(part.x, part.y) == part)
+		H.check(zombie_kind .. " 被吸走装备后中断原动作",
+			item_kind == "jackbox" and not z.jackbox_open_left and z.state ~= "pop"
+			or item_kind == "pickaxe" and z.miner_phase == "surprise")
+		H.check(result .. " 可用拾取命令拿到装备",
+			part and Host.apply_cmd(w, { k = "pick_machine_fragment", id = part.id, slot = 1 }))
+		H.check("普通坚果不消耗 " .. item_kind,
+			part and not Host.apply_cmd(w, { k = "use_machine_fragment", col = 3, row = 1, slot = 1 })
+			and w.held_equipment[1] == part)
+		H.check(result .. " 可用装备命令完成融合",
+			Host.apply_cmd(w, { k = "use_machine_fragment", col = 4, row = 1, slot = 1 })
+			and w:plant_at(4, 1).kind == result and not w.held_equipment[1] and #w.equipment == 0)
+	end
+	local w = H.world({ scene = "NightPool", pre = { { id = "MagnetBlover", col = 2, row = 1 } } })
+	local wind = w:plant_at(2, 1)
+	local miner = H.spawn(w, "MinerZombie", 5)
+	miner.x = w.board:col_center(9)
+	H.tick(w, 0.5)
+	local recovered = wind.magnet_item
+	H.check("磁力三叶草从远处吸走矿工镐", recovered and recovered.kind == "pickaxe" and not miner.metal)
+	H.tick(w, 1)
+	H.check("磁力三叶草消化完把矿工镐放回场上", recovered and not recovered.magnet
+		and not wind.magnet_item and w:equipment_at(recovered.x, recovered.y) == recovered)
+end
+
+do
+	local w = H.world({ scene = "Night", pre = {
+		{ id = "WallNut", col = 4, row = 2 },
+		{ id = "JackboxPumpkin", col = 4, row = 2 },
+		{ id = "SunFlower", col = 5, row = 2 },
+		{ id = "PickaxeStar", col = 4, row = 3 },
+	} })
+	local shell = w:plant_at(4, 2)
+	local pickaxe = w:plant_at(4, 3)
+	local z = H.spawn(w, "JackboxZombie", 2)
+	z.x = shell.x
+	w:zombie_explode(z, "jackbox")
+	H.check("玩偶爆炸只保护玩偶南瓜所在格", shell.hp == shell.max_hp
+		and shell.on.hp == shell.on.max_hp and not w:plant_at(5, 2))
+	H.check("矿工杨桃免疫爆炸造成的一般受伤", pickaxe.hp == pickaxe.max_hp)
+	w.kirov_bombs[1] = { row = 2, x = shell.x, time = Rules.kirov.fall }
+	w:update_kirov_bombs(1 / 60)
+	H.check("玩偶南瓜也能保护同格植物免受飞艇炸弹", #w.kirov_bombs == 0
+		and shell.hp == shell.max_hp and shell.on.hp == shell.on.max_hp)
+end
+
+do
+	for _, kind in ipairs({ "JackboxStar", "PickaxeStar" }) do
+		local w = H.world({ scene = "Night", pre = { { id = kind, col = 5, row = 2 } } })
+		local plant = w:plant_at(5, 2)
+		local direct = H.spawn(w, "DoorZombie", 2)
+		local nearby = H.spawn(w, "NormalZombie", 2)
+		local other_row = H.spawn(w, "NormalZombie", 3)
+		local outside = H.spawn(w, "NormalZombie", 2)
+		direct.x, nearby.x = plant.x - 60, plant.x - 150
+		other_row.x = direct.x
+		outside.x = direct.x - w.board.cw * 2
+		local hit_hp, armor_hp, near_hp, other_hp = direct.hp, direct.armor2_hp, nearby.hp, other_row.hp
+		H.check(kind .. " 从正常攻击入口发射", w:fire_projectile(plant, Rules.plants[kind]))
+		H.eq(kind .. " 保持五向各发一颗", #w.projectiles, 5)
+		for _ = 1, 15 do
+			w:update_projectiles(1 / 60)
+		end
+		H.eq(kind .. " 正常结算直击伤害", direct.hp, hit_hp - 40)
+		H.eq(kind .. " 向后飞行也先打铁门", direct.armor2_hp, armor_hp - 40)
+		H.eq(kind .. " 同行范围伤害", nearby.hp, near_hp - (kind == "JackboxStar" and 40 or 0))
+		H.eq(kind .. " 不伤及邻行", other_row.hp, other_hp)
+		H.eq(kind .. " 不伤及同行半径以外的僵尸", outside.hp, outside.max_hp)
+		H.eq(kind .. " 直击只触发一次爆炸", #H.events(w, "explode"), kind == "JackboxStar" and 1 or 0)
+	end
+end
+
+do
+	for _, kind in ipairs({ "JackboxStar", "PickaxeStar" }) do
+		local w = H.world({ scene = "Roof", pre = { { id = kind, col = 3, row = 2 } } })
+		local plant = w:plant_at(3, 2)
+		local nearby = H.spawn(w, "NormalZombie", 2)
+		local other_row = H.spawn(w, "NormalZombie", 3)
+		nearby.x, other_row.x = plant.x - 50, plant.x + 40
+		local blasts = kind == "JackboxStar" and 2 or 0
+		H.check(kind .. " 在斜坡上正常发射", w:fire_projectile(plant, Rules.plants[kind]))
+		w:update_projectiles(1 / 60)
+		H.eq(kind .. " 的两颗右向星落地后的爆炸次数", #H.events(w, "explode"), blasts)
+		H.eq(kind .. " 的左向和上下方向星星继续飞行", #w.projectiles, 3)
+		H.eq(kind .. " 的落地伤害使用子弹所在行", nearby.hp, nearby.max_hp - 40 * blasts)
+		H.eq(kind .. " 落地不伤及邻行", other_row.hp, other_row.max_hp)
+	end
+end
+
 do
 	local w = H.world({ scene = "Day", deck = { "WallNut", "Pumpkin", "Umbrellaleaf" } })
 	local target = H.plant(w, "WallNut", 3, 3)

@@ -1044,31 +1044,38 @@ function M.assets(level)
 			end
 		end
 	end
-	local can_pull_bucket = available.Magnetshroom or available.LaternMagnet or available.SeaMagnet or available.MagnetBlover
-	local bucket
-	for kind in pairs(seen) do
-		if Rules.bucket_drop_zombies[kind] or can_pull_bucket and Rules.bucket_carriers[kind] then
-			bucket = true
-			break
-		end
-	end
-	if bucket then
-		-- 铁桶道具与铁桶僵尸共用贴图，融合产物无需事先带卡。
-		add_zombies({ "BucketZombie" })
-		for material, fused in pairs(Rules.bucket_fusions) do
+	local function add_equipment_fusions(item)
+		for material, fused in pairs(Rules.equipment_fusions[item]) do
 			if available[material] and Rules.plants[fused] then
 				plants[#plants + 1] = fused
 				available[fused] = true
 			end
 		end
 	end
+	local can_magnet = available.Magnetshroom or available.LaternMagnet or available.SeaMagnet or available.MagnetBlover
+	local recoverable = {}
+	for kind in pairs(seen) do
+		if Rules.bucket_drop_zombies[kind] or can_magnet and Rules.bucket_carriers[kind] then
+			recoverable.bucket = true
+		end
+		local tool = can_magnet and Rules.magnet_tool_items[kind]
+		if tool then
+			recoverable[tool] = true
+		end
+	end
+	if recoverable.bucket then
+		-- 铁桶道具与铁桶僵尸共用贴图，融合产物无需事先带卡。
+		add_zombies({ "BucketZombie" })
+		add_equipment_fusions("bucket")
+	end
 	if seen.TallNutFootballZombie or seen.FootballZombie or available.PresentZombie then
 		-- 橄榄帽道具复用普通橄榄球僵尸的防具部件。
 		add_zombies({ "FootballZombie" })
-		for material, fused in pairs(Rules.helmet_fusions) do
-			if available[material] and Rules.plants[fused] then
-				plants[#plants + 1] = fused
-			end
+		add_equipment_fusions("helmet")
+	end
+	for _, tool in ipairs({ "jackbox", "pickaxe" }) do
+		if recoverable[tool] then
+			add_equipment_fusions(tool)
 		end
 	end
 	return {

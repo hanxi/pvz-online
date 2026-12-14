@@ -35,6 +35,7 @@ local HIDE_DOOR = { [15974] = 0, [15804] = 0, [16433] = 0, [16595] = 0 }
 local HIDE_FOOTBALL_HELMET = { [7352] = 0 }
 local HIDE_KIROV_BOMB = { [24078] = 0 }
 local HIDE_MINER_PICKAXE = { [23568] = 0 }
+local HIDE_JACKBOX = { [20247] = 0, [13405] = 0, [15114] = 0, [16326] = 0, [16158] = 0 }
 -- 离手后移除巨人骨架上原先挂着的小鬼和白绳，罐子继续留在身上。
 local HIDE_CARRIED_IMP = {
 	[7966] = 0, [22033] = 0, [7959] = 0, [9290] = 0, [13247] = 0,
@@ -451,6 +452,8 @@ function Actors:update(world, dt)
 				actor.rig.sprite_overrides = zombie.kirov_reload_left and HIDE_KIROV_BOMB or nil
 			elseif zombie.kind == "MinerZombie" then
 				actor.rig.sprite_overrides = not zombie.metal and HIDE_MINER_PICKAXE or nil
+			elseif Rules.magnet_tool_items[zombie.kind] == "jackbox" then
+				actor.rig.sprite_overrides = not zombie.metal and HIDE_JACKBOX or nil
 			elseif zombie.kind == "IronGargantuar" then
 				local damaged = not zombie.metal or zombie.hp * 3 <= zombie.max_hp * 2
 				actor.rig.sprite_overrides = damaged and IRON_GARGANTUAR_DAMAGED or IRON_GARGANTUAR_INTACT

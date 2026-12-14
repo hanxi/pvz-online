@@ -248,6 +248,10 @@ local DICT = {
 		["battle.ladder_target"] = "这里的植物无法用扶梯修补",
 		["battle.door_hint"] = "用回收的铁门修补铁桶坚果等植物",
 		["battle.door_target"] = "这里的植物无法用铁门修补",
+		["battle.jackbox_hint"] = "选择磁性南瓜或磁性杨桃使用玩偶匣",
+		["battle.jackbox_target"] = "这里的植物无法使用玩偶匣",
+		["battle.pickaxe_hint"] = "选择磁性南瓜或磁性杨桃使用矿工镐",
+		["battle.pickaxe_target"] = "这里的植物无法使用矿工镐",
 		["adventure.save_failed"] = "进度保存失败",
 		["adventure.save_retry"] = "重试保存",
 
@@ -560,6 +564,10 @@ local DICT = {
 		["battle.ladder_target"] = "Plants here cannot be repaired with the ladder",
 		["battle.door_hint"] = "Use the recovered screen door to repair an Iron-nut or another compatible plant",
 		["battle.door_target"] = "Plants here cannot be repaired with the screen door",
+		["battle.jackbox_hint"] = "Use the jack-in-the-box on a magnetic pumpkin or starfruit",
+		["battle.jackbox_target"] = "Plants here cannot use the jack-in-the-box",
+		["battle.pickaxe_hint"] = "Use the pickaxe on a magnetic pumpkin or starfruit",
+		["battle.pickaxe_target"] = "Plants here cannot use the pickaxe",
 		["adventure.save_failed"] = "Could not save progress",
 		["adventure.save_retry"] = "Retry saving",
 

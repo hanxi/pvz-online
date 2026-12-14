@@ -242,7 +242,14 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 
 磁力菇与三叶草可双向融合。`MagnetBlover.Start`（`0x214ac08`）把首次吸取的倒计时设为 0.5 秒，并将后续消化时间设为 1 秒。APK 中控制器 `MagnetBlover` 的 `blow` 动画（pathId 3990）在 0.383333 秒调用 `AnimBlow`。该方法调用 `FogMgr.Blown`，对飞行中的僵尸添加吹风效果，并安排吹风后 10 秒退场。Lua 在第 23 帧触发吹风，僵尸的吹风反应沿用当前三叶草的结算方式。 [磁力三叶草](https://wiki.biligame.com/pvzrh/磁力三叶草)
 
-`SearchZombieWithIron`（`0x214b03c`）按战场僵尸列表顺序寻找第一件可吸取的敌方装备，列表中无目标时搜索已架设的扶梯。Lua 的梯子以格号从小到大选取。目标充足且不加速时，可在 0.5、1.5 至 9.5 秒共吸十次。`ConsumeIron`（`0x214b3f4`）调用 `Bucket.DropFromMagnet` 将吸附的铁器放回战场，Lua 已接入其中的铁桶、铁门和普通扶梯。
+`SearchZombieWithIron`（`0x214b03c`）按战场僵尸列表顺序寻找第一件可吸取的敌方装备，列表中无目标时搜索已架设的扶梯。Lua 的梯子以格号从小到大选取。目标充足且不加速时，可在 0.5、1.5 至 9.5 秒共吸十次。`ConsumeIron`（`0x214b3f4`）调用 `Bucket.DropFromMagnet` 将吸附的铁器放回战场，Lua 已接入铁桶、铁门、普通扶梯、玩偶匣和矿工镐。
+
+### 玩偶匣和矿工镐的回收与融合
+
+- `Magnetshroom.TryAttrackZombie` 的玩偶匣分支（`0x214e5e4`）取消尚未结算的开箱动作，用 `BucketType=2` 回收玩偶匣。矿工镐分支（`0x214e718`）使用 `BucketType=3`。矿工自行出土时在 `MinerZombie.Rise` 的 `0x2285820` 清除可吸取的矿工镐。Lua 可直接拾取磁力植物吸附的道具，磁力三叶草消化后也会把道具留在战场。 [玩偶匣融合配方](https://wiki.biligame.com/pvzrh/玩偶匣/融合配方) · [矿工镐融合配方](https://wiki.biligame.com/pvzrh/矿工镐/融合配方)
+- `Bucket..cctor` 在 `0x206f238–0x206f308` 登记四条冒险可用配方。磁性南瓜（1092）使用玩偶匣或矿工镐后成为玩偶南瓜（1098）或矿工南瓜（1099）。磁性杨桃（1093）使用同样的道具后成为玩偶杨桃（1094）或矿工杨桃（1095）。融合消耗道具，保留植物所在格和叠层。
+- `JackboxPumpkin.TakeDamage` 在 `0x213faac` 跳过 `DamageType.JackboxExplode`。Lua 在普通开箱和飞艇炸弹的范围伤害中保护玩偶南瓜所在格，矿工杨桃的 `TakeDamage`（`0x22094a0`）直接返回。 [玩偶南瓜](https://wiki.biligame.com/pvzrh/玩偶南瓜) · [矿工杨桃](https://wiki.biligame.com/pvzrh/矿工杨桃)
+- 玩偶杨桃和矿工杨桃每 1.5 秒各向五个方向发射一颗 40 伤害的星星。`Bullet_jackboxStar.HitZombie`（`0x26c4618`）调用 `SmallBomb`，伤害半径为 1.5 Unity 单位，行差为 0。同一次命中用一次范围伤害结算，`Bullet_pickaxeStar.HitZombie`（`0x20390e4`）只对单体结算普通伤害。屋顶横坐标小于 1.5 时，`Bullet.HitLandUpdate` 的 `0x26af440–0x26af49c` 从相对高度减去右向位移的 0.22 倍，下降到零以下便调用落地。玩偶星的 `HitLand`（`0x26c474c`）按星弹所在行爆炸，矿工星触地消失。Lua 按 60 Hz 结算，星弹沿用项目的统一出膛点，坡顶边缘的逐帧落点仍待实机对照。 [玩偶杨桃](https://wiki.biligame.com/pvzrh/玩偶杨桃) · [子弹与特效](https://wiki.biligame.com/pvzrh/机制/子弹与特效)
 
 ### 铁桶的掉落和使用
 

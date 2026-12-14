@@ -519,6 +519,12 @@ Rules.helmet_fusions = {
 	IronFume = "HelmetFume",
 	UltimatePortalSniper = "UltimateHelmetGatling",
 }
+Rules.equipment_fusions = {
+	bucket = Rules.bucket_fusions,
+	helmet = Rules.helmet_fusions,
+	jackbox = { MagnetPumpkin = "JackboxPumpkin", MagnetStar = "JackboxStar" },
+	pickaxe = { MagnetPumpkin = "PickaxePumpkin", MagnetStar = "PickaxeStar" },
+}
 Rules.helmet_carriers = { FootballZombie = true, TallNutFootballZombie = true }
 Rules.lily_crops = {
 	SunFlower = true, WallNut = true, FumeShroom = true, DoomShroom = true,
@@ -551,6 +557,7 @@ Rules.lily_fusions = {
 	{ "Jalapeno", "TorchWood", "JalaTorch" },
 }
 Rules.magnet_second_items = { DoorZombie = "door", IronPeaDoorZombie = "door", LadderZombie = "ladder" }
+Rules.magnet_tool_items = { JackboxZombie = "jackbox", SuperJackboxZombie = "jackbox", MinerZombie = "pickaxe" }
 Rules.zombie_gift = {
 	land = "RandomPlusZombie",
 	water = { "ZombieDuck", "ConeZombieDuck", "BucketZombieDuck" },
