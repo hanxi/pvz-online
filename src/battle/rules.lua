@@ -34,6 +34,7 @@ local FALLBACK_ZOMBIES = {
 }
 
 local Rules = {}
+Rules.grave_rise = { duration = 3 / 3.5, depth_in_rows = 3 / 1.56 }
 Rules.bungi_grab_time = 41 / 60
 Rules.umbrella_block_time = 45 / 60
 Rules.basketball = { flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5 / 1.56 }

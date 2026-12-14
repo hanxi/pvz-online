@@ -3169,18 +3169,44 @@ function World:spawn_wave(wave)
 	end
 	local pool = wave.grave_pool
 	if pool and #pool > 0 then
+		local rising = self.level.grave_rise and {}
 		-- 墓碑按行列顺序出怪，回放与同种子重试保持一致。
 		for row = 1, self.board.rows do
 			for col = 1, self.board.cols do
 				local grave = self:feature_at(col, row)
 				if grave and grave.kind == "grave" then
-					spawn(pool[self.rng(#pool)], row, self.board:col_center(col))
+					local kind = pool[self.rng(#pool)]
+					local x = self.board:col_center(col)
+					if rising then
+						rising[#rising + 1] = { kind = kind, row = row, x = x }
+					else
+						spawn(kind, row, x)
+					end
 				end
 			end
+		end
+		if rising and #rising > 0 then
+			self.grave_rise = { items = rising, at = self.time, wave = number }
 		end
 	end
 	self.next_wave = number + 1
 	return health
+end
+
+function World:finish_grave_rise()
+	local rise = self.grave_rise
+	if not rise or self.time + 1e-9 < rise.at + Rules.grave_rise.duration then
+		return
+	end
+	self.grave_rise = nil
+	-- 等模型到达地面才加入碰撞、受击和行走。
+	for _, item in ipairs(rise.items) do
+		local zombie = self:spawn_zombie(item.kind, item.row)
+		if zombie then
+			zombie.wave, zombie.x = rise.wave, item.x
+			emit(self, { type = "spawn", kind = zombie.kind, row = zombie.row })
+		end
+	end
 end
 
 function World:clear_lesson_tile(col, row)
@@ -7464,6 +7490,17 @@ function World:hash()
 			end
 		end
 	end
+	if self.grave_rise then
+		local rise = self.grave_rise
+		mix(q(rise.at))
+		mix(rise.wave)
+		mix(#rise.items)
+		for _, item in ipairs(rise.items) do
+			mix(code_of(item.kind))
+			mix(item.row)
+			mix(q(item.x))
+		end
+	end
 	mix(#self.zombies)
 	for _, z in ipairs(self.zombies) do
 		mix(code_of(z.kind))
@@ -7829,6 +7866,9 @@ function World:tick(dt)
 	end
 
 	self:update_waves(dt)
+	if self.grave_rise then
+		self:finish_grave_rise()
+	end
 	self:update_plants(dt)
 	self:update_projectiles(dt)
 	self:update_kirov_bombs(dt)
@@ -7864,7 +7904,7 @@ function World:tick(dt)
 				emit(self, { type = "lose" })
 			end
 		elseif self.next_wave > #self.level.waves
-			and self:alive_zombies() == 0 and #self.kirov_bombs == 0 then
+			and self:alive_zombies() == 0 and #self.kirov_bombs == 0 and not self.grave_rise then
 			self.state = "won"
 			emit(self, { type = "win" })
 		end

@@ -266,12 +266,16 @@ do
 		"NormalZombie,ConeZombie,PaperZombie,FootballZombie,PolevaulterZombie",
 		"NormalZombie,ConeZombie,BucketZombie,PaperZombie,FootballZombie,PolevaulterZombie",
 		"NormalZombie,ConeZombie,BucketZombie,PaperZombie,FootballZombie,DancerPolZombie",
+		"NormalZombie,ConeZombie,BucketZombie,PaperZombie,FootballZombie,DancerPolZombie,JacksonZombie",
+		"NormalZombie,ConeZombie,BucketZombie,PaperZombie,TallNutFootballZombie,DancerPolZombie,JacksonZombie",
+		"NormalZombie,ConeZombie,BucketZombie,PaperZombie,TallNutFootballZombie,DollDiamond,TallIceNutZombie,DoorZombie,FootballZombie",
 	}
 	for stage, roster in ipairs(opening_pool) do
 		for round = 1, 3 do
 			local picks = stage == 1 and round == 1 and { 1, 3 } or { 1 }
 			local level = assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), picks, false))
-			local first_count = stage >= 13 and 20 or stage >= 10 and 10 or ((stage - 1) // 3 + 1) * 10
+			local first_count = stage >= 16 and 30 or stage >= 13 and 20 or stage >= 10 and 10
+				or ((stage - 1) // 3 + 1) * 10
 			check_adventure_waves(stage, round, first_count, level)
 			if stage == 4 then
 				check(("冒险第 4 关第 %d 周目手套教学按周目开启"):format(round),
@@ -297,6 +301,11 @@ do
 					(level.puff_lesson ~= nil) == (stage == 10 and round == 1)
 					and (level.night_lesson ~= nil) == ((stage == 13 or stage == 15) and round == 1))
 			end
+			if stage >= 16 then
+				check(("冒险第 %d 关第 %d 周目开场空场，首周目展示提示"):format(stage, round),
+					#(level.pre or {}) == 0 and not level.adventure_hint
+					and (level.opening_hint ~= nil) == (round == 1))
+			end
 			if round == 1 then
 				local valid = table.concat(level.wave_pool or {}, ",") == roster
 				local allowed = { NormalZombie = true, FlagZombie = true }
@@ -310,7 +319,7 @@ do
 			end
 		end
 	end
-	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14 }) do
+	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14, 16, 17, 18 }) do
 		local world = World.new(assert(Adventure.plan(stage, stage - 1, { 1 })))
 		local first_opening = advance_until_event(world, "wave", 1, 16)
 		local second_opening = advance_until_event(world, "wave", 2, 31)

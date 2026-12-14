@@ -302,6 +302,13 @@ function M:enter(app, params)
 	self.board = self.level.board or require("src.core.board").legacy()
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
+	self.grave_rise_clips = nil
+	if has_clip and self.level.grave_rise then
+		self.grave_rise_clips = {}
+		for row = 1, self.board.rows do
+			self.grave_rise_clips[row] = matclip.rect(config.design.w, self.board:row_bottom(row))
+		end
+	end
 	self.lesson_panel = (self.level.pea_lesson or self.level.kelp_lesson or self.level.heat_lesson
 		or self.level.lumos_lesson or self.level.magnet_lesson or self.level.glove_lesson or self.level.puff_lesson
 		or self.level.night_lesson or self.level.practice)
@@ -802,6 +809,24 @@ local function draw_ground_features(self, batch, world)
 			end
 		end
 	end
+end
+
+local function draw_grave_rise(self, batch)
+	local rise = self.world.grave_rise
+	if not rise or not self.grave_rise_clips then return end
+	local board = self.board
+	local remaining = 1 - (self.world.time - rise.at) / Rules.grave_rise.duration
+	local depth = board.ch * Rules.grave_rise.depth_in_rows * remaining
+	local clipped_row
+	for _, item in ipairs(rise.items) do
+		if item.row ~= clipped_row then
+			if clipped_row then batch:add(matclip.rect()) end
+			clipped_row = item.row
+			batch:add(self.grave_rise_clips[clipped_row], 0, 0)
+		end
+		self.actors:draw_ghost(batch, item.kind, item.x, board:row_bottom(item.row) + depth, true)
+	end
+	if clipped_row then batch:add(matclip.rect()) end
 end
 
 -- 每行的割草机/清洁车骨架实例（懒建：骨架数据与部件包都要到齐才能建）。
@@ -1791,6 +1816,7 @@ function M:frame(app, t)
 		draw_ladders(self, batch, self.world)
 	end
 	self.actors:draw_zombies(batch, self.world)
+	draw_grave_rise(self, batch)
 	draw_zombie_status(self, batch, self.world)
 	draw_dirt(self, batch)
 	draw_rolling_balls(batch, self.world)

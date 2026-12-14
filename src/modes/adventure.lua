@@ -214,21 +214,9 @@ local function sixteenth_lawn()
 	return {
 		sun = 150,
 		seed = 20261224,
-		features = {
-			{ kind = "grave", col = 8, row = 2 },
-			{ kind = "grave", col = 9, row = 4 },
-		},
-		waves = {
-			{ at = 18, list = { "NormalZombie" }, rows = { 4 } },
-			{ at = 40, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 1 } },
-			{ at = 64, list = { "BucketZombie", "PaperZombie" }, rows = { 3, 5 } },
-			{ at = 89, list = { "FlagZombie", "PaperZombie", "ConeZombie" }, rows = { 1, 3, 4 }, big = true },
-			{ at = 113, list = { "FootballZombie", "NormalZombie" }, rows = { 2, 5 } },
-			{ at = 143, list = { "FlagZombie", "DancerPolZombie", "PaperZombie" }, rows = { 3, 5, 1 }, big = true },
-			{ at = 174, list = { "BucketZombie", "NormalZombie", "ConeZombie" }, rows = { 4, 3, 2 } },
-			{ at = 208, list = { "FlagZombie", "ConeZombie", "JacksonZombie", "NormalZombie" },
-				rows = { 5, 4, 1, 3 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "PaperZombie",
+			"FootballZombie", "DancerPolZombie", "JacksonZombie" },
 	}
 end
 
@@ -236,22 +224,9 @@ local function seventeenth_lawn()
 	return {
 		sun = 150,
 		seed = 20261225,
-		features = {
-			{ kind = "grave", col = 8, row = 1 },
-			{ kind = "grave", col = 7, row = 3 },
-			{ kind = "grave", col = 9, row = 5 },
-		},
-		waves = {
-			{ at = 17, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 42, list = { "ConeZombie", "NormalZombie" }, rows = { 5, 2 } },
-			{ at = 67, list = { "PaperZombie", "BucketZombie" }, rows = { 1, 4 } },
-			{ at = 95, list = { "FlagZombie", "DancerPolZombie", "ConeZombie" }, rows = { 2, 5, 3 }, big = true },
-			{ at = 121, list = { "TallNutFootballZombie", "NormalZombie" }, rows = { 4, 1 } },
-			{ at = 151, list = { "FlagZombie", "JacksonZombie", "PaperZombie" }, rows = { 5, 2, 3 }, big = true },
-			{ at = 181, list = { "BucketZombie", "DancerPolZombie", "NormalZombie" }, rows = { 3, 1, 5 } },
-			{ at = 215, list = { "FlagZombie", "TallNutFootballZombie", "PaperZombie", "ConeZombie" },
-				rows = { 3, 5, 2, 4 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "PaperZombie",
+			"TallNutFootballZombie", "DancerPolZombie", "JacksonZombie" },
 	}
 end
 
@@ -259,23 +234,9 @@ local function eighteenth_lawn()
 	return {
 		sun = 150,
 		seed = 20261226,
-		pre = { { id = "FumeShroom", col = 5, row = 3 } },
-		features = {
-			{ kind = "grave", col = 9, row = 1 },
-			{ kind = "grave", col = 7, row = 4 },
-			{ kind = "grave", col = 8, row = 5 },
-		},
-		waves = {
-			{ at = 16, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 41, list = { "ConeZombie", "NormalZombie" }, rows = { 2, 5 } },
-			{ at = 65, list = { "DoorZombie", "PaperZombie" }, rows = { 4, 1 } },
-			{ at = 92, list = { "FlagZombie", "BucketZombie", "TallIceNutZombie" }, rows = { 5, 2, 3 }, big = true },
-			{ at = 120, list = { "DollDiamond", "NormalZombie" }, rows = { 4, 1 } },
-			{ at = 147, list = { "FlagZombie", "FootballZombie", "DoorZombie" }, rows = { 3, 5, 2 }, big = true },
-			{ at = 176, list = { "TallNutFootballZombie", "ConeZombie", "PaperZombie" }, rows = { 4, 1, 5 } },
-			{ at = 213, list = { "FlagZombie", "TallIceNutZombie", "DollDiamond", "BucketZombie", "NormalZombie" },
-				rows = { 1, 3, 5, 2, 4 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "PaperZombie",
+			"TallNutFootballZombie", "DollDiamond", "TallIceNutZombie", "DoorZombie", "FootballZombie" },
 	}
 end
 
@@ -816,10 +777,12 @@ local stages = {
 	{ level = thirteenth_lawn, scene = "Night", graves = true, rewards = { "ScaredyShroom" }, night_lesson = FERTILIZER_LESSON },
 	{ level = fourteenth_lawn, scene = "Night", graves = true, rewards = { "IceShroom" } },
 	{ level = fifteenth_lawn, scene = "Night", graves = true, rewards = { "DoomShroom" }, night_lesson = FREEZE_LESSON },
-	{ level = sixteenth_lawn, scene = "Night", rewards = { "PresentZombie" },
-		hint = "adventure.doom_lesson", pause_for_hint = true },
-	{ level = seventeenth_lawn, scene = "Night", rewards = { "GloomShroom" }, hint = "adventure.helmet_lesson", pause_for_hint = true },
-	{ level = eighteenth_lawn, scene = "Night", rewards = { "LilyPad" }, hint = "adventure.gloom_lesson", pause_for_hint = true },
+	{ level = sixteenth_lawn, scene = "Night", graves = true, rewards = { "PresentZombie" },
+		first_opening_hint = "adventure.doom_lesson" },
+	{ level = seventeenth_lawn, scene = "Night", graves = true, rewards = { "GloomShroom" },
+		first_opening_hint = "adventure.helmet_lesson" },
+	{ level = eighteenth_lawn, scene = "Night", graves = true, rewards = { "LilyPad" },
+		first_opening_hint = "adventure.gloom_lesson" },
 	{ level = nineteenth_lawn, scene = "Pool", rewards = { "Squash" }, hint = "adventure.pool_lesson", pause_for_hint = true },
 	{ level = twentieth_lawn, scene = "Pool", rewards = { "ThreePeater" } },
 	{ level = twenty_first_lawn, scene = "Pool", rewards = { "Tanglekelp" } },
@@ -1023,6 +986,7 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.board = Board.of(level.sceneKey)
 	if spec.graves then
 		level.features = Build.classic_graves(level.board, level.seed)
+		level.grave_rise = true
 		level.waves[#level.waves].grave_pool = { "NormalZombie", "ConeZombie", "BucketZombie" }
 	end
 	level.mushrooms_awake = true

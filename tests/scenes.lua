@@ -54,6 +54,11 @@ package.loaded["soluna.material.quad"] = {
 		return { w = w, h = h, c = c }
 	end,
 }
+package.loaded["soluna.material.clip"] = {
+	rect = function(w, h)
+		return { clip = true, w = w, h = h }
+	end,
+}
 package.loaded["soluna.material.text"] = {
 	styles = function()
 		return {}
@@ -1711,27 +1716,70 @@ do
 		advance_to(1020)
 		check("第 17 秒首波出怪并结束提示", w.next_wave == 2 and not w.puff_lesson)
 	end
-	for stage = 10, 12 do
-		local grave_wave = require("src.battle.world").new(assert(Adventure.plan(stage, stage - 1, { 1 })))
+	for stage = 10, 18 do
+		local grave_battle
+		local grave_wave
+		if stage == 10 then
+			grave_battle = setmetatable({}, { __index = Battle })
+			grave_battle:enter(app, { adventure_stage = stage, picks = { 1 } })
+			grave_battle.intro_active = false
+			grave_wave = grave_battle.world
+		else
+			grave_wave = World.new(assert(Adventure.plan(stage, stage - 1, { 1 })))
+		end
 		local removed = grave_wave.level.features[1]
 		grave_wave:clear_feature(removed.col, removed.row)
 		grave_wave:spawn_wave(grave_wave.level.waves[1])
-		check(("第 %d 关首波没有墓碑僵尸"):format(stage), #grave_wave.zombies == #grave_wave.level.waves[1].list)
+		check(("第 %d 关首波没有墓碑僵尸"):format(stage),
+			not grave_wave.grave_rise and #grave_wave.zombies == #grave_wave.level.waves[1].list)
 		grave_wave.next_wave = #grave_wave.level.waves
 		local final = grave_wave.level.waves[grave_wave.next_wave]
-		local first_grave = #grave_wave.zombies + #final.list + 1
+		local before = #grave_wave.zombies
 		grave_wave:spawn_wave(final)
-		local valid = #grave_wave.zombies == first_grave + #grave_wave.level.features - 2
+		local rise = grave_wave.grave_rise
+		check(("第 %d 关末旗先让每座尚存墓碑各冒出一只"):format(stage),
+			rise and #rise.items == #grave_wave.level.features - 1 and #grave_wave.zombies == before + #final.list)
+		grave_wave.zombies = {}
+		if grave_battle then
+			local add = fake_batch.add
+			local clips, count, valid = {}, 0, true
+			fake_batch.add = function(batch, prim, ...)
+				if type(prim) == "table" and prim.clip then
+					if prim.h then
+						clips[#clips + 1] = prim.h
+					else
+						valid = valid and #clips > 0
+						clips[#clips] = nil
+					end
+				end
+				return add(batch, prim, ...)
+			end
+			grave_battle.actors.draw_ghost = function(_, _, kind, x, y, zombie)
+				count = count + 1
+				local expected = rise.items[count]
+				local ground = expected and grave_wave.board:row_bottom(expected.row)
+				valid = valid and expected and zombie and kind == expected.kind and x == expected.x
+					and ground < y and #clips == 2 and clips[2] == ground
+			end
+			grave_battle.paused = true
+			grave_battle:frame(app, 0)
+			fake_batch.add = add
+			check("墓碑出土模型按行裁剪，绘制完恢复裁剪栈", valid and count == #rise.items and #clips == 0)
+		end
+		for _ = 1, 51 do grave_wave:tick(1 / 60) end
+		check(("第 %d 关出土期间没有可交战目标也不会提前胜利"):format(stage),
+			#grave_wave.zombies == 0 and grave_wave.state == "playing")
+		grave_wave:tick(1 / 60)
+		local valid = not grave_wave.grave_rise and #grave_wave.zombies == #grave_wave.level.features - 1
 		local seen = {}
-		for i = first_grave, #grave_wave.zombies do
-			local z = grave_wave.zombies[i]
+		for _, z in ipairs(grave_wave.zombies) do
 			local col = grave_wave.board:cell_at(z.x, grave_wave.board:row_bottom(z.row) - 1)
 			local stone = col and grave_wave:feature_at(col, z.row)
 			valid = valid and stone and not seen[stone]
 				and (z.kind == "NormalZombie" or z.kind == "ConeZombie" or z.kind == "BucketZombie")
 			if stone then seen[stone] = true end
 		end
-		check(("第 %d 关末旗每个尚存墓碑只出一只普僵、路障或铁桶"):format(stage), valid)
+		check(("第 %d 关出土后各墓碑生成一只普僵、路障或铁桶"):format(stage), valid)
 	end
 	finish_adventure(night_battle)
 	check("第 10 关通关解锁大喷菇", first_reward(night_battle) == "FumeShroom"
@@ -1935,51 +1983,130 @@ do
 		end
 		return count
 	end
-	local tough_zombies = {
-		BucketZombie = true, PaperZombie = true, FootballZombie = true, DancerPolZombie = true,
-		JacksonZombie = true, TallNutFootballZombie = true, TallIceNutZombie = true,
-		DollDiamond = true, DollGold = true, DollSilver = true,
-	}
-	local function late_night_defense(w)
-		local reserve_for_doom = w:plant_price("DoomShroom") ~= nil
-		for _, row in ipairs({ 3, 2, 4, 1, 5 }) do
-			if w:plant(1, row, "SunFlower") then
-				return
+	-- 两列大喷菇守住主线，后排补火力处理舞王的跨行伴舞。
+	local function defend_late_night(w, puff_secondary)
+		local rows = { 3, 2, 4, 1, 5 }
+		local pressure, nearest = {}, {}
+		local board = w.board
+		for _, z in ipairs(w.zombies) do
+			if z.state ~= "die" and not z.charmed then
+				local row = z.row
+				pressure[row] = (pressure[row] or 0) + z.hp
+				if not nearest[row] or z.x < nearest[row].x then nearest[row] = z end
 			end
 		end
-		for _, zombie in ipairs(w.zombies) do
-			if zombie.state ~= "die" and not zombie.charmed and tough_zombies[zombie.kind] then
-				local col, row = w.board:cell_at(zombie.x, zombie.y - 1)
-				if col and (zombie.kind == "JacksonZombie" or zombie.hp > 1800)
-					and (w:plant(col, row, "DoomShroom") or w:plant(col - 1, row, "DoomShroom")) then
-					return
-				end
-				if col and col <= 7 and zombie.hp <= 1800
-					and (not reserve_for_doom or col <= 2 or w.sun >= 275)
-					and (w:plant(col, row, "CherryBomb") or w:plant(col - 1, row, "CherryBomb")) then
-					return
-				end
-				if col and col <= 7 and (not reserve_for_doom or zombie.hp > 1800 or col <= 3)
-					and w:plant(col - 1, row, "HypnoShroom") then
-					return
-				end
-			end
+		local function plant_in(kind, col, row, back_only)
+			return w:plant(col, row, kind) or w:plant(col - 1, row, kind)
+				or not back_only and w:plant(col + 1, row, kind)
 		end
-		for _, zombie in ipairs(w.zombies) do
-			if zombie.state ~= "die" and not zombie.charmed then
-				local row = zombie.row
-				for col = 6, 2, -1 do
-					if zombie.x > w.board:col_center(col) + 30 and w:plant(col, row, "SmallPuff") then
-						return
+		for _, row in ipairs(rows) do
+			local z = nearest[row]
+			if z then
+				for _, col in ipairs({ 3, 4, 1, 2 }) do
+					local gun = w:plant_at(col, row)
+					if gun and gun.kind == "DoomFume" and z.x > gun.x + 10
+						and (z.x < board:col_center(7.3) or pressure[row] >= 2000) then
+						if w:fire_doom_fume(col, row) then return end
+						if z.x < board:col_center(6.1) and w:fertilize(col, row) then return end
 					end
 				end
-				if (not reserve_for_doom or w.sun >= 200)
-					and (w:plant(2, row, "ScaredyShroom") or w:plant(3, row, "FumeShroom")
-						or w:plant(5, row, "WallNut")) then
-					return
+				local col = math.floor((z.x - board.left) / board.cw) + 1
+				if col <= 5 then
+					if col <= 2 then
+						if w:hammer(math.floor(z.x), math.floor(z.y - board.ch * 0.45)) then return end
+						if plant_in("HypnoShroom", col, row) then return end
+					end
+					if z.hp >= 680 and plant_in("HypnoShroom", col - 1, row, true) then return end
+					if (col <= 3 or pressure[row] >= 550) and plant_in("CherryBomb", col, row) then return end
+					if (col <= 3 or pressure[row] >= 1000) and plant_in("DoomShroom", col, row) then return end
+					if col <= 3 then
+						if plant_in("IceShroom", col, row) then return end
+						if w:plant(col - 1, row, "TallNut") or w:plant(col - 1, row, "WallNut") then return end
+					end
 				end
 			end
 		end
+		-- 先用零费小喷菇叠阳光菇，主副卡各有一次独立机会。
+		local function puff(col, row)
+			return w:plant(col, row, "SmallPuff") or w:plant(col, row, "SmallPuff", puff_secondary)
+		end
+		for _, row in ipairs(rows) do
+			local at = w:plant_at(2, row)
+			if at and at.kind == "SmallPuff" and at.on and at.on.on then
+				if w:plant(2, row, "SunFlower") then return end
+			elseif (not at or at.kind == "SmallPuff") and puff(2, row) then return end
+		end
+		for _, row in ipairs(rows) do
+			if w.time < 70 and w:plant(1, row, "SunFlower") then return end
+			if w.time >= 70 and w.sun >= 175 and w:plant(1, row, "FumeShroom") then return end
+		end
+		for _, row in ipairs(rows) do
+			local z = nearest[row]
+			if z and z.x < board:col_center(9) then
+				local fume = w:plant_at(3, row)
+				if fume and fume.kind == "FumeShroom" and w:plant(3, row, "DoomShroom") then return end
+				if not fume and w:plant(3, row, "FumeShroom") then return end
+				if w:plant(5, row, "WallNut") then return end
+				if w:plant(5, row, "TallNut") then return end
+				if w:plant(4, row, "WallNut") or w:plant(4, row, "TallNut") then return end
+				if z.x > board:col_center(5) + 60 and puff(5, row) then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			local fume = w:plant_at(3, row)
+			if fume and fume.kind == "FumeShroom" and w:plant(3, row, "DoomShroom") then return end
+			if not fume and w:plant(3, row, "FumeShroom") then return end
+		end
+		for _, row in ipairs(rows) do
+			local p = w:plant_at(4, row)
+			if p and p.kind == "Melonpult" and w:plant(4, row, "IceShroom") then return end
+			if not p and w:plant(4, row, "Melonpult") then return end
+		end
+		for _, row in ipairs(rows) do
+			local fume = w:plant_at(4, row)
+			if fume and fume.kind == "FumeShroom" and w:plant(4, row, "DoomShroom") then return end
+			if not fume and w:plant(4, row, "FumeShroom") then return end
+			if fume and fume.kind == "FumeShroom" and w:plant(4, row, "IceShroom") then return end
+		end
+		for _, row in ipairs(rows) do
+			if w:plant(5, row, "WallNut") then return end
+			for _, col in ipairs({ 5, 4 }) do
+				if w:plant(col, row, "TallNut") then return end
+				local wall = w:plant_at(col, row)
+				if wall and wall.hp < wall.max_hp * 0.45 and w:fertilize(col, row) then return end
+			end
+			local z = nearest[row]
+			if z and z.x > board:col_center(5) + 60 and puff(5, row) then return end
+		end
+		for _, row in ipairs(rows) do
+			local p = w:plant_at(1, row)
+			if p and p.kind == "SunFlower" and w:plant(1, row, "SunFlower") then return end
+			if p and p.kind == "TwinFlower" and w:plant(1, row, "WallNut") then return end
+		end
+	end
+
+	local function late_night_picks(stage, replay)
+		local deck = {
+			SunFlower = true, CherryBomb = true, WallNut = true, TallNut = true,
+			SmallPuff = true, FumeShroom = true, IceShroom = true, DoomShroom = true,
+			HypnoShroom = not replay, Melonpult = replay,
+		}
+		local picks = {}
+		local puff_secondary
+		local cleared = stage - 1 + (replay and 45 or 0)
+		for index, card in ipairs(Adventure.cards(cleared, stage)) do
+			if deck[card.kind] and (not card.secondary or card.kind == "SmallPuff") then
+				picks[#picks + 1] = index
+				if card.secondary then puff_secondary = #picks end
+			end
+		end
+		return picks, assert(puff_secondary)
+	end
+
+	local function finish_late_night(battle, puff_secondary)
+		finish_adventure(battle, nil, function(w)
+			defend_late_night(w, puff_secondary)
+		end)
 	end
 	Save.reset()
 	local fourteenth_battle = setmetatable({}, { __index = Battle })
@@ -2059,9 +2186,9 @@ do
 		and sixteenth_battle.hud.cards[9].kind == "DoomShroom")
 	sixteenth_battle.intro_active = false
 	sixteenth_battle:frame(app, 0.25)
-	check("第 16 关首次查看融合提示时战斗暂停",
-		sixteenth_battle.tips and night16.time == 0)
-	sixteenth_battle:mouse_button(app, 0, 1, 960, 540)
+	check("第 16 关开场提示期间计时继续，可操作卡片",
+		sixteenth_battle.toast and sixteenth_battle.level.opening_hint == "adventure.doom_lesson"
+		and night16.time > 0 and night16.next_wave == 1)
 	night16.sun = 200
 	local plant_x, plant_y = night16.board:col_center(3), night16.board:row_bottom(4) - night16.board.ch / 2
 	for _, kind in ipairs({ "FumeShroom", "DoomShroom" }) do
@@ -2084,8 +2211,9 @@ do
 	check("点击第 16 关毁灭大喷菇后先播放动作", practice.hp == practice.max_hp)
 	sixteenth_battle.host:advance()
 	check("第 16 关手动喷击击中远处同行目标", practice.state == "die" and night16:plant_at(3, 4) == doom_fume)
-	sixteenth_battle:enter(app, sixteenth)
-	finish_adventure(sixteenth_battle, nil, late_night_defense)
+	local picks16, puff16 = late_night_picks(16)
+	sixteenth_battle:enter(app, { adventure_stage = 16, picks = picks16 })
+	finish_late_night(sixteenth_battle, puff16)
 	check("通关第 16 关可选择僵尸盲盒主副卡", first_reward(sixteenth_battle) == "PresentZombie"
 		and Save.adventure_cleared() == 16 and Adventure.cards(16)[33].cost == -100
 		and Adventure.cards(16)[34].cost == -200)
@@ -2096,9 +2224,9 @@ do
 	local helmet_lesson = seventeenth_battle.world
 	seventeenth_battle.intro_active = false
 	seventeenth_battle:frame(app, 0.25)
-	check("第 17 关首次显示橄榄帽教学并暂停出怪", seventeenth_battle.tips and helmet_lesson.time == 0
-		and seventeenth_battle.level.adventure_hint == "adventure.helmet_lesson")
-	seventeenth_battle:mouse_button(app, 0, 1, 960, 540)
+	check("第 17 关开场提醒橄榄帽用法，首波计时继续",
+		seventeenth_battle.toast and helmet_lesson.time > 0
+		and seventeenth_battle.level.opening_hint == "adventure.helmet_lesson")
 	local board = helmet_lesson.board
 	local nut_x, nut_y = board:col_center(4), board:row_bottom(2) - board.ch / 2
 	helmet_lesson.sun = 200
@@ -2108,7 +2236,7 @@ do
 		seventeenth_battle.host:advance()
 	end
 	local tall = helmet_lesson:plant_at(4, 2)
-	check("关闭教学后可从卡槽种下高坚果", not seventeenth_battle.tips and tall and tall.kind == "TallNut")
+	check("开场提示期间可从卡槽种下高坚果", tall and tall.kind == "TallNut")
 	local carrier = helmet_lesson:spawn_zombie("TallNutFootballZombie", 2)
 	carrier.x = board:col_center(8)
 	helmet_lesson.projectiles = {
@@ -2128,25 +2256,26 @@ do
 		check("实战把帽子放到高坚果上即可免费融合", armored and armored.kind == "TallNutFootball"
 			and not helmet_lesson.held_equipment[1] and helmet_lesson.sun == sun)
 	end
-	check("重玩第 17 关跳过首次橄榄帽提示", not assert(Adventure.plan(17, 17, { 15 })).adventure_hint)
+	check("重玩第 17 关跳过首次橄榄帽提示", not assert(Adventure.plan(17, 17, { 15 })).opening_hint)
 
 	local night17_picks = { 3, 5, 7, 19, 21, 23, 27, 31, 33, 34 }
 	seventeenth_battle:enter(app, { adventure_stage = 17, picks = night17_picks })
 	local night17 = seventeenth_battle.world
 	check("第 17 关继续夜战三旗，盲盒进入出战卡槽", night17.board.key == "Night"
 		and flag_count(night17) == 3 and seventeenth_battle.hud.cards[9].kind == "PresentZombie")
-	seventeenth_battle:do_cmd { k = "plant", p = "PresentZombie", col = 9, row = 3, card = 9 }
+	seventeenth_battle:do_cmd { k = "plant", p = "PresentZombie", col = 3, row = 3, card = 9 }
 	seventeenth_battle.host:advance()
 	check("实战放下盲盒加 100 阳光并生成敌人，副卡仍可用", night17.sun == 250
 		and night17.zombies[1].kind == "RandomPlusZombie" and night17:cooldown_left("PresentZombie", 9) > 49
-		and night17:can_plant(8, 3, "PresentZombie", false, 10))
-	seventeenth_battle:do_cmd { k = "plant", p = "PresentZombie", col = 8, row = 3, card = 10 }
+		and night17:can_plant(4, 3, "PresentZombie", false, 10))
+	seventeenth_battle:do_cmd { k = "plant", p = "PresentZombie", col = 4, row = 3, card = 10 }
 	seventeenth_battle.host:advance()
 	check("盲盒副卡加 200 阳光并独立冷却", night17.sun == 450 and #night17.zombies == 2
 		and night17:cooldown_left("PresentZombie", 10) > 49)
 	-- 选卡与使用盲盒已验，整关另用常规守法通关。
-	seventeenth_battle:enter(app, { adventure_stage = 17, picks = night17_picks })
-	finish_adventure(seventeenth_battle, nil, late_night_defense)
+	local picks17, puff17 = late_night_picks(17)
+	seventeenth_battle:enter(app, { adventure_stage = 17, picks = picks17 })
+	finish_late_night(seventeenth_battle, puff17)
 	check("第 17 关通关解锁忧郁菇", first_reward(seventeenth_battle) == "GloomShroom"
 		and Save.adventure_cleared() == 17)
 
@@ -2157,21 +2286,29 @@ do
 	local night18 = eighteenth_battle.world
 	eighteenth_battle.intro_active = false
 	eighteenth_battle:frame(app, 0.25)
-	check("第 18 关首次展示紫卡说明时暂停出怪", eighteenth_battle.tips and night18.time == 0)
-	eighteenth_battle:mouse_button(app, 0, 1, 960, 540)
-	check("第 18 关预置可升级的大喷菇，三旗且可选忧郁菇", flag_count(night18) == 3
-		and night18:plant_at(5, 3).kind == "FumeShroom" and not night18:can_plant(4, 3, "GloomShroom")
-		and night18:can_plant(5, 3, "GloomShroom"))
-	local purple = eighteenth_battle.hud.cards[10]
-	eighteenth_battle:mouse_button(app, 0, 1, purple.x + purple.w / 2, purple.y + purple.h / 2)
-	eighteenth_battle:mouse_button(app, 0, 1, night18.board:col_center(5), night18.board:row_bottom(3) - night18.board.ch / 2)
-	eighteenth_battle.host:advance()
+	check("第 18 关开场紫卡提示不暂停，草坪没有预置植物",
+		eighteenth_battle.toast and night18.time > 0 and #night18.plants == 0
+		and eighteenth_battle.level.opening_hint == "adventure.gloom_lesson")
+	check("第 18 关三旗，忧郁菇主卡只能升级已有大喷菇",
+		flag_count(night18) == 3 and eighteenth_battle.hud.cards[10].kind == "GloomShroom"
+		and not night18:can_plant(5, 3, "GloomShroom"))
+	-- 单独核对两张卡的真实结算，整关测试仍从 150 阳光的空场开局。
+	night18.sun = 200
+	local upgrade_x = night18.board:col_center(5)
+	local upgrade_y = night18.board:row_bottom(3) - night18.board.ch / 2
+	for _, index in ipairs({ 5, 10 }) do
+		local card = eighteenth_battle.hud.cards[index]
+		eighteenth_battle:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
+		eighteenth_battle:mouse_button(app, 0, 1, upgrade_x, upgrade_y)
+		eighteenth_battle.host:advance()
+	end
 	local purple_cd = night18:cooldown_left("GloomShroom", 10)
-	check("忧郁菇卡支付 125 阳光原位升级并进入 30 秒冷却", night18.sun == 25
+	check("玩家先种大喷菇再支付 125 阳光升级，忧郁菇进入 30 秒冷却", night18.sun == 0
 		and night18:plant_at(5, 3).kind == "GloomShroom"
 		and purple_cd > 29.98 and purple_cd <= 30)
-	eighteenth_battle:enter(app, { adventure_stage = 18, picks = night18_picks })
-	finish_adventure(eighteenth_battle, nil, late_night_defense)
+	local picks18, puff18 = late_night_picks(18)
+	eighteenth_battle:enter(app, { adventure_stage = 18, picks = picks18 })
+	finish_late_night(eighteenth_battle, puff18)
 	check("第 18 关通关解锁睡莲，重启后保留", first_reward(eighteenth_battle) == "LilyPad")
 	Save.reset()
 	check("读档可选睡莲", Save.adventure_cleared() == 18 and Adventure.cards(18)[37].kind == "LilyPad")
@@ -4479,26 +4616,37 @@ do
 	for progress = 47, 54 do
 		assert(Save.complete_adventure(progress))
 	end
-	for stage = 10, 15 do
+	for stage = 10, 18 do
 		local replay_picker = setmetatable({}, { __index = SeedSelect })
 		replay_picker:enter(app, { adventure_stage = stage })
 		replay_picker:frame(app, 0)
-		local deck = { SunFlower = true, PeaShooter = true, SmallPuff = true, FumeShroom = true,
-			Gravebuster = true, Melonpult = true, WallNut = true, CherryBomb = true, HypnoShroom = true }
-		if stage >= 13 then
-			deck.FumeShroom, deck.Gravebuster = nil, nil
-			deck.IceShroom, deck.DoomShroom, deck.Jalapeno = true, true, true
-		end
-		for i, card in ipairs(replay_picker.cards) do
-			if not card.secondary and deck[card.kind] then
-				click_button(replay_picker, replay_picker.options[i])
+		local puff_secondary
+		if stage >= 16 then
+			local picks
+			picks, puff_secondary = late_night_picks(stage, true)
+			for _, index in ipairs(picks) do
+				click_button(replay_picker, replay_picker.options[index])
+			end
+		else
+			local deck = { SunFlower = true, PeaShooter = true, SmallPuff = true, FumeShroom = true,
+				Gravebuster = true, Melonpult = true, WallNut = true, CherryBomb = true, HypnoShroom = true }
+			if stage >= 13 then
+				deck.FumeShroom, deck.Gravebuster = nil, nil
+				deck.IceShroom, deck.DoomShroom, deck.Jalapeno = true, true, true
+			end
+			for i, card in ipairs(replay_picker.cards) do
+				if not card.secondary and deck[card.kind] then
+					click_button(replay_picker, replay_picker.options[i])
+				end
 			end
 		end
 		click_button(replay_picker, replay_picker.buttons[#replay_picker.buttons])
 		local battle = setmetatable({}, { __index = Battle })
 		battle:enter(app, SWITCH.params)
 		local world = battle.world
-		if stage >= 13 then
+		if puff_secondary then
+			finish_late_night(battle, puff_secondary)
+		elseif stage >= 13 then
 			finish_adventure(battle, nil, defend_classic_night)
 		else
 			finish_adventure(battle, function(w)
@@ -4512,7 +4660,7 @@ do
 				end
 			end)
 		end
-		local wave_count = stage <= 12 and 20 or 30
+		local wave_count = stage >= 16 and 40 or stage >= 13 and 30 or 20
 		check(("二周目第 %d 关从选卡进入，打完 %d 波后保存且不重复解锁"):format(stage, wave_count),
 			battle.adventure_stage == stage and world.state == "won" and #world.level.waves == wave_count
 			and world.next_wave == wave_count + 1 and not world.level.puff_lesson
