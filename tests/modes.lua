@@ -379,10 +379,13 @@ do
 			"NormalZombie,ConeZombie",
 			"NormalZombie,ConeZombie,JackboxZombie",
 			"NormalZombie,ConeZombie,BalloonZombie,PaperZombie",
+			"NormalZombie,ConeZombie,BalloonZombie,PaperZombie,DoorZombie",
+			"NormalZombie,ConeZombie,KirovZombie,JackboxZombie,BucketZombie",
+			"NormalZombie,ConeZombie,PolevaulterZombie,JackboxZombie,MinerZombie,BalloonZombie",
 		}
 		for index, roster in ipairs(fog_rosters) do
 			local stage = index + 27
-			local first_count = stage == 30 and 20 or 10
+			local first_count = stage <= 29 and 10 or stage <= 31 and 20 or 30
 			for round = 1, 3 do
 				local level = assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), { 1 }, false))
 				check_adventure_waves(stage, round, first_count, level)
@@ -396,7 +399,7 @@ do
 				end
 				check(("第 %d 关第 %d 周目使用雾夜地形及本关候选"):format(stage, round),
 					valid and level.sceneKey == "NightPool" and level.sun == 150 and #(level.pre or {}) == 0
-					and (level.opening_hint ~= nil) == (stage == 28)
+					and (level.opening_hint ~= nil) == (stage == 28 or stage == 31)
 					and (level.lumos_lesson ~= nil) == (stage == 30 and round == 1))
 			end
 		end
@@ -407,9 +410,11 @@ do
 			fog.hammer_ready_at == nil and revisit.hammer_ready_at == 0 and revisit.lumos_lesson == 1)
 		check("首通第 30 关后重玩第 28 关可用锤子，仍显示开场提示",
 			earlier.hammer_ready_at == 0 and earlier.level.opening_hint ~= nil)
-		for _, kind in ipairs({ "FlagZombie", "JackboxZombie", "PaperZombie", "BalloonZombie", "NormalZombie" }) do
+		for _, kind in ipairs({ "FlagZombie", "JackboxZombie", "PaperZombie", "DoorZombie", "PolevaulterZombie",
+			"MinerZombie", "KirovZombie", "BucketZombie", "BalloonZombie", "NormalZombie" }) do
 			local wet = fog:row_all_water(fog:pick_wave_row(kind, { 7, 7, 0, 0, 7, 7 }))
-			check("雾夜泳池按地形分配路线 " .. kind, wet == (kind == "BalloonZombie" or kind == "NormalZombie"))
+			local def = Rules.zombies[kind]
+			check("雾夜泳池按地形分配路线 " .. kind, wet == (def.flying == true or def.water_form ~= nil))
 		end
 	end
 	local later_pool = World.new(assert(Adventure.plan(24, 23, { 1, 37 })))
@@ -442,7 +447,7 @@ do
 	local lesson22 = assert(Adventure.plan(22, 21, { 1 }))
 	for _, kind in ipairs(Adventure.assets(lesson22).usePlant) do loaded_plants[kind] = true end
 	check("第 22 关只带豌豆射手也会预载三线水草射手", loaded_plants.Threekelp)
-	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14, 16, 17, 18, 19, 20, 21, 23, 25, 26, 27, 28, 29 }) do
+	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14, 16, 17, 18, 19, 20, 21, 23, 25, 26, 27, 28, 29, 31, 32, 33 }) do
 		local picks
 		if stage ~= 27 then picks = { 1 } end
 		local world = World.new(assert(Adventure.plan(stage, stage - 1, picks)))

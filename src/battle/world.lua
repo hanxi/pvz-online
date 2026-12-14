@@ -2057,8 +2057,10 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 				kill_zombie(self, zombie, "drown")
 				return true
 			end
-			zombie.balloon_fall_at = self.time
-			if ground_armor > 0 then
+			if zombie.kind == "BalloonZombie" then
+				zombie.balloon_fall_left = Rules.balloon_fall.duration
+			else
+				zombie.balloon_fall_at = self.time
 				-- 坠落时写入固定的新防具，初始韧性倍率只作用于原来的血池。
 				zombie.armor_hp = ground_armor
 				zombie.hp = zombie.hp + ground_armor
@@ -6906,6 +6908,12 @@ function World:update_zombies(dt)
 				goto continue
 			end
 			local cold = z.slow_timer > 0 and COLD_SPEED or 1
+			if z.balloon_fall_left then
+				-- 气球防具已经消失，等坠落片段的 ChangeStatus 再恢复移动和啃咬。
+				local left = z.balloon_fall_left - dt * cold * (self.level.speed_mult or 1)
+				z.balloon_fall_left = left > 1e-9 and left or nil
+				goto continue
+			end
 			if z.jackbox_open_left then
 				z.jackbox_open_left = z.jackbox_open_left - dt * cold
 				if z.jackbox_open_left <= 1e-9 then
@@ -7703,6 +7711,7 @@ function World:hash()
 		end
 		mix(z.wave or 0)
 		mix(z.flying and 1 or 0)
+		if z.balloon_fall_left then mix(q(z.balloon_fall_left)) end
 		if has_jackbox(z.kind) then
 			mix(z.metal and 1 or 0)
 			mix(q(z.jackbox_timer))

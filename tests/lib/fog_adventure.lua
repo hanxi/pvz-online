@@ -14,7 +14,7 @@ function M.picks(stage, replay)
 		DoomShroom = true, LilyPad = true, Tanglekelp = true, SmallPuff = true, Jalapeno = true,
 	}
 	local secondary = { SunFlower = true }
-	if stage == 30 then
+	if stage == 30 or stage == 31 then
 		wanted.PeaShooter, wanted.CherryBomb, wanted.SmallPuff = nil, nil, nil
 		wanted.SeaShroom, wanted.Cactus = true, true
 		secondary.Cactus = true
@@ -55,6 +55,14 @@ local function defend(world, stage, replay, secondary)
 	for _, row in ipairs(all_rows) do
 		local z = air[row]
 		if z and z.x < board:col_center(10.5) then
+			if stage == 31 and z.x < board:col_center(8) then
+				for col = 6, 8 do
+					if world:plant(col, 2, "Blover") or world:plant(col, 5, "Blover") then return end
+				end
+				if z.x < board:col_center(5) and hammer(z) then return end
+				if board:is_water(row, 2) and z.x > board:col_center(2.5)
+					and world.sun >= 150 and place(2, row, "Cactus") then return end
+			end
 			local cover
 			for _, p in ipairs(world.plants) do
 				if p.row == row and (p.kind == "Cactus" or p.kind == "LanternCactus") and p.x < z.x then
@@ -83,6 +91,12 @@ local function defend(world, stage, replay, secondary)
 		if not world:plant_at(1, row) and (world:plant(1, row, "SunFlower")
 			or sunflower_secondary and world:plant(1, row, "SunFlower", sunflower_secondary)) then return end
 	end
+	if stage == 31 and world.sun >= 200 then
+		-- 水路预留防空格，避免海蘑菇占满左侧后只能用锤子击落。
+		for _, row in ipairs(wet) do
+			if place(2, row, "Cactus") then return end
+		end
+	end
 	for _, row in ipairs(all_rows) do
 		local z = front[row]
 		if z and z.x < board:col_center(10.5) then
@@ -100,7 +114,7 @@ local function defend(world, stage, replay, secondary)
 					if world:plant(col - 1, r, "CherryBomb") or world:plant(col, r, "CherryBomb") then return end
 				end
 				if col <= 4 and hammer(z) then return end
-				if replay and stage == 30 and col <= 5 and board:is_water(row, col) and hammer(z) then return end
+				if (stage == 31 or replay and stage == 30) and col <= 5 and board:is_water(row, col) and hammer(z) then return end
 				if board:is_water(row, col - 1) and world:plant(col - 1, row, "LilyPad") then return end
 			end
 			if col <= 5 then
@@ -111,11 +125,11 @@ local function defend(world, stage, replay, secondary)
 			end
 		end
 	end
-	if stage == 30 and replay then
+	if stage == 31 or stage == 30 and replay then
 		for _, row in ipairs(wet) do
 			for col = 1, 3 do
 				local p = world:plant_at(col, row)
-				if not p and world:plant(col, row, "SeaShroom")
+				if not p and (stage ~= 31 or col ~= 2) and world:plant(col, row, "SeaShroom")
 					or p and p.kind == "SeaShroom" and world:plant(col, row, "SunFlower") then return end
 			end
 		end

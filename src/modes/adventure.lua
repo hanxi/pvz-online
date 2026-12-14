@@ -380,15 +380,8 @@ local function thirty_first_lawn()
 	return {
 		sun = 150,
 		seed = 20270108,
-		waves = {
-			{ at = 22, list = { "NormalZombie" }, rows = { 4 } },
-			{ at = 50, list = { "DoorZombie", "ConeZombie" }, rows = { 5, 3 } },
-			{ at = 78, list = { "BalloonZombie", "PaperZombie" }, rows = { 2, 6 } },
-			{ at = 105, list = { "FlagZombie", "DoorZombie", "ConeZombie" }, rows = { 1, 2, 4 }, big = true },
-			{ at = 137, list = { "NormalZombie", "PaperZombie" }, rows = { 3, 5 } },
-			{ at = 176, list = { "FlagZombie", "DoorZombie", "BalloonZombie", "ConeZombie", "NormalZombie" },
-				rows = { 6, 2, 5, 4, 1 }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "BalloonZombie", "PaperZombie", "DoorZombie" },
 	}
 end
 
@@ -396,17 +389,8 @@ local function thirty_second_lawn()
 	return {
 		sun = 150,
 		seed = 20270109,
-		waves = {
-			{ at = 21, list = { "NormalZombie" }, rows = { 4 } },
-			{ at = 47, list = { "ConeZombie", "NormalZombie" }, rows = { 6, 2 } },
-			{ at = 72, list = { "FlagZombie", "KirovZombie", "ConeZombie" }, rows = { 2, 5, 3 }, big = true },
-			{ at = 96, list = { "JackboxZombie", "NormalZombie" }, rows = { 1, 4 } },
-			{ at = 121, list = { "BucketZombie", "ConeZombie" }, rows = { 3, 5 } },
-			{ at = 145, list = { "FlagZombie", "NormalZombie", "BucketZombie" }, rows = { 1, 3, 6 }, big = true },
-			{ at = 179, list = { "JackboxZombie", "ConeZombie" }, rows = { 2, 4 } },
-			{ at = 214, list = { "FlagZombie", "KirovZombie", "BucketZombie", "NormalZombie", "ConeZombie" },
-				rows = { 6, 5, 4, 1, 2 }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "NormalZombie", "ConeZombie", "KirovZombie", "JackboxZombie", "BucketZombie" },
 	}
 end
 
@@ -414,17 +398,8 @@ local function thirty_third_lawn()
 	return {
 		sun = 150,
 		seed = 20270110,
-		waves = {
-			{ at = 20, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 44, list = { "ConeZombie", "NormalZombie" }, rows = { 6, 4 } },
-			{ at = 69, list = { "MinerZombie", "ConeZombie" }, rows = { 2, 1 } },
-			{ at = 96, list = { "FlagZombie", "PolevaulterZombie", "ConeZombie" }, rows = { 5, 6, 3 }, big = true },
-			{ at = 123, list = { "BalloonZombie", "NormalZombie" }, rows = { 5, 4 } },
-			{ at = 152, list = { "FlagZombie", "MinerZombie", "JackboxZombie" }, rows = { 1, 2, 6 }, big = true },
-			{ at = 177, list = { "PolevaulterZombie", "ConeZombie", "NormalZombie" }, rows = { 2, 4, 5 } },
-			{ at = 211, list = { "FlagZombie", "MinerZombie", "BalloonZombie", "NormalZombie", "ConeZombie" },
-				rows = { 6, 2, 5, 1, 3 }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "NormalZombie", "ConeZombie", "PolevaulterZombie", "JackboxZombie", "MinerZombie", "BalloonZombie" },
 	}
 end
 

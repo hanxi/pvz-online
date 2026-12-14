@@ -396,7 +396,8 @@ function Actors:update(world, dt)
 			local state, once = Actors.state_for(zombie, actor.rig)
 			local fall_at = zombie.balloon_fall_at
 			if zombie.state ~= "die" then
-				if fall_at and world.time + 1e-9 < fall_at + BALLOON_FALL_LENGTH and actor.rig:has_state("fall") then
+				if (zombie.balloon_fall_left or fall_at and world.time + 1e-9 < fall_at + BALLOON_FALL_LENGTH)
+					and actor.rig:has_state("fall") then
 					state, once = "fall", true
 				elseif zombie.ladder_until and zombie.ladder_until > world.time then
 					state, once = "set", true
@@ -435,6 +436,11 @@ function Actors:update(world, dt)
 				anim_dt = time - actor.rig.time
 			elseif state == "crash" and zombie.kirov_crash_at then
 				anim_dt = Rules.kirov.crash - (zombie.kirov_crash_at - world.time) - actor.rig.time
+			elseif state == "fall" and zombie.balloon_fall_left then
+				local timing = Rules.balloon_fall
+				actor.rig.time = (timing.duration - zombie.balloon_fall_left) * timing.rate
+				actor.rig.blend_from = nil
+				anim_dt = 0
 			elseif state == "fall" and fall_at then
 				actor.rig.time = world.time - fall_at
 				actor.rig.blend_from = nil

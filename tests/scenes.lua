@@ -2945,12 +2945,14 @@ do
 		and Adventure.cards(27)[53].kind == "SeaShroom" and Adventure.cards(27)[54].secondary)
 
 	local FogAdventure = require "tests.lib.fog_adventure"
+	local MinerAdventure = require "tests.lib.miner_adventure"
 
 	local function enter_fog_adventure(stage, replay)
 		local picker = setmetatable({}, { __index = SeedSelect })
 		picker:enter(app, { adventure_stage = stage })
 		picker:frame(app, 0)
-		for _, index in ipairs(FogAdventure.picks(stage, replay)) do
+		local strategy = stage == 33 and MinerAdventure or FogAdventure
+		for _, index in ipairs(strategy.picks(stage, replay)) do
 			click_button(picker, picker.options[index])
 		end
 		SWITCH = nil
@@ -2958,7 +2960,7 @@ do
 		assert(SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage)
 		local battle = setmetatable({}, { __index = Battle })
 		battle:enter(app, SWITCH.params)
-		return battle
+		return battle, strategy.defense(battle.world, stage, replay)
 	end
 
 	for offset, reward in ipairs({ "Plantern", "Cactus", "hammer" }) do
@@ -3155,12 +3157,10 @@ do
 	end
 
 	local function late_fog_defense(w)
-		local miner_stage = w.level.seed == 20270110
 		local whale_stage = w.level.seed == 20270111
 		-- 气球波次之前攒足三叶草的费用，其他时段照常用阳光铺防线。
-		local reserve_sun = miner_stage and (w.time >= 95 and w.time <= 132 or w.time >= 185 and w.time <= 220)
-			or whale_stage and (w.time >= 80 and w.time <= 118 or w.time >= 162 and w.time <= 219)
-		if (miner_stage or whale_stage) and not reserve_sun then
+		local reserve_sun = whale_stage and (w.time >= 80 and w.time <= 118 or w.time >= 162 and w.time <= 219)
+		if whale_stage and not reserve_sun then
 			for _, row in ipairs({ 5, 6, 1, 2 }) do
 				if not w:plant_at(1, row) and w:plant(1, row, "SunFlower") then
 					return
@@ -3169,9 +3169,6 @@ do
 			if w.time >= 42 and not w:plant_at(3, 2) and w:plant(3, 2, "StarFruit") then
 				return
 			end
-		end
-		if w.level.seed == 20270109 and not w:plant_at(3, 5) and w:plant(3, 5, "Cactus") then
-			return
 		end
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and not zombie.charmed then
@@ -3276,9 +3273,14 @@ do
 				or "BalloonZombie,ConeZombie,JackboxZombie,MinerZombie,NormalZombie,PolevaulterZombie"
 			check(("第 %d 关编队覆盖完整敌人池"):format(stage), table.concat(kinds, ",") == expected)
 		end
-		finish_adventure(battle, nil, late_fog_defense)
+		local defense
+		battle, defense = enter_fog_adventure(stage, false)
+		w = battle.world
+		finish_adventure(battle, nil, defense)
+		local waves = stage == 31 and 20 or 30
 		check(("第 %d 关清场并结算奖励"):format(stage),
-			w.state == "won" and first_reward(battle) == (reward or nil)
+			w.state == "won" and w.next_wave == waves + 1 and #w.level.waves == waves
+			and first_reward(battle) == reward
 			and Save.adventure_cleared() == stage, w.state)
 		Save.reset()
 		if stage == 31 then
@@ -4865,13 +4867,13 @@ do
 			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, world.state)
 		Save.reset()
 	end
-	for stage = 28, 30 do
-		local battle = enter_fog_adventure(stage, true)
+	for stage = 28, 33 do
+		local battle, defense = enter_fog_adventure(stage, true)
 		local w = battle.world
-		local waves = stage == 30 and 30 or 20
+		local waves = stage <= 29 and 20 or stage <= 31 and 30 or 40
 		check(("二周目第 %d 关保留锤子且直接起算首波"):format(stage),
 			w.level.hammer_enabled and w.wave_clock.countdown == 15 and not w.lumos_lesson)
-		finish_adventure(battle, nil, FogAdventure.defense(w, stage, true))
+		finish_adventure(battle, nil, defense)
 		check(("二周目第 %d 关从选卡入场并打完 %d 波，通关进度已保存"):format(stage, waves),
 			w.state == "won" and w.next_wave == waves + 1 and #w.level.waves == waves
 			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, w.state)

@@ -894,6 +894,11 @@ do
 		ground.hp == ground.max_hp and balloon.hp == 270 and not balloon.flying)
 	balloon.x = blocker.x - w.board.cw
 	local x = balloon.x
+	for _ = 1, 74 do w:update_zombies(1 / 60) end
+	H.check("陆路气球坠落时本体保留碰撞并原地等待", balloon.x == x and balloon.balloon_fall_left
+		and not balloon.flying)
+	w:update_zombies(1 / 60)
+	H.check("陆路气球在第七十五帧结束坠落", balloon.x == x and not balloon.balloon_fall_left)
 	w:update_zombies(1 / 60)
 	H.near("气球僵尸落地后以每秒 0.1 格行走", x - balloon.x, w.board.cw * 0.1 / 60)
 end
@@ -907,7 +912,7 @@ do
 	for _ = 1, 120 do
 		w:update_projectiles(1 / 60)
 	end
-	H.check("水路气球被击落后溺亡", balloon.state == "die" and not balloon.flying)
+	H.check("水路气球被击落后立即溺亡", balloon.state == "die" and not balloon.flying and not balloon.balloon_fall_left)
 	local shroom = H.plant(w, "SeaShroom", 2, 4)
 	local duck = H.spawn(w, "NormalZombie", 4)
 	duck.x = shroom.x + w.board.cw * 3

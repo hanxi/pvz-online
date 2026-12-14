@@ -1,0 +1,217 @@
+local Adventure = require "src.modes.adventure"
+local Host = require "src.battle.host"
+-- 第 33 关同时从左侧出土和右侧进攻，保留范围伤害和全场防空。
+local M = {}
+local lawn_rows = { 2, 5, 1, 6 }
+local water_rows = { 3, 4 }
+local rows = { 2, 5, 1, 6, 3, 4 }
+
+function M.picks(stage, replay)
+	local wanted = {
+		SunFlower = true, SeaShroom = true, Blover = true, LilyPad = true,
+		FumeShroom = true, DoomShroom = true, Tanglekelp = true,
+	}
+	if replay then
+		wanted.Melonpult, wanted.IceShroom = true, true
+	else
+		wanted.Jalapeno = true
+	end
+	local picks = {}
+	local cleared = stage - 1 + (replay and 45 or 0)
+	for index, card in ipairs(Adventure.cards(cleared, stage, false)) do
+		if wanted[card.kind] and (not card.secondary or card.kind == "SunFlower") then
+			picks[#picks + 1] = index
+		end
+	end
+	return picks
+end
+
+function M.defense(w, _, replay)
+	local board = w.board
+	local function seed(col, row, kind, slot)
+		local cost = w:plant_price(kind, slot)
+		if not cost then return false end
+		-- 后几轮防空需要随时拿得出三叶草的 100 阳光。
+		if replay and w.time > 575 and kind ~= "Blover" and w.sun < cost + 100 then return false end
+		return w:plant(col, row, kind, slot)
+	end
+	local function place(col, row, kind)
+		return board:is_water(row, col) and not w:plant_at(col, row) and seed(col, row, "LilyPad")
+			or seed(col, row, kind)
+	end
+	local sun_secondary
+	for slot, card in ipairs(w.level.card_slots) do
+		if card.secondary and card.kind == "SunFlower" then sun_secondary = slot end
+	end
+	local function sun(col, row)
+		return seed(col, row, "SunFlower") or seed(col, row, "SunFlower", sun_secondary)
+	end
+	local function hammer(z)
+		return w:hammer(math.floor(z.x), math.floor(z.y - board.ch * 0.45))
+	end
+	return function()
+		local air, rear, front, pressure = {}, {}, {}, {}
+		for _, z in ipairs(w.zombies) do
+			local row = z.row
+			if z.state ~= "die" and not z.charmed then
+				if z.flying then
+					if not air[row] or z.x < air[row].x then air[row] = z end
+				elseif z.moving_right or z.underground and z.x < board:col_center(1) then
+					rear[row] = z
+				elseif not z.underground then
+					if not front[row] or z.x < front[row].x then front[row] = z end
+					if z.x < board:col_center(10.8) then pressure[row] = (pressure[row] or 0) + z.hp end
+				end
+			end
+		end
+		for _, row in ipairs(rows) do
+			local z = air[row]
+			if z and z.x < board:col_center(replay and 8.5 or 7) then
+				for col = 8, 10 do
+					if seed(col, 2, "Blover") or seed(col, 5, "Blover") then return end
+				end
+				if z.x < board:col_center(replay and 6 or 4) and hammer(z) then return end
+			end
+		end
+		if replay and w.time > 400 and w:affordable("DoomShroom") then
+			local near
+			for _, row in ipairs(rows) do
+				local z = front[row] or air[row]
+				if z and z.x < board:col_center(3.2) and (not near or z.x < near.x) then near = z end
+			end
+			if near then
+				local best, best_row, best_value
+				for col = 1, 5 do
+					local dx = (board:col_center(col) - near.x) / board.cw
+					for _, row in ipairs(lawn_rows) do
+						if dx ^ 2 + (row - near.row) ^ 2 <= 10 and not w:plant_at(col, row)
+							and w:can_plant(col, row, "DoomShroom") then
+							local value = 0
+							for _, z in ipairs(w.zombies) do
+								local tx = (board:col_center(col) - z.x) / board.cw
+								if not z.charmed and z.state ~= "die" and tx ^ 2 + (row - z.row) ^ 2 <= 12 then
+									value = value + z.hp
+								end
+							end
+							if not best_value or value > best_value then best, best_row, best_value = col, row, value end
+						end
+					end
+				end
+				if best and w:plant(best, best_row, "DoomShroom") then return end
+				if w:can_hammer() and hammer(near) then return end
+				for _, row in ipairs(lawn_rows) do
+					if math.abs(row - near.row) <= 1 then
+						for col = 2, 3 do
+							local p = w:plant_at(col, row)
+							if p and (p.kind == "SunFlower" or p.kind == "TwinFlower") then
+								if Host.apply_cmd(w, { k = "shovel", col = col, row = row }) then return end
+							end
+						end
+					end
+				end
+			end
+		end
+		for _, row in ipairs(lawn_rows) do
+			local z = rear[row]
+			if z and not z.underground and z.x > board.left and hammer(z) then return end
+		end
+		for _, row in ipairs(rows) do
+			local z = front[row]
+			if z and z.x < board:col_center(9) then
+				local col = math.max(1, (z.x - board.left) // board.cw + 1)
+				if col <= 6 and (z.in_water and seed(col - 1, row, "Tanglekelp")) then return end
+				if col <= 7 and ((pressure[row] or 0) >= 700 or col <= 4) then
+					for c = math.min(col - 1, 5), 1, -1 do
+						if w:fire_doom_fume(c, row) then return end
+						if col <= 5 then
+							local p = w:plant_at(c, row)
+							if p and p.kind == "DoomFume" and w:fertilize(c, row) then return end
+						end
+					end
+				end
+				if col <= 6 and ((pressure[row] or 0) > 1050 or col <= 4) then
+					for c = 5, 10 do
+						if not replay and seed(c, row, "Jalapeno") or col <= 4 and seed(c, row, "DoomShroom") then return end
+					end
+					if col <= 5 and hammer(z) then return end
+					if replay and col <= 4 then
+						for c = 1, 4 do
+							if seed(c, 3, "IceShroom") or seed(c, 4, "IceShroom") then return end
+						end
+					end
+				end
+				local fume_range = replay and col <= 5 or not replay and w.time > 160 or (pressure[row] or 0) > 850
+				if col >= 3 and not z.in_water and fume_range and seed(col - 1, row, "FumeShroom") then return end
+			end
+		end
+		for _, row in ipairs(water_rows) do
+			for col = 1, (replay and 4 or 3) do
+				local p = w:plant_at(col, row)
+				if not p and seed(col, row, "SeaShroom") or p and p.kind == "SeaShroom" and sun(col, row) then return end
+			end
+		end
+		for col = 1, 3 do
+			for _, row in ipairs(lawn_rows) do
+				local p = w:plant_at(col, row)
+				if not p and sun(col, row) then return end
+			end
+		end
+		if replay and w.time > 45 then
+			for _, row in ipairs(rows) do
+				local z = front[row] or rear[row]
+				if z and z.x < board:col_center(9) then
+					for _, col in ipairs({ 4, 5, 3, 2 }) do
+						if w.sun >= 300 and place(col, row, "Melonpult") then return end
+					end
+					if (pressure[row] or 0) > 600 and z.x < board:col_center(5) then
+						for c = 4, 8 do
+							local p = w:plant_at(c, row)
+							if p and w:fertilize(c, row) then return end
+						end
+						for _, p in ipairs(w.plants) do
+							if p.row ~= row and p.col >= 3 and (p.kind == "GloomShroom" or p.kind == "DoomFume" or p.kind == "Melonpult")
+								and w:move_plant(p.col, p.row, math.min(4, math.max(1, (z.x - board.left) // board.cw)), row) then return end
+						end
+					end
+				end
+			end
+		end
+		if not replay then
+			for col = 1, 3 do
+				for _, row in ipairs(lawn_rows) do
+					local p = w:plant_at(col, row)
+					if p and p.kind == "SunFlower" and w.sun >= 100 and sun(col, row) then return end
+				end
+			end
+		end
+		if w.time > 36 then
+			for _, row in ipairs(rows) do
+				local z = front[row]
+				if z and z.x < board:col_center(6.5) then
+					for c = 2, 5 do
+						if not w:plant_at(c, row) and place(c, row, "FumeShroom")
+							or seed(c, row, "FumeShroom") or replay and seed(c, row, "IceShroom") then return end
+					end
+				end
+			end
+			for _, row in ipairs(lawn_rows) do
+				local p = w:plant_at(3, row)
+				if p and p.kind == "FumeShroom" and seed(3, row, "DoomShroom") then return end
+			end
+			for col = 4, 6 do
+				for _, row in ipairs(rows) do
+					if w.sun >= 275 then
+						local p = w:plant_at(col, row)
+						if p and p.kind == "FumeShroom" and seed(col, row, "DoomShroom") then return end
+						if not p or p.kind == "LilyPad" then
+							if place(col, row, replay and "Melonpult" or "FumeShroom")
+								or seed(col, row, "FumeShroom") then return end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+return M

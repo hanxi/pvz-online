@@ -237,6 +237,17 @@ if rigs.KirovZombie then
 		and actor.once and actor.time == 0.75 and zombie.state ~= "die")
 end
 
+if rigs.BalloonZombie then
+	local zombie = { id = 1, kind = "BalloonZombie", state = "walk", flying = false, balloon_fall_left = 0.75 }
+	local world = { plants = {}, zombies = { zombie }, time = 2 }
+	actors:update(world, 1 / 60)
+	local actor = actors.zombies[1].rig
+	check("普通气球按坠落逻辑时钟以 0.8 倍速采样", actor.state == "fall" and actor.once and actor.time == 0.4)
+	zombie.balloon_fall_left = nil
+	actors:update(world, 1 / 60)
+	check("普通气球结束坠落后切换地面步态", actor.state == "walk2" and not actor.once)
+end
+
 if rigs.IronBalloonZombie then
 	local zombie = { id = 1, kind = "IronBalloonZombie", state = "walk", flying = true }
 	local world = { plants = {}, zombies = { zombie }, time = 2 }

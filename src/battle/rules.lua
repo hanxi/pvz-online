@@ -59,6 +59,7 @@ Rules.snorkel_bites = { 40 / 60, 90 / 60 }
 Rules.trident = { release = 41 / 60, gravity = 9.81, row_height = 1.56 }
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }
 Rules.jackbox = { open = 65 / 60, anim_rate = 2 }
+Rules.balloon_fall = { rate = 0.8, duration = 75 / 60 }
 Rules.miner = {
 	-- 按 Animator 的归一化进入位置、退出位置和播放速率换算片段时间。
 	rise = { clip = "landing", from = 0.02109479 * (163 / 60), to = 0.85796124 * (163 / 60), rate = 1.5 },
