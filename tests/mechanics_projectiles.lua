@@ -1633,6 +1633,61 @@ do
 		hp_lost(nearby) == 26 and nearby.cold and nearby.freeze_value == 5)
 end
 
+H.section("投掷物与潜水僵尸")
+for _, kind in ipairs({ "Melonpult", "WinterMelon" }) do
+	local w = H.world { scene = "Pool", deck = { kind } }
+	w:place_preplant { id = "LilyPad", col = 3, row = 3 }
+	local plant = H.plant(w, kind, 3, 3)
+	local snorkel = z(w, "SnorkleZombie", 3, 6)
+	local farther = z(w, "NormalZombie", 3, 9)
+	local started = w:fire_projectile(plant, Rules.plants[kind])
+	local shot = w.projectiles[1]
+	H.check(kind .. " 优先选中较近的潜水目标",
+		started and shot and shot.arc_target.id == snorkel.id and not snorkel.snorkel_exposed)
+	w:update_projectiles(1.7)
+	H.check(kind .. " 直接命中水下碰撞框", hp_lost(snorkel) == 80 and hp_lost(farther) == 0)
+	if kind == "WinterMelon" then
+		H.check("冰瓜直击潜水僵尸施加寒冷与 50 点冻结值",
+			snorkel.cold and snorkel.freeze_value == 50 and not snorkel.snorkel_exposed)
+	end
+end
+
+do
+	local w = H.world { scene = "Pool", deck = { "Melonpult" } }
+	w:place_preplant { id = "LilyPad", col = 2, row = 3 }
+	local melon = H.plant(w, "Melonpult", 2, 3)
+	w:place_preplant { id = "LilyPad", col = 4, row = 3 }
+	local umbrella = w:place_preplant { id = "CabbageUmbrella", col = 4, row = 3 }
+	local original = z(w, "NormalZombie", 3, 8)
+	local started = w:fire_projectile(melon, Rules.plants.Melonpult)
+	local shot = w.projectiles[1]
+	H.check("西瓜起抛后先到卷心菜保护伞", started and shot and shot.lob_umbrella == umbrella)
+	local snorkel = z(w, "SnorkleZombie", 3, 6)
+	for _ = 1, 90 do
+		if not shot.lob_umbrella then break end
+		w:update_projectiles(1 / 60)
+	end
+	H.check("保护伞接力时选择新入场的潜水目标",
+		shot.lob_relayed and shot.arc_target.id == snorkel.id)
+	w:update_projectiles(0.8)
+	H.check("接力西瓜在水下结算直击", hp_lost(snorkel) == 140 and hp_lost(original) == 0)
+end
+
+do
+	local w = H.world { scene = "Pool" }
+	local snorkel = z(w, "SnorkleZombie", 3, 6)
+	local landing = { x = snorkel.x, y = snorkel.y, row = snorkel.row }
+	local shot = { kind = "melon", dmg = 80, x = landing.x, y = landing.y, row = landing.row }
+	H.check("西瓜落点命中水下的合格目标",
+		w:hit_lob_landing(shot, landing) == snorkel and hp_lost(snorkel) == 80)
+
+	local surfaced = z(w, "SnorkleZombie", 3, 6)
+	surfaced.snorkel_exposed = true
+	w:explode_gold_bomb({ x = landing.x, y = landing.y, row = landing.row, dmg = 450 })
+	H.check("小金炮弹落地只伤露出水面的目标",
+		surfaced.state == "die" and hp_lost(snorkel) == 80)
+end
+
 H.section("三叉戟投掷")
 do
 	local w = H.world({ scene = "Pool", pre = {

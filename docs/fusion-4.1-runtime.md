@@ -722,7 +722,7 @@ Windows MuMu 测试实例的已安装 APK 与本地 `pvz4.1.apk` 的 SHA-256 一
 
 `Bullet.OnTriggerEnter2D`（`0x26af7bc–0x26af810`）对实际发生接触的僵尸调用 `CheckZombie`。后者（`0x26b04c0–0x26b0530`）检查碰撞过滤和目标状态，再调用具体弹种的直击分支。抛物线飞过原瞄准点后可继续前进，下降到地面上方 0.5 Unity 单位以下时走落地分支。
 
-普通西瓜和冰瓜继承 `Thrower.ThrowerSearchZombie`（`0x222ef2c`）与 `Thrower.CheckRange`（`0x222eee0–0x222ef24`）。索敌通过 `ThrowSearchZombie`（`0x222f254–0x222f2e8`）检查目标阵营、濒死标记、碰撞体与 `ThrowLandStatus`。该状态表允许潜水状态 7（`0x2465390–0x24653b8`），`Snorkle_in` 写入此状态（`0x201dbec–0x201dbf0`）。Lua 的西瓜和冰瓜索敌目前额外跳过水下目标。命中时还需按实际发生的碰撞结算。
+普通西瓜和冰瓜继承 `Thrower.ThrowerSearchZombie`（`0x222ef2c`）与 `Thrower.CheckRange`（`0x222eee0–0x222ef24`）。索敌通过 `ThrowSearchZombie`（`0x222f254–0x222f2e8`）检查目标阵营、濒死标记、碰撞体与 `ThrowLandStatus`。该状态表允许潜水状态 7（`0x2465390–0x24653b8`），`Snorkle_in` 写入此状态（`0x201dbec–0x201dbf0`）。卷心菜保护伞接力时调用同一索敌谓词（`0x211abac–0x211abb8`）。投掷物的 `MoveWay_throw.UpdateHitFilter` 登记同行、地面和潜水三种筛选（`0x204e5d8–0x204e744`），`BulletMovement.CanHit` 接受碰到的潜水状态目标（`0x204e008–0x204e010`、`0x204e070–0x204e074`）。Lua 回归覆盖西瓜、冰瓜、伞接力和落点结算对水下碰撞框的命中。小金炮弹落地转入 `AoeDamage.MidBomb`（`0x203d938–0x203d950`），其范围伤害排除潜水状态（`0x2413fe0–0x2413fe4`）。
 
 Lua 以每秒 60 步在物理坐标中检查抛射物和僵尸碰撞框。西瓜以破碎位置下移 0.5 Unity 单位为圆心，用 1.5 Unity 单位半径查询溅射。精确炮口、动态姿态、接触顺序和逐帧碰撞时刻仍需实机样本对照。已登记的预制体采用以下定位口径。 [西瓜子弹](https://wiki.biligame.com/pvzrh/西瓜子弹) · [西瓜花盆](https://wiki.biligame.com/pvzrh/西瓜花盆)
 

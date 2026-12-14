@@ -4852,7 +4852,6 @@ function World:fire_projectile(plant, def, phase)
 		local vision = self:thrower_vision_x()
 		for _, zombie in ipairs(self.zombies) do
 			if zombie.row == plant.row and zombie.state ~= "thrown" and lob_target(zombie)
-				and (not melon or not submerged(self, zombie))
 				and zombie.x > plant.x and zombie.x < vision and (not target or zombie.x < target.x) then
 				target = zombie
 			end
@@ -6434,8 +6433,7 @@ end
 function World:hit_lob_landing(p, landing)
 	local direct, distance
 	for _, zombie in ipairs(self.zombies) do
-		if zombie.row == landing.row and zombie.state ~= "thrown" and lob_target(zombie)
-			and (p.kind == "cabbage" or not submerged(self, zombie)) then
+		if zombie.row == landing.row and zombie.state ~= "thrown" and lob_target(zombie) then
 			local gap = landing.x - zombie.x
 			if gap >= -14 and gap <= 34 and (not direct or math.abs(gap) < distance) then
 				direct, distance = zombie, math.abs(gap)
@@ -6482,7 +6480,7 @@ function World:relay_lob(p)
 	local target, nearest
 	for _, zombie in ipairs(self.zombies) do
 		if math.abs(zombie.row - umbrella.row) <= row_range and lob_target(zombie)
-			and zombie.x < vision and zombie.state ~= "thrown" and not submerged(self, zombie) then
+			and zombie.x < vision and zombie.state ~= "thrown" then
 			local distance = math.abs(zombie.x - umbrella.x)
 			if not target or distance < nearest then
 				target, nearest = zombie, distance
