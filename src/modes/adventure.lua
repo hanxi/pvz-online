@@ -958,9 +958,6 @@ function M.assets(level)
 			end
 		end
 	end
-	if available.Caltrop and available.Jalapeno then
-		plants[#plants + 1] = "JalaSpike"
-	end
 	if available.FumeShroom and available.DoomShroom then
 		plants[#plants + 1] = "DoomFume"
 	end
@@ -998,23 +995,34 @@ function M.assets(level)
 		end
 		available.GatlingPea = true
 	end
-	for base, recipes in pairs(Rules.lawn_fusions) do
-		if available[base] then
-			for material, fused in pairs(recipes) do
-				if available[material] and Rules.plants[fused] then
-					plants[#plants + 1] = fused
+	-- 融合产物还能施肥或继续叠种，开战前把可达的外观一起列出来。
+	local count
+	repeat
+		count = #plants
+		for base, recipes in pairs(Rules.lawn_fusions) do
+			if available[base] then
+				for material, fused in pairs(recipes) do
+					if available[material] and not available[fused] and Rules.plants[fused] then
+						plants[#plants + 1] = fused
+						available[fused] = true
+					end
 				end
 			end
 		end
-	end
+		if level.fertilizer_interval then
+			for base, result in pairs(Rules.fertilizer_upgrades) do
+				if available[base] and not available[result] and Rules.plants[result] then
+					plants[#plants + 1] = result
+					available[result] = true
+				end
+			end
+		end
+	until #plants == count
 	if level.fertilizer_interval then
 		-- 施肥升级不要求把进阶植物放进卡槽，仍须提前下载外观。
 		plants[#plants + 1] = "TallNut"
 		available.TallNut = available.TallNut or available.WallNut
 		plants[#plants + 1] = "GloomShroom"
-		if available.Caltrop then
-			plants[#plants + 1] = "SpikeRock"
-		end
 		if available.Plantern and available.Cactus then
 			plants[#plants + 1] = "LanternCactus"
 		end

@@ -142,6 +142,19 @@ if rigs.CherryCatapultZombie then
 	truck.state, truck.basketballs, truck.catapult_clip, truck.catapult_time = "walk", 0, nil, nil
 	truck_actors:update(world, 1 / 60)
 	check("投篮弹药用尽后切换到继续行驶的动作", rig.state == "walk2")
+	truck.state, truck.catapult_puncture_at, truck.die_timer = "die", 2, 1.75
+	truck_actors:update(world, 1 / 30)
+	check("投篮车扎胎后播放摇晃，动画进度跟随退场倒计时",
+		rig.state == "shake" and math.abs(rig.time - (0.25 % rig:clip_length())) < 1e-6)
+end
+
+if rigs.CatapultZombie then
+	local truck = { id = 1, kind = "CatapultZombie", state = "die",
+		catapult_puncture_at = 2, die_timer = 1.75 }
+	actors:update({ plants = {}, zombies = { truck } }, 1 / 30)
+	local rig = actors.zombies[1].rig
+	check("普通投篮车按控制器的 1.5 倍速播放扎胎动作",
+		rig.state == "shake" and math.abs(rig.time - (0.375 % rig:clip_length())) < 1e-6)
 end
 
 if rigs.IronGargantuar then

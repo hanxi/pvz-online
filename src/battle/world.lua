@@ -13,8 +13,7 @@ local config = require "src.config"
 -- 数据未生成时退化成空表，不影响老关卡开跑。
 local ok_evolve, EvolveData = pcall(require, "gen.data.evolve")
 local EVOLVE_NEXT = (ok_evolve and type(EvolveData) == "table" and EvolveData.next) or {}
-local FERTILIZER_UPGRADES = { WallNut = "TallNut", FumeShroom = "GloomShroom",
-	Caltrop = "SpikeRock", DarkThreePeater = "ThreePeater" }
+local FERTILIZER_UPGRADES = Rules.fertilizer_upgrades
 local ADVENTURE_FUSION = { Cactus = "Plantern", Plantern = "Cactus" }
 local BALLOON_GROUND_ARMOR = { BalloonZombie = 0, IronBalloonZombie = 2200 }
 local POGO_ZOMBIES = { PogoZombie = true, SuperPogoZombie = true }
@@ -678,9 +677,6 @@ local function upgrade_result(level, existing, kind)
 		end
 		if existing.kind == "SeaShroom" and kind == "SunFlower" then
 			return "SunSeaShroom"
-		end
-		if existing.kind == "Caltrop" and kind == "Jalapeno" then
-			return "JalaSpike"
 		end
 		local lawn_recipe = Rules.lawn_fusions[existing.kind]
 		if lawn_recipe and lawn_recipe[kind] and Rules.plants[lawn_recipe[kind]] then
@@ -1752,11 +1748,11 @@ function World:click(x, y)
 	return false
 end
 
-function World:alive_zombies()
+function World:alive_zombies(include_pending_deaths)
 	local n = 0
 	for _, z in ipairs(self.zombies) do
 		-- 魅惑僵尸不再算敌人：否则最后一只被魅惑会卡住胜负结算
-		if z.state ~= "die" and not z.charmed then
+		if (z.state ~= "die" and not z.charmed) or (include_pending_deaths and z.catapult_puncture_at) then
 			n = n + 1
 		end
 	end
@@ -1828,7 +1824,7 @@ local function find_target(self, zombie, rows, def)
 	for i = 1, b.n do
 		local plant = b[i]
 		if plant.hp > 0 and targetable(plant)
-			and (def.crushes or not Rules.spike_attacks[plant.kind]) then
+			and not Rules.spike_attacks[plant.kind] then
 			local front = plant.x * facing
 			local gap = zombie.x * facing - front
 			if gap >= -20 and gap <= Rules.zombie_attack_range + 14 then
@@ -5260,7 +5256,8 @@ end
 
 function World:start_spike_attack(plant)
 	if plant.spike_attack_age then
-		plant.spike_attack_queued = true
+		-- 同一逻辑帧的多个进入事件共用一次动画触发。
+		if plant.spike_attack_age > 0 then plant.spike_attack_queued = true end
 	else
 		plant.spike_attack_age, plant.anim = 0, "attack"
 	end
@@ -5271,12 +5268,18 @@ function World:resolve_spike_attack(plant, def)
 	local punctured = false
 	for i = 1, #self.zombies do
 		local zombie = self.zombies[i]
-		if hostile(zombie) and zombie.row == plant.row and Rules.zombies[zombie.kind].ice_rider
+		local vehicle = Rules.zombies[zombie.kind]
+		if hostile(zombie) and zombie.row == plant.row and vehicle.vehicle
 			and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
 			punctured = true
 			if zombie.kind == "SuperDriver" and zombie.hp > zombie.max_hp / 2 then
 				damage_zombie(self, zombie, zombie.max_hp // 2, "spike")
-			else
+			elseif zombie.basketballs then
+				-- 客户端先标记车辆退战，震动结束才执行死亡事件。
+				zombie.state, zombie.die_timer = "die", Rules.catapult.puncture_delay
+				zombie.catapult_puncture_at = self.time + Rules.catapult.puncture_delay
+				zombie.catapult_clip, zombie.catapult_time, zombie.catapult_target = nil, nil, nil
+			elseif vehicle.ice_rider then
 				kill_zombie(self, zombie, "spike")
 			end
 			if def.spike_rock then
@@ -7299,7 +7302,7 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 	return true
 end
 
-function World:crush_plants_in_contact(zombie, row)
+function World:crush_plants_in_contact(zombie, row, spikes_only)
 	local contacts
 	local submarine = zombie.kind == "SubmarineZombie"
 	local driver = Rules.zombies[zombie.kind].ice_rider
@@ -7307,14 +7310,14 @@ function World:crush_plants_in_contact(zombie, row)
 	local x = zombie.x
 	local reach = Rules.zombie_attack_range + 14
 	local cx, cy, half_width, half_height
-	if driver or zombie.kind == "IronGargantuar" then
+	if driver or submarine or spikes_only or zombie.kind == "IronGargantuar" then
 		cx, cy, half_width, half_height = self:zombie_collision_box(zombie)
 	end
 	for i = row and row.n or 0, 1, -1 do
 		local plant = row[i]
 		if plant.hp > 0 and targetable(plant, true) then
 			local def = Rules.plants[plant.kind]
-			local clip = driver and Rules.spike_attacks[plant.kind]
+			local clip = (driver or submarine or spikes_only) and Rules.spike_attacks[plant.kind]
 			if clip then
 				if boxes_overlap(cx, cy, half_width, half_height, self:plant_collision_box(plant, nil, clip.trigger)) then
 					contacts = contacts or {}
@@ -7329,6 +7332,7 @@ function World:crush_plants_in_contact(zombie, row)
 				end
 				goto next_plant
 			end
+			if spikes_only then goto next_plant end
 			local contact
 			if zombie.kind == "IronGargantuar" then
 				contact = boxes_overlap(cx, cy, half_width, half_height, self:plant_collision_box(plant))
@@ -7448,8 +7452,12 @@ function World:update_zombies(dt)
 			end
 		end
 		if z.state == "die" then
-			z.die_timer = z.die_timer - dt
-			if z.die_timer <= 0 then
+			z.die_timer = z.catapult_puncture_at and z.catapult_puncture_at - self.time or z.die_timer - dt
+			if z.die_timer <= 1e-9 then
+				if z.catapult_puncture_at then
+					z.catapult_puncture_at, z.state = nil, "walk"
+					kill_zombie(self, z, "spike")
+				end
 				table.remove(self.zombies, i)
 			end
 		elseif z.kirov_crash_at then
@@ -7734,8 +7742,12 @@ function World:update_zombies(dt)
 					end
 				end
 				if z.state ~= "die" then
-					if z.basketballs and catapult_fire(self, z, plant_rows[z.row], dt * cold * (self.level.speed_mult or 1)) then
-						goto continue
+					if z.basketballs then
+						-- 投篮车停驻出手时仍会触发地刺接触回调。
+						self:crush_plants_in_contact(z, plant_rows[z.row], true)
+						if catapult_fire(self, z, plant_rows[z.row], dt * cold * (self.level.speed_mult or 1)) then
+							goto continue
+						end
 					end
 					if z.kind == "MachineNutZombie" then
 						z.roll_boost = self.board:roof_land_height(z.x) < 0 and (z.roll_boost or 0) + dt or nil
@@ -7774,17 +7786,8 @@ function World:update_zombies(dt)
 						target = nil
 					end
 					if target and def.crushes then
-						local spikes = target.kind == "Caltrop" or target.kind == "SpikeRock"
-						if target.kind == "SpikeRock" then
-							target.hp = target.hp - 50
-						end
-						if target.kind ~= "SpikeRock" or target.hp <= 0 then
-							emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
-							self:remove_plant(target, "zombie_damage")
-						end
-						if spikes then
-							kill_zombie(self, z, "spike")
-						end
+						emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
+						self:remove_plant(target, "zombie_damage")
 						if z.state == "die" then
 							goto continue
 						end
@@ -8431,6 +8434,9 @@ function World:hash()
 		end
 		if z.basketballs then
 			mix(z.basketballs)
+			if z.catapult_puncture_at then
+				mix(q(z.catapult_puncture_at))
+			end
 			mix(z.catapult_clip == "rest" and 1 or z.catapult_clip == "shoot" and 2
 				or z.catapult_clip == "shoot2" and 3 or z.catapult_clip == "walk1" and 4 or 0)
 			mix(q(z.catapult_time))
@@ -8473,11 +8479,11 @@ function World:hash()
 		elseif z.kind == "IronGargantuar" then
 			mix(z.metal and 1 or 0)
 			mix(q(z.crush_duel_time))
-			mix(z.spike_contacts and #z.spike_contacts or 0)
-			if z.spike_contacts then
-				for _, id in ipairs(z.spike_contacts) do
-					mix(id)
-				end
+		end
+		if z.spike_contacts then
+			mix(#z.spike_contacts)
+			for _, id in ipairs(z.spike_contacts) do
+				mix(id)
 			end
 		end
 		if z.imp_height then
@@ -8747,7 +8753,7 @@ function World:tick(dt)
 				emit(self, { type = "lose" })
 			end
 		elseif self.next_wave > #self.level.waves
-			and self:alive_zombies() == 0 and #self.kirov_bombs == 0 and not self.grave_rise then
+			and self:alive_zombies(true) == 0 and #self.kirov_bombs == 0 and not self.grave_rise then
 			self.state = "won"
 			emit(self, { type = "win" })
 		end

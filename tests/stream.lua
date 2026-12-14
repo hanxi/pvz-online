@@ -534,6 +534,8 @@ do
 			{ level = assert(Adventure.plan(23, 22, { 1 })), kinds = { "SubmarineZombie", "DriverZombie" } },
 			{ level = assert(Adventure.plan(25, 24, { 1, 49 })),
 				kinds = { "DrownZombie", "SubmarineZombie", "SuperDriver", "DriverZombie", "TorchWood" } },
+			{ level = assert(Adventure.plan(25, 24, { 29, 45, 47 })),
+				kinds = { "IceCaltrop", "JalaSpike", "SpikeRock", "FireSpikeRock" } },
 			{ level = assert(Adventure.plan(26, 25, { 1, 47 })),
 				kinds = { "Caltrop", "SpikeRock", "DriverZombie", "SuperDriver", "SubmarineZombie", "DrownZombie" } },
 			{ level = assert(Adventure.plan(27, 26)), kinds = { "ThreePeater", "TorchWood", "LilyPad", "Tanglekelp",

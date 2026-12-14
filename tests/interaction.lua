@@ -485,6 +485,77 @@ end
 
 H.section("地刺攻击帧与冻结值")
 do
+	local w = H.world({ scene = "Roof", pre = {
+		{ id = "WallNut", col = 2, row = 2 }, { id = "SpikeRock", col = 4, row = 2 },
+		{ id = "WallNut", col = 2, row = 4 }, { id = "Caltrop", col = 4, row = 4 },
+	} })
+	local rock, spike = w:plant_at(4, 2), w:plant_at(4, 4)
+	local first, second = H.spawn(w, "CatapultZombie", 2), H.spawn(w, "CherryCatapultZombie", 4)
+	first.x, second.x = rock.x - 0.35 * w.board.cw, spike.x - 0.35 * w.board.cw
+	second.basketballs = 20
+	second.catapult_clip, second.catapult_time = "shoot2", Rules.catapult.release - 1 / 60
+	w:update_zombies(1 / 60)
+	H.check("两种投篮车在投掷状态下都能启动扎胎攻击",
+		first.catapult_clip == "shoot" and second.catapult_clip == "shoot2"
+		and rock.spike_attack_age == 0 and spike.spike_attack_age == 0)
+	for _ = 1, 16 do w:update_plants(1 / 60) end
+	H.check("地刺王第 17 帧前两辆投篮车均未受伤",
+		first.hp == first.max_hp and second.hp == second.max_hp)
+	w:update_plants(1 / 60)
+	H.check("地刺王第 17 帧炸毁普通投篮车，扣除 50 韧性",
+		first.state == "die" and first.die_timer == 2 and rock.hp == rock.max_hp - 50)
+	for _ = 1, 3 do w:update_plants(1 / 60) end
+	H.check("地刺第 20 帧炸毁爆破投篮车并消耗，已经投出的樱桃仍在飞行",
+		second.state == "die" and second.die_timer == 2 and spike._removed
+		and w.projectiles[1] and w.projectiles[1].kind == "cherry_basketball")
+end
+
+do
+	local w = H.world({ scene = "Day", pre = { { id = "Caltrop", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local car = H.spawn(w, "CatapultZombie", 2)
+	local witness = H.spawn(w, "NormalZombie", 2)
+	car.x, witness.x, car.red_heat = spike.x, spike.x + w.board.cw * 2, true
+	w:update_zombies(1 / 60)
+	for _ = 1, 20 do w:update_plants(1 / 60) end
+	witness.x = spike.x
+	H.check("投篮车扎胎后先停止参战，红温亡语仍在等待",
+		car.catapult_puncture_at == w.time + 2 and w:alive_zombies() == 1 and witness.hp == witness.max_hp)
+	H.tick(w, 119 / 60)
+	H.check("车辆震动期间保留对象且未触发亡语",
+		w.zombies[1] == car and witness.hp == witness.max_hp and w.stats.killed == 0)
+	H.tick_once(w)
+	H.check("扎胎两秒后才结算红温亡语和击杀，随后移除车辆",
+		#w.zombies == 1 and w.zombies[1] == witness and w.stats.killed == 1
+		and witness.hp == witness.max_hp - 100 and witness.red_heat)
+end
+
+do
+	local w = H.world({ scene = "Day", pre = { { id = "Caltrop", col = 5, row = 2 } } })
+	local car = H.spawn(w, "CatapultZombie", 2)
+	car.x = w:plant_at(5, 2).x
+	w.next_wave = #w.level.waves + 1
+	H.tick_once(w)
+	H.tick(w, 20 / 60)
+	H.check("末波最后一辆投篮车扎胎后仍等待死亡事件", car.catapult_puncture_at and w.state == "playing")
+	H.tick(w, 119 / 60)
+	H.check("两秒倒计时结束前保持战斗并保留车辆", w.state == "playing" and w.zombies[1] == car)
+	H.tick_once(w)
+	H.check("最后一辆扎胎投篮车完成击杀后结算胜利", #w.zombies == 0 and w.stats.killed == 1 and w.state == "won")
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "Caltrop", col = 5, row = 3 } } })
+	local spike = w:plant_at(5, 3)
+	local swimmer = H.spawn(w, "SubmarineZombie", 3)
+	swimmer.x = spike.x
+	w:update_zombies(1 / 60)
+	for _ = 1, 20 do w:update_plants(1 / 60) end
+	H.check("机械海豚触发扎胎消耗，但只受到随后 20 点普通刺击",
+		spike._removed and swimmer.state == "walk" and swimmer.hp == swimmer.max_hp - 20)
+end
+
+do
 	local opts = { scene = "Pool", pre = { { id = "Caltrop", col = 5, row = 2 } } }
 	local w, same_seed, control = H.world(opts), H.world(opts), H.world(opts)
 	for _, world in ipairs({ w, same_seed }) do
@@ -1710,6 +1781,48 @@ do
 end
 
 H.section("升级")
+do
+	local Adventure = require "src.modes.adventure"
+	local World = require "src.battle.world"
+	local plan = assert(Adventure.plan(26, 25, { 29, 45, 47, 51 }))
+	local assets = table.concat(Adventure.assets(plan).usePlant, ",")
+	H.check("冒险资源清单覆盖卡牌、叠种和施肥能得到的地刺外观",
+		assets:find("IceCaltrop", 1, true) and assets:find("JalaSpike", 1, true)
+		and assets:find("FireSpikeRock", 1, true))
+	local fertilizer_plan = assert(Adventure.plan(25, 24, { 45, 47 }))
+	H.check("未解锁地刺王卡时也提前装载可施肥融合的火焰地刺王",
+		table.concat(Adventure.assets(fertilizer_plan).usePlant, ","):find("FireSpikeRock", 1, true))
+
+	for _, bottom in ipairs({ "Caltrop", "IceShroom" }) do
+		local w = World.new(plan)
+		local base = w:place_preplant { id = bottom, col = 5, row = 2 }
+		local material = bottom == "Caltrop" and "IceShroom" or "Caltrop"
+		local price = material == "IceShroom" and 150 or 100
+		H.check(bottom .. " 可作为寒冰地刺的底座", w:plant(5, 2, material))
+		H.check("融合消耗底座和所用卡的阳光，寒冰地刺保留原格",
+			base._removed and w:plant_at(5, 2).kind == "IceCaltrop" and w.sun == plan.sun - price)
+	end
+	for _, sample in ipairs({
+		{ base = "SpikeRock", card = "Jalapeno" },
+		{ base = "JalaSpike", card = "SpikeRock" },
+		{ base = "JalaSpike", fertilizer = true },
+	}) do
+		local w = World.new(plan)
+		local base = w:place_preplant { id = sample.base, col = 5, row = 2 }
+		w.fertilizer_stock = 1
+		local price = sample.card and Rules.plants[sample.card].cost or 0
+		local ok
+		if sample.fertilizer then
+			ok = w:fertilize(5, 2)
+		else
+			ok = w:plant(5, 2, sample.card)
+		end
+		H.check("火焰地刺王可经 " .. sample.base .. " 和 " .. (sample.card or "肥料") .. " 生成",
+			ok and base._removed and w:plant_at(5, 2).kind == "FireSpikeRock"
+			and w.sun == plan.sun - price and w.fertilizer_stock == (sample.fertilizer and 0 or 1))
+	end
+end
+
 do
 	local level = H.level({ scene = "Day", deck = { "Caltrop", "SpikeRock" } })
 	level.card_slots = { { kind = "Caltrop", cost = 100 }, { kind = "SpikeRock", cost = 125 } }

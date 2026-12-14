@@ -170,6 +170,9 @@ function Actors.state_for(zombie, rig)
 		end
 	end
 	if zombie.state == "die" then
+		if zombie.catapult_puncture_at and rig:has_state("shake") then
+			return "shake", false
+		end
 		if (zombie.kind == "MinerZombie" or zombie.jackbox_body_hp) and rig:has_state("death") then
 			return "death", true
 		end
@@ -474,6 +477,14 @@ function Actors:update(world, dt)
 				anim_dt = zombie.catapult_time - actor.rig.time
 			elseif state == "dolphinjump" and zombie.whale_jump then
 				anim_dt = zombie.whale_jump - actor.rig.time
+			elseif state == "shake" and zombie.catapult_puncture_at then
+				-- 车身震动进度以战斗倒计时为准，投掷动画已结束。
+				local duration = actor.rig:clip_length()
+				local elapsed = (Rules.catapult.puncture_delay - zombie.die_timer)
+					* Rules.catapult.puncture_rate[zombie.kind]
+				actor.rig.time = duration > 0 and elapsed % duration or elapsed
+				actor.rig.blend_from = nil
+				anim_dt = 0
 			elseif state == "eat" and zombie.bite_clip_time then
 				if zombie.bite_clip_time < actor.rig.time then
 					actor.rig.time = 0

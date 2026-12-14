@@ -167,6 +167,8 @@ do
 	boxes.CabbageUmbrella = boxes.Umbrellaleaf
 end
 Rules.catapult = {
+	puncture_delay = 2,
+	puncture_rate = { CatapultZombie = 1.5, CherryCatapultZombie = 1 },
 	-- 控制器 6928/6929 的发射事件、动作出口和爆破片段长度。
 	release = 64 / 60, shoot_exit = 106 / 60, rest_exit = 105 / 60, cherry_loop = 121 / 60,
 	-- 转红后两段 0.25 秒过渡期间，车身在实机中共移动约四分之一格。
@@ -302,9 +304,17 @@ Rules.lawn_fusions = {
 	Umbrellaleaf = { WallNut = "NutUmbrella", Cabbagepult = "CabbageUmbrella" },
 	CherryBomb = { WallNut = "CherryNut" },
 	PotatoMine = { PeaShooter = "PeaMine", WallNut = "PotatoNut" },
+	Caltrop = { IceShroom = "IceCaltrop", Jalapeno = "JalaSpike" },
+	IceShroom = { Caltrop = "IceCaltrop" },
+	SpikeRock = { Jalapeno = "FireSpikeRock" },
+	JalaSpike = { SpikeRock = "FireSpikeRock" },
 	ThreePeater = { Jalapeno = "DarkThreePeater", TorchWood = "ThreeTorch" },
 	Jalapeno = { ThreePeater = "DarkThreePeater" },
 	TorchWood = { ThreePeater = "ThreeTorch" },
+}
+Rules.fertilizer_upgrades = {
+	WallNut = "TallNut", FumeShroom = "GloomShroom", Caltrop = "SpikeRock",
+	JalaSpike = "FireSpikeRock", DarkThreePeater = "ThreePeater",
 }
 
 if Units.rebuild() then
