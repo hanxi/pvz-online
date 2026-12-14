@@ -147,6 +147,14 @@ function Board:roof_zombie_lift()
 	return self.key == "Roof" and 0.3 * self.ch / self:unity_row_height() or 0
 end
 
+function Board:zombie_shadow_y(zombie)
+	if zombie.roof_shadow_y then
+		-- 转回棋盘行坐标，由调用方选择物理高度或背景投影。
+		return zombie.roof_shadow_y - self:physics_y(zombie.x, 0)
+	end
+	return zombie.y - self:roof_zombie_lift()
+end
+
 function Board:screen_cell_at(x, y)
 	return self:cell_at(x, y - self:slope_offset(x))
 end

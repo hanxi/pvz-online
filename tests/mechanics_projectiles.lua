@@ -782,6 +782,32 @@ do
 end
 
 do
+	local w = H.world({ scene = "Roof", deck = { "Cabbagepult" } })
+	local board = w.board
+	local thrower = H.plant(w, "Cabbagepult", 2, 3)
+	local zombie = z(w, "NormalZombie", 3, 7)
+	zombie.freeze_timer = 4
+	local start_y = zombie.y - 0.3 * board.ch / 1.45
+	local height_change = 0.297 * board.ch / 1.45
+	w:update_zombies(1 / 60)
+	H.near("屋顶僵尸生成时已按地面加 0.30 定位", zombie.roof_shadow_y, start_y)
+	zombie.x = board:col_center(1) + (6.3 / 1.35 - 1) * board.cw
+	w:update_zombies(1 / 60)
+	local shadow = start_y + height_change / 60
+	local height_left = height_change * (1 - 1 / 60)
+	local _, center_y, _, height = w:lob_body_box(zombie)
+	local top = board:physics_y(zombie.x, center_y - height / 2)
+	H.near("坡面第一帧的投掷碰撞框只下降高度差的 1/60",
+		top, shadow - (0.865342 + 1.973542 / 2) * board.ch / 1.45)
+	assert(w:fire_projectile(thrower, Rules.plants.Cabbagepult))
+	local shot = w.projectiles[1]
+	H.near("屋顶投掷以当前碰撞顶边加纵速预判落点",
+		board:physics_y(shot.arc_target.x, shot.arc_target.y), top + height_left * shot.travel)
+	for _ = 1, 59 do w:update_zombies(1 / 60) end
+	H.near("屋顶站位逐帧逼近地面", zombie.roof_shadow_y, start_y + height_change * (1 - (59 / 60) ^ 60))
+end
+
+do
 	local level = H.level({ scene = "Roof", deck = { "Pot", "PeaShooter", "Cabbagepult" } })
 	level.roof_rules = true
 	local w = require("src.battle.world").new(level)

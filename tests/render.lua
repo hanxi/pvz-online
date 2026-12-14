@@ -100,6 +100,7 @@ if rigs.IronGargantuar then
 	local board = require("src.core.board").of("Roof")
 	local zombie = { id = 1, kind = "IronGargantuar", state = "walk", hp = 3000, max_hp = 3000,
 		x = board:col_center(5), y = board:row_bottom(3) }
+	zombie.roof_shadow_y = board:physics_y(zombie.x, zombie.y) - board:roof_zombie_lift() - 7
 	local world = { plants = {}, zombies = { zombie }, board = board }
 	actors:update(world, 0)
 	local actor = actors.zombies[zombie.id]
@@ -115,9 +116,9 @@ if rigs.IronGargantuar then
 		zombie.flip = flip
 		x, y = nil, nil
 		actors:draw_zombies(render, world)
-		check("机械巨人骨架的 Shadow 与棋盘站位对齐（镜像 " .. tostring(flip) .. "）",
+		check("机械巨人骨架的 Shadow 与实时站位对齐（镜像 " .. tostring(flip) .. "）",
 			x and math.abs(x - zombie.x) < 1e-6
-			and math.abs(y - board:screen_y(zombie.x, zombie.y) + board:roof_zombie_lift()) < 1e-6)
+			and math.abs(y - board:screen_y(zombie.x, zombie.y) + board:roof_zombie_lift() + 7) < 1e-6)
 	end
 end
 

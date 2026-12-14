@@ -2596,13 +2596,18 @@ function World:zombie_body_distance_sq(x, y, zombie)
 	return dx * dx + dy * dy
 end
 
+local function roof_shadow_target(board, zombie)
+	local y = zombie.garlic_shift and board:row_bottom(zombie.row) or zombie.y
+	return board:physics_y(zombie.x, y) - board:roof_zombie_lift()
+end
+
 function World:lob_body_box(zombie)
 	local rules, board = Rules.throw_lob, self.board
 	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
 	local boxes = rules.shadow_boxes
 	local box = submerged(self, zombie) and rules.snorkel_box or boxes[zombie.kind] or boxes.NormalZombie
 	local x = zombie.x + box[1] * ux * ((zombie.flip or zombie.charmed) and -1 or 1)
-	local y = zombie.y - board:roof_zombie_lift() - box[2] * uy
+	local y = board:zombie_shadow_y(zombie) - box[2] * uy
 	return x, y, box[3] * ux, box[4] * uy
 end
 
@@ -3979,15 +3984,13 @@ end
 local function aim_lob(self, shot, target, duration)
 	local board = self.board
 	local x, y = target.x, target.y
-	local close, center_offset = false, 0
+	local close = false
 	if shot.lob_flight then
 		-- ColliderPosition 是碰撞框顶边中心，屋顶的高度差也参与近身判定。
 		local cx, cy, _, height = self:lob_body_box(target)
-		x, y = cx, cy - height / 2
-		center_offset = x - target.x
+		x, y = cx, board:physics_y(target.x, cy - height / 2)
 		local dx = (x - shot.x) * 1.35 / board.cw
-		local dy = (board:physics_y(target.x, y) - board:physics_y(shot.x, shot.y))
-			* board:unity_row_height() / board.ch
+		local dy = (y - board:physics_y(shot.x, shot.y)) * board:unity_row_height() / board.ch
 		close = dx * dx + dy * dy < 1.5 ^ 2
 	else
 		close = in_circle(self, { x = x, y = y - board.ch * 0.45 }, shot, 1.5 / 1.35)
@@ -4002,7 +4005,11 @@ local function aim_lob(self, shot, target, duration)
 		x = x + travel * speed * (target.moving_right and 1 or -1)
 	end
 	if shot.lob_flight then
-		y = board:physics_y(x - center_offset, y) - board:physics_y(x, 0)
+		-- 预判使用当前纵速。刚进入坡面时，僵尸的身体还未追上地面高度。
+		if target.roof_shadow_y then
+			y = y + (roof_shadow_target(board, target) - target.roof_shadow_y) * travel
+		end
+		y = y - board:physics_y(x, 0)
 	end
 	-- 以发射时的位置和速度算落点，后续击退或冻结只影响僵尸。
 	aim_arc(shot, { id = target.id, x = x, y = y, row = target.row }, travel)
@@ -6761,7 +6768,9 @@ local function update_pogo_big_jump(self, zombie, dt)
 		zombie.state = "walk"
 		zombie.big_jump_done, zombie.big_jump_left = true, nil
 		-- jump2 第 0 帧触发 BigJump，下一逻辑帧开始以初速推进。
-		zombie.big_jump_vy, zombie.big_jump_height = 6, 0
+		local shadow = board:physics_y(zombie.x, board:zombie_shadow_y(zombie))
+		zombie.big_jump_height = (roof_shadow_target(board, zombie) - shadow) * board:unity_row_height() / board.ch
+		zombie.big_jump_vy, zombie.roof_shadow_y = 6, nil
 		emit(self, { type = "vault", kind = zombie.kind, row = zombie.row, x = zombie.x })
 	end
 	return true
@@ -7032,10 +7041,23 @@ function World:update_zombies(dt)
 			break
 		end
 	end
-	local brain_x = self.board.left - 12
+	local board = self.board
+	local roof = board.key == "Roof"
+	local brain_x = board.left - 12
 	for i = #self.zombies, 1, -1 do
 		local z = self.zombies[i]
 		local def = Rules.zombies[z.kind]
+		if roof and z.state ~= "die" then
+			if z.flying or z.underground or z.bungi_timer or z.reroute_row or z.whale_jump
+				or z.state == "thrown" or z.big_jump_vy or z.squash_launch_vy then
+				z.roof_shadow_y = nil
+			else
+				-- 生成时已对齐地面。此后原版每帧把高度差乘以 deltaTime 加到根位移。
+				local target = roof_shadow_target(board, z)
+				local shadow = z.roof_shadow_y or target
+				z.roof_shadow_y = shadow + (target - shadow) * dt
+			end
+		end
 		if z.state == "die" then
 			z.die_timer = z.die_timer - dt
 			if z.die_timer <= 0 then
@@ -7892,6 +7914,9 @@ function World:hash()
 		mix(q(z.x))
 		mix(q(z.hp))
 		mix(code_of(z.state))
+		if z.roof_shadow_y then
+			mix(q(z.roof_shadow_y))
+		end
 		mix(q(z.slow_timer))
 		mix(q(z.freeze_timer))
 		if z.kelp_hits then

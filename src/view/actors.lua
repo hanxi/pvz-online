@@ -576,13 +576,14 @@ function Actors:draw_zombies(batch, world)
 			goto continue
 		end
 		local actor = self.zombies[zombie.id]
-		local foot = world.board:screen_y(zombie.x, zombie.y) - world.board:roof_zombie_lift()
+		local board = world.board
+		local foot = board:screen_y(zombie.x, board:zombie_shadow_y(zombie))
 		if zombie.state ~= "die" and zombie.big_jump_height then
-			foot = foot - zombie.big_jump_height * world.board.ch / 1.5
+			foot = foot - zombie.big_jump_height * board.ch / board:unity_row_height()
 		elseif zombie.state == "thrown" then
-			foot = foot - zombie.imp_height * world.board.ch / 1.5
+			foot = foot - zombie.imp_height * board.ch / board:unity_row_height()
 		elseif zombie.state ~= "die" and zombie.squash_launch_height then
-			foot = foot - zombie.squash_launch_height * world.board.cw / 1.35
+			foot = foot - zombie.squash_launch_height * board.cw / 1.35
 		end
 		if actor then
 			-- 魅惑后的僵尸向右走，骨架默认朝左，这里强制镜像。

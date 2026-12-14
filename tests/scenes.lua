@@ -4836,20 +4836,28 @@ do
 	end
 	local roof_replay_cards = { SunFlower = true, Cabbagepult = true, Pot = true, Magnetshroom = true,
 		Melonpult = true, IceShroom = true, DoomShroom = true, Jalapeno = true, CherryBomb = true }
-	for stage = 37, 42 do
+	for stage = 37, 45 do
 		local picker = setmetatable({}, { __index = SeedSelect })
+		SWITCH = nil
 		picker:enter(app, { adventure_stage = stage })
-		picker:frame(app, 0)
-		choose_roof_cards(picker, stage == 42 and GoldRoof.cards(true)
-			or stage == 41 and UmbrellaRoof.cards(true) or roof_replay_cards)
+		if stage ~= 45 then
+			picker:frame(app, 0)
+			choose_roof_cards(picker, stage >= 43 and roof_wave_cards or stage == 42 and GoldRoof.cards(true)
+				or stage == 41 and UmbrellaRoof.cards(true) or roof_replay_cards)
+		else
+			check("二周目第 45 关从传送带直接入场", SWITCH and SWITCH.name == "battle"
+				and not SWITCH.params.picks)
+		end
 		assert(SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage)
 		local battle = setmetatable({}, { __index = Battle })
 		battle:enter(app, SWITCH.params)
 		local w = battle.world
-		local waves = stage <= 38 and 20 or stage <= 40 and 30 or 40
+		local waves = stage <= 38 and 20 or stage <= 40 and 30 or stage <= 42 and 40 or 50
 		check(("二周目第 %d 关保留花盆，十五秒后出怪"):format(stage),
 			#w.plants == (stage == 37 and 25 or 15) and w.wave_clock.countdown == 15 and not w.gold_lesson)
-		local defend = stage == 42 and GoldRoof.defense(w, true)
+		local defend = stage == 45 and final_belt_defense
+			or stage == 44 and function(world) defend_four_flags(world, true) end
+			or stage == 42 and GoldRoof.defense(w, true)
 			or stage == 41 and UmbrellaRoof.defense(w, true) or defend_four_flags
 		finish_adventure(battle, nil, defend)
 		Save.reset()
@@ -4857,6 +4865,8 @@ do
 			w.state == "won" and #w.level.waves == waves and w.next_wave == waves + 1
 			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, w.state)
 	end
+	check("二周目终关后从第三周目第 1 关接续",
+		Adventure.round(Save.adventure_cleared()) == 3 and Adventure.resume(Save.adventure_cleared()) == 1)
 	Save.clear_progress()
 	check("清除进度会重置冒险周目并保留戴夫选卡开关", Save.adventure_cleared() == 0
 		and #Adventure.cards(0) == 4 and Save.get("adventure_dave") == false)
