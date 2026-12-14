@@ -189,4 +189,32 @@ do
 		tostring(zombie.slow_timer))
 end
 
+H.section("寒冰蘑菇")
+do
+	local w = H.world { scene = "Night", deck = { "IceFumeShroom" } }
+	local shroom = H.plant(w, "IceFumeShroom", 3, 3)
+	local near = H.spawn(w, "DoorZombie", 3)
+	local far = H.spawn(w, "NormalZombie", 3)
+	near.x, far.x = shroom.x + 4.5 * w.board.cw, shroom.x + 5.3 * w.board.cw
+	w:fire_projectile(shroom, Rules.plants.IceFumeShroom)
+	H.check("寒冰大喷菇在五格范围贯穿铁门并施加寒冷与 5 点冻结值",
+		near.armor2_hp < near.max_hp - 270 and near.hp - near.armor2_hp < 270
+		and near.slow_timer > 0 and near.freeze_value == 5)
+	H.check("超过 700 像素的敌人不受寒冰喷吐", far.hp == far.max_hp and far.freeze_value == 0)
+end
+
+do
+	local w = H.world { scene = "Night", deck = { "IceScaredyShroom" } }
+	local shroom = H.plant(w, "IceScaredyShroom", 3, 3)
+	local near = H.spawn(w, "NormalZombie", 4)
+	local far = H.spawn(w, "NormalZombie", 5)
+	near.x, far.x = shroom.x + w.board.cw * 0.75, shroom.x + w.board.cw * 0.75
+	H.tick(w, 1 / 60)
+	H.check("寒冰胆小菇受惊时冻结相邻行的近敌并扣 20 韧性",
+		shroom.anim == "scaredidle" and near.freeze_timer > 3.9 and near.hp == near.max_hp - 20
+		and far.hp == far.max_hp and far.freeze_timer == 0)
+	H.tick(w, 0.5)
+	H.check("维持缩头期间不反复冰冻或伤害", near.hp == near.max_hp - 20 and near.freeze_timer < 3.6)
+end
+
 H.finish()

@@ -142,6 +142,13 @@ if Units.rebuild() then
 	if Rules.plants.SmallPuff then
 		Rules.plants.SmallPuff.range_cells = 10 / 3
 	end
+	for _, kind in ipairs({ "IceFumeShroom", "IceScaredyShroom" }) do
+		local plant = Rules.plants[kind]
+		if plant then
+			-- 控制标签表示攻击附带寒冷，植株不会像寒冰菇一样引爆消耗。
+			plant.effect, plant.fuse = nil, nil
+		end
+	end
 
 	-- 卡片冷却按原版三档校准：fast=7.5s、slow=30s、very slow=50s。
 	-- 客户端数据（融合版）在部分基础植物上把档位写错，例如高坚果 50s、

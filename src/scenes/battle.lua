@@ -304,7 +304,7 @@ function M:enter(app, params)
 	self.world = World.new(self.level)
 	self.lesson_panel = (self.level.pea_lesson or self.level.kelp_lesson or self.level.heat_lesson
 		or self.level.lumos_lesson or self.level.magnet_lesson or self.level.glove_lesson or self.level.puff_lesson
-		or self.level.practice)
+		or self.level.night_lesson or self.level.practice)
 		and theme.frame(LESSON_X, LESSON_Y, LESSON_W, 48, theme.colors.cream, 18) or nil
 	self.hammer_marker = self.level.hammer_enabled and theme.pill(28, 28, 0xcff8cb47) or nil
 	self.coin_marker = self.level.money and theme.pill(62, 34, theme.colors.yellow) or nil
@@ -1825,6 +1825,8 @@ function M:frame(app, t)
 		lesson_text = self.level.glove_lesson[self.world.glove_lesson].hint
 	elseif self.world.puff_lesson then
 		lesson_text = self.level.puff_lesson[self.world.puff_lesson].hint
+	elseif self.world.night_lesson then
+		lesson_text = self.level.night_lesson.hints[self.world.night_lesson]
 	elseif self.world.practice_step and self.world.next_wave == 1 then
 		lesson_text = PRACTICE_TEXT[self.level.practice.kind][self.world.practice_step]
 	elseif self.world.kelp_demo then

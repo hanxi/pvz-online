@@ -170,7 +170,8 @@ function World.new(level)
 		next_wave = 1,
 		wave_start_time = not (level.wave_start_plant or level.wave_start_move or level.practice
 			or level.gold_lesson or level.kelp_lesson or level.heat_lesson
-			or level.lumos_lesson or level.magnet_lesson or level.glove_lesson or level.puff_lesson) and 0 or nil,
+			or level.lumos_lesson or level.magnet_lesson or level.glove_lesson or level.puff_lesson or level.night_lesson)
+			and 0 or nil,
 		state = "playing",      -- playing / won / lost
 		events = {},
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
@@ -192,6 +193,8 @@ function World.new(level)
 		pea_lesson = level.pea_lesson and 1 or nil,
 		glove_lesson = level.glove_lesson and 1 or nil,
 		puff_lesson = level.puff_lesson and 1 or nil,
+		night_lesson = level.night_lesson and 1 or nil,
+		night_lesson_until = level.night_lesson and 4 or nil,
 		heat_lesson = level.heat_lesson and 1 or nil,
 		lumos_lesson = level.lumos_lesson and 1 or nil,
 		magnet_lesson = level.magnet_lesson and 1 or nil,
@@ -3180,16 +3183,115 @@ function World:spawn_wave(wave)
 	return health
 end
 
-function World:place_lesson_plant(item)
-	local plant = self:plant_at(item.col, item.row)
+function World:clear_lesson_tile(col, row)
+	local plant = self:plant_at(col, row)
 	while plant do
 		self:remove_plant(plant, "upgrade")
-		plant = self:plant_at(item.col, item.row)
+		plant = self:plant_at(col, row)
 	end
+end
+
+function World:place_lesson_plant(item)
+	self:clear_lesson_tile(item.col, item.row)
 	for _ = 2, item.count or 1 do
 		self:place_preplant(item)
 	end
 	return self:place_preplant(item)
+end
+
+do
+	local function show_fertilizer_target(self, item)
+		local plant = self:place_lesson_plant(item)
+		self.night_lesson_plant = plant
+		if item.wounded then
+			plant.hp = 1
+		end
+		self.fertilizer_stock = self.fertilizer_stock + 1
+	end
+
+	local function update_fertilizer_lesson(self, lesson, step)
+		if step == 4 then
+			show_fertilizer_target(self, lesson.nut)
+		elseif step == 5 then
+			for _, plant in ipairs(self.plants) do
+				if plant.kind == "TallNut" then return true end
+			end
+			if self.night_lesson_plant._removed then
+				-- 误铲后可以重做，练习肥料仍只发一次。
+				self.night_lesson_plant = self:place_lesson_plant(lesson.nut)
+			end
+			return false
+		elseif step == 6 then
+			show_fertilizer_target(self, lesson.wounded)
+		elseif step == 7 then
+			local target = self.night_lesson_plant
+			if target._removed then
+				target = self:place_lesson_plant(lesson.wounded)
+				target.hp = 1
+				self.night_lesson_plant = target
+			end
+			if target.hp < target.max_hp then
+				return false
+			end
+		end
+		return true
+	end
+
+	local function update_freeze_lesson(self, lesson, step)
+		if step == 1 then
+			for _, item in ipairs(lesson.plants) do
+				if not self:feature_at(item.col, item.row) then
+					self:place_lesson_plant(item)
+				end
+			end
+			for _, row in ipairs(lesson.rows) do
+				local zombie = self:spawn_zombie("ConeZombie", row)
+				zombie.x = self.board:col_center(self.board.cols)
+				emit(self, { type = "spawn", kind = zombie.kind, row = row })
+			end
+		elseif step == 2 then
+			return self:alive_zombies() == 0
+		elseif step == 3 then
+			for _, item in ipairs(lesson.plants) do
+				self:clear_lesson_tile(item.col, item.row)
+			end
+		end
+		return true
+	end
+
+	function World:update_night_lesson()
+		local step, lesson = self.night_lesson, self.level.night_lesson
+		if self.wave_start_time then
+			if self.time + 1e-9 >= self.night_lesson_until then
+				self.night_lesson, self.night_lesson_until = nil, nil
+			end
+			return false
+		end
+		if self.time + 1e-9 < self.night_lesson_until then
+			return true
+		end
+		local advance
+		if lesson.kind == "fertilizer" then
+			advance = update_fertilizer_lesson(self, lesson, step)
+		else
+			advance = update_freeze_lesson(self, lesson, step)
+		end
+		if advance then
+			step = step + 1
+			self.night_lesson = step
+			if step == #lesson.hints then
+				self.night_lesson_plant = nil
+				self.wave_start_time = self.time
+				self.wave_clock.countdown = 5
+				self.night_lesson_until = self.time + 5
+			else
+				local waits_for_action = lesson.kind == "fertilizer" and (step == 5 or step == 7)
+					or lesson.kind == "freeze" and step == 2
+				self.night_lesson_until = self.time + (waits_for_action and 0 or 4)
+			end
+		end
+		return true
+	end
 end
 
 function World:update_practice_lesson()
@@ -3418,6 +3520,9 @@ function World:update_waves(dt)
 		return
 	end
 	if self.glove_lesson and self:update_glove_lesson() then
+		return
+	end
+	if self.night_lesson and self:update_night_lesson() then
 		return
 	end
 	if self.puff_lesson then
@@ -4129,7 +4234,9 @@ function World:fire_projectile(plant, def, phase)
 			end
 		end
 	elseif proj == "fume" then
-		local through_shield = plant.kind == "FumeShroom"
+		local ice_fume = plant.kind == "IceFumeShroom"
+		local through_shield = plant.kind == "FumeShroom" or ice_fume
+		local range = (ice_fume and 700 / 135 or 4) * self.board.cw
 		-- 同一喷只结算开火时已经在场的目标。
 		local zombie_count = #self.zombies
 		local rows = { plant.row }
@@ -4143,12 +4250,16 @@ function World:fire_projectile(plant, def, phase)
 					local z = self.zombies[i]
 					if hostile(z) and z.state ~= "thrown" and z.row == row
 						and z.x >= plant.x - self.board.cw * 0.2
-						and z.x <= plant.x + self.board.cw * 4
+						and z.x <= plant.x + range
 						and (not z.flying or def.air_target) then
 						if through_shield then
 							damage_fume(self, z, def.dmg)
 						else
 							damage_zombie(self, z, def.dmg, "fume")
+						end
+						if ice_fume and z.state ~= "die" then
+							apply_cold(z, def.slow)
+							add_freeze_value(self, z, 5)
 						end
 						fired = true
 					end
@@ -4752,6 +4863,18 @@ local function scares_plant(self, plant)
 	return false
 end
 
+function World:freeze_around_scaredy(plant)
+	local count = #self.zombies
+	for i = 1, count do
+		local z = self.zombies[i]
+		if flat_target(self, z, false) and math.abs(z.row - plant.row) <= 1
+			and math.abs(z.x - plant.x) <= self.board.cw * (1.5 / 1.35) then
+			freeze_zombie(self, z, 4)
+			damage_zombie(self, z, 20, "ice_fright")
+		end
+	end
+end
+
 local function umbrella_push_target(self, plant, zombie)
 	return zombie.row == plant.row and flat_target(self, zombie, false) and not zombie.bungi_timer
 		and not zombie.big_jump_vy and not Rules.zombies[zombie.kind].vehicle
@@ -4961,7 +5084,10 @@ function World:update_plants(dt)
 					end
 				end
 			end
-		elseif plant.kind == "ScaredyShroom" and scares_plant(self, plant) then
+		elseif (plant.kind == "ScaredyShroom" or plant.kind == "IceScaredyShroom") and scares_plant(self, plant) then
+			if plant.kind == "IceScaredyShroom" and plant.anim ~= "scaredidle" then
+				self:freeze_around_scaredy(plant)
+			end
 			plant.anim = "scaredidle"
 			plant.anim_timer = 0
 		elseif plant.kind == "Cabbagepult" or plant.kind == "Cornpult" then
@@ -7160,6 +7286,12 @@ function World:hash()
 		mix(self.glove_demo and self.glove_demo.id or 0)
 		mix(q(self.wave_start_time or -1))
 	end
+	if self.level.night_lesson then
+		mix(self.night_lesson or 0)
+		mix(q(self.night_lesson_until))
+		mix(self.night_lesson_plant and self.night_lesson_plant.id or 0)
+		mix(q(self.wave_start_time or -1))
+	end
 	if self.level.practice then
 		mix(self.practice_step and code_of(self.practice_step) or 0)
 		mix(q(self.practice_at))
@@ -7291,6 +7423,8 @@ function World:hash()
 			mix(q(p.sun_shroom_growth_left))
 			mix(p.sun_shroom_mature and 1 or 0)
 			mix(p.asleep and 1 or 0)
+		elseif p.kind == "IceScaredyShroom" then
+			mix(p.anim == "scaredidle" and 1 or 0)
 		end
 	end
 	mix(q(self.glove_timer))

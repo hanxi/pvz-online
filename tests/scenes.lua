@@ -1781,49 +1781,150 @@ do
 	click_button(twelfth_battle, twelfth_battle.result_buttons[1])
 	check("下一关按钮打开第 13 关选卡", SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 13)
 
-	Save.reset()
-	local thirteenth_battle = setmetatable({}, { __index = Battle })
-	thirteenth_battle:enter(app, { adventure_stage = 13, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 25 } })
-	thirteenth_battle.intro_active = false
-	local lesson13 = thirteenth_battle.world
-	local board13 = lesson13.board
-	local function click_tile(col, row)
-		thirteenth_battle:mouse_button(app, 0, 1, board13:col_center(col), board13:row_bottom(row) - 4)
-	end
-	local function click_fertilizer()
-		thirteenth_battle:mouse_button(app, 0, 1, 1498, 54)
-	end
-	thirteenth_battle:frame(app, 0)
-	check("第 13 关有一袋肥料和练习用的坚果", Save.adventure_cleared() == 12
-		and lesson13.fertilizer_stock == 1 and thirteenth_battle.hud:fertilizer_at(1498, 54)
-		and lesson13:plant_at(5, 3).kind == "WallNut")
-	click_fertilizer()
-	click_tile(2, 2)
-	check("点空格保留工具和库存", thirteenth_battle.tool == "fertilizer" and lesson13.fertilizer_stock == 1)
-	click_tile(5, 3)
-	thirteenth_battle.host:advance()
-	check("施肥走战斗命令并将坚果升为高坚果", lesson13:plant_at(5, 3).kind == "TallNut"
-		and lesson13.sun == 150 and lesson13.fertilizer_stock == 0 and not thirteenth_battle.tool)
-	while lesson13.time < 70 - 1.5 / 60 and lesson13.state == "playing" do
-		lesson13:tick(1 / 60)
-	end
-	check("未到 70 秒时肥料库存仍为零", lesson13.fertilizer_stock == 0)
-	lesson13:tick(1 / 60)
-	check("70 秒时补充一袋肥料", lesson13.fertilizer_stock == 1)
-	local tall13 = lesson13:plant_at(5, 3)
-	tall13.hp = 1
-	check("补充的肥料可回满已有植物的韧性", lesson13:fertilize(5, 3)
-		and tall13.hp == tall13.max_hp and lesson13.fertilizer_stock == 0)
+	local function defend_classic_night(w)
+		local rows = { 3, 2, 4, 1, 5 }
+		local pressure, count, nearest = {}, {}, {}
+		local board, cluster = w.board, 0
+		for _, z in ipairs(w.zombies) do
+			if z.state ~= "die" and not z.charmed then
+				local row = z.row
+				pressure[row] = (pressure[row] or 0) + z.hp
+				count[row] = (count[row] or 0) + 1
+				if z.x < board:col_center(7) then cluster = cluster + 1 end
+				if not nearest[row] or nearest[row].x > z.x then nearest[row] = z end
+			end
+		end
+		for _, row in ipairs(rows) do
+			local z = nearest[row]
+			if z and z.x < board:col_center(6) then
+				local col = math.floor((z.x - board.left) / board.cw) + 1
+				if (cluster >= 5 or z.x < board:col_center(3.6)) and pressure[row] > 500
+					and (w:plant(col, row, "DoomShroom") or w:plant(col - 1, row, "DoomShroom")) then return end
+				if pressure[row] >= 500 and (z.x < board:col_center(4.8) or count[row] >= 4) then
+					for _, x in ipairs({ col, col - 1, col + 1 }) do
+						if w:plant(x, row, "Jalapeno") or w:plant(x, row, "CherryBomb") then return end
+					end
+				end
+				if z.hp >= 520 and (w:plant(col - 1, row, "HypnoShroom") or w:plant(col, row, "HypnoShroom")) then return end
+				if z.x < board:col_center(3.2) and w:hammer(math.floor(z.x), math.floor(z.y - board.ch * 0.45)) then return end
+				if w:plant(5, row, "WallNut") then return end
+				local wall = w:plant_at(5, row)
+				if wall and wall.hp < wall.max_hp * 0.45 and w:fertilize(5, row) then return end
+			end
+		end
 
-	-- 在新开的一局验证整关难度，避免计时探针改变开局防守。
-	thirteenth_battle:enter(app, { adventure_stage = 13, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 25 } })
-	thirteenth_battle.intro_active = false
-	click_fertilizer()
-	click_tile(5, 3)
-	thirteenth_battle.host:advance()
-	finish_adventure(thirteenth_battle, armor_defense)
-	check("第 13 关通关解锁胆小菇", first_reward(thirteenth_battle) == "ScaredyShroom"
-		and Save.adventure_cleared() == 13 and Adventure.cards(13)[27].kind == "ScaredyShroom")
+		for _, row in ipairs(rows) do
+			local plant = w:plant_at(1, row)
+			if plant and plant.kind == "SmallPuff" then
+				if plant.on and w:plant(1, row, "SunFlower") then return end
+			elseif not plant and w:plant(1, row, "SunFlower") then
+				return
+			end
+		end
+		-- 两行各叠一丛阳光菇，之后先铺火力再继续理财。
+		for _, row in ipairs({ 2, 4 }) do
+			local top = w:plant_at(2, row)
+			if not top or top.kind == "SmallPuff" then
+				if top and top.on and w:plant(2, row, "SunFlower") then return end
+				if w:plant(2, row, "SmallPuff") then return end
+			end
+		end
+
+		local pult = w:plant_price("Melonpult") ~= nil
+		if pult then
+			for _, row in ipairs(rows) do
+				local melon = w:plant_at(4, row)
+				if melon and melon.kind == "Melonpult" and w:plant(4, row, "IceShroom") then return end
+				if not melon and w:plant(4, row, "Melonpult") then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			if nearest[row] and not w:plant_at(3, row) and w:plant(3, row, "PeaShooter") then return end
+		end
+		if not pult or w.sun >= 400 then
+			for _, row in ipairs(rows) do
+				if nearest[row] and w:plant(4, row, "FumeShroom") then return end
+				local at = w:plant_at(3, row)
+				if at and (at.kind == "PeaShooter" or at.kind == "DoubleShooter" or at.kind == "SplitPea")
+					and w:plant(3, row, "PeaShooter") then return end
+			end
+		end
+		for _, row in ipairs(rows) do
+			local z = nearest[row]
+			if z then
+				for col = 6, 5, -1 do
+					if z.x > board:col_center(col) + 40 and w:plant(col, row, "SmallPuff") then return end
+				end
+			end
+		end
+	end
+	local function practice_fertilizer(w)
+		local lesson = w.level.night_lesson
+		if not (lesson and lesson.kind == "fertilizer") then return false end
+		local step = w.night_lesson
+		local p = step == 5 and lesson.nut or step == 7 and lesson.wounded
+		return p and w:fertilize(p.col, p.row)
+	end
+	do
+		Save.reset()
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, { adventure_stage = 13, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 25 } })
+		battle.intro_active = false
+		local world = battle.world
+		local lesson = world.level.night_lesson
+		local function advance_to(second)
+			local ticks = math.floor((second - world.time) * 60 + 0.5)
+			for _ = 1, ticks do battle.host:advance() end
+		end
+		local function fertilize(item)
+			battle:mouse_button(app, 0, 1, 1498, 54)
+			battle:mouse_button(app, 0, 1, world.board:col_center(item.col), world.board:row_bottom(item.row) - 4)
+		end
+		battle:frame(app, 0)
+		check("第 13 关开局显示肥料说明，备有工具但尚未发放肥料",
+			Save.adventure_cleared() == 12 and battle.lesson_panel and world.fertilizer_stock == 0
+			and battle.hud:fertilizer_at(1498, 54) and not world:plant_at(lesson.nut.col, lesson.nut.row))
+		advance_to(16)
+		local nut = world:plant_at(lesson.nut.col, lesson.nut.row)
+		check("第 16 秒发第一袋肥料和示范坚果，常规出怪继续暂停",
+			world.night_lesson == 5 and world.fertilizer_stock == 1 and nut and nut.kind == "WallNut"
+			and world.next_wave == 1 and #world.zombies == 0)
+		advance_to(20)
+		fertilize { col = 2, row = 2 }
+		check("示范等待玩家施肥，点空格保留工具及库存",
+			world.night_lesson == 5 and world.next_wave == 1 and battle.tool == "fertilizer" and world.fertilizer_stock == 1)
+		battle:mouse_button(app, 0, 1, world.board:col_center(nut.col), world.board:row_bottom(nut.row) - 4)
+		battle.host:advance()
+		check("第一袋肥料通过战斗命令升级高坚果",
+			world:plant_at(nut.col, nut.row).kind == "TallNut" and world.night_lesson == 6
+			and world.sun == 150 and world.fertilizer_stock == 0 and not battle.tool)
+		advance_to(24 + 1 / 60)
+		local injured = world:plant_at(lesson.wounded.col, lesson.wounded.row)
+		check("升级说明四秒后发第二袋肥料并呈现受伤的大嘴坚果",
+			world.night_lesson == 7 and world.fertilizer_stock == 1 and injured and injured.kind == "NutChomper"
+			and injured.hp == 1 and injured.max_hp == 4000 and world.next_wave == 1)
+		fertilize(lesson.wounded)
+		battle.host:advance()
+		check("第二袋肥料回满大嘴坚果韧性并进入最后说明",
+			world.night_lesson == 8 and injured.hp == injured.max_hp and world.fertilizer_stock == 0)
+		advance_to(28 + 2 / 60)
+		check("满血说明结束后第 13 关首波倒计时为 5 秒",
+			world.night_lesson == 9 and world.wave_clock.countdown == 5)
+		advance_to(33 + 1 / 60)
+		check("倒计时少一帧仍没有首波", world.next_wave == 1)
+		battle.host:advance()
+		check("倒计时满五秒才发第一波", world.next_wave == 2 and not world.night_lesson)
+		advance_to(70 - 1 / 60)
+		check("未到 70 秒时肥料库存仍为零", world.fertilizer_stock == 0)
+		battle.host:advance()
+		check("第 70 秒自然补充一袋肥料", world.fertilizer_stock == 1)
+		battle:enter(app, { adventure_stage = 13, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 25 } })
+		finish_adventure(battle, nil, function(w)
+			if not practice_fertilizer(w) then defend_classic_night(w) end
+		end)
+		check("第 13 关正常完成教学并通关解锁胆小菇", first_reward(battle) == "ScaredyShroom"
+			and Save.adventure_cleared() == 13 and Adventure.cards(13)[27].kind == "ScaredyShroom", battle.world.state)
+	end
 
 	local function flag_count(w)
 		local count = 0
@@ -1887,42 +1988,66 @@ do
 	check("第 14 关接续夜战，开局 150 阳光，两旗且可选胆小菇",
 		night14.board.key == "Night" and night14.sun == 150 and flag_count(night14) == 2
 		and fourteenth_battle.hud.cards[9].kind == "ScaredyShroom")
-	assert(night14:plant(2, 5, "ScaredyShroom"))
-	finish_adventure(fourteenth_battle, nil, late_night_defense)
+	finish_adventure(fourteenth_battle, nil, defend_classic_night)
 	check("第 14 关通关后解锁寒冰菇", first_reward(fourteenth_battle) == "IceShroom"
 		and Save.adventure_cleared() == 14)
 	click_button(fourteenth_battle, fourteenth_battle.result_buttons[1])
 	check("第 14 关下一关按钮打开第 15 关选卡", SWITCH and SWITCH.name == "seed_select"
 		and SWITCH.params.adventure_stage == 15)
 
-	Save.reset()
-	local fifteenth_battle = setmetatable({}, { __index = Battle })
-	local fifteenth = { adventure_stage = 15, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 27, 29 } }
-	fifteenth_battle:enter(app, fifteenth)
-	fifteenth_battle.intro_active = false
-	fifteenth_battle:frame(app, 0)
-	local lesson15 = fifteenth_battle.world
-	check("第 15 关显示冻结提示，两旗且可选寒冰菇",
-		lesson15.board.key == "Night" and lesson15.sun == 150 and flag_count(lesson15) == 2
-		and fifteenth_battle.hud.cards[10].kind == "IceShroom" and fifteenth_battle.tips ~= nil)
-	fifteenth_battle:mouse_button(app, 0, 1, 960, 540)
-	check("关闭提示后进入实战，示范植物留在草坪", not fifteenth_battle.tips
-		and lesson15:plant_at(1, 2).kind == "SnowPeaShooter" and lesson15:plant_at(4, 2).kind == "SnowPeaShooter")
-	local first = nil
-	for _ = 1, 60 * 37 do
-		lesson15:tick(1 / 60)
-		first = first or lesson15.zombies[1]
-		if first and first.freeze_cap == 200 then
-			break
+	do
+		Save.reset()
+		local battle = setmetatable({}, { __index = Battle })
+		local stage = { adventure_stage = 15, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 27, 29 } }
+		battle:enter(app, stage)
+		battle.intro_active = false
+		battle:frame(app, 0)
+		local world = battle.world
+		local lesson = world.level.night_lesson
+		check("第 15 关有冻结教学界面、两旗且可选寒冰菇",
+			world.board.key == "Night" and world.sun == 150 and flag_count(world) == 2 and #world.plants == 0
+			and battle.hud.cards[10].kind == "IceShroom" and battle.lesson_panel)
+		while world.time + 1e-9 < 4 do battle.host:advance() end
+		local demos = {}
+		for _, zombie in ipairs(world.zombies) do demos[#demos + 1] = zombie end
+		local configured, occupied = 0, 0
+		for _, item in ipairs(lesson.plants) do
+			local plant = world:plant_at(item.col, item.row)
+			if not world:feature_at(item.col, item.row) then
+				configured = configured + 1
+			end
+			if plant and plant.kind == item.id then occupied = occupied + 1 end
 		end
+		check("第 4 秒只在无墓碑的演示格种植，并投放三只路障",
+			world.night_lesson == 2 and configured < #lesson.plants and occupied == configured
+			and #world.plants == occupied and #demos == 3 and world.next_wave == 1
+			and demos[1].kind == "ConeZombie" and demos[2].kind == "ConeZombie" and demos[3].kind == "ConeZombie")
+		local frozen = false
+		for _ = 1, 60 * 120 do
+			battle.host:advance()
+			for _, zombie in ipairs(demos) do
+				if zombie.freeze_cap == 200 and zombie.freeze_timer > 0 then frozen = true end
+			end
+			if world.night_lesson == 3 or world.state ~= "playing" then break end
+		end
+		check("演示可自动冻住一个目标，三只路障退出后才进入说明",
+			frozen and world:alive_zombies() == 0 and world.night_lesson == 3 and world.next_wave == 1)
+		local item = lesson.plants[1]
+		local demo = assert(world:plant_at(item.col, item.row))
+		check("用手套移走的示范植物可带入战斗", world:move_plant(item.col, item.row, 1, 1))
+		for _ = 1, 240 do battle.host:advance() end
+		check("清场说明四秒后清理原演示格并开始五秒倒计时",
+			world.night_lesson == 4 and world.wave_clock.countdown == 5
+			and #world.plants == 1 and world:plant_at(1, 1) == demo)
+		for _ = 1, 299 do battle.host:advance() end
+		check("第 15 关首波等待未满五秒时仍无常规敌人", world.next_wave == 1)
+		battle.host:advance()
+		check("第 15 关首波计时满五秒后进入正式夜战", world.next_wave == 2 and not world.night_lesson)
+		battle:enter(app, stage)
+		finish_adventure(battle, nil, defend_classic_night)
+		check("第 15 关通关后解锁毁灭菇", first_reward(battle) == "DoomShroom"
+			and Save.adventure_cleared() == 15 and Adventure.cards(15)[31].kind == "DoomShroom", battle.world.state)
 	end
-	check("示范冰豆叠满冻结值，下一次冻结上限升至 200", first and first.freeze_value == 0
-		and first.freeze_cap == 200 and first.freeze_timer > 0)
-	fifteenth_battle:enter(app, fifteenth)
-	finish_adventure(fifteenth_battle, nil, late_night_defense)
-	check("第 15 关通关后解锁毁灭菇", first_reward(fifteenth_battle) == "DoomShroom"
-		and Save.adventure_cleared() == 15 and Adventure.cards(15)[31].kind == "DoomShroom")
-	check("重玩第 15 关不再显示初次冻结提示", not assert(Adventure.plan(15, 15, { 19 })).adventure_hint)
 
 	Save.reset()
 	local sixteenth_battle = setmetatable({}, { __index = Battle })
@@ -4354,12 +4479,16 @@ do
 	for progress = 47, 54 do
 		assert(Save.complete_adventure(progress))
 	end
-	for stage = 10, 12 do
+	for stage = 10, 15 do
 		local replay_picker = setmetatable({}, { __index = SeedSelect })
 		replay_picker:enter(app, { adventure_stage = stage })
 		replay_picker:frame(app, 0)
 		local deck = { SunFlower = true, PeaShooter = true, SmallPuff = true, FumeShroom = true,
 			Gravebuster = true, Melonpult = true, WallNut = true, CherryBomb = true, HypnoShroom = true }
+		if stage >= 13 then
+			deck.FumeShroom, deck.Gravebuster = nil, nil
+			deck.IceShroom, deck.DoomShroom, deck.Jalapeno = true, true, true
+		end
 		for i, card in ipairs(replay_picker.cards) do
 			if not card.secondary and deck[card.kind] then
 				click_button(replay_picker, replay_picker.options[i])
@@ -4369,19 +4498,25 @@ do
 		local battle = setmetatable({}, { __index = Battle })
 		battle:enter(app, SWITCH.params)
 		local world = battle.world
-		finish_adventure(battle, function(w)
-			if armor_defense(w) then return true end
-			for _, z in ipairs(w.zombies) do
-				if z.state ~= "die" and not z.charmed then
-					if w:plant(3, z.row, "Melonpult") then return true end
-					local col = w.board:cell_at(z.x, z.y - 1)
-					if col and col <= 4 and w:plant(col, z.row, "CherryBomb") then return true end
+		if stage >= 13 then
+			finish_adventure(battle, nil, defend_classic_night)
+		else
+			finish_adventure(battle, function(w)
+				if armor_defense(w) then return true end
+				for _, z in ipairs(w.zombies) do
+					if z.state ~= "die" and not z.charmed then
+						if w:plant(3, z.row, "Melonpult") then return true end
+						local col = w.board:cell_at(z.x, z.y - 1)
+						if col and col <= 4 and w:plant(col, z.row, "CherryBomb") then return true end
+					end
 				end
-			end
-		end)
-		check(("二周目第 %d 关从选卡进入，打完二十波后保存且不重复解锁"):format(stage),
-			battle.adventure_stage == stage and world.state == "won" and #world.level.waves == 20
-			and world.next_wave == 21 and not world.level.puff_lesson and not battle.adventure_rewards
+			end)
+		end
+		local wave_count = stage <= 12 and 20 or 30
+		check(("二周目第 %d 关从选卡进入，打完 %d 波后保存且不重复解锁"):format(stage, wave_count),
+			battle.adventure_stage == stage and world.state == "won" and #world.level.waves == wave_count
+			and world.next_wave == wave_count + 1 and not world.level.puff_lesson
+			and not world.level.night_lesson and not battle.adventure_rewards
 			and Save.adventure_cleared() == 45 + stage, world.state)
 		Save.reset()
 	end

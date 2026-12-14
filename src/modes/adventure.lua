@@ -163,22 +163,8 @@ local function thirteenth_lawn()
 	return {
 		sun = 150,
 		seed = 20261221,
-		fertilizer_start = 1,
-		pre = { { id = "WallNut", col = 5, row = 3 } },
-		features = {
-			{ kind = "grave", col = 8, row = 2 },
-			{ kind = "grave", col = 9, row = 4 },
-		},
-		waves = {
-			{ at = 19, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 40, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 5 } },
-			{ at = 64, list = { "PolevaulterZombie", "PaperZombie" }, rows = { 3, 2 } },
-			{ at = 92, list = { "FlagZombie", "ConeZombie", "NormalZombie" }, rows = { 4, 3, 5 }, big = true },
-			{ at = 118, list = { "FootballZombie", "ConeZombie" }, rows = { 3, 1 } },
-			{ at = 147, list = { "PaperZombie", "PolevaulterZombie", "NormalZombie" }, rows = { 5, 2, 4 } },
-			{ at = 183, list = { "FlagZombie", "FootballZombie", "PaperZombie", "ConeZombie", "NormalZombie" },
-				rows = { 4, 3, 5, 1, 2 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "PaperZombie", "FootballZombie", "PolevaulterZombie" },
 	}
 end
 
@@ -186,21 +172,8 @@ local function fourteenth_lawn()
 	return {
 		sun = 150,
 		seed = 20261222,
-		features = {
-			{ kind = "grave", col = 9, row = 2 },
-			{ kind = "grave", col = 7, row = 4 },
-			{ kind = "grave", col = 8, row = 5 },
-		},
-		waves = {
-			{ at = 18, list = { "NormalZombie" }, rows = { 5 } },
-			{ at = 40, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 3 } },
-			{ at = 64, list = { "BucketZombie", "PolevaulterZombie" }, rows = { 5, 2 } },
-			{ at = 94, list = { "FlagZombie", "PaperZombie", "NormalZombie" }, rows = { 3, 4, 1 }, big = true },
-			{ at = 120, list = { "FootballZombie", "ConeZombie" }, rows = { 2, 4 } },
-			{ at = 148, list = { "PolevaulterZombie", "PaperZombie", "ConeZombie" }, rows = { 3, 1, 5 } },
-			{ at = 184, list = { "FlagZombie", "BucketZombie", "PolevaulterZombie", "FootballZombie", "NormalZombie" },
-				rows = { 5, 4, 2, 3, 1 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "PaperZombie", "FootballZombie", "PolevaulterZombie" },
 	}
 end
 
@@ -208,27 +181,34 @@ local function fifteenth_lawn()
 	return {
 		sun = 150,
 		seed = 20261223,
-		pre = {
-			{ id = "SnowPeaShooter", col = 1, row = 2 },
-			{ id = "SnowPeaShooter", col = 4, row = 2 },
-		},
-		features = {
-			{ kind = "grave", col = 8, row = 1 },
-			{ kind = "grave", col = 9, row = 3 },
-			{ kind = "grave", col = 7, row = 5 },
-		},
-		waves = {
-			{ at = 16, list = { "ConeZombie" }, rows = { 2 } },
-			{ at = 39, list = { "NormalZombie", "ConeZombie" }, rows = { 4, 1 } },
-			{ at = 65, list = { "PaperZombie", "BucketZombie" }, rows = { 3, 5 } },
-			{ at = 96, list = { "FlagZombie", "DancerPolZombie", "NormalZombie" }, rows = { 4, 2, 1 }, big = true },
-			{ at = 123, list = { "FootballZombie", "PaperZombie" }, rows = { 5, 3 } },
-			{ at = 151, list = { "DancerPolZombie", "ConeZombie", "NormalZombie" }, rows = { 4, 2, 1 } },
-			{ at = 188, list = { "FlagZombie", "DancerPolZombie", "FootballZombie", "BucketZombie", "PaperZombie" },
-				rows = { 1, 2, 3, 5, 4 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "PaperZombie", "FootballZombie", "DancerPolZombie" },
 	}
 end
+
+local FERTILIZER_LESSON = {
+	kind = "fertilizer",
+	nut = { id = "WallNut", col = 4, row = 4 },
+	wounded = { id = "NutChomper", col = 5, row = 4, wounded = true },
+	hints = {
+		"adventure.fertilizer_intro", "adventure.fertilizer_growth", "adventure.fertilizer_chew",
+		"adventure.fertilizer_phase", "adventure.fertilizer_upgrade", "adventure.fertilizer_upgrade_done",
+		"adventure.fertilizer_heal", "adventure.fertilizer_heal_done", "adventure.night_lesson_done",
+	},
+}
+
+local FREEZE_LESSON = {
+	kind = "freeze",
+	plants = {
+		{ id = "SnowPeaShooter", col = 2, row = 1 }, { id = "SnowPeaShooter", col = 4, row = 1 },
+		{ id = "IceFumeShroom", col = 5, row = 3 }, { id = "IceFumeShroom", col = 6, row = 3 },
+		{ id = "IceScaredyShroom", col = 2, row = 5 }, { id = "IceScaredyShroom", col = 4, row = 5 },
+	},
+	rows = { 1, 3, 5 },
+	hints = {
+		"adventure.freeze_intro", "adventure.freeze_lesson", "adventure.freeze_resistance", "adventure.night_lesson_done",
+	},
+}
 
 local function sixteenth_lawn()
 	return {
@@ -833,9 +813,9 @@ local stages = {
 	{ level = tenth_lawn, scene = "Night", graves = true, rewards = { "FumeShroom" }, puff_lesson = true },
 	{ level = eleventh_lawn, scene = "Night", graves = true, rewards = { "HypnoShroom", "Gravebuster" } },
 	{ level = twelfth_lawn, scene = "Night", graves = true, rewards = { "fertilizer" } },
-	{ level = thirteenth_lawn, scene = "Night", rewards = { "ScaredyShroom" } },
-	{ level = fourteenth_lawn, scene = "Night", rewards = { "IceShroom" } },
-	{ level = fifteenth_lawn, scene = "Night", rewards = { "DoomShroom" }, hint = "adventure.freeze_lesson" },
+	{ level = thirteenth_lawn, scene = "Night", graves = true, rewards = { "ScaredyShroom" }, night_lesson = FERTILIZER_LESSON },
+	{ level = fourteenth_lawn, scene = "Night", graves = true, rewards = { "IceShroom" } },
+	{ level = fifteenth_lawn, scene = "Night", graves = true, rewards = { "DoomShroom" }, night_lesson = FREEZE_LESSON },
 	{ level = sixteenth_lawn, scene = "Night", rewards = { "PresentZombie" },
 		hint = "adventure.doom_lesson", pause_for_hint = true },
 	{ level = seventeenth_lawn, scene = "Night", rewards = { "GloomShroom" }, hint = "adventure.helmet_lesson", pause_for_hint = true },
@@ -1080,6 +1060,7 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.hammer_enabled = (replay or stage > 30) and cleared >= 30
 	level.cattail_unlocked = cleared >= 35
 	level.adventure_hint = cleared < stage and spec.hint or nil
+	level.night_lesson = not replay and spec.night_lesson or nil
 	level.opening_hint = spec.opening_hint or (cleared < stage and spec.first_opening_hint or nil)
 	level.pause_for_hint = spec.pause_for_hint
 	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
@@ -1154,6 +1135,9 @@ function M.assets(level)
 	if level.practice then
 		add_zombies { level.practice.zombie }
 	end
+	if level.night_lesson and level.night_lesson.kind == "freeze" then
+		add_zombies({ "ConeZombie" })
+	end
 	if level.gold_lesson then
 		add_zombies({ "NormalZombie", "RedGargantuar" })
 	end
@@ -1199,6 +1183,17 @@ function M.assets(level)
 			for _, item in ipairs(phase.plants or {}) do
 				plants[#plants + 1] = item.id
 				available[item.id] = true
+			end
+		end
+	end
+	if level.night_lesson then
+		local lesson = level.night_lesson
+		if lesson.kind == "fertilizer" then
+			plants[#plants + 1] = lesson.nut.id
+			plants[#plants + 1] = lesson.wounded.id
+		else
+			for _, plant in ipairs(lesson.plants) do
+				plants[#plants + 1] = plant.id
 			end
 		end
 	end

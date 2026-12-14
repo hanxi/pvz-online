@@ -263,12 +263,15 @@ do
 		"NormalZombie,ConeZombie",
 		"NormalZombie,ConeZombie,DoorZombie",
 		"NormalZombie,ConeZombie,PaperZombie,FootballZombie",
+		"NormalZombie,ConeZombie,PaperZombie,FootballZombie,PolevaulterZombie",
+		"NormalZombie,ConeZombie,BucketZombie,PaperZombie,FootballZombie,PolevaulterZombie",
+		"NormalZombie,ConeZombie,BucketZombie,PaperZombie,FootballZombie,DancerPolZombie",
 	}
 	for stage, roster in ipairs(opening_pool) do
 		for round = 1, 3 do
 			local picks = stage == 1 and round == 1 and { 1, 3 } or { 1 }
 			local level = assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), picks, false))
-			local first_count = stage >= 10 and 10 or ((stage - 1) // 3 + 1) * 10
+			local first_count = stage >= 13 and 20 or stage >= 10 and 10 or ((stage - 1) // 3 + 1) * 10
 			check_adventure_waves(stage, round, first_count, level)
 			if stage == 4 then
 				check(("冒险第 4 关第 %d 周目手套教学按周目开启"):format(round),
@@ -291,7 +294,8 @@ do
 				end
 				check(("冒险第 %d 关第 %d 周目只在右五列放墓碑、只在末旗触发"):format(stage, round), valid)
 				check(("冒险第 %d 关第 %d 周目的夜战教学条件"):format(stage, round),
-					(level.puff_lesson ~= nil) == (stage == 10 and round == 1))
+					(level.puff_lesson ~= nil) == (stage == 10 and round == 1)
+					and (level.night_lesson ~= nil) == ((stage == 13 or stage == 15) and round == 1))
 			end
 			if round == 1 then
 				local valid = table.concat(level.wave_pool or {}, ",") == roster
@@ -306,7 +310,7 @@ do
 			end
 		end
 	end
-	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12 }) do
+	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14 }) do
 		local world = World.new(assert(Adventure.plan(stage, stage - 1, { 1 })))
 		local first_opening = advance_until_event(world, "wave", 1, 16)
 		local second_opening = advance_until_event(world, "wave", 2, 31)
