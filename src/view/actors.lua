@@ -344,6 +344,9 @@ function Actors:update(world, dt)
 				rig:play("scaredidle")
 			elseif is_shoot_state(plant.anim) and rig:has_state(plant.anim) then
 				rig:play(plant.anim, true)
+				if plant.kind == "LanternCactus" and plant.anim == "shoot2" then
+					anim_dt = dt * Rules.lantern_cactus.air_speed
+				end
 			elseif is_shoot_state(rig.state) and rig.time < rig:clip_length() then
 				-- 逻辑层的发射计时（0.5s）比 shoot clip（约 1.03s）短，
 				-- 直接切回 idle 会把发射动作腰斩（头部回弹），看起来像“顿一下”。

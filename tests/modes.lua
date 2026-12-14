@@ -374,6 +374,44 @@ do
 	pool.zombies, pool.next_wave = {}, #pool.level.waves
 	pool:spawn_wave(final)
 	check("泳池常规末旗只派出当前波编队", #pool.zombies == #final.list and not pool.grave_rise)
+	do
+		local fog_rosters = {
+			"NormalZombie,ConeZombie",
+			"NormalZombie,ConeZombie,JackboxZombie",
+			"NormalZombie,ConeZombie,BalloonZombie,PaperZombie",
+		}
+		for index, roster in ipairs(fog_rosters) do
+			local stage = index + 27
+			local first_count = stage == 30 and 20 or 10
+			for round = 1, 3 do
+				local level = assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), { 1 }, false))
+				check_adventure_waves(stage, round, first_count, level)
+				local allowed = { NormalZombie = true, FlagZombie = true }
+				for kind in roster:gmatch("[^,]+") do allowed[kind] = true end
+				local valid = table.concat(level.wave_pool or {}, ",") == roster
+				for number, wave in ipairs(level.waves) do
+					for _, kind in ipairs(wave.list) do
+						valid = valid and allowed[kind] and not (number < 10 and Rules.zombies[kind].elite)
+					end
+				end
+				check(("第 %d 关第 %d 周目使用雾夜地形及本关候选"):format(stage, round),
+					valid and level.sceneKey == "NightPool" and level.sun == 150 and #(level.pre or {}) == 0
+					and (level.opening_hint ~= nil) == (stage == 28)
+					and (level.lumos_lesson ~= nil) == (stage == 30 and round == 1))
+			end
+		end
+		local fog = World.new(assert(Adventure.plan(30, 29, { 1 })))
+		local revisit = World.new(assert(Adventure.plan(30, 30, { 1 })))
+		local earlier = World.new(assert(Adventure.plan(28, 30, { 1 })))
+		check("首通第 30 关后重玩可用锤子，光照教学继续有效",
+			fog.hammer_ready_at == nil and revisit.hammer_ready_at == 0 and revisit.lumos_lesson == 1)
+		check("首通第 30 关后重玩第 28 关可用锤子，仍显示开场提示",
+			earlier.hammer_ready_at == 0 and earlier.level.opening_hint ~= nil)
+		for _, kind in ipairs({ "FlagZombie", "JackboxZombie", "PaperZombie", "BalloonZombie", "NormalZombie" }) do
+			local wet = fog:row_all_water(fog:pick_wave_row(kind, { 7, 7, 0, 0, 7, 7 }))
+			check("雾夜泳池按地形分配路线 " .. kind, wet == (kind == "BalloonZombie" or kind == "NormalZombie"))
+		end
+	end
 	local later_pool = World.new(assert(Adventure.plan(24, 23, { 1, 37 })))
 	for _, kind in ipairs({ "SubmarineZombie", "DriverZombie", "SuperDriver", "DoorZombie" }) do
 		local row = later_pool:pick_wave_row(kind, counts)
@@ -404,7 +442,7 @@ do
 	local lesson22 = assert(Adventure.plan(22, 21, { 1 }))
 	for _, kind in ipairs(Adventure.assets(lesson22).usePlant) do loaded_plants[kind] = true end
 	check("第 22 关只带豌豆射手也会预载三线水草射手", loaded_plants.Threekelp)
-	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14, 16, 17, 18, 19, 20, 21, 23, 25, 26, 27 }) do
+	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14, 16, 17, 18, 19, 20, 21, 23, 25, 26, 27, 28, 29 }) do
 		local picks
 		if stage ~= 27 then picks = { 1 } end
 		local world = World.new(assert(Adventure.plan(stage, stage - 1, picks)))

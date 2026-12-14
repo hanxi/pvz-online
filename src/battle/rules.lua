@@ -39,6 +39,15 @@ Rules.bungi_grab_time = 41 / 60
 Rules.umbrella_block_time = 45 / 60
 Rules.basketball = { flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5 / 1.56 }
 Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }
+
+do
+	local air_speed = 0.9
+	Rules.lantern_cactus = {
+		ground_release = 19 / 60, ground_clip = 30 / 60,
+		air_release = 16 / (60 * air_speed), air_second = 30 / (60 * air_speed),
+		air_clip = 43 / (60 * air_speed), air_speed = air_speed,
+	}
+end
 Rules.cabbage = { release = 19 / 60, shoot_exit = 62 / 60 }
 Rules.corn = { release = 20 / 60, shoot_exit = 62 / 60 }
 Rules.gold_casts = {

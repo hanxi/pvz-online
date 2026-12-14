@@ -335,14 +335,8 @@ local function twenty_eighth_lawn()
 	return {
 		sun = 150,
 		seed = 20270105,
-		waves = {
-			{ at = 21, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 45, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 4 } },
-			{ at = 74, list = { "ConeZombie", "NormalZombie", "NormalZombie" }, rows = { 3, 5, 1 } },
-			{ at = 106, list = { "ConeZombie", "NormalZombie" }, rows = { 6, 4 } },
-			{ at = 139, list = { "FlagZombie", "ConeZombie", "ConeZombie", "NormalZombie" },
-				rows = { 1, 3, 5, 6 }, big = true, final = true },
-		},
+		wave_count = 10,
+		wave_pool = { "NormalZombie", "ConeZombie" },
 	}
 end
 
@@ -350,14 +344,8 @@ local function twenty_ninth_lawn()
 	return {
 		sun = 150,
 		seed = 20270106,
-		waves = {
-			{ at = 22, list = { "NormalZombie" }, rows = { 5 } },
-			{ at = 48, list = { "ConeZombie", "NormalZombie" }, rows = { 6, 4 } },
-			{ at = 76, list = { "JackboxZombie", "NormalZombie", "ConeZombie" }, rows = { 1, 3, 2 } },
-			{ at = 111, list = { "ConeZombie", "JackboxZombie" }, rows = { 4, 6 } },
-			{ at = 146, list = { "FlagZombie", "NormalZombie", "JackboxZombie", "ConeZombie", "NormalZombie" },
-				rows = { 5, 4, 2, 1, 3 }, big = true, final = true },
-		},
+		wave_count = 10,
+		wave_pool = { "NormalZombie", "ConeZombie", "JackboxZombie" },
 	}
 end
 
@@ -365,16 +353,8 @@ local function thirtieth_lawn()
 	return {
 		sun = 150,
 		seed = 20270107,
-		waves = {
-			{ at = 24, list = { "NormalZombie" }, rows = { 4 } },
-			{ at = 51, list = { "BalloonZombie", "ConeZombie" }, rows = { 6, 3 } },
-			{ at = 81, list = { "PaperZombie", "NormalZombie", "ConeZombie" }, rows = { 1, 2, 5 } },
-			{ at = 108, list = { "FlagZombie", "BalloonZombie", "ConeZombie" }, rows = { 5, 2, 6 }, big = true },
-			{ at = 137, list = { "PaperZombie", "ConeZombie", "BalloonZombie" }, rows = { 5, 3, 6 } },
-			{ at = 165, list = { "NormalZombie", "ConeZombie", "PaperZombie" }, rows = { 1, 4, 2 } },
-			{ at = 202, list = { "FlagZombie", "BalloonZombie", "PaperZombie", "ConeZombie", "NormalZombie" },
-				rows = { 1, 2, 5, 4, 3 }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "BalloonZombie", "PaperZombie" },
 	}
 end
 
@@ -949,7 +929,7 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	end
 	level.glove_enabled = cleared >= GLOVE_UNLOCK_STAGE
 	level.glove_cd = 10
-	level.hammer_enabled = (replay or stage > 30) and cleared >= 30
+	level.hammer_enabled = cleared >= 30
 	level.cattail_unlocked = cleared >= 35
 	level.adventure_hint = cleared < stage and spec.hint or nil
 	level.night_lesson = not replay and spec.night_lesson or nil
@@ -987,7 +967,7 @@ function M.plan(stage, cleared, picks, dave_enabled)
 			},
 		}
 	end
-	if spec.lumos_lesson and cleared < stage then
+	if spec.lumos_lesson and not replay then
 		level.lumos_lesson = lumos_lesson()
 	end
 	if spec.magnet_lesson and not replay then

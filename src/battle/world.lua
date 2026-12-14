@@ -3140,7 +3140,7 @@ function World:pick_wave_row(kind, counts)
 	local def = Rules.zombies[kind]
 	-- 泳池的普通波次先筛路线，带泳圈形态的地面僵尸可以分到陆路或水路。
 	local water_only = def and def.water
-	local land_only = self.level.adventure and self.board.key == "Pool" and def
+	local land_only = self.level.adventure and (self.board.key == "Pool" or self.board.key == "NightPool") and def
 		and not (def.water or def.water_form or def.flying)
 	for row = 1, self.board.rows do
 		local water = (water_only or land_only) and self:row_has_water(row)
@@ -3623,17 +3623,15 @@ function World:update_waves(dt)
 	if self.night_lesson and self:update_night_lesson() then
 		return
 	end
-	if self.puff_lesson then
+	local lesson = self.puff_lesson and "puff_lesson" or self.lumos_lesson and "lumos_lesson"
+		or self.magnet_lesson and "magnet_lesson"
+	if lesson then
 		local started = self.wave_start_time
-		self:update_timed_lesson("puff_lesson")
+		self:update_timed_lesson(lesson)
+		-- 清场提示出现后，从下一帧起才扣首波等待时间。
 		if not started then
 			return
 		end
-	end
-	if self.lumos_lesson then
-		self:update_timed_lesson("lumos_lesson")
-	elseif self.magnet_lesson then
-		self:update_timed_lesson("magnet_lesson")
 	end
 	if self.heat_lesson and self:update_heat_lesson() then
 		return
@@ -4413,30 +4411,54 @@ function World:fire_projectile(plant, def, phase)
 			}) ~= nil
 		end
 	elseif plant.kind == "Cactus" or plant.kind == "LanternCactus" or plant.kind == "MagnetCactus" then
-		local air = false
+		local lantern = plant.kind == "LanternCactus"
+		local release = phase == "lantern_release"
+		local air = release and plant.lantern_air or false
 		local range = flat_range(self, plant.x, def, def.range_cells, true)
 		local limit = range and plant.x + range * self.board.cw or math.huge
-		for _, z in ipairs(self.zombies) do
-			if hostile(z) and z.flying and z.row == plant.row and z.x >= plant.x and z.x <= limit then
-				air = true
-				break
+		if not release then
+			for _, z in ipairs(self.zombies) do
+				if hostile(z) and z.flying and z.row == plant.row and z.x >= plant.x and z.x <= limit then
+					air = true
+					break
+				end
 			end
 		end
-		if air or target_in_row(self, plant.row, plant.x, def) then
+		if release or air or target_in_row(self, plant.row, plant.x, def) then
 			local options = { kind = "cactus", air_only = air }
-			if plant.kind ~= "LanternCactus" then
-				shot_anim = air and "shoot2" or "shoot1"
-			end
-			if plant.kind == "LanternCactus" then
-				local light = Fog.light_at(self.plants, plant.col, plant.row)
-				options.pierce = light >= 1
-				options.pierce_left = light == 1 and 2 or nil
-				if light >= 2 then
-					options.dmg = def.dmg * (air and 3 or 1) * (light >= 3 and 2 or 1)
+			shot_anim = air and "shoot2" or "shoot1"
+			if lantern then
+				if phase == "windup" then
+					local timing = Rules.lantern_cactus
+					-- 按 Animator 的播放速率换算片段事件时刻。
+					plant.lantern_air = air
+					plant.lantern_shot_at = self.time + (air and timing.air_release or timing.ground_release)
+					plant.lantern_second_at = air and self.time + timing.air_second or nil
+					plant.anim, plant.anim_timer = shot_anim, air and timing.air_clip or timing.ground_clip
+					return true
 				end
-				if air then
+				local light = Fog.light_at(self.plants, plant.col, plant.row)
+				if light >= 2 then
+					local damage = def.dmg * (air and 3 or 1) * (light >= 3 and 2 or 1)
+					-- 光束在发射时命中同行前方的合格目标，并分别结算二类防具与本体一侧。
+					for index = #self.zombies, 1, -1 do
+						local zombie = self.zombies[index]
+						if zombie.row == plant.row and zombie.x >= plant.x and zombie.x <= limit
+							and air == zombie.flying and flat_target(self, zombie, air) then
+							damage_fume(self, zombie, damage, "lantern_laser")
+						end
+					end
+					local end_x = math.min(self.board.right + 80, limit)
+					emit(self, { type = "lantern_laser", x = math.min(mx, end_x), y = my, end_x = end_x })
+					emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my })
+					return true
+				end
+				options.pierce = light == 1
+				options.pierce_left = light == 1 and 2 or nil
+				if release then
 					add(plant.row, options)
-					options.x_offset = -20
+					emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my })
+					return true
 				end
 			end
 			fired = add(plant.row, options) ~= nil
@@ -5109,6 +5131,12 @@ function World:update_plants(dt)
 			if plant.lob_shot_at then
 				plant.lob_shot_at = plant.lob_shot_at + slowed
 			end
+			if plant.lantern_shot_at then
+				plant.lantern_shot_at = plant.lantern_shot_at + slowed
+			end
+			if plant.lantern_second_at then
+				plant.lantern_second_at = plant.lantern_second_at + slowed
+			end
 			if self.time + 1e-9 >= plant.wet_until then
 				plant.wet_until = nil
 			end
@@ -5211,6 +5239,17 @@ function World:update_plants(dt)
 			if plant.timer <= 1e-9 then
 				plant.timer = plant.timer + def.interval * (0.95 + (self.rng(1001) - 1) / 10000)
 				self:fire_projectile(plant, def)
+			end
+		elseif plant.kind == "LanternCactus" then
+			if plant.lantern_shot_at and self.time + 1e-9 >= plant.lantern_shot_at then
+				self:fire_projectile(plant, def, "lantern_release")
+				plant.lantern_shot_at = plant.lantern_second_at
+				plant.lantern_second_at = nil
+				if not plant.lantern_shot_at then plant.lantern_air = nil end
+			end
+			plant.timer = plant.timer - dt
+			if plant.timer <= 1e-9 and not plant.lantern_shot_at then
+				plant.timer = self:fire_projectile(plant, def, "windup") and def.interval or 0.2
 			end
 		elseif def.projectile then
 			if plant.kind == "Threekelp" then
@@ -7479,6 +7518,11 @@ function World:hash()
 		elseif p.kind == "Cabbagepult" then
 			mix(q(p.timer))
 			mix(q(p.lob_shot_at))
+		elseif p.kind == "LanternCactus" then
+			mix(q(p.timer))
+			mix(q(p.lantern_shot_at))
+			mix(q(p.lantern_second_at))
+			mix(p.lantern_air and 1 or 0)
 		elseif p.kind == "Cornpult" then
 			mix(q(p.timer))
 			mix(q(p.lob_shot_at))

@@ -920,15 +920,54 @@ end
 do
 	local w = world({ "Plantern", "LanternCactus" })
 	local cactus = H.plant(w, "LanternCactus", 3, 3)
-	local target = H.spawn(w, "NormalZombie", 3)
-	target.x = w.board:col_center(7)
-	for count, cell in ipairs({ { 2, 2 }, { 3, 2 }, { 4, 2 } }) do
-		w:place_preplant({ id = "Plantern", col = cell[1], row = cell[2] })
-		w:fire_projectile(cactus, Rules.plants.LanternCactus)
-		local p = table.remove(w.projectiles)
-		H.check("流光仙人掌叠加 " .. count .. " 级光照", p and p.pierce
-			and p.pierce_left == (count == 1 and 2 or nil) and p.dmg == (count == 3 and 60 or 30))
+	local target, shield = z(w, "NormalZombie", 3, 7), z(w, "DoorZombie", 3, 8)
+	local behind, nearby = z(w, "NormalZombie", 3, 2), z(w, "NormalZombie", 2, 7)
+	local friendly = z(w, "NormalZombie", 3, 6)
+	friendly.charmed = true
+	local armor = shield.armor2_hp
+	local def = Rules.plants.LanternCactus
+	w:fire_projectile(cactus, def)
+	local shot = table.remove(w.projectiles)
+	H.check("零光照发射普通尖刺", shot and not shot.pierce and shot.dmg == 30)
+	w:place_preplant { id = "Plantern", col = 2, row = 2 }
+	w:fire_projectile(cactus, def)
+	shot = table.remove(w.projectiles)
+	H.check("一级光照尖刺最多命中三只僵尸", shot and shot.pierce and shot.pierce_left == 2
+		and shot.dmg == 30 and hp_lost(target) == 0)
+	w:place_preplant { id = "Plantern", col = 3, row = 2 }
+	w:fire_projectile(cactus, def)
+	H.check("二级光照即刻结算同行前方激光，防具与本体分别承伤", #w.projectiles == 0
+		and hp_lost(target) == 30 and shield.armor2_hp == armor - 30 and shield.hp == shield.max_hp - 60
+		and hp_lost(behind) == 0 and hp_lost(nearby) == 0 and hp_lost(friendly) == 0)
+	w:place_preplant { id = "Plantern", col = 4, row = 2 }
+	w:fire_projectile(cactus, def)
+	H.check("三级光照对地伤害翻倍且每次发射一个光束特效", hp_lost(target) == 90
+		and #H.events(w, "lantern_laser") == 2 and #w.projectiles == 0)
+end
+do
+	local w = world({ "Plantern", "LanternCactus" })
+	local cactus = H.plant(w, "LanternCactus", 3, 3)
+	for col = 2, 3 do w:place_preplant { id = "Plantern", col = col, row = 2 } end
+	local air, ground = z(w, "KirovZombie", 3, 7), z(w, "NormalZombie", 3, 8)
+	local def = Rules.plants.LanternCactus
+	w:fire_projectile(cactus, def, "windup")
+	cactus.timer = def.interval
+	local function advance(first, last)
+		for frame = first, last do
+			w.time = frame / 60
+			w:update_plants(1 / 60)
+		end
 	end
+	advance(1, 17)
+	H.eq("流光仙人掌对空第十八逻辑帧前未命中", hp_lost(air), 0)
+	advance(18, 18)
+	H.eq("二级光照首束对空伤害为 90", hp_lost(air), 90)
+	w:place_preplant { id = "Plantern", col = 4, row = 2 }
+	advance(19, 33)
+	H.eq("第二束对空激光等待第三十四逻辑帧", hp_lost(air), 90)
+	advance(34, 34)
+	H.check("第二束按发射时的光照造成 180 对空伤害", hp_lost(air) == 270
+		and hp_lost(ground) == 0 and #w.projectiles == 0 and #H.events(w, "lantern_laser") == 2)
 end
 
 H.section("分类投影")

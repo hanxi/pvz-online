@@ -323,6 +323,7 @@ function M:enter(app, params)
 		theme.pill(board.ch, 3, 0xdbffffff),
 		theme.pill(math.sqrt(board.cw ^ 2 + board.ch ^ 2), 3, 0xdbffffff),
 	}
+	self.lantern_beam = theme.pill(board.cw * 5, 5, 0xd5f6e589)
 	self.fog_art = self.world.fog and FogArt.new(board) or nil
 	if self.fog_art and has_clip then
 		self.fog_x = board:cell_rect(math.max(1, board.cols - 4), 1)
@@ -1280,7 +1281,14 @@ end
 local function draw_fx(self, batch)
 	for _, e in ipairs(self.fx) do
 		local frames = FX_FRAMES[e.kind]
-		if frames then
+		if e.kind == "lantern_laser" then
+			local scale = (e.end_x - e.x) / self.lantern_beam.w
+			if scale > 0 then
+				batch:layer(scale, e.x, e.y)
+				self.lantern_beam:draw(batch, 0, -self.lantern_beam.h / 2)
+				batch:layer()
+			end
+		elseif frames then
 			local u = e.t / e.life
 			local idx = math.min(#frames, math.floor(u * #frames) + 1)
 			local name = frames[idx]
@@ -1375,6 +1383,11 @@ end
 function M:fx_from_event(ev)
 	if ev.type == "shoot" then
 		self:spawn_fx("muzzle", ev.x, ev.y, 1.0)
+	elseif ev.type == "lantern_laser" then
+		self.fx[#self.fx + 1] = {
+			kind = "lantern_laser", x = ev.x, y = self.board:screen_y(ev.x, ev.y), end_x = ev.end_x,
+			t = 0, life = 0.3,
+		}
 	elseif ev.type == "hit" then
 		local kind = FX_FRAMES[ev.kind] and ev.kind or "pea"
 		-- 寒冰命中的原图只有 14~21px，按 2.4x 画才看得见；豌豆帧本身已是设计尺寸。

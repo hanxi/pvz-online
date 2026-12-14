@@ -2944,37 +2944,21 @@ do
 	check("重启后保留第 27 关进度和海蘑菇主副卡", Save.adventure_cleared() == 27
 		and Adventure.cards(27)[53].kind == "SeaShroom" and Adventure.cards(27)[54].secondary)
 
-	local function fog_defense(w)
-		for _, row in ipairs({ 3, 4 }) do
-			for col = 2, 7 do
-				if w:plant(col, row, "SeaShroom") then
-					return
-				end
-			end
+	local FogAdventure = require "tests.lib.fog_adventure"
+
+	local function enter_fog_adventure(stage, replay)
+		local picker = setmetatable({}, { __index = SeedSelect })
+		picker:enter(app, { adventure_stage = stage })
+		picker:frame(app, 0)
+		for _, index in ipairs(FogAdventure.picks(stage, replay)) do
+			click_button(picker, picker.options[index])
 		end
-		if w.level.seed == 20270107 and w.time >= 40 and not w:plant_at(4, 2) then
-			-- 提前给第二路留 125 阳光，气球不能靠同路普通射手拦住。
-			w:plant(4, 2, "Cactus")
-			return
-		end
-		for _, zombie in ipairs(w.zombies) do
-			if zombie.state ~= "die" and not zombie.charmed then
-				local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
-				if zombie.flying then
-					for front = 2, 4 do
-						if w:plant(front, zombie.row, "Cactus") then
-							return
-						end
-					end
-				elseif col and zombie.in_water and w:plant(col, row, "Tanglekelp") then
-					return
-				elseif col and (zombie.kind == "JackboxZombie"
-					or w.level.seed == 20270107 and zombie.kind == "PaperZombie") and w:plant(col, row, "Squash") then
-					return
-				end
-			end
-		end
-		pool_defense(w)
+		SWITCH = nil
+		click_button(picker, picker.buttons[#picker.buttons])
+		assert(SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage)
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, SWITCH.params)
+		return battle
 	end
 
 	for offset, reward in ipairs({ "Plantern", "Cactus", "hammer" }) do
@@ -3007,7 +2991,7 @@ do
 		check(("第 %d 关以正常绘制路径提交迷雾"):format(stage), pcall(battle.frame, battle, app, 0))
 		if stage == 28 then
 			check("第 28 关空草坪开局，常规敌人是普僵和路障", #w.plants == 0
-				and w.level.waves[1].list[1] == "NormalZombie" and w.level.waves[2].list[2] == "ConeZombie")
+				and table.concat(w.level.wave_pool, ",") == "NormalZombie,ConeZombie")
 			battle.intro_active = false
 			battle:frame(app, 0)
 			check("第 28 关显示十秒水生产阳光提示且战斗继续",
@@ -3102,11 +3086,17 @@ do
 				and fog.light_at(w.plants, 5, 6) == 3 and wind and wind.kind == "Blover"
 				and #w.zombies == 2 and w.zombies[1].kind == "NormalZombie" and w.zombies[1].row == 1
 				and w.zombies[2].kind == "NormalZombie" and w.zombies[2].row == 6 and w.next_wave == 1)
+			if brighter then
+				battle:fx_from_event { type = "lantern_laser", x = brighter.x, y = brighter.y, end_x = w.board.right }
+				check("流光仙人掌光束沿战斗绘制路径显示", battle.fx[#battle.fx].life == 0.3
+					and pcall(battle.frame, battle, app, 0))
+				frame = frame + 1
+			end
 			advance_to(32 * 60 - 1)
 			check("第 30 关演示阶段没有推进常规波次", w.lumos_lesson == 5 and not w.wave_start_time
 				and w.next_wave == 1 and w.fog.blown_at and w.stats.killed == 2)
 			advance_to(32 * 60)
-			check("第 30 关第三十二秒进入五秒收尾", w.lumos_lesson == 6 and w.next_wave == 1)
+			check("第 30 关第三十二秒进入五秒收尾", w.lumos_lesson == 6 and w.next_wave == 1 and w.wave_clock.countdown == 5)
 			advance_to(37 * 60 - 1)
 			check("第 30 关首波仍未开始", w.lumos_lesson == 6 and w.next_wave == 1)
 			advance_to(37 * 60)
@@ -3116,12 +3106,13 @@ do
 			check("第 30 关二周目空草坪开局，跳过光照教学并保留已解锁锤子",
 				#replay.plants == 0 and not replay.lumos_lesson and not replay.level.lumos_lesson
 				and replay.wave_start_time == 0 and replay.hammer_ready_at == 0 and flag_count(replay) == 3)
-			battle:enter(app, { adventure_stage = stage, picks = picks })
-			w = battle.world
 		end
-		finish_adventure(battle, nil, fog_defense)
+		battle = enter_fog_adventure(stage, false)
+		w = battle.world
+		finish_adventure(battle, nil, FogAdventure.defense(w, stage, false))
 		check(("第 %d 关清场后结算奖励 %s"):format(stage, reward),
-			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
+			w.state == "won" and w.next_wave == (stage == 30 and 21 or 11)
+			and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
 		Save.reset()
 		if stage == 28 then
 			check("重启后第 28 关解锁路灯花主副卡",
@@ -3135,6 +3126,33 @@ do
 	end
 	check("重启后保存第 30 关进度，锤子没有进入种子卡槽",
 		Save.adventure_cleared() == 30 and #Adventure.cards(30) == #Adventure.cards(29))
+
+	local function fog_pool_defense(w)
+		for _, row in ipairs({ 3, 4 }) do
+			for col = 2, 7 do
+				if w:plant(col, row, "SeaShroom") then
+					return
+				end
+			end
+		end
+		for _, zombie in ipairs(w.zombies) do
+			if zombie.state ~= "die" and not zombie.charmed then
+				local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
+				if zombie.flying then
+					for front = 2, 4 do
+						if w:plant(front, zombie.row, "Cactus") then
+							return
+						end
+					end
+				elseif col and zombie.in_water and w:plant(col, row, "Tanglekelp") then
+					return
+				elseif col and zombie.kind == "JackboxZombie" and w:plant(col, row, "Squash") then
+					return
+				end
+			end
+		end
+		pool_defense(w)
+	end
 
 	local function late_fog_defense(w)
 		local miner_stage = w.level.seed == 20270110
@@ -3184,7 +3202,7 @@ do
 		if reserve_sun and w.sun <= 100 then
 			return
 		end
-		fog_defense(w)
+		fog_pool_defense(w)
 	end
 
 	for offset, reward in ipairs({ "Blover", "StarFruit", "Pumpkin" }) do
@@ -4845,6 +4863,18 @@ do
 			battle.adventure_stage == stage and world.state == "won" and #world.level.waves == 50
 			and world.next_wave == 51 and flag_count(world) == 5
 			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, world.state)
+		Save.reset()
+	end
+	for stage = 28, 30 do
+		local battle = enter_fog_adventure(stage, true)
+		local w = battle.world
+		local waves = stage == 30 and 30 or 20
+		check(("二周目第 %d 关保留锤子且直接起算首波"):format(stage),
+			w.level.hammer_enabled and w.wave_clock.countdown == 15 and not w.lumos_lesson)
+		finish_adventure(battle, nil, FogAdventure.defense(w, stage, true))
+		check(("二周目第 %d 关从选卡入场并打完 %d 波，通关进度已保存"):format(stage, waves),
+			w.state == "won" and w.next_wave == waves + 1 and #w.level.waves == waves
+			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, w.state)
 		Save.reset()
 	end
 	Save.clear_progress()
