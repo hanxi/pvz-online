@@ -125,14 +125,58 @@ do
 	local w = night()
 	local z = zombie_at(w, "NormalZombie", 3, 4)
 	local flying = zombie_at(w, "BalloonZombie", 2, 8)
+	z.red_heat = true
 	put(w, "IceShroom", 4, 3)
 	H.tick(w, 1.6)
-	H.eq("寒冰菇对地面造成 20 点伤害", z.max_hp - z.hp, 20)
+	H.eq("寒冰菇先解除红温再对地面造成 20 点伤害", z.max_hp - z.hp, 20)
+	H.check("寒冰菇解除红温", not z.red_heat and z.cold)
 	-- 气球僵尸的冻结免疫只在空中生效，地面目标仍正常冻结。
 	H.check("飞行气球免疫寒冰菇的冻结和伤害", flying.freeze_timer == 0 and flying.hp == flying.max_hp)
+	H.near("飞行气球受到 15 秒寒冷", flying.slow_timer, 14.9)
 	H.check("冻结计时约 4s", z.freeze_timer > 3.5 and z.freeze_timer <= 4.0,
 		tostring(z.freeze_timer))
 	H.near("寒冰菇引爆 0.1 秒后还剩 13.9 秒寒冷", z.slow_timer, 13.9)
+end
+do
+	local w = night()
+	local door = zombie_at(w, "DoorZombie", 1, 6)
+	local fire = zombie_at(w, "TallFireNutZombie", 2, 6)
+	local obsidian = zombie_at(w, "ObsidianTallNutZombie", 3, 6)
+	local scholar = zombie_at(w, "ElitePaperZombie", 4, 6)
+	local mushroom = put(w, "IceShroom", 4, 3)
+	w:trigger_instant(mushroom, Rules.plants.IceShroom)
+	H.check("铁门和门后本体分别承受 20 点伤害",
+		door.max_hp - door.hp == 40 and door.armor2_hp == 1080 and door.freeze_timer == 4)
+	H.check("火焰高坚果的一类防具承受 823 点伤害",
+		fire.max_hp - fire.hp == 823 and fire.armor_hp == 1377 and fire.freeze_timer == 0 and not fire.cold)
+	H.check("黑曜石高坚果的一类防具承受 2000 点伤害",
+		obsidian.max_hp - obsidian.hp == 2000 and obsidian.armor_hp == 2500
+		and obsidian.freeze_timer == 0 and not obsidian.cold)
+	H.check("读书中的学者只由书本承受 20 点伤害",
+		scholar.max_hp - scholar.hp == 20 and scholar.armor2_hp == 1080)
+end
+do
+	local w = night()
+	local bungi = zombie_at(w, "BungiZombie", 1, 6)
+	local pogo = zombie_at(w, "SuperPogoZombie", 2, 6)
+	pogo.big_jump_vy = 6
+	local buried = zombie_at(w, "MinerZombie", 3, 6)
+	local rising = zombie_at(w, "MinerZombie", 3, 7)
+	w:start_miner_phase(rising, "rise")
+	local thrown = zombie_at(w, "ImpZombie", 4, 6)
+	local landed = zombie_at(w, "ImpZombie", 5, 6)
+	thrown.state, landed.state = "thrown", "land"
+	local mushroom = put(w, "IceShroom", 4, 3)
+	w:trigger_instant(mushroom, Rules.plants.IceShroom)
+	H.check("蹦极僵尸受到 15 秒寒冷", bungi.slow_timer == 15 and bungi.freeze_timer == 0 and bungi.hp == bungi.max_hp)
+	H.check("大跳中的跳跳僵尸受到 15 秒寒冷",
+		pogo.slow_timer == 15 and pogo.freeze_timer == 0 and pogo.hp == pogo.max_hp)
+	H.check("掘地矿工保持原状态", buried.hp == buried.max_hp and buried.freeze_timer == 0 and not buried.cold)
+	H.check("出土矿工承受 20 点伤害", rising.max_hp - rising.hp == 20 and rising.freeze_timer == 0 and not rising.cold)
+	H.check("抛出的小鬼受到伤害和 10 秒寒冷",
+		thrown.max_hp - thrown.hp == 20 and thrown.freeze_timer == 0 and thrown.slow_timer == 10)
+	H.check("落地小鬼承受 20 点伤害并冻结",
+		landed.max_hp - landed.hp == 20 and landed.freeze_timer == 4 and landed.slow_timer == 14)
 end
 
 -- 6) IceDoom：global + freeze

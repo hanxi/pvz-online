@@ -2363,7 +2363,8 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if not zombie or zombie.state == "die" or zombie.kirov_crash_at then
 		return false
 	end
-	if zombie.underground and reason ~= "bomb" and reason ~= "row" and reason ~= "mine" then
+	if zombie.underground and reason ~= "bomb" and reason ~= "row" and reason ~= "mine"
+		and not (reason == "ice_shroom" and zombie.miner_phase) then
 		return false
 	end
 	if impact and impact.magnetic then
@@ -2420,8 +2421,8 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
 	if World.scholar_protected(zombie) then
 		bypass_second = false
-	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" then
-		-- 地雷爆炸分别向二类护甲和本体路径传入完整伤害。
+	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom" then
+		-- 二类护甲和后方的本体路径分别接收完整伤害。
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
 		bypass_second = bypass_second or reason == "mine"
 	end
@@ -2568,12 +2569,8 @@ local function freeze_zombie(self, zombie, seconds)
 		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
 	end
-	if zombie.state == "thrown" or zombie.state == "land" then
-		apply_cold(zombie, (seconds or FREEZE_TIME) + COLD_TIME)
-		return
-	end
-	if zombie.pole_jump_time then
-		apply_cold(zombie, 10)
+	if zombie.state == "thrown" or zombie.pole_jump_time or zombie.whale_jump then
+		apply_cold(zombie, COLD_TIME)
 		return
 	end
 	local duration = seconds or FREEZE_TIME
@@ -3176,6 +3173,26 @@ function World:jalapeno_fire(row, x, kind, damage)
 	emit(self, { type = "instant", effect = "row", kind = kind, row = row, x = x, y = y })
 end
 
+function World:hit_ice_shroom(zombie)
+	if not hostile(zombie) or zombie.underground and not zombie.miner_phase then
+		return
+	end
+	if zombie.flying or zombie.big_jump_vy or zombie.bungi_timer then
+		apply_cold(zombie, 15)
+		return
+	end
+	if zombie.kind == "TallFireNutZombie" or zombie.kind == "ObsidianTallNutZombie" then
+		-- 两种高坚果只有一类防具，按初始本体和防具的总韧性取三分之一。
+		damage_zombie(self, zombie, zombie.max_hp // 3, "ice_shroom", true)
+		return
+	end
+	if not zombie.underground then
+		freeze_zombie(self, zombie, FREEZE_TIME)
+	end
+	-- 先施加寒冷，已有红温可在本次伤害结算前解除。
+	damage_zombie(self, zombie, 20, "ice_shroom", true)
+end
+
 function World:trigger_instant(plant, def)
 	if plant.kind == "Blover" then
 		blow_field(self, false)
@@ -3214,8 +3231,7 @@ function World:trigger_instant(plant, def)
 				targets[#targets + 1] = z
 			end
 		end
-		-- 客户端配表的攻击力为零，寒冰菇的爆发脚本另结算 20。
-		damage = ice and 20 or 0
+		damage = 0
 	elseif effect == "charm" then
 		targets = zombies_in_rect(self, plant.x, plant.y, self.board.cw * 1.5, self.board.ch * 1.5)
 		damage = 0
@@ -3228,17 +3244,16 @@ function World:trigger_instant(plant, def)
 	end
 
 	for _, z in ipairs(targets) do
-		if doom and z.hp - z.armor_hp <= damage and not World.scholar_protected(z) then
+		if ice then
+			self:hit_ice_shroom(z)
+		elseif doom and z.hp - z.armor_hp <= damage and not World.scholar_protected(z) then
 			kill_zombie(self, z, "ash")
-		elseif damage > 0 and not (ice and z.flying) then
+		elseif damage > 0 then
 			damage_zombie(self, z, damage, effect)
 		end
 	end
-	if effect == "freeze" then
+	if effect == "freeze" and not ice then
 		for _, z in ipairs(targets) do
-			if ice then
-				apply_cold(z, COLD_TIME)
-			end
 			freeze_zombie(self, z, FREEZE_TIME)
 		end
 	elseif effect == "charm" then
