@@ -73,6 +73,12 @@ MuMu 的第 8 关预览包含四种配表敌人与普僵。实战发放的三张
 
 `PeaMine.SetInterval`（`0x21fd7c8–0x21fd808`）按前方目标的水平距离 `d` 计算间隔 `clamp(0.5 + (d − 1) / 5, 0.5, 1.5)`，单位为 Unity 世界坐标，1 格等于 1.35。`PeaMine.DieEvent`（`0x21fd940`）每转 10 度生成一弹，共 36 弹。`PotatoNut.ReplaceSprite`（`0x210ed4c`）以最大韧性的三分之一、三分之二取整分段，每个损伤区间首次进入时爆炸 500，`DieEvent`（`0x210f134`）爆炸 1800。两类地雷使用项目现有的弹道表现。 [豌豆土豆雷](https://wiki.biligame.com/pvzrh/豌豆土豆雷) · [土豆坚果](https://wiki.biligame.com/pvzrh/土豆坚果)
 
+#### 土豆雷的准备和出土
+
+- `PotatoMine.Awake`（`0x20e5d38–0x20e5d54`）随机取 14–16 秒作为准备倒计时。`PotatoMine.PotatoUpdate` 在倒计时归零时触发出土状态（`0x20e9f44–0x20e9f78`）。普通土豆雷和豌豆土豆雷的 `rise` 片段（`resources.assets`，pathId 4546、5173）长 52 帧，控制器播放速率为 1，事件 `AnimRiseOver`（`0x20ea174`）在第 50 帧设为可引爆。接触事件检查此标志和行号（`0x20ea0ac–0x20ea0d0`）。
+- `CreatePlant.CheckMix` 在 `0x20626dc–0x20626ec` 读取土豆雷底座的剩余准备值，普通豌豆射手底座使用 15 秒。`0x2063324–0x2063350` 对同类产物沿用该值，零值改为 0.5 秒。豌豆土豆雷先直接扣减准备值（`0x21fd680–0x21fd6a0`），随后调用普通土豆雷的更新（`0x21fd6e4`），基类在 `0x20d5b7c–0x20d5ba0` 再走一次属性计时。无速度效果时合计每秒扣减 2 秒。
+- Lua 用关卡种子以 1 毫秒步进采样初始等待，将第 50 帧作为出土就绪点。动画走现有骨架切换，触雷由后续逻辑帧处理。 [土豆雷](https://wiki.biligame.com/pvzrh/土豆雷)
+
 #### 第 9 关奖励火红莲
 
 4.1 的火红莲数值资产 195574 登记 125 阳光、50 秒卡片冷却和 300 韧性。`EndoFlame.Awake`（`0x212c3b8–0x212c3bc`）把独立的 `attributeCount` 设为 6。普通火红莲每吸收一发就扣一次计数，耗尽时调用 `Plant.Die`（`0x212ca20–0x212ca44`）。韧性仍按普通受伤和治疗规则结算。 [火红莲](https://wiki.biligame.com/pvzrh/火红莲)
@@ -186,7 +192,7 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 
 - 第 13 关在 `0x2435cc4` 先登记普僵，携带枚举 2 跳至 `0x2435d8c`，再登记读报、橄榄球、撑杆。第 14 关从 `0x2435d1c` 直接进入，额外登记枚举 4 的铁桶。第 15 关在 `0x2435de4–0x2435ea8` 以枚举 6 的舞王撑杆替换普通撑杆。第 14 关从空场开始 15 秒倒计时。 [第 13 关](https://wiki.biligame.com/pvzrh/冒险模式_第13关) · [第 14 关](https://wiki.biligame.com/pvzrh/冒险模式_第14关) · [第 15 关](https://wiki.biligame.com/pvzrh/冒险模式_第15关)
 - `TutorUpdate13`（`0x224f98c`）先执行四段各 4 秒的提示。状态 4 生成坚果及肥料，状态 5 查询场上是否已有高坚果。状态 6 生成枚举 1012 的大嘴坚果，将其韧性降至 1，并再发一袋肥料。状态 7 比较该练习株的当前与最大韧性，回满后说明 4 秒。状态 8 调用 `TutorOver`，等待 5 秒发首波。MuMu 第 13 关预览显示五种常规候选，入场先见到坚果和可交互的肥料袋。Lua 的练习肥料和自然产出都进入顶栏。 [第 13 关教学](https://wiki.biligame.com/pvzrh/冒险模式_第13关#机制)
-- `Fertilize.Upgrade` 在 `0x230bdf0` 载入 0.5 秒，在 `0x230bec8–0x230bee0` 将同格植物的正值属性倒计时缩短至最多 0.5 秒。`Plant.UpdateAttributeCountdown`（`0x20dc764`）在倒计时结束后派发回调。阳光菇的成长、大嘴花的消化和土豆雷的准备均走属性倒计时。Lua 在施肥时只缩短这些倒计时，由各自的更新逻辑完成动作。原版土豆雷随机取 14–16 秒准备时间（`PotatoMine.Awake`，`0x20e5d38–0x20e5d54`），出土动画事件 `AnimRiseOver`（`0x20ea174`）设为可引爆。Lua 当前固定用 15 秒，倒计时结束即就绪。 [肥料](https://wiki.biligame.com/pvzrh/基本玩法#肥料)
+- `Fertilize.Upgrade` 在 `0x230bdf0` 载入 0.5 秒，在 `0x230bec8–0x230bee0` 将同格植物的正值属性倒计时缩短至最多 0.5 秒。`Plant.UpdateAttributeCountdown`（`0x20dc764`）在倒计时结束后派发回调。阳光菇的成长、大嘴花的消化和土豆雷的准备均走属性倒计时。Lua 在施肥时缩短这些倒计时，由各自的更新逻辑完成动作。土豆雷在准备计时结束后进入出土阶段。 [土豆雷取证](#土豆雷的准备和出土) · [肥料](https://wiki.biligame.com/pvzrh/基本玩法#肥料)
 - `TutorUpdate15`（`0x224fec4`）在初始提示 4 秒后生成枚举 1034、1037、1038 各两株，也就是寒冰射手、寒冰大喷菇、寒冰胆小菇。部分资料将枚举 1038 写为寒冰小喷菇，APK 序号和 MuMu 外观均对应寒冰胆小菇。演示放出三只路障，等敌人数清零后说明 4 秒，清理演示格，调用 `TutorOver` 再等待 5 秒。MuMu 只带豌豆射手也会执行这段教学，一株寒冰大喷菇因原格出现墓碑而缺席。Lua 使用自编演示格和说明文案。 [第 15 关教学](https://wiki.biligame.com/pvzrh/冒险模式_第15关#机制)
 - `IceFumeShroom.Attack`（`0x21cfacc`）使用植株攻击值结算贯穿伤害，并另加 5 点冻结值。Lua 使用现有 4.1 配表的 40 攻击值、1.5 秒间隔与约 5.19 格射程。`IceScaredyShroom.AnimFreeze`（`0x21d05b4`）冻结相邻行范围内的目标 4 秒并各造成 20 伤害。Lua 按敌人中心判定选区，在缩头时直接结算这次范围冻结。冰系射手的控制标签不触发一次性爆炸。 [寒冰大喷菇](https://wiki.biligame.com/pvzrh/寒冰大喷菇) · [寒冰胆小菇](https://wiki.biligame.com/pvzrh/寒冰胆小菇)
 

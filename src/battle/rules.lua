@@ -203,6 +203,10 @@ Rules.gold_casts = {
 Rules.gold_cabbage = { flight = 1.5, muzzle_x = -0.1617, muzzle_y = 1.2408, execution = 300 }
 Rules.gold_bomb = { flight = 1.5, muzzle_x = 0.0264, muzzle_y = 0.9702 }
 Rules.throwing_gargantuars = { Gargantuar = true, RedGargantuar = true }
+Rules.mine = {
+	prepare_min = 14, prepare_max = 16, rise_time = 50 / 60,
+	arm_rate = { PotatoMine = 1, PeaMine = 2 },
+}
 Rules.ice_road = {
 	fade = 30, start_x = 10, roof_min_x = 1.5,
 	-- 行驶时的车尾挂点和前轮相对 Shadow 的偏移，已乘预制体根缩放 0.25。

@@ -195,6 +195,7 @@ function World.new(level)
 		rng = make_rng(level.seed),
 		spike_rng = make_rng(level.seed and level.seed + 1 or 20261210),
 		sun_rng = level.adventure and level.mode ~= "iz" and make_rng((level.seed or 20261209) + 2),
+		mine_rng = make_rng((level.seed or 20261209) + 3),
 		pea_lesson = level.pea_lesson and 1 or nil,
 		glove_lesson = level.glove_lesson and 1 or nil,
 		puff_lesson = level.puff_lesson and 1 or nil,
@@ -328,6 +329,20 @@ function World:init_sun_production(plant)
 	end
 end
 
+function World:init_mine(plant, base)
+	local timing = Rules.mine
+	if not timing.arm_rate[plant.kind] then return end
+	if base then
+		-- 出土中的雷和已出土的雷在原版融合时都只剩零秒准备时间。
+		local remaining = base.arm_timer or 15
+		plant.arm_timer = remaining > 0 and remaining or 0.5
+	else
+		-- 单独采样以保持出波和抽卡的原有随机序列。
+		local steps = (timing.prepare_max - timing.prepare_min) * 1000
+		plant.arm_timer = timing.prepare_min + (self.mine_rng(steps + 1) - 1) / 1000
+	end
+end
+
 -- 预置植物：不耗阳光、不进冷却，直接落格（IZ 与配方关大量使用）。
 -- 客户端同一格可能有层叠条目（睡莲 + 载荷、花盆/南瓜 + 植物），这里按 layer 挂接：
 -- 睡莲先到时载荷站在它上面；若数据把睡莲写在后面，把它补到底座。
@@ -359,6 +374,7 @@ function World:place_preplant(item, carrier)
 		pre = true,
 	}
 	self:init_sun_production(plant)
+	self:init_mine(plant)
 	self.next_id = self.next_id + 1
 	if carrier and carrier.occupant then
 		-- 睡莲可把新产出的植物夹在承托层和同格外壳之间。
@@ -1017,6 +1033,7 @@ local function upgrade_plant(self, existing, kind)
 		asleep = existing.asleep == true,
 	}
 	self:init_sun_production(plant)
+	self:init_mine(plant, existing)
 	self.next_id = self.next_id + 1
 	local index = #self.plants + 1
 	if occupant then
@@ -1429,6 +1446,7 @@ function World:plant(col, row, kind, slot)
 		clear_timer = (kind == "Gravebuster" or kind == "GraveBuster") and 5 or nil,
 	}
 	self:init_sun_production(plant)
+	self:init_mine(plant)
 	if partner then
 		plant.span_cells = { key, partner.col * 100 + row }
 		plant.span_on = second_pot
@@ -1554,7 +1572,7 @@ function World:fertilizer_candidate(col, row)
 			or (plant.kind == "SunSeaShroom" and (plant.sun_sea_stage or 1) < 3)
 			or (plant.kind == "SunShroom" and not plant.sun_shroom_mature)
 			or can_fertilize_cattail(self, plant)
-			or (plant.kind == "PotatoMine" and not plant.armed)
+			or (Rules.mine.arm_rate[plant.kind] and (plant.arm_timer or 0) > 0 and not plant.armed)
 			or (plant == upgrade_target and upgrade and Rules.plants[upgrade]) then
 			return top
 		end
@@ -1597,8 +1615,8 @@ function World:apply_fertilizer(top)
 		if plant.kind == "SunShroom" and not plant.sun_shroom_mature then
 			plant.sun_shroom_growth_left = math.min(plant.sun_shroom_growth_left or Rules.sun_shroom.growth, max_delay)
 		end
-		if plant.kind == "PotatoMine" and not plant.armed then
-			plant.arm_timer = math.min(plant.arm_timer or 15, max_delay)
+		if Rules.mine.arm_rate[plant.kind] and (plant.arm_timer or 0) > 0 and not plant.armed then
+			plant.arm_timer = math.min(plant.arm_timer, max_delay)
 		end
 		plant = plant.on
 	end
@@ -4153,10 +4171,21 @@ function World:update_effect_plant(plant, def, dt)
 				end
 			end
 		end
-		if not plant.armed then
-			plant.arm_timer = (plant.arm_timer or 15) - dt
+		if plant.mine_rise_left then
+			plant.mine_rise_left = plant.mine_rise_left - dt
+			if plant.mine_rise_left <= 1e-9 then
+				plant.mine_rise_left, plant.armed = nil, true
+			end
+		elseif not plant.armed then
+			local rate = Rules.mine.arm_rate[plant.kind]
+			plant.arm_timer = (plant.arm_timer or 15) - dt * (rate or 1)
 			if plant.arm_timer <= 1e-9 then
-				plant.armed = true
+				plant.arm_timer = 0
+				if rate then
+					plant.mine_rise_left = Rules.mine.rise_time
+				else
+					plant.armed = true
+				end
 			end
 		else
 			local targets = zombies_in_rect(self, plant.x, plant.y,
@@ -8662,6 +8691,7 @@ function World:hash()
 	mix(q(self.sun))
 	mix(self.spike_rng())
 	if self.sun_rng then mix(self.sun_rng()) end
+	mix(self.mine_rng())
 	if self.money then
 		mix(self.money)
 		mix(self.gold_tool and 1 or 0)
@@ -8740,7 +8770,10 @@ function World:hash()
 		mix(p.armed and 1 or 0)
 		if p.endoflame_charges then mix(p.endoflame_charges) end
 		if p.kind == "PotatoNut" then mix(p.potato_nut_cracks or 0) end
-		if p.kind == "PeaMine" or p.kind == "PotatoMine" then mix(q(p.arm_timer)) end
+		if Rules.mine.arm_rate[p.kind] then
+			mix(q(p.arm_timer))
+			mix(q(p.mine_rise_left))
+		end
 		if p.kind == "ThreeTorch" then mix(p.torch_phase or 0) end
 		mix(q(p.chew_cd))
 		if p.magnet_timer then

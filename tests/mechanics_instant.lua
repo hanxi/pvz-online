@@ -234,14 +234,54 @@ H.section("mine")
 do
 	local w = world()
 	local z = zombie_at(w, "NormalZombie", 2, 2)
-	put(w, "PotatoMine", 2, 2)
+	local mine = put(w, "PotatoMine", 2, 2)
 	H.tick(w, 0.3)
 	H.check("未武装不触发", z.state ~= "die")
-	w:plant_at(2, 2).arm_timer = 0.05
+	mine.arm_timer = 3 / 60
 	local z2 = zombie_at(w, "NormalZombie", 2, 2)
-	H.tick(w, 0.2)
-	H.check("武装后踏上触发", z2.state == "die")
+	H.tick(w, 2 / 60)
+	H.check("准备时间结束前仍在地下", not mine.armed and not mine.mine_rise_left)
+	H.tick_once(w)
+	H.check("准备时间结束时才开始出土", not mine.armed and mine.mine_rise_left == 50 / 60)
+	H.tick(w, 49 / 60)
+	H.check("出土第 49 帧仍不可引爆", not mine.armed and not mine._removed and z2.state ~= "die")
+	H.tick_once(w)
+	H.check("出土第 50 帧进入就绪状态", mine.armed and not mine.mine_rise_left)
+	H.tick_once(w)
+	H.check("就绪后接触僵尸触发", z2.state == "die")
 	H.check("触发后移除", w:plant_at(2, 2) == nil)
+end
+do
+	local level = H.level { deck = { "PotatoMine", "PeaShooter", "PeaMine" }, seed = 13 }
+	level.adventure = true
+	local w = require("src.battle.world").new(level)
+	local replay = require("src.battle.world").new(level)
+	local random_before = w.rng()
+	local mine = put(w, "PotatoMine", 2, 2)
+	local second = w:place_preplant { id = "PotatoMine", col = 3, row = 2 }
+	local copy = put(replay, "PotatoMine", 2, 2)
+	H.check("土豆雷逐株抽取 14 至 16 秒且同种子可复现",
+		mine.arm_timer and second.arm_timer and mine.arm_timer >= 14 and mine.arm_timer <= 16
+		and second.arm_timer >= 14 and second.arm_timer <= 16
+		and mine.arm_timer ~= second.arm_timer and mine.arm_timer == copy.arm_timer and w.rng() == random_before)
+	mine.arm_timer = 8
+	H.check("豌豆卡能融合到土豆雷上", w:plant(2, 2, "PeaShooter"))
+	local pea = w:plant_at(2, 2)
+	H.check("豌豆土豆雷继承底座剩余准备时间", pea.kind == "PeaMine" and pea.arm_timer == 8)
+	pea.arm_timer = 4 / 60
+	H.tick_once(w)
+	H.check("豌豆土豆雷每帧推进两次准备计时",
+		not pea.mine_rise_left and math.abs(pea.arm_timer - 2 / 60) < 1e-9)
+	H.tick_once(w)
+	H.check("豌豆土豆雷共用 50 帧出土时序", pea.mine_rise_left == 50 / 60 and not pea.armed)
+	w:place_preplant { id = "PeaShooter", col = 4, row = 2 }
+	w.cooldowns.PotatoMine = 0
+	H.check("土豆雷卡可反向融合，豌豆底座从 15 秒准备计时开始",
+		w:plant(4, 2, "PotatoMine") and w:plant_at(4, 2).arm_timer == 15)
+	second.armed, second.arm_timer = true, 0
+	w.cooldowns.PeaShooter = 0
+	H.check("已经出土的土豆雷融合时从半秒准备计时重新开始",
+		w:plant(3, 2, "PeaShooter") and w:plant_at(3, 2).arm_timer == 0.5)
 end
 
 -- 10) pull：只对水路目标生效

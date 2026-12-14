@@ -270,9 +270,12 @@ do
 	check("半秒前阳光菇未长大、土豆雷未就绪且大嘴花仍在消化",
 		not young.sun_shroom_mature and not mine.armed and chomper.chew_cd > 0)
 	step(1)
-	check("施肥半秒后阳光菇长大、土豆雷就绪且大嘴花结束消化",
-		young.sun_shroom_mature and mine.armed and chomper.chew_cd == 0)
+	check("施肥半秒后阳光菇长大、土豆雷开始出土且大嘴花结束消化",
+		young.sun_shroom_mature and not mine.armed and mine.mine_rise_left == 50 / 60 and chomper.chew_cd == 0)
 	w.fertilizer_stock = 1
+	check("满韧性的土豆雷出土期间再次施肥保留库存", not w:fertilize(4, 1) and w.fertilizer_stock == 1)
+	step(50)
+	check("施肥后的土豆雷出土 50 帧才就绪", mine.armed)
 	check("已长大的满韧性阳光菇保留肥料", not w:fertilize(3, 1) and w.fertilizer_stock == 1)
 end
 

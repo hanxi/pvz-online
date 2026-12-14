@@ -105,6 +105,27 @@ if rigs.MagnetBlover then
 end
 
 local actors = require("src.view.actors").new()
+if rigs.PotatoMine then
+	local H = require "tests.lib.harness"
+	local world = H.world { scene = "Day" }
+	local mine = world:place_preplant { id = "PotatoMine", col = 3, row = 2 }
+	mine.arm_timer = 1 / 60
+	local mine_actors = require("src.view.actors").new()
+	mine_actors:update(world, 0)
+	local mine_rig = mine_actors.plants[mine.id].rig
+	check("准备期间土豆雷显示地下姿态", mine_rig.state == "idle")
+	H.tick_once(world)
+	mine_actors:update(world, 1 / 30)
+	check("开始出土时画面从出土首帧开始", mine_rig.state == "rise" and mine_rig.time == 0)
+	H.tick(world, 49 / 60)
+	mine_actors:update(world, 0)
+	check("出土姿态跟随逻辑帧而非渲染帧", mine_rig.state == "rise"
+		and math.abs(mine_rig.time - 49 / 60) <= 1e-9)
+	H.tick_once(world)
+	mine_actors:update(world, 0)
+	check("土豆雷就绪后切换到出土后的姿态", mine.armed and mine_rig.state == "armed")
+end
+
 if rigs.SunFlower then
 	local H = require "tests.lib.harness"
 	local level = H.level { scene = "Night", deck = { "SunFlower" } }
