@@ -4233,7 +4233,7 @@ local function aim_lob(self, shot, target, duration)
 	else
 		close = in_circle(self, { x = x, y = y - board.ch * 0.45 }, shot, 1.5 / 1.35)
 	end
-	local travel = close and 0.1 or duration or 1.5
+	local travel = shot.kind ~= "gold_bomb" and close and 0.1 or duration or 1.5
 	if target.state == "walk" and not target.reroute_row and not target.garlic_wait and not target.ladder_target
 		and not target.roll_stopped and not target.brain_bite_timer
 		and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
@@ -4490,8 +4490,13 @@ function World:release_gold_power(plant, def)
 			::next_target::
 		end
 		if target then
+			local spec = Rules.gold_bomb
+			local unit_y = board.ch / board:unity_row_height()
 			local shot = launch_arc(self, "gold_bomb", plant, target, 450)
-			aim_lob(self, shot, target, 1.5)
+			shot.x = plant.x + spec.muzzle_x * board.cw / 1.35
+			shot.y = board:physics_y(plant.x, plant.y) - spec.muzzle_y * unit_y - board:physics_y(shot.x, 0)
+			shot.lob_flight = true
+			aim_lob(self, shot, target, spec.flight)
 		end
 	end
 end
@@ -6350,6 +6355,7 @@ do
 
 	function World:update_lob_flight(p, dt)
 		local board, rules = self.board, Rules.throw_lob
+		local gold_bomb = p.kind == "gold_bomb"
 		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
 		local gravity = rules.gravity / uy
 		local box = p.lob_large_corn and rules.corn or rules[p.kind] or rules.cabbage
@@ -6384,14 +6390,17 @@ do
 					fraction, landed, received = contact, false, true
 				end
 			end
-			for _, zombie in ipairs(self.zombies) do
-				if zombie.row == p.row and (not p.lob_hits or not p.lob_hits[zombie.id])
-					and zombie.state ~= "thrown" and lob_target(zombie) then
-					local cx, cy, width, height = self:lob_body_box(zombie)
-					local contact = contact_fraction(x + ox, y - oy, to_x + ox, to_y - oy,
-						cx, board:physics_y(zombie.x, cy), half_width + width / 2, half_height + height / 2)
-					if contact and (contact < fraction or contact == fraction and not received and not direct) then
-						fraction, landed, received, direct = contact, false, false, zombie
+			-- 小金炮弹只有落地爆炸，飞过僵尸时继续推进同一条弹道。
+			if not gold_bomb then
+				for _, zombie in ipairs(self.zombies) do
+					if zombie.row == p.row and (not p.lob_hits or not p.lob_hits[zombie.id])
+						and zombie.state ~= "thrown" and lob_target(zombie) then
+						local cx, cy, width, height = self:lob_body_box(zombie)
+						local contact = contact_fraction(x + ox, y - oy, to_x + ox, to_y - oy,
+							cx, board:physics_y(zombie.x, cy), half_width + width / 2, half_height + height / 2)
+						if contact and (contact < fraction or contact == fraction and not received and not direct) then
+							fraction, landed, received, direct = contact, false, false, zombie
+						end
 					end
 				end
 			end
@@ -6418,7 +6427,9 @@ do
 					p.lob_vx = p.lob_vx * rules.corn_bounce_speed
 				end
 			elseif landed then
-				if p.kind == "melon" then
+				if gold_bomb then
+					self:explode_gold_bomb(p)
+				elseif p.kind == "melon" then
 					melon_impact(self, p)
 				else
 					self:hit_lob_ground(p)
@@ -6502,10 +6513,7 @@ function World:update_projectiles(dt)
 				p.x = p.start_x + (target.x - p.start_x) * t
 				local ty = target.y - board.ch * 0.45
 				local lift = 4
-				if p.kind == "gold_bomb" then
-					ty = board:row_bottom(p.row) - Rules.throw_lob.ground_height * board.ch / board:unity_row_height()
-				end
-				if p.kind == "melon" or p.kind == "cabbage" or p.kind == "gold_bomb" or p.fixed_lob then
+				if p.kind == "melon" or p.kind == "cabbage" or p.fixed_lob then
 					lift = THROW_GRAVITY / 2 * p.travel^2
 				elseif p.kind == "trident" then
 					lift = Rules.trident.gravity / (2 * Rules.trident.row_height) * p.travel^2
@@ -6537,8 +6545,6 @@ function World:update_projectiles(dt)
 						end
 					end
 					emit(self, { type = "explode", x = target.x, y = target.y - self.board.ch / 2 })
-				elseif p.kind == "gold_bomb" then
-					self:explode_gold_bomb(p)
 				elseif hostile(target) and target.state ~= "thrown" and not target.flying then
 					self:damage_lob_target(p, target)
 				elseif p.coin_value and self.level.adventure then
