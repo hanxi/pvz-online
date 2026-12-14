@@ -2528,7 +2528,6 @@ function World:hit_kelp(projectile, zombie)
 end
 
 -- 寒冷：移动与攻击速度都减半，持续 10s（客户端 0 级寒冷 coldSpeed = 0.5）。
--- 冻结期间寒冷计时不流失；冻结值也不累计（客户端 freezeSpeed = 0）。
 local COLD_SPEED = 0.5
 local FREEZE_TIME = 4
 local FREEZE_CAP_START = 100
@@ -2582,10 +2581,9 @@ local function freeze_zombie(self, zombie, seconds)
 end
 
 -- 冻结值：每次达到上限触发 4s 冻结，随后上限 +100（最高 1000）。
--- 冻结由冻结值触发时先清零；冻结结束后的清零靠这次清零 + 上限提升表达。
+-- 已冻结时仍累计，解冻时清零，期间不会再次触发。
 local function add_freeze_value(self, zombie, amount)
-	if not zombie or zombie.state == "die" or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "IronGargantuar"
-		or (zombie.freeze_timer or 0) > 0 then
+	if not zombie or zombie.state == "die" or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "IronGargantuar" then
 		return
 	end
 	if zombie.underground or zombie.kind == "KirovZombie" or pogo_armed(zombie)
@@ -2594,10 +2592,10 @@ local function add_freeze_value(self, zombie, amount)
 	end
 	zombie.freeze_cap = zombie.freeze_cap or FREEZE_CAP_START
 	zombie.freeze_value = (zombie.freeze_value or 0) + amount
-	if zombie.freeze_value >= zombie.freeze_cap then
+	if zombie.freeze_value >= zombie.freeze_cap and (zombie.freeze_timer or 0) == 0 then
 		zombie.freeze_value = 0
-		freeze_zombie(self, zombie, FREEZE_TIME)
 		zombie.freeze_cap = math.min(FREEZE_CAP_MAX, zombie.freeze_cap + FREEZE_CAP_STEP)
+		freeze_zombie(self, zombie, FREEZE_TIME)
 	end
 end
 
@@ -2624,9 +2622,8 @@ local function charm_zombie(self, zombie)
 	zombie.trident_delay, zombie.trident_windup = nil, nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
-	zombie.freeze_timer = 0
-	zombie.slow_timer = 0
-	zombie.cold = false
+	-- 魅惑移除红温，寒冷与冻结仍按原计时结束。
+	zombie.red_heat = nil
 	zombie.hp = math.max(zombie.hp, 1)
 	emit(self, { type = "charm", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
 	return true
@@ -6841,15 +6838,12 @@ function World:update_projectiles(dt)
 					if hostile(z) and z.state ~= "thrown" and math.abs(z.x - p.x) <= radius
 						and math.abs(z.y - self.board:row_bottom(p.row)) <= self.board.ch * 1.1
 						and (not z.flying or p.air_target) then
-						local was_frozen = (z.freeze_timer or 0) > 0
+						if p.freeze_value then
+							add_freeze_value(self, z, p.freeze_value)
+						end
 						damage_zombie(self, z, projectile_damage(p, z), "lob", true)
-						if z.state ~= "die" then
-							if p.slow then
-								apply_cold(z, p.slow, true)
-							end
-							if p.freeze_value and not was_frozen then
-								add_freeze_value(self, z, p.freeze_value)
-							end
+						if z.state ~= "die" and p.slow then
+							apply_cold(z, p.slow, true)
 						end
 					end
 				end
@@ -7003,43 +6997,34 @@ function World:update_projectiles(dt)
 						local z = self.zombies[index]
 						if hostile(z) and math.abs(z.x - hit.x) <= radius
 							and math.abs(z.y - hit.y) <= self.board.ch * 0.75 then
-							local was_frozen = (z.freeze_timer or 0) > 0
 							if p.charm and z.hp - p.dmg <= 0 then
 								z.hp = 1
 								charm_zombie(self, z)
 							else
-								damage_zombie(self, z, projectile_damage(p, z), p.kind, p.homing or dir < 0)
-							end
-							if z.state ~= "die" then
-								if p.slow then
-									apply_cold(z, p.slow, true)
-								end
-								if p.freeze_value and not was_frozen then
+								if p.freeze_value then
 									add_freeze_value(self, z, p.freeze_value)
 								end
+								damage_zombie(self, z, projectile_damage(p, z), p.kind, p.homing or dir < 0)
+							end
+							if z.state ~= "die" and p.slow then
+								apply_cold(z, p.slow, true)
 							end
 						end
 					end
 				else
-					local was_frozen = (hit.freeze_timer or 0) > 0
-					local scholar_ice = hit.kind == "ElitePaperZombie" and p.kind == "snow" and p.freeze_value
-					if scholar_ice and not was_frozen then
-						add_freeze_value(self, hit, scholar_ice)
-					end
 					if p.charm and hit.hp - p.dmg <= 0 then
 						hit.hp = 1
 						charm_zombie(self, hit)
 						emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 					else
-						damage_zombie(self, hit, projectile_damage(p, hit), p.kind, p.homing or dir < 0, p)
-					end
-					if hit.state ~= "die" then
-						if p.slow then
-							apply_cold(hit, p.slow, true)
-						end
-						if p.freeze_value and not was_frozen and not scholar_ice then
+						-- 先加冻结值，触发冻结的这发冰豆也按四倍结算。
+						if p.freeze_value then
 							add_freeze_value(self, hit, p.freeze_value)
 						end
+						damage_zombie(self, hit, projectile_damage(p, hit), p.kind, p.homing or dir < 0, p)
+					end
+					if hit.state ~= "die" and p.slow then
+						apply_cold(hit, p.slow, true)
 					end
 				end
 				if not p.pierce or p.pierce_left == 0 then
@@ -8089,10 +8074,11 @@ function World:update_zombies(dt)
 				return
 			end
 			if frozen then
-				-- 冻结：停止普通移动与啃咬，寒冷计时也不流失（客户端 freezeSpeed = 0），
-				-- 冻结值在此期间不累计。
 				local remaining = z.freeze_timer - dt
 				z.freeze_timer = remaining > 1e-9 and remaining or 0
+				if z.freeze_timer == 0 then
+					z.freeze_value = 0
+				end
 			elseif not buttered then
 				if z.slow_timer > 0 then
 					z.slow_timer = math.max(0, z.slow_timer - dt)

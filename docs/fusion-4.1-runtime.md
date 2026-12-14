@@ -315,7 +315,9 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 - 忧郁菇的 4.1 配表条目 195628 给出 125 阳光、30 秒卡牌冷却、300 韧性和约 1.9 秒攻击间隔。动画控制器 6538 的攻击片段 4327 在 0.6、0.8667、1.1333、1.4 秒调用 `AnimShoot`。每次由 `GloomShroom.AttackZombie`（`0x21cb738`）在 2 Unity 单位的圆内重查地面敌人，行差上限 1，伤害类型 `NormalAll`。Lua 按 60Hz 的第 36、52、68、84 帧结算，攻击半径用草坪坐标近似客户端碰撞查询。 [忧郁菇](https://wiki.biligame.com/pvzrh/忧郁菇)
 - `TallIceNutZ.SetCold`（`0x22a10d8`）与 `SetFreeze`（`0x22a10f0`）均要求等级至少 1 才转交基础方法，破甲前后共用此检查。普通冰豆经 `Bullet_snowPea.HitZombie`（`0x203ef60`）加 10 点冻结值并结算伤害。满值时清零并提高后续阈值，普通冻结仍被抵抗。`BoardAction.CreateFreeze`（`0x209b50c–0x209b514`）在伤害和冻结之前跳过这一类型。Lua 已覆盖第 18 关可用的基础冰系攻击，高等级冻伤来源仍按各实体的实现进度接入。 [寒冰高坚果僵尸](https://wiki.biligame.com/pvzrh/寒冰高坚果僵尸)
 - `BoardAction.FireLineDamage.MoveNext`（`0x209d398–0x209d3d8`）对该类型用 `TotalFirstHealth`（`0x22d8ce0`）的三分之一向下取整。`TotalFirstHealth` 读取最大本体与一类防具韧性，基础伤害为 `(270 + 2200) // 3 = 823`。招式优先扣除一类防具的剩余韧性。Lua 保留现有僵尸骨架，破甲时的材质切换待接入。
-- `Zombie.AddfreezeLevel`（`0x22e2d40–0x22e2d8c`）达到阈值时以 100 为步长提高下一次冻结阈值，基础队列可升至 1000。Lua 已用同一上限，并验证了 400 升至 500 和 1000 后维持上限的路径。 [状态属性](https://wiki.biligame.com/pvzrh/机制/状态属性)
+- `Bullet_snowPea.HitZombie`（`0x203efa8–0x203efc0`）先加 10 点冻结值，再读取冻结速度（`0x203f038–0x203f054`）。速度系数为 0 时，当前冰豆伤害乘以 4。`Zombie.AddfreezeLevel`（`0x22e2d40–0x22e2d8c`）先写入累计值，未冻结且达到阈值时清零并提高下一次阈值，步长为 100，最高 1000。`FreezeEffect.OnRemove`（`0x2014324–0x201432c`）恢复冻结速度并清零累计值。 [状态属性](https://wiki.biligame.com/pvzrh/机制/状态属性)
+- `Zombie.SetMindControl`（`0x22ddc28–0x22ddc48`）换阵营时移除 `Jala` 和 `Ember` 两种热状态，保留已有的寒冷和冻结。Lua 用胆小魅惑菇的弹道覆盖这两种结果。 [魅惑菇](https://wiki.biligame.com/pvzrh/魅惑菇)
+- 寒冷与冻结各有剩余时间。`Zombie.MoveUpdate`（`0x22c80c4–0x22c811c`）逐一更新当前效果，`ColdEffect.OnUpdate`（`0x2013ec4–0x2013ed8`）和 `FreezeEffect.OnUpdate`（`0x2014278–0x201428c`）各自扣减一帧。`Zombie.SetFreeze` 成功后按本次冻结时长加 10 秒施加寒冷（`0x22d0e58–0x22d0e6c`）。两种效果的构造函数都保留已有和新请求中较长的剩余时间。Lua 的寒冷计时目前会在冻结和黄油定身时暂停，叠加控制时需另行校准。
 
 ### 第 19–21 关开局和水陆分路
 

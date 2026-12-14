@@ -1,5 +1,5 @@
 -- 寒冰子弹的状态机制：0 级寒冷（10s、移速/攻速减半）、冻结值（10/发，满 100 冻 4s、
--- 上限逐次 +100 最高 400）、冰豆对冻结目标 4 倍伤害。
+-- 上限逐次 +100 最高 1000）、冰豆对冻结目标 4 倍伤害。
 package.path = "./?.lua;" .. package.path
 
 local H = require "tests.lib.harness"
@@ -123,9 +123,12 @@ do
 	H.eq("首发生成 10 冻结值", zombie.freeze_value, 10)
 	H.eq("初始冻结上限 100", zombie.freeze_cap, 100)
 
-	for _ = 2, 10 do
+	for _ = 2, 9 do
 		snow_hit(w, zombie)
 	end
+	local hp = zombie.hp
+	snow_hit(w, zombie)
+	H.eq("达到冻结阈值的同一发冰豆造成 4 倍伤害", hp - zombie.hp, 80)
 	H.check("满 100 触发冻结", (zombie.freeze_timer or 0) > 3.5,
 		tostring(zombie.freeze_timer))
 	H.eq("触发后冻结值清零", zombie.freeze_value, 0)
@@ -137,11 +140,18 @@ do
 	local zombie = H.spawn(w, "Gargantuar", 3)
 	zombie.x = 700
 	zombie.freeze_timer = 4
+	zombie.freeze_value = 90
 	local hp0 = zombie.hp
 	snow_hit(w, zombie)
 	H.eq("冻结目标吃 4 倍冰豆伤害", hp0 - zombie.hp, 80)
 	snow_hit(w, zombie)
-	H.eq("冻结期间不累计冻结值", zombie.freeze_value, 0)
+	H.eq("冻结期间仍累计冻结值", zombie.freeze_value, 110)
+	H.eq("冻结期间达到阈值不会提升上限", zombie.freeze_cap, 100)
+	H.tick(w, 4)
+	H.eq("冻结自然结束", zombie.freeze_timer, 0)
+	H.eq("自然解冻时清除冻结值", zombie.freeze_value, 0)
+	snow_hit(w, zombie)
+	H.eq("解冻后从零开始累计", zombie.freeze_value, 10)
 end
 
 do
@@ -157,6 +167,29 @@ do
 	}
 	w:update_projectiles(1 / 60)
 	H.eq("普通豌豆对冻结目标仍是原伤害", hp0 - zombie.hp, 20)
+end
+
+do
+	local function target()
+		local w = H.world { scene = "Night", deck = { "ScaredyHypno" } }
+		H.plant(w, "ScaredyHypno", 2, 3)
+		local zombie = H.spawn(w, "NormalZombie", 3)
+		zombie.x = w.board:col_center(5)
+		zombie.hp = 20
+		return w, zombie
+	end
+	local w_hot, hot = target()
+	hot.red_heat = true
+	H.tick(w_hot, 2.5)
+	H.check("魅惑弹改变阵营并解除红温", hot.charmed and not hot.red_heat)
+
+	local w_frozen, frozen = target()
+	frozen.freeze_timer, frozen.slow_timer, frozen.freeze_value = 4, 10, 10
+	frozen.cold = true
+	H.tick(w_frozen, 2.5)
+	H.check("魅惑弹改变阵营后保留寒冷、冻结和冻结值",
+		frozen.charmed and frozen.cold and frozen.slow_timer > 0
+		and frozen.freeze_timer > 0 and frozen.freeze_value == 10)
 end
 
 do

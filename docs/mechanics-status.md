@@ -31,7 +31,7 @@
 | 僵尸地形：水路僵尸只进水行、地面僵尸可涉水 | `world.pick_zombie_row` / `can_place_zombie` | `tests/zombies.lua` |
 | 泳圈形态（普僵/路障/铁桶下水换 `*Duck`，按 `in_water` 播 `swim`/`attack_water`/`drowning`） | `world.spawn_zombie` + `Actors.state_for` | `tests/zombies.lua` / `tests/scenes.lua` / `tests/stream.lua` |
 | 战斗骨架：射手/生产/爆发/墙/载具/辅助 | `units.archetype_of` + `world` | `tests/modes.lua` |
-| 冰豆寒冷/冻结值（10s 移动与攻速减半；10 点/发，满 100 冻 4s、上限逐次 +100 最高 400；对冻结目标 4 倍伤害） | `world` 的 `apply_cold` / `add_freeze_value` / `projectile_damage` | `tests/mechanics_cold.lua` |
+| 冰豆寒冷/冻结值（10s 移动与攻速减半；10 点/发，满 100 冻 4s、上限逐次 +100 最高 1000、解冻清零；触发冻结的冰豆当次伤害即乘 4） | `world` 的 `apply_cold` / `add_freeze_value` / `projectile_damage` | `tests/mechanics_cold.lua` |
 | 冲刺翻越、植物僵尸开火、割草机、胜负 | `world` | `tests/run.lua` |
 | IZ 玩法（红线落点、逐口啃脑子、按枚掉落与拾取阳光） | `world` `mode=iz` | `tests/modes.lua` / `tests/zombies.lua` |
 | 冒险 45 关（主副卡、双奖励、肥料、锤子、升级、泳池、传送带、雾夜、防空、磁力连线、屋顶斜坡与花盆、金咖啡豆、读档接续、后续周目随机锁卡） | `src/modes/adventure.lua` / `src/scenes/seed_select.lua` / `src/save.lua` | `tests/scenes.lua` / `tests/stream.lua` |
