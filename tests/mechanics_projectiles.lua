@@ -1688,7 +1688,127 @@ do
 		surfaced.state == "die" and hp_lost(snorkel) == 80)
 end
 
+H.section("濒死与投掷")
+do
+	local w = world({ "Melonpult" })
+	local melon = H.plant(w, "Melonpult", 3, 3)
+	local front = z(w, "NormalZombie", 3, 6)
+	local back = z(w, "NormalZombie", 3, 9)
+	w:damage_lob_target({ kind = "butter", dmg = 180 }, front)
+	H.check("本体恰好剩三分之一时仍能被定身和锁定",
+		front.hp == 90 and front.butter_timer == 4 and w:fire_projectile(melon, Rules.plants.Melonpult)
+		and w.projectiles[1].arc_target.id == front.id)
+	w:damage_lob_target({ kind = "butter", dmg = 1 }, front)
+	H.check("黄油使本体跌破阈值时同时清除旧定身并拒绝新定身",
+		front.hp == 89 and front.state ~= "die" and (front.butter_timer or 0) == 0)
+	w:update_projectiles(1.7)
+	H.check("西瓜出手后前方僵尸进入濒死仍能直击", front.hp == 9 and back.hp == back.max_hp)
+	H.check("后续投掷越过濒死僵尸锁定后方目标", w:fire_projectile(melon, Rules.plants.Melonpult)
+		and w.projectiles[1].arc_target.id == back.id)
+	front.hp = front.max_hp
+	back.row = 4
+	H.check("恢复本体韧性后仍跳过已进入濒死的僵尸", not w:fire_projectile(melon, Rules.plants.Melonpult))
+	local cabbage = w:place_preplant { id = "GoldCabbage", col = 2, row = 3 }
+	w:release_gold_power(cabbage, Rules.plants.GoldCabbage)
+	H.check("金卷心菜大招只向未进入濒死的目标发射", #w.projectiles == 2
+		and w.projectiles[2].arc_target.id == back.id)
+	local corn = w:place_preplant { id = "GoldCorn", col = 1, row = 3 }
+	w:release_gold_power(corn, Rules.plants.GoldCorn)
+	H.check("金玉米大招跳过同行的濒死僵尸，改选其他行", #w.projectiles == 3
+		and w.projectiles[3].arc_target.id == back.id)
+end
+
+do
+	local w = world({ "Melonpult" })
+	local melon = H.plant(w, "Melonpult", 2, 3)
+	w:place_preplant { id = "CabbageUmbrella", col = 4, row = 3 }
+	local front = z(w, "NormalZombie", 3, 6)
+	local back = z(w, "NormalZombie", 3, 8)
+	assert(w:fire_projectile(melon, Rules.plants.Melonpult))
+	local shot = w.projectiles[1]
+	w:damage_lob_target({ kind = "cabbage", dmg = 181 }, front)
+	for _ = 1, 90 do
+		if not shot.lob_umbrella then break end
+		w:update_projectiles(1 / 60)
+	end
+	H.check("保护伞在接力时重新索敌并跳过濒死的近端目标",
+		shot.lob_relayed and shot.arc_target.id == back.id)
+end
+
+do
+	local w = H.world { scene = "Day", hp_mult = 2.5 }
+	local door = z(w, "DoorZombie", 3, 6)
+	local shield = door.armor2_hp
+	w:damage_lob_target({ kind = "butter", dmg = 451 }, door)
+	door.freeze_timer = 5
+	H.check("韧性倍率作用于濒死阈值，黄油穿门扣本体", shield > 0
+		and door.hp - door.armor_hp == 224 and door.armor2_hp == shield and (door.butter_timer or 0) == 0)
+	H.tick_once(w)
+	H.eq("首个物理步到来前不扣濒死韧性", door.hp - door.armor_hp, 224)
+	H.tick_once(w)
+	H.eq("超过 270 上限时每个物理步扣上限除以 270 向下取整", door.hp - door.armor_hp, 222)
+	H.tick(w, 58 / 60)
+	H.check("冻结期间一秒仍扣 50 次本体且保留门板", door.hp - door.armor_hp == 124
+		and door.armor2_hp == shield and door.freeze_timer > 0)
+	H.tick(w, 74 / 60)
+	H.check("还剩一个濒死物理步时仍在场", door.hp - door.armor_hp == 2 and door.state ~= "die")
+	H.tick(w, 2 / 60)
+	H.check("濒死耗尽本体后触发一次死亡", door.state == "die" and w.stats.killed == 1)
+end
+
+do
+	local w = world({ "Cabbagepult" })
+	local cabbage = H.plant(w, "Cabbagepult", 3, 3)
+	local cart = z(w, "CatapultZombie", 3, 6)
+	local front = z(w, "BucketZombie", 3, 5)
+	w:damage_lob_target({ kind = "cabbage", dmg = front.armor_hp }, front)
+	H.check("击破一类防具但保留满本体时投手继续锁定", front.hp == 270
+		and w:fire_projectile(cabbage, Rules.plants.Cabbagepult) and w.projectiles[1].arc_target.id == front.id)
+	front.row = 4
+	w:damage_lob_target({ kind = "cabbage", dmg = cart.max_hp - 20 }, cart)
+	H.check("投篮车有独立受伤流程，低韧性时投手仍可锁定", cart.hp == 20
+		and w:fire_projectile(cabbage, Rules.plants.Cabbagepult) and w.projectiles[2].arc_target.id == cart.id)
+	w:update_zombies(0.5)
+	H.eq("低韧性的投篮车没有基类濒死扣血", cart.hp, 20)
+end
+
+do
+	local w = H.world { scene = "Pool" }
+	local diving = z(w, "SnorkleZombie", 3, 6)
+	local exposed = z(w, "SnorkleZombie", 4, 6)
+	exposed.snorkel_exposed = true
+	for _, snorkel in ipairs({ diving, exposed }) do
+		w:damage_lob_target({ kind = "melon", dmg = 181 }, snorkel)
+	end
+	H.check("跌破掉头阈值的潜水僵尸立即死亡，已露头的继续濒死",
+		diving.state == "die" and exposed.hp == 89 and exposed.state ~= "die" and w.stats.killed == 1)
+	local pogo = z(w, "SuperPogoZombie", 3, 8)
+	pogo.big_jump_vy, pogo.big_jump_height = 1, 2
+	w:damage_lob_target({ kind = "butter", dmg = pogo.hp - 1 }, pogo)
+	H.check("瓜跳在本体掉头时断杆并中止大跳",
+		pogo.hp == 1 and pogo.armor_hp == 0 and not pogo.metal and not pogo.big_jump_vy)
+end
+
 H.section("三叉戟投掷")
+do
+	local w = H.world { scene = "Pool" }
+	local waiting = z(w, "DrownZombie", 2, 9)
+	local throwing = z(w, "DrownZombie", 5, 9)
+	throwing.trident_delay = 1 / 60
+	w:update_zombies(1 / 60)
+	assert(throwing.state == "throw")
+	w:place_preplant { id = "WallNut", col = 9, row = 2 }
+	for _, drowned in ipairs({ waiting, throwing }) do
+		w:damage_lob_target({ kind = "cabbage", dmg = drowned.hp - 85 }, drowned)
+	end
+	local delay = waiting.trident_delay
+	for _ = 1, 42 do w:update_zombies(1 / 60) end
+	H.check("濒死的持戟僵尸暂停倒计时，碰到植物也不开启投掷",
+		waiting.trident_delay == delay and waiting.state ~= "throw")
+	H.check("抬手后掉头的僵尸到离手帧也投不出三叉戟",
+		#w.projectiles == 0 and not throwing.trident_spent and throwing.state ~= "throw")
+end
+
 do
 	local w = H.world({ scene = "Pool", pre = {
 		{ id = "WallNut", col = 5, row = 2 }, { id = "Pumpkin", col = 5, row = 2 },

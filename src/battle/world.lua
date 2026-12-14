@@ -153,7 +153,7 @@ function World.new(level)
 		level = level,
 		board = board,
 		time = 0,
-		catapult_contact_time = 0,
+		zombie_physics_time = 0,
 		sun = level.sun or 500,
 		money = level.money,
 		gold_tool = false,
@@ -2315,6 +2315,13 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 	zombie.hp = zombie.hp - amount
 	zombie.armor_hp = math.min(zombie.armor_hp - armor_hit, math.max(0, zombie.hp))
 	zombie.armor2_hp = math.min(bypass_second and armor2 or math.max(0, armor2 - amount), zombie.armor_hp)
+	if amount > armor_hit and not zombie.headless and not Rules.zombie_independent_body_damage[zombie.kind] then
+		local body = zombie.hp - zombie.armor_hp
+		if body > 0 and 3 * body < zombie.body_max_hp then
+			-- 掉头只触发一次。之后恢复本体韧性也保留濒死状态。
+			zombie.headless, zombie.butter_timer = true, nil
+		end
+	end
 	if zombie.kind == "IronGargantuar" and zombie.hp * 3 < zombie.max_hp then
 		zombie.metal = false
 	end
@@ -2346,6 +2353,15 @@ local function lose_pogo_jumper(zombie)
 end
 
 local COLD_TIME = 10
+
+local function snorkel_in_water(self, zombie)
+	local col = math.floor((zombie.x - self.board.left) / self.board.cw) + 1
+	return zombie.in_water or self.board:is_water(zombie.row, col)
+end
+
+local function submerged(self, zombie)
+	return zombie.kind == "SnorkleZombie" and not zombie.snorkel_exposed and snorkel_in_water(self, zombie)
+end
 
 local function apply_cold(zombie, seconds, projectile_hit)
 	if zombie.state == "die" or zombie.underground and not zombie.miner_phase
@@ -2419,6 +2435,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	end
 	local next_doll = Rules.doll_next[zombie.kind]
 	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
+	local was_headless = zombie.headless
 	if World.scholar_protected(zombie) then
 		bypass_second = false
 	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom"
@@ -2459,9 +2476,13 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		kill_zombie(self, zombie, reason or "hit", true)
 		return true
 	end
-	if zombie.kind == "PogoZombie" and not zombie.pogo_headless and zombie.hp * 3 < zombie.max_hp then
-		zombie.pogo_headless = true
-		if zombie.metal then
+	if zombie.headless and not was_headless then
+		if submerged(self, zombie) then
+			kill_zombie(self, zombie, "drown")
+			return true
+		end
+		if POGO_ZOMBIES[zombie.kind] then
+			zombie.pogo_headless = true
 			lose_pogo_jumper(zombie)
 		end
 	end
@@ -2491,6 +2512,8 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		zombie.kind = next_doll
 		zombie.hp, zombie.armor_hp, zombie.armor2_hp = zombie_health(self, def)
 		zombie.max_hp = zombie.hp
+		zombie.body_max_hp = zombie.hp - zombie.armor_hp
+		zombie.headless = nil
 		zombie.metal = def.metal == true
 	end
 	if not impact and reason ~= "melon_splash" and reason ~= "winter_melon" and reason ~= "kelp" then
@@ -2544,7 +2567,7 @@ local function pogo_armed(zombie)
 end
 
 local function can_butter(zombie)
-	return not (pogo_armed(zombie) or zombie.underground or zombie.bungi_timer or zombie.scholar_roar_left
+	return not (zombie.headless or pogo_armed(zombie) or zombie.underground or zombie.bungi_timer or zombie.scholar_roar_left
 		or zombie.state == "thrown" or zombie.state == "land" or zombie.pole_jump_time
 		or zombie.kind == "MachineNutZombie" or zombie.kind == "IronGargantuar" or Rules.zombies[zombie.kind].ice_rider)
 end
@@ -2631,15 +2654,6 @@ end
 
 local function hostile(zombie)
 	return zombie.state ~= "die" and not zombie.charmed and not zombie.kirov_crash_at
-end
-
-local function snorkel_in_water(self, zombie)
-	local col = math.floor((zombie.x - self.board.left) / self.board.cw) + 1
-	return zombie.in_water or self.board:is_water(zombie.row, col)
-end
-
-local function submerged(self, zombie)
-	return zombie.kind == "SnorkleZombie" and not zombie.snorkel_exposed and snorkel_in_water(self, zombie)
 end
 
 function World.bite_clip(before, advance, length, events)
@@ -2926,8 +2940,10 @@ function World:spread_red_heat(source)
 	end
 end
 
-local function lob_target(zombie)
-	return hostile(zombie) and not zombie.flying and not zombie.underground
+local function lob_target(zombie, search)
+	-- 投手不再瞄准濒死僵尸，已飞出的投掷物仍检查同一个碰撞体。
+	return (not search or not zombie.headless and zombie.state ~= "thrown")
+		and hostile(zombie) and not zombie.flying and not zombie.underground
 		and not zombie.big_jump_vy and not zombie.bungi_timer and not zombie.whale_jump and not zombie.pole_jump_time
 end
 
@@ -3488,6 +3504,7 @@ function World:spawn_zombie(kind, row)
 		y = self.board:row_bottom(row),
 		hp = hp,
 		max_hp = hp,
+		body_max_hp = hp - armor,
 		state = "walk",           -- walk / attack / shoot / die
 		anim = "walk",
 		-- 水行标记：渲染层据此选 swim / attack_water / drowning（泳圈形态的
@@ -3516,7 +3533,6 @@ function World:spawn_zombie(kind, row)
 		underground = kind == "MinerZombie",
 		summon_timer = 12,
 		jackbox_timer = jackbox_timer,
-		jackbox_body_hp = has_jackbox(kind) and hp - armor or nil,
 		jackbox_duration = kind == "SuperJackboxZombie" and jackbox_timer or nil,
 		shoot_timer = 0,
 		vaulted = false,
@@ -4621,7 +4637,7 @@ function World:release_gold_power(plant, def)
 		local x = plant.x + spec.muzzle_x * board.cw / 1.35
 		local y = board:physics_y(plant.x, plant.y) - spec.muzzle_y * board.ch / board:unity_row_height()
 		for _, z in ipairs(self.zombies) do
-			if lob_target(z) and z.state ~= "thrown" then
+			if lob_target(z, true) then
 				local shot = launch_arc(self, "gold_cabbage", plant, z, def.dmg * 2)
 				shot.x, shot.y = x, y - board:physics_y(x, 0)
 				shot.execution, shot.lob_flight = spec.execution, true
@@ -4635,7 +4651,7 @@ function World:release_gold_power(plant, def)
 		local from_y = board:physics_y(plant.x, plant.y)
 		local vision = self:thrower_vision_x()
 		for _, z in ipairs(self.zombies) do
-			if z.x >= vision or not lob_target(z) or z.state == "thrown" then
+			if z.x >= vision or not lob_target(z, true) then
 				goto next_target
 			end
 			-- 索敌比较实体轴点的距离，屋顶需包含坡度和僵尸实时高度。
@@ -4851,7 +4867,7 @@ function World:fire_projectile(plant, def, phase)
 		local ordinary_corn = plant.kind == "Cornpult"
 		local vision = self:thrower_vision_x()
 		for _, zombie in ipairs(self.zombies) do
-			if zombie.row == plant.row and zombie.state ~= "thrown" and lob_target(zombie)
+			if zombie.row == plant.row and lob_target(zombie, true)
 				and zombie.x > plant.x and zombie.x < vision and (not target or zombie.x < target.x) then
 				target = zombie
 			end
@@ -6479,8 +6495,7 @@ function World:relay_lob(p)
 	local vision = self:thrower_vision_x()
 	local target, nearest
 	for _, zombie in ipairs(self.zombies) do
-		if math.abs(zombie.row - umbrella.row) <= row_range and lob_target(zombie)
-			and zombie.x < vision and zombie.state ~= "thrown" then
+		if math.abs(zombie.row - umbrella.row) <= row_range and zombie.x < vision and lob_target(zombie, true) then
 			local distance = math.abs(zombie.x - umbrella.x)
 			if not target or distance < nearest then
 				target, nearest = zombie, distance
@@ -8027,11 +8042,11 @@ function World:update_zombies(dt)
 			break
 		end
 	end
-	-- 车身持续接触按 50 Hz 采样，停驻、冻结和黄油只停止移动或投掷。
-	local step = Rules.catapult.contact_step
-	local elapsed = self.catapult_contact_time + dt
-	local catapult_steps = (elapsed + 1e-9) // step
-	self.catapult_contact_time = math.max(0, elapsed - catapult_steps * step)
+	-- 车身持续接触与濒死扣血共用原版 50 Hz 物理步。
+	local step = Rules.zombie_physics_step
+	local elapsed = self.zombie_physics_time + dt
+	local physics_steps = (elapsed + 1e-9) // step
+	self.zombie_physics_time = math.max(0, elapsed - physics_steps * step)
 	local board = self.board
 	local roof = board.key == "Roof"
 	local brain_x = board.left - 12
@@ -8061,12 +8076,20 @@ function World:update_zombies(dt)
 		elseif z.kirov_crash_at then
 			self:update_kirov_crash(z)
 		elseif def then
+			if z.headless and physics_steps > 0 then
+				local loss = math.max(1, z.body_max_hp // Rules.headless_damage_divisor)
+				z.hp = z.hp - loss * physics_steps
+				if z.hp - z.armor_hp < 1 then
+					kill_zombie(self, z, "headless", true)
+					goto continue
+				end
+			end
 			if z.basketballs then
 				if not z.charmed then
-					self:crush_plants_in_contact(z, plant_rows[z.row], catapult_steps == 0)
+					self:crush_plants_in_contact(z, plant_rows[z.row], physics_steps == 0)
 				end
 				if z.state == "die" then goto continue end
-				self:crush_duel_targets(z, duel_rows and duel_rows[z.row], dt, catapult_steps)
+				self:crush_duel_targets(z, duel_rows and duel_rows[z.row], dt, physics_steps)
 				if z.state == "die" then goto continue end
 			end
 			local climbing = z.ladder_climb_left
@@ -8082,7 +8105,7 @@ function World:update_zombies(dt)
 				z.butter_timer = math.max(0, z.butter_timer - dt)
 			end
 			local frozen = (z.freeze_timer or 0) > 0
-			if z.trident_delay then
+			if z.trident_delay and not z.headless then
 				z.trident_delay = math.max(0, z.trident_delay - dt)
 			end
 			if climbing and (frozen or buttered) and not (self.iz or z.charmed or z.moving_right)
@@ -8237,8 +8260,11 @@ function World:update_zombies(dt)
 				if z.kind == "DrownZombie" then
 					z.trident_windup = z.trident_windup - dt * cold
 					if z.trident_windup <= 1e-9 then
-						self:launch_trident(z, plant_rows[z.row])
-						z.trident_windup, z.state, z.trident_spent = nil, "walk", true
+						if not z.headless then
+							self:launch_trident(z, plant_rows[z.row])
+							z.trident_spent = true
+						end
+						z.trident_windup, z.state = nil, "walk"
 					end
 				elseif not (frozen or buttered) then
 					update_gargantuar_throw(self, z, dt * cold)
@@ -8262,7 +8288,7 @@ function World:update_zombies(dt)
 				end
 				goto continue
 			end
-			if z.jackbox_body_hp and z.metal and 3 * (z.hp - z.armor_hp) >= z.jackbox_body_hp then
+			if has_jackbox(z.kind) and z.metal and not z.headless then
 				z.jackbox_timer = z.jackbox_timer - dt
 				if z.jackbox_timer <= 1e-9 then
 					z.jackbox_open_left, z.state = Rules.jackbox.open, "pop"
@@ -8371,14 +8397,14 @@ function World:update_zombies(dt)
 						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target = find_target(self, z, plant_rows, def)
 					end
-					if z.trident_delay and (z.trident_delay <= 1e-9
+					if z.trident_delay and not z.headless and (z.trident_delay <= 1e-9
 						or target and not Rules.plants[target.kind].caltrop) then
 						z.state, z.trident_delay, z.trident_windup = "throw", nil, Rules.trident.release
 						goto continue
 					end
 					if target and z.kind == "LadderZombie" and z.armor2_hp > 0 and not z.charmed
 						and Rules.plants[target.kind].ladder_target
-						and 3 * (z.hp - z.armor_hp) >= math.floor(def.body * (self.level.hp_mult or 1)) then
+						and not z.headless then
 						-- 扶梯在原版放置动画的第 0.5 秒离手，期间可以被磁力菇吸走。
 						z.state = "walk"
 						z.ladder_target, z.ladder_left = target, 0.5
@@ -8737,7 +8763,7 @@ function World:hash()
 		h = (h * 16777619 + n) % 4294967296
 	end
 	mix(q(self.time))
-	mix(q(self.catapult_contact_time))
+	mix(q(self.zombie_physics_time))
 	mix(q(self.sun))
 	mix(self.spike_rng())
 	if self.sun_rng then mix(self.sun_rng()) end
@@ -9001,6 +9027,8 @@ function World:hash()
 		mix(z.row)
 		mix(q(z.x))
 		mix(q(z.hp))
+		mix(q(z.body_max_hp))
+		mix(z.headless and 1 or 0)
 		mix(code_of(z.state))
 		if z.roof_shadow_y then
 			mix(q(z.roof_shadow_y))

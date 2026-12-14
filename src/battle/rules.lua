@@ -172,10 +172,23 @@ do
 	boxes.Melonpult, boxes.WinterMelon = boxes.Cabbagepult, boxes.Cabbagepult
 	boxes.CabbageUmbrella = boxes.Umbrellaleaf
 end
+Rules.zombie_physics_step = 0.02
+Rules.headless_damage_divisor = 270
+-- 这些预制体的 BodyTakeDamage 独立扣本体，不进入 Zombie 的掉头与濒死扣血分支。
+Rules.zombie_independent_body_damage = {
+	BlueGargantuar = true, BoatImp = true, BungiZombie = true, CatapultZombie = true,
+	CherryCatapultZombie = true, ChickenImp = true, DriverZombie = true, DrownGargantuar = true,
+	ElephantZombie = true, Gargantuar = true, GoldBungiZombie = true, GreenGargantuar = true,
+	IronGargantuar = true, IronRedGargantuar = true, KirovZombie = true, LandSubmarine = true,
+	LevatationZombie = true, MachineNutZombie = true, MiniSandMonster = true, MiniSnowMonster = true,
+	PenguinZombie = true, RandomGargantuar = true, RedGargantuar = true, RedZombieLoonNut = true,
+	SnowMonsterZombie = true, SubmarineZombie = true, SuperDriver = true, SuperGargantuar = true,
+	SuperHorse = true, SuperPenguinZombie = true, SuperSnowMonsterZombie = true,
+	UltiWaterGargantuar = true, YellowGargantuar = true, ZombieBoss2 = true, ZombieLoonNut = true,
+}
 Rules.catapult = {
 	puncture_delay = 2,
 	puncture_rate = { CatapultZombie = 1.5, CherryCatapultZombie = 1 },
-	contact_step = 0.02,
 	-- 控制器 6928/6929 的发射事件、动作出口和爆破片段长度。
 	release = 64 / 60, shoot_exit = 106 / 60, rest_exit = 105 / 60, cherry_loop = 121 / 60,
 	-- 转红后两段 0.25 秒过渡期间，车身在实机中共移动约四分之一格。

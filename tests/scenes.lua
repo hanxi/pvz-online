@@ -3570,8 +3570,9 @@ do
 					break
 				end
 			end
-			check("第 35 关二级光照吸走铁桶并在目标处提交光爆",
-				target.armor_hp == 0 and target.hp == 70 and flash ~= nil)
+			-- 该帧触发 200 点光爆，并跨过一个濒死物理步。
+			check("第 35 关二级光照吸桶并提交光爆，当帧额外扣一点濒死韧性",
+				target.armor_hp == 0 and target.hp == 69 and target.headless and flash ~= nil)
 		end
 		local defense
 		battle, defense = enter_fog_adventure(stage, false)

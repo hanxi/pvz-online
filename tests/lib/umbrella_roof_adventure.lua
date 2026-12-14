@@ -224,6 +224,12 @@ function M.defense(w, replay)
 
 		-- 后段留出花盆加辣椒的预算，优先处理越过布防线的僵尸。
 		if replay and w.time > 135 and w.sun < 150 then return end
+		if not replay and w.sun < 250 then
+			-- 有一行失去清洁车后，为应急辣椒、花盆和补伞保留阳光。
+			for _, row in ipairs(rows) do
+				if w.mowers[row].used then return end
+			end
+		end
 		if Fertilizer.available(w) then
 			for _, plant in ipairs(w.plants) do
 				if ((plant.kind == "NutUmbrella" or plant.kind == "SunNut") and plant.hp < 1700

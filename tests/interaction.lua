@@ -934,7 +934,8 @@ do
 	H.tick_once(w)
 	H.check("磁力菇吸走无防具血池的玩偶匣并阻止自爆", not disarmed.metal and disarmed.state ~= "die")
 	local dying = H.spawn(w, "JackboxZombie", 1)
-	dying.hp, dying.jackbox_timer = dying.max_hp // 4, 1 / 60
+	w:damage_lob_target({ kind = "cabbage", dmg = dying.max_hp - dying.max_hp // 4 }, dying)
+	dying.jackbox_timer = 1 / 60
 	H.tick_once(w)
 	H.check("本体低于三分之一韧性的玩偶匣停止倒计时",
 		dying.jackbox_timer == 1 / 60 and dying.state == "walk")

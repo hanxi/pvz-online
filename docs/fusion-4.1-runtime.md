@@ -745,6 +745,16 @@ Lua 以每秒 60 步在物理坐标中检查抛射物和僵尸碰撞框。西瓜
 Lua 的投掷直击、溅射和骨架定位使用同一份实时 `Shadow` 高度，按 60 Hz 推进上述纵向修正。投掷预判以碰撞框顶边和当前纵向速度求落点。已标定碰撞框见 `Rules.throw_lob.shadow_boxes`，其余使用普通僵尸框。背景交互继续使用项目地砖投影。APK 中 `TimeManager` 的物理步长为 0.02 秒，普僵、机械保龄球、跳跳和机械巨人的 `Animator.m_UpdateMode` 均为 0，使用逐帧动画更新。Lua 在同一固定逻辑步内更新站位与碰撞。两种更新节奏造成的接触时差及动作中的挂点变化仍需逐帧对照。 [Unity 动画更新模式](https://docs.unity3d.com/cn/current/ScriptReference/AnimatorUpdateMode.html)
 
 
+## 僵尸濒死与投掷物索敌
+
+`Zombie.BodyTakeDamage`（`0x22d2980–0x22d2990`、`0x22d2b04–0x22d2b50`）在扣除本体韧性后比较剩余值与本体上限的三分之一。严格低于阈值时设定一次 `beforeDying`，调用 `LoseHeadEvent`，并移除黄油效果 6。`Zombie.Buttered`（`0x22d2d0c–0x22d2d10`）随后也拒绝施加黄油。Lua 使用难度倍率缩放后的本体上限，护甲韧性不参与比较。投篮车、载具、巨人等按各自的 `BodyTakeDamage` 处理，预制体的脚本类型和继承关系用于确认适用范围。
+
+`Zombie.FixedUpdate`（`0x22d1588–0x22d15e0`）对濒死目标按物理步直接扣本体韧性，每步扣 `max(1, 本体上限 // 270)`。当本体低于 1 时调用 `Die(0)`。`TimeManager` 的步长为 0.02 秒。Lua 与已有车身接触共用这个物理步，冻结期间仍照常扣血。`SnorkleZombie.LoseHeadEvent`（`0x22924e0–0x2292500`）在水下状态 7 直接调用 `Die(2)`。瓜跳继承 `PogoZombie.LoseHeadEvent`（`0x228bd58–0x228bd80`），经虚调用进入 `SuperPogoZombie.LoseJumper`（`0x22a0674`）。三叉戟僵尸的 `Update`、`StartThrow` 和 `AnimThrow` 分别在 `0x2263818`、`0x2263898`、`0x2263ab4` 检查濒死状态，对应暂停首投计时、取消起手及取消离手。
+
+`ThrowSearchZombie`（`0x222f28c–0x222f290`）排除濒死目标，普通投手、卷心菜保护伞接力、金卷心菜和金玉米大招均走该筛选。已经飞出的投掷物经 `Bullet.CheckZombie`（`0x26b04dc–0x26b0508`）检查碰撞规则和正本体韧性，濒死目标仍可承受命中。Lua 回归覆盖恰好三分之一韧性、水下即时死亡、护甲和冻结、接力、金系大招与飞行途中进入濒死。
+
+Lua 目前仍允许濒死僵尸踩爆土豆雷，濒死的豌豆射手僵尸也仍可发射。原版的 `PotatoMine.PotatoSearchZombie`（`0x20ea10c–0x20ea110`）和 `PeaShooterZ.AnimShoot`（`0x2289734–0x2289738`）均在这两个入口读取 `beforeDying` 并提前返回。
+
 ## 玉米加农炮的装填、发射与灰烬伤害
 
 | 4.1 APK 入口 | 行为 |
