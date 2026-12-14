@@ -5552,6 +5552,14 @@ end
 
 local GENERIC_PLANT_BOX = { 0, 0.45, 1, 1 }
 
+function World:plant_collision_box(plant, x)
+	local board = self.board
+	local box = Rules.plant_shadow_boxes[plant.kind] or GENERIC_PLANT_BOX
+	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+	x = x or plant.x
+	return x + box[1] * ux, board:physics_y(x, plant.y) - box[2] * uy, box[3] * ux / 2, box[4] * uy / 2
+end
+
 do
 	local spec = Rules.cherry_impact
 	local healing_shells = { CherryPumpkin = true, CherryUltimatePumpkin = true, BigPumpkin = true }
@@ -5591,7 +5599,7 @@ do
 			-- 落地路径没有主目标，按实际地面高度做圆与碰撞框的查询。
 			for _, plant in ipairs(self.plants) do
 				if math.abs(plant.row - p.row) <= 1 then
-					local box = spec.plant_boxes[plant.kind] or GENERIC_PLANT_BOX
+					local box = Rules.plant_shadow_boxes[plant.kind] or GENERIC_PLANT_BOX
 					local dx = math.max(0, math.abs((p.x - plant.x) * ux - box[1]) - box[3] / 2)
 					local dy = math.max(0, math.abs((y - board:physics_y(plant.x, plant.y)) * uy + box[2]) - box[4] / 2)
 					if dx * dx + dy * dy <= spec.radius ^ 2 then nearby[#nearby + 1] = plant end
@@ -5899,11 +5907,9 @@ do
 				local plant = row[i]
 				local def = Rules.plants[plant.kind]
 				if targetable(plant, true) and plant.hp > 0 and not def.air and not def.caltrop then
-					local bounds = Rules.cherry_impact.plant_boxes[plant.kind] or GENERIC_PLANT_BOX
-					local cx = plant.x + bounds[1] / ux
-					local cy = board:physics_y(plant.x, plant.y) - bounds[2] / uy
+					local cx, cy, hw, hh = self:plant_collision_box(plant)
 					local contact = contact_fraction(x, y, to_x, to_y, cx, cy,
-						(box[1] + bounds[3]) / (2 * ux), (box[2] + bounds[4]) / (2 * uy))
+						hw + box[1] / (2 * ux), hh + box[2] / (2 * uy))
 					if contact and (contact < fraction or contact == fraction and not hit) then
 						fraction, landed, hit = contact, false, plant
 					end
@@ -7032,9 +7038,10 @@ local function update_thrown_imp(self, zombie, dt)
 	end
 end
 
-local function gargantuar_reaches(zombie, x, reach)
-	local gap = zombie.charmed and x - zombie.x or zombie.x - x
-	return gap >= 0 and gap <= reach
+local function smash_overlaps(board, cx, cy, x, y, half_width, half_height)
+	-- 砸击查询框宽 1.3、高 2。同行实体以碰撞框边缘参与查询。
+	return math.abs(cx - x) <= half_width + 0.65 * board.cw / 1.35
+		and math.abs(cy - y) <= half_height + board.ch / board:unity_row_height()
 end
 
 local function next_in_smash_cell(plant, col)
@@ -7049,71 +7056,72 @@ local function gargantuar_crush_resistant(plant)
 	return def.uncrushable or GARGANTUAR_CRUSH_RESISTANT[plant.kind]
 end
 
-local function gargantuar_duel(self, zombie, row, reach, damage)
+local function gargantuar_duel(self, zombie, row, cx, cy, damage)
 	if not row then
 		return false
 	end
 	for i = 1, row.n do
 		local other = row[i]
-		if other.charmed ~= zombie.charmed and other.state ~= "die" and not other.flying and not other.underground
-			and gargantuar_reaches(zombie, other.x, reach) then
-			if not damage then
-				return true
+		if other.charmed ~= zombie.charmed and other.state ~= "die" and not other.flying and not other.underground then
+			if smash_overlaps(self.board, cx, cy, self:lob_body_box(other)) then
+				if not damage then return true end
+				damage_zombie(self, other, damage, "charmed", true)
 			end
-			damage_zombie(self, other, damage, "charmed", true)
 		end
 	end
 	return false
 end
 
-local function gargantuar_plant_cells(self, zombie, reach, hits)
+local function gargantuar_plant_cells(self, zombie, cx, cy, hits)
 	if zombie.charmed then
 		return false
 	end
 	local seen
 	if hits then seen = {} end
-	for col = 1, self.board.cols do
-		if gargantuar_reaches(zombie, self.board:col_center(col), reach) then
-			local top = self:plant_at(col, zombie.row)
-			local plant = top
-			local has_target, keep_lily = false, false
-			while plant do
-				local def = Rules.plants[plant.kind]
-				if plant.hp > 0 and targetable(plant, true) and not def.air and not def.pickaxe_star then
+	local board = self.board
+	for col = 1, board.cols do
+		local top = self:plant_at(col, zombie.row)
+		local plant = top
+		local has_target, keep_lily = false, false
+		while plant do
+			local def = Rules.plants[plant.kind]
+			if not has_target and plant.hp > 0 and targetable(plant, true) and not def.air and not def.pickaxe_star then
+				local x = plant.col ~= col and board:col_center(col) or plant.x
+				if smash_overlaps(board, cx, cy, self:plant_collision_box(plant, x)) then
+					if not hits then return true end
 					has_target = true
-					if not hits then
-						return true
-					end
 				end
-				keep_lily = keep_lily or gargantuar_crush_resistant(plant)
-				plant = next_in_smash_cell(plant, col)
 			end
-			if has_target then
-				-- 落锤取受影响格的各层。格内有抗压植物时，原版跳过该格的睡莲。
-				plant = top
-				while plant do
-					if plant.hp > 0 and targetable(plant, true) and not Rules.plants[plant.kind].air and not seen[plant]
-						and not (keep_lily and plant.layer == "Lily") then
-						hits[#hits + 1] = plant
-						seen[plant] = true
-					end
-					plant = next_in_smash_cell(plant, col)
+			keep_lily = keep_lily or gargantuar_crush_resistant(plant)
+			plant = next_in_smash_cell(plant, col)
+		end
+		if has_target then
+			-- 落锤取受影响格的各层。格内有抗压植物时，原版跳过该格的睡莲。
+			plant = top
+			while plant do
+				if plant.hp > 0 and targetable(plant, true) and not Rules.plants[plant.kind].air and not seen[plant]
+					and not (keep_lily and plant.layer == "Lily") then
+					hits[#hits + 1] = plant
+					seen[plant] = true
 				end
+				plant = next_in_smash_cell(plant, col)
 			end
 		end
 	end
 	return false
 end
 
-local function gargantuar_has_target(self, zombie, duel_row, reach)
-	return gargantuar_duel(self, zombie, duel_row, reach) or gargantuar_plant_cells(self, zombie, reach)
+local function gargantuar_has_target(self, zombie, duel_row, cx, cy)
+	return gargantuar_duel(self, zombie, duel_row, cx, cy) or gargantuar_plant_cells(self, zombie, cx, cy)
 end
 
 local function update_gargantuar_smash(self, zombie, duel_row, dt)
-	local reach = self.board.cw * (200 / 135)
+	local board = self.board
+	local cx = zombie.x + (zombie.charmed and 1 or -1) * board.cw / 1.35
+	local cy = board:physics_y(zombie.x, board:zombie_shadow_y(zombie)) - board.ch / board:unity_row_height()
 	local before = zombie.smash_elapsed
 	if not before then
-		if dt > 0 and gargantuar_has_target(self, zombie, duel_row, reach) then
+		if dt > 0 and gargantuar_has_target(self, zombie, duel_row, cx, cy) then
 			zombie.smash_elapsed, zombie.state = 0, "attack"
 			return true
 		end
@@ -7121,9 +7129,9 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 	end
 	local elapsed = before + dt
 	if before < GARGANTUAR_IMPACT_TIME - 1e-9 and elapsed >= GARGANTUAR_IMPACT_TIME - 1e-9 then
-		gargantuar_duel(self, zombie, duel_row, reach, Rules.zombies[zombie.kind].dmg)
+		gargantuar_duel(self, zombie, duel_row, cx, cy, Rules.zombies[zombie.kind].dmg)
 		local hits = {}
-		gargantuar_plant_cells(self, zombie, reach, hits)
+		gargantuar_plant_cells(self, zombie, cx, cy, hits)
 		for _, plant in ipairs(hits) do
 			if not plant._removed then
 				local damage = gargantuar_crush_resistant(plant) and 500 or CRUSH_DAMAGE_SPIKES[plant.kind] and 50
@@ -7146,7 +7154,7 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 		if zombie.imp_throw_elapsed then
 			zombie.smash_elapsed, zombie.state = nil, "throw"
 			return true
-		elseif not gargantuar_has_target(self, zombie, duel_row, reach) then
+		elseif not gargantuar_has_target(self, zombie, duel_row, cx, cy) then
 			zombie.smash_elapsed, zombie.state = nil, "walk"
 			return true
 		end

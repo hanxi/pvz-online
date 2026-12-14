@@ -2355,6 +2355,44 @@ H.section("普通巨人砸击")
 do
 	local w = H.world { scene = "Day" }
 	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	local giant = H.spawn(w, "Gargantuar", 3)
+	giant.x = nut.x + 2.08 * w.board.cw / 1.35
+	w:update_zombies(1 / 60)
+	H.check("坚果格心在砸击区外，边缘相交时仍触发抬锤", giant.state == "attack")
+	for _ = 1, 110 do w:update_zombies(1 / 60) end
+	H.check("落锤压碎边缘进入砸击区的坚果", nut._removed)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	local giant = H.spawn(w, "Gargantuar", 3)
+	giant.x = nut.x + 1.98 * w.board.cw / 1.35
+	w:update_zombies(1 / 60)
+	H.check("宽碰撞框进入砸击区后开始抬锤", giant.state == "attack")
+	w:remove_plant(nut, "shovel")
+	local jalapeno = w:place_preplant { id = "Jalapeno", col = 5, row = 3 }
+	for _ = 1, 110 do w:update_zombies(1 / 60) end
+	H.check("落锤时窄碰撞框与砸击区脱离则留在场上", not jalapeno._removed)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local pot = w:place_preplant { id = "Pot", col = 3, row = 3 }
+	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local giant = H.spawn(w, "Gargantuar", 3)
+	giant.x = nut.x + w.board.cw
+	w:update_zombies(1 / 60)
+	H.check("同一屋顶坡面上的碰撞框进入砸击区", giant.state == "attack")
+	for _ = 1, 109 do w:update_zombies(1 / 60) end
+	giant.roof_shadow_y = giant.roof_shadow_y - 1.3 * w.board.ch / w.board:unity_row_height()
+	w:update_zombies(1 / 60)
+	H.check("屋顶实时高度使碰撞框在落锤时分离", not pot._removed and not nut._removed)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
 	local shell = w:place_preplant { id = "CactusPumpkin", col = 5, row = 3 }
 	local spike = w:place_preplant { id = "SpikeRock", col = 4, row = 3 }
 	local far = w:place_preplant { id = "WallNut", col = 3, row = 3 }
@@ -2435,11 +2473,12 @@ do
 	local opponent = H.spawn(w, "DoorZombie", 3)
 	giant.charmed = true
 	giant.x = w.board:col_center(5)
-	opponent.x = giant.x + w.board.cw * 0.8
+	opponent.x = giant.x + 2.08 * w.board.cw / 1.35
 	opponent.freeze_timer = 5
 	opponent.hp, opponent.max_hp = 3500, 3500
 	local shield = opponent.armor2_hp
 	w:update_zombies(1 / 60)
+	H.check("魅惑巨人向右查询对立僵尸的碰撞框边缘", giant.state == "attack")
 	for _ = 1, 109 do w:update_zombies(1 / 60) end
 	H.eq("魅惑巨人砸击右侧僵尸前没有持续啃咬伤害", opponent.hp, 3500)
 	w:update_zombies(1 / 60)
