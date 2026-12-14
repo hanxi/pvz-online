@@ -3942,7 +3942,8 @@ local function aim_lob(self, shot, target, duration)
 	local travel = duration or (in_circle(self, center, shot, 1.5 / 1.35) and 0.1 or 1.5)
 	local x = target.x
 	if target.state == "walk" and not target.reroute_row and not target.garlic_wait and not target.ladder_target
-		and not target.brain_bite_timer and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
+		and not target.roll_stopped and not target.brain_bite_timer
+		and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
 		local def = Rules.zombies[target.kind]
 		local cold = target.slow_timer > 0 and COLD_SPEED or 1
 		local speed = zombie_walk_speed(self, target, def, cold, zombie_rage(target, def))

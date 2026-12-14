@@ -564,6 +564,20 @@ do
 		and hp_lost(neighbor) == 0 and hp_lost(behind) == 0)
 end
 do
+	local w = H.world({ scene = "Roof", deck = { "Cabbagepult", "Umbrellaleaf" } })
+	local cabbage = H.plant(w, "Cabbagepult", 2, 3)
+	local umbrella = H.plant(w, "Umbrellaleaf", 6, 3)
+	local roller = z(w, "MachineNutZombie", 3, 6)
+	roller.x = umbrella.x + 10
+	w:update_zombies(1 / 60)
+	local stopped_x = roller.x
+	H.check("遇保护伞停住的保龄球仍能被屋顶卷心菜锁定",
+		roller.roll_stopped and w:fire_projectile(cabbage, Rules.plants.Cabbagepult))
+	for _ = 1, 100 do w:update_projectiles(1 / 60) end
+	H.check("投掷物落在已停住的机械保龄球原位并造成 40 伤害", roller.x == stopped_x and hp_lost(roller) == 40)
+end
+
+do
 	local w = world({ "Melonpult" })
 	H.plant(w, "Melonpult", 2, 3)
 	local same = z(w, "NormalZombie", 3, 5)
