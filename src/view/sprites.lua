@@ -4,7 +4,7 @@
 -- （texture_n 是最后一页的页号）。包因此按「装载时机」分：cards 单包，
 -- battle_00.. 是同一 bank 里顺序追加的小包。口径与代价见 docs/engine-notes.md 第 5 节。
 -- UI 已完全自绘（src/ui/theme.lua），不再有 ui 图集。
--- native 与 PVZ_STREAM=0 一帧内 load() 全部（已验证）；Web 首屏 boot 为空，
+-- 桌面和 PVZ_STREAM=0 一帧内 load() 全部；Web 和 Android 首屏 boot 为空，
 -- cards/battle 由 src/boot/assets.lua 门控在进关/进选关前 ensure。
 --
 -- 上游 issue #128（同帧多次 load_sprites 只保留一个上传槽位、前面的页静默丢失）
@@ -90,7 +90,7 @@ function M.ensure(name)
 	return nil
 end
 
--- 启动时载入全部包（native / PVZ_STREAM=0）。同一帧里连续 load 是安全的
+-- 启动时载入全部包（桌面 / PVZ_STREAM=0）。同一帧里连续 load 是安全的
 -- （见文件头），纹理在 render.frame 开头统一上传，之后本帧即可绘制。
 function M.load()
 	for _, name in ipairs(M.order) do
@@ -99,7 +99,7 @@ function M.load()
 	return true
 end
 
--- Web 首屏不载任何图集（已无 ui 包）；cards/battle 由 src/boot/assets.lua 按场景 ensure
+-- 按需加载时首屏不载图集；cards/battle 由 src/boot/assets.lua 按场景 ensure。
 function M.load_boot()
 	for _, name in ipairs(M.boot) do
 		M.ensure(name)

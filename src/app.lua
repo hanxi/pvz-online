@@ -28,8 +28,8 @@ function App:top()
 end
 
 -- 切换场景（当前场景出栈，新场景入栈）
--- 资源门控：场景声明 preload() 时先等文件到本地（Web 边玩边下）；
--- native / PVZ_STREAM=0 下 assets.level_need 返回 nil，直接 enter，与改动前一致。
+-- 资源门控：Web 等文件下载，Android 从 APK 按需装包。
+-- 全量加载时 assets.level_need 返回 nil，直接 enter。
 function App:switch(name, params)
 	local top = self:top()
 	if top then
