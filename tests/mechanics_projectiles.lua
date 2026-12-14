@@ -1516,13 +1516,23 @@ do
 end
 
 H.section("投篮车落点")
+local function step_catapult(w, frames)
+	for _ = 1, frames do w:update_zombies(1 / 60) end
+end
+
 do
 	local w = H.world({ scene = "Roof" })
 	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
 	local umbrella = w:place_preplant { id = "Umbrellaleaf", col = 4, row = 2 }
 	local truck = w:spawn_zombie("CatapultZombie", 3)
-	truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.1
-	w:update_zombies(3.4)
+	local last = w.board:col_center(w.board.cols)
+	truck.x = last + w.board.cw * 0.36 / 1.35
+	step_catapult(w, 1)
+	H.check("投篮车尚未进入出手区间时继续移动", not truck.catapult_clip and #w.projectiles == 0)
+	truck.x = last + w.board.cw * 0.34 / 1.35
+	step_catapult(w, 63)
+	H.check("进入出手区间后，动作第 63 帧仍无篮球", truck.catapult_clip == "shoot" and #w.projectiles == 0)
+	step_catapult(w, 1)
 	local dt = 1 / 60
 	local ball = assert(w.projectiles[1])
 	w:update_projectiles(2)
@@ -1544,7 +1554,11 @@ do
 
 	w:update_plants(0.25)
 	local block_left = umbrella.anim_timer
-	w:update_zombies(3.4)
+	step_catapult(w, 42)
+	H.eq("出手动作第 106 帧切换到装填", truck.catapult_clip, "rest")
+	step_catapult(w, 168)
+	H.eq("装填后第二次出手的前一帧仍只有第一颗球", #w.projectiles, 1)
+	step_catapult(w, 1)
 	local next_ball = w.projectiles[#w.projectiles]
 	w:update_projectiles(2)
 	H.check("仍在撑伞期间可连续拦截，动作计时保持当前相位",
@@ -1553,7 +1567,7 @@ do
 	w:update_projectiles(3)
 	H.check("反弹后的篮球退场且全程不扣植物韧性", #w.projectiles == 0 and nut.hp == nut.max_hp)
 	w:update_plants(0.5)
-	w:update_zombies(3.4)
+	step_catapult(w, 211)
 	w:update_projectiles(2)
 	H.check("收伞后下一次拦截重新撑伞", umbrella.anim == "block" and umbrella.anim_timer == 0.75)
 end
@@ -1563,9 +1577,9 @@ do
 	local first = w:place_preplant { id = "WallNut", col = 4, row = 3 }
 	local truck = w:spawn_zombie("CatapultZombie", 3)
 	truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.1
-	w:update_zombies(1)
+	step_catapult(w, 60)
 	local later = w:place_preplant { id = "WallNut", col = 3, row = 3 }
-	w:update_zombies(2.4)
+	step_catapult(w, 4)
 	local shot = w.projectiles[1]
 	H.check("瞄准后种到更靠左的植物在下一发才成为目标", shot and shot.arc_target.col == 4)
 	H.check("手套能移走原落点的坚果", w:move_plant(4, 3, 5, 3))
@@ -1575,7 +1589,7 @@ do
 		#w.projectiles == 1 and first.hp == first.max_hp and replacement.hp == replacement.max_hp)
 	w:update_projectiles(1 / 60)
 	H.check("篮球命中原落点的补种植物", first.hp == first.max_hp and replacement.hp == replacement.max_hp - 60)
-	w:update_zombies(3.4)
+	step_catapult(w, 211)
 	H.check("下一发重新寻找最左的目标", w.projectiles[1] and w.projectiles[1].arc_target.col == later.col)
 end
 
@@ -1587,7 +1601,7 @@ do
 	local nut = w:place_preplant { id = "WallNut", col = 6, row = 3 }
 	local truck = w:spawn_zombie("CatapultZombie", 3)
 	truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.1
-	w:update_zombies(3.4)
+	step_catapult(w, 64)
 	H.check("投篮车索敌跳过浮空植物、矿工杨桃和地刺王类",
 		flying and pickaxe and spikes and w.projectiles[1] and w.projectiles[1].arc_target.col == nut.col)
 end
@@ -1601,20 +1615,26 @@ do
 	local truck = w:spawn_zombie("CherryCatapultZombie", 3)
 	truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.21
 	for i = 1, 5 do
-		w:update_zombies(3.4)
-		H.check("前五发为普通篮球 " .. i, w.projectiles[1].kind == "basketball")
+		step_catapult(w, i == 1 and 64 or 211)
+		H.check("前五发为普通篮球 " .. i, w.projectiles[1] and w.projectiles[1].kind == "basketball")
 		w:update_projectiles(3.4)
 	end
-	w:update_zombies(3.4)
-	H.check("第五发之后改为爆炸樱桃", truck.basketballs == 19 and w.projectiles[1].kind == "cherry_basketball")
+	step_catapult(w, 105)
+	H.check("第五发之后进入爆破动作，出手前一帧无樱桃", truck.catapult_clip == "shoot2"
+		and truck.basketballs == 20 and #w.projectiles == 0)
+	step_catapult(w, 1)
+	H.check("第五发之后改为爆炸樱桃", truck.basketballs == 19
+		and w.projectiles[1] and w.projectiles[1].kind == "cherry_basketball")
 	w:update_projectiles(3.4)
 	H.check("保护伞扣 100，十字范围植物未受伤",
 		umbrella.hp == umbrella.max_hp - 100 and nut.hp == nut.max_hp and nearby.hp == nearby.max_hp)
 	w:remove_plant(umbrella)
-	w:update_zombies(3.4)
+	step_catapult(w, 120)
+	H.check("持续锁定时，爆破片段第 121 帧才进入下一次循环出手", #w.projectiles == 0)
+	step_catapult(w, 1)
 	w:update_projectiles(3.4)
 	H.check("无保护伞时十字范围扣 1000", nut.hp == nut.max_hp - 1000 and nearby.hp == nearby.max_hp - 1000)
-	w:update_zombies(3.4)
+	step_catapult(w, 121)
 	w:remove_plant(nut)
 	w:update_projectiles(2)
 	H.check("爆炸樱桃落到已铲空的格子也会伤害十字相邻格", nearby.hp == nearby.max_hp - 2000)

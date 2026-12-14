@@ -1686,12 +1686,14 @@ do
 	local umbrella = H.plant(w, "Umbrellaleaf", 4, 2)
 	local truck = w:spawn_zombie("CatapultZombie", 3)
 	truck.x = w.board:col_center(w.board.cols) - w.board.cw * 0.1
-	H.tick(w, 3.4)
-	H.eq("投篮车在 3.4 秒后发出第一颗球", truck.basketballs, 24)
+	H.tick(w, 63 / 60)
+	H.eq("投篮车出手前一帧仍有 25 发", truck.basketballs, 25)
+	H.tick_once(w)
+	H.eq("投篮车在出手动作第 64 帧发出第一颗球", truck.basketballs, 24)
 	H.tick(w, 2)
 	H.eq("相邻行列的保护伞拦截篮球", target.hp, target.max_hp)
 	w:remove_plant(umbrella)
-	H.tick(w, 3.4)
+	H.tick(w, 211 / 60)
 	H.eq("没有保护伞时篮球打中内层而非南瓜", target.hp, target.max_hp - 60)
 	H.eq("南瓜不承受普通篮球伤害", shell.hp, shell.max_hp)
 end

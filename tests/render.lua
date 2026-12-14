@@ -111,6 +111,22 @@ if rigs.PolevaulterZombie then
 	check("撑杆落地后恢复影子并切换到慢步", actor.rig.state == "walk2" and actor.rig.active[actor.anchor])
 end
 
+if rigs.CherryCatapultZombie then
+	local truck_actors = require("src.view.actors").new()
+	local truck = { id = 1, kind = "CherryCatapultZombie", state = "shoot", basketballs = 20,
+		catapult_clip = "shoot2", catapult_time = 64 / 60, x = 800, y = 560, hp = 900, max_hp = 900 }
+	local world = { plants = {}, zombies = { truck } }
+	truck_actors:update(world, 1 / 60)
+	local rig = truck_actors.zombies[truck.id].rig
+	check("爆破投篮车骨架对齐出手帧", rig.state == "shoot2" and math.abs(rig.time - 64 / 60) < 1e-6)
+	truck.catapult_time = 0
+	truck_actors:update(world, 1 / 60)
+	check("爆破投篮循环回到片段首帧", rig.state == "shoot2" and rig.time == 0)
+	truck.state, truck.basketballs, truck.catapult_clip, truck.catapult_time = "walk", 0, nil, nil
+	truck_actors:update(world, 1 / 60)
+	check("投篮弹药用尽后切换到继续行驶的动作", rig.state == "walk2")
+end
+
 if rigs.IronGargantuar then
 	local board = require("src.core.board").of("Roof")
 	local zombie = { id = 1, kind = "IronGargantuar", state = "walk", hp = 3000, max_hp = 3000,

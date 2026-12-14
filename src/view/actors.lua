@@ -183,6 +183,13 @@ function Actors.state_for(zombie, rig)
 		return Rules.miner[zombie.miner_phase].clip, true
 	elseif zombie.pole_jump_time and rig:has_state("jump") then
 		return "jump", true
+	elseif zombie.catapult_clip and not zombie.charmed and rig:has_state(zombie.catapult_clip) then
+		return zombie.catapult_clip, true
+	elseif zombie.basketballs == 0 and rig:has_state("walk2") then
+		return "walk2"
+	elseif zombie.kind == "CherryCatapultZombie" and zombie.basketballs and zombie.basketballs <= 20
+		and rig:has_state("walk1") then
+		return "walk1"
 	elseif zombie.whale_jump and rig:has_state("dolphinjump") then
 		return "dolphinjump", true
 	elseif (zombie.scholar_roar_left or zombie.paper_roar_left) and rig:has_state("losePaper") then
@@ -409,12 +416,6 @@ function Actors:update(world, dt)
 					state, once = "fall", true
 				elseif zombie.ladder_until and zombie.ladder_until > world.time then
 					state, once = "set", true
-				elseif zombie.basketballs and zombie.state == "shoot" then
-					if (zombie.catapult_shot_until or 0) > world.time then
-						state, once = "shoot", true
-					else
-						state, once = "rest", false
-					end
 				end
 			end
 			actor.rig:play(state, once)
@@ -461,6 +462,11 @@ function Actors:update(world, dt)
 				anim_dt = 0
 			elseif state == "jump" and zombie.pole_jump_time then
 				anim_dt = zombie.pole_jump_time - actor.rig.time
+			elseif state == zombie.catapult_clip then
+				if state == "shoot2" and zombie.catapult_time < actor.rig.time then
+					actor.rig.time = 0
+				end
+				anim_dt = zombie.catapult_time - actor.rig.time
 			elseif state == "dolphinjump" and zombie.whale_jump then
 				anim_dt = zombie.whale_jump - actor.rig.time
 			elseif state == "eat" and zombie.bite_clip_time then

@@ -2310,6 +2310,7 @@ local function charm_zombie(self, zombie)
 	zombie.anim = "walk"
 	zombie.smash_elapsed = nil
 	zombie.bite_clip_time = nil
+	zombie.catapult_target, zombie.catapult_clip, zombie.catapult_time = nil, nil, nil
 	zombie.trident_delay, zombie.trident_windup = nil, nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
@@ -6588,46 +6589,64 @@ local function update_bungi(self, zombie, dt)
 end
 
 local function catapult_fire(self, zombie, row, dt)
-	local cherry = zombie.kind == "CherryCatapultZombie" and zombie.basketballs <= 20
-	local limit = self.board:col_center(self.board.cols) - self.board.cw * (cherry and 26.5 or 10.5) / 135
-	if not row or zombie.basketballs == 0 or zombie.x > limit then
-		zombie.catapult_target, zombie.catapult_timing = nil, nil
-		return false
-	end
+	local timing = Rules.catapult
+	local limit = self.board:col_center(self.board.cols) + self.board.cw * timing.start_offset
 	local candidate
-	for i = 1, row.n do
-		local plant = row[i]
-		local def = Rules.plants[plant.kind]
-		if targetable(plant) and plant.hp > 0 and plant.x <= zombie.x
-			and not def.air and not def.caltrop and not def.pickaxe_star
-			and (not candidate or plant.x < candidate.x) then
-			candidate = plant
+	if row and zombie.basketballs > 0 and zombie.x < limit then
+		for i = 1, row.n do
+			local plant = row[i]
+			local def = Rules.plants[plant.kind]
+			if targetable(plant) and plant.hp > 0 and plant.x <= zombie.x
+				and not def.air and not def.caltrop and not def.pickaxe_star
+				and (not candidate or plant.x < candidate.x) then
+				candidate = plant
+			end
 		end
 	end
-	if not candidate then
-		zombie.catapult_target, zombie.catapult_timing = nil, nil
-		return false
-	end
-	-- 抛投动画开始时锁定植物，出手后下一发才重新索敌。
 	local target = zombie.catapult_target
-	if not target or target._removed then
-		target = candidate
-		zombie.catapult_target = target
+	-- 只在空锁定时换目标，植物移动后仍按出手这一刻的位置起算弹道。
+	zombie.catapult_target = candidate and (target and not target._removed and target or candidate) or nil
+	local cherry = zombie.kind == "CherryCatapultZombie" and zombie.basketballs <= 20
+	local shot_clip = cherry and "shoot2" or "shoot"
+	local clip = zombie.catapult_clip
+	if not clip then
+		if not candidate then return false end
+		clip = shot_clip
 	end
-	zombie.state = "shoot"
-	zombie.shoot_timer = (zombie.catapult_timing and zombie.shoot_timer or 3.4) - dt
-	zombie.catapult_timing = true
-	if zombie.shoot_timer <= 1e-9 then
-		zombie.shoot_timer = zombie.shoot_timer + 3.4
-		zombie.basketballs = zombie.basketballs - 1
-		zombie.catapult_shot_until = self.time + 0.6
-		zombie.catapult_target = nil
-		-- 原版按出手时的坐标计算速度，手套移动不会改变已发射的落点。
-		local landing = { id = target.id, col = target.col, row = target.row, x = target.x, y = target.y }
-		local shot = launch_arc(self, cherry and "cherry_basketball" or "basketball", zombie, landing, cherry and 1000 or 60)
-		shot.travel = Rules.basketball.flight
+	local before = zombie.catapult_time or 0
+	local age = before + dt
+	if clip == "rest" then
+		if age >= timing.rest_exit - 1e-9 then
+			clip, age = candidate and shot_clip or nil, math.max(0, age - timing.rest_exit)
+		end
+	else
+		target = zombie.catapult_target
+		if target and before < timing.release - 1e-9 and age >= timing.release - 1e-9 then
+			zombie.basketballs = zombie.basketballs - 1
+			zombie.catapult_target = nil
+			local landing = { id = target.id, col = target.col, row = target.row, x = target.x, y = target.y }
+			local shot = launch_arc(self, cherry and "cherry_basketball" or "basketball", zombie, landing, cherry and 1000 or 60)
+			shot.travel = Rules.basketball.flight
+		end
+		local exit = clip == "shoot2" and candidate and timing.cherry_loop or timing.shoot_exit
+		if age >= exit - 1e-9 then
+			-- 普通投篮后装填。爆破片段在持续锁定时循环，第五发后直接换弹种。
+			if clip == "shoot2" then
+				clip = candidate and "shoot2" or nil
+			elseif zombie.kind == "CherryCatapultZombie" and zombie.basketballs == 20 then
+				clip = candidate and "shoot2" or nil
+			else
+				clip = zombie.basketballs > 0 and "rest" or nil
+			end
+			age = math.max(0, age - exit)
+		end
 	end
-	return true
+	zombie.catapult_clip, zombie.catapult_time = clip, clip and age
+	if candidate then
+		zombie.state = "shoot"
+		return true
+	end
+	return false
 end
 
 local function place_ladder(self, zombie, plant)
@@ -8113,8 +8132,8 @@ function World:hash()
 		end
 		if z.basketballs then
 			mix(z.basketballs)
-			mix(q(z.shoot_timer))
-			mix(z.catapult_timing and 1 or 0)
+			mix(z.catapult_clip == "rest" and 1 or z.catapult_clip == "shoot" and 2 or z.catapult_clip == "shoot2" and 3 or 0)
+			mix(q(z.catapult_time))
 			mix(z.catapult_target and z.catapult_target.id or 0)
 		end
 		if z.kind == "DrownZombie" then

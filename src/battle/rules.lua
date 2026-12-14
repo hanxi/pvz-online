@@ -133,6 +133,12 @@ do
 	}
 end
 Rules.basketball = { flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5 / 1.56 }
+Rules.catapult = {
+	-- 控制器 6928/6929 的发射事件、动作出口和爆破片段长度。
+	release = 64 / 60, shoot_exit = 106 / 60, rest_exit = 105 / 60, cherry_loop = 121 / 60,
+	-- CataUpdate 在僵尸右边界外推量 2.35 单位的基础上回退 2 单位。
+	start_offset = 0.35 / 1.35,
+}
 Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }
 
 do
