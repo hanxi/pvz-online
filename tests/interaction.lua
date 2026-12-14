@@ -2309,16 +2309,16 @@ do
 	local w = H.world { scene = "Day" }
 	local giant = H.spawn(w, "IronGargantuar", 3)
 	local spike = w:place_preplant { id = "FireSpikeRock", col = 5, row = 3 }
+	local nearby = w:place_preplant { id = "SpikeRock", col = 5, row = 4 }
 	giant.x = spike.x + 20
 	for _ = 1, 20 do w:update_zombies(1 / 60) end
 	H.check("机械巨人通过火焰地刺王，一次连续接触只扣 150 韧性",
 		not spike._removed and spike.hp == spike.max_hp - 150 and giant.x < spike.x + 20)
-	giant.x = spike.x - w.board.cw
+	giant.x = spike.x - 1.5 * w.board.cw
 	w:update_zombies(1 / 60)
 	giant.x = spike.x + 20
 	w:update_zombies(1 / 60)
 	H.eq("离开后重新接触同一株地刺王再扣 150 韧性", spike.hp, spike.max_hp - 300)
-	local nearby = w:place_preplant { id = "SpikeRock", col = 5, row = 4 }
 	H.eq("机械巨人的碾压范围只覆盖同行", nearby.hp, nearby.max_hp)
 end
 
@@ -2328,9 +2328,9 @@ do
 	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
 	local shell = w:place_preplant { id = "CactusPumpkin", col = 5, row = 3 }
 	local giant = H.spawn(w, "IronGargantuar", 3)
-	giant.x = nut.x + 20
+	giant.x = nut.x + 0.9 * w.board.cw / 1.35
 	w:update_zombies(1 / 60)
-	H.check("接触屋顶层叠植物时逐层碾压南瓜、内层和花盆",
+	H.check("屋顶层叠植物的边缘接触机械巨人时逐层碾压",
 		pot._removed and nut._removed and shell._removed and not w:plant_at(5, 3))
 	local bamboo = w:place_preplant { id = "Bamboo", col = 4, row = 3 }
 	giant.x = bamboo.x + 20
@@ -2340,15 +2340,33 @@ do
 end
 
 do
+	local w = H.world { scene = "Roof" }
+	local nut = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+	local giant = H.spawn(w, "IronGargantuar", 3)
+	giant.x = nut.x + 20
+	local height_unit = w.board.ch / w.board:unity_row_height()
+	giant.roof_shadow_y = w.board:physics_y(giant.x, giant.y) - 2.2 * height_unit
+	w:update_zombies(1 / 60)
+	H.check("机械巨人与屋顶植物的横向距离很近，高度分离时仍可保留植物", not nut._removed)
+	giant.roof_shadow_y = w.board:physics_y(giant.x, giant.y) - w.board:roof_zombie_lift()
+	w:update_zombies(1 / 60)
+	H.check("机械巨人恢复地面高度后才压碎植物", nut._removed)
+end
+
+do
 	local w = H.world { scene = "Day" }
 	local giant = H.spawn(w, "IronGargantuar", 3)
-	local ally = H.spawn(w, "NormalZombie", 3)
+	local ally = H.spawn(w, "DoorZombie", 3)
+	local far = H.spawn(w, "NormalZombie", 3)
 	giant.x = w.board:col_center(5)
-	ally.x, ally.charmed, ally.butter_timer = giant.x - 20, true, 1
+	ally.x, ally.charmed, ally.butter_timer = giant.x - 0.85 * w.board.cw / 1.35, true, 1
+	far.x, far.charmed, far.butter_timer = giant.x + 1.6 * w.board.cw / 1.35, true, 1
 	local x = giant.x
+	local armor = ally.armor2_hp
 	for _ = 1, 6 do w:update_zombies(1 / 60) end
-	H.check("机械巨人经过魅惑僵尸时不停步，0.1 秒内结算五次接触伤害",
-		giant.x < x and giant.state == "walk" and ally.hp == ally.max_hp - 100)
+	H.check("机械巨人的碰撞框接触魅惑僵尸时不停步，0.1 秒内结算五次接触伤害",
+		giant.x < x and giant.state == "walk" and ally.hp == ally.max_hp - 100 and ally.armor2_hp == armor)
+	H.eq("未与机械巨人碰撞的同排对手不受碾压", far.hp, far.max_hp)
 end
 
 H.section("普通巨人砸击")
@@ -2471,10 +2489,13 @@ do
 	local w = H.world { scene = "Day" }
 	local giant = H.spawn(w, "Gargantuar", 3)
 	local opponent = H.spawn(w, "DoorZombie", 3)
+	local distant = H.spawn(w, "NormalZombie", 3)
 	giant.charmed = true
 	giant.x = w.board:col_center(5)
 	opponent.x = giant.x + 2.08 * w.board.cw / 1.35
+	distant.x = giant.x + 2.4 * w.board.cw / 1.35
 	opponent.freeze_timer = 5
+	distant.freeze_timer = 5
 	opponent.hp, opponent.max_hp = 3500, 3500
 	local shield = opponent.armor2_hp
 	w:update_zombies(1 / 60)
@@ -2484,6 +2505,7 @@ do
 	w:update_zombies(1 / 60)
 	H.check("魅惑巨人落锤绕过另一阵营的铁门并造成 1800 点伤害",
 		opponent.hp == 1700 and opponent.armor2_hp == shield)
+	H.eq("魅惑巨人落锤不波及碰撞框在砸击区外的同排对手", distant.hp, distant.max_hp)
 end
 
 H.section("毁灭大喷菇")

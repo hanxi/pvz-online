@@ -4379,7 +4379,8 @@ do
 				magnet._removed and pot._removed and giant.state == "walk" and not giant.metal)
 			local cannon = w:plant_at(5, 3)
 			local crusher = w:spawn_zombie("IronGargantuar", 3)
-			crusher.x = w.board:col_center(4) + 20
+			-- 只让机械巨人的碰撞框覆盖副格，给主格的花盆留出间隙。
+			crusher.x = w.board:col_center(4) - 0.3 * w.board.cw
 			battle.host:advance()
 			check("第 44 关从玉米炮左侧副格碾压时释放两格占用",
 				cannon._removed and w:plant_at(5, 3).kind == "Pot" and not w:plant_at(4, 3))

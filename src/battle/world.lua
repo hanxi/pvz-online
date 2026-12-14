@@ -2618,6 +2618,12 @@ function World:lob_body_box(zombie)
 	return x, y, box[3] * ux, box[4] * uy
 end
 
+function World:zombie_collision_box(zombie)
+	-- 接触查询采用物理高度，范围用半宽和半高表示。
+	local x, y, width, height = self:lob_body_box(zombie)
+	return x, self.board:physics_y(zombie.x, y), width / 2, height / 2
+end
+
 function World:hammer_overlaps(strike, zombie)
 	local distance_sq = self:zombie_body_distance_sq(strike.x, strike.y, zombie)
 	if distance_sq then
@@ -7063,7 +7069,7 @@ local function gargantuar_duel(self, zombie, row, cx, cy, damage)
 	for i = 1, row.n do
 		local other = row[i]
 		if other.charmed ~= zombie.charmed and other.state ~= "die" and not other.flying and not other.underground then
-			if smash_overlaps(self.board, cx, cy, self:lob_body_box(other)) then
+			if smash_overlaps(self.board, cx, cy, self:zombie_collision_box(other)) then
 				if not damage then return true end
 				damage_zombie(self, other, damage, "charmed", true)
 			end
@@ -7164,22 +7170,42 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 	return true
 end
 
-local function crush_plants_in_contact(self, zombie, row)
+local function crush_boxes_overlap(cx, cy, half_width, half_height, x, y, target_half_width, target_half_height)
+	return math.abs(cx - x) <= half_width + target_half_width
+		and math.abs(cy - y) <= half_height + target_half_height
+end
+
+function World:crush_plants_in_contact(zombie, row)
 	local contacts
 	local submarine = zombie.kind == "SubmarineZombie"
 	local driver = Rules.zombies[zombie.kind].ice_rider
 	local bobsled = zombie.kind == "SuperDriver"
 	local x = zombie.x
 	local reach = Rules.zombie_attack_range + 14
+	local cx, cy, half_width, half_height
+	if zombie.kind == "IronGargantuar" then
+		cx, cy, half_width, half_height = self:zombie_collision_box(zombie)
+	end
 	for i = row and row.n or 0, 1, -1 do
 		local plant = row[i]
 		if plant.hp > 0 and targetable(plant, true) then
 			local def = Rules.plants[plant.kind]
-			local gap = x - plant.x
-			if plant.span_cells and (gap < -20 or gap > reach) then
-				gap = x - self.board:col_center(plant.span_cells[2] // 100)
+			local contact
+			if cx then
+				contact = crush_boxes_overlap(cx, cy, half_width, half_height, self:plant_collision_box(plant))
+				if not contact and plant.span_cells then
+					local other_x = self.board:col_center(plant.span_cells[2] // 100)
+					contact = crush_boxes_overlap(cx, cy, half_width, half_height,
+						self:plant_collision_box(plant, other_x))
+				end
+			else
+				local gap = x - plant.x
+				if plant.span_cells and (gap < -20 or gap > reach) then
+					gap = x - self.board:col_center(plant.span_cells[2] // 100)
+				end
+				contact = gap >= -20 and gap <= reach
 			end
-			if not def.air and (not submarine or not def.caltrop) and gap >= -20 and gap <= reach then
+			if contact and not def.air and (not submarine or not def.caltrop) then
 				local damage
 				if def.caltrop and (driver or def.spike_rock) then
 					-- 黄油地刺使用独立的接触控制，没有地刺的扎胎事件。
@@ -7231,7 +7257,7 @@ local function crush_plants_in_contact(self, zombie, row)
 	zombie.spike_contacts = contacts
 end
 
-local function crush_duel_targets(self, zombie, row, dt)
+function World:crush_duel_targets(zombie, row, dt)
 	if not row then
 		return
 	end
@@ -7242,11 +7268,16 @@ local function crush_duel_targets(self, zombie, row, dt)
 	if ticks == 0 then
 		return
 	end
+	local cx, cy, half_width, half_height
+	if zombie.kind == "IronGargantuar" then
+		cx, cy, half_width, half_height = self:zombie_collision_box(zombie)
+	end
 	for i = 1, row.n do
 		local other = row[i]
-		if other.state ~= "die" and other.charmed ~= zombie.charmed and not other.flying and not other.underground
-			and math.abs(other.x - zombie.x) <= Rules.zombie_attack_range + 14 then
-			damage_zombie(self, other, 20 * ticks, "charmed", true)
+		if other.state ~= "die" and other.charmed ~= zombie.charmed and not other.flying and not other.underground then
+			local contact = cx and crush_boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(other))
+				or not cx and math.abs(other.x - zombie.x) <= Rules.zombie_attack_range + 14
+			if contact then damage_zombie(self, other, 20 * ticks, "charmed", true) end
 		end
 	end
 end
@@ -7502,7 +7533,7 @@ function World:update_zombies(dt)
 			local bite_timing = Rules.zombie_bite_clips[z.kind]
 				local contact_crusher = z.kind == "IronGargantuar" or z.kind == "SubmarineZombie" or def.ice_rider
 				if contact_crusher then
-					crush_duel_targets(self, z, duel_rows and duel_rows[z.row], dt)
+					self:crush_duel_targets(z, duel_rows and duel_rows[z.row], dt)
 					if z.state == "die" then
 						goto continue
 					end
@@ -7575,7 +7606,7 @@ function World:update_zombies(dt)
 					end
 					local target
 					if contact_crusher then
-						crush_plants_in_contact(self, z, plant_rows[z.row])
+						self:crush_plants_in_contact(z, plant_rows[z.row])
 						if z.state == "die" then
 							goto continue
 						end
