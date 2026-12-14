@@ -1741,6 +1741,35 @@ do
 		and #night_picker.panels == 10 and night_picker.cards[17].kind == "EndoFlame"
 		and night_picker.cards[19].kind == "SmallPuff" and night_picker.panels[10].y > night_picker.panels[1].y
 		and night_picker.options[20].y + night_picker.options[20].h < 848)
+	do
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, { adventure_stage = 10, picks = { 7, 17 } })
+		battle.intro_active = false
+		local w, hud = battle.world, battle.hud
+		local flame = assert(w:place_preplant { id = "EndoFlame", col = 2, row = 3 })
+		w:place_preplant { id = "WallNut", col = 3, row = 3 }
+		w:remove_plant(flame, "shovel")
+		local part = assert(w.equipment[1])
+		local x, y = part.x, w.board:screen_y(part.x, part.y)
+		check("顶栏肥料解锁前，铲掉火红莲也会掉落肥料", part.kind == "fertilizer" and not hud.fertilizer_btn)
+		local text = require "src.ui.text"
+		local draw_text, visible = text.draw, false
+		local label = require("src.ui.i18n").t "battle.fertilizer"
+		text.draw = function(batch, style, value, tx, ty, ...)
+			if value == label and tx == part.x - 47 then visible = true end
+			return draw_text(batch, style, value, tx, ty, ...)
+		end
+		battle:frame(app, 0)
+		text.draw = draw_text
+		check("掉落点显示肥料标签", visible)
+		battle:mouse_button(app, 0, 1, x, y)
+		battle.host:advance()
+		check("鼠标点到掉落的肥料可以拾取", w.held_equipment[1] == part)
+		x, y = w.board:col_center(3), w.board:row_bottom(3) - w.board.ch / 2
+		battle:mouse_button(app, 0, 1, x, y)
+		battle.host:advance()
+		check("手持肥料可在战场上把坚果升为高坚果", w:plant_at(3, 3).kind == "TallNut" and #w.equipment == 0)
+	end
 	for _, index in ipairs({ 1, 3, 5, 7, 9, 19 }) do
 		click_button(night_picker, night_picker.options[index])
 	end

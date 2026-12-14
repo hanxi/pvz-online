@@ -1009,10 +1009,22 @@ local function draw_rolling_balls(batch, world)
 	end
 end
 
+local fertilizer_marker
+local function draw_equipment_item(batch, kind, x, y)
+	if kind == "fertilizer" then
+		local c = theme.colors
+		fertilizer_marker = fertilizer_marker or theme.pill(94, 30, c.cream)
+		fertilizer_marker:draw(batch, x - 47, y - 15)
+		text.draw(batch, 2, i18n.t "battle.fertilizer", x - 47, y - 15, 94, 30, c.text_ink)
+	else
+		draw_rolling_sprite(batch, EQUIPMENT_ART[kind], x, y, 58)
+	end
+end
+
 local function draw_equipment(batch, world)
 	for _, part in ipairs(world.equipment) do
-		if not part.held_by and (part.life >= 4 or math.floor(part.life * 6) % 2 == 0) then
-			draw_rolling_sprite(batch, EQUIPMENT_ART[part.kind], part.x, world.board:screen_y(part.x, part.y), 58)
+		if not part.held_by and (part.kind == "fertilizer" or part.life >= 4 or math.floor(part.life * 6) % 2 == 0) then
+			draw_equipment_item(batch, part.kind, part.x, world.board:screen_y(part.x, part.y))
 		end
 	end
 end
@@ -1102,7 +1114,7 @@ local function draw_tool_cursor_screen(self, batch)
 	end
 	local part = held_equipment(self)
 	if part then
-		draw_rolling_sprite(batch, EQUIPMENT_ART[part.kind], self.mx, self.my, 58)
+		draw_equipment_item(batch, part.kind, self.mx, self.my)
 	elseif self.tool == "shovel" then
 		draw_tool_cursor(self, batch, "fx_shovel", 16)
 	elseif self.tool == "glove" then

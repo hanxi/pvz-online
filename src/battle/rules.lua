@@ -456,6 +456,12 @@ Rules.adventure_coin = {
 	shrink_rate = 5,
 	arrival_scale = 0.3,
 }
+Rules.endoflame = {
+	charges = 6, radius = 0.75, height = 0.4, sun_value = 25,
+	-- 产阳光使用预制体根坐标，索敌和掉落使用 Shadow。
+	sun_x = 0.024, sun_y = 0.0696,
+	fertilizer_life = 30,
+}
 -- CoinSun.Start / PositionUpdate 的抛体参数。冒险按 Unity 单位换算，旧关卡按格换算。
 Rules.sun_pop_up = 4
 Rules.sun_pop_gravity = 12

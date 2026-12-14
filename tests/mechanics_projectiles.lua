@@ -22,6 +22,61 @@ local function hp_lost(zombie)
 	return zombie.max_hp - zombie.hp
 end
 
+H.section("火红莲吸弹与肥料")
+do
+	local level = H.level { scene = "Night", deck = { "EndoFlame", "WallNut" } }
+	level.adventure = true
+	local w = require("src.battle.world").new(level)
+	H.check("火红莲可通过冒险卡槽种植", w:plant(4, 3, "EndoFlame"))
+	local flame = assert(w:plant_at(4, 3))
+	local unit = w.board.ch / w.board:unity_row_height()
+	local center_y = flame.y - 0.4 * unit
+	local function add(kind, offset, properties)
+		local shot = { kind = kind, x = flame.x + offset * w.board.cw / 1.35,
+			y = center_y, row = 3, dmg = 1 }
+		for key, value in pairs(properties or {}) do shot[key] = value end
+		w.projectiles[#w.projectiles + 1] = shot
+	end
+	add("pea", 0.9)
+	add("zpea", -0.1, { zombie_bullet = true, dir = -1, row = 2 })
+	add("gold_bomb", 0)
+	add("pea", 1.1)
+	w:update_plants(1 / 60)
+	H.eq("两种阵营的弹都能被吸收，圆外与无碰撞体的弹保留", #w.projectiles, 2)
+	H.check("两发各产 25 阳光并从火红莲旁弹出", #w.suns == 2 and w.suns[1].value == 25
+		and w.suns[2].value == 25 and w.suns[1].auto_scale and w.suns[1].vy < 0)
+	H.eq("吸收子弹不减少火红莲的韧性", flame.hp, 300)
+	for _ = 1, 3 do add("pea", 0) end
+	w:update_plants(1 / 60)
+	H.check("吸收五发后仍能被攻击", w:plant_at(4, 3) == flame and #w.suns == 5)
+	add("pea", 0)
+	w:update_plants(1 / 60)
+	H.check("第六发同样出光并掉落一袋可拾取的肥料",
+		w:plant_at(4, 3) == nil and #w.suns == 6 and #w.equipment == 1
+		and w.equipment[1].kind == "fertilizer")
+	local part = w.equipment[1]
+	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	nut.hp = 250
+	H.check("未解锁顶栏肥料时也能捡取并施肥",
+		part and not w.fertilizer_stock and w:pick_equipment(part.id, 1) and w:use_equipment(5, 3, 1))
+	H.check("施肥复用坚果升级并消耗手持道具", w:plant_at(5, 3).kind == "TallNut"
+		and #w.equipment == 0 and not w.held_equipment[1])
+
+	flame = w:place_preplant { id = "EndoFlame", col = 4, row = 3 }
+	local zombie = z(w, "NormalZombie", 3, 5)
+	w:remove_plant(flame, "shovel")
+	w:remove_plant(flame, "shovel")
+	H.check("铲除只掉一袋肥料，相邻僵尸不受伤", #w.equipment == 1 and hp_lost(zombie) == 0)
+	part = w.equipment[1]
+	w:update_bowling(29.9)
+	H.check("肥料在落地计时结束之前仍可拾取", part and w:pick_equipment(part.id, 1))
+	w:update_bowling(1)
+	H.check("手持肥料暂停消失计时", part and w.held_equipment[1] == part and part.life > 0)
+	w:drop_equipment(1)
+	w:update_bowling(0.2)
+	H.eq("剩余落地时间耗尽后肥料消失", #w.equipment, 0)
+end
+
 H.section("套娃脱甲")
 do
 	local w = world()

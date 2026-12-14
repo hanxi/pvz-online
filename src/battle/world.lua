@@ -1165,11 +1165,13 @@ local function spawn_equipment(self, kind, source, magnet)
 	local part = {
 		id = self.next_id, kind = kind,
 		x = source.x, y = source.y - ROLLING_SPEED_SCALE * board.ch,
-		ground = source.y, life = 8,
+		ground = source.y, life = kind == "fertilizer" and Rules.endoflame.fertilizer_life or 8,
 		magnet = magnet,
 	}
 	if kind == "machine" then
 		part.ground = math.min(source.y, board.bottom - 2 * ROLLING_SPEED_SCALE * board.ch)
+	elseif kind == "fertilizer" then
+		part.y = source.y - board.ch / board:unity_row_height()
 	end
 	if magnet then
 		magnet.magnet_item = part
@@ -1261,6 +1263,9 @@ function World:equipment_target(col, row, slot)
 		or not col or col < 1 or col > self.board.cols or not row or row < 1 or row > self.board.rows then
 		return nil
 	end
+	if part.kind == "fertilizer" then
+		return self:fertilizer_candidate(col, row)
+	end
 	local fusions = part.kind == "bucket" and Rules.bucket_fusions or part.kind == "helmet" and Rules.helmet_fusions
 	local plant = self:plant_at(col, row)
 	while plant do
@@ -1291,6 +1296,7 @@ function World:use_equipment(col, row, slot)
 	if not target then
 		return false
 	end
+	local kind = self.held_equipment[slot].kind
 	for i, part in ipairs(self.equipment) do
 		if part == self.held_equipment[slot] then
 			table.remove(self.equipment, i)
@@ -1298,7 +1304,9 @@ function World:use_equipment(col, row, slot)
 			break
 		end
 	end
-	if result then
+	if kind == "fertilizer" then
+		self:apply_fertilizer(target)
+	elseif result then
 		upgrade_plant(self, target, result)
 	elseif target.kind == MACHINE_NUT then
 		heal_machine_nut(target, repair)
@@ -1502,13 +1510,10 @@ function World:fertilizer_target(top)
 	return top
 end
 
-function World:can_fertilize(col, row)
-	if not self.fertilizer_stock or self.fertilizer_stock <= 0 or self.state ~= "playing" then
-		return false
-	end
+function World:fertilizer_candidate(col, row)
 	if type(col) ~= "number" or col % 1 ~= 0 or col < 1 or col > self.board.cols
 		or type(row) ~= "number" or row % 1 ~= 0 or row < 1 or row > self.board.rows then
-		return false
+		return nil
 	end
 	local top = self:plant_at(col, row)
 	local upgrade_target = self:fertilizer_target(top)
@@ -1523,18 +1528,18 @@ function World:can_fertilize(col, row)
 			or can_fertilize_cattail(self, plant)
 			or (plant.kind == "PotatoMine" and not plant.armed)
 			or (plant == upgrade_target and upgrade and Rules.plants[upgrade]) then
-			return true
+			return top
 		end
 		plant = plant.on
 	end
-	return false
 end
 
-function World:fertilize(col, row)
-	if not self:can_fertilize(col, row) then
-		return false
-	end
-	local top = self:plant_at(col, row)
+function World:can_fertilize(col, row)
+	return self.state == "playing" and (self.fertilizer_stock or 0) > 0
+		and self:fertilizer_candidate(col, row) ~= nil
+end
+
+function World:apply_fertilizer(top)
 	local plant = top
 	while plant do
 		plant.hp = plant.max_hp
@@ -1573,8 +1578,15 @@ function World:fertilize(col, row)
 		if top.lily_crop == "DoomShroom" then
 			self:remove_plant(top, "upgrade")
 		end
-		self:place_preplant { id = "CattailPlant", col = col, row = row }
+		self:place_preplant { id = "CattailPlant", col = top.col, row = top.row }
 	end
+end
+
+function World:fertilize(col, row)
+	if not self:can_fertilize(col, row) then
+		return false
+	end
+	self:apply_fertilizer(self:plant_at(col, row))
 	self.fertilizer_stock = self.fertilizer_stock - 1
 	return true
 end
@@ -1693,8 +1705,8 @@ function World:remove_plant(plant, reason, keep_occupant)
 		end
 		plant.span_cells = nil
 	end
-	-- 豌豆土豆雷被铲掉也会散射；其他植物正常铲除时不执行亡语。
-	if not plant._rattle_done and (reason ~= "shovel" or plant.kind == "PeaMine") and reason ~= "upgrade"
+	-- 铲除仍会触发豌豆雷散射和火红莲掉肥料。
+	if not plant._rattle_done and (reason ~= "shovel" or plant.kind == "PeaMine" or plant.kind == "EndoFlame") and reason ~= "upgrade"
 		and reason ~= "graveyard" then
 		local def = Rules.plants[plant.kind]
 		if def and def.deathrattle then
@@ -5249,7 +5261,10 @@ function World:trigger_battlecry(plant, def)
 end
 
 function World:trigger_plant_deathrattle(plant, def, reason)
-	if plant.kind == "PotatoNut" then
+	if plant.kind == "EndoFlame" then
+		spawn_equipment(self, "fertilizer", plant)
+		return
+	elseif plant.kind == "PotatoNut" then
 		self:mine_blast(plant, 1800)
 		return
 	elseif plant.kind == "PeaMine" then
@@ -5597,6 +5612,57 @@ function World:update_spike_attack(plant, def, clip, dt)
 	end
 end
 
+do
+	local function endoflame_overlaps(board, shot, x, y, ux, uy, radius)
+		if not shot.y or shot.kind == "gold_bomb" then
+			return false
+		end
+		local dx = (shot.x - x) * ux
+		local dy = (board:physics_y(shot.x, shot.y) - y) * uy
+		if shot.lob_flight then
+			local rules = Rules.throw_lob
+			local box = shot.lob_large_corn and rules.corn or rules[shot.kind] or rules.cabbage
+			dx = math.max(0, math.abs(dx + box[1]) - box[3] / 2)
+			dy = math.max(0, math.abs(dy - box[2]) - box[4] / 2)
+		elseif Rules.basketball.boxes[shot.kind] then
+			local box = Rules.basketball.boxes[shot.kind]
+			dx = math.max(0, math.abs(dx) - box[1] / 2)
+			dy = math.max(0, math.abs(dy) - box[2] / 2)
+		elseif shot.kind == "pea" or shot.kind == "zpea" then
+			dx = math.max(0, math.abs(dx) - 0.2)
+			dy = math.max(0, math.abs(dy) - 0.2)
+		end
+		return dx * dx + dy * dy <= radius * radius
+	end
+
+	function World:update_endoflame(plant)
+		local spec, board = Rules.endoflame, self.board
+		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+		local x, y = plant.x, board:physics_y(plant.x, plant.y) - spec.height / uy
+		local absorbed = 0
+		-- 双方弹丸都按实际碰撞位置判定。
+		for i = #self.projectiles, 1, -1 do
+			local shot = self.projectiles[i]
+			if endoflame_overlaps(board, shot, x, y, ux, uy, spec.radius) then
+				table.remove(self.projectiles, i)
+				absorbed = absorbed + 1
+				if self.level.adventure then
+					local sx = x + spec.sun_x / ux
+					local sy = board:physics_y(x, plant.y) + spec.sun_y / uy - board:physics_y(sx, 0)
+					self:spawn_adventure_sun(sx, sy, spec.sun_value, true)
+				else
+					self:spawn_plant_sun(plant, spec.sun_value)
+				end
+			end
+		end
+		if absorbed == 0 then return end
+		plant.endoflame_charges = (plant.endoflame_charges or spec.charges) - absorbed
+		if plant.endoflame_charges <= 0 then
+			self:remove_plant(plant, "endoflame_spent", true)
+		end
+	end
+end
+
 function World:update_plants(dt)
 	-- 连锁爆炸可能在一株植物更新时移除多株，保留本帧的遍历顺序。
 	local updates, count = self._plant_updates, #self.plants
@@ -5637,6 +5703,10 @@ function World:update_plants(dt)
 		local produces_money = self.money and (marigold or plant.kind == "SilverPot" or plant.kind == "GoldPot")
 		if not def then
 			self:remove_plant(plant)
+		elseif plant.kind == "EndoFlame" then
+			if not plant.asleep and plant.hp > 0 and self.projectiles[1] then
+				self:update_endoflame(plant)
+			end
 		elseif plant.kind == "PresentZombie" and not self.iz then
 			self:open_zombie_gift(plant.col, plant.row)
 			self:remove_plant(plant, "upgrade")
@@ -8364,7 +8434,9 @@ function World:update_bowling(dt)
 			part.y = part.magnet.y - ROLLING_SPEED_SCALE * self.board.ch
 			goto continue
 		end
-		part.life = math.max(0, part.life - dt)
+		if part.kind ~= "fertilizer" or not part.held_by then
+			part.life = math.max(0, part.life - dt)
+		end
 		if part.vy then
 			-- 按格宽和格高换算抛体，拾取判定跟随道具的当前位置。
 			part.vy = part.vy + 9.8 * ROLLING_SPEED_SCALE * self.board.ch * dt
@@ -8528,6 +8600,7 @@ function World:hash()
 		mix(p.col * 100 + p.row)
 		mix(q(p.hp))
 		mix(p.armed and 1 or 0)
+		if p.endoflame_charges then mix(p.endoflame_charges) end
 		if p.kind == "PotatoNut" then mix(p.potato_nut_cracks or 0) end
 		if p.kind == "PeaMine" then mix(q(p.arm_timer)) end
 		if p.kind == "ThreeTorch" then mix(p.torch_phase or 0) end
