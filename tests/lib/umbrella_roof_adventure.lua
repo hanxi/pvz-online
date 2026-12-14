@@ -103,6 +103,27 @@ function M.defense(w, replay)
 			end
 		end
 
+		-- 挡在车前的花盆可能已被篮球打掉。先在远离碾压路线的后排留出辣椒落点。
+		if replay and w:affordable("Jalapeno") then
+			for _, row in ipairs(rows) do
+				local zombie = nearest[row]
+				if zombie and zombie.kind == "CatapultZombie" and zombie.basketballs == 0
+					and zombie.x <= board:col_center(4.6) then
+					for col = 1, 3 do
+						if plant_or_pot(col, row, "Jalapeno", 150) then return end
+					end
+					for col = 1, 3 do
+						local plant = w:shovel_target(col, row)
+						if plant and plant.on and plant.kind ~= "Jalapeno"
+							and zombie.x >= board:col_center(col + 1.25) then
+							w:remove_plant(plant, "shovel")
+							if w:plant(col, row, "Jalapeno") then return end
+						end
+					end
+				end
+			end
+		end
+
 		for _, row in ipairs(rows) do
 			local zombie = nearest[row]
 			if zombie and zombie.x >= board:col_center(fume_col) then
@@ -114,8 +135,11 @@ function M.defense(w, replay)
 			local target, best = nil, 0
 			for _, zombie in ipairs(zombies) do
 				local col = (zombie.x - board.left) / board.cw + 0.5
-				local priority = zombie.kind == "MachineNutZombie" and 600 or zombie.kind == "CatapultZombie" and 450 or 0
-				if col < 10.6 and (col <= 2.9 or priority > 0 and col <= front_col + 0.7
+				-- 弹药快用尽的投篮车即将碾压，趁它还在棋盘右侧停驻时先下锤。
+				local low_ammo = not replay and zombie.kind == "CatapultZombie" and zombie.basketballs <= 2
+				local priority = low_ammo and 900 or zombie.kind == "MachineNutZombie" and 600
+					or zombie.kind == "CatapultZombie" and 450 or 0
+				if col < 10.6 and (col <= 2.9 or low_ammo or priority > 0 and col <= front_col + 0.7
 					and (not zombie.roll_stopped or zombie.machine_type == "yellow")) then
 					local score = priority + zombie.hp * 0.3 + (10.6 - col) * 70
 					if score > best then best, target = score, zombie end

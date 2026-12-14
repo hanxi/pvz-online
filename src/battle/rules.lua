@@ -132,9 +132,16 @@ do
 		ZombieDuck = { -0.360671, 0.837354, 0.682750, 1.825132 },
 	}
 end
-Rules.basketball = { flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5 / 1.56 }
+Rules.basketball = {
+	flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5,
+	-- 两种投篮车使用同一个 shoot 挂点。弹体比解算初速用的挂点高 1 单位。
+	muzzle_x = (3.22 + 0.07) * 0.33, muzzle_y = (5.98 - 0.34) * 0.33,
+	spawn_lift = 1, aim_height = 0.75, ground_height = 0.5,
+	-- 篮球 69124 与爆炸樱桃 63616 的碰撞框尺寸，已乘预制体根缩放。
+	boxes = { basketball = { 0.516, 0.112 }, cherry_basketball = { 0.470, 0.5325 } },
+}
 Rules.cherry_impact = {
-	radius = 1.5, ground_height = 0.5, heal = 200,
+	radius = 1.5, heal = 200,
 	-- 4.1 预制体较宽的植物碰撞框。中心相对 Shadow，数值为 Unity 单位。
 	plant_boxes = {
 		Pot = { -0.00524, 0.27455, 1.10406, 1.00365 },

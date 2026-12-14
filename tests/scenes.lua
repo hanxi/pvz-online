@@ -4143,7 +4143,13 @@ do
 			check("第 41 关投篮车瞄准斜坡上的第二列", ball and ball.kind == "basketball"
 				and ball.arc_target.col == 2 and ball.arc_target.row == 5)
 			for _ = 1, 120 do battle.host:advance() end
-			check("第 41 关屋顶保护伞拦截飞行两秒的篮球",
+			check("第 41 关篮球经过屋顶瞄点上方时保护伞尚未撑开", ball and not ball.reflect_wait
+				and umbrella.anim == "idle")
+			for _ = 1, 6 do
+				if ball and ball.reflect_wait then break end
+				battle.host:advance()
+			end
+			check("第 41 关屋顶保护伞在篮球碰到坚果时拦截",
 				nut.hp == nut.max_hp and umbrella.anim == "block" and w.projectiles[1] == ball
 				and ball.reflect_wait and not ball.arc_target)
 			for _ = 1, 4 do battle.host:advance() end

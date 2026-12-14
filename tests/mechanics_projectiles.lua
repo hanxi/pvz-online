@@ -1535,17 +1535,25 @@ do
 	step_catapult(w, 1)
 	local dt = 1 / 60
 	local ball = assert(w.projectiles[1])
+	local board = w.board
+	local uy = board:unity_row_height() / board.ch
+	H.near("篮球从车后的炮口离手", (ball.x - truck.x) * 1.35 / board.cw, 1.0857)
+	H.near("篮球出生在炮口上方一单位", (board:physics_y(truck.x, board:zombie_shadow_y(truck))
+		- board:physics_y(ball.x, ball.y)) * uy, 2.8612)
 	w:update_projectiles(2)
+	H.near("飞行两秒经过瞄准格时仍在植物锚点上方 1.75 单位", (nut.y - ball.y) * uy, 1.75)
+	H.check("篮球仍在碰撞框上方，保护伞尚未撑开", w.projectiles[1] == ball and not ball.reflect_wait
+		and umbrella.anim == "idle")
+	w:update_projectiles(3 * dt)
 	H.check("保护伞在落点保留被拦截的篮球并开启撑伞动作",
-		w.projectiles[1] == ball and ball.reflect_wait == 3 * dt and not ball.arc_target
+		w.projectiles[1] == ball and ball.reflect_wait and ball.reflect_wait > 0 and not ball.arc_target
 		and umbrella.anim == "block" and nut.hp == nut.max_hp and umbrella.hp == umbrella.max_hp)
-	local hit_x, vx = ball.x, ball.vx
-	w:update_projectiles(dt)
-	w:update_projectiles(dt)
+	local hit_x, vx, delay = ball.x, ball.vx, assert(ball.reflect_wait)
+	w:update_projectiles(delay / 2)
 	local drop_y = ball.y
-	H.check("反弹前的两帧篮球继续下落", ball.vy and ball.vy > 0 and ball.vx == vx
+	H.check("反弹延时期间篮球继续下落", ball.vy and ball.vy > 0 and ball.vx == vx
 		and ball.x < hit_x and ball.reflect_wait > 0)
-	w:update_projectiles(dt)
+	w:update_projectiles(delay / 2)
 	local bottom_y = ball.y
 	H.check("拦截后满 0.05 秒反转竖直速度并加倍水平速度",
 		ball.reflect_wait == 0 and ball.vx == 2 * vx and ball.vy < 0 and bottom_y > drop_y)
@@ -1560,15 +1568,15 @@ do
 	H.eq("装填后第二次出手的前一帧仍只有第一颗球", #w.projectiles, 1)
 	step_catapult(w, 1)
 	local next_ball = w.projectiles[#w.projectiles]
-	w:update_projectiles(2)
+	w:update_projectiles(2.2)
 	H.check("仍在撑伞期间可连续拦截，动作计时保持当前相位",
 		block_left == 0.5 and umbrella.anim_timer == block_left
-		and next_ball.reflect_wait == 3 * dt and nut.hp == nut.max_hp)
+		and next_ball.reflect_wait == 0 and nut.hp == nut.max_hp)
 	w:update_projectiles(3)
 	H.check("反弹后的篮球退场且全程不扣植物韧性", #w.projectiles == 0 and nut.hp == nut.max_hp)
 	w:update_plants(0.5)
 	step_catapult(w, 211)
-	w:update_projectiles(2)
+	w:update_projectiles(2.2)
 	H.check("收伞后下一次拦截重新撑伞", umbrella.anim == "block" and umbrella.anim_timer == 0.75)
 end
 
@@ -1584,13 +1592,29 @@ do
 	H.check("瞄准后种到更靠左的植物在下一发才成为目标", shot and shot.arc_target.col == 4)
 	H.check("手套能移走原落点的坚果", w:move_plant(4, 3, 5, 3))
 	local replacement = w:place_preplant { id = "WallNut", col = 4, row = 3 }
-	for _ = 1, 119 do w:update_projectiles(1 / 60) end
-	H.check("篮球飞行未满 2 秒，原目标和补种目标都未受伤",
+	w:update_projectiles(2)
+	H.check("经过原瞄准点时，移开的植物和补种植物都未受伤",
 		#w.projectiles == 1 and first.hp == first.max_hp and replacement.hp == replacement.max_hp)
-	w:update_projectiles(1 / 60)
-	H.check("篮球命中原落点的补种植物", first.hp == first.max_hp and replacement.hp == replacement.max_hp - 60)
+	w:update_projectiles(3 / 60)
+	H.check("篮球继续下落，碰到瞄准格内的补种植物", first.hp == first.max_hp and replacement.hp == replacement.max_hp - 60)
 	step_catapult(w, 211)
 	H.check("下一发重新寻找最左的目标", w.projectiles[1] and w.projectiles[1].arc_target.col == later.col)
+end
+
+do
+	local w = world()
+	local original = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+	local reserve = w:place_preplant { id = "WallNut", col = 7, row = 3 }
+	local truck = w:spawn_zombie("CatapultZombie", 3)
+	truck.x = w.board:col_center(w.board.cols)
+	step_catapult(w, 63)
+	H.check("出手前可把已锁定的坚果移到邻行", w:move_plant(4, 3, 4, 4))
+	step_catapult(w, 1)
+	local ball = assert(w.projectiles[1])
+	H.check("篮球记录坚果的最新瞄点，并保留出手行", ball.arc_target.row == 4 and ball.row == 3)
+	w:update_projectiles(2.2)
+	H.check("篮球触到本行地面后消失，邻行坚果和预备目标都无伤",
+		#w.projectiles == 0 and original.hp == original.max_hp and reserve.hp == reserve.max_hp)
 end
 
 do
@@ -1653,11 +1677,34 @@ do
 		nut.hp == nut.max_hp - 1000 and nearby.hp == nearby.max_hp)
 	step_catapult(w, 121)
 	w:remove_plant(nut)
-	local diagonal = w:place_preplant { id = "WallNut", col = 4, row = 2 }
+	local diagonal = w:place_preplant { id = "WallNut", col = 2, row = 2 }
 	local far = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	local cherry = assert(w.projectiles[1])
 	w:update_projectiles(2)
-	H.check("落到空格时按圆与碰撞框相交，侧邻和贴近的斜对角受伤",
+	H.check("爆炸樱桃飞过空的瞄准格时继续下落", w.projectiles[1] == cherry and nearby.hp == nearby.max_hp)
+	w:update_projectiles(5 / 60)
+	H.near("越过瞄准格后在左侧的实际地面上方落地", (w.board:col_center(3) - cherry.x) / w.board.cw, 0.2895, 0.001)
+	H.check("空地爆炸按落点半径结算，侧邻和靠近爆心的左斜角受伤",
 		nearby.hp == nearby.max_hp - 1000 and diagonal.hp == diagonal.max_hp - 1000 and far.hp == far.max_hp)
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	local pot = w:place_preplant { id = "Pot", col = 1, row = 3 }
+	local truck = assert(w:spawn_zombie("CherryCatapultZombie", 3))
+	truck.basketballs, truck.x = 20, w.board:col_center(w.board.cols)
+	step_catapult(w, 64)
+	for _ = 1, 121 do
+		w:update_projectiles(1 / 60)
+		step_catapult(w, 1)
+	end
+	local trailing = assert(w.projectiles[2])
+	H.check("上一枚樱桃尚未碰到花盆时，下一枚已经出手", pot.hp == pot.max_hp and trailing.arc_target.col == 1)
+	w:update_projectiles(0.2)
+	H.check("第一枚樱桃炸毁花盆后，后一枚继续飞行", pot._removed and w.projectiles[1] == trailing)
+	w:update_projectiles(2)
+	H.check("后一枚没有可碰撞的植物时，飞到原瞄点左侧的空瓦引爆",
+		#w.projectiles == 0 and trailing.x < pot.x - 0.25 * w.board.cw)
 end
 
 do
@@ -1684,7 +1731,7 @@ do
 	local truck = assert(w:spawn_zombie("CherryCatapultZombie", 3))
 	truck.basketballs, truck.x = 20, w.board:col_center(w.board.cols)
 	step_catapult(w, 64)
-	w:update_projectiles(2)
+	w:update_projectiles(2.2)
 	H.check("屋顶直击普通植物时十字溅射覆盖相邻花盆和植株",
 		plant._removed and near_pot._removed and near_nut.hp == near_nut.max_hp - 1000)
 	H.eq("普通植物的直击溅射排除斜对角", diagonal.hp, diagonal.max_hp)
@@ -1692,14 +1739,10 @@ end
 
 do
 	local w = H.world({ scene = "Roof" })
-	local plant = w:place_preplant { id = "Melonpult", col = 3, row = 3 }
 	local lower_left = w:place_preplant { id = "Jalapeno", col = 2, row = 4 }
 	local lower_right = w:place_preplant { id = "Jalapeno", col = 4, row = 4 }
-	local truck = assert(w:spawn_zombie("CherryCatapultZombie", 3))
-	truck.basketballs, truck.x = 20, w.board:col_center(w.board.cols)
-	step_catapult(w, 64)
-	w:remove_plant(plant, "shovel")
-	w:update_projectiles(2)
+	w:explode_catapult_cherry({ kind = "cherry_basketball", dmg = 1000, row = 3,
+		x = w.board:col_center(3), y = w.board:row_bottom(3) - 0.5 * w.board.ch / 1.45 })
 	H.check("屋顶坡度使两个斜邻格的空地爆炸判定不同",
 		lower_left.hp == lower_left.max_hp and lower_right._removed)
 end
@@ -1712,16 +1755,17 @@ do
 	truck.basketballs, truck.x = 20, w.board:col_center(w.board.cols)
 	nut.hp = nut.max_hp - 700
 	step_catapult(w, 64)
-	w:update_projectiles(2)
+	w:update_projectiles(2.2)
 	H.check("爆炸樱桃为樱桃坚果恢复 200 韧性，坚果吸收溅射", nut.hp == nut.max_hp - 500 and nearby.hp == nearby.max_hp)
+	w:remove_plant(nut, "shovel")
 	local shell = w:place_preplant { id = "Pumpkin", col = 3, row = 3 }
 	step_catapult(w, 121)
-	w:update_projectiles(2)
+	w:update_projectiles(2.2)
 	H.check("直击南瓜只扣南瓜外壳 1000 韧性", shell.hp == shell.max_hp - 1000
-		and nut.hp == nut.max_hp - 500 and nearby.hp == nearby.max_hp)
+		and nearby.hp == nearby.max_hp)
 	local umbrella = w:place_preplant { id = "CherryUmbrella", col = 4, row = 2 }
 	step_catapult(w, 121)
-	w:update_projectiles(2)
+	w:update_projectiles(2.2)
 	H.check("樱桃保护伞弹开樱桃时免伤，爆炸没有波及被保护的南瓜",
 		umbrella.anim == "block" and umbrella.hp == umbrella.max_hp and shell.hp == shell.max_hp - 1000)
 end

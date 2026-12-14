@@ -5550,19 +5550,10 @@ local function hit_firepea(self, projectile, hit)
 	end
 end
 
-local function basketball_plant(plant)
-	while plant do
-		local def = Rules.plants[plant.kind]
-		if plant.hp > 0 and not def.air and not def.caltrop then
-			return plant
-		end
-		plant = plant.on
-	end
-end
+local GENERIC_PLANT_BOX = { 0, 0.45, 1, 1 }
 
 do
 	local spec = Rules.cherry_impact
-	local generic_box = { 0, 0.45, 1, 1 }
 	local healing_shells = { CherryPumpkin = true, CherryUltimatePumpkin = true, BigPumpkin = true }
 
 	local function hit(self, plant, damage)
@@ -5579,10 +5570,10 @@ do
 		return plant.hp <= 0
 	end
 
-	function World:explode_catapult_cherry(p, landing, target)
+	function World:explode_catapult_cherry(p, target)
 		local board = self.board
 		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
-		local y = board:physics_y(p.x, landing.y) - spec.ground_height / uy
+		local y = board:physics_y(p.x, p.y)
 		local nearby = {}
 		if target then
 			local def = Rules.plants[target.kind]
@@ -5599,8 +5590,8 @@ do
 		else
 			-- 落地路径没有主目标，按实际地面高度做圆与碰撞框的查询。
 			for _, plant in ipairs(self.plants) do
-				if math.abs(plant.row - landing.row) <= 1 then
-					local box = spec.plant_boxes[plant.kind] or generic_box
+				if math.abs(plant.row - p.row) <= 1 then
+					local box = spec.plant_boxes[plant.kind] or GENERIC_PLANT_BOX
 					local dx = math.max(0, math.abs((p.x - plant.x) * ux - box[1]) - box[3] / 2)
 					local dy = math.max(0, math.abs((y - board:physics_y(plant.x, plant.y)) * uy + box[2]) - box[4] / 2)
 					if dx * dx + dy * dy <= spec.radius ^ 2 then nearby[#nearby + 1] = plant end
@@ -5617,11 +5608,9 @@ do
 	end
 end
 
-local function basketball_impact(self, p, landing)
+local function basketball_impact(self, p, target)
 	local cherry = p.kind == "cherry_basketball"
-	local col, row = landing.col, landing.row
-	local target = basketball_plant(self:plant_at(col, row))
-	local umbrella = target and umbrella_for(self, col, row)
+	local umbrella = target and umbrella_for(self, target.col, target.row)
 	if umbrella then
 		umbrella_block(self, umbrella)
 		if cherry and umbrella.kind ~= "CherryUmbrella" then
@@ -5631,22 +5620,12 @@ local function basketball_impact(self, p, landing)
 			end
 		end
 		-- 拦截时保留当前位置和落地速度，禁用碰撞后再施加反弹。
-		local height = self.board.ch * 0.45
-		local gravity = self.board.ch * Rules.basketball.gravity
-		p.vx = (landing.x - p.start_x) / p.travel
-		p.vy = (landing.y - height - p.start_y) / p.travel + gravity * p.travel / 2
 		p.reflect_wait, p.arc_target = Rules.basketball.reflect_wait, nil
 		return true
 	end
 	if cherry then
-		self:explode_catapult_cherry(p, landing, target)
+		self:explode_catapult_cherry(p, target)
 		return
-	end
-	if target and target.layer == "Pumpkin" then
-		local inside = basketball_plant(target.on)
-		if inside and not PLATFORM_LAYER[inside.layer] then
-			target = inside
-		end
 	end
 	if target then
 		damage_plant(self, target, p.dmg, "zombie_damage")
@@ -5682,11 +5661,13 @@ end
 
 function World:update_reflected_basketball(p, dt)
 	local board = self.board
-	local gravity = board.ch * Rules.basketball.gravity
+	local uy = board:unity_row_height() / board.ch
+	local gravity = Rules.basketball.gravity / uy
+	local y = board:physics_y(p.x, p.y)
 	local wait = math.min(p.reflect_wait, dt)
 	if p.reflect_wait > 0 then
 		p.x = p.x + p.vx * wait
-		p.y = p.y + (p.vy + gravity * wait / 2) * wait
+		y = y + (p.vy + gravity * wait / 2) * wait
 		p.vy = p.vy + gravity * wait
 		p.reflect_wait = p.reflect_wait - wait
 		if p.reflect_wait <= 1e-9 then
@@ -5696,10 +5677,11 @@ function World:update_reflected_basketball(p, dt)
 	end
 	local flight = dt - wait
 	p.x = p.x + p.vx * flight
-	p.y = p.y + (p.vy + gravity * flight / 2) * flight
+	y = y + (p.vy + gravity * flight / 2) * flight
+	p.y = y - board:physics_y(p.x, 0)
 	p.vy = p.vy + gravity * flight
 	return p.x < board.left - board.cw or p.x > board.right + board.cw
-		or p.reflect_wait == 0 and p.vy >= 0 and p.y >= board:row_bottom(p.row)
+		or p.reflect_wait == 0 and p.vy >= 0 and p.y >= board:row_bottom(p.row) - Rules.basketball.ground_height / uy
 end
 
 do
@@ -5895,6 +5877,52 @@ do
 		if enter <= math.min(1, x_leave, y_leave) then return enter end
 	end
 
+	function World:update_catapult_flight(p, row, dt)
+		local board, rules = self.board, Rules.basketball
+		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+		local gravity = rules.gravity / uy
+		local box = rules.boxes[p.kind]
+		local ground = board:row_bottom(p.row) - rules.ground_height / uy
+		while dt > 1e-9 do
+			local step = math.min(dt, 1 / 60)
+			local x, y = p.x, board:physics_y(p.x, p.y)
+			local to_x = x + p.vx * step
+			local to_y = y + (p.vy + gravity * step / 2) * step
+			local to_gap = to_y - board:physics_y(to_x, ground)
+			local fraction, landed, hit = 1
+			if to_gap > 0 and p.vy + gravity * step > 0 then
+				local from_gap = p.y - ground
+				fraction, landed = from_gap >= 0 and 0 or -from_gap / (to_gap - from_gap), true
+			end
+			-- 瞄点只参与初速解算。真实触发由当前同行的植物碰撞框决定。
+			for i = 1, row and row.n or 0 do
+				local plant = row[i]
+				local def = Rules.plants[plant.kind]
+				if targetable(plant, true) and plant.hp > 0 and not def.air and not def.caltrop then
+					local bounds = Rules.cherry_impact.plant_boxes[plant.kind] or GENERIC_PLANT_BOX
+					local cx = plant.x + bounds[1] / ux
+					local cy = board:physics_y(plant.x, plant.y) - bounds[2] / uy
+					local contact = contact_fraction(x, y, to_x, to_y, cx, cy,
+						(box[1] + bounds[3]) / (2 * ux), (box[2] + bounds[4]) / (2 * uy))
+					if contact and (contact < fraction or contact == fraction and not hit) then
+						fraction, landed, hit = contact, false, plant
+					end
+				end
+			end
+			local elapsed = step * fraction
+			p.x = x + (to_x - x) * fraction
+			p.y = y + (to_y - y) * fraction - board:physics_y(p.x, 0)
+			p.vy = p.vy + gravity * elapsed
+			if landed or hit then
+				if basketball_impact(self, p, hit) then
+					return self:update_reflected_basketball(p, dt - elapsed)
+				end
+				return true
+			end
+			dt = dt - step
+		end
+	end
+
 	function World:update_lob_flight(p, dt)
 		local board, rules = self.board, Rules.throw_lob
 		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
@@ -6028,6 +6056,10 @@ function World:update_projectiles(dt)
 			if self:update_reflected_basketball(p, dt) then
 				table.remove(self.projectiles, i)
 			end
+		elseif Rules.basketball.boxes[p.kind] then
+			if self:update_catapult_flight(p, plant_rows[p.row], dt) then
+				table.remove(self.projectiles, i)
+			end
 		elseif p.lob_flight then
 			if self:update_lob_flight(p, dt) then
 				table.remove(self.projectiles, i)
@@ -6046,8 +6078,6 @@ function World:update_projectiles(dt)
 				local lift = 4
 				if p.kind == "melon" or p.kind == "cabbage" or p.kind == "gold_bomb" or p.fixed_lob then
 					lift = THROW_GRAVITY / 2 * p.travel^2
-				elseif p.kind == "basketball" or p.kind == "cherry_basketball" then
-					lift = Rules.basketball.gravity / 2 * p.travel^2
 				elseif p.kind == "trident" then
 					lift = Rules.trident.gravity / (2 * Rules.trident.row_height) * p.travel^2
 				end
@@ -6061,14 +6091,7 @@ function World:update_projectiles(dt)
 				goto next_projectile
 			end
 			if t == 1 then
-				if p.kind == "basketball" or p.kind == "cherry_basketball" then
-					if basketball_impact(self, p, target) then
-						local after_impact = math.max(0, (progress - 1) * p.travel)
-						if not self:update_reflected_basketball(p, after_impact) then
-							goto next_projectile
-						end
-					end
-				elseif p.kind == "melon" then
+				if p.kind == "melon" then
 					melon_impact(self, p, self:hit_lob_landing(p, target))
 				elseif p.kind == "cabbage" or p.fixed_lob then
 					self:hit_lob_landing(p, target)
@@ -6635,6 +6658,23 @@ local function update_bungi(self, zombie, dt)
 	end
 end
 
+local function launch_catapult(self, zombie, target, cherry)
+	local board, rules = self.board, Rules.basketball
+	local uy = board:unity_row_height() / board.ch
+	local x = zombie.x + rules.muzzle_x * board.cw / 1.35
+	local muzzle_y = board:physics_y(zombie.x, board:zombie_shadow_y(zombie)) - rules.muzzle_y / uy
+	local aim_y = board:physics_y(target.x, target.y) - rules.aim_height / uy
+	self.projectiles[#self.projectiles + 1] = {
+		id = self.next_id, kind = cherry and "cherry_basketball" or "basketball", row = zombie.row,
+		dmg = cherry and 1000 or 60,
+		x = x, y = muzzle_y - rules.spawn_lift / uy - board:physics_y(x, 0),
+		vx = (target.x - x) / rules.flight,
+		vy = ((aim_y - muzzle_y) / rules.flight) - rules.gravity * rules.flight / (2 * uy),
+		arc_target = { id = target.id, col = target.col, row = target.row, x = target.x, y = target.y },
+	}
+	self.next_id = self.next_id + 1
+end
+
 local function catapult_fire(self, zombie, row, dt)
 	local timing = Rules.catapult
 	local limit = self.board:col_center(self.board.cols) + self.board.cw * timing.start_offset
@@ -6688,9 +6728,7 @@ local function catapult_fire(self, zombie, row, dt)
 		if target and before < timing.release - 1e-9 and age >= timing.release - 1e-9 then
 			zombie.basketballs = zombie.basketballs - 1
 			zombie.catapult_target = nil
-			local landing = { id = target.id, col = target.col, row = target.row, x = target.x, y = target.y }
-			local shot = launch_arc(self, cherry and "cherry_basketball" or "basketball", zombie, landing, cherry and 1000 or 60)
-			shot.travel = Rules.basketball.flight
+			launch_catapult(self, zombie, target, cherry)
 		end
 		local exit = clip == "shoot2" and candidate and timing.cherry_loop or timing.shoot_exit
 		if age >= exit - 1e-9 then
@@ -8332,7 +8370,7 @@ function World:hash()
 		if p.lob_relayed then
 			mix(q(p.dmg))
 		end
-		if p.reflect_wait then
+		if Rules.basketball.boxes[p.kind] then
 			mix(q(p.reflect_wait))
 			mix(q(p.y))
 			mix(q(p.vx))
@@ -8346,7 +8384,7 @@ function World:hash()
 			mix(p.arc_target.id)
 			mix(q(p.progress))
 			mix(q(p.travel))
-			if p.kind == "cannon" or p.kind == "basketball" or p.kind == "cherry_basketball" then
+			if p.kind == "cannon" then
 				mix(q(p.arc_target.x))
 			end
 			if p.kind == "cannon" then
