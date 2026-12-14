@@ -1489,7 +1489,7 @@ do
 	local w = H.world({ scene = "Day", deck = { "Melonpult" } })
 	local melon = H.plant(w, "Melonpult", 3, 2)
 	local primary = z(w, "DoorZombie", 2, 6)
-	local nearby = z(w, "NormalZombie", 3, 6)
+	local nearby = z(w, "DoorZombie", 3, 6)
 	local distant = z(w, "NormalZombie", 4, 6)
 	local armor = primary.armor2_hp
 	primary.freeze_timer = 4
@@ -1503,9 +1503,10 @@ do
 	H.near("西瓜半程高度按 4.1 重力积分", (middle_y - shot.y) / w.board.ch, 9.81 * 1.5 * 1.5 ^ 2 / (8 * 1.56))
 	H.eq("弹道过顶点时主目标未受伤", primary.hp, primary.max_hp)
 	for _ = 46, 90 do w:update_projectiles(1 / 60) end
-	H.check("西瓜在飞行时间结束前碰撞并绕过铁门造成 80 伤害",
-		shot.progress < 1 and hp_lost(primary) == 80 and primary.armor2_hp == armor)
-	H.eq("相邻行溅射上限取整为 26", hp_lost(nearby), 26)
+	H.check("西瓜在飞行时间结束前碰撞，铁门和本体各承受 80 点伤害",
+		shot.progress < 1 and hp_lost(primary) == 160 and primary.armor2_hp == armor - 80)
+	H.check("相邻行的铁门和本体各承受 26 点溅射",
+		hp_lost(nearby) == 52 and nearby.armor2_hp == armor - 26)
 	H.eq("两行以外不受溅射", distant.hp, distant.max_hp)
 	local hits = H.events(w, "hit")
 	H.check("直击和溅射只产生一次西瓜破碎特效",
@@ -1570,6 +1571,66 @@ do
 	primary.x = w.board:col_center(6)
 	w:update_projectiles(0.1)
 	H.eq("替换进落点的僵尸承担直击伤害", hp_lost(substitute), 80)
+end
+
+H.section("冰瓜命中结算")
+do
+	local w = world()
+	local melon = w:place_preplant { id = "WinterMelon", col = 3, row = 2 }
+	local primary = z(w, "DoorZombie", 2, 6)
+	local nearby = z(w, "NormalZombie", 3, 6)
+	primary.freeze_value, nearby.freeze_value = 50, 95
+	nearby.red_heat = true
+	w:fire_projectile(melon, Rules.plants.WinterMelon)
+	w:update_projectiles(1.5)
+	H.check("冰瓜直击先对铁门和本体各结算 80 点，再累积并触发冻结",
+		hp_lost(primary) == 160 and primary.armor2_hp == 1020 and primary.freeze_timer == 4)
+	H.check("冰瓜溅射先触发冻结，再以四倍伤害结算并取整",
+		nearby.freeze_timer == 4 and nearby.freeze_cap == 200 and hp_lost(nearby) == 105)
+	local hits = H.events(w, "hit")
+	H.check("冰瓜直击与溅射共用一次破碎特效", #hits == 1 and hits[1].kind == "melon")
+end
+
+for _, reinforced in ipairs({ false, true }) do
+	local w = world()
+	if reinforced then
+		w:place_preplant { id = "MelonPot", col = 3, row = 2 }
+	end
+	local melon = w:place_preplant { id = "WinterMelon", col = 3, row = 2 }
+	local primary = z(w, "ConeZombie", 2, 6)
+	primary.freeze_timer = 4
+	local victims = {}
+	for i = 1, 26 do
+		victims[i] = z(w, "NormalZombie", 3, 6)
+		victims[i].freeze_timer = 4
+	end
+	w:fire_projectile(melon, Rules.plants.WinterMelon)
+	w:update_projectiles(1.5)
+	H.check("已冻结的直击目标承受 320 点伤害并累计 50 点冻结值",
+		hp_lost(primary) == 320 and primary.freeze_value == 50)
+	local expected = reinforced and 214 or 92
+	local matched = 0
+	for _, victim in ipairs(victims) do
+		if hp_lost(victim) == expected and victim.freeze_value == 5 then
+			matched = matched + 1
+		end
+	end
+	H.eq(reinforced and "冰瓜花盆强化溅射先乘四再截断为 214 点"
+		or "冰瓜溅射按 27 个碰撞体截断后再乘四为 92 点", matched, #victims)
+end
+
+do
+	local w = world()
+	local melon = w:place_preplant { id = "WinterMelon", col = 3, row = 2 }
+	local primary = z(w, "NormalZombie", 2, 6)
+	local nearby = z(w, "NormalZombie", 3, 6)
+	primary.hp, primary.red_heat = 110, true
+	w:fire_projectile(melon, Rules.plants.WinterMelon)
+	w:update_projectiles(1.5)
+	H.check("冰瓜直击先计算红温增伤，随后在伤亡之前解除红温",
+		primary.state == "die" and not primary.red_heat)
+	H.check("冰瓜击杀红温目标时近邻只受冰瓜溅射",
+		hp_lost(nearby) == 26 and nearby.cold and nearby.freeze_value == 5)
 end
 
 H.section("三叉戟投掷")

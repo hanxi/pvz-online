@@ -740,7 +740,7 @@ do
 	for _ = 1, 90 do world:update_projectiles(1 / 60) end
 	check("冰瓜直击分别打铁门与本体并施加 50 冻结值",
 		door.armor2_hp == 1020 and door.hp == 1210 and door.freeze_value == 50 and door.cold)
-	check("冰瓜溅射对冻结目标造成四倍伤害", giant.hp == giant.max_hp - 104)
+	check("冰瓜满额溅射对冻结目标先乘四再取整为 105 点", giant.hp == giant.max_hp - 105)
 end
 
 -- 101 的原版红线实参为 0 基列 2，Lua 第 3 列正好有两株向日葵。

@@ -2382,7 +2382,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		-- 原版离散伤害取整，保留 Lua 按固定帧结算的连续伤害精度。
 		amount = math.tointeger(amount) and math.floor(amplified) or amplified
 	end
-	if reason == "ice_spike" then
+	if reason == "ice_spike" or reason == "winter_melon" then
 		apply_cold(zombie, COLD_TIME, true)
 	end
 	local ground_armor = BALLOON_GROUND_ARMOR[zombie.kind]
@@ -2421,7 +2421,8 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
 	if World.scholar_protected(zombie) then
 		bypass_second = false
-	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom" then
+	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom"
+		or reason == "melon" or reason == "melon_splash" then
 		-- 二类护甲和后方的本体路径分别接收完整伤害。
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
 		bypass_second = bypass_second or reason == "mine"
@@ -2492,7 +2493,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		zombie.max_hp = zombie.hp
 		zombie.metal = def.metal == true
 	end
-	if not impact and reason ~= "melon_splash" and reason ~= "kelp" then
+	if not impact and reason ~= "melon_splash" and reason ~= "winter_melon" and reason ~= "kelp" then
 		emit(self, { type = "hit", kind = zombie.kind, x = zombie.x, y = zombie.y })
 	end
 	return false
@@ -6459,10 +6460,10 @@ function World:damage_lob_target(p, zombie)
 	if p.winter_melon then
 		if zombie.freeze_timer > 0 then damage = damage * 4 end
 		killed = damage_zombie(self, zombie, damage, "winter_melon", true, p)
-		apply_cold(zombie, nil, true)
 		add_freeze_value(self, zombie, 50)
 	else
-		killed = damage_zombie(self, zombie, damage, "lob", true, p)
+		local reason = p.kind == "melon" and "melon" or "lob"
+		killed = damage_zombie(self, zombie, damage, reason, true, p)
 	end
 	if not killed and p.kind == "butter" and can_butter(zombie) then
 		zombie.butter_timer = 4
@@ -6525,16 +6526,16 @@ local function melon_impact(self, p, direct)
 	if #nearby == 0 then
 		return
 	end
-	local damage = p.melon_pot and math.floor(p.dmg * 0.67)
-		or math.min(math.floor(p.dmg * 0.33), math.max(1, p.dmg * 8 // overlaps))
+	local damage = p.melon_pot and p.dmg * 0.67
+		or math.min(p.dmg * 0.33, math.max(1, p.dmg * 8 // overlaps))
 	for _, zombie in ipairs(nearby) do
 		if p.winter_melon then
-			local cold_damage = zombie.freeze_timer > 0 and damage * 4 or damage
-			damage_zombie(self, zombie, cold_damage, "winter_melon", true)
-			apply_cold(zombie, nil, true)
+			-- 冰瓜溅射先累计冻结值，伤害乘四后再取整。
 			add_freeze_value(self, zombie, 5)
+			local cold_damage = zombie.freeze_timer > 0 and damage * 4 or damage
+			damage_zombie(self, zombie, math.floor(cold_damage), "winter_melon", true)
 		else
-			damage_zombie(self, zombie, damage, "melon_splash", true)
+			damage_zombie(self, zombie, math.floor(damage), "melon_splash", true)
 		end
 	end
 end

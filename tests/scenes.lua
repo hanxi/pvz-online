@@ -4776,6 +4776,21 @@ do
 			end
 			if not covered and plant_in_row(row, "Umbrellaleaf", { 2, 1, 3 }) then return end
 		end
+		-- 优先补回失去投手的行，免得其余行继续叠加火力。
+		local defended = {}
+		for _, plant in ipairs(w.plants) do
+			if not plant._removed and (plant.kind == "Melonpult" or plant.kind == "WinterMelon"
+				or plant.kind == "Cabbagepult" or plant.kind == "Cornpult") then
+				defended[plant.row] = true
+			end
+		end
+		for _, row in ipairs(rows) do
+			if not defended[row] and (nearest[row] or w.time >= 35) then
+				for _, kind in ipairs({ "Melonpult", "Cornpult", "Cabbagepult" }) do
+					if plant_in_row(row, kind, { 2, 4, 6, 3, 5, 1, 8 }) then return end
+				end
+			end
+		end
 		local belt_count = #w.conveyor.items
 		if (w.time > 100 or belt_count >= 8) and w:conveyor_has("Melonpult") then
 			for _, col in ipairs(defense_cols) do
