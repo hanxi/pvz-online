@@ -153,6 +153,7 @@ function World.new(level)
 		level = level,
 		board = board,
 		time = 0,
+		catapult_contact_time = 0,
 		sun = level.sun or 500,
 		money = level.money,
 		gold_tool = false,
@@ -5349,6 +5350,13 @@ function World:start_spike_attack(plant)
 	end
 end
 
+function World:puncture_catapult(zombie)
+	-- 客户端先标记车辆退战，震动结束才执行死亡事件。
+	zombie.state, zombie.die_timer = "die", Rules.catapult.puncture_delay
+	zombie.catapult_puncture_at = self.time + Rules.catapult.puncture_delay
+	zombie.catapult_clip, zombie.catapult_time, zombie.catapult_target = nil, nil, nil
+end
+
 function World:resolve_spike_attack(plant, def)
 	local cx, cy, half_width, half_height = self:plant_collision_box(plant, nil, Rules.spike_attack_query)
 	local exposed_puncture = false
@@ -5360,10 +5368,7 @@ function World:resolve_spike_attack(plant, def)
 			if zombie.kind == "SuperDriver" and zombie.hp > zombie.max_hp / 2 then
 				damage_zombie(self, zombie, zombie.max_hp // 2, "spike")
 			elseif zombie.basketballs then
-				-- 客户端先标记车辆退战，震动结束才执行死亡事件。
-				zombie.state, zombie.die_timer = "die", Rules.catapult.puncture_delay
-				zombie.catapult_puncture_at = self.time + Rules.catapult.puncture_delay
-				zombie.catapult_clip, zombie.catapult_time, zombie.catapult_target = nil, nil, nil
+				self:puncture_catapult(zombie)
 			elseif vehicle.ice_rider then
 				kill_zombie(self, zombie, "spike")
 			end
@@ -7422,17 +7427,18 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 	local driver = Rules.zombies[zombie.kind].ice_rider
 	local bobsled = zombie.kind == "SuperDriver"
 	local iron_giant = zombie.kind == "IronGargantuar"
+	local catapult = zombie.basketballs ~= nil
 	local x = zombie.x
 	local reach = Rules.zombie_attack_range + 14
 	local cx, cy, half_width, half_height
-	if driver or submarine or spikes_only or iron_giant then
+	if driver or submarine or catapult or iron_giant then
 		cx, cy, half_width, half_height = self:zombie_collision_box(zombie)
 	end
 	for i = row and row.n or 0, 1, -1 do
 		local plant = row[i]
 		if plant.hp > 0 and targetable(plant, true) then
 			local def = Rules.plants[plant.kind]
-			local clip = (driver or submarine or spikes_only) and Rules.spike_attacks[plant.kind]
+			local clip = (driver or submarine or catapult) and Rules.spike_attacks[plant.kind]
 			if clip then
 				if boxes_overlap(cx, cy, half_width, half_height, self:plant_collision_box(plant, nil, clip.trigger)) then
 					local entered
@@ -7441,9 +7447,9 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 				end
 				goto next_plant
 			end
-			if spikes_only then goto next_plant end
+			if spikes_only or catapult and def.caltrop then goto next_plant end
 			local contact
-			if iron_giant then
+			if iron_giant or catapult then
 				contact = boxes_overlap(cx, cy, half_width, half_height, self:plant_collision_box(plant))
 				if not contact and plant.span_cells then
 					local other_x = self.board:col_center(plant.span_cells[2] // 100)
@@ -7494,7 +7500,8 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 						break
 					end
 					goto next_plant
-				elseif def.uncrushable then
+				elseif def.uncrushable or catapult and (plant.kind == "CaltropNut" or plant.kind == "ObsidianWallNut") then
+					if catapult and not def.uncrushable then self:puncture_catapult(zombie) end
 					damage = 500
 					zombie.x = zombie.x + self.board.cw / 1.35
 				end
@@ -7522,19 +7529,21 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 	end
 end
 
-function World:crush_duel_targets(zombie, row, dt)
+function World:crush_duel_targets(zombie, row, dt, ticks)
 	if not row then
 		return
 	end
-	-- 客户端每个 0.02 秒物理帧结算接触伤害，按时间余量跨过 Lua 的固定帧。
-	local elapsed = (zombie.crush_duel_time or 0) + dt
-	local ticks = (elapsed + 1e-9) // 0.02
-	zombie.crush_duel_time = math.max(0, elapsed - ticks * 0.02)
+	if not ticks then
+		-- 其余载具沿用各自的接触计时。
+		local elapsed = (zombie.crush_duel_time or 0) + dt
+		ticks = (elapsed + 1e-9) // 0.02
+		zombie.crush_duel_time = math.max(0, elapsed - ticks * 0.02)
+	end
 	if ticks == 0 then
 		return
 	end
 	local cx, cy, half_width, half_height
-	if zombie.kind == "IronGargantuar" then
+	if zombie.kind == "IronGargantuar" or zombie.basketballs then
 		cx, cy, half_width, half_height = self:zombie_collision_box(zombie)
 	end
 	for i = 1, row.n do
@@ -7556,6 +7565,11 @@ function World:update_zombies(dt)
 			break
 		end
 	end
+	-- 车身持续接触按 50 Hz 采样，停驻、冻结和黄油只停止移动或投掷。
+	local step = Rules.catapult.contact_step
+	local elapsed = self.catapult_contact_time + dt
+	local catapult_steps = (elapsed + 1e-9) // step
+	self.catapult_contact_time = math.max(0, elapsed - catapult_steps * step)
 	local board = self.board
 	local roof = board.key == "Roof"
 	local brain_x = board.left - 12
@@ -7585,6 +7599,14 @@ function World:update_zombies(dt)
 		elseif z.kirov_crash_at then
 			self:update_kirov_crash(z)
 		elseif def then
+			if z.basketballs then
+				if not z.charmed then
+					self:crush_plants_in_contact(z, plant_rows[z.row], catapult_steps == 0)
+				end
+				if z.state == "die" then goto continue end
+				self:crush_duel_targets(z, duel_rows and duel_rows[z.row], dt, catapult_steps)
+				if z.state == "die" then goto continue end
+			end
 			local climbing = z.ladder_climb_left
 			if climbing then
 				-- 扶梯的根运动按实际帧时间推进，不乘普通走路的速度倍率。
@@ -7812,7 +7834,7 @@ function World:update_zombies(dt)
 					self:try_kirov_drop(z, rows[z.row], dt * cold * (self.level.speed_mult or 1))
 				end
 				local target = not throwing_giant and z.kind ~= "KirovZombie"
-					and not contact_crusher and not whale_riding and not (z.charmed and pogo_bouncing)
+					and not contact_crusher and not z.basketballs and not whale_riding and not (z.charmed and pogo_bouncing)
 					and find_duel_target(z, duel_rows)
 				if target then
 					z.state = "attack"
@@ -7865,8 +7887,6 @@ function World:update_zombies(dt)
 				end
 				if z.state ~= "die" then
 					if z.basketballs then
-						-- 投篮车停驻出手时仍会触发地刺接触回调。
-						self:crush_plants_in_contact(z, plant_rows[z.row], true)
 						if catapult_fire(self, z, plant_rows[z.row], dt * cold * (self.level.speed_mult or 1)) then
 							goto continue
 						end
@@ -7883,7 +7903,7 @@ function World:update_zombies(dt)
 						if z.state == "die" then
 							goto continue
 						end
-					elseif not throwing_giant and not whale_riding and not pogo_bouncing
+					elseif not z.basketballs and not throwing_giant and not whale_riding and not pogo_bouncing
 						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target = find_target(self, z, plant_rows, def)
 					end
@@ -7903,14 +7923,6 @@ function World:update_zombies(dt)
 					if target and z.kind == "MachineNutZombie" then
 						roll_collision(self, z, target)
 						if z.reroute_row or z.roll_stopped then
-							goto continue
-						end
-						target = nil
-					end
-					if target and def.crushes then
-						emit(self, { type = "plant_eaten", kind = target.kind, x = target.x, y = target.y })
-						self:remove_plant(target, "zombie_damage")
-						if z.state == "die" then
 							goto continue
 						end
 						target = nil
@@ -8196,6 +8208,7 @@ function World:hash()
 		h = (h * 16777619 + n) % 4294967296
 	end
 	mix(q(self.time))
+	mix(q(self.catapult_contact_time))
 	mix(q(self.sun))
 	mix(self.spike_rng())
 	if self.money then

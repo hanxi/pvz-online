@@ -62,6 +62,13 @@ function M.defense(w, replay)
 			end
 		end
 
+		-- 有敌人绕到后排时先清场边，再敲已经开始推进的投篮车。
+		if closer and closer.x < board:col_center(2.5) and hammer(closer) then return end
+		for _, z in ipairs(zombies) do
+			if z.kind == "CatapultZombie" and (z.basketballs == 0 or z.x < board:col_center(7))
+				and hammer(z) then return end
+		end
+
 		if not w.gold_lesson and w.money >= 1000 then
 			for _, plant in ipairs(w.plants) do
 				if plant.kind == "SilverCabbage" and w:gold_coffee(plant.col, plant.row) then return end

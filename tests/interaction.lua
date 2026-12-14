@@ -2237,6 +2237,90 @@ do
 	H.eq("南瓜不承受普通篮球伤害", shell.hp, shell.max_hp)
 end
 
+H.section("投篮车车身接触")
+for _, kind in ipairs({ "CatapultZombie", "CherryCatapultZombie" }) do
+	local w = H.world { scene = "Roof" }
+	local aimed = assert(w:place_preplant { id = "WallNut", col = 1, row = 3 })
+	local pot = assert(w:place_preplant { id = "Pot", col = 5, row = 3 })
+	local nut = assert(w:place_preplant { id = "WallNut", col = 5, row = 3 })
+	local shell = assert(w:place_preplant { id = "Pumpkin", col = 5, row = 3 })
+	local floating = assert(w:place_preplant { id = "CactusBlover", col = 5, row = 3 })
+	local neighbor = assert(w:place_preplant { id = "WallNut", col = 5, row = 4 })
+	local truck = H.spawn(w, kind, 3)
+	truck.x = nut.x + w.board.cw * 0.65
+	truck.roof_shadow_y = w.board:physics_y(truck.x, truck.y) - w.board:roof_zombie_lift()
+	H.tick_once(w)
+	H.check(kind .. " 投篮首个逻辑帧仍在等待物理接触采样",
+		truck.state == "shoot" and truck.catapult_target == aimed and not nut._removed)
+	H.tick_once(w)
+	H.check(kind .. " 停驻时车身边缘也会碾压同排的三层植物",
+		pot._removed and nut._removed and shell._removed and w:plant_at(5, 3) == floating
+		and floating.on == nil and not neighbor._removed and not aimed._removed and truck.state == "shoot")
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local nut = assert(w:place_preplant { id = "WallNut", col = 4, row = 3 })
+	local truck = H.spawn(w, "CatapultZombie", 3)
+	local x = nut.x + 16
+	truck.x, truck.butter_timer = x, 1
+	local height_unit = w.board.ch / w.board:unity_row_height()
+	truck.roof_shadow_y = w.board:physics_y(x, truck.y) - 2.2 * height_unit
+	H.tick(w, 2 / 60)
+	H.check("车身和植物高度分离时，横向重叠也保留植物", not nut._removed and truck.x == x)
+	truck.roof_shadow_y = w.board:physics_y(x, truck.y) - w.board:roof_zombie_lift()
+	H.tick_once(w)
+	H.check("黄油使载具停在原位，恢复重叠后仍可碾压", nut._removed and truck.x == x and #w.projectiles == 0)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local bamboo = assert(w:place_preplant { id = "Bamboo", col = 5, row = 2 })
+	local truck = H.spawn(w, "CatapultZombie", 2)
+	local x = bamboo.x + 12
+	truck.x, truck.basketballs, truck.freeze_timer = x, 0, 1
+	H.tick(w, 2 / 60)
+	H.check("冻结的投篮车仍使抗压目标扣 500，随后后退 1 Unity 单位",
+		bamboo.hp == bamboo.max_hp - 500 and truck.state ~= "die")
+	H.near("抗压击退与格宽换算一致", truck.x - x, w.board.cw / 1.35)
+	H.tick(w, 4 / 60)
+	H.eq("后退脱离碰撞后，抗压植物保留韧性", bamboo.hp, bamboo.max_hp - 500)
+end
+
+for _, material in ipairs({ "CaltropNut", "ObsidianWallNut" }) do
+	local w = H.world { scene = "Day" }
+	local nut = assert(w:place_preplant { id = material, col = 5, row = 3 })
+	local shell = material == "CaltropNut" and w:place_preplant { id = "CaltropPumpkin", col = 5, row = 3 }
+	local truck = H.spawn(w, "CherryCatapultZombie", 3)
+	truck.x = nut.x + 10
+	H.tick(w, 2 / 60)
+	H.check(material .. " 接触时立即扎胎并按碾压扣除 500 韧性",
+		truck.catapult_puncture_at and truck.state == "die"
+		and (shell and shell.hp == shell.max_hp - 500 and nut.hp == nut.max_hp
+			or not shell and nut.hp == nut.max_hp - 500))
+	local replacement = assert(w:place_preplant { id = "SunFlower", col = 5, row = 3 })
+	truck.x = replacement.x
+	H.tick(w, 0.2)
+	H.check("扎胎后的投篮车停止接触碾压", not replacement._removed and truck.catapult_puncture_at)
+end
+
+for _, charmed in ipairs({ false, true }) do
+	local w = H.world { scene = "Day" }
+	local truck = H.spawn(w, "CatapultZombie", 3)
+	local other = H.spawn(w, "DoorZombie", 3)
+	local far = H.spawn(w, "NormalZombie", 3)
+	local plant = assert(w:place_preplant { id = "WallNut", col = 5, row = 3 })
+	truck.x, truck.charmed, truck.butter_timer = plant.x, charmed, 1
+	other.x, other.charmed, other.butter_timer = truck.x, not charmed, 1
+	far.x, far.charmed, far.butter_timer = truck.x + 1.8 * w.board.cw / 1.35, not charmed, 1
+	local armor = other.armor2_hp
+	H.tick(w, 6 / 60)
+	H.check("投篮车每 0.02 秒对接触的对立僵尸结算 20 点伤害",
+		other.hp == other.max_hp - 100 and other.armor2_hp == armor and far.hp == far.max_hp)
+	H.check("投篮车的植物碾压随阵营切换",
+		charmed and not plant._removed or not charmed and plant._removed)
+end
+
 H.section("蹦极标靶与抓取")
 do
 	local w = H.world({ scene = "Day" })

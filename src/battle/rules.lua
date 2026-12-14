@@ -146,6 +146,9 @@ Rules.plant_shadow_boxes = {
 	Pot = { -0.00524, 0.27455, 1.10406, 1.00365 },
 	WallNut = { -0.00537, 0.52661, 1.05363, 1.22217 },
 	TallNut = { -0.11472, 0.46767, 1.21467, 1.23530 },
+	Bamboo = { 0.05252, 0.43908, 0.93009, 1.09816 },
+	CaltropNut = { -0.03537, 0.53561, 1.05363, 1.22217 },
+	ObsidianWallNut = { -0.07737, 0.49057, 1.05363, 1.23345 },
 	Pumpkin = { 0, 0.09069, 1.37251, 0.67222 },
 	CaltropPumpkin = { 0, -0.13071, 1.37251, 0.67222 },
 	SpikeRock = { -0.00270, 0.25745, 1.28980, 1.23221 },
@@ -172,6 +175,7 @@ end
 Rules.catapult = {
 	puncture_delay = 2,
 	puncture_rate = { CatapultZombie = 1.5, CherryCatapultZombie = 1 },
+	contact_step = 0.02,
 	-- 控制器 6928/6929 的发射事件、动作出口和爆破片段长度。
 	release = 64 / 60, shoot_exit = 106 / 60, rest_exit = 105 / 60, cherry_loop = 121 / 60,
 	-- 转红后两段 0.25 秒过渡期间，车身在实机中共移动约四分之一格。
