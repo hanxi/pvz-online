@@ -4973,15 +4973,20 @@ function World:summon_ally(plant, def)
 	return true
 end
 
-local MAGNET_RADIUS_SQ = (400 / 135) ^ 2
+local function magnet_box_in_range(x, y, units_per_x, units_per_y, radius_sq, cx, cy, half_width, half_height)
+	local dx = math.max(0, math.abs(cx - x) - half_width) * units_per_x
+	local dy = math.max(0, math.abs(cy - y) - half_height) * units_per_y
+	return dx * dx + dy * dy <= radius_sq
+end
+
 local MAGNET_FATAL_ARMOR = { BucketNutZombie = true, IronBalloonZombie = true, TallNutFootballZombie = true }
 local MAGNET_BLOWER_WIND_AT = 23 / 60
 local MAGNET_BLOWER_EXPIRES_AT = MAGNET_BLOWER_WIND_AT + 10
 local LUMOS_MAGNET = {
-	[0] = { radius_sq = (200 / 135) ^ 2, rows = 2, digest = 15 },
-	[1] = { radius_sq = (500 / 135) ^ 2, rows = 3, digest = 11 },
-	[2] = { radius_sq = (600 / 135) ^ 2, rows = 4, digest = 7.5 },
-	[3] = { radius_sq = (700 / 135) ^ 2, rows = 5, digest = 5 },
+	[0] = { radius_sq = 2 ^ 2, rows = 2, digest = 15 },
+	[1] = { radius_sq = 5 ^ 2, rows = 3, digest = 11 },
+	[2] = { radius_sq = 6 ^ 2, rows = 4, digest = 7.5 },
+	[3] = { radius_sq = 7 ^ 2, rows = 5, digest = 5 },
 }
 
 function World:start_miner_phase(zombie, phase)
@@ -5070,12 +5075,15 @@ local function update_magnet(self, plant, dt, basic)
 		plant.magnet_digested = math.min((plant.magnet_digested or 0) + 1, 3)
 	end
 	local light = plant.kind == "LaternMagnet" and Fog.light_at(self.plants, plant.col, plant.row)
-	local radius_sq, rows = MAGNET_RADIUS_SQ, 2
+	local radius_sq, rows = 4 ^ 2, 2
 	local digest = whole_lawn and 1 or plant.magnet_digested == 3 and 10 or 15
 	if light then
 		local params = LUMOS_MAGNET[math.min(3, light)]
 		radius_sq, rows, digest = params.radius_sq, params.rows, params.digest
 	end
+	local board = self.board
+	local units_per_x, units_per_y = 1.35 / board.cw, board:unity_row_height() / board.ch
+	local center_x, center_y = plant.x, board:physics_y(plant.x, plant.y) - 0.5 / units_per_y
 	local best, equipment, distance
 	for _, zombie in ipairs(self.zombies) do
 		local item = hostile(zombie) and magnet_equipment(zombie)
@@ -5084,25 +5092,33 @@ local function update_magnet(self, plant, dt, basic)
 				best, equipment = zombie, item
 				break
 			end
-			local dx = (zombie.x - plant.x) / self.board.cw
-			local dy = (zombie.y - plant.y) / self.board.ch
-			local gap = basic and dx * dx + dy * dy or math.abs(dx)
-			local within = basic and gap <= radius_sq and math.abs(zombie.row - plant.row) <= rows
-				or not basic and gap <= 3.5 and math.abs(dy) <= 1
-			if within and (not distance or gap < distance) then
-				best, equipment, distance = zombie, item, gap
+			if basic then
+				if math.abs(zombie.row - plant.row) <= rows
+					and magnet_box_in_range(center_x, center_y, units_per_x, units_per_y, radius_sq,
+						self:zombie_collision_box(zombie)) then
+					best, equipment = zombie, item
+					break
+				end
+			else
+				local gap = math.abs(zombie.x - plant.x) / board.cw
+				if gap <= 3.5 and math.abs(zombie.y - plant.y) <= board.ch and (not distance or gap < distance) then
+					best, equipment, distance = zombie, item, gap
+				end
 			end
 		end
 	end
 	local ladder_key, ladder_id
-	if basic and (not whole_lawn or not best) then
+	if basic and not best then
 		for key, ladder in pairs(self.ladders) do
-			local dy = ladder.row - plant.row
-			-- 全场吸取优先找僵尸。格上梯子用格号确定顺序。
-			local gap = whole_lawn and 0 or (ladder.col - plant.col) ^ 2 + dy ^ 2
-			if (whole_lawn or gap <= radius_sq and math.abs(dy) <= rows) and
-				(not distance or gap < distance or (gap == distance and ladder_key and key < ladder_key)) then
-				ladder_key, distance, ladder_id = key, gap, ladder
+			if not ladder_key or key < ladder_key then
+				-- 普通扶梯的中心相对格点右移 0.3、上移 0.6，盒宽高已乘 0.7 缩放。
+				local ladder_x = ladder.x + 0.3 / units_per_x
+				local ladder_y = board:physics_y(ladder.x, ladder.y) - 0.6 / units_per_y
+				if whole_lawn or math.abs(ladder.row - plant.row) <= rows
+					and magnet_box_in_range(center_x, center_y, units_per_x, units_per_y, radius_sq,
+						ladder_x, ladder_y, 0.7315 / units_per_x, 0.343 / units_per_y) then
+					ladder_key, ladder_id = key, ladder
+				end
 			end
 		end
 	end

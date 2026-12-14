@@ -1241,6 +1241,41 @@ end
 
 H.section("磁力连接与吸取")
 do
+	local w = H.world({ scene = "NightPool", deck = { "Magnetshroom" } })
+	local magnet = H.plant(w, "Magnetshroom", 5, 2)
+	local unit = w.board.cw / 1.35
+	local outside = H.spawn(w, "BucketZombie", 2)
+	local edge = H.spawn(w, "BucketZombie", 2)
+	local near = H.spawn(w, "BucketZombie", 2)
+	outside.x = magnet.x + 4.50 * unit
+	edge.x = magnet.x + 4.48 * unit
+	near.x = magnet.x + unit
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
+	H.check("磁力查询读取第一只合格敌人，铁桶碰撞框相交即可吸取",
+		outside.armor_hp > 0 and edge.armor_hp == 0 and near.armor_hp > 0)
+end
+
+do
+	local level = H.level({ scene = "Roof", deck = { "Magnetshroom" } })
+	level.mushrooms_awake = true
+	local w = require("src.battle.world").new(level)
+	local magnet = w:place_preplant { id = "Magnetshroom", col = 4, row = 2 }
+	local wall = w:place_preplant { id = "WallNut", col = 7, row = 2 }
+	w.ladders[702] = wall
+	w:update_plant_tags(magnet, Rules.plants.Magnetshroom, 1 / 60)
+	H.check("屋顶格上扶梯的碰撞框进入圆内即可吸取",
+		w.ladders[702] == nil and magnet.magnet_item and magnet.magnet_item.kind == "ladder")
+	local lantern = w:place_preplant { id = "LaternMagnet", col = 6, row = 4 }
+	local left = w:place_preplant { id = "WallNut", col = 4, row = 4 }
+	local right = w:place_preplant { id = "WallNut", col = 8, row = 4 }
+	w.ladders[404], w.ladders[804] = left, right
+	w:update_plant_tags(lantern, Rules.plants.LaternMagnet, 1 / 60)
+	w:update_plant_tags(lantern, Rules.plants.LaternMagnet, 15)
+	H.check("零光照流光磁力菇能吸左侧扶梯，右侧同格距的扶梯仍在圈外",
+		w.ladders[404] == nil and w.ladders[804] == right)
+end
+
+do
 	local level = H.level({ scene = "NightPool", deck = { "SeaShroom", "Magnetshroom" } })
 	level.adventure, level.fertilizer_interval, level.fertilizer_start = true, 70, 1
 	local w = require("src.battle.world").new(level)
@@ -1381,13 +1416,13 @@ do
 			w:place_preplant { id = "Plantern", col = light_cells[i][1], row = light_cells[i][2] }
 		end
 		local radius = ranges[light + 1] / 135
-		local target = H.spawn(w, "BucketZombie", 2)
 		local outside = H.spawn(w, "BucketZombie", 2)
+		local target = H.spawn(w, "BucketZombie", 2)
 		local door = H.spawn(w, "DoorZombie", 2)
 		local flyer = H.spawn(w, "BalloonZombie", 2)
 		local other_row = H.spawn(w, "NormalZombie", 3)
 		target.x = magnet.x + w.board.cw * (radius - 0.05)
-		outside.x = magnet.x - w.board.cw * (radius + 0.05)
+		outside.x = magnet.x - w.board.cw * (radius + 0.35)
 		door.x = target.x + w.board.cw * 0.4
 		flyer.x, other_row.x, other_row.y = target.x, target.x, target.y
 		w:update_plant_tags(magnet, Rules.plants.LaternMagnet, 1 / 60)
@@ -2232,6 +2267,7 @@ do
 	w:update_zombies(1 / 60)
 	H.check("坚果火炬树桩按客户端分类挡住持梯僵尸", blocked.state == "attack" and not blocked.ladder_target
 		and blocked.armor2_hp > 0)
+	blocked.x = w.board.right + w.board.cw
 	local nut = H.plant(w, "WallNut", 7, 3)
 	local interrupted = H.spawn(w, "LadderZombie", 3)
 	interrupted.x = nut.x + 10

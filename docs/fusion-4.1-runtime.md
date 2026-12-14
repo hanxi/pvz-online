@@ -209,7 +209,7 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 
 ### 磁力菇的吸取和消化
 
-`Magnetshroom` 构造函数（`0x214b57c`）设置圆形查询半径 4 Unity 单位、行差上限 2、消化时间 15 秒。`SearchZombieWithIron`（`0x214deb8`）从碰撞查询的结果中吸走第一件符合条件的装备，已架设的梯子也可吸取。Lua 用棋盘坐标判断范围，并按距离选择。Unity 的碰撞体边缘和多目标返回顺序仍待实机对照。
+`Magnetshroom` 构造函数（`0x214b57c`）设置圆形查询半径 4 Unity 单位、行差上限 2、消化时间 15 秒。`SearchZombieWithIron` 在 `0x214df44–0x214dfa8` 以 `Shadow` 上方 0.5 Unity 单位为圆心调用 `Physics2D.OverlapCircleAll`。从返回的碰撞体逐个检查行差、阵营和装备，第一次吸取成功后结束查询（`0x214e018–0x214e074`、`0x214e114–0x214e128`）。Unity 按碰撞体 Z 坐标排序。Lua 在物理坐标中计算圆与碰撞框的相交，屋顶坡面和泳池的纵向格距参与判断。Lua 按在场顺序选择第一只合格的僵尸，场上无合格僵尸时按格号检查扶梯。原版同深度的混合目标次序仍待实机对照。 [Unity 圆形碰撞查询](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Physics2D.OverlapCircleAll.html) · [磁力菇](https://wiki.biligame.com/pvzrh/磁力菇)
 
 `TryAttrackZombie`（`0x214e1f4`）依次检查一类防具、二类防具、独立装备。分层拆除会保留其他护甲的韧性，铁桶读报的报纸和武装铁桶豌豆的铁门都能留在场上。铁桶坚果和橄榄高坚果失去头部防具时触发死亡（`0x214e3fc–0x214e49c`）。吸取弹跳杆和玩偶匣走独立装备分支。机械巨人取下头颅时本体当前韧性取原值与最大韧性三分之一的较小值，三分之一按整数截断（`0x214e58c–0x214e5bc`）。 [铁桶坚果僵尸](https://wiki.biligame.com/pvzrh/铁桶坚果僵尸) · [橄榄高坚果僵尸](https://wiki.biligame.com/pvzrh/橄榄高坚果僵尸) · [机械巨人](https://wiki.biligame.com/pvzrh/机械巨人僵尸)
 
@@ -526,7 +526,7 @@ MuMu 首周目第 39 关录像开启僵尸韧性显示。第五路的普通僵�
 
 Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体型和小鬼可以通行，巨型僵尸继续受该格阻挡。`Gargantuar.GetLadder`（`0x226bf28`）固定返回假。拆掉扶梯不会中途清空计时。原版代码在 `OnAnimatorMove` 中只因击飞效果跳过这段根运动。Lua 让已启动的扶梯位移在冻结和黄油期间继续推进，普通步行与啃咬照常受控。这两种控制叠加的结论来自静态分析与 Lua 回归，待实机复测。 [扶梯僵尸](https://wiki.biligame.com/pvzrh/扶梯僵尸) · [Unity 动画位移回调](https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/monobehaviour/onanimatormove)
 
-`Magnetshroom.TryAttrackZombie` 在 `0x214e4a4–0x214e4e4` 对手持的普通扶梯写入 `BucketType.Ladder=7`，调用 `LoseLadder` 并转交装备。`SearchZombieWithIron` 在 `0x214e164–0x214e1e4` 移除已架设的普通扶梯并复制道具，红梯在此前的 `0x214e0bc–0x214e0c0` 被排除。两条普通扶梯路径均可拾取，磁力菇消化后销毁，磁力三叶草消化后释放到场上。Lua 复用现有的铁器拾取和过期计时，红梯行为待单独核对。 [扶梯](https://wiki.biligame.com/pvzrh/扶梯)
+`Magnetshroom.TryAttrackZombie` 在 `0x214e4a4–0x214e4e4` 对手持的普通扶梯写入 `BucketType.Ladder=7`，调用 `LoseLadder` 并转交装备。`SearchZombieWithIron` 在 `0x214e164–0x214e1e4` 移除已架设的普通扶梯并复制道具，红梯在此前的 `0x214e0bc–0x214e0c0` 被排除。普通扶梯用 `GridLadder` 预制体 62000，碰撞框 129326 的尺寸乘以 0.7 根缩放后为 1.463 × 0.686 Unity 单位。类型 3 的网格特性生成分支（`0x2077138–0x2077168`、`0x207748c–0x2077494`）将框心放在格点右方 0.3、上方 0.6 单位。Lua 将该框纳入磁力圆查询。两条普通扶梯路径均可拾取，磁力菇消化后销毁，磁力三叶草消化后释放到场上。红梯待单独核对。 [扶梯](https://wiki.biligame.com/pvzrh/扶梯)
 
 `Bucket.Recipes` 中没有普通扶梯配方。`Plant.UseItem` 在 `0x20df8f0–0x20df970` 进入通用修补分支，对铁桶坚果、铁桶南瓜等符合条件的植物回复 500 韧性，铁桶道具才会对这两种植物回复最大韧性的 50%。Lua 的拾取操作沿用项目已有的点击交互，点到不可修补的植物时保留手中的扶梯。
 
