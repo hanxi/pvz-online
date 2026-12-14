@@ -1,11 +1,11 @@
--- Web 边玩边下的资源门控：判断「本场景要用的文件到本地了没」，没到就等。
+-- Web 边玩边下与 Android 按需装包共用场景资源门控。
 --
 -- 分工：
 --   场景按实际需要把缺失文件交给 Web 壳，由壳下载并写进 MEMFS；
 --   门控只做就绪检查、进度和超时降级，避免在渲染任务里等待网络。
 --
--- 只在 enabled 时工作：默认 wasm 开、native 关（素材本来就在本地，
--- src/main.lua 走 sprites.load() 把全部包依次 ensure，行为与改动前一致）。
+-- Android 从 APK 读取场景所需的包，避免启动时让全量图集和字形图集一起上传。
+-- 桌面默认由 src/main.lua 走 sprites.load() 装入全部包。
 -- 开关口径（优先级从高到低）：
 --   PVZ_STREAM=0            强制关（任何端）
 --   PVZ_STREAM=1            强制开（其它端也能做边玩边下）
@@ -49,11 +49,15 @@ local mode = (stream_table and stream_table.mode) or "stream"
 
 M.platform = platform
 M.mode = mode
-M.enabled = mode == "stream" and force ~= "0" and (force == "1" or platform == "wasm")
+M.enabled = mode == "stream" and force ~= "0"
+	and (force == "1" or platform == "wasm" or platform == "android")
 
 local ready_cache = {}
 
 local function file_exists(path)
+	if platform == "android" then
+		return require("soluna.file").exist(path) == true
+	end
 	local ok, lfs = pcall(require, "soluna.lfs")
 	if not ok or type(lfs) ~= "table" then
 		return false
@@ -389,7 +393,7 @@ local PROBE = "__pvz_stream_probe"
 local probe_frames, probe_done = 0, false
 
 function M.tick()
-	if probe_done or not M.enabled or not M.stream() then
+	if probe_done or platform ~= "wasm" or not M.enabled or not M.stream() then
 		return
 	end
 	probe_frames = probe_frames + 1

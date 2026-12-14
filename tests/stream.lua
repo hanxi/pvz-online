@@ -180,6 +180,24 @@ check("assets 读到构建期 mode", assets.mode == stream.mode, tostring(assets
 assets.enabled = true   -- 下面的用例只测状态机，与构建模式无关
 
 do
+	local soluna = package.loaded["soluna"]
+	local file = package.loaded["soluna.file"]
+	package.loaded["src.boot.assets"] = nil
+	package.loaded["soluna"] = { platform = "android" }
+	package.loaded["soluna.file"] = { exist = function(path) return path == "apk.dl" end }
+	local android = require "src.boot.assets"
+	check("Android 默认按需装包", android.enabled == (stream.mode == "stream"))
+	check("Android 资源检查读取 APK", android.ready("apk.dl") and not android.ready("missing.dl"))
+	for _ = 1, 120 do
+		android.tick()
+	end
+	check("Android 跳过浏览器文件写入探针", not android.degraded)
+	package.loaded["src.boot.assets"] = assets
+	package.loaded["soluna.file"] = file
+	package.loaded["soluna"] = soluna
+end
+
+do
 	local json = require "3rd.jsonlua.json"
 	local messages = {}
 	local old_print = print

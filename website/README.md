@@ -12,6 +12,21 @@ make deploy         # 部署已有的 website/dist，缺失时自动构建
 
 试玩开发与本地 nginx 容器见 [Web 试玩壳](../platform/web/README.md)。
 
+## 应用图标
+
+[图标 SVG 源稿](../platform/branding/icon.svg)由官网和试玩页直接用作网站图标，试玩页的
+主屏图标使用同目录下的 192 和 512 像素 PNG。桌面包用 PNG 设置窗口或 Dock 图标，
+Android 打包时用 PNG 生成自适应启动器图标。
+
+更新 SVG 后，从仓库根目录用 CairoSVG 更新两个 PNG。
+
+```sh
+for size in 192 512; do
+  cairosvg platform/branding/icon.svg --output-width "$size" --output-height "$size" \
+    -o "platform/branding/icon-$size.png"
+done
+```
+
 ## GitHub Actions
 
 每天北京时间 08:17 从 `main` 构建。各平台全部构建成功后，上传所有附件和 `SHA256SUMS.txt`，

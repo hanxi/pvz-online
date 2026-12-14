@@ -20,13 +20,21 @@ local function boot(...)
 	local guard = require "src.boot.guard"
 
 	soluna.set_window_title "植物大战僵尸 · Soluna"
+	local platform = soluna.platform
+	if platform == "windows" or platform == "macos" or platform == "linux" then
+		local icon = require("soluna.file").load "platform/branding/icon-192.png"
+		if icon then
+			local data, w, h = require("soluna.image").load(icon)
+			soluna.set_icon { data = data, w = w, h = h }
+		end
+	end
 
 	local args = ...
 
 	local loaded = fonts.load()
 	text.init(loaded.cobj, loaded.ids)
-	-- Web 边玩边下：首屏 boot 为空（UI 已自绘，无 ui 图集），战斗/卡面包由 App
-	-- 的资源门控进场景前 ensure；native、PVZ_STREAM=0、以及缺 gen/data/stream.lua
+	-- Web 和 Android 的首屏 boot 为空（UI 已自绘，无 ui 图集），战斗/卡面包由 App
+	-- 的资源门控进场景前 ensure；桌面、PVZ_STREAM=0、以及缺 gen/data/stream.lua
 	-- 的构建都走全量（后者没有分包口径，只载 boot 会让实体永远隐形）。
 	if assets.enabled and assets.stream() then
 		sprites.load_boot()

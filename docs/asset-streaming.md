@@ -1,6 +1,8 @@
 # Web 资源分层（边玩边下）
 
 Web 首屏只等必需集。菜单预取卡面、菜单音频和选关列表首关的素材，其它素材由场景请求。
+Android 使用同一份分包清单，从 APK 按场景装包。这样主菜单的字形纹理可以先上传，
+避免启动时和全部战斗图集争用临时显存。
 两条硬约束（机制见 [engine-notes.md](engine-notes.md) 第 5 节）：
 
 - **图集不能卸载**：页只增不减，全流程 VRAM 仍趋近全量（约 336MB）。
@@ -23,11 +25,13 @@ Web 首屏只等必需集。菜单预取卡面、菜单音频和选关列表首�
 M.mode = (gen/data/stream.lua).mode
 M.enabled = M.mode == "stream"
         and os.getenv("PVZ_STREAM") ~= "0"
-        and (os.getenv("PVZ_STREAM") == "1" or soluna.platform == "wasm")
+        and (os.getenv("PVZ_STREAM") == "1"
+             or soluna.platform == "wasm" or soluna.platform == "android")
 ```
 
-- native 默认关（素材在本地，`src/main.lua` 走 `sprites.load()`）。
+- 桌面默认关（`src/main.lua` 走 `sprites.load()`）。
 - Web 默认开（`sprites.load_boot()`；UI 已自绘，`boot = {}`，首屏不载图集）。
+- Android 默认开，启动不载战斗图集，切换场景时直接检查 APK 里的文件。
 - `PVZ_STREAM=0` 强制全量；`=1` 在其它端强制开。
 - `PVZ_STREAM_TIMEOUT=N`（默认 60s）、`STRIKES=N`（默认 2）、`STRICT=1`（永不降级）。
 
@@ -71,7 +75,7 @@ Web 端的开关分两类：
 | --- | --- |
 | `M.level_need(stage_id)` | `common` + `cards` + 实体所在包与骨架表 + 场景背景包 |
 | `M.hub_need()` | 选关页只等 `cards` |
-| `M.ready(path)` | 文件是否存在（`soluna.lfs.attributes`，结果 memo） |
+| `M.ready(path)` | 文件是否存在并缓存结果，Android 用能访问 APK 的 `soluna.file.exist` |
 | `M.gate(need)` | 有缺文件返回挂起门，否则 nil |
 | `Gate:update(dt)` | `waiting` / `ready` / `timeout`；每 `M.poll`（默认 6）帧查一次 |
 | `M.install(need)` | `sprites.ensure` 只装清单和页图齐备的包，另按需 `fonts.ensure` |

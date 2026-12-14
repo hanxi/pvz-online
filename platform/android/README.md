@@ -4,6 +4,7 @@
 `pvzmat`、`lsocket` 和 `tls` 模块。Android Activity 调用 Sokol 的 NativeActivity 入口，
 再由 `host.c` 传递 APK 路径和原生模块目录。游戏共用桌面版的 Lua、配表和素材。
 Soluna 从 APK 归档直接读取图集、音频和字体，应用私有文件目录用于存档和 TLS CA。
+主菜单先上传字形图集，战斗和卡面图集在对应场景首次使用时加载。
 
 本地在 Linux 构建，需要 JDK 17、CMake、Ninja、zip、Android SDK 和 Python 素材依赖：
 

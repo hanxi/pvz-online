@@ -33,9 +33,12 @@ for abi in $abis; do
     done
 done
 
+cp -R platform/android/res "$work/res"
+python3 tools/package_release.py android-icon "$work/res"
+"$tools/aapt2" compile --dir "$work/res" -o "$work/resources.zip"
 "$tools/aapt2" link -I "$android_jar" --manifest platform/android/AndroidManifest.xml \
     --version-code "${PVZ_ANDROID_VERSION_CODE:-1}" --version-name "${PVZ_ANDROID_VERSION_NAME:-nightly}" \
-    -o "$work/unsigned.apk"
+    -o "$work/unsigned.apk" "$work/resources.zip"
 python3 tools/package_release.py android-assets "$work/unsigned.apk"
 mkdir -p "$work/classes"
 javac --release 8 -cp "$android_jar" -d "$work/classes" platform/android/GameActivity.java
