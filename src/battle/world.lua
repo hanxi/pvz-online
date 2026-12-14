@@ -6265,6 +6265,26 @@ local function melon_impact(self, p, direct)
 	end
 end
 
+function World:explode_gold_bomb(p)
+	local board = self.board
+	local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+	local y = board:physics_y(p.x, p.y)
+	-- 圆形查询以落地弹体为中心，碰撞框擦到圆边也会受伤。
+	for index = 1, #self.zombies do
+		local zombie = self.zombies[index]
+		if math.abs(zombie.row - p.row) <= 1 and lob_target(zombie)
+			and zombie.state ~= "thrown" and not submerged(self, zombie) then
+			local cx, cy, half_width, half_height = self:zombie_collision_box(zombie)
+			local dx = math.max(0, math.abs(p.x - cx) - half_width) * ux
+			local dy = math.max(0, math.abs(y - cy) - half_height) * uy
+			if dx * dx + dy * dy <= 2 ^ 2 then
+				damage_zombie(self, zombie, p.dmg, "gold_bomb", true)
+			end
+		end
+	end
+	emit(self, { type = "explode", x = p.x, y = p.y })
+end
+
 do
 	local function axis_interval(start, finish, center, half)
 		local delta = finish - start
@@ -6478,15 +6498,19 @@ function World:update_projectiles(dt)
 			if p.kind == "cannon" then
 				move_cannon_projectile(self.board, p, t)
 			else
+				local board = self.board
 				p.x = p.start_x + (target.x - p.start_x) * t
-				local ty = target.y - self.board.ch * 0.45
+				local ty = target.y - board.ch * 0.45
 				local lift = 4
+				if p.kind == "gold_bomb" then
+					ty = board:row_bottom(p.row) - Rules.throw_lob.ground_height * board.ch / board:unity_row_height()
+				end
 				if p.kind == "melon" or p.kind == "cabbage" or p.kind == "gold_bomb" or p.fixed_lob then
 					lift = THROW_GRAVITY / 2 * p.travel^2
 				elseif p.kind == "trident" then
 					lift = Rules.trident.gravity / (2 * Rules.trident.row_height) * p.travel^2
 				end
-				p.y = p.start_y + (ty - p.start_y) * t - self.board.ch * lift * t * (1 - t)
+				p.y = p.start_y + (ty - p.start_y) * t - board.ch * lift * t * (1 - t)
 			end
 			if p.kind == "trident" then
 				p.angle = math.atan(p.y - old_y, p.x - old_x)
@@ -6514,20 +6538,7 @@ function World:update_projectiles(dt)
 					end
 					emit(self, { type = "explode", x = target.x, y = target.y - self.board.ch / 2 })
 				elseif p.kind == "gold_bomb" then
-					local board = self.board
-					local y = board:screen_y(target.x, target.y)
-					for index = 1, #self.zombies do
-						local z = self.zombies[index]
-						if lob_target(z) and z.state ~= "thrown" and not submerged(self, z)
-							and math.abs(z.row - target.row) <= 1 then
-							local dx = (z.x - target.x) * 1.35 / board.cw
-							local dy = (board:screen_y(z.x, z.y) - y) * 1.56 / board.ch
-							if dx * dx + dy * dy <= 4 then
-								damage_zombie(self, z, p.dmg, "gold_bomb", true)
-							end
-						end
-					end
-					emit(self, { type = "explode", x = p.x, y = p.y })
+					self:explode_gold_bomb(p)
 				elseif hostile(target) and target.state ~= "thrown" and not target.flying then
 					self:damage_lob_target(p, target)
 				elseif p.coin_value and self.level.adventure then

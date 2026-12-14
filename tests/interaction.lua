@@ -2823,13 +2823,45 @@ do
 	for _, zombie in ipairs(w.zombies) do
 		zombie.x, zombie.freeze_timer = w.board:col_center(9), 6
 	end
-	outside.x = outside.x - w.board.cw * 1.25
+	outside.x = outside.x - w.board.cw * 2.1
 	center.hp, center.max_hp = center.hp + 1000, center.max_hp + 1000
 	H.check("金玉米可单独使用大招", w:gold_coffee(4, 3))
 	H.tick(w, 128 / 60)
 	H.check("小金炮弹分别结算铁门和本体，爆炸伤及正相邻行",
 		center.armor2_hp == 650 and center.hp == center.max_hp - 900 and adjacent.armor_hp == 650)
 	H.eq("爆心两 Unity 单位外的斜向目标无伤", outside.hp, outside.max_hp)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local board = w.board
+	local corn = w:place_preplant { id = "GoldCorn", col = 1, row = 3 }
+	local aim = H.spawn(w, "BucketZombie", 3)
+	aim.x, aim.freeze_timer = board:col_center(3), 6
+	w:release_gold_power(corn, Rules.plants.GoldCorn)
+	local shot = assert(w.projectiles[1])
+	local x, unit = aim.x, board.cw / 1.35
+	aim.x = x + 3 * unit
+	local edge = H.spawn(w, "BucketZombie", 3)
+	local miss = H.spawn(w, "BucketZombie", 3)
+	local adjacent = H.spawn(w, "BucketZombie", 4)
+	local distant = H.spawn(w, "BucketZombie", 5)
+	edge.x, miss.x = x - 2.25 * unit, x - 2.32 * unit
+	adjacent.x, distant.x = x, x
+	w:update_projectiles(shot.travel)
+	H.check("屋顶斜坡爆炸命中脚点在圈外但碰撞框擦过圆边的目标",
+		edge.hp == edge.max_hp - 450 and miss.hp == miss.max_hp)
+	H.check("小金炮弹只按原落点结算并限制为本行和相邻行",
+		adjacent.hp == adjacent.max_hp - 450 and distant.hp == distant.max_hp and aim.hp == aim.max_hp)
+	local blasts = 0
+	for _, event in ipairs(w.events) do
+		if event.type == "explode" then
+			blasts = blasts + 1
+			H.near("小金炮弹爆心与地面结算高度一致", event.y,
+				board:row_bottom(3) - 0.5 * board.ch / board:unity_row_height())
+		end
+	end
+	H.eq("落地的小金炮弹只生成一次爆炸", blasts, 1)
 end
 
 do
