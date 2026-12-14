@@ -271,16 +271,9 @@ local function twenty_second_lawn()
 	return {
 		sun = 300,
 		seed = 20261230,
-		waves = {
-			{ at = 18, list = { "NormalZombie", "NormalZombie" }, rows = { 2, 4 } },
-			{ at = 40, list = { "SubmarineZombie", "ConeZombie" }, rows = { 3, 6 } },
-			{ at = 64, list = { "PolevaulterZombie", "PaperZombie" }, rows = { 1, 5 } },
-			{ at = 90, list = { "FlagZombie", "SubmarineZombie", "ConeZombie", "NormalZombie" },
-				rows = { 2, 4, 3, 6 }, big = true },
-			{ at = 123, list = { "PaperZombie", "PolevaulterZombie", "ConeZombie" }, rows = { 5, 6, 3 } },
-			{ at = 161, list = { "FlagZombie", "SubmarineZombie", "PolevaulterZombie", "PaperZombie", "ConeZombie" },
-				rows = { 1, 3, 5, 2, 4 }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "PolevaulterZombie",
+			"PaperZombie", "SubmarineZombie" },
 	}
 end
 
@@ -288,17 +281,9 @@ local function twenty_third_lawn()
 	return {
 		sun = 300,
 		seed = 20261231,
-		waves = {
-			{ at = 18, list = { "NormalZombie", "ConeZombie" }, rows = { 6, 3 } },
-			{ at = 42, list = { "PaperZombie", "BucketZombie" }, rows = { 1, 4 } },
-			{ at = 66, list = { "DriverZombie" }, rows = { 5 } },
-			{ at = 88, list = { "FlagZombie", "SubmarineZombie", "ConeZombie" }, rows = { 6, 3, 2 }, big = true },
-			{ at = 116, list = { "DriverZombie", "NormalZombie", "BucketZombie" }, rows = { 2, 4, 5 } },
-			{ at = 145, list = { "FlagZombie", "PaperZombie", "SubmarineZombie", "ConeZombie" },
-				rows = { 1, 5, 4, 3 }, big = true },
-			{ at = 194, list = { "FlagZombie", "DriverZombie", "BucketZombie", "ConeZombie", "SubmarineZombie" },
-				rows = { 6, 1, 2, 4, 3 }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "PaperZombie",
+			"SubmarineZombie", "DriverZombie" },
 	}
 end
 
@@ -306,17 +291,9 @@ local function twenty_fourth_lawn()
 	return {
 		sun = 300,
 		seed = 20270101,
-		waves = {
-			{ at = 16, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 4 } },
-			{ at = 39, list = { "SuperDriver", "DoorZombie" }, rows = { 2, 5 } },
-			{ at = 65, list = { "FlagZombie", "SubmarineZombie", "BucketZombie" }, rows = { 6, 4, 3 }, big = true },
-			{ at = 93, list = { "SuperDriver", "DoorZombie", "ConeZombie" }, rows = { 6, 1, 4 } },
-			{ at = 127, list = { "FlagZombie", "SubmarineZombie", "SuperDriver", "BucketZombie" },
-				rows = { 5, 3, 2, 6 }, big = true },
-			{ at = 155, list = { "DoorZombie", "ConeZombie", "BucketZombie" }, rows = { 2, 4, 1 } },
-			{ at = 192, list = { "FlagZombie", "SuperDriver", "DoorZombie", "SubmarineZombie", "BucketZombie" },
-				rows = { 6, 6, 1, 4, 3 }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie",
+			"SubmarineZombie", "SuperDriver" },
 	}
 end
 
@@ -767,8 +744,9 @@ local stages = {
 	{ level = twentieth_lawn, scene = "Pool", rewards = { "ThreePeater" } },
 	{ level = twenty_first_lawn, scene = "Pool", rewards = { "Tanglekelp" } },
 	{ level = twenty_second_lawn, scene = "Pool", rewards = { "Jalapeno" }, kelp_lesson = true },
-	{ level = twenty_third_lawn, scene = "Pool", rewards = { "Caltrop" }, hint = "adventure.ice_trail_lesson" },
-	{ level = twenty_fourth_lawn, scene = "Pool", rewards = { "TorchWood" }, heat_lesson = true },
+	{ level = twenty_third_lawn, scene = "Pool", rewards = { "Caltrop" } },
+	{ level = twenty_fourth_lawn, scene = "Pool", rewards = { "TorchWood" },
+		heat_lesson = true, opening_hint = "adventure.heat_damage" },
 	{ level = twenty_fifth_lawn, scene = "Pool", rewards = { "SpikeRock" } },
 	{ level = twenty_sixth_lawn, scene = "Pool", opening_hint = "adventure.spikerock_lesson" },
 	{ level = twenty_seventh_lawn, scene = "Pool", conveyor = true, rewards = { "SeaShroom" } },
@@ -1014,25 +992,28 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	if spec.puff_lesson and not replay then
 		level.puff_lesson = puff_lesson()
 	end
-	if spec.kelp_lesson and cleared < stage then
-		level.kelp_lesson = 4
-		level.pre = {
-			{ id = "Threekelp", col = 2, row = 3 }, { id = "Threekelp", col = 5, row = 3 },
-			{ id = "Threekelp", col = 3, row = 4 }, { id = "Threekelp", col = 5, row = 4 },
+	if spec.kelp_lesson and not replay then
+		level.kelp_lesson = {
+			row = 4,
+			plants = {
+				{ id = "Threekelp", col = 2, row = 3 }, { id = "Threekelp", col = 5, row = 3 },
+				{ id = "Threekelp", col = 3, row = 4 }, { id = "Threekelp", col = 5, row = 4 },
+			},
 		}
 	end
-	if spec.heat_lesson and cleared < stage then
+	if spec.heat_lesson and not replay then
+		level.opening_hint = nil
 		level.heat_lesson = {
 			{
-				rows = { 2, 5 }, col = 8, count = 1, spacing = 0,
+				rows = { 5, 6 }, col = 8, count = 1,
 				plants = {
-					{ id = "PeaShooter", col = 4, row = 2 }, { id = "PeaShooter", col = 4, row = 5 },
-					{ id = "JalaSpike", col = 7, row = 2 }, { id = "Caltrop", col = 7, row = 5 },
+					{ id = "PeaShooter", col = 4, row = 5 }, { id = "PeaShooter", col = 4, row = 6 },
+					{ id = "JalaSpike", col = 7, row = 5 }, { id = "Caltrop", col = 7, row = 6 },
 				},
 			},
 			{
-				rows = { 2, 5 }, col = 8, count = 6, spacing = 0.16,
-				plants = { { id = "CherrySplit", col = 4, row = 2 } },
+				rows = { 5, 6 }, col = 9, count = 15,
+				plants = { { id = "CherrySplit", col = 4, row = 5 } },
 			},
 		}
 	end
@@ -1145,6 +1126,14 @@ function M.assets(level)
 		-- 自动演示不依赖玩家的卡组。
 		plants[#plants + 1] = "SmallPuff"
 		plants[#plants + 1] = "SunShroom"
+	end
+	if level.kelp_lesson then
+		for _, plant in ipairs(level.kelp_lesson.plants) do
+			if not available[plant.id] then
+				plants[#plants + 1] = plant.id
+				available[plant.id] = true
+			end
+		end
 	end
 	if available.Caltrop and available.Jalapeno then
 		plants[#plants + 1] = "JalaSpike"

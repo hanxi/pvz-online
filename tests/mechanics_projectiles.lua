@@ -279,10 +279,13 @@ do
 	adjacent.x = source.x + 0.55 * w.board.cw
 	local remote = z(w, "NormalZombie", 2, 5)
 	remote.x = source.x + 1.1 * w.board.cw
+	local next_row = z(w, "NormalZombie", 3, 4)
 	hit(source, 200)
 	H.check("红温亡语先造成 100 点伤害，再标记幸存者",
 		source.state == "die" and hp_lost(adjacent) == 100 and adjacent.red_heat)
 	H.check("爆发以附近碰撞为限", hp_lost(remote) == 0 and not remote.red_heat)
+	H.check("邻行僵尸的碰撞体接触爆发时也会受伤并红温",
+		hp_lost(next_row) == 100 and next_row.red_heat)
 	hit(adjacent, 200)
 	H.check("传播来的红温也能触发亡语", adjacent.state == "die" and hp_lost(remote) == 100 and remote.red_heat)
 	hit(remote, 20, "snow", 3)

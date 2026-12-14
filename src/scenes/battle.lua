@@ -98,6 +98,8 @@ local PRACTICE_TEXT = {
 	},
 }
 local HEAT_LESSON_TEXT = { "adventure.heat_intro", "adventure.heat_damage", "adventure.heat_spread" }
+local KELP_LESSON_TEXT = { "adventure.kelp_intro", "adventure.kelp_intro", "adventure.kelp_lesson",
+	"adventure.kelp_lesson_end" }
 local LESSON_W = 1170
 local LESSON_X = (config.design.w - LESSON_W) / 2
 local LESSON_Y = config.design.h - 94
@@ -1085,7 +1087,7 @@ local function draw_zombie_status(self, batch, world)
 	for _, z in ipairs(world.zombies) do
 		if z.state ~= "die" then
 			local y = self.board:screen_y(z.x, z.y) - (z.flying and 26 * self.actors.cell_scale or 0)
-			if z == world.kelp_demo then
+			if z == world.kelp_demo or world.heat_lesson == 2 then
 				text.draw(batch, 4, tostring(math.ceil(z.hp)), z.x - 96, y - self.actors.zombie_h - 45,
 					192, 34, theme.colors.text_ink)
 			end
@@ -1657,7 +1659,7 @@ function M:frame(app, t)
 	if self.match then
 		self.match:update(dt)
 	end
-	-- 传送带等计时关在入场时照常开局。光照教学等 HUD 可见后开始，给首条提示留足时间。
+	-- 传送带等计时关在入场时照常开局。分段演示等 HUD 可见后播放首条提示。
 	if self.intro_active then
 		self.intro_t = self.intro_t + dt
 		if self.intro_t >= INTRO_LEN or self.world.state ~= "playing" then
@@ -1680,7 +1682,8 @@ function M:frame(app, t)
 		end
 	end
 	if not self.paused and not (self.tips and self.level.pause_for_hint)
-		and not (self.intro_active and (self.world.lumos_lesson or self.world.magnet_lesson or self.world.gold_lesson))
+		and not (self.intro_active and (self.world.lumos_lesson or self.world.magnet_lesson
+			or self.world.gold_lesson or self.world.kelp_lesson or self.world.heat_lesson))
 		and self.world.state == "playing" then
 		for _ = 1, steps do
 			if self.host then
@@ -1846,7 +1849,7 @@ function M:frame(app, t)
 		batch:add(matclip.rect())
 	end
 	-- 波次进度留在实体之上：它贴在最后一行地面，被僵尸脚踩住就读不出来了。
-	local lesson_text = PEA_LESSON_TEXT[self.world.pea_lesson] or HEAT_LESSON_TEXT[self.world.heat_lesson]
+	local lesson_text = PEA_LESSON_TEXT[self.world.pea_lesson]
 	if self.world.glove_lesson and self.world.next_wave == 1 then
 		lesson_text = self.level.glove_lesson[self.world.glove_lesson].hint
 	elseif self.world.puff_lesson then
@@ -1855,16 +1858,22 @@ function M:frame(app, t)
 		lesson_text = self.level.night_lesson.hints[self.world.night_lesson]
 	elseif self.world.practice_step and self.world.next_wave == 1 then
 		lesson_text = PRACTICE_TEXT[self.level.practice.kind][self.world.practice_step]
-	elseif self.world.kelp_demo then
-		lesson_text = "adventure.kelp_lesson"
-	elseif self.world.kelp_lesson_until then
-		lesson_text = "adventure.kelp_lesson_end"
+	elseif self.world.kelp_lesson then
+		if self.world.time < (self.world.kelp_lesson_until or 0) then
+			lesson_text = KELP_LESSON_TEXT[self.world.kelp_lesson]
+		end
+	elseif self.world.heat_lesson then
+		if self.world.time < self.world.heat_lesson_hint_until then
+			lesson_text = HEAT_LESSON_TEXT[self.world.heat_lesson]
+		end
+	elseif (self.level.kelp_lesson or self.level.heat_lesson) and self.world.next_wave == 1 then
+		lesson_text = "adventure.night_lesson_done"
 	elseif self.world.lumos_lesson then
 		lesson_text = self.level.lumos_lesson[self.world.lumos_lesson].hint
 	elseif self.world.magnet_lesson then
 		lesson_text = self.level.magnet_lesson[self.world.magnet_lesson].hint
 	end
-	if not self.intro_active and not lesson_text then
+	if not self.intro_active and not lesson_text and not self.world.kelp_lesson and not self.world.heat_lesson then
 		self.hud:draw_wave(batch, self.world)
 	end
 	draw_intro(self, batch)

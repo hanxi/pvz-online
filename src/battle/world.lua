@@ -196,6 +196,8 @@ function World.new(level)
 		night_lesson = level.night_lesson and 1 or nil,
 		night_lesson_until = level.night_lesson and 4 or nil,
 		heat_lesson = level.heat_lesson and 1 or nil,
+		heat_lesson_hint_until = level.heat_lesson and 4 or nil,
+		kelp_lesson = level.kelp_lesson and 1 or nil,
 		lumos_lesson = level.lumos_lesson and 1 or nil,
 		magnet_lesson = level.magnet_lesson and 1 or nil,
 		practice_step = level.practice and "intro" or nil,
@@ -219,11 +221,6 @@ function World.new(level)
 	end
 	for _, item in ipairs(level.pre or {}) do
 		self:place_preplant(item)
-	end
-	if level.kelp_lesson then
-		local demo = self:spawn_zombie("SubmarineZombie", level.kelp_lesson)
-		demo.hp, demo.max_hp = 1000000, 1000000
-		self.kelp_demo = demo
 	end
 	for _, feature in ipairs(level.features or {}) do
 		self:set_feature(feature.col, feature.row, feature.kind, feature.timer)
@@ -2515,14 +2512,20 @@ end
 
 function World:spread_red_heat(source)
 	emit(self, { type = "explode", x = source.x, y = source.y })
+	local radius = Rules.red_heat.radius
+	local y = source.y - Rules.red_heat.center_above_foot * self.board.ch / 1.56
 	for i = 1, #self.zombies do
 		local target = self.zombies[i]
-		if hostile(target) and not target.flying and not target.underground and not target.bungi_timer
-			and in_circle(self, source, target, 1 / 1.35) then
-			-- 已经红温的目标会放大爆发伤害，幸存的目标在扣血后才承接红温。
-			damage_zombie(self, target, 100, "red_heat", true)
-			if target.state ~= "die" then
-				apply_red_heat(target)
+		if hostile(target) and not target.flying and not target.underground and not target.bungi_timer then
+			-- 爆发查找与碰撞体重叠的目标，贴近的邻行僵尸也可能被波及。
+			local distance_sq = self:zombie_body_distance_sq(source.x, y, target)
+			if (distance_sq and distance_sq <= radius ^ 2)
+				or (not distance_sq and in_circle(self, source, target, radius / 1.35)) then
+				-- 已经红温的目标会放大爆发伤害，幸存的目标在扣血后才承接红温。
+				damage_zombie(self, target, 100, "red_heat", true)
+				if target.state ~= "die" then
+					apply_red_heat(target)
+				end
 			end
 		end
 	end
@@ -2547,20 +2550,26 @@ function World:hammer(x, y)
 	return true
 end
 
-function World:hammer_overlaps(strike, zombie)
+function World:zombie_body_distance_sq(x, y, zombie)
 	local board = self.board
-	local box = Rules.hammer.body_boxes[zombie.kind]
-	if not box then
-		return in_circle(self, { x = strike.x, y = strike.y + board.ch * 0.45 }, zombie, 100 / 135)
-	end
+	local box = Rules.zombie_body_boxes[zombie.kind]
+	if not box then return nil end
 	-- 对齐 Lua 的脚底锚点和骨架绘制比例，再用原版草坪的横纵格距计算圆与矩形的距离。
 	local scale = board.ch / config.entity.base_cell_h
 	local unit = config.entity.zombie_h * scale / box[6]
 	local cx = zombie.x + box[1] * unit * (zombie.flip and -1 or 1)
 	local cy = zombie.y - (box[2] - box[5]) * unit - (zombie.flying and 26 * scale or 0)
-	local dx = math.max(0, math.abs(strike.x - cx) - box[3] * unit / 2) * 1.35 / board.cw
-	local dy = math.max(0, math.abs(strike.y - cy) - box[4] * unit / 2) * 1.56 / board.ch
-	return dx * dx + dy * dy <= Rules.hammer.radius ^ 2
+	local dx = math.max(0, math.abs(x - cx) - box[3] * unit / 2) * 1.35 / board.cw
+	local dy = math.max(0, math.abs(y - cy) - box[4] * unit / 2) * 1.56 / board.ch
+	return dx * dx + dy * dy
+end
+
+function World:hammer_overlaps(strike, zombie)
+	local distance_sq = self:zombie_body_distance_sq(strike.x, strike.y, zombie)
+	if distance_sq then
+		return distance_sq <= Rules.hammer.radius ^ 2
+	end
+	return in_circle(self, { x = strike.x, y = strike.y + self.board.ch * 0.45 }, zombie, 100 / 135)
 end
 
 function World:resolve_hammer()
@@ -3390,26 +3399,56 @@ function World:update_practice_lesson()
 end
 
 function World:update_heat_lesson()
-	if self.time + 1e-9 < 4 or self:alive_zombies() > 0 then
+	local step = self.heat_lesson
+	if (step == 1 and self.time + 1e-9 < 4) or (step > 1 and self:alive_zombies() > 0) then
 		return true
 	end
-	local phase = self.level.heat_lesson[self.heat_lesson]
+	local phase = self.level.heat_lesson[step]
 	if not phase then
 		self.heat_lesson = nil
-		self.wave_start_time = self.time + 5 - self.level.waves[1].at
-		return false
+		self.wave_start_time = self.time
+		self.wave_clock.countdown = 5
+		return true
 	end
 	for _, item in ipairs(phase.plants) do
 		self:place_lesson_plant(item)
 	end
 	for _, row in ipairs(phase.rows) do
-		for index = 1, phase.count do
+		for _ = 1, phase.count do
 			local zombie = self:spawn_zombie("NormalZombie", row)
-			zombie.x = self.board:col_center(phase.col) + (index - 1) * phase.spacing * self.board.cw
+			zombie.x = self.board:col_center(phase.col)
 		end
 	end
-	self.heat_lesson = self.heat_lesson + 1
+	self.heat_lesson = step + 1
+	self.heat_lesson_hint_until = self.time + 4
 	return true
+end
+
+function World:update_kelp_lesson()
+	local step = self.kelp_lesson
+	local lesson = self.level.kelp_lesson
+	if step == 1 then
+		for _, plant in ipairs(lesson.plants) do
+			self:place_lesson_plant(plant)
+		end
+		self.kelp_lesson, self.kelp_lesson_until = 2, self.time + 4
+	elseif step == 2 and self.time + 1e-9 >= self.kelp_lesson_until then
+		local demo = self:spawn_zombie("SubmarineZombie", lesson.row)
+		demo.hp, demo.max_hp = 1000000, 1000000
+		self.kelp_demo = demo
+		self.kelp_lesson, self.kelp_lesson_until = 3, self.time + 4
+	elseif step == 3 then
+		-- 倒地动作结束后再提示伤害结算，避免第一波盖住演示。
+		for _, zombie in ipairs(self.zombies) do
+			if zombie == self.kelp_demo then return end
+		end
+		self.kelp_demo = nil
+		self.kelp_lesson, self.kelp_lesson_until = 4, self.time + 4
+	elseif step == 4 and self.time + 1e-9 >= self.kelp_lesson_until then
+		self.kelp_lesson, self.kelp_lesson_until = nil, nil
+		self.wave_start_time = self.time
+		self.wave_clock.countdown = 5
+	end
 end
 
 function World:update_timed_lesson(field)
@@ -3571,22 +3610,9 @@ function World:update_waves(dt)
 	if self.heat_lesson and self:update_heat_lesson() then
 		return
 	end
-	if self.kelp_demo then
-		for _, zombie in ipairs(self.zombies) do
-			if zombie == self.kelp_demo then
-				return
-			end
-		end
-		self.kelp_demo = nil
-		self.kelp_lesson_until = self.time + 4
-	end
-	if self.kelp_lesson_until then
-		if self.time + 1e-9 < self.kelp_lesson_until then
-			return
-		end
-		-- 收尾后首波等待 5 秒，接续本关编排中的波次间隔。
-		self.wave_start_time = self.time + 5 - self.level.waves[1].at
-		self.kelp_lesson_until = nil
+	if self.kelp_lesson then
+		self:update_kelp_lesson()
+		return
 	end
 	if self.pea_lesson and self.pea_lesson < 4 then
 		for _, plant in ipairs(self.plants) do
@@ -7334,6 +7360,7 @@ function World:hash()
 		mix(q(self.wave_start_time or -1))
 	end
 	if self.level.kelp_lesson then
+		mix(self.kelp_lesson or 0)
 		mix(self.kelp_demo and self.kelp_demo.id or 0)
 		mix(q(self.kelp_lesson_until))
 		mix(q(self.wave_start_time or -1))

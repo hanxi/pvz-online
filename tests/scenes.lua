@@ -2350,7 +2350,7 @@ do
 		end
 	end
 
-	local function opening_pool_picks(stage, replay)
+	local function adventure_pool_picks(stage, replay)
 		local deck = { PeaShooter = true, SunFlower = true, CherryBomb = true,
 			WallNut = true, LilyPad = true, DoomShroom = true }
 		if replay then
@@ -2358,17 +2358,34 @@ do
 		else
 			deck.Squash, deck.PotatoMine = stage >= 20, true
 		end
-		local picks = {}
-		local lily_secondary, sun_secondary
-		for index, card in ipairs(Adventure.cards(stage - 1 + (replay and 45 or 0), stage)) do
-			if deck[card.kind] and (not card.secondary or card.kind == "LilyPad"
-				or not replay and card.kind == "SunFlower") then
-				picks[#picks + 1] = index
-				if card.secondary and card.kind == "LilyPad" then lily_secondary = #picks end
-				if card.secondary and card.kind == "SunFlower" then sun_secondary = #picks end
+		if stage >= 22 then
+			deck.Tanglekelp = true
+			deck.Jalapeno = stage >= 23 or replay
+			deck.DoomShroom = stage == 22 and not replay
+			if replay then
+				deck.ThreePeater, deck.WallNut, deck.IceShroom = true, nil, nil
+			elseif stage == 24 then
+				deck.Caltrop, deck.PotatoMine = true, nil
 			end
 		end
-		return picks, lily_secondary, sun_secondary
+		local picks = {}
+		local lily_secondary, sun_secondary, kelp_secondary
+		local cleared = stage - 1 + (replay and 45 or 0)
+		for index, card in ipairs(Adventure.cards(cleared, stage)) do
+			local kind = card.kind
+			local secondary = (kind == "LilyPad" and (stage <= 21 or not replay))
+				or (kind == "SunFlower" and stage <= 21 and not replay)
+				or (kind == "Tanglekelp" and stage >= 22 and replay)
+			if deck[kind] and (not card.secondary or secondary) then
+				picks[#picks + 1] = index
+				if card.secondary then
+					if kind == "LilyPad" then lily_secondary = #picks end
+					if kind == "SunFlower" then sun_secondary = #picks end
+					if kind == "Tanglekelp" then kelp_secondary = #picks end
+				end
+			end
+		end
+		return picks, lily_secondary, sun_secondary, kelp_secondary
 	end
 
 	-- 先用土豆雷争取布置产阳光植物的时间。陆路与水路各留一列主火力。
@@ -2459,10 +2476,54 @@ do
 		end
 	end
 
+	local function defend_pool_vehicles(w, lily_secondary, kelp_secondary)
+		if w.kelp_lesson or w.heat_lesson then return end
+		local board = w.board
+		for _, z in ipairs(w.zombies) do
+			if z.state ~= "die" and not z.charmed and z.x < board:col_center(10.4) then
+				local row = z.row
+				local col = math.min(board.cols, math.floor((z.x - board.left) / board.cw) + 1)
+				if z.kind == "SubmarineZombie" then
+					if w:plant(col - 1, row, "Tanglekelp") or w:plant(col, row, "Tanglekelp") then return end
+					if kelp_secondary and (w:plant(col - 1, row, "Tanglekelp", kelp_secondary)
+						or w:plant(col, row, "Tanglekelp", kelp_secondary)) then return end
+					if w:plant(col - 1, row, "Squash") then return end
+					if z.x < board:col_center(5) then
+						for _, bank in ipairs({ row == 3 and 2 or 5, row == 3 and 4 or 3 }) do
+							if w:plant(col - 1, bank, "CherryBomb") or w:plant(col, bank, "CherryBomb") then return end
+						end
+						if w:plant(col, row, "Jalapeno") or w:plant(col - 1, row, "Jalapeno") then return end
+					end
+				elseif z.kind == "DriverZombie" or z.kind == "SuperDriver" then
+					if w:plant(col - 1, row, "Caltrop") or w:plant(col - 2, row, "Caltrop") then return end
+					if z.x < board:col_center(8.5) then
+						for target = 4, 1, -1 do
+							if w:plant(target, row, "Jalapeno") then return end
+						end
+						if w:plant(col - 1, row, "Squash") or w:plant(col, row, "Squash") then return end
+					end
+				end
+			end
+		end
+		if kelp_secondary and w.time >= 38 and w.sun >= 290 then
+			for _, row in ipairs({ 3, 4 }) do
+				for _, col in ipairs({ 3, 2, 4 }) do
+					local p = w:plant_at(col, row)
+					if p and p.kind == "Tanglekelp" and w:plant(col, row, "ThreePeater") then return end
+					if not p and (w:plant(col, row, "Tanglekelp") or w:plant(col, row, "Tanglekelp", kelp_secondary)) then return end
+				end
+			end
+		end
+		defend_opening_pool(w, lily_secondary)
+	end
 
-	local function finish_opening_pool(battle, lily_secondary, sun_secondary)
+	local function finish_adventure_pool(battle, lily_secondary, sun_secondary, kelp_secondary)
 		finish_adventure(battle, nil, function(w)
-			defend_opening_pool(w, lily_secondary, sun_secondary)
+			if battle.adventure_stage >= 22 then
+				defend_pool_vehicles(w, lily_secondary, kelp_secondary)
+			else
+				defend_opening_pool(w, lily_secondary, sun_secondary)
+			end
 		end)
 	end
 
@@ -2519,9 +2580,9 @@ do
 		end
 		check("白天小喷菇能正常开火", #pool19.projectiles > 0 or duck_target.hp < duck_target.max_hp)
 		check("普通僵尸在水路换成泳圈形态", duck_target.kind == "ZombieDuck" and duck_target.row == 3)
-		local picks19, lily19, sun19 = opening_pool_picks(19)
+		local picks19, lily19, sun19 = adventure_pool_picks(19)
 		nineteenth_battle:enter(app, { adventure_stage = 19, picks = picks19 })
-		finish_opening_pool(nineteenth_battle, lily19, sun19)
+		finish_adventure_pool(nineteenth_battle, lily19, sun19)
 		check("第 19 关通关解锁窝瓜", first_reward(nineteenth_battle) == "Squash" and Save.adventure_cleared() == 19)
 
 		Save.reset()
@@ -2548,9 +2609,9 @@ do
 		end
 		check("第 20 关陆地上先种坚果再种窝瓜也能融合", pool20:plant_at(4, 1)
 			and pool20:plant_at(4, 1).kind == "SquashNut")
-		local picks20, lily20, sun20 = opening_pool_picks(20)
+		local picks20, lily20, sun20 = adventure_pool_picks(20)
 		twentieth_battle:enter(app, { adventure_stage = 20, picks = picks20 })
-		finish_opening_pool(twentieth_battle, lily20, sun20)
+		finish_adventure_pool(twentieth_battle, lily20, sun20)
 		check("第 20 关通关解锁三线射手", first_reward(twentieth_battle) == "ThreePeater" and Save.adventure_cleared() == 20)
 
 		Save.reset()
@@ -2569,9 +2630,9 @@ do
 		twenty_first_battle.host:advance()
 		check("第 21 关可用起始阳光在睡莲上部署三线射手",
 			pool21.sun == 0 and pool21:plant_at(2, 3).kind == "ThreePeater")
-		local picks21, lily21, sun21 = opening_pool_picks(21)
+		local picks21, lily21, sun21 = adventure_pool_picks(21)
 		twenty_first_battle:enter(app, { adventure_stage = 21, picks = picks21 })
-		finish_opening_pool(twenty_first_battle, lily21, sun21)
+		finish_adventure_pool(twenty_first_battle, lily21, sun21)
 		check("第 21 关通关解锁缠绕水草", first_reward(twenty_first_battle) == "Tanglekelp")
 		Save.reset()
 		check("重启后缠绕水草仍在可选卡池", Save.adventure_cleared() == 21 and Adventure.cards(21)[43].kind == "Tanglekelp")
@@ -2622,42 +2683,48 @@ do
 		local select = setmetatable({}, { __index = SeedSelect })
 		select:enter(app)
 		select:frame(app, 0)
-		local picks = { 1, 3, 5, 37, 39 }
-		for index, card in ipairs(select.cards) do
-			if not card.secondary and (card.kind == "Tanglekelp" or card.kind == "Jalapeno" or card.kind == "Caltrop") then
-				picks[#picks + 1] = index
-			end
-		end
+		local picks, lily_secondary = adventure_pool_picks(stage)
+		local unlocked = { "Tanglekelp", "Jalapeno", "Caltrop" }
 		check(("读档接续第 %d 关并带入新解锁植物"):format(stage),
-			select.stage == stage and #picks == 5 + offset)
+			select.stage == stage and select.cards[41 + 2 * offset].kind == unlocked[offset])
+		for _, index in ipairs(picks) do
+			click_button(select, select.options[index])
+		end
+		click_button(select, select.buttons[#select.buttons])
 		local battle = setmetatable({}, { __index = Battle })
-		battle:enter(app, { adventure_stage = stage, picks = picks })
+		battle:enter(app, SWITCH.params)
 		local world = battle.world
 		check(("第 %d 关初始 300 阳光并按计划刷旗"):format(stage), world.board.key == "Pool"
 			and world.sun == 300 and flag_count(world) == (offset == 1 and 2 or 3))
-		local demo = world.kelp_demo
 		if stage == 22 then
-			check("第 22 关开场展示百万韧性的水路载具并暂停出波", demo and demo.kind == "SubmarineZombie"
-				and demo.hp == 1000000 and #world.plants == 4 and not world.wave_start_time and battle.lesson_panel)
-			local replay = World.new(assert(Adventure.plan(22, 22, { 1, 37, 41, 43 })))
-			check("重玩第 22 关直接进入守关", not replay.kelp_demo and #replay.plants == 0 and replay.wave_start_time == 0)
+			check("第 22 关从空场进入水草弹教学", not world.kelp_demo and #world.plants == 0
+				and not world.wave_start_time and battle.lesson_panel)
+			battle.host:advance()
+			check("先布置四株三线水草射手", #world.plants == 4 and world.kelp_lesson == 2)
+			for _ = 1, 4 * 60 - 1 do battle.host:advance() end
+			check("展示水草射手四秒期间不派兵", #world.zombies == 0 and world.next_wave == 1)
+			battle.host:advance()
+			local demo = world.kelp_demo
+			check("第 22 关随后派出百万韧性的机械海豚",
+				demo and demo.kind == "SubmarineZombie" and demo.hp == 1000000 and demo.max_hp == 1000000)
+			local replay = World.new(assert(Adventure.plan(22, 66, { 1, 37, 41, 43 }, false)))
+			check("二周目第 22 关直接进入守关", not replay.kelp_lesson and #replay.plants == 0
+				and replay.wave_start_time == 0 and replay.wave_clock.countdown == 15)
 			assert(replay:plant(2, 3, "Tanglekelp", 4))
 			assert(replay:plant(2, 3, "ThreePeater", 3))
 			check("水路按水草为底座叠种可得三线水草射手", replay:plant_at(2, 3).kind == "Threekelp")
 			if demo then
 				for _ = 1, 45 * 60 do
 					battle.host:advance()
-					if world.kelp_lesson_until then
-						break
-					end
+					if world.kelp_lesson == 4 then break end
 				end
-				check("教学由第三十一次水草弹演示完成并等待退场", demo.kelp_hits == 31 and demo.state == "die"
-					and demo.die_timer <= 0 and world.kelp_lesson_until and world.next_wave == 1)
+				check("教学由第三十一次水草弹击毁目标并完整播放退场",
+					demo.kelp_hits == 31 and demo.state == "die" and demo.die_timer <= 0
+					and world.kelp_lesson == 4 and world.next_wave == 1)
 				for _ = 1, 4 * 60 + 5 * 60 - 1 do battle.host:advance() end
 				check("收尾四秒加五秒准备，前一帧仍未出波", world.next_wave == 1)
 				battle.host:advance()
-				check("等待结束后出现第一波，普通敌人池使用机械海豚", world.next_wave == 2
-					and world.level.waves[2].list[1] == "SubmarineZombie")
+				check("等待结束后出现第一波", world.next_wave == 2)
 			end
 		end
 		if stage == 23 then
@@ -2689,36 +2756,39 @@ do
 			battle.host:advance()
 			check("提示结束后生成对照用的火焰地刺和普通地刺",
 				world.heat_lesson == 2 and world:alive_zombies() == 2
-				and world:plant_at(7, 2).kind == "JalaSpike" and world:plant_at(7, 5).kind == "Caltrop")
+				and world:plant_at(7, 5).kind == "JalaSpike" and world:plant_at(7, 6).kind == "Caltrop")
 			local changed, infected = false, false
 			for _ = 1, 100 * 60 do
 				battle.host:advance()
 				if world.heat_lesson == 3 and not changed then
-					changed = world:plant_at(4, 2).kind == "CherrySplit"
-						and world:alive_zombies() == 12 and world.next_wave == 1
+					changed = world:plant_at(4, 5).kind == "CherrySplit"
+						and world:alive_zombies() == 30 and world.next_wave == 1
 				end
 				for _, zombie in ipairs(world.zombies) do
-					if zombie.red_heat and zombie.state ~= "die" then
+					if world.heat_lesson == 3 and zombie.row == 6 and zombie.red_heat then
 						infected = true
 					end
 				end
 				if not world.heat_lesson then break end
 			end
-			check("两段红温对照自动演示并清空教学目标",
-				changed and infected and not world.heat_lesson and world.stats.killed == 14 and world.next_wave == 1)
+			check("红温传入对照行，两段演示清空 32 个目标且不用割草机",
+				changed and infected and not world.heat_lesson and world.stats.killed == 32
+				and not world.mowers[5].used and not world.mowers[6].used and world.next_wave == 1)
 			for _ = 1, 5 * 60 - 1 do battle.host:advance() end
 			check("教学清场后保留五秒准备时间", world.next_wave == 1)
 			battle.host:advance()
 			check("准备时间完毕进入第一波", world.next_wave == 2)
-			local replay = World.new(assert(Adventure.plan(24, 24, picks)))
-			check("重玩第 24 关直接守关", #replay.plants == 0 and not replay.heat_lesson and replay.wave_start_time == 0)
+			local replay = World.new(assert(Adventure.plan(24, 68, picks, false)))
+			check("二周目第 24 关显示限时红温提示并直接守关",
+				#replay.plants == 0 and not replay.heat_lesson and replay.wave_start_time == 0
+				and replay.level.opening_hint == "adventure.heat_damage" and replay.wave_clock.countdown == 15)
 			local vehicle_wave = { list = { "SuperDriver", "SuperDriver" }, rows = { 1, 2 } }
 			replay:set_feature(10, 2, "ice", 30)
 			replay:spawn_wave(vehicle_wave)
 			check("选中有冰道的行才刷雪橇冰车，干地改刷造冰的雪橇车",
 				replay.zombies[1].kind == "DriverZombie" and replay.zombies[2].kind == "SuperDriver")
 		end
-		finish_adventure(battle, nil, late_pool_defense)
+		finish_adventure_pool(battle, lily_secondary)
 		check(("第 %d 关清场后结算奖励 %s"):format(stage, reward),
 			world.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, world.state)
 		Save.reset()
@@ -4788,11 +4858,11 @@ do
 			and Save.adventure_cleared() == 45 + stage, world.state)
 		Save.reset()
 	end
-	for stage = 19, 21 do
+	for stage = 19, 24 do
 		local picker = setmetatable({}, { __index = SeedSelect })
 		picker:enter(app, { adventure_stage = stage })
 		picker:frame(app, 0)
-		local picks, lily_secondary = opening_pool_picks(stage, true)
+		local picks, lily_secondary, _, kelp_secondary = adventure_pool_picks(stage, true)
 		for _, index in ipairs(picks) do
 			click_button(picker, picker.options[index])
 		end
@@ -4805,9 +4875,9 @@ do
 			check("二周目第 19 关显示睡莲提示且倒计时继续",
 				battle.toast == i18n.t "adventure.pool_lesson" and not battle.tips and battle.world.time > 0)
 		end
-		finish_opening_pool(battle, lily_secondary)
+		finish_adventure_pool(battle, lily_secondary, nil, kelp_secondary)
 		local world = battle.world
-		local wave_count = stage == 21 and 30 or 20
+		local wave_count = stage >= 23 and 40 or stage >= 21 and 30 or 20
 		check(("二周目第 %d 关从选卡入场并打完 %d 波，通关进度已保存"):format(stage, wave_count),
 			battle.adventure_stage == stage and world.state == "won" and #world.level.waves == wave_count
 			and world.next_wave == wave_count + 1

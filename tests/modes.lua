@@ -325,12 +325,16 @@ do
 		{ "NormalZombie", "ConeZombie" },
 		{ "NormalZombie", "ConeZombie", "FootballZombie" },
 		{ "NormalZombie", "ConeZombie", "BucketZombie", "SnorkleZombie" },
+		{ "NormalZombie", "ConeZombie", "PolevaulterZombie", "PaperZombie", "SubmarineZombie" },
+		{ "NormalZombie", "ConeZombie", "BucketZombie", "PaperZombie", "SubmarineZombie", "DriverZombie" },
+		{ "NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie", "SubmarineZombie", "SuperDriver" },
 	}
+	local pool_wave_counts = { 10, 10, 20, 20, 30, 30 }
 	for index, roster in ipairs(pool_rosters) do
 		local stage = index + 18
 		for round = 1, 3 do
 			local level = assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), { 1, 37 }, false))
-			check_adventure_waves(stage, round, stage == 21 and 20 or 10, level)
+			check_adventure_waves(stage, round, pool_wave_counts[index], level)
 			local allowed = { NormalZombie = true, FlagZombie = true }
 			for _, kind in ipairs(roster) do allowed[kind] = true end
 			local valid = table.concat(level.wave_pool, ",") == table.concat(roster, ",")
@@ -342,7 +346,12 @@ do
 			check(("第 %d 关第 %d 周目从空泳池开局并使用本关候选"):format(stage, round),
 				valid and level.sceneKey == "Pool" and level.sun == 300 and #(level.pre or {}) == 0
 				and not level.adventure_hint
-				and (level.opening_hint ~= nil) == (stage == 19))
+				and (level.opening_hint ~= nil) == (stage == 19 or stage == 24 and round > 1))
+			if stage >= 22 then
+				check(("第 %d 关第 %d 周目的专项教学入口"):format(stage, round),
+					(level.kelp_lesson ~= nil) == (stage == 22 and round == 1)
+					and (level.heat_lesson ~= nil) == (stage == 24 and round == 1))
+			end
 		end
 	end
 	local pool = World.new(assert(Adventure.plan(21, 20, { 1, 37 })))
@@ -359,7 +368,18 @@ do
 	pool.zombies, pool.next_wave = {}, #pool.level.waves
 	pool:spawn_wave(final)
 	check("泳池常规末旗只派出当前波编队", #pool.zombies == #final.list and not pool.grave_rise)
-	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14, 16, 17, 18, 19, 20, 21 }) do
+	local later_pool = World.new(assert(Adventure.plan(24, 23, { 1, 37 })))
+	for _, kind in ipairs({ "SubmarineZombie", "DriverZombie", "SuperDriver", "DoorZombie" }) do
+		local row = later_pool:pick_wave_row(kind, counts)
+		check("泳池后段按地形分配路线 " .. kind, later_pool:row_all_water(row) == (kind == "SubmarineZombie"))
+	end
+	check("通关经典冒险前重玩水草弹与红温关仍进行演示",
+		Adventure.plan(22, 24, { 1 }).kelp_lesson and Adventure.plan(24, 24, { 1 }).heat_lesson)
+	local loaded_plants = {}
+	local lesson22 = assert(Adventure.plan(22, 21, { 1 }))
+	for _, kind in ipairs(Adventure.assets(lesson22).usePlant) do loaded_plants[kind] = true end
+	check("第 22 关只带豌豆射手也会预载三线水草射手", loaded_plants.Threekelp)
+	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14, 16, 17, 18, 19, 20, 21, 23 }) do
 		local world = World.new(assert(Adventure.plan(stage, stage - 1, { 1 })))
 		local first_opening = advance_until_event(world, "wave", 1, 16)
 		local second_opening = advance_until_event(world, "wave", 2, 31)
