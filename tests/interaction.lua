@@ -2256,10 +2256,16 @@ for _, kind in ipairs({ "CatapultZombie", "CherryCatapultZombie" }) do
 	H.check(kind .. " 停驻时车身边缘也会碾压同排的三层植物",
 		pot._removed and nut._removed and shell._removed and w:plant_at(5, 3) == floating
 		and floating.on == nil and not neighbor._removed and not aimed._removed and truck.state == "shoot")
+	local effects = H.events(w, "plant_crushed")
+	local crushed = {}
+	for _, ev in ipairs(effects) do crushed[ev.kind] = ev end
+	H.check(kind .. " 碾压同格三层分别发出一次残影事件",
+		#effects == 3 and crushed.Pot and crushed.WallNut and crushed.Pumpkin
+		and crushed.Pot.x == pot.x and crushed.Pot.y == pot.y and crushed.Pot.at == w.time)
 end
 
 do
-	local w = H.world { scene = "Roof" }
+	local w = H.world { scene = "Roof", deck = { "Pot" } }
 	local nut = assert(w:place_preplant { id = "WallNut", col = 4, row = 3 })
 	local truck = H.spawn(w, "CatapultZombie", 3)
 	local x = nut.x + 16
@@ -2271,6 +2277,7 @@ do
 	truck.roof_shadow_y = w.board:physics_y(x, truck.y) - w.board:roof_zombie_lift()
 	H.tick_once(w)
 	H.check("黄油使载具停在原位，恢复重叠后仍可碾压", nut._removed and truck.x == x and #w.projectiles == 0)
+	H.check("碾压当帧即可在原格补种", H.has_event(w, "plant_crushed") and H.plant(w, "Pot", 4, 3).kind == "Pot")
 end
 
 do
@@ -2282,6 +2289,7 @@ do
 	H.tick(w, 2 / 60)
 	H.check("冻结的投篮车仍使抗压目标扣 500，随后后退 1 Unity 单位",
 		bamboo.hp == bamboo.max_hp - 500 and truck.state ~= "die")
+	H.check("抗压植物扣韧性时没有压扁残影", not H.has_event(w, "plant_crushed"))
 	H.near("抗压击退与格宽换算一致", truck.x - x, w.board.cw / 1.35)
 	H.tick(w, 4 / 60)
 	H.eq("后退脱离碰撞后，抗压植物保留韧性", bamboo.hp, bamboo.max_hp - 500)
@@ -2404,6 +2412,13 @@ do
 	roller.x = umbrella.x + 10
 	w:update_zombies(1 / 60)
 	H.check("机械保龄球撞伞后停止滚动", roller.roll_stopped and umbrella.hp == umbrella.max_hp)
+	local shooter = w:place_preplant { id = "PeaShooter", col = 6, row = 2 }
+	roller = w:spawn_zombie("MachineNutZombie", 2)
+	roller.x = shooter.x + 10
+	w:update_zombies(1 / 60)
+	local effects = H.events(w, "plant_crushed")
+	H.check("机械保龄球仅对直接压碎的植物生成残影",
+		shooter._removed and #effects == 1 and effects[1].kind == "PeaShooter")
 end
 
 H.section("冒险阳光坚果")
@@ -3049,6 +3064,7 @@ do
 		not shell._removed and not nut._removed and spike.hp == spike.max_hp)
 	w:update_zombies(1 / 60)
 	H.check("落锤直接压碎命中格的南瓜与内层坚果", shell._removed and nut._removed)
+	H.eq("同次落锤只为被压碎的两层植物发出残影事件", #H.events(w, "plant_crushed"), 2)
 	H.eq("同一锤对另一格的地刺王造成 50 点伤害", spike.hp, spike.max_hp - 50)
 	H.check("锤击仅覆盖前方范围内的同行植物", not far._removed and not behind._removed and not adjacent._removed)
 	for _ = 1, 59 do w:update_zombies(1 / 60) end

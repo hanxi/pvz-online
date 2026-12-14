@@ -96,6 +96,49 @@ if rigs.MagnetBlover then
 end
 
 local actors = require("src.view.actors").new()
+do
+	local crushed_actors = require("src.view.actors").new()
+	local get = fake.get
+	fake.get = function(key)
+		if key == "Pot" then return 21 end
+		if key == "LilyPad" then return nil end
+		return get(key)
+	end
+	fake.size = function() return 80, 60 end
+	local draws, layer = {}, nil
+	local capture = {
+		layer = function(_, ...) layer = { ... } end,
+		add = function(_, art) draws[#draws + 1] = { art = art, layer = layer } end,
+	}
+	local world = { plants = { { id = 2, kind = "Pot", x = 600, y = 400 } }, zombies = {}, time = 1,
+		board = { screen_y = function(_, x, y) return y + x / 10 end } }
+	crushed_actors:add_crushed { kind = "Pot", layer = "Pot", x = 600, y = 400, at = world.time }
+	crushed_actors:draw_plants(capture, world)
+	local flat = draws[1]
+	check("残影在补种植株下方，以原站位的屋顶高度为底",
+		#draws == 2 and flat.art.id == 21 and draws[2].art == 21
+		and math.abs(flat.layer[2] + 40 * flat.layer[1] - 600) < 1e-6
+		and math.abs(flat.layer[3] + 60 * flat.layer[1] * 0.2 - 460) < 1e-6)
+	check("残影宽度不缩放，高度乘 0.2", flat.art.opts.scale_x == 1 and flat.art.opts.scale_y == 0.2)
+	world.plants = {}
+	world.time = 4 - 1 / 60
+	crushed_actors:update(world, 1 / 60)
+	draws = {}
+	crushed_actors:draw_plants(capture, world)
+	check("三秒结束前残影仍可见", #draws == 1)
+	world.time = 4
+	crushed_actors:update(world, 1 / 60)
+	draws = {}
+	crushed_actors:draw_plants(capture, world)
+	check("三秒到期清除残影", #draws == 0)
+	if rigs.LilyPad then
+		crushed_actors:add_crushed { kind = "LilyPad", layer = "Lily", x = 600, y = 400, at = world.time }
+		crushed_actors:draw_plants(capture, world)
+		check("无独立立绘的睡莲可用骨架部件绘制残影", #draws == 1 and draws[1].art.id == 1)
+	end
+	fake.get, fake.size = get, nil
+end
+
 if rigs.SpikeRock then
 	local plant = { id = 1, kind = "SpikeRock", anim = "attack", spike_attack_age = 0 }
 	local world = { plants = { plant }, zombies = {} }

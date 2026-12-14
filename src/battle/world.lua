@@ -1730,6 +1730,16 @@ function World:remove_plant(plant, reason, keep_occupant)
 	end
 end
 
+local function remove_crushed_plant(self, plant, damage_only, keep_occupant)
+	if plant._removed then return end
+	local ev = {
+		type = damage_only and "plant_eaten" or "plant_crushed",
+		kind = plant.kind, layer = plant.layer, x = plant.x, y = plant.y, at = self.time,
+	}
+	self:remove_plant(plant, "zombie_damage", keep_occupant)
+	if plant._removed then emit(self, ev) end
+end
+
 function World:spawn_sun(x, y, ty, value)
 	local sun = {
 		id = self.next_id,
@@ -7023,7 +7033,11 @@ local function roll_collision(self, zombie, target)
 		damage_plant(self, target, solid and 1000 or 500, "zombie_damage")
 	end
 	if target.hp <= 0 or not solid and not uncrushable then
-		self:remove_plant(target, "zombie_damage")
+		if solid or uncrushable then
+			self:remove_plant(target, "zombie_damage")
+		else
+			remove_crushed_plant(self, target)
+		end
 	end
 	zombie.roll_ready_at = self.time + 1
 	if solid then
@@ -7383,8 +7397,7 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 						damage_plant(self, plant, damage, "zombie_damage")
 					end
 					if not damage or plant.hp <= 0 then
-						emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
-						self:remove_plant(plant, "zombie_damage", true)
+						remove_crushed_plant(self, plant, damage ~= nil, true)
 					end
 				end
 			end
@@ -7510,8 +7523,7 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 						damage_plant(self, plant, damage, "zombie_damage")
 					end
 					if not damage or plant.hp <= 0 then
-						emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
-						self:remove_plant(plant, "zombie_damage", true)
+						remove_crushed_plant(self, plant, damage ~= nil, true)
 					end
 				end
 				if zombie.state == "die" then

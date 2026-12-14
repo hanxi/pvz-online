@@ -3,6 +3,7 @@
 -- 宁可是张不动的图，也不要在草坪上隐形（见 AGENTS.md「实体在关卡里隐形」）。
 local rig = require "src.view.rig"
 local sprites = require "src.view.sprites"
+local pq_stream = require "src.view.pq_stream"
 local rigs = require "gen.rigs"
 local config = require "src.config"
 local Rules = require "src.battle.rules"
@@ -22,6 +23,8 @@ local IRON_BALLOON_FALL_EXIT = (61 / 60) * 0.995901346206665 / Rules.balloon_fal
 -- 高度会把睡莲放大到 1.35 格宽，相邻两格的荷叶会叠在一起。按参考植物（豌豆射手）
 -- 算出的全局单位画，保持骨架原始比例（花盆约 1.2u、荷叶约 0.96u）。
 local PLATFORM_LAYER = { Lily = true, Pot = true }
+local CRUSH_HEIGHT = 0.2
+local CRUSH_LIFE = 3
 local REF_HEIGHT = (rigs.PeaShooter and rigs.PeaShooter.height) or 1.1958
 -- 调试：PVZ_FLIP_TEST=1 强制全部僵尸水平镜像；=2 隔一个镜像（同屏正常/镜像对照）
 -- 正常游戏里朝向由 zombie.flip 控制
@@ -65,6 +68,7 @@ function M.new(opts)
 	local cell_h = (opts and opts.cell_h) or BASE_CELL_H
 	return setmetatable({
 		plants = {},   -- [id] = { rig, entity }
+		crushed = {},
 		zombies = {},  -- [id] = { rig, entity }
 		appear = {},   -- kind -> { rig = true } / { sprite = id, w, h } / false（确认无外观）
 		ghosts = {},   -- kind -> 选中卡片时跟随鼠标的预览（不带透明度，与客户端一致）
@@ -137,6 +141,31 @@ function Actors:height_for(kind, layer)
 		return meta.height * self.unit_plant * self.cell_scale
 	end
 	return self.plant_h
+end
+
+function Actors:add_crushed(ev)
+	local look = self:appearance(ev.kind) or {}
+	local height = self:height_for(ev.kind, ev.layer)
+	local art, w, h = look.sprite, look.w, look.h
+	if not art then
+		-- 睡莲等植物只有骨架，取静态姿势中面积最大的可见部件作为残影。
+		local r = make_rig(Rules.plant_art_fallback[ev.kind] or ev.kind, height)
+		if r then
+			local largest = 0
+			for i, part in ipairs(r.data.parts) do
+				local id = r.ids[part.sprite]
+				local area = part.w * part.h
+				if id and r.active[i] and area > largest then
+					art, w, h, largest = id, part.w, part.h, area
+				end
+			end
+		end
+	end
+	if art and h > 0 then
+		self.crushed[#self.crushed + 1] = {
+			art = art, x = ev.x, y = ev.y, w = w, h = h, scale = height / h, expires_at = ev.at + CRUSH_LIFE,
+		}
+	end
 end
 
 function Actors:plant_actor(plant)
@@ -304,6 +333,11 @@ local function is_shoot_state(anim)
 end
 
 function Actors:update(world, dt)
+	for i = #self.crushed, 1, -1 do
+		if world.time + 1e-9 >= self.crushed[i].expires_at then
+			table.remove(self.crushed, i)
+		end
+	end
 	local seen = {}
 	for _, plant in ipairs(world.plants) do
 		seen[plant.id] = true
@@ -560,6 +594,16 @@ end
 
 -- 种植：原版种下去就是满尺寸的植株，没有上浮/破土；泥土由 battle 的崩土颗粒负责。
 function Actors:draw_plants(batch, world, placeholder, cw)
+	for _, remnant in ipairs(self.crushed) do
+		local stream = pq_stream.sprite(remnant.art, { cos_angle = 1, scale_x = 1, scale_y = CRUSH_HEIGHT })
+		if stream then
+			local y = world.board:screen_y(remnant.x, remnant.y)
+			local s = remnant.scale
+			batch:layer(s, remnant.x - remnant.w * s / 2, y - remnant.h * s * CRUSH_HEIGHT)
+			batch:add(stream, 0, 0)
+			batch:layer()
+		end
+	end
 	for _, plant in ipairs(world.plants) do
 		local actor = self.plants[plant.id]
 		local x, y = plant.x, plant.y

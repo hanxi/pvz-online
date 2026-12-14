@@ -760,7 +760,7 @@ function M:handle_events()
 		elseif kind == "lose" then
 			audio.stop_music(0.6)
 			audio.play "lose"
-		elseif kind == "plant_eaten" then
+		elseif kind == "plant_eaten" or kind == "plant_crushed" then
 			audio.play "chomp"
 		elseif kind == "wave_warning" then
 			audio.play "siren"
@@ -1458,7 +1458,9 @@ end
 
 -- 子弹命中/枪口火光/爆炸都由 World 的事件驱动，不靠逐帧轮询。
 function M:fx_from_event(ev)
-	if ev.type == "shoot" then
+	if ev.type == "plant_crushed" then
+		self.actors:add_crushed(ev)
+	elseif ev.type == "shoot" then
 		self:spawn_fx("muzzle", ev.x, ev.y, 1.0)
 	elseif ev.type == "lantern_laser" then
 		self.fx[#self.fx + 1] = {
@@ -1782,10 +1784,12 @@ function M:frame(app, t)
 				local progressed = self.host:advance()
 				-- 联机缺对端输入时不推进世界，给玩家一个明确提示。
 				self.match_waiting = self.match ~= nil and progressed == false
+				if not progressed then break end
 			else
 				self.world:tick(dt)
 			end
 			self:handle_events()
+			if self.world.state ~= "playing" then break end
 		end
 	else
 		self.world.events = {}
