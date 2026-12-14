@@ -2751,6 +2751,57 @@ end
 
 H.section("金咖啡豆")
 do
+	local w = H.world { scene = "Roof" }
+	local board = w.board
+	local corn = w:place_preplant { id = "GoldCorn", col = 4, row = 3 }
+	local cabbage = w:place_preplant { id = "GoldCabbage", col = 4, row = 1 }
+	local limit = board:col_center(board.cols) + 2.35 * board.cw / 1.35
+	local same = H.spawn(w, "BucketZombie", 3)
+	local other = H.spawn(w, "BucketZombie", 4)
+	same.x, other.x = limit, limit + 1
+	w:release_gold_power(corn, Rules.plants.GoldCorn)
+	H.eq("金玉米大招要求目标严格进入右侧索敌界限", #w.projectiles, 0)
+	same.x = limit - 0.1
+	w:release_gold_power(corn, Rules.plants.GoldCorn)
+	local shot = w.projectiles[#w.projectiles]
+	H.check("敌人刚进入视野时下一发即可锁定", shot and shot.arc_target.id == same.id)
+	same.x = limit
+	w:release_gold_power(cabbage, Rules.plants.GoldCabbage)
+	local shots = 0
+	for _, projectile in ipairs(w.projectiles) do
+		if projectile.kind == "gold_cabbage" then shots = shots + 1 end
+	end
+	H.eq("金卷心菜大招仍向右侧界限外的两个有效目标发弹", shots, 2)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local board = w.board
+	local corn = w:place_preplant { id = "GoldCorn", col = 4, row = 3 }
+	local upper = H.spawn(w, "BucketZombie", 2)
+	local lower = H.spawn(w, "BucketZombie", 4)
+	upper.x, lower.x = board:col_center(4), board:col_center(5)
+	w:release_gold_power(corn, Rules.plants.GoldCorn)
+	H.eq("跨行索敌取屋顶物理位置较近的目标", w.projectiles[1].arc_target.id, lower.id)
+
+	local aerial = H.spawn(w, "BalloonZombie", 3)
+	local first = H.spawn(w, "BucketZombie", 3)
+	local second = H.spawn(w, "BucketZombie", 3)
+	aerial.x = corn.x
+	first.x, second.x = board:col_center(7), board:col_center(7)
+	w:release_gold_power(corn, Rules.plants.GoldCorn)
+	H.eq("金玉米跳过空中目标并优先同行，同距离保留先遇到的目标", w.projectiles[2].arc_target.id, first.id)
+
+	first.charmed = true
+	w:release_gold_power(corn, Rules.plants.GoldCorn)
+	H.eq("下一发重新索敌并跳过已经魅惑的目标", w.projectiles[3].arc_target.id, second.id)
+
+	second.x = board:col_center(2)
+	w:release_gold_power(corn, Rules.plants.GoldCorn)
+	H.eq("金玉米大招可锁定同行后方的僵尸", w.projectiles[4].arc_target.id, second.id)
+end
+
+do
 	local Adventure = require "src.modes.adventure"
 	local picks = {}
 	for i, card in ipairs(Adventure.cards(86, 42, false)) do

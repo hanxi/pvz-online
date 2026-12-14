@@ -4475,13 +4475,16 @@ function World:release_gold_power(plant, def)
 	else
 		local target, distance
 		local board = self.board
-		local from_y = board:screen_y(plant.x, plant.y)
+		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+		local from_y = board:physics_y(plant.x, plant.y)
+		local vision = self:thrower_vision_x()
 		for _, z in ipairs(self.zombies) do
-			if not lob_target(z) or z.state == "thrown" then
+			if z.x >= vision or not lob_target(z) or z.state == "thrown" then
 				goto next_target
 			end
-			local dx = (z.x - plant.x) / board.cw
-			local dy = (board:screen_y(z.x, z.y) - from_y) / board.ch * (1.56 / 1.35)
+			-- 索敌比较实体轴点的距离，屋顶需包含坡度和僵尸实时高度。
+			local dx = (z.x - plant.x) * ux
+			local dy = (board:physics_y(z.x, board:zombie_shadow_y(z)) - from_y) * uy
 			local dist = dx * dx + dy * dy
 			if not target or z.row == plant.row and target.row ~= plant.row
 				or (z.row == plant.row) == (target.row == plant.row) and dist < distance then
