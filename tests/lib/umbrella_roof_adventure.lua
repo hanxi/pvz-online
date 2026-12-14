@@ -65,7 +65,7 @@ function M.defense(w, replay)
 	end
 	local function use_doom(zombies)
 		if #zombies < 5 or w.time <= 55 or not w:affordable("DoomShroom") then return end
-		local best, target_col, target_row = replay and 5400 or 2700
+		local best, target_col, target_row = replay and 3200 or 2700
 		for _, row in ipairs(rows) do
 			for col = 3, 9 do
 				local plant = w:plant_at(col, row)
@@ -177,7 +177,7 @@ function M.defense(w, replay)
 				local covered
 				for _, umbrella in ipairs(w.plants) do
 					if math.abs(umbrella.col - col) <= 1 and math.abs(umbrella.row - row) <= 1
-						and (umbrella.kind == "Umbrellaleaf" or umbrella.kind == "NutUmbrella") then
+						and (umbrella.kind == "Umbrellaleaf" or umbrella.kind == "NutUmbrella" or umbrella.kind == "CabbageUmbrella") then
 						covered = true
 						break
 					end
@@ -196,6 +196,7 @@ function M.defense(w, replay)
 		if w.fertilizer_stock > 0 then
 			for _, plant in ipairs(w.plants) do
 				if ((plant.kind == "NutUmbrella" or plant.kind == "SunNut") and plant.hp < 1700
+					or plant.kind == "CabbageUmbrella" and plant.hp < 600
 					or plant.kind == "DoomFume" and (pressure[plant.row] or 0) > 1600
 					and (plant.doom_fume_ready_at or 0) - w.time >= 7) and w:fertilize(plant.col, plant.row) then return end
 			end

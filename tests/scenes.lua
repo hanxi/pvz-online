@@ -1157,7 +1157,8 @@ do
 		local w = battle.world
 		w.auto_sun = true
 		local limit = battle.adventure_stage >= 43 and 380 or 310
-		limit = math.max(limit, w.level.waves[#w.level.waves].at + 100)
+		-- 末旗警报后，也留足常规僵尸从场外走到后排及墓碑僵尸出土的时间。
+		limit = math.max(limit, w.level.waves[#w.level.waves].at + 120)
 		for tick = 1, 60 * limit do
 			if tick % 15 == 0 and defend then
 				defend(w)
@@ -1984,7 +1985,7 @@ do
 		return count
 	end
 	-- 两列大喷菇守住主线，后排补火力处理舞王的跨行伴舞。
-	local function defend_late_night(w, puff_secondary)
+	local function defend_late_night(w, puff_secondary, sunflower_until)
 		local rows = { 3, 2, 4, 1, 5 }
 		local pressure, nearest = {}, {}
 		local board = w.board
@@ -2037,8 +2038,8 @@ do
 			elseif (not at or at.kind == "SmallPuff") and puff(2, row) then return end
 		end
 		for _, row in ipairs(rows) do
-			if w.time < 70 and w:plant(1, row, "SunFlower") then return end
-			if w.time >= 70 and w.sun >= 175 and w:plant(1, row, "FumeShroom") then return end
+			if w.time < sunflower_until and w:plant(1, row, "SunFlower") then return end
+			if w.time >= sunflower_until and w.sun >= 175 and w:plant(1, row, "FumeShroom") then return end
 		end
 		for _, row in ipairs(rows) do
 			local z = nearest[row]
@@ -2103,9 +2104,9 @@ do
 		return picks, assert(puff_secondary)
 	end
 
-	local function finish_late_night(battle, puff_secondary)
+	local function finish_late_night(battle, puff_secondary, sunflower_until)
 		finish_adventure(battle, nil, function(w)
-			defend_late_night(w, puff_secondary)
+			defend_late_night(w, puff_secondary, sunflower_until or 70)
 		end)
 	end
 	Save.reset()
@@ -4690,7 +4691,8 @@ do
 		battle:enter(app, SWITCH.params)
 		local world = battle.world
 		if puff_secondary then
-			finish_late_night(battle, puff_secondary)
+			-- 第 18 关二周目多维持一段开局产阳光阵形，再转入后排火力。
+			finish_late_night(battle, puff_secondary, stage == 18 and 135 or nil)
 		elseif stage >= 13 then
 			finish_adventure(battle, nil, defend_classic_night)
 		else

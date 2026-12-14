@@ -31,13 +31,14 @@ function M.defense(w, stage, replay)
 	local board = w.board
 	local whales = stage == 34
 	local whale_replay = whales and replay
+	local miner_replay = stage == 33 and replay
 	local air_column = whale_replay and 6.5 or replay and 8.5 or 7
-	local reserve_from = whale_replay and 465 or whales and 690 or 575
+	local reserve_from = whale_replay and 465 or whales and 690 or miner_replay and 175 or 575
 	local function seed(col, row, kind, slot)
 		local cost = w:plant_price(kind, slot)
 		if not cost then return false end
-		-- 后几轮防空需要随时拿得出三叶草的 100 阳光。
-		local reserve = whale_replay and (w.time > 930 and 75 or 145) or 100
+		-- 第 33 关提早留出防空气球的预算，同时把双子向日葵建起来。
+		local reserve = whale_replay and (w.time > 930 and 75 or 145) or miner_replay and 75 or 100
 		if (replay or whales) and w.time > reserve_from
 			and kind ~= "Blover" and w.sun < cost + reserve then return false end
 		return w:plant(col, row, kind, slot)
@@ -264,7 +265,7 @@ function M.defense(w, stage, replay)
 				end
 			end
 		end
-		if not replay or whale_replay and w.time >= 35 then
+		if not replay or (whale_replay or miner_replay) and w.time >= 35 then
 			for col = 1, 3 do
 				for _, row in ipairs(lawn_rows) do
 					local p = w:plant_at(col, row)

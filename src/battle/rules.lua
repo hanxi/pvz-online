@@ -37,6 +37,7 @@ local Rules = {}
 Rules.grave_rise = { duration = 3 / 3.5, depth_in_rows = 3 / 1.56 }
 Rules.bungi_grab_time = 41 / 60
 Rules.umbrella_block_time = 45 / 60
+Rules.umbrella_relay_time = 52 / 60
 Rules.basketball = { flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5 / 1.56 }
 Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }
 
@@ -138,7 +139,8 @@ Rules.lawn_fusions = {
 	SplitPea = { PeaShooter = "GatlingPea" },
 	WallNut = { CherryBomb = "CherryNut", PotatoMine = "PotatoNut", PeaShooter = "PeaNut",
 		Umbrellaleaf = "NutUmbrella" },
-	Umbrellaleaf = { WallNut = "NutUmbrella" },
+	Cabbagepult = { Umbrellaleaf = "CabbageUmbrella" },
+	Umbrellaleaf = { WallNut = "NutUmbrella", Cabbagepult = "CabbageUmbrella" },
 	CherryBomb = { WallNut = "CherryNut" },
 	PotatoMine = { PeaShooter = "PeaMine", WallNut = "PotatoNut" },
 	ThreePeater = { Jalapeno = "DarkThreePeater", TorchWood = "ThreeTorch" },

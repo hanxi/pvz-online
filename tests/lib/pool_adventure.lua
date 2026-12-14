@@ -40,7 +40,8 @@ end
 
 function M.defend_pick_stage(w, stage)
 	local replay = w.level.hammer_enabled
-	local kelp_secondary = replay and stage == 26 and 7 or nil
+	local submarine_replay = replay and stage == 26
+	local kelp_secondary = submarine_replay and 7 or nil
 	local board = w.board
 	local nearest, pressure = threats_by_row(w)
 	for _, row in ipairs(land_rows) do
@@ -92,9 +93,18 @@ function M.defend_pick_stage(w, stage)
 				or w:plant(1, row, "SunFlower", 2) then return end
 		end
 	end
-	if w.time < 180 or w.sun >= 200 then
+	local economy_until = submarine_replay and 420 or 180
+	local economy_sun = submarine_replay and 150 or 200
+	if w.time < economy_until or w.sun >= economy_sun then
 		for _, row in ipairs({ 2, 5, 1, 6, 3, 4 }) do
 			if w:plant(1, row, "SunFlower") or w:plant(1, row, "SunFlower", 2) then return end
+		end
+	end
+	if submarine_replay then
+		-- 水路后排补一列向日葵，维持两张缠绕水草的消耗。
+		for _, row in ipairs(water_rows) do
+			if not w:plant_at(2, row) and w:plant(2, row, "LilyPad") then return end
+			if w:plant(2, row, "SunFlower") or w:plant(2, row, "SunFlower", 2) then return end
 		end
 	end
 	local function prepare(col, row)

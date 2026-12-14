@@ -184,6 +184,20 @@ function M.defense(w, replay)
 			end
 		end
 
+		if not replay and w.time > 90 and w.sun >= 400 then
+			for _, row in ipairs(lanes) do
+				local z = front[row]
+				if not z or z.x > board:col_center(5.5) then
+					for _, col in ipairs({ 3, 4, 5, 6, 7, 8 }) do
+						local plant = w:plant_at(col, row)
+						if plant and plant.kind == "Pot"
+							and (w:plant(col, row, "Cabbagepult") or w:plant(col, row, "Cornpult")) then return end
+						if open_pot(col, row, 400) then return end
+					end
+				end
+			end
+		end
+
 		for _, row in ipairs(lanes) do
 			local z = front[row]
 			local attack_col = not replay and w.time < 110 and 3.4 or 7.5
@@ -194,7 +208,7 @@ function M.defense(w, replay)
 						if p and p.kind == "Melonpult" and w:plant(c, row, "IceShroom") then return end
 						local cost = (pressure[row] or 0) > 900 and reserve or reserve + 25
 						if w.sun >= cost and (w:plant(c, row, "Melonpult") or w:plant(c, row, "Cabbagepult")) then return end
-						if replay and open_pot(c, row, 255) then return end
+						if replay and open_pot(c, row, 200) then return end
 					end
 				end
 			end

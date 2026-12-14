@@ -577,6 +577,96 @@ do
 	H.check("投掷物落在已停住的机械保龄球原位并造成 40 伤害", roller.x == stopped_x and hp_lost(roller) == 40)
 end
 
+H.section("卷心菜保护伞投掷接力")
+do
+	local Adventure = require "src.modes.adventure"
+	local World = require "src.battle.world"
+	local picks = {}
+	for index, card in ipairs(Adventure.cards(40)) do
+		if not card.secondary and (card.kind == "Cabbagepult" or card.kind == "Umbrellaleaf") then
+			picks[#picks + 1] = index
+		end
+	end
+	local level = assert(Adventure.plan(41, 40, picks))
+	H.check("第 41 关选齐素材时预载卷心菜保护伞",
+		table.concat(Adventure.assets(level).usePlant, ","):find("CabbageUmbrella", 1, true) ~= nil)
+
+	local function fuse(first, second)
+		local w = World.new(level)
+		local pot = w:plant_at(4, 3)
+		assert(w:plant(4, 3, first) and w:plant(4, 3, second))
+		local umbrella = w:plant_at(4, 3)
+		H.check("从选中的两张卡双向融合卷心菜伞并保留花盆",
+			umbrella.kind == "CabbageUmbrella" and umbrella.on == pot and umbrella.hp == 1000 and w.sun == 100)
+		return w, umbrella
+	end
+
+	fuse("Umbrellaleaf", "Cabbagepult")
+	local w, umbrella = fuse("Cabbagepult", "Umbrellaleaf")
+	for _ = 1, 451 do w:tick(1 / 60) end
+	assert(w:plant(2, 3, "Cabbagepult"))
+	local later_umbrella = w:place_preplant { id = "CabbageUmbrella", row = 3, col = 6 }
+	local far = z(w, "NormalZombie", 3, 9)
+	local cabbage = w:plant_at(2, 3)
+	assert(w:fire_projectile(cabbage, Rules.plants.Cabbagepult))
+	local shot = assert(w.projectiles[1])
+	H.check("投手先瞄准前方最近的卷心菜保护伞", shot.lob_umbrella == umbrella)
+	local near = z(w, "NormalZombie", 3, 7)
+	near.freeze_timer = 1
+	for _ = 1, 89 do w:update_projectiles(1 / 60) end
+	H.check("到达菜伞前不加伤害也不命中", shot.dmg == 40 and near.hp == near.max_hp)
+	w:update_projectiles(1 / 60)
+	H.check("菜伞只接力一次，改瞄同行近敌，伤害升至 70",
+		w.projectiles[1] == shot and shot.travel == 0.5 and shot.arc_target.id == near.id
+		and shot.dmg == 70 and not shot.lob_umbrella and umbrella.anim == "block2")
+	for _ = 1, 30 do w:update_projectiles(1 / 60) end
+	H.check("接力弹只命中新目标一次，经过下一个菜伞不叠乘",
+		hp_lost(near) == 70 and hp_lost(far) == 0 and later_umbrella.anim ~= "block" and #w.projectiles == 0)
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	local pot = w:place_preplant { id = "UmbrellaPot", row = 3, col = 4 }
+	local umbrella = w:place_preplant { id = "CabbageUmbrella", row = 3, col = 4 }
+	local cabbage = w:place_preplant { id = "Cabbagepult", row = 3, col = 2 }
+	H.check("菜伞由保护伞花盆承托", umbrella.on == pot)
+	local original = z(w, "NormalZombie", 3, 8)
+	local near = z(w, "NormalZombie", 2, 5)
+	local outside = z(w, "NormalZombie", 1, 4)
+	near.freeze_timer = 1
+	assert(w:fire_projectile(cabbage, Rules.plants.Cabbagepult))
+	for _ = 1, 120 do w:update_projectiles(1 / 60) end
+	H.check("伞盆可接力到相邻行，更近的隔行敌人不参与",
+		hp_lost(near) == 70 and hp_lost(original) == 0 and hp_lost(outside) == 0)
+
+	assert(w:fire_projectile(cabbage, Rules.plants.Cabbagepult))
+	original.state, near.state = "die", "die"
+	for _ = 1, 90 do w:update_projectiles(1 / 60) end
+	local shot = assert(w.projectiles[1])
+	H.check("找不到合格目标时以原伤害向本行末列抛出",
+		shot.dmg == 40 and shot.travel == 0.5 and shot.arc_target.x == w.board:col_center(w.board.cols))
+	for _ = 1, 30 do w:update_projectiles(1 / 60) end
+	H.check("空抛结束后清理原来的子弹", #w.projectiles == 0)
+
+	local zombie = z(w, "NormalZombie", 3, 4)
+	w:update_plants(1 / 60)
+	H.near("伞盆将菜伞击退距离增至 3 Unity 单位", zombie.x, umbrella.x + 3 / 1.35 * w.board.cw)
+	H.check("菜伞击退扣自身 100 韧性，僵尸不受伤也不被黄油定身",
+		umbrella.hp == 900 and hp_lost(zombie) == 0 and not zombie.butter_timer)
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	local cabbage = w:place_preplant { id = "GoldCabbage", row = 3, col = 2 }
+	local umbrella = w:place_preplant { id = "CabbageUmbrella", row = 3, col = 4 }
+	local zombie = z(w, "NormalZombie", 3, 7)
+	assert(w:fire_projectile(cabbage, Rules.plants.GoldCabbage))
+	H.check("金卷心菜也能瞄准接力植物", w.projectiles[1].lob_umbrella == umbrella)
+	w:remove_plant(umbrella, "shovel")
+	for _ = 1, 90 do w:update_projectiles(1 / 60) end
+	H.check("菜伞移除后，原定接力的金卷心菜弹安全结束", #w.projectiles == 0 and hp_lost(zombie) == 0)
+end
+
 do
 	local w = world({ "Melonpult" })
 	H.plant(w, "Melonpult", 2, 3)

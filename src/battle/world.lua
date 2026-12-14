@@ -1827,9 +1827,10 @@ local function umbrella_for(self, col, row)
 	end
 end
 
-local function umbrella_block(self, plant)
-	if plant.anim ~= "block" then
-		plant.anim, plant.anim_timer = "block", Rules.umbrella_block_time
+local function umbrella_block(self, plant, relay)
+	local anim = relay and "block2" or "block"
+	if plant.anim ~= anim then
+		plant.anim, plant.anim_timer = anim, relay and Rules.umbrella_relay_time or Rules.umbrella_block_time
 	end
 	emit(self, { type = "umbrella", x = plant.x, y = plant.y })
 end
@@ -3176,6 +3177,9 @@ function World:spawn_wave(wave)
 	local number = self.next_wave
 	emit(self, { type = "wave", wave = number, big = wave.big == true,
 		last = number == #self.level.waves, warned = self.wave_clock and self.wave_clock.warning })
+	-- 冒险波次从最右列中心外 2.6 Unity 单位入场，每格宽 1.35 单位。
+	local board = self.board
+	local entry_x = self.level.adventure and board:col_center(board.cols + 2.6 / 1.35)
 	local health = 0
 	local function spawn(kind, row, x)
 		if self.level.adventure and kind == "SuperDriver" then
@@ -3197,7 +3201,7 @@ function World:spawn_wave(wave)
 		local zombie = self:spawn_zombie(kind, row)
 		if zombie then
 			zombie.wave = number
-			zombie.x = x or zombie.x
+			zombie.x = x or entry_x or zombie.x
 			health = health + wave_health(zombie)
 			emit(self, { type = "spawn", kind = zombie.kind, row = row })
 		end
@@ -3953,6 +3957,20 @@ local function aim_lob(self, shot, target, duration)
 	aim_arc(shot, { id = target.id, x = x, y = target.y, row = target.row }, travel)
 end
 
+function World:lob_umbrella_for(row, x)
+	local board = self.board
+	local first_col = math.floor((x - board.left) / board.cw + 0.5) + 1
+	for col = math.max(1, first_col), board.cols do
+		local plant = self:plant_at(col, row)
+		while plant do
+			if plant.kind == "CabbageUmbrella" and targetable(plant) then
+				return plant
+			end
+			plant = plant.on
+		end
+	end
+end
+
 local function launch_arc(self, kind, source, target, damage)
 	local p = aim_arc({
 		id = self.next_id, kind = kind, x = source.x, y = source.y - self.board.ch * 0.65,
@@ -4397,12 +4415,16 @@ function World:fire_projectile(plant, def, phase)
 			shot.winter_melon = winter or nil
 			shot.coin_on_hit = kind == "butter" and plant.kind == "GoldCorn" and self.money and 100 or nil
 			shot.fixed_lob = ordinary_corn or nil
-			if not target then
+			shot.melon_pot = melon and plant.on and plant.on.kind == "MelonPot" or nil
+			local umbrella = self:lob_umbrella_for(plant.row, shot.x)
+			if umbrella then
+				shot.lob_umbrella = umbrella
+				aim_arc(shot, { id = umbrella.id, x = umbrella.x, y = umbrella.y, row = umbrella.row }, 1.5)
+			elseif not target then
 				local x = self.board:col_center(self.board.cols)
 				aim_arc(shot, { id = 0, x = x, y = plant.y, row = plant.row }, 1.5)
 			elseif ordinary_corn or melon or kind == "cabbage" then
 				aim_lob(self, shot, target)
-				shot.melon_pot = melon and plant.on and plant.on.kind == "MelonPot" or nil
 			else
 				aim_arc(shot, target)
 			end
@@ -5027,7 +5049,7 @@ local function update_push_umbrella(self, plant)
 		local zombie = self.zombies[index]
 		if umbrella_push_target(self, plant, zombie) and math.abs(zombie.x - plant.x) <= 2 / 1.35 * cell_width then
 			pushed = pushed + 1
-			if not damage_zombie(self, zombie, 40, "umbrella") then
+			if plant.kind == "CabbageUmbrella" or not damage_zombie(self, zombie, 40, "umbrella") then
 				if plant.kind == "CornUmbrella" and can_butter(zombie) then
 					zombie.butter_timer = math.max(zombie.butter_timer or 0, pot and 4 or 2)
 				end
@@ -5188,7 +5210,7 @@ function World:update_plants(dt)
 			self:update_squash(plant, def)
 		elseif plant.kind == "SquashNut" then
 			self:update_squash_nut(plant, def)
-		elseif plant.kind == "CornUmbrella" or plant.kind == "NutUmbrella" then
+		elseif plant.kind == "CornUmbrella" or plant.kind == "NutUmbrella" or plant.kind == "CabbageUmbrella" then
 			update_push_umbrella(self, plant)
 		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
 			or def.effect == "pull" and plant.kind ~= "Threekelp" then
@@ -5659,10 +5681,44 @@ function World:hit_lob_landing(p, landing)
 		if not killed and p.kind == "butter" and can_butter(direct) then
 			direct.butter_timer = 4
 		end
+		if p.coin_on_hit then
+			self:spawn_sun(p.x, p.y, direct.y, p.coin_on_hit).coin = true
+		end
 	else
 		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 	end
 	return direct
+end
+
+function World:relay_lob(p, landing)
+	local umbrella = p.lob_umbrella
+	p.lob_umbrella = nil
+	if not targetable(umbrella) or umbrella.row ~= landing.row or umbrella.x ~= landing.x then
+		return false
+	end
+	umbrella_block(self, umbrella, true)
+	local row_range = umbrella.on and umbrella.on.kind == "UmbrellaPot" and 1 or 0
+	local target, nearest
+	for _, zombie in ipairs(self.zombies) do
+		if math.abs(zombie.row - umbrella.row) <= row_range and lob_target(zombie)
+			and zombie.state ~= "thrown" and not submerged(self, zombie) then
+			local distance = math.abs(zombie.x - umbrella.x)
+			if not target or distance < nearest then
+				target, nearest = zombie, distance
+			end
+		end
+	end
+	p.fixed_lob = true
+	if target then
+		p.row = target.row
+		p.dmg = math.floor(p.dmg * 1.75)
+		p.lob_relayed = true
+		aim_lob(self, p, target, 0.5)
+	else
+		local board = self.board
+		aim_arc(p, { id = 0, x = board:col_center(board.cols), y = umbrella.y, row = umbrella.row }, 0.5)
+	end
+	return true
 end
 
 local function melon_impact(self, p, landing)
@@ -5777,7 +5833,11 @@ function World:update_projectiles(dt)
 				goto next_projectile
 			end
 			if t == 1 then
-				if p.kind == "basketball" or p.kind == "cherry_basketball" then
+				if p.lob_umbrella then
+					if self:relay_lob(p, target) then
+						goto next_projectile
+					end
+				elseif p.kind == "basketball" or p.kind == "cherry_basketball" then
 					if basketball_impact(self, p, target) then
 						local after_impact = math.max(0, (progress - 1) * p.travel)
 						if not self:update_reflected_basketball(p, after_impact) then
@@ -7891,6 +7951,12 @@ function World:hash()
 		mix(code_of(p.kind))
 		mix(p.row)
 		mix(q(p.x))
+		if p.lob_umbrella then
+			mix(p.lob_umbrella.id)
+		end
+		if p.lob_relayed then
+			mix(q(p.dmg))
+		end
 		if p.reflect_wait then
 			mix(q(p.reflect_wait))
 			mix(q(p.y))

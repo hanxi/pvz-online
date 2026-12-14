@@ -490,6 +490,13 @@ do
 			first_opening and second_opening and math.abs(first_opening - 15) < 1e-6
 			and math.abs(second_opening - first_opening - 30) < 1e-6)
 	end
+	for _, stage in ipairs({ 2, 11, 19, 28, 41 }) do
+		local world = World.new(assert(Adventure.plan(stage, stage - 1, { 1 })))
+		world:spawn_wave(world.level.waves[1])
+		local board = world.board
+		check(("冒险第 %d 关常规波次从草坪右缘外 77/54 格入场"):format(stage),
+			math.abs(world.zombies[1].x - (board.right + board.cw * 77 / 54)) < 1e-6)
+	end
 	check_adventure_waves(43, 1, 40, first)
 	check_adventure_waves(43, 2, 40, second)
 	check_adventure_waves(43, 3, 40, third)
