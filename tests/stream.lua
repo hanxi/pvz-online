@@ -558,6 +558,19 @@ do
 				end
 			end
 		end
+		local need = assets.level_need(nil, { kind = "adventure", sceneKey = "NightPool",
+			usePlant = { "IceSpikeRock", "CaltropPumpkin" } })
+		local files = {}
+		for _, path in ipairs(need.files) do files[path] = true end
+		for _, kind in ipairs({ "IceSpikeRock", "CaltropPumpkin" }) do
+			local fallback = require("src.battle.rules").plant_art_fallback[kind]
+			local info = assert(stream.entities[kind] or stream.entities[fallback])
+			check("只出场融合形态也预载可用骨架 " .. kind, info.rig and files[info.rig] == true)
+			for _, pack in ipairs(info.bundles) do
+				check("只出场融合形态也预载可用贴图 " .. kind .. " " .. pack,
+					files[("build/atlas/%s.dl"):format(pack)] == true)
+			end
+		end
 	end
 
 	do

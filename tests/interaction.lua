@@ -688,6 +688,91 @@ do
 	H.eq("同一段动作第二击对红温目标造成 60 伤害", walker.hp, walker.max_hp - 100)
 end
 
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "IceSpikeRock", col = 5, row = 2 } } })
+	local spike = assert(w:plant_at(5, 2))
+	local door = H.spawn(w, "DoorZombie", 2)
+	local neighbor = H.spawn(w, "NormalZombie", 1)
+	door.x, door.freeze_value, neighbor.x = spike.x, 90, spike.x
+	w:start_spike_attack(spike)
+	for _ = 1, 16 do w:update_plants(1 / 60) end
+	H.eq("寒冰地刺王在第 17 帧前没有伤害", door.hp, door.max_hp)
+	w:update_plants(1 / 60)
+	H.check("寒冰地刺王首击穿透铁门，附加 15 秒寒冷和 5 冻结值",
+		door.hp == door.max_hp - 40 and door.slow_timer == 15 and door.freeze_value == 95)
+	for _ = 1, 18 do w:update_plants(1 / 60) end
+	H.check("寒冰地刺王第 35 帧再次穿透铁门，冻结本行目标",
+		door.hp == door.max_hp - 80 and door.freeze_timer == 4 and door.freeze_cap == 200
+		and neighbor.hp == neighbor.max_hp and neighbor.freeze_value == 0)
+end
+
+H.section("地刺外壳")
+do
+	local w = H.world { scene = "Day" }
+	local spike = assert(w:place_preplant { id = "Caltrop", col = 5, row = 2 })
+	local shell = assert(w:place_preplant { id = "CaltropPumpkin", col = 5, row = 2 })
+	local cars = { H.spawn(w, "DriverZombie", 2), H.spawn(w, "DriverZombie", 2) }
+	for _, car in ipairs(cars) do car.x = spike.x + 5 end
+	H.tick_once(w)
+	H.check("车身接触外壳时先等内层地刺的攻击事件", shell.hp == 4000 and spike.anim == "attack")
+	H.tick(w, 19 / 60)
+	H.eq("地刺第 20 帧前外壳不扣血", shell.hp, 4000)
+	H.tick_once(w)
+	H.check("两辆车同帧扎胎时外壳只承受一次 500 伤害",
+		cars[1].state == "die" and cars[2].state == "die" and shell.hp == 3500 and shell.on == spike)
+	local walker = H.spawn(w, "NormalZombie", 2)
+	walker.x = spike.x + 5
+	H.tick_once(w)
+	H.check("低矮外壳不会挡住普通僵尸", walker.state == "walk" and walker.x < spike.x + 5)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local spike = assert(w:place_preplant { id = "IceSpikeRock", col = 5, row = 2 })
+	local shell = assert(w:place_preplant { id = "CaltropPumpkin", col = 5, row = 2, hp = 1000 })
+	local cars = { H.spawn(w, "DriverZombie", 2), H.spawn(w, "DriverZombie", 2) }
+	for _, car in ipairs(cars) do car.x = spike.x + 5 end
+	H.tick_once(w)
+	H.tick(w, 17 / 60)
+	H.check("地刺王同帧扎两辆车，每辆给外壳扣 500，壳破后内层保持满血",
+		cars[1].state == "die" and cars[2].state == "die" and shell._removed
+		and w:plant_at(5, 2) == spike and spike.hp == 450)
+	local sled = H.spawn(w, "SuperDriver", 2)
+	sled.x = spike.x + 5
+	H.tick(w, 18 / 60)
+	H.check("下一击由裸露的寒冰地刺王承担 50 韧性", spike.hp == 400 and sled.hp < sled.max_hp)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local spike = assert(w:place_preplant { id = "SpikeRock", col = 5, row = 2 })
+	local shell = assert(w:place_preplant { id = "CaltropPumpkin", col = 5, row = 2 })
+	local giant = H.spawn(w, "Gargantuar", 2)
+	giant.x = spike.x + w.board.cw * 0.5
+	H.tick_once(w)
+	H.tick(w, 110 / 60)
+	H.check("巨人一锤同时波及外壳与内层时只扣外壳一次", shell.hp == 3500 and spike.hp == 450)
+	H.tick(w, 170 / 60)
+	H.check("巨人的下一锤可以再次扣除外壳韧性", shell.hp == 3000 and spike.hp == 450)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local spike = assert(w:place_preplant { id = "Caltrop", col = 5, row = 2 })
+	local shell = assert(w:place_preplant { id = "CaltropPumpkin", col = 5, row = 2 })
+	local giant = H.spawn(w, "IronGargantuar", 2)
+	giant.x = spike.x + 5
+	H.tick_once(w)
+	H.check("机械巨人进入碰撞时由外壳承担一次碾压", shell.hp == 3500 and shell.on == spike)
+	H.tick(w, 0.2)
+	H.check("机械巨人持续接触时只保留本次扣血", shell.hp == 3500 and shell.on == spike)
+	giant.x = spike.x + 2 * w.board.cw
+	H.tick_once(w)
+	giant.x = spike.x + 5
+	H.tick_once(w)
+	H.check("机械巨人离开后重新接触才再次扣外壳韧性", shell.hp == 3000 and shell.on == spike)
+end
+
 H.section("迷雾")
 do
 	local fog = require "src.battle.fog"
@@ -1792,6 +1877,9 @@ do
 	local fertilizer_plan = assert(Adventure.plan(25, 24, { 45, 47 }))
 	H.check("未解锁地刺王卡时也提前装载可施肥融合的火焰地刺王",
 		table.concat(Adventure.assets(fertilizer_plan).usePlant, ","):find("FireSpikeRock", 1, true))
+	local ice_plan = assert(Adventure.plan(25, 24, { 29, 47 }))
+	H.check("第 25 关可通过肥料得到寒冰地刺王", table.concat(Adventure.assets(ice_plan).usePlant, ",")
+		:find("IceSpikeRock", 1, true))
 
 	for _, bottom in ipairs({ "Caltrop", "IceShroom" }) do
 		local w = World.new(plan)
@@ -1803,24 +1891,79 @@ do
 			base._removed and w:plant_at(5, 2).kind == "IceCaltrop" and w.sun == plan.sun - price)
 	end
 	for _, sample in ipairs({
-		{ base = "SpikeRock", card = "Jalapeno" },
-		{ base = "JalaSpike", card = "SpikeRock" },
-		{ base = "JalaSpike", fertilizer = true },
+		{ base = "SpikeRock", card = "Jalapeno", result = "FireSpikeRock" },
+		{ base = "JalaSpike", card = "SpikeRock", result = "FireSpikeRock" },
+		{ base = "JalaSpike", fertilizer = true, result = "FireSpikeRock" },
+		{ base = "SpikeRock", card = "IceShroom", result = "IceSpikeRock", price = 150 },
+		{ base = "IceCaltrop", card = "SpikeRock", result = "IceSpikeRock" },
+		{ base = "IceCaltrop", fertilizer = true, result = "IceSpikeRock" },
 	}) do
 		local w = World.new(plan)
 		local base = w:place_preplant { id = sample.base, col = 5, row = 2 }
 		w.fertilizer_stock = 1
-		local price = sample.card and Rules.plants[sample.card].cost or 0
+		local price = sample.price or sample.card and Rules.plants[sample.card].cost or 0
 		local ok
 		if sample.fertilizer then
 			ok = w:fertilize(5, 2)
 		else
 			ok = w:plant(5, 2, sample.card)
 		end
-		H.check("火焰地刺王可经 " .. sample.base .. " 和 " .. (sample.card or "肥料") .. " 生成",
-			ok and base._removed and w:plant_at(5, 2).kind == "FireSpikeRock"
+		H.check(sample.result .. " 可经 " .. sample.base .. " 和 " .. (sample.card or "肥料") .. " 生成",
+			ok and base._removed and w:plant_at(5, 2).kind == sample.result
 			and w.sun == plan.sun - price and w.fertilizer_stock == (sample.fertilizer and 0 or 1))
 	end
+end
+
+do
+	local Adventure = require "src.modes.adventure"
+	local World = require "src.battle.world"
+	local picks = {}
+	for i, card in ipairs(Adventure.cards(33, 34)) do
+		if card.kind == "Caltrop" or card.kind == "Pumpkin" and not card.secondary then
+			picks[#picks + 1] = i
+		end
+	end
+	local plan = assert(Adventure.plan(34, 33, picks))
+	local assets = table.concat(Adventure.assets(plan).usePlant, ",")
+	H.check("从第 34 关起可选齐地刺南瓜的两张材料卡", assets:find("CaltropPumpkin", 1, true))
+	local w = World.new(plan)
+	w.sun = 1000
+	H.check("可在地刺上种南瓜外壳", w:plant(5, 2, "Caltrop") and w:plant(5, 2, "Pumpkin"))
+	local ordinary_shell = assert(w:plant_at(5, 2))
+	local core = ordinary_shell.on
+	H.check("副卡将普通南瓜变成地刺南瓜并保留内层地刺", w:plant(5, 2, "Caltrop", 2)
+		and ordinary_shell._removed and w:plant_at(5, 2).kind == "CaltropPumpkin" and w:plant_at(5, 2).on == core
+		and w.sun == 575)
+	local shell = w:plant_at(5, 2)
+	w.fertilizer_stock = 1
+	H.check("隔着地刺南瓜也能用肥料升级内层地刺", w:fertilize(5, 2)
+		and w:plant_at(5, 2) == shell and shell.on.kind == "SpikeRock" and shell.on.occupant == shell
+		and w.fertilizer_stock == 0)
+	w.cooldowns[3] = 0
+	shell.hp = 2667
+	H.check("外壳受损不足三分之一时拒绝南瓜修补", not w:can_plant(5, 2, "Pumpkin"))
+	shell.hp = 2666
+	H.check("外壳受损超过三分之一时可用南瓜原位修满", w:plant(5, 2, "Pumpkin")
+		and w:plant_at(5, 2) == shell and shell.hp == 4000 and w.sun == 450)
+	local reserved = assert(w:place_preplant { id = "CaltropPumpkin", col = 6, row = 2 })
+	w:place_preplant { id = "Caltrop", col = 7, row = 2 }
+	H.check("手套可把地刺移进闲置外壳并保留两层和韧性", w:move_plant(7, 2, 6, 2)
+		and not w:plant_at(7, 2) and w:plant_at(6, 2) == reserved and reserved.on.kind == "Caltrop"
+		and reserved.on.occupant == reserved and reserved.hp == reserved.max_hp)
+end
+
+for _, sample in ipairs({ { "NightPool", 3, "LilyPad" }, { "Roof", 2, "Pot" } }) do
+	local scene, row, carrier = table.unpack(sample)
+	local level = H.level { scene = scene, deck = { carrier, "SunFlower", "Pumpkin", "Caltrop" } }
+	level.adventure, level.roof_rules = true, scene == "Roof"
+	local w = require("src.battle.world").new(level)
+	local base = H.plant(w, carrier, 4, row)
+	local flower = H.plant(w, "SunFlower", 4, row)
+	H.check(scene .. " 的承托格禁止直接种地刺", not w:can_plant(4, row, "Caltrop"))
+	H.plant(w, "Pumpkin", 4, row)
+	H.check(scene .. " 的南瓜能融合地刺南瓜，内层和底座都留在原格", w:plant(4, row, "Caltrop")
+		and w:plant_at(4, row).kind == "CaltropPumpkin" and w:plant_at(4, row).on == flower
+		and flower.on == base and base.occupant == flower)
 end
 
 do

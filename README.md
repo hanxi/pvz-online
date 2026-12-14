@@ -154,7 +154,7 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
   入场可用 `PVZ_SKIP_INTRO=1` 跳过。
 - **场景几何**：20 个场景（19 张背景；5~7 行、泳池水格、屋顶斜坡），
   `src/core/scenes.lua` + `src/core/board.lua` 提供网格与落点。
-- **数值层**：`src/battle/units.lua` 从 `gen/data/units.lua` 投影 482 植物 / 121 僵尸，
+- **数值层**：`src/battle/units.lua` 从 `gen/data/units.lua` 投影 484 植物 / 121 僵尸，包含配方关闭包与新增的冒险融合植物，
   按 archetype（producer / shooter / instant / wall / platform / support）分派。
 - **产品壳**：主菜单 2×4 入口（开始/继续/图鉴/商店/花园/成就/联机/设置）
   → 选关（297 张卡、分页、通关标记）→ 战斗 → 结算（下一关 / 重试 / 返回）。

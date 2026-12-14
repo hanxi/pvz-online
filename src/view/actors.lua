@@ -83,16 +83,21 @@ function Actors:appearance(kind)
 	if got ~= nil then
 		return got or nil
 	end
-	local art = sprites.get(kind)
+	local art_kind = kind
+	local fallback = Rules.plant_art_fallback[kind]
+	if fallback and not rigs[kind] and not sprites.known(kind) then
+		art_kind = fallback
+	end
+	local art = sprites.get(art_kind)
 	local w, h = 0, 0
 	if art then
-		w, h = sprites.size(kind)
+		w, h = sprites.size(art_kind)
 	end
-	if rigs[kind] then
+	if rigs[art_kind] then
 		got = { rig = true, sprite = art, w = w, h = h }
 	elseif art then
 		got = { sprite = art, w = w, h = h }
-	elseif sprites.known(kind) then
+	elseif sprites.known(art_kind) then
 		return nil      -- 图集里有，但所在包本帧还没上：不要缓存成“无外观”
 	else
 		got = false
@@ -138,7 +143,10 @@ function Actors:plant_actor(plant)
 	local actor = self.plants[plant.id]
 	if not actor or actor.kind ~= plant.kind then
 		local h = self:height_for(plant.kind, plant.layer)
-		local art = plant.kind == "SilverCabbage" and not rigs[plant.kind] and "Cabbagepult" or plant.kind
+		local art = plant.kind
+		if not rigs[art] then
+			art = Rules.plant_art_fallback[art] or (art == "SilverCabbage" and "Cabbagepult") or art
+		end
 		local r = make_rig(art, h)
 		if not r then
 			return nil

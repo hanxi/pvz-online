@@ -110,6 +110,18 @@ if rigs.SpikeRock then
 	check("地刺王扎胎结束后恢复待机动作", rock.state == "idle")
 end
 
+if rigs.SpikeRock and rigs.Pumpkin then
+	local layer_actors = require("src.view.actors").new()
+	local spike = { id = 1, kind = "IceSpikeRock", anim = "attack", spike_attack_age = 20 / 60 }
+	local shell = { id = 2, kind = "CaltropPumpkin", anim = "idle", layer = "Pumpkin" }
+	layer_actors:update({ plants = { spike, shell }, zombies = {} }, 1 / 60)
+	local core_actor = layer_actors.plants[spike.id]
+	local shell_actor = layer_actors.plants[shell.id]
+	check("缺融合外观时仍可绘制寒冰地刺王攻击和地刺南瓜待机",
+		core_actor and core_actor.rig.state == "attack" and core_actor.rig.time == spike.spike_attack_age
+		and shell_actor and shell_actor.rig.state == "idle")
+end
+
 if rigs.PolevaulterZombie then
 	local pole_actors = require("src.view.actors").new()
 	local pole = { id = 1, kind = "PolevaulterZombie", state = "vault", pole_jump_time = 1.4,

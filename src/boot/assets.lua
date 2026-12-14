@@ -261,6 +261,9 @@ function M.level_need(stage_id, authored)
 	end
 	for _, id in ipairs(ids) do
 		local info = s.entities and s.entities[id]
+		if not info and s.entities and ok_rules then
+			info = s.entities[Rules.plant_art_fallback[id]]
+		end
 		if info then
 			for _, name in ipairs(info.bundles or {}) do
 				add_bundle(name)

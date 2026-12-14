@@ -702,6 +702,20 @@ function World:plant_fusion(existing, kind)
 	if result then
 		return existing, result
 	end
+	if self.level.adventure then
+		local shell = existing
+		while shell and shell.layer == "Fly" do shell = shell.on end
+		if shell and shell.kind == "CaltropPumpkin" then
+			if kind == "Pumpkin" and shell.hp * 3 < shell.max_hp * 2 then
+				return shell, shell.kind
+			end
+			local core = shell.on
+			if core and Rules.spike_attacks[core.kind] then
+				result = upgrade_result(self.level, core, kind)
+				if result then return core, result end
+			end
+		end
+	end
 	if self.level.adventure and kind == "Umbrellaleaf" and existing then
 		-- 空花盆先承托叶子。上层没有配方时，才允许融合下方的普通花盆。
 		local occupied = existing.layer == "Default"
@@ -731,6 +745,12 @@ function World:gift_candidates(col, row)
 		end
 	end
 	return options
+end
+
+function World:empty_spike_shell(top, kind)
+	if not Rules.spike_attacks[kind] then return nil end
+	while top and top.layer == "Fly" do top = top.on end
+	if top and top.kind == "CaltropPumpkin" and not top.on then return top end
 end
 
 -- free=true 时跳过阳光/冷却/传送带：只校验格子与层叠（手套移动用）。
@@ -765,6 +785,7 @@ function World:can_plant(col, row, kind, free, slot)
 	local existing = self.grid[key]
 	local layer = def.layer or "Default"
 	local fusion_target, upgrade = self:plant_fusion(existing, kind)
+	local planting_def = upgrade and Rules.plants[upgrade] or def
 	local partner
 	if self.level.adventure and kind == "CobCannon" then
 		partner = cannon_partner(self, col, row)
@@ -778,12 +799,13 @@ function World:can_plant(col, row, kind, free, slot)
 	if (upgrade or partner) and base.on and PLATFORM_LAYER[base.on.layer] then
 		carrier = base.on
 	end
-	if self.level.roof_rules and def.stack and not carrier then
-		local lower = existing
-		while lower and lower.layer ~= "Pot" do
-			lower = lower.on
+	if planting_def.stack and not carrier then
+		local support_layer = self.level.roof_rules and "Pot" or self.board:is_water(row, col) and "Lily"
+		if support_layer then
+			local lower = existing
+			while lower and lower.layer ~= support_layer do lower = lower.on end
+			carrier = lower
 		end
-		carrier = lower
 	end
 	if existing and existing.cannon_ready_at then
 		return false, "玉米炮占用两个格子"
@@ -808,7 +830,7 @@ function World:can_plant(col, row, kind, free, slot)
 	end
 
 	if kind ~= "PresentZombie" then
-		local ok, reason = terrain_ok(self, col, row, upgrade and Rules.plants[upgrade] or def, carrier)
+		local ok, reason = terrain_ok(self, col, row, planting_def, carrier)
 		if not ok then
 			return false, reason
 		end
@@ -846,7 +868,7 @@ function World:can_plant(col, row, kind, free, slot)
 			if chain_has_layer(existing, layer) then
 				return false, "这里有植物了"
 			end
-		elseif not carrier then
+		elseif not carrier and not self:empty_spike_shell(existing, kind) then
 			return false, "这里有植物了"
 		end
 	end
@@ -1012,6 +1034,10 @@ local function upgrade_plant(self, existing, kind)
 end
 
 function World:fuse_plant(existing, material, result)
+	if existing.kind == "CaltropPumpkin" and result == existing.kind then
+		existing.hp = existing.max_hp
+		return existing
+	end
 	local plant = upgrade_plant(self, existing, result)
 	if result == "SunShroom" then
 		-- 一张向日葵卡融合本格里所有兼容的小喷菇。其他密植株和承托层继续留在链上。
@@ -1272,6 +1298,22 @@ function World:use_equipment(col, row, slot)
 	return true
 end
 
+function World:seat_spike_under_shell(plant, shell)
+	plant.on, plant.occupant, shell.on = nil, shell, plant
+	for i, placed in ipairs(self.plants) do
+		if placed == plant then
+			table.remove(self.plants, i)
+			break
+		end
+	end
+	for i, placed in ipairs(self.plants) do
+		if placed == shell then
+			table.insert(self.plants, i, plant)
+			break
+		end
+	end
+end
+
 function World:plant(col, row, kind, slot)
 	local ok, reason, cost, cooldown_key, gift = self:can_plant(col, row, kind, false, slot)
 	if not ok then
@@ -1378,14 +1420,17 @@ function World:plant(col, row, kind, slot)
 		end
 	end
 	self.next_id = self.next_id + 1
-	self.plants[#self.plants + 1] = plant
+	local shell = self:empty_spike_shell(existing, kind)
+	if shell then
+		self:seat_spike_under_shell(plant, shell)
+	else
+		self.plants[#self.plants + 1] = plant
+		if on then on.occupant = plant end
+		self.grid[key] = plant
+	end
 	if plant.kind == MACHINE_NUT then
 		self.machine_nut_count = self.machine_nut_count + 1
 	end
-	if on then
-		on.occupant = plant
-	end
-	self.grid[key] = plant
 	if plant.span_cells then
 		self.grid[plant.span_cells[2]] = plant
 	end
@@ -1437,6 +1482,15 @@ local function can_fertilize_cattail(self, plant)
 	return self.level.cattail_unlocked and plant and plant.kind == "LilyPad" and not plant.occupant
 end
 
+function World:fertilizer_target(top)
+	local shell = top
+	while shell and shell.layer == "Fly" do shell = shell.on end
+	if shell and shell.kind == "CaltropPumpkin" and shell.on and Rules.spike_attacks[shell.on.kind] then
+		return shell.on
+	end
+	return top
+end
+
 function World:can_fertilize(col, row)
 	if not self.fertilizer_stock or self.fertilizer_stock <= 0 or self.state ~= "playing" then
 		return false
@@ -1446,6 +1500,8 @@ function World:can_fertilize(col, row)
 		return false
 	end
 	local top = self:plant_at(col, row)
+	local upgrade_target = self:fertilizer_target(top)
+	local upgrade = upgrade_target and FERTILIZER_UPGRADES[upgrade_target.kind]
 	local plant = top
 	while plant do
 		if plant.hp < plant.max_hp or (plant.chew_cd or 0) > 0 or (plant.magnet_timer or 0) > 0
@@ -1455,7 +1511,7 @@ function World:can_fertilize(col, row)
 			or (plant.kind == "SunShroom" and not plant.sun_shroom_mature)
 			or can_fertilize_cattail(self, plant)
 			or (plant.kind == "PotatoMine" and not plant.armed)
-			or (plant == top and FERTILIZER_UPGRADES[plant.kind]) then
+			or (plant == upgrade_target and upgrade and Rules.plants[upgrade]) then
 			return true
 		end
 		plant = plant.on
@@ -1498,9 +1554,10 @@ function World:fertilize(col, row)
 		end
 		plant = plant.on
 	end
-	local upgrade = FERTILIZER_UPGRADES[top.kind]
-	if upgrade then
-		upgrade_plant(self, top, upgrade)
+	local upgrade_target = self:fertilizer_target(top)
+	local upgrade = FERTILIZER_UPGRADES[upgrade_target.kind]
+	if upgrade and Rules.plants[upgrade] then
+		upgrade_plant(self, upgrade_target, upgrade)
 	elseif can_fertilize_cattail(self, top) then
 		if top.lily_crop == "DoomShroom" then
 			self:remove_plant(top, "upgrade")
@@ -1565,15 +1622,18 @@ function World:move_plant(from_col, from_row, to_col, to_row)
 		end
 		self.grid[from_col * 100 + from_row] = below
 
-		plant.on = existing
-		if existing then
-			existing.occupant = plant
-		end
 		plant.col = to_col
 		plant.row = to_row
 		plant.x = self.board:col_center(to_col)
 		plant.y = self.board:row_bottom(to_row)
-		self.grid[to_key] = plant
+		local shell = self:empty_spike_shell(existing, plant.kind)
+		if shell then
+			self:seat_spike_under_shell(plant, shell)
+		else
+			plant.on = existing
+			if existing then existing.occupant = plant end
+			self.grid[to_key] = plant
+		end
 	end
 	if (self.level.glove_cd or 0) > 0 then
 		self.glove_timer = self.level.glove_cd
@@ -1824,7 +1884,7 @@ local function find_target(self, zombie, rows, def)
 	for i = 1, b.n do
 		local plant = b[i]
 		if plant.hp > 0 and targetable(plant)
-			and not Rules.spike_attacks[plant.kind] then
+			and not Rules.spike_attacks[plant.kind] and plant.kind ~= "CaltropPumpkin" then
 			local front = plant.x * facing
 			local gap = zombie.x * facing - front
 			if gap >= -20 and gap <= Rules.zombie_attack_range + 14 then
@@ -1972,6 +2032,32 @@ local function damage_plant(self, plant, damage, reason)
 			self:mine_blast(plant, 500)
 		end
 	end
+end
+
+function World:damage_spike_shell(shell, per_tire)
+	-- 碾压走外壳回调，同次更新只扣一次。地刺王扎胎直接扣韧性。
+	if per_tire or shell.crushed_at ~= self.time then
+		if not per_tire then shell.crushed_at = self.time end
+		damage_plant(self, shell, Rules.spike_shell_damage, "zombie_damage")
+		if shell.hp <= 0 then
+			emit(self, { type = "plant_eaten", kind = shell.kind, x = shell.x, y = shell.y })
+			self:remove_plant(shell, "zombie_damage", true)
+		end
+	end
+end
+
+function World:protect_spike(plant, per_tire)
+	if not (Rules.spike_attacks[plant.kind] or CRUSH_DAMAGE_SPIKES[plant.kind]
+		or plant.kind == "CaltropNut" or plant.kind == "CaltropPot" or plant.kind == "CornCaltrop") then
+		return false
+	end
+	local shell = plant.occupant
+	while shell and shell.layer ~= "Pumpkin" do shell = shell.occupant end
+	if shell and shell.kind == "CaltropPumpkin" and shell.hp > 0 and not shell._removed then
+		self:damage_spike_shell(shell, per_tire)
+		return true
+	end
+	return false
 end
 
 local function kill_zombie(self, zombie, reason, normal_death)
@@ -5265,13 +5351,12 @@ end
 
 function World:resolve_spike_attack(plant, def)
 	local cx, cy, half_width, half_height = self:plant_collision_box(plant, nil, Rules.spike_attack_query)
-	local punctured = false
+	local exposed_puncture = false
 	for i = 1, #self.zombies do
 		local zombie = self.zombies[i]
 		local vehicle = Rules.zombies[zombie.kind]
 		if hostile(zombie) and zombie.row == plant.row and vehicle.vehicle
 			and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
-			punctured = true
 			if zombie.kind == "SuperDriver" and zombie.hp > zombie.max_hp / 2 then
 				damage_zombie(self, zombie, zombie.max_hp // 2, "spike")
 			elseif zombie.basketballs then
@@ -5282,14 +5367,18 @@ function World:resolve_spike_attack(plant, def)
 			elseif vehicle.ice_rider then
 				kill_zombie(self, zombie, "spike")
 			end
-			if def.spike_rock then
-				damage_plant(self, plant, 50, "zombie_damage")
+			if not self:protect_spike(plant, def.spike_rock) then
+				exposed_puncture = true
+				if def.spike_rock then
+					damage_plant(self, plant, 50, "zombie_damage")
+				end
 			end
 		end
 	end
 
 	-- 扎胎后再查找刺击目标，寒冰和火焰地刺使用贴近脚底的伤害框。
 	local ice = plant.kind == "IceCaltrop"
+	local ice_rock = plant.kind == "IceSpikeRock"
 	local heat = plant.kind == "JalaSpike" or plant.kind == "FireSpikeRock"
 	if ice or plant.kind == "JalaSpike" then
 		cx, cy, half_width, half_height = self:plant_collision_box(plant, nil, Rules.elemental_caltrop_damage_query)
@@ -5304,13 +5393,16 @@ function World:resolve_spike_attack(plant, def)
 			if not killed then
 				if ice then
 					add_freeze_value(self, zombie, 10)
+				elseif ice_rock then
+					apply_cold(zombie, 15)
+					add_freeze_value(self, zombie, 5)
 				elseif heat then
 					apply_red_heat(zombie)
 				end
 			end
 		end
 	end
-	if punctured and (not def.spike_rock or plant.hp <= 0) then
+	if exposed_puncture and (not def.spike_rock or plant.hp <= 0) then
 		emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
 		self:remove_plant(plant, "zombie_damage", true)
 	end
@@ -7236,14 +7328,20 @@ local function gargantuar_plant_cells(self, zombie, cx, cy, hits)
 		if has_target then
 			-- 落锤取受影响格的各层。格内有抗压植物时，原版跳过该格的睡莲。
 			plant = top
+			local spike_shell
 			while plant do
 				if plant.hp > 0 and targetable(plant, true) and not Rules.plants[plant.kind].air and not seen[plant]
 					and not (keep_lily and plant.layer == "Lily") then
-					hits[#hits + 1] = plant
+					if plant.kind == "CaltropPumpkin" then
+						spike_shell = plant
+					else
+						hits[#hits + 1] = plant
+					end
 					seen[plant] = true
 				end
 				plant = next_in_smash_cell(plant, col)
 			end
+			if spike_shell then hits[#hits + 1] = spike_shell end
 		end
 	end
 	return false
@@ -7272,13 +7370,17 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 		gargantuar_plant_cells(self, zombie, cx, cy, hits)
 		for _, plant in ipairs(hits) do
 			if not plant._removed then
-				local damage = gargantuar_crush_resistant(plant) and 500 or CRUSH_DAMAGE_SPIKES[plant.kind] and 50
-				if damage then
-					damage_plant(self, plant, damage, "zombie_damage")
-				end
-				if not damage or plant.hp <= 0 then
-					emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
-					self:remove_plant(plant, "zombie_damage", true)
+				if plant.kind == "CaltropPumpkin" then
+					self:damage_spike_shell(plant)
+				elseif not self:protect_spike(plant) then
+					local damage = gargantuar_crush_resistant(plant) and 500 or CRUSH_DAMAGE_SPIKES[plant.kind] and 50
+					if damage then
+						damage_plant(self, plant, damage, "zombie_damage")
+					end
+					if not damage or plant.hp <= 0 then
+						emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
+						self:remove_plant(plant, "zombie_damage", true)
+					end
 				end
 			end
 		end
@@ -7302,15 +7404,28 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 	return true
 end
 
+function World:remember_spike_contact(zombie, plant, contacts)
+	contacts = contacts or {}
+	contacts[#contacts + 1] = plant.id
+	if zombie.spike_contacts then
+		for _, id in ipairs(zombie.spike_contacts) do
+			if id == plant.id then return contacts, false end
+		end
+	end
+	return contacts, true
+end
+
 function World:crush_plants_in_contact(zombie, row, spikes_only)
 	local contacts
+	local shells
 	local submarine = zombie.kind == "SubmarineZombie"
 	local driver = Rules.zombies[zombie.kind].ice_rider
 	local bobsled = zombie.kind == "SuperDriver"
+	local iron_giant = zombie.kind == "IronGargantuar"
 	local x = zombie.x
 	local reach = Rules.zombie_attack_range + 14
 	local cx, cy, half_width, half_height
-	if driver or submarine or spikes_only or zombie.kind == "IronGargantuar" then
+	if driver or submarine or spikes_only or iron_giant then
 		cx, cy, half_width, half_height = self:zombie_collision_box(zombie)
 	end
 	for i = row and row.n or 0, 1, -1 do
@@ -7320,21 +7435,15 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 			local clip = (driver or submarine or spikes_only) and Rules.spike_attacks[plant.kind]
 			if clip then
 				if boxes_overlap(cx, cy, half_width, half_height, self:plant_collision_box(plant, nil, clip.trigger)) then
-					contacts = contacts or {}
-					contacts[#contacts + 1] = plant.id
-					local previous = zombie.spike_contacts
-					if previous then
-						for _, id in ipairs(previous) do
-							if id == plant.id then goto next_plant end
-						end
-					end
-					self:start_spike_attack(plant)
+					local entered
+					contacts, entered = self:remember_spike_contact(zombie, plant, contacts)
+					if entered then self:start_spike_attack(plant) end
 				end
 				goto next_plant
 			end
 			if spikes_only then goto next_plant end
 			local contact
-			if zombie.kind == "IronGargantuar" then
+			if iron_giant then
 				contact = boxes_overlap(cx, cy, half_width, half_height, self:plant_collision_box(plant))
 				if not contact and plant.span_cells then
 					local other_x = self.board:col_center(plant.span_cells[2] // 100)
@@ -7348,7 +7457,17 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 				end
 				contact = gap >= -20 and gap <= reach
 			end
-			if contact and not def.air and (not submarine or not def.caltrop) then
+			if contact and iron_giant and def.caltrop then
+				local entered
+				contacts, entered = self:remember_spike_contact(zombie, plant, contacts)
+				if not entered then goto next_plant end
+			end
+			if contact and plant.kind == "CaltropPumpkin" then
+				if not driver and not submarine then
+					shells = shells or {}
+					shells[#shells + 1] = plant
+				end
+			elseif contact and not def.air and (not submarine or not def.caltrop) then
 				local damage
 				if def.caltrop and (driver or def.spike_rock) then
 					-- 黄油地刺使用独立的接触控制，没有地刺的扎胎事件。
@@ -7356,15 +7475,11 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 						goto next_plant
 					end
 					if def.spike_rock then
-						-- 存活的车或地刺王重新接触后才能再次结算。
-						contacts = contacts or {}
-						contacts[#contacts + 1] = plant.id
-						if zombie.spike_contacts then
-							for _, id in ipairs(zombie.spike_contacts) do
-								if id == plant.id then
-									goto next_plant
-								end
-							end
+						-- 走旧扎胎入口的地刺王仍只在重新接触时扣血。
+						if not iron_giant then
+							local entered
+							contacts, entered = self:remember_spike_contact(zombie, plant, contacts)
+							if not entered then goto next_plant end
 						end
 						damage = driver and 50 or 150
 					end
@@ -7383,12 +7498,14 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 					damage = 500
 					zombie.x = zombie.x + self.board.cw / 1.35
 				end
-				if damage then
-					damage_plant(self, plant, damage, "zombie_damage")
-				end
-				if not damage or plant.hp <= 0 then
-					emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
-					self:remove_plant(plant, "zombie_damage", true)
+				if def.spike_rock or not self:protect_spike(plant) then
+					if damage then
+						damage_plant(self, plant, damage, "zombie_damage")
+					end
+					if not damage or plant.hp <= 0 then
+						emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
+						self:remove_plant(plant, "zombie_damage", true)
+					end
 				end
 				if zombie.state == "die" then
 					break
@@ -7398,6 +7515,11 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 		::next_plant::
 	end
 	zombie.spike_contacts = contacts
+	if shells then
+		for _, shell in ipairs(shells) do
+			if not shell._removed then self:damage_spike_shell(shell) end
+		end
+	end
 end
 
 function World:crush_duel_targets(zombie, row, dt)

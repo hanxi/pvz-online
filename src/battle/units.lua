@@ -1,4 +1,4 @@
--- 实体数值层：把 gen/data/units.lua（482 植物 / 121 僵尸）投影成运行时数值表。
+-- 实体数值层：把 gen/data/units.lua 的配方关和冒险实体投影成运行时数值表。
 --
 -- 为什么从生成物投影而不是手写：
 --   客户端 plant-stats / zombie-stats 里已经有 cost/cd/hp/dmg/interval/produce/tags
@@ -118,6 +118,9 @@ end
 
 -- 单个植物的 archetype；输出顺序即优先级
 function M.archetype_of(p)
+	if p.id == "CaltropPumpkin" then
+		return "wall"
+	end
 	if num(p.produce, 0) > 0 or p.id == "SunSeaShroom" then
 		return "producer"
 	end
@@ -194,7 +197,7 @@ local function project_plant(id, p)
 		stack = (p.layer == "Pumpkin") or (not layer_known and env["可以叠种"] == true),
 		dense = env["合理密植"] == true,
 		blocks_vault = contains_id(p.bodySize, "高耸") or id == "TallNut",
-		low_profile = p.bodySize == "低矮",
+		low_profile = p.bodySize == "低矮" or id == "CaltropPumpkin",
 		giant = p.bodySize == "巨型",
 	}
 
@@ -272,7 +275,7 @@ local function project_plant(id, p)
 	end
 
 	-- 特殊非 instant 植物：寒冰菇/魅惑菇/咖啡豆仍走 effect 字段，但不进 explode。
-	if def.effect == "freeze" and arch ~= "instant" and id ~= "IceCaltrop" then
+	if def.effect == "freeze" and arch ~= "instant" and not def.caltrop then
 		def.fuse = 1.5
 	end
 

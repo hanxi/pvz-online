@@ -1,7 +1,7 @@
 -- 战斗数值表（纯数据，禁止 require soluna，便于无头测试）。
 --
 -- 数值来源：
---   * 482 植物 / 121 僵尸的 cost/cd/hp/dmg/interval/produce/tags、hp/armor/speedCells/
+--   * 植物的 cost/cd/hp/dmg/interval/produce/tags、僵尸的 hp/armor/speedCells/
 --     summonLevel/summonWeight 全部由 src/battle/units.lua 从 gen/data/units.lua 投影；
 --   * 5 个 M1 时手调过的植物在这里覆盖视觉标定值（嘴管偏移、首发节奏、子弹族）。
 -- gen/data/units.lua 缺失时（没跑 make data）退回到 M1 手写表，老关卡仍能跑。
@@ -147,6 +147,9 @@ Rules.plant_shadow_boxes = {
 	WallNut = { -0.00537, 0.52661, 1.05363, 1.22217 },
 	TallNut = { -0.11472, 0.46767, 1.21467, 1.23530 },
 	Pumpkin = { 0, 0.09069, 1.37251, 0.67222 },
+	CaltropPumpkin = { 0, -0.13071, 1.37251, 0.67222 },
+	SpikeRock = { -0.00270, 0.25745, 1.28980, 1.23221 },
+	IceSpikeRock = { -0.00270, 0.25745, 1.28980, 1.23221 },
 	PeaShooter = { -0.02534, 0.37683, 1.02843, 1.00446 },
 	SunFlower = { -0.08704, 0.42318, 1.02842, 1.07421 },
 	TwinFlower = { -0.03096, 0.47212, 1.12794, 1.21344 },
@@ -214,9 +217,12 @@ do
 	}
 	Rules.spike_attacks = {
 		Caltrop = caltrop, IceCaltrop = caltrop, JalaSpike = caltrop,
-		SpikeRock = rock, FireSpikeRock = rock,
+		SpikeRock = rock, FireSpikeRock = rock, IceSpikeRock = rock,
 	}
 end
+Rules.spike_shell_damage = 500
+-- 冒险数值来自配表，美术缺失时沿用当前项目中已装载的同类骨架。
+Rules.plant_art_fallback = { CaltropPumpkin = "Pumpkin", IceSpikeRock = "SpikeRock" }
 Rules.snorkel_bites = { 40 / 60, 90 / 60 }
 Rules.trident = { release = 41 / 60, gravity = 9.81, row_height = 1.56 }
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }
@@ -306,7 +312,9 @@ Rules.lawn_fusions = {
 	PotatoMine = { PeaShooter = "PeaMine", WallNut = "PotatoNut" },
 	Caltrop = { IceShroom = "IceCaltrop", Jalapeno = "JalaSpike" },
 	IceShroom = { Caltrop = "IceCaltrop" },
-	SpikeRock = { Jalapeno = "FireSpikeRock" },
+	Pumpkin = { Caltrop = "CaltropPumpkin" },
+	SpikeRock = { IceShroom = "IceSpikeRock", Jalapeno = "FireSpikeRock" },
+	IceCaltrop = { SpikeRock = "IceSpikeRock" },
 	JalaSpike = { SpikeRock = "FireSpikeRock" },
 	ThreePeater = { Jalapeno = "DarkThreePeater", TorchWood = "ThreeTorch" },
 	Jalapeno = { ThreePeater = "DarkThreePeater" },
@@ -314,7 +322,7 @@ Rules.lawn_fusions = {
 }
 Rules.fertilizer_upgrades = {
 	WallNut = "TallNut", FumeShroom = "GloomShroom", Caltrop = "SpikeRock",
-	JalaSpike = "FireSpikeRock", DarkThreePeater = "ThreePeater",
+	IceCaltrop = "IceSpikeRock", JalaSpike = "FireSpikeRock", DarkThreePeater = "ThreePeater",
 }
 
 if Units.rebuild() then
