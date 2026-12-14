@@ -6,6 +6,7 @@
 
 本页的勾选记录 Lua 项目已具备的行为。与融合版 4.1 比对时，使用
 [APK 取证与验收规则](fusion-4.1-rules.md)和[逐关排查表](fusion-4.1-level-audit.md)。
+冒险的运行入口、验收范围和留待核对的差异见[冒险模式交接](adventure-handoff.md)。
 
 ## 1. 真值与入口
 
