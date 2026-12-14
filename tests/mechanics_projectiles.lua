@@ -745,6 +745,43 @@ do
 end
 
 do
+	local function cast()
+		local w = H.world { scene = "Roof" }
+		local cabbage = w:place_preplant { id = "GoldCabbage", row = 2, col = 2 }
+		local target = z(w, "BucketZombie", 3, 9)
+		target.freeze_timer = 6
+		w:release_gold_power(cabbage, Rules.plants.GoldCabbage)
+		return w, target
+	end
+
+	for _, body in ipairs({ 300, 301 }) do
+		local w, target = cast()
+		local blocker = z(w, "DoorZombie", 3, 8)
+		blocker.x = target.x - 0.6 * w.board.cw
+		blocker.hp = blocker.armor2_hp + body
+		blocker.max_hp = blocker.hp
+		for _ = 1, 110 do w:update_projectiles(1 / 60) end
+		H.check("大招先打到同路拦截者，原目标不扣血 " .. body,
+			hp_lost(target) == 0 and #w.projectiles == 0)
+		if body == 300 then
+			H.eq("本体恰好 300 时斩杀持门僵尸", blocker.state, "die")
+		else
+			H.check("本体超过 300 时扣 160，铁门保持完好",
+				blocker.armor2_hp == 1100 and blocker.hp == blocker.armor2_hp + 141)
+		end
+	end
+
+	local w, target = cast()
+	target.x = w.board:col_center(2)
+	for _ = 1, 110 do w:update_projectiles(1 / 60) end
+	local hits = 0
+	for _, event in ipairs(w.events) do
+		if event.type == "hit" and event.kind == "gold_cabbage" then hits = hits + 1 end
+	end
+	H.check("金卷心菜大招落空只产生一次落地特效", hits == 1 and #w.projectiles == 0 and hp_lost(target) == 0)
+end
+
+do
 	local w = H.world({ scene = "Roof" })
 	local melon = w:place_preplant { id = "Melonpult", row = 3, col = 2 }
 	local umbrella = w:place_preplant { id = "CabbageUmbrella", row = 3, col = 4 }

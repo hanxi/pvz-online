@@ -2861,7 +2861,7 @@ do
 	end
 	H.tick(w, 49 * dt)
 	H.check("金卷心菜斩杀普僵和持门者，铁桶先扣本次投掷伤害",
-		walker.state == "die" and shield.state == "die" and bucket.armor_hp == 1020)
+		walker.state == "die" and shield.state == "die" and bucket.armor_hp == 940)
 end
 
 do

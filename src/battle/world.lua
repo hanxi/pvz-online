@@ -4221,18 +4221,12 @@ end
 
 local function aim_lob(self, shot, target, duration)
 	local board = self.board
-	local x, y = target.x, target.y
-	local close = false
-	if shot.lob_flight then
-		-- ColliderPosition 是碰撞框顶边中心，屋顶的高度差也参与近身判定。
-		local cx, cy, _, height = self:lob_body_box(target)
-		x, y = cx, board:physics_y(target.x, cy - height / 2)
-		local dx = (x - shot.x) * 1.35 / board.cw
-		local dy = (y - board:physics_y(shot.x, shot.y)) * board:unity_row_height() / board.ch
-		close = dx * dx + dy * dy < 1.5 ^ 2
-	else
-		close = in_circle(self, { x = x, y = y - board.ch * 0.45 }, shot, 1.5 / 1.35)
-	end
+	-- ColliderPosition 是碰撞框顶边中心，屋顶的高度差也参与近身判定。
+	local x, cy, _, height = self:lob_body_box(target)
+	local y = board:physics_y(target.x, cy - height / 2)
+	local dx = (x - shot.x) * 1.35 / board.cw
+	local dy = (y - board:physics_y(shot.x, shot.y)) * board:unity_row_height() / board.ch
+	local close = dx * dx + dy * dy < 1.5 ^ 2
 	local travel = shot.kind ~= "gold_bomb" and close and 0.1 or duration or 1.5
 	if target.state == "walk" and not target.reroute_row and not target.garlic_wait and not target.ladder_target
 		and not target.roll_stopped and not target.brain_bite_timer
@@ -4242,13 +4236,11 @@ local function aim_lob(self, shot, target, duration)
 		local speed = zombie_walk_speed(self, target, def, cold, zombie_rage(target, def))
 		x = x + travel * speed * (target.moving_right and 1 or -1)
 	end
-	if shot.lob_flight then
-		-- 预判使用当前纵速。刚进入坡面时，僵尸的身体还未追上地面高度。
-		if target.roof_shadow_y then
-			y = y + (roof_shadow_target(board, target) - target.roof_shadow_y) * travel
-		end
-		y = y - board:physics_y(x, 0)
+	-- 预判使用当前纵速。刚进入坡面时，僵尸的身体还未追上地面高度。
+	if target.roof_shadow_y then
+		y = y + (roof_shadow_target(board, target) - target.roof_shadow_y) * travel
 	end
+	y = y - board:physics_y(x, 0)
 	-- 以发射时的位置和速度算落点，后续击退或冻结只影响僵尸。
 	aim_arc(shot, { id = target.id, x = x, y = y, row = target.row }, travel)
 end
@@ -4465,11 +4457,15 @@ end
 
 function World:release_gold_power(plant, def)
 	if plant.kind == "GoldCabbage" then
+		local spec, board = Rules.gold_cabbage, self.board
+		local x = plant.x + spec.muzzle_x * board.cw / 1.35
+		local y = board:physics_y(plant.x, plant.y) - spec.muzzle_y * board.ch / board:unity_row_height()
 		for _, z in ipairs(self.zombies) do
 			if lob_target(z) and z.state ~= "thrown" then
-				local shot = launch_arc(self, "gold_cabbage", plant, z, def.dmg)
-				shot.execution, shot.fixed_lob = 300, true
-				aim_lob(self, shot, z)
+				local shot = launch_arc(self, "gold_cabbage", plant, z, def.dmg * 2)
+				shot.x, shot.y = x, y - board:physics_y(x, 0)
+				shot.execution, shot.lob_flight = spec.execution, true
+				aim_lob(self, shot, z, spec.flight)
 			end
 		end
 	else
@@ -6168,7 +6164,7 @@ function World:hit_lob_landing(p, landing)
 	local direct, distance
 	for _, zombie in ipairs(self.zombies) do
 		if zombie.row == landing.row and zombie.state ~= "thrown" and lob_target(zombie)
-			and (p.kind == "cabbage" or p.fixed_lob or not submerged(self, zombie)) then
+			and (p.kind == "cabbage" or not submerged(self, zombie)) then
 			local gap = landing.x - zombie.x
 			if gap >= -14 and gap <= 34 and (not direct or math.abs(gap) < distance) then
 				direct, distance = zombie, math.abs(gap)
@@ -6516,7 +6512,7 @@ function World:update_projectiles(dt)
 				p.x = p.start_x + (target.x - p.start_x) * t
 				local ty = target.y - board.ch * 0.45
 				local lift = 4
-				if p.kind == "melon" or p.kind == "cabbage" or p.fixed_lob then
+				if p.kind == "melon" or p.kind == "cabbage" then
 					lift = THROW_GRAVITY / 2 * p.travel^2
 				elseif p.kind == "trident" then
 					lift = Rules.trident.gravity / (2 * Rules.trident.row_height) * p.travel^2
@@ -6533,7 +6529,7 @@ function World:update_projectiles(dt)
 			if t == 1 then
 				if p.kind == "melon" then
 					melon_impact(self, p, self:hit_lob_landing(p, target))
-				elseif p.kind == "cabbage" or p.fixed_lob then
+				elseif p.kind == "cabbage" then
 					self:hit_lob_landing(p, target)
 				elseif p.kind == "cannon" then
 					for index = 1, #self.zombies do
@@ -8973,7 +8969,7 @@ function World:hash()
 			end
 			if p.kind == "cannon" then
 				mix(q(p.arc_target.y))
-			elseif p.kind == "melon" or p.kind == "cabbage" or p.kind == "gold_bomb" or p.kind == "trident" or p.fixed_lob then
+			elseif p.kind == "melon" or p.kind == "cabbage" or p.kind == "gold_bomb" or p.kind == "trident" then
 				mix(q(p.arc_target.x))
 				mix(q(p.arc_target.y))
 				if p.kind == "melon" then

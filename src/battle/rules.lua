@@ -200,6 +200,7 @@ Rules.gold_casts = {
 	GoldCabbage = { anim = "supershoot", release = { 19 / 60 }, duration = 1 },
 	GoldCorn = { anim = "shoot3", release = { 39 / 60, 48 / 60, 57 / 60, 66 / 60 }, duration = 81 / 60 },
 }
+Rules.gold_cabbage = { flight = 1.5, muzzle_x = -0.1617, muzzle_y = 1.2408, execution = 300 }
 Rules.gold_bomb = { flight = 1.5, muzzle_x = 0.0264, muzzle_y = 0.9702 }
 Rules.throwing_gargantuars = { Gargantuar = true, RedGargantuar = true }
 Rules.ice_road = {
