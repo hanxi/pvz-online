@@ -61,6 +61,50 @@ do
 	H.check("冷却结束可再移", w:can_move_plant(4, 2, 5, 1) == true)
 end
 
+H.section("冒险开场卡牌冷却")
+do
+	local Adventure = require "src.modes.adventure"
+	local World = require "src.battle.world"
+	local durations = { EndoFlame = 50, TallNut = 50, GloomShroom = 30, SpikeRock = 50,
+		CattailPlant = 50, CobCannon = 50, CherryBomb = 0 }
+	local picks = {}
+	for index, card in ipairs(Adventure.cards(43, 44)) do
+		if durations[card.kind] and (not card.secondary or card.kind == "EndoFlame") then
+			picks[#picks + 1] = index
+		end
+	end
+	local level = assert(Adventure.plan(44, 43, picks))
+	local w = World.new(level)
+	w.wave_clock.countdown = 3600
+	local flame_slot, secondary_slot, nut_slot, gloom_slot
+	for slot, card in ipairs(level.card_slots) do
+		H.eq("进场冷却 " .. card.kind .. (card.secondary and "副卡" or "主卡"),
+			w:cooldown_left(card.kind, slot), durations[card.kind])
+		if card.kind == "EndoFlame" then
+			if card.secondary then secondary_slot = slot else flame_slot = slot end
+		elseif card.kind == "TallNut" then nut_slot = slot
+		elseif card.kind == "GloomShroom" then gloom_slot = slot end
+	end
+	for _ = 1, 30 * 60 - 1 do H.tick_once(w) end
+	H.check("忧郁菇倒数最后一帧仍处于冷却", w:cooldown_left("GloomShroom", gloom_slot) > 0)
+	H.tick_once(w)
+	H.check("第 30 秒忧郁菇可用，两张火红莲继续冷却",
+		w:cooldown_left("GloomShroom", gloom_slot) == 0 and w:cooldown_left("EndoFlame", flame_slot) > 19)
+	for _ = 1, 20 * 60 - 1 do H.tick_once(w) end
+	H.check("第 50 秒前一帧两张火红莲仍不可用", w:cooldown_left("EndoFlame", flame_slot) > 0
+		and w:cooldown_left("EndoFlame", secondary_slot) > 0)
+	H.tick_once(w)
+	local pot = assert(w:plant_at(4, 3))
+	H.check("第 50 秒可用主卡，使用后副卡独立保留就绪状态",
+		w:plant(pot.col, pot.row, "EndoFlame", flame_slot) and w:cooldown_left("EndoFlame", flame_slot) == 50
+		and w:cooldown_left("EndoFlame", secondary_slot) == 0)
+	w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	H.check("高坚果可以叠种于坚果，使用后按 50 秒冷却",
+		w:plant(5, 3, "TallNut", nut_slot) and w:cooldown_left("TallNut", nut_slot) == 50)
+	local restarted = World.new(level)
+	H.eq("重开后恢复火红莲的开场冷却", restarted:cooldown_left("EndoFlame", flame_slot), 50)
+end
+
 H.section("冒险手套融合")
 do
 	local Adventure = require "src.modes.adventure"
@@ -1899,6 +1943,9 @@ do
 		{ base = "IceCaltrop", fertilizer = true, result = "IceSpikeRock" },
 	}) do
 		local w = World.new(plan)
+		w.wave_clock.countdown = 3600
+		H.tick(w, sample.card and w:cooldown_left(sample.card) or 0)
+		local sun = w.sun
 		local base = w:place_preplant { id = sample.base, col = 5, row = 2 }
 		w.fertilizer_stock = 1
 		local price = sample.price or sample.card and Rules.plants[sample.card].cost or 0
@@ -1910,7 +1957,7 @@ do
 		end
 		H.check(sample.result .. " 可经 " .. sample.base .. " 和 " .. (sample.card or "肥料") .. " 生成",
 			ok and base._removed and w:plant_at(5, 2).kind == sample.result
-			and w.sun == plan.sun - price and w.fertilizer_stock == (sample.fertilizer and 0 or 1))
+			and w.sun == sun - price and w.fertilizer_stock == (sample.fertilizer and 0 or 1))
 	end
 end
 
@@ -3378,11 +3425,11 @@ do
 	local World = require "src.battle.world"
 	level.sun = 1000
 	local w = World.new(level)
-	local corn_slot = 1
 	local first, second = w:plant_at(4, 3), w:plant_at(5, 3)
-	H.check("冒险玉米炮需要两株相邻玉米投手", not w:can_plant(4, 3, "CobCannon"))
+	w.wave_clock.countdown = 3600
 	assert(w:plant(4, 3, "Cornpult"))
-	w.cooldowns[corn_slot] = 0
+	H.tick(w, 50)
+	H.check("冒险玉米炮需要两株相邻玉米投手", not w:can_plant(4, 3, "CobCannon"))
 	assert(w:plant(5, 3, "Cornpult"))
 	H.check("玉米炮替换两株玉米并保留两盆", w:plant(4, 3, "CobCannon")
 		and w:plant_at(4, 3) == w:plant_at(5, 3) and first.occupant == second.occupant)

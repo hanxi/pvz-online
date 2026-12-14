@@ -1121,6 +1121,13 @@ do
 		return battle.adventure_rewards and battle.adventure_rewards[1]
 	end
 
+	local function wait_for_card(world, kind)
+		-- 先在无敌人干扰的场景核对卡牌，再重新开局通关。
+		world.wave_clock.countdown = 3600
+		local frames = math.ceil(world:cooldown_left(kind) * 60 - 1e-9)
+		for _ = 1, frames do world:tick(1 / 60) end
+	end
+
 	local function active_defense(w)
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and zombie.hp <= 1800
@@ -1708,6 +1715,7 @@ do
 	check("八种植物的卡牌都在选择区域内", #veteran.panels == 8 and veteran.cards[15].kind == "TallNut"
 		and veteran.options[16].x + veteran.options[16].w <= 1788)
 	local upgraded = require("src.battle.world").new(assert(Adventure.plan(8, 8, { 7, 15 })))
+	wait_for_card(upgraded, "TallNut")
 	check("冒险高坚果需要坚果底座", not upgraded:can_plant(2, 1, "TallNut")
 		and upgraded:plant(2, 1, "WallNut") and upgraded:plant(2, 1, "TallNut")
 		and upgraded:plant_at(2, 1).kind == "TallNut")
@@ -1720,10 +1728,14 @@ do
 	check("第 9 关开场提示高坚果配方，首波照常计时且草坪为空", ninth.level.opening_hint == "adventure.tall_nut_hint"
 		and ninth.wave_start_time == 0 and #ninth.plants == 0 and not ninth:can_plant(5, 3, "TallNut", false, 10))
 	assert(ninth:plant(5, 3, "WallNut"))
+	check("第 9 关开场不能使用仍在冷却的高坚果", not ninth:can_plant(5, 3, "TallNut", false, 10))
+	wait_for_card(ninth, "TallNut")
+	local before_upgrade = ninth.sun
 	ninth_battle:do_cmd { k = "plant", p = "TallNut", col = 5, row = 3, card = 10 }
 	ninth_battle.host:advance()
 	local tall = ninth:plant_at(5, 3)
-	check("第 9 关高坚果卡只能叠到已种植坚果上", tall and tall.kind == "TallNut" and ninth.sun == 325)
+	check("第 9 关高坚果卡只能叠到已种植坚果上",
+		tall and tall.kind == "TallNut" and ninth.sun == before_upgrade - 125)
 	-- 从空场用前期经济打法打完整局，升级卡由实际战况使用。
 	ninth_battle:enter(app, ninth_params)
 	ninth = ninth_battle.world
@@ -2105,8 +2117,8 @@ do
 		return count
 	end
 	-- 两列大喷菇守住主线，后排补火力处理舞王的跨行伴舞。
-	local function defend_late_night(w, puff_secondary, sunflower_until)
-		local rows = { 3, 2, 4, 1, 5 }
+	local function defend_late_night(w, puff_secondary, sunflower_until, rows)
+		rows = rows or { 3, 2, 4, 1, 5 }
 		local pressure, nearest = {}, {}
 		local board = w.board
 		for _, z in ipairs(w.zombies) do
@@ -2224,9 +2236,9 @@ do
 		return picks, assert(puff_secondary)
 	end
 
-	local function finish_late_night(battle, puff_secondary, sunflower_until)
+	local function finish_late_night(battle, puff_secondary, sunflower_until, rows)
 		finish_adventure(battle, nil, function(w)
-			defend_late_night(w, puff_secondary, sunflower_until or 70)
+			defend_late_night(w, puff_secondary, sunflower_until or 70, rows)
 		end)
 	end
 	Save.reset()
@@ -2350,6 +2362,7 @@ do
 		and seventeenth_battle.level.opening_hint == "adventure.helmet_lesson")
 	local board = helmet_lesson.board
 	local nut_x, nut_y = board:col_center(4), board:row_bottom(2) - board.ch / 2
+	wait_for_card(helmet_lesson, "TallNut")
 	helmet_lesson.sun = 200
 	for _, card in ipairs(seventeenth_battle.hud.cards) do
 		seventeenth_battle:mouse_button(app, 0, 1, card.x + card.w / 2, card.y + card.h / 2)
@@ -2357,7 +2370,7 @@ do
 		seventeenth_battle.host:advance()
 	end
 	local tall = helmet_lesson:plant_at(4, 2)
-	check("开场提示期间可从卡槽种下高坚果", tall and tall.kind == "TallNut")
+	check("高坚果冷却完成后可从卡槽叠种", tall and tall.kind == "TallNut")
 	local carrier = helmet_lesson:spawn_zombie("TallNutFootballZombie", 2)
 	carrier.x = board:col_center(8)
 	helmet_lesson.projectiles = {
@@ -2411,10 +2424,12 @@ do
 	check("第 18 关开场紫卡提示不暂停，草坪没有预置植物",
 		eighteenth_battle.toast and night18.time > 0 and #night18.plants == 0
 		and eighteenth_battle.level.opening_hint == "adventure.gloom_lesson")
-	check("第 18 关三旗，忧郁菇主卡只能升级已有大喷菇",
+	check("第 18 关三旗，忧郁菇主卡开场冷却",
 		flag_count(night18) == 3 and eighteenth_battle.hud.cards[10].kind == "GloomShroom"
-		and not night18:can_plant(5, 3, "GloomShroom"))
+		and night18:cooldown_left("GloomShroom", 10) > 29)
 	-- 单独核对两张卡的真实结算，整关测试仍从 150 阳光的空场开局。
+	wait_for_card(night18, "GloomShroom")
+	check("忧郁菇主卡只能升级已有大喷菇", not night18:can_plant(5, 3, "GloomShroom"))
 	night18.sun = 200
 	local upgrade_x = night18.board:col_center(5)
 	local upgrade_y = night18.board:row_bottom(3) - night18.board.ch / 2
@@ -2430,7 +2445,8 @@ do
 		and purple_cd > 29.98 and purple_cd <= 30)
 	local picks18, puff18 = late_night_picks(18)
 	eighteenth_battle:enter(app, { adventure_stage = 18, picks = picks18 })
-	finish_late_night(eighteenth_battle, puff18)
+	-- 第五行后段压力大，优先补上该行的防线。
+	finish_late_night(eighteenth_battle, puff18, nil, { 3, 5, 2, 4, 1 })
 	check("第 18 关通关解锁睡莲，重启后保留", first_reward(eighteenth_battle) == "LilyPad")
 	Save.reset()
 	check("读档可选睡莲", Save.adventure_cleared() == 18 and Adventure.cards(18)[37].kind == "LilyPad")
@@ -2925,13 +2941,15 @@ do
 				battle:mouse_button(app, 0, 1, x, y)
 				battle.host:advance()
 			end
+			wait_for_card(w, "SpikeRock")
+			local before_upgrade = w.sun
 			click_plant(9)
-			check("第 26 关裸地拒绝地刺王，保留阳光", not w:plant_at(6, 5) and w.sun == 300)
+			check("第 26 关裸地拒绝地刺王，保留阳光", not w:plant_at(6, 5) and w.sun == before_upgrade)
 			click_plant(8)
 			click_plant(9)
 			local spikes = w:plant_at(6, 5)
 			check("第 26 关使用解锁卡片升级自己种下的地刺",
-				spikes and spikes.kind == "SpikeRock" and w.sun == 75)
+				spikes and spikes.kind == "SpikeRock" and w.sun == before_upgrade - 225)
 			w:spawn_wave { list = { "DriverZombie" }, rows = { 5 } }
 			local car = w.zombies[1]
 			car.x = w.board:col_center(6) + w.board.cw / 2
@@ -4471,6 +4489,7 @@ do
 			assert(w:plant(4, 3, "Cornpult"))
 			for _ = 1, 480 do w:tick(1 / 60) end
 			assert(w:plant(5, 3, "Cornpult"))
+			wait_for_card(w, "CobCannon")
 			assert(w:plant(5, 3, "CobCannon"))
 			local function click_cell(col, row)
 				local x = w.board:col_center(col)

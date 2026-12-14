@@ -290,6 +290,11 @@ Rules.zombie_body_boxes = {
 	ConeZombieDuck = { 0.14000, 2.19964, 0.65480, 1.81615, 1.1401, 2.3689 },
 }
 Rules.red_heat = { radius = 1, center_above_foot = 0.7 }
+-- 融合冒险的选卡会让这几种植物从零充能开始。
+Rules.adventure_initial_cooldown = {
+	EndoFlame = 50, TallNut = 50, GloomShroom = 30, SpikeRock = 50, CattailPlant = 50, CobCannon = 50,
+}
+Rules.adventure_card_cooldown = { TallNut = 50, Marigold = 7.5 }
 Rules.sun_sea_shroom = { growth = { 20, 40 }, suns = { 15, 25, 50 }, growth_clip = 62 / 60, release = 0.5 }
 Rules.sun_shroom = { growth = 120, mature_sun = 25, release = 0.5 }
 -- 4.1 动画控制器的退出时间及片段事件，均从当前片段开始计。
@@ -373,7 +378,7 @@ if Units.rebuild() then
 		-- slow 30s
 		TallNut = 30,       -- 与坚果同档（slow），原版明确写 identical recharge time
 		SeaShroom = 30,     -- 免费但 slow
-		Marigold = 30,      -- 旧的挑战关采用经典档位，融合冒险在 World 按 7.5s 结算
+		Marigold = 30,      -- 挑战关采用经典档位
 		-- fast 7.5s
 		Blover = 7.5,       -- fast
 		CoffeeBean = 7.5,   -- fast

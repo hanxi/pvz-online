@@ -216,7 +216,7 @@ function World.new(level)
 	end
 	for index, entry in ipairs(level.card_slots or level.deck) do
 		local key = level.card_slots and index or entry
-		self.cooldowns[key] = 0
+		self.cooldowns[key] = level.card_slots and entry.initial_cd or 0
 	end
 	if level.wave_interval and level.waves[1] then
 		self.wave_clock = { countdown = level.waves[1].at, held = 0, sample = 0 }
@@ -1338,6 +1338,7 @@ function World:plant(col, row, kind, slot)
 		return false, reason
 	end
 	local def = Rules.plants[kind]
+	local recharge = self.level.adventure and Rules.adventure_card_cooldown[kind] or def.cd
 	local key = col * 100 + row
 
 	-- 咖啡豆：不占格，只唤醒同格最上层的睡眠蘑菇。
@@ -1350,7 +1351,7 @@ function World:plant(col, row, kind, slot)
 			self:take_conveyor(kind, slot)
 		else
 			self.sun = self.sun - cost
-			self.cooldowns[cooldown_key] = def.cd
+			self.cooldowns[cooldown_key] = recharge
 		end
 		target.asleep = false
 		emit(self, { type = "wake", kind = target.kind, col = col, row = row })
@@ -1365,7 +1366,7 @@ function World:plant(col, row, kind, slot)
 		if card and card.lesson then
 			self.lesson_used[cooldown_key] = true
 		else
-			self.cooldowns[cooldown_key] = (self.level.adventure and kind == "Marigold") and 7.5 or def.cd
+			self.cooldowns[cooldown_key] = recharge
 		end
 	end
 	if kind == "PresentZombie" then
@@ -9138,9 +9139,14 @@ function World:tick(dt)
 	self.events = {}
 	self.time = self.time + dt
 
+	local slots = self.level.card_slots
 	for kind, cd in pairs(self.cooldowns) do
 		if cd > 0 then
-			self.cooldowns[kind] = math.max(0, cd - dt)
+			cd = math.max(0, cd - dt)
+			if cd < 1e-9 and slots and slots[kind] and slots[kind].initial_cd then
+				cd = 0
+			end
+			self.cooldowns[kind] = cd
 		end
 	end
 	if self.glove_timer > 0 then

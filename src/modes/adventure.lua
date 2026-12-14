@@ -714,6 +714,7 @@ local function choose_cards(stage, cleared, picks, dave_enabled)
 			return nil
 		end
 		seen[index] = true
+		card.initial_cd = Rules.adventure_initial_cooldown[card.kind]
 		slots[#slots + 1] = card
 		if not card.secondary then
 			deck[#deck + 1] = card.kind

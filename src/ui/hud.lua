@@ -401,7 +401,8 @@ function Hud:draw_top(batch, world, scene)
 			x + COST_X, y + COST_Y, self.card_inner_w, COST_H, c.text_ink)
 
 		if cd > 0 and not world.conveyor then
-			local k = math.ceil(cd / def.cd * MASK_STEPS)
+			local recharge = self.level.adventure and Rules.adventure_card_cooldown[card.kind] or def.cd
+			local k = math.ceil(cd / recharge * MASK_STEPS)
 			k = math.max(1, math.min(MASK_STEPS, k))
 			local mask = card.masks and card.masks[k]
 			if mask then
