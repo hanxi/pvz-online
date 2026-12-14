@@ -1212,7 +1212,7 @@ do
 		end
 	end
 
-	local function finish_adventure(battle, extra_defense, defend)
+	local function finish_adventure(battle, extra_defense, defend, leave_reward)
 		battle.intro_active = false
 		local w = battle.world
 		w.auto_sun = true
@@ -1243,6 +1243,9 @@ do
 			end
 		end
 		battle:frame(app, 0)
+		if w.state == "won" and not leave_reward then
+			click_button(battle, battle.result_buttons[1])
+		end
 	end
 	local day_picks = { 1, 3, 5, 6, 7, 9, 11, 12, 13 }
 	local picker = setmetatable({}, { __index = SeedSelect })
@@ -1252,6 +1255,14 @@ do
 		and picker.cards[1].kind == "PeaShooter" and picker.cards[3].kind == "SunFlower")
 	check("缺主卡、重复卡和越级卡组无法开战", Adventure.plan(1, 0, { 2 }) == nil
 		and Adventure.plan(1, 0, { 1, 1 }) == nil and Adventure.plan(2, 0, { 1, 3 }) == nil)
+	local abandoned = setmetatable({}, { __index = Battle })
+	abandoned:enter(app, { adventure_stage = 1, picks = { 1, 3 } })
+	abandoned.world.state, abandoned.intro_active = "won", false
+	abandoned:frame(app, 0)
+	click_button(abandoned, abandoned.result_buttons[2])
+	Save.reset()
+	check("胜利后未领取奖励便返回主菜单，重读存档仍停在第 1 关", SWITCH and SWITCH.name == "main_menu"
+		and Save.adventure_cleared() == 0 and #Adventure.cards(0) == 4)
 	SWITCH = nil
 	click_button(picker, picker.buttons[#picker.buttons])
 	check("空卡组留在选卡页", not SWITCH and picker.toast ~= nil)
@@ -1447,8 +1458,9 @@ do
 	check("练习卡各扣 1 阳光并移出战斗卡槽，彼此无需等冷却",
 		world.sun == 147 and #scene.hud:card_list(world) == 3 and world:plant_at(2, 3).kind == "GatlingPea")
 
-	finish_adventure(scene, nil, defend_opening)
-	check("打完第 1 关显示已解锁樱桃炸弹", world.state == "won" and first_reward(scene) == "CherryBomb")
+	finish_adventure(scene, nil, defend_opening, true)
+	check("打完第 1 关显示樱桃炸弹，领奖前尚未保存进度",
+		world.state == "won" and first_reward(scene) == "CherryBomb" and Save.adventure_cleared() == 0)
 	if scene.result_buttons then
 		click_button(scene, scene.result_buttons[1])
 	end

@@ -285,6 +285,36 @@ end
 
 do
 	local Adventure = require "src.modes.adventure"
+	local terrain_checks = true
+	local boundary_cards = { pool = false, roof = false, lawn = false }
+	for round = 2, 9 do
+		for stage = 1, 45 do
+			if not Adventure.is_conveyor(stage) then
+				local cleared = 45 * (round - 1) + stage - 1
+				local previous = (cleared - 1) % 45 + 1
+				local dry = previous < 19 or previous > 36
+				local locked = 0
+				for _, card in ipairs(Adventure.cards(cleared, stage)) do
+					if card.locked then
+						local def = Rules.plants[card.kind]
+						locked = locked + 1
+						terrain_checks = terrain_checks and not (dry and def.water)
+							and not (previous >= 37 and def.caltrop)
+						boundary_cards.pool = boundary_cards.pool or stage == 37 and def.water
+						boundary_cards.roof = boundary_cards.roof or stage == 1 and def.caltrop
+						boundary_cards.lawn = boundary_cards.lawn or stage == 19 and def.water
+					end
+				end
+				terrain_checks = terrain_checks and locked == 7
+			end
+		end
+	end
+	check("戴夫只从上一关地形允许的池中抽七张",
+		terrain_checks and boundary_cards.pool and not boundary_cards.roof and not boundary_cards.lawn)
+end
+
+do
+	local Adventure = require "src.modes.adventure"
 	local first = assert(Adventure.plan(43, 42, { 1 }))
 	local second = assert(Adventure.plan(43, 87, { 1 }, false))
 	local third = assert(Adventure.plan(43, 132, { 1 }, false))

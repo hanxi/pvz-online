@@ -657,13 +657,21 @@ function M.required_plant(stage)
 end
 
 local function lock_dave_cards(cards, cleared, stage)
+	-- 领奖时从刚通关的场景抽卡，重进当前进度仍沿用这批卡。
+	local source = stage == M.resume(cleared) and (cleared - 1) % #stages + 1 or stage
+	local terrain = stages[source]
+	local scene = terrain and terrain.scene
+	local dry = terrain and scene ~= "Pool" and scene ~= "NightPool"
 	local candidates = {}
 	for index = 1, #cards, 2 do
-		local plant = Catalog.plant(cards[index].kind)
-		for _, kind in ipairs(plant and plant.kinds or {}) do
-			if kind == "基础植物" then
-				candidates[#candidates + 1] = index
-				break
+		local id = cards[index].kind
+		local plant, def = Catalog.plant(id), Rules.plants[id]
+		if not (dry and def.water or scene == "Roof" and def.caltrop) then
+			for _, kind in ipairs(plant and plant.kinds or {}) do
+				if kind == "基础植物" then
+					candidates[#candidates + 1] = index
+					break
+				end
 			end
 		end
 	end

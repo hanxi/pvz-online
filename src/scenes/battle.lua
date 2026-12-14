@@ -297,7 +297,7 @@ function M:enter(app, params)
 	-- 关卡来源：调用方传 stage_id（选关页）或 PVZ_STAGE 环境变量（调试/验收）
 	self.stage_id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
 	self.adventure_stage = params and params.adventure_stage
-	self.adventure_next, self.adventure_rewards, self.adventure_save_failed = nil, nil, nil
+	self.adventure_next, self.adventure_rewards, self.adventure_claim, self.adventure_save_failed = nil, nil, nil, nil
 	if self.adventure_stage then
 		self.stage_id = nil
 		self.adventure_progress = Save.adventure_cleared()
@@ -1594,19 +1594,21 @@ local function draw_overlay(self, batch, t)
 		text.draw(batch, 7, i18n.t "battle.win", px, py + 36, PANEL_W, 150, c.text_ink)
 		local message = i18n.t "battle.win_sub"
 		local rewards = self.adventure_rewards
-		if rewards and rewards[1] == "glove" then
-			message = i18n.t "adventure.glove_unlocked"
+		if self.adventure_save_failed then
+			message = i18n.t "adventure.save_failed"
+		elseif rewards and rewards[1] == "glove" then
+			message = i18n.t "adventure.glove_reward"
 		elseif rewards and rewards[1] == "fertilizer" then
-			message = i18n.t "adventure.fertilizer_unlocked"
+			message = i18n.t "adventure.fertilizer_reward"
 		elseif rewards and rewards[1] == "hammer" then
-			message = i18n.t "adventure.hammer_unlocked"
+			message = i18n.t "adventure.hammer_reward"
 		elseif rewards and #rewards > 3 then
 			local names = {}
 			for i, reward in ipairs(rewards) do
 				names[i] = i18n.unit_name(reward, Rules.plants[reward].name)
 			end
 			local separator = i18n.t "adventure.reward_separator"
-			text.draw(batch, 2, i18n.t("adventure.unlocked", table.concat(names, separator, 1, 3)),
+			text.draw(batch, 2, i18n.t("adventure.reward", table.concat(names, separator, 1, 3)),
 				px, py + 181, PANEL_W, 32, c.text_dim)
 			message = table.concat(names, separator, 4)
 			text.draw(batch, 2, message, px, py + 214, PANEL_W, 32, c.text_dim)
@@ -1616,9 +1618,7 @@ local function draw_overlay(self, batch, t)
 			for i, reward in ipairs(rewards) do
 				names[i] = i18n.unit_name(reward, Rules.plants[reward].name)
 			end
-			message = i18n.t("adventure.unlocked", table.concat(names, i18n.t "adventure.reward_separator"))
-		elseif self.adventure_save_failed then
-			message = i18n.t "adventure.save_failed"
+			message = i18n.t("adventure.reward", table.concat(names, i18n.t "adventure.reward_separator"))
 		end
 		if message then
 			text.draw(batch, 5, message, px, py + 196, PANEL_W, 44, c.text_dim)
@@ -1649,16 +1649,13 @@ local function next_stage_id(id, kind)
 	return nil
 end
 
-local function save_adventure_result(self)
+local function prepare_adventure_result(self)
 	local cleared = Save.adventure_cleared()
 	if cleared ~= self.adventure_progress or self.adventure_stage ~= Adventure.resume(cleared) then
 		return
 	end
-	self.adventure_save_failed = not Save.complete_adventure(cleared + 1)
-	if self.adventure_save_failed then
-		return
-	end
-	self.adventure_next = Adventure.resume(cleared + 1)
+	self.adventure_claim = cleared + 1
+	self.adventure_next = Adventure.resume(self.adventure_claim)
 	if Adventure.round(cleared) == 1 then
 		self.adventure_rewards = Adventure.rewards(self.adventure_stage)
 	end
@@ -1684,6 +1681,8 @@ function M:ensure_result(app)
 			or i18n.t "battle.retry"
 		if self.adventure_save_failed then
 			first_label = i18n.t "adventure.save_retry"
+		elseif self.adventure_claim then
+			first_label = i18n.t "adventure.claim"
 		elseif next_adventure == 1 then
 			first_label = i18n.t "adventure.next_round"
 		end
@@ -1707,10 +1706,16 @@ function M:ensure_result(app)
 					return
 				end
 				if self.adventure_stage then
-					if self.adventure_save_failed then
-						save_adventure_result(self)
-						self.result_buttons = nil
-					elseif next_adventure then
+					if self.adventure_claim then
+						if not Save.complete_adventure(self.adventure_claim) then
+							self.adventure_save_failed = true
+							self.result_buttons = nil
+							self:ensure_result(app)
+							return
+						end
+						self.adventure_claim, self.adventure_save_failed = nil, nil
+					end
+					if next_adventure then
 						local scene = Adventure.is_conveyor(next_adventure) and "battle" or "seed_select"
 						app:switch(scene, { adventure_stage = next_adventure })
 					elseif won then
@@ -1829,11 +1834,11 @@ function M:frame(app, t)
 		update_sun_fly(self, dt * steps)
 	end
 
-	-- 结算：胜利用一次就记档（星星 = 3 - 用掉的割草机）
+	-- 冒险先显示奖励，点击领取时再写进度。挑战关按用掉的小推车计算星数。
 	if not self.rewarded and self.world.state ~= "playing" and (self.stage_id or self.adventure_stage) then
 		self.rewarded = true
 		if self.world.state == "won" and self.adventure_stage then
-			save_adventure_result(self)
+			prepare_adventure_result(self)
 		elseif self.world.state == "won" then
 			local used = 0
 			for _, mower in ipairs(self.world.mowers) do
