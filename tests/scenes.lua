@@ -1116,7 +1116,7 @@ do
 	local SeedSelect = require "src.scenes.seed_select"
 	local Battle = require "src.scenes.battle"
 	local Adventure = require "src.modes.adventure"
-	local defend_day = require "tests.lib.adventure_day"
+	local DayAdventure = require "tests.lib.adventure_day"
 	local function first_reward(battle)
 		return battle.adventure_rewards and battle.adventure_rewards[1]
 	end
@@ -1621,7 +1621,7 @@ do
 		advance(lesson, 1)
 		check("第 7 关满 5 秒后发常规首波", lesson.next_wave == 2)
 		advance(lesson, 600 - spent - 300)
-		finish_adventure(seventh_battle, nil, defend_day)
+		finish_adventure(seventh_battle, nil, DayAdventure.defend)
 		check("第 7 关结算保存且植物卡池数量不变", lesson.state == "won" and not seventh_battle.adventure_rewards
 			and Save.adventure_cleared() == 7 and #Adventure.cards(7) == #Adventure.cards(6), lesson.state)
 		Save.reset()
@@ -1672,7 +1672,7 @@ do
 					eighth.wave_clock.countdown))
 			eighth_battle:frame(app, 0)
 		end
-		finish_adventure(eighth_battle, nil, defend_day)
+		finish_adventure(eighth_battle, nil, DayAdventure.defend)
 		check("第 8 关通关解锁高坚果", first_reward(eighth_battle) == "TallNut" and Save.adventure_cleared() == 8, eighth.state)
 	end
 	local veteran = setmetatable({}, { __index = SeedSelect })
@@ -1700,7 +1700,7 @@ do
 	-- 从空场用前期经济打法打完整局，升级卡由实际战况使用。
 	ninth_battle:enter(app, ninth_params)
 	ninth = ninth_battle.world
-	finish_adventure(ninth_battle, nil, defend_day)
+	finish_adventure(ninth_battle, nil, DayAdventure.defend)
 	check("第 9 关同时解锁火红莲和小喷菇", ninth.state == "won"
 		and table.concat(ninth_battle.adventure_rewards or {}, ",") == "EndoFlame,SmallPuff", ninth.state)
 	click_button(ninth_battle, ninth_battle.result_buttons[1])
@@ -4727,8 +4727,46 @@ do
 				and wave.at == first.waves[#first.waves].at)
 		end
 	end
-	for progress = 47, 54 do
-		assert(Save.complete_adventure(progress))
+	local day_replay_cards = { PeaShooter = true, SunFlower = true, CherryBomb = true,
+		WallNut = true, PotatoMine = true, Chomper = true, TallNut = true }
+	local late_day_replay_cards = { PeaShooter = true, SunFlower = true, CherryBomb = true, WallNut = true,
+		Melonpult = true, IceShroom = true, DoomShroom = true, Jalapeno = true, PotatoMine = true }
+	for stage = 2, 9 do
+		local replay_picker = setmetatable({}, { __index = SeedSelect })
+		replay_picker:enter(app)
+		replay_picker:frame(app, 0)
+		check(("二周目读档接续第 %d 关"):format(stage), replay_picker.stage == stage
+			and Save.adventure_cleared() == 44 + stage)
+		local deck = stage >= 7 and late_day_replay_cards or day_replay_cards
+		for index, card in ipairs(replay_picker.cards) do
+			if deck[card.kind] and (not card.secondary or card.kind == "CherryBomb") then
+				click_button(replay_picker, replay_picker.options[index])
+			end
+		end
+		SWITCH = nil
+		click_button(replay_picker, replay_picker.buttons[#replay_picker.buttons])
+		assert(SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage)
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, SWITCH.params)
+		local world = battle.world
+		local wave_count = stage <= 3 and 20 or stage <= 6 and 30 or 40
+		check(("二周目第 %d 关空场开局并保留已解锁工具"):format(stage),
+			world.board.key == "Day" and world.sun == 500 and #world.plants == 0
+			and not world.glove_lesson and not world.practice_step and not battle.lesson_panel
+			and #world.level.card_slots == #SWITCH.params.picks
+			and world.level.glove_enabled and world.fertilizer_due and world.hammer_ready_at == 0
+			and world.next_wave == 1 and world.wave_clock.countdown == 15
+			and #world.level.waves == wave_count and flag_count(world) == wave_count // 10)
+		local defend = stage >= 7 and DayAdventure.defend_replay or stage >= 4 and DayAdventure.defend or defend_opening
+		finish_adventure(battle, nil, defend)
+		Save.reset()
+		check(("二周目第 %d 关打完 %d 波，重读存档并且不重复解锁"):format(stage, wave_count),
+			world.state == "won" and world.next_wave == wave_count + 1 and not battle.adventure_rewards
+			and Save.adventure_cleared() == 45 + stage, world.state)
+		SWITCH = nil
+		click_button(battle, assert(battle.result_buttons)[1])
+		check(("二周目第 %d 关结算进入第 %d 关选卡"):format(stage, stage + 1),
+			SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == stage + 1)
 	end
 	for stage = 10, 18 do
 		local replay_picker = setmetatable({}, { __index = SeedSelect })

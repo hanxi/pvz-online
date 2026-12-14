@@ -1,7 +1,9 @@
 -- 冒险白天末段的无头打法。套娃和远程僵尸共用同一套出怪时钟。
-local function defend_day(w)
+local M = {}
+local rows = { 3, 2, 4, 1, 5 }
+
+function M.defend(w)
 	local board = w.board
-	local rows = { 3, 2, 4, 1, 5 }
 	local nearest, pressure, elites = {}, {}, {}
 	for _, zombie in ipairs(w.zombies) do
 		if zombie.state ~= "die" and not zombie.charmed then
@@ -102,4 +104,45 @@ local function defend_day(w)
 			and w:plant(7, row, "PotatoMine") then return end
 	end
 end
-return defend_day
+
+function M.defend_replay(w)
+	local board = w.board
+	local nearest, pressure = {}, {}
+	for _, z in ipairs(w.zombies) do
+		if z.state ~= "die" and not z.charmed and z.x < board:col_center(7.5) then
+			local row = z.row
+			pressure[row] = (pressure[row] or 0) + z.hp
+			if not nearest[row] or nearest[row].x > z.x then nearest[row] = z end
+		end
+	end
+	for _, row in ipairs(rows) do
+		local z = nearest[row]
+		if z and z.x < board:col_center(4.2) then
+			if z.x < board:col_center(2.5)
+				and w:hammer(math.floor(z.x), math.floor(z.y - board.ch * 0.45)) then return end
+			for _, col in ipairs({ 7, 8, 3, 4 }) do
+				if not w:plant_at(col, row) and w:plant(col, row, "Jalapeno") then return end
+			end
+		end
+		if z and pressure[row] >= 2800 and z.x < board:col_center(6.5) then
+			local col = math.floor((z.x - board.left) / board.cw) + 1
+			for _, tile in ipairs({ col, col + 1, col - 1 }) do
+				if not w:plant_at(tile, row) and w:plant(tile, row, "DoomShroom") then return end
+			end
+		end
+	end
+	-- 前期先攒阳光和布豌豆，成阵后用冰西瓜压住反复出现的套娃。
+	if w.sun >= 400 and w.time > 75 then
+		for _, row in ipairs(rows) do
+			for _, col in ipairs({ 4, 5, 2 }) do
+				local p = w:plant_at(col, row)
+				if p and p.kind == "Melonpult" and w:plant(col, row, "IceShroom") then return end
+				if not p and (not nearest[row] or nearest[row].x > board:col_center(col + 1.4))
+					and w:plant(col, row, "Melonpult") then return end
+			end
+		end
+	end
+	M.defend(w)
+end
+
+return M
