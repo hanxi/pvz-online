@@ -11,7 +11,7 @@ in vec3 position;
 in vec4 uv_rect;
 in vec4 q;
 
-in vec4 color;
+in float brightness;
 
 // 圆角矩形分支（kind=1）：只用到 position + 下面这些；kind=0 时全 0
 in float rr_kind;
@@ -74,7 +74,7 @@ void main() {
 		v_rimc = vec4(0.0);
 	}
 	gl_Position = vec4(pos * framesize.xy + framesize.zw, 0.0, 1.0);
-	frag_color = color;
+	frag_color = vec4(vec3(brightness), 1.0);
 	tex_scale = texsize;
 	v_kind = rr_kind;
 }

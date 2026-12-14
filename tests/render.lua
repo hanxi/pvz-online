@@ -20,6 +20,7 @@ end
 -- 假材质：rig 只用到 .sprite(id, opts)，返回值当 command stream 用
 local calls = 0
 package.loaded["ext.material.perspective_quad"] = {
+	supports_brightness = true,
 	sprite = function(id, opts)
 		calls = calls + 1
 		return { id = id, opts = opts }
@@ -83,6 +84,14 @@ if r then
 		stream ~= nil and pq_stream.count() == 1, tostring(pq_stream.count()))
 end
 
+do
+	local normal = pq_stream.sprite(2, { scale_x = 1, scale_y = 1 })
+	local bright = pq_stream.sprite(2, { scale_x = 1, scale_y = 1, brightness = 2.5 })
+	check("同一贴图的普通与发亮命令分别缓存", normal ~= bright
+		and bright.opts.brightness == 2.5
+		and bright == pq_stream.sprite(2, { scale_x = 1, scale_y = 1, brightness = 2.5 }))
+end
+
 if rigs.MagnetBlover then
 	local actors = require("src.view.actors").new()
 	local plant = { id = 1, kind = "MagnetBlover" }
@@ -96,6 +105,38 @@ if rigs.MagnetBlover then
 end
 
 local actors = require("src.view.actors").new()
+if rigs.SunFlower then
+	local H = require "tests.lib.harness"
+	local level = H.level { scene = "Night", deck = { "SunFlower" } }
+	level.adventure = true
+	local world = require("src.battle.world").new(level)
+	world.sun_rng = function() return 1 end
+	local plant = H.plant(world, "SunFlower", 3, 2)
+	H.tick(world, 241 / 60)
+	local bright_actors = require("src.view.actors").new()
+	local observed_brightness
+	local capture = { layer = function() end, add = function(_, art)
+		if type(art) == "table" and art.opts.brightness then
+			observed_brightness = art.opts.brightness
+		end
+	end }
+	local function draw_after(frames)
+		H.tick(world, frames / 60)
+		observed_brightness = nil
+		bright_actors:update(world, 1 / 60)
+		bright_actors:draw_plants(capture, world)
+		return observed_brightness
+	end
+	check("产光倒计时到期时开始亮度脉冲，仍未生成阳光",
+		plant.sun_bright_at == world.time and #world.suns == 0)
+	check("十五帧后把 2.5 倍亮度提交给骨骼贴图",
+		draw_after(15) == 2.5 and #world.suns == 0)
+	check("第三十帧亮度达到 4，阳光在同一帧生成",
+		draw_after(15) == 4 and #world.suns == 1)
+	check("第四十五帧亮度回落至 2.5", draw_after(15) == 2.5)
+	check("第六十帧恢复普通贴图绘制", draw_after(15) == nil)
+end
+
 do
 	local crushed_actors = require("src.view.actors").new()
 	local get = fake.get

@@ -26,22 +26,23 @@ local function quant(v, scale)
 end
 
 -- 返回可交给 batch:add(stream, x, y) 的 stream；材质不可用/创建失败返回 nil。
--- opts: { sin_angle, cos_angle, scale_x, scale_y }，与 pvzmat 的 payload 同口径。
+-- opts: { sin_angle, cos_angle, scale_x, scale_y, brightness }，与材质载荷同口径。
 function M.sprite(id, opts)
 	local pqmat = material()
-	if not pqmat or not id then
+	if not pqmat or not id or (opts.brightness and not pqmat.supports_brightness) then
 		return nil
 	end
 	if sprites.epoch ~= epoch then
 		epoch = sprites.epoch
 		cache = {}
 	end
-	local key = string.format("%d|%d|%d|%d|%d",
+	local key = string.format("%d|%d|%d|%d|%d|%d",
 		id,
 		quant(opts.sin_angle, 1000),
 		quant(opts.cos_angle, 1000),
 		quant(opts.scale_x, 100),
-		quant(opts.scale_y, 100))
+		quant(opts.scale_y, 100),
+		quant(opts.brightness or 1, 10))
 	local got = cache[key]
 	if got == nil then
 		local ok, stream = pcall(pqmat.sprite, id, opts)

@@ -1842,9 +1842,14 @@ function World:collect(sun, arrived)
 				emit(self, { type = "coin_collect", x = sun.x, y = sun.y, value = sun.value })
 				return true
 			end
-			self.sun = self.sun + sun.value
+			local before = self.sun
+			self.sun = before + sun.value
+			if self.level.adventure and not self.iz then
+				self.sun = math.min(Rules.adventure_sun.max_balance, self.sun)
+			end
 			self.stats.sun = self.stats.sun + sun.value
-			emit(self, { type = "sun_collect", x = sun.x, y = sun.y, value = sun.value, arrived = arrived })
+			emit(self, { type = "sun_collect", x = sun.x, y = sun.y, value = sun.value,
+				credited = math.max(0, self.sun - before), arrived = arrived })
 			return true
 		end
 	end
@@ -4494,7 +4499,7 @@ function World:gold_coffee(col, row)
 		return false, "目前无法使用金咖啡豆"
 	end
 	self.money = self.money - cost
-	self.sun = math.min(50000, self.sun + cost // 500 * 25)
+	self.sun = math.min(Rules.adventure_sun.max_balance, self.sun + cost // 500 * 25)
 	if upgrade == "GoldPot" then
 		-- 花盆升级需要保留上方植株和罩壳，不能调用移除整个地块的升级流程。
 		plant.kind = upgrade
@@ -5452,6 +5457,7 @@ function World:update_adventure_sun_production(plant, def, dt)
 			plant.production_timer = interval * (0.95 + (self.sun_rng(1001) - 1) / 10000)
 		end
 		plant.sun_release_left = 0.5
+		plant.sun_bright_at = self.time
 	end
 end
 

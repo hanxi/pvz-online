@@ -111,13 +111,14 @@ function Actors:appearance(kind)
 end
 
 -- 立绘兜底：脚底中心对齐 (x, y)，高度按实体目标高度（与骨骼同一口径）
-local function draw_portrait(batch, look, x, y, height)
+local function draw_portrait(batch, look, x, y, height, brightness)
 	if not look or not look.sprite or look.h <= 0 then
 		return
 	end
 	local s = height / look.h
+	local sprite = brightness and pq_stream.sprite(look.sprite, { brightness = brightness }) or look.sprite
 	batch:layer(s, x - look.w * s / 2, y - look.h * s)
-	batch:add(look.sprite, 0, 0)
+	batch:add(sprite, 0, 0)
 	batch:layer()
 end
 
@@ -592,6 +593,14 @@ local function dense_position(plant, cw)
 	return plant.x, plant.y
 end
 
+local function sun_brightness(plant, time)
+	if not plant.sun_bright_at then return end
+	local step = math.floor((time - plant.sun_bright_at) * 60 + 1e-6)
+	if step > 0 and step < 60 then
+		return 4 - math.abs(step - 30) / 10
+	end
+end
+
 -- 种植：原版种下去就是满尺寸的植株，没有上浮/破土；泥土由 battle 的崩土颗粒负责。
 function Actors:draw_plants(batch, world, placeholder, cw)
 	for _, remnant in ipairs(self.crushed) do
@@ -621,12 +630,14 @@ function Actors:draw_plants(batch, world, placeholder, cw)
 			y = y + (flight.y - y) * eased - lift
 		end
 		y = world.board:screen_y(x, y)
+		local brightness = sun_brightness(plant, world.time)
 		if actor then
+			actor.rig.brightness = brightness
 			actor.rig:draw(batch, x, y)
 		else
 			local look = self:appearance(plant.kind)
 			if look and look.sprite then
-				draw_portrait(batch, look, x, y, self.plant_h)
+				draw_portrait(batch, look, x, y, self.plant_h, brightness)
 			elseif placeholder then
 				-- 真缺美术的实体（aliases.json 里记的 known gap）至少画个占位，
 				-- 否则玩家花了阳光却看不到自己种了什么。

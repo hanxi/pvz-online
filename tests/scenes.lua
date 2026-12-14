@@ -1384,6 +1384,15 @@ do
 		probe:frame(app, 0)
 		check("向日葵阳光抵达后顶栏同步入账，无重复飞回动画",
 			#w.suns == 0 and w.sun == balance + 25 and probe.sun_shown == w.sun and #probe.sun_fly == 0)
+		w.sun, probe.sun_shown = 49990, 49990
+		local config = require "src.config"
+		local sun_before = w.stats.sun
+		for _ = 1, 2 do w:spawn_adventure_sun(config.sun_hud.icon_x, config.sun_hud.icon_y, 25) end
+		for _ = 1, 32 do probe.host:advance() end
+		probe:frame(app, 0)
+		check("两枚阳光同帧到达时 HUD 以实际入账额封顶",
+			#w.suns == 0 and w.sun == 50000 and probe.sun_shown == 50000
+			and w.stats.sun == sun_before + 50 and #probe.sun_fly == 0)
 	end
 	scene:mouse_button(app, 0, 1, second.x + 8, second.y + 8)
 	check("同种副卡点中自己的卡槽", scene.selected == "PeaShooter" and scene.selected_slot == 2)

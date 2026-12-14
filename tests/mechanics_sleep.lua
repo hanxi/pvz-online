@@ -165,6 +165,26 @@ do
 	H.eq("铲除有待产出阳光的植株后取消这次出光", #w.suns, 1)
 end
 
+do
+	local level = assert(Adventure.plan(1, 0, { 1, 3 }))
+	level.sun = 49990
+	local w = require("src.battle.world").new(level)
+	local hud = Config.sun_hud
+	for _ = 1, 2 do w:spawn_adventure_sun(hud.icon_x, hud.icon_y, 25) end
+	H.tick(w, 32 / 60)
+	local arrivals = H.events(w, "sun_collect")
+	H.check("同时抵达的两枚阳光在五万封顶，产出统计仍累计 50",
+		#w.suns == 0 and w.sun == 50000 and w.stats.sun == 50 and #arrivals == 2
+		and arrivals[1].value == 25 and arrivals[1].credited == 10
+		and arrivals[2].value == 25 and arrivals[2].credited == 0)
+	H.plant(w, "SunFlower", 3, 3)
+	w:spawn_adventure_sun(hud.icon_x, hud.icon_y, 25)
+	H.tick(w, 32 / 60)
+	local collected = H.events(w, "sun_collect")[1]
+	H.check("消费阳光后下一枚可以正常入账",
+		w.sun == 49975 and w.stats.sun == 75 and collected and collected.credited == 25)
+end
+
 H.section("投影")
 do
 	H.check("大喷菇是夜间植物", Rules.plants.FumeShroom.nocturnal == true)

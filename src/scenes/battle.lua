@@ -116,8 +116,7 @@ local FX_FRAMES = {
 	explode = { "fx_particles_ExplosionPowie", "fx_particles_ExplosionSpudow",
 		"fx_particles_ExplosionCloud" },
 	-- 阶段 5 表现层：冻/榨/魅惑/溅水/升级都用现成粒子，不新增美术。
-	-- 产阳光不在这里做特效：客户端是 Producer.SunBright 让花盘发亮（骨架只有 idle，
-	-- 没法重放），旧实现拿 sun.webp 黄球盖在植物脚底，既错位又把三层太阳遮住，已删。
+	-- 产阳光的亮度由植物材质处理，落到场上的阳光单独绘制。
 	freeze = { "fx_particles_freeze" },
 	chomp = { "fx_particles_splat_1" },
 	charm = { "fx_particles_RedSplat_5", "fx_particles_RedSplat_6" },
@@ -1494,10 +1493,11 @@ function M:fx_from_event(ev)
 	elseif ev.type == "charm" then
 		self:spawn_fx("charm", ev.x, ev.y, 1.6, 0.45)
 	elseif ev.type == "sun_collect" then
+		local credited = ev.credited or ev.value
 		if ev.arrived then
-			self.sun_shown = math.min(self.world.sun, self.sun_shown + ev.value)
+			self.sun_shown = math.min(self.world.sun, self.sun_shown + credited)
 		else
-			spawn_sun_fly(self, ev.x, ev.y, ev.value)
+			spawn_sun_fly(self, ev.x, ev.y, credited)
 		end
 	elseif ev.type == "upgrade" then
 		self:spawn_fx("flash", ev.col and self.board:col_center(ev.col) or ev.x,

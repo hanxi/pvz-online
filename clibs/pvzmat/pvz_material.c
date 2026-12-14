@@ -34,7 +34,8 @@ struct pquad_payload {
 	float sin_angle;
 	float cos_angle;
 	/* channel[0]/channel[1]：几何缩放 sx/sy（定点 ×100，1..255），
-	 * channel[2]=0 标记启用；几何只乘这两个值，uv_rect 保持原始图集矩形。 */
+	 * channel[2]=0 标记启用；channel[3] 是亮度（定点 ×10，10..40）。
+	 * 几何只乘缩放值，uv_rect 保持原始图集矩形。 */
 	struct color color;
 };
 
@@ -58,7 +59,7 @@ struct pquad_inst {
 	float position[3];
 	float uv_rect[4];
 	float q[4];
-	struct color color;
+	float brightness;
 	// 圆角矩形分支（与 glsl 的属性声明顺序一致）
 	float rr_kind;
 	float rr_half[2];
@@ -140,6 +141,7 @@ submit_rrect(const struct material_item *item, void *out) {
 	float w = (float)pl->w4 * 0.25f;
 	float h = (float)pl->h4 * 0.25f;
 	inst->rr_kind = 1.0f;
+	inst->brightness = 1.0f;
 	inst->rr_half[0] = w * 0.5f;
 	inst->rr_half[1] = h * 0.5f;
 	inst->rr_radius = (float)pl->radius;
@@ -200,10 +202,8 @@ submit_perspective_quad(const struct material_item *item, void *out) {
 	inst->uv_rect[1] = item->rect.v;
 	inst->uv_rect[2] = item->rect.w;
 	inst->uv_rect[3] = item->rect.h;
-	inst->color.channel[0] = 255;
-	inst->color.channel[1] = 255;
-	inst->color.channel[2] = 255;
-	inst->color.channel[3] = 255;
+	inst->rr_kind = 0.0f;
+	inst->brightness = (float)payload->color.channel[3] / 10.0f;
 	return NULL;
 }
 
@@ -215,7 +215,7 @@ pipeline_perspective_quad(sg_pipeline_desc *desc) {
 	desc->layout.attrs[ATTR_perspective_quad_position].format = SG_VERTEXFORMAT_FLOAT3;
 	desc->layout.attrs[ATTR_perspective_quad_uv_rect].format = SG_VERTEXFORMAT_FLOAT4;
 	desc->layout.attrs[ATTR_perspective_quad_q].format = SG_VERTEXFORMAT_FLOAT4;
-	desc->layout.attrs[ATTR_perspective_quad_color].format = SG_VERTEXFORMAT_UBYTE4N;
+	desc->layout.attrs[ATTR_perspective_quad_brightness].format = SG_VERTEXFORMAT_FLOAT;
 	desc->layout.attrs[ATTR_perspective_quad_rr_kind].format = SG_VERTEXFORMAT_FLOAT;
 	desc->layout.attrs[ATTR_perspective_quad_rr_half].format = SG_VERTEXFORMAT_FLOAT2;
 	desc->layout.attrs[ATTR_perspective_quad_rr_radius].format = SG_VERTEXFORMAT_FLOAT;
@@ -270,6 +270,10 @@ lperspective_quad_sprite(lua_State *L) {
 	memset(&payload, 0, sizeof(payload));
 	payload.sin_angle = get_number_field(L, 2, "sin_angle", 0.0f);
 	payload.cos_angle = get_number_field(L, 2, "cos_angle", 1.0f);
+	float brightness = get_number_field(L, 2, "brightness", 1.0f);
+	if (!(brightness >= 1.0f)) brightness = 1.0f;
+	if (brightness > 4.0f) brightness = 4.0f;
+	payload.color.channel[3] = (unsigned char)(brightness * 10.0f + 0.5f);
 	{
 		float sx = get_number_field(L, 2, "scale_x", 1.0f);
 		float sy = get_number_field(L, 2, "scale_y", 1.0f);
@@ -282,7 +286,6 @@ lperspective_quad_sprite(lua_State *L) {
 		payload.color.channel[0] = (unsigned char)qx;
 		payload.color.channel[1] = (unsigned char)qy;
 		payload.color.channel[2] = 0;
-		payload.color.channel[3] = 255;
 	}
 	struct material_push_item item = {
 		.sprite = (int)sprite - 1,
@@ -359,6 +362,8 @@ luaopen_ext_material_perspective_quad(lua_State *L) {
 		{ NULL, NULL },
 	};
 	luaL_newlib(L, l);
+	lua_pushboolean(L, 1);
+	lua_setfield(L, -2, "supports_brightness");
 	return finish_material_module(L, perspective_quad_hooks);
 }
 

@@ -428,6 +428,7 @@ Rules.adventure_sun_producers = {
 	SunShroom = 25, SunSeaShroom = 15,
 }
 Rules.adventure_sun = {
+	max_balance = 50000,
 	first_col = 4,
 	last_col = 9,
 	spawn_height = 1,

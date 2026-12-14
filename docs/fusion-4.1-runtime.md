@@ -79,9 +79,9 @@ Lua 的经典冒险按固定 60 Hz 运行这段飞行，以项目阳光栏图标
 
 新建植物由 `CreatePlant.SetPlantAttributes` 抽取 4–7 秒的首产倒计时（`0x2060ed8–0x2060ef4`）。 `Producer.ProducerUpdate` 在倒计时低于零后，将下轮计时设为配表基数乘 0.95–1.05，并延时 0.5 秒出光（`0x21b3740–0x21b37c8`）。向日葵、双子向日葵、阳光坚果、阳光菇和阳光海蘑菇的产出基数分别是 25、20、15、25、15 秒。冒险 Lua 在落地、融合或预置时抽取首产倒计时，产出计时使用游戏时间及独立的种子随机序列，融合创建的新植株重新抽取。 [植物数值表](../data/client/plant-stats.json)
 
-发亮演出仍待接入。 `Producer.SunBright` 的协程（`0x21b39c0–0x21b3b28`）将亮度从 1 逐步升至 4，再降回 1，每次恢复协程增减 0.1。豌豆向日葵的协程（`0x210e758–0x210e8c0`）采用同样的幅度和步长。两者通过 `Plant.SetBrightness` 更新渲染亮度，产出由独立的半秒延时触发。
+发亮演出从预约产出时开始。 `Producer.SunBright` 的协程（`0x21b39c0–0x21b3b28`）将亮度从 1 逐步升至 4，再降回 1，每次恢复协程增减 0.1。豌豆向日葵的协程（`0x210e758–0x210e8c0`）采用同样的幅度和步长。 `Plant.SetBrightness` 最终在精灵渲染器上写入 `_Brightness`（`0x20dc2ec–0x20dc358`、`0x26c67c8–0x26c6858`）。Lua 以 60 Hz 游戏时钟推进亮度，半秒出光时达到峰值，一秒后恢复。项目材质将亮度乘在 RGB 上，原样保留贴图透明度。骨骼姿态和阳光飞行各按自己的时钟更新。
 
-普通阳光入账的余额上限也待对齐。 `Board.GetSun` 先把产出计入 `BoardStatistics.sunProduced`（`0x20887880–0x20887890`），再把余额限制在 `Board.maxSun`（`0x20887894–0x208878b4`）。该值默认为 50000，激活旅行增益 1012 时翻倍。 [棋盘初值与阳光上限](fusion-4.1-numbers.md#1-配方关开局与缺省字段)
+普通阳光入账的余额上限为 50000。 `Board.GetSun` 先把产出计入 `BoardStatistics.sunProduced`（`0x20887880–0x20887890`），再把余额限制在 `Board.maxSun`（`0x20887894–0x208878b4`）。Lua 经典冒险的天降、植物产出及弹道掉落共用入账规则，统计使用阳光面额，HUD 使用实际入账额。激活旅行增益 1012 时原版另有翻倍分支。 [棋盘初值与阳光上限](fusion-4.1-numbers.md#1-配方关开局与缺省字段)
 
 阳光坚果的 `ReplaceSprite`（`0x210fd94–0x2110018`）在当前韧性严格处于取整的三分之一与三分之二之间、严格低于三分之一时，各调用一次普通产光。两档分别保留触发标志（`0x210fe8c–0x210feac`、`0x210ff68–0x210ff84`），跨档重击只进入伤后的破损档。 `SunNut.TakeDamage` 在扣除伤害后执行破损判定（`0x210fd48–0x210fd60`），所以致死打击仍可首次触发重度破损。随后 `SunNut.DieEvent`（`0x210fd64–0x210fd90`）以两次 `Producer.ProduceSunWithNoSound` 再抛出两枚 25 阳光。 [阳光坚果](https://wiki.biligame.com/pvzrh/阳光坚果)
 
@@ -342,9 +342,9 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 
 - 首周目 10 波、一旗，六行雾夜泳池，初始阳光 150。`InitZombieList.AdvantureZombieTypeSpawn` 第 28 关入口（`0x24356cc`）跳到共有分支（`0x24356f4–0x2435720`），登记普僵与路障僵尸，旗帜僵尸随旗波入场。首通解锁路灯花。 [第 28 关](https://wiki.biligame.com/pvzrh/冒险模式_第28关)
 - 开场结束后，`AnimUIOver.ShowText` 从第 28 关分支（`0x20222ec`）读出介绍阳光海蘑菇的文案，沿用 10 秒战场提示，期间允许操作。MuMu 复核首周目通关第 30 关后重进，仍显示提示，战场已有锤子。Lua 进入战斗时启动 15 秒首波倒计时。 [第 28 关](https://wiki.biligame.com/pvzrh/冒险模式_第28关)
-- 阳光海蘑菇由海蘑菇作底座、向日葵作叠种材料。客户端植物枚举名为 `SeaSunShroom=1077`，组件和 Lua 关卡 ID 都是 `SunSeaShroom`。`CreatePlant.CheckMix`（`0x2062984–0x2062a2c`）为这个融合结果掉落两枚普通阳光，各值 25，拾取后到账。配表给出的韧性为 300，直接使用该植物卡片的价格和冷却分别是 25 和 7.5 秒。第 28 关通过向日葵卡叠种，按向日葵卡价扣费。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇) · [融合配方](https://wiki.biligame.com/pvzrh/海蘑菇/融合配方)
+- 阳光海蘑菇由海蘑菇作底座、向日葵作叠种材料。客户端植物枚举名为 `SeaSunShroom=1077`，组件和 Lua 关卡 ID 都是 `SunSeaShroom`。`CreatePlant.CheckMix`（`0x2062984–0x2062a2c`）为这个融合结果掉落两枚普通阳光，各值 25，自动飞到阳光栏后入账。配表给出的韧性为 300，直接使用该植物卡片的价格和冷却分别是 25 和 7.5 秒。第 28 关通过向日葵卡叠种，按向日葵卡价扣费。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇) · [融合配方](https://wiki.biligame.com/pvzrh/海蘑菇/融合配方)
 - `SunSeaShroom.Start`（`0x21b7e78`）将首段成长倒计时设为 20 秒，`AttributeEvent`（`0x21b7e9c`）第一次成长后再设 40 秒。未受其他效果影响时，自种下满 60 秒长到第三段。`Fertilize.Upgrade` 在 `0x230bec8–0x230bee0` 将当前成长倒计时缩至最多 0.5 秒，每次只加快当前阶段。Lua 播放已有骨架的两段成长动作。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇)
-- `CreatePlant.SetPlantAttributes`（`0x2060ed8–0x2060ef4`）将初次生产倒计时随机设为 4–7 秒。`Producer.ProducerUpdate`（`0x21b36d4`）在归零时开始 0.5 秒出光延时，同时按 15 秒乘以 0.95–1.05 重新计时。`SunSeaShroom.ProduceSun`（`0x21b7f80`）按出光时所处阶段生成 15、25 或 50 阳光。Lua 保留出光延时，使用世界种子采样。白昼睡眠表现和原版发亮演出待进一步对照。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇)
+- `CreatePlant.SetPlantAttributes`（`0x2060ed8–0x2060ef4`）将初次生产倒计时随机设为 4–7 秒。`Producer.ProducerUpdate`（`0x21b36d4`）在归零时开始 0.5 秒出光延时，同时按 15 秒乘以 0.95–1.05 重新计时。`SunSeaShroom.ProduceSun`（`0x21b7f80`）按出光时所处阶段生成 15、25 或 50 阳光。Lua 使用世界种子采样，沿用经典冒险的发亮与出光时序。白昼睡眠表现和原版着色效果待进一步对照。 [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇)
 
 ### 第 29 关敌人池与玩偶匣开箱
 
@@ -523,7 +523,7 @@ Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体�
 - 坚果保护伞在 4.1 配表中的韧性为 4000，基础费用为 150 阳光，带坚果和保护伞两个分类。APK 的 `NutUmbrellaPrefab`（pathId 41763）绑定 `NutUmbrella`（组件 pathId 208392），它沿用 `CornUmbrella` 的触发和范围。`NutUmbrella.BlockEffect`（`0x215c080–0x215c144`）造成 40 伤害后调用击退，位移为 2 Unity 单位，有保护伞花盆时为 3 单位。`MachineNutZombie.KnockBack`（`0x22847d0–0x22847ec`）收到两种伞传入的击退方向后，将横移速度清零。Lua 在撞到伞或被击退时均保留停滚状态，坚果伞的击退无黄油硬控。 [坚果保护伞](https://wiki.biligame.com/pvzrh/坚果保护伞)
 - 卷心菜保护伞的 `OnTriggerEnter2D`（`0x211a680–0x211a6ec`）检查原弹目标、行号、阵营与已接力标记。`Thrower.FindUmbrella`（`0x222f7d0`）沿本行从射手前方寻找接力植物，`Shoot1` 和 `MelonShoot` 优先对该植物调用 `Bullet.ThrowTo`。`AdjustBulletSpeed`（`0x211a834–0x211a8ac`）重投给合格目标时传入 0.5 秒，伤害乘 1.75 后截断取整，并标记子弹已接力。没有合格目标时调用 `ThrowToNull`，以原伤害向本行末列抛出。`UmbrellaSearchZombie`（`0x211aa80–0x211abec`）按水平距离选目标，有保护伞花盆时把候选扩到相邻行。`BlockEffect`（`0x211a948–0x211a9ec`）施加无伤害的击退。MuMu 第 41 关实测叶子保护伞和卷心菜可分别种在普通花盆上，再叠种成卷心菜保护伞。`Bullet.ThrowTo(Plant)`（`0x26b0ee8–0x26b0f18`）向植物锚点上方 0.75 Unity 单位投掷。菜伞预制体 41755 的有效碰撞框为 129419，局部中心为 (0.521714, 1.814109)，宽高为 (2.194058, 4.628218)，由根节点缩放 0.27 换算。Lua 按 60 Hz 检查本帧轨迹是否与原定植株的碰撞框相交，接触时立即接力，补种的植株接不到原定目标的弹。常规重投时间为 0.5 秒。重投给僵尸时，`Bullet.ThrowTo(Zombie)`（`0x26b0b9c–0x26b0bc4`）在弹到目标碰撞框顶边中心的距离小于 1.5 Unity 单位时改用 0.1 秒。原目标被移除且未接力的弹继续下落，无目标的接力弹瞄准末列格点。`MoveWay_throw.PositionUpdate`（`0x204e7cc–0x204e820`）在弹下落至地面上方 0.5 Unity 单位以下时结算。落地的西瓜按弹位置下移 0.5 Unity 单位查询溅射。Lua 重投时继续检查行内碰撞，可在到达瞄准点前命中。 [卷心菜保护伞](https://wiki.biligame.com/pvzrh/卷心菜保护伞)
 - `Board.SetBoundaries`（`0x2082a84–0x2082aac`）以最右列中心加 2.35 Unity 单位设置植物索敌上限，常量位于 `0xc900d0`。`Plant.Awake`（`0x20d5224–0x20d5228`）复制上限。普通投手与卷心菜保护伞都要求目标的横坐标严格小于该值（`0x222f0a4–0x222f0b0`、`0x211ab9c–0x211aba8`）。常规出生点位于最右列中心外 2.6 单位，敌人先走过 0.25 单位才进入该索敌范围。
-- `MixData.RoofPlant`（`0x20edc50–0x20edc5c`）登记有序配方：普通花盆（27）为底座，叶子保护伞（30）为材料，产出保护伞花盆（1133）。`CreatePlant.CheckMix` 先按植物层级排序，再查有序配方。底座为普通花盆时，`0x206293c–0x206297c` 另生成一枚普通阳光。MuMu 第 41 关在空花盆上第一次种出普通叶子保护伞，第二次在同格种下叶子才融合底座，原叶子保留。再叠种卷心菜得到以伞盆承托的菜伞。Lua 保留种植与上层融合的优先级，并生成可拾取的 25 阳光。 [保护伞花盆](https://wiki.biligame.com/pvzrh/保护伞花盆)
+- `MixData.RoofPlant`（`0x20edc50–0x20edc5c`）登记有序配方：普通花盆（27）为底座，叶子保护伞（30）为材料，产出保护伞花盆（1133）。`CreatePlant.CheckMix` 先按植物层级排序，再查有序配方。底座为普通花盆时，`0x206293c–0x206297c` 另生成一枚普通阳光。MuMu 第 41 关在空花盆上第一次种出普通叶子保护伞，第二次在同格种下叶子才融合底座，原叶子保留。再叠种卷心菜得到以伞盆承托的菜伞。Lua 保留种植与上层融合的优先级，生成的 25 阳光自动飞入阳光栏。 [保护伞花盆](https://wiki.biligame.com/pvzrh/保护伞花盆)
 
 用于接弹判定的投掷物根节点缩放均为 0.4。以下为 APK `BoxCollider2D` 的局部中心和宽高，取六位小数。`Bullet_cabbage.RotateUpdate` 转动显示节点，接触判定使用根节点上的矩形。
 
@@ -591,6 +591,7 @@ MuMu 使用 4.1 的超级自定义屋顶，难度 2、速度 ×1，首波在第�
 - 金卷心菜控制器 6436 的大招片段 4035 在第 19 帧调用 `MoneyCabbage.AnimSuperShoot`（`0x21f9800`）。该回调扫过全场合格目标，各投一发。 `Bullet_silverCabbage.HitZombie`（`0x203cf24–0x203cf80`）对带大招标志的子弹检查本体加一类防具，合计不超过 300 时走斩杀伤害，其余走穿过二类防具的 80 点投掷伤害。
 - 金玉米控制器 6492 的 `shoot3` 片段 4199 在 0.65、0.80、0.95、1.10 秒分别触发 `AnimSuperShoot`。每次先在本行索敌，再从其他行找最近的合格目标（`0x21f9a64`、`0x21fa030–0x21fa09c`）。`Bullet_smallGoldCannon.HitLand`（`0x203d938–0x203d950`）从落点调用半径 2 Unity 单位的 `AoeDamage.MidBomb`，对本行及相邻行传入 450 点爆炸伤害。`Zombie.ApplyDamage` 的类型 10 分支（`0x22df924–0x22df928`、`0x22dfad0–0x22dfb4c`）独立伤害二类防具，再对一类防具和本体结算完整伤害。
 - `Plant.TryBeActive`（`0x20d6808–0x20d6814`）用配表产出间隔初始化倒计时。金盏花和银、金花盆首轮均为 25 秒。`Marigold.MarigoldUpdate`（`0x21b5d48–0x21b5d94`）将下一轮随机设为 23–27 秒，`MoneyPot.MarigoldUpdate`（`0x21b640c–0x21b646c`）设为 22.5–27.5 秒。两者都延迟 0.5 秒出币。金盏花按 75%、20%、5% 产生银币、金币或钻石（`0x21b5f68–0x21b5fc0`），花盆产小银币（`0x21b65b0`）。`CoinMoney.Start`（`0x20b7a10–0x20b7a34`）的面额表为 100、300、1000 和 25。 [金盏花](https://wiki.biligame.com/pvzrh/金盏花) · [银花盆](https://wiki.biligame.com/pvzrh/银花盆) · [金花盆](https://wiki.biligame.com/pvzrh/金花盆)
+- `MarigoldUpdate` 在预约出币时开启亮度协程（金盏花 `0x21b5d68–0x21b5d78`，钱币花盆 `0x21b643c–0x21b644c`）。两者的协程都和普通产光一样，每次恢复时以 0.1 为步长，从 1 升至 4 再回落（金盏花 `0x21b61bc–0x21b62cc`，花盆 `0x21b6620–0x21b6730`）。Lua 当前在产光时触发该亮度曲线。另有双子金盏花（枚举 1140）的独立分支，会在同一时点多预约一次出币（`0x21b5d98–0x21b5dc0`）。
 
 Lua 按上述顺序推进教学和出手帧。红眼巨人为 6000 韧性，沿用巨人砸击和半血后投掷小鬼。项目在第二列布置金盏花，第三列布置银卷心菜，第五列布置联动演示。教程清场当帧写入 5 秒常规首波倒计时，下一帧开始扣减。后续周目直接启动 15 秒倒计时，常规敌人按预算派出。MuMu 首周目也观察到五路普僵、银卷心菜升级、五株金玉米联动和清除教学列。点击金玉米后第四秒已出现收尾提示，第七秒仍无常规敌人，第十秒已有普僵和三旗进度条。小金炮弹范围按屋顶投影后的单位中心结算，原版的碰撞体边缘判定仍待实机逐帧对照。
 

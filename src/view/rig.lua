@@ -20,8 +20,7 @@ local has_pq, pqmat = pcall(require, "ext.material.perspective_quad")
 if not has_pq then
         pqmat = nil
 end
--- 外部材质承担两件事：镜像（cos_angle = -1 绕 pivot 水平翻转）与非均匀缩放
--- （scale_x/scale_y 乘在四角几何上，uv_rect 保持原始图集矩形）。
+-- 外部材质支持水平镜像、非均匀缩放和贴图亮度。几何变换保留图集的采样矩形。
 
 local M = {}
 
@@ -496,6 +495,7 @@ function Rig:draw(batch, x, y, scale, flip, anchor)
 	if flip and not pqmat then
 		flip = false   -- 镜像材质不可用：宁可朝向不对，也不静默画错位置
 	end
+	local brightness = pqmat and pqmat.supports_brightness and self.brightness or nil
 	local u = self.unit * (scale or self.scale)
 	local parts = self.data.parts
 	-- 根原点相对脚底的偏移：foot 是最低点相对根原点的 Unity y（向上为正）
@@ -566,21 +566,25 @@ function Rig:draw(batch, x, y, scale, flip, anchor)
 						print(string.format("[RIGDUMP] %s %s px=%.2f py=%.2f sw=%.2f sh=%.2f r=%.4f ls=%.4f offx=%.2f offy=%.2f ax=%.3f ay=%.3f x=%.0f t=%.3f",
 								tostring(self.key), p.name, px, py, sw, sh, r, layer_s, offx, offy, ax, ay, x, self.time or -1))
 					end
-					-- 非均匀或镜像：走 extlua 材质（几何按 sx/sy 缩放，UV 不变）
+					-- 发亮使用同一套材质。均匀部件的缩放保留在 layer，亮度变化时位置不动。
 					local nonuniform = math.abs(ax - ay) > 0.02 * math.max(ax, ay)
-					if pqmat and (flip or nonuniform) then
-						-- 材质把四角几何乘上 (scale_x, scale_y)，所以降采样倍率也乘在这里
-						local qx, qy = quant_scale(ax * f), quant_scale(ay * f)
+					local reshape = flip or nonuniform
+					if pqmat and (reshape or brightness) then
+						local draw_scale, sx, sy = layer_s, 1, 1
+						if reshape then
+							draw_scale, sx, sy = u / 100, ax * f, ay * f
+						end
 						-- stream 缓存与失效统一在 pq_stream（换关重排末页会改 uv，必须重建）
 						local stream = pq_stream.sprite(sprite_id, {
 							sin_angle = 0,
 							cos_angle = flip and -1 or 1,
-							scale_x = qx / 100,
-							scale_y = qy / 100,
+							scale_x = quant_scale(sx) / 100,
+							scale_y = quant_scale(sy) / 100,
+							brightness = brightness,
 						})
 						if stream then
-							batch:layer(u / 100, r, px, py)
-							batch:add(stream, offx * ax * f, offy * ay * f)
+							batch:layer(draw_scale, r, px, py)
+							batch:add(stream, offx * sx, offy * sy)
 							batch:layer()
 						elseif not flip then
 							-- 材质创建失败（宿主单测/未编 pvzmat）：非均匀部件退核心批处理，
