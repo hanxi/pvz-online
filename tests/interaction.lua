@@ -1241,6 +1241,94 @@ end
 
 H.section("磁力连接与吸取")
 do
+	local level = H.level({ scene = "NightPool", deck = { "Pumpkin", "Magnetshroom" } })
+	level.adventure = true
+	local w = require("src.battle.world").new(level)
+	local core = w:place_preplant { id = "PeaShooter", col = 5, row = 2 }
+	local shell = H.plant(w, "Pumpkin", 5, 2)
+	local ok = w:plant(5, 2, "Magnetshroom")
+	local fused = w:plant_at(5, 2)
+	H.check("冒险磁力菇可以升级南瓜壳并保留内株", ok and shell._removed
+		and fused.kind == "MagnetPumpkin" and fused.on == core and core.occupant == fused)
+	local magnet = w:place_preplant { id = "Magnetshroom", col = 9, row = 1 }
+	w.cooldowns.Pumpkin = 0
+	H.check("反向放置南瓜只给磁力菇加壳", w:plant(9, 1, "Pumpkin")
+		and w:plant_at(9, 1).kind == "Pumpkin" and w:plant_at(9, 1).on == magnet)
+	local bridge = w:place_preplant { id = "MagnetCactus", col = 6, row = 3 }
+	w:place_preplant { id = "SeaMagnet", col = 7, row = 4 }
+	local door = H.spawn(w, "DoorZombie", 2)
+	local swimmer = H.spawn(w, "BucketZombie", 3)
+	local ordinary = H.spawn(w, "NormalZombie", 2)
+	local outside = H.spawn(w, "BucketZombie", 2)
+	local air = H.spawn(w, "IronBalloonZombie", 2)
+	local distant_row = H.spawn(w, "BucketZombie", 4)
+	for _, z in ipairs(w.zombies) do z.x = fused.x + w.board.cw * 0.8 end
+	outside.x = fused.x + 2 * w.board.cw / 1.35
+	door.x, door.state = outside.x, "attack"
+	distant_row.y = swimmer.y
+	w:update_plant_tags(fused, Rules.plants[fused.kind], 359 / 60)
+	H.check("磁性南瓜的首轮辐射须等待 6 秒", door.hp == door.max_hp and swimmer.hp == swimmer.max_hp)
+	w:update_plant_tags(fused, Rules.plants[fused.kind], 1 / 60)
+	H.check("三株连通磁力植物提供 60 点辐射，水路目标伤害翻倍",
+		door.hp == door.max_hp - 60 and door.armor2_hp == Rules.zombies.DoorZombie.armor2
+		and swimmer.hp == swimmer.max_hp - 120 and swimmer.armor_hp > 0)
+	H.check("磁力辐射排除非铁器目标、飞行目标、框外目标和隔行目标",
+		ordinary.hp == ordinary.max_hp and outside.hp == outside.max_hp
+		and air.hp == air.max_hp and distant_row.hp == distant_row.max_hp)
+	w:remove_plant(bridge, "shovel")
+	door.slow_timer = 1
+	w:update_plant_tags(fused, Rules.plants[fused.kind], 6)
+	H.check("移除连接株后辐射立即按新组人数计数，寒冷降低目标受击量",
+		door.hp == door.max_hp - 70 and swimmer.hp == swimmer.max_hp - 160)
+end
+
+do
+	local Adventure = require "src.modes.adventure"
+	local picks = {}
+	for index, card in ipairs(Adventure.cards(34, 35)) do
+		if not card.secondary and (card.kind == "Pumpkin" or card.kind == "Magnetshroom") then
+			picks[#picks + 1] = index
+		end
+	end
+	local plan = assert(Adventure.plan(35, 34, picks))
+	local assets = table.concat(Adventure.assets(plan).usePlant, ",")
+	H.check("第 35 关选入南瓜和磁力菇时准备磁性南瓜和铁桶南瓜的外观",
+		assets:find("MagnetPumpkin", 1, true) and assets:find("IronPumpkin", 1, true))
+	local w = require("src.battle.world").new(plan)
+	w.sun = 225
+	local planted = w:plant(5, 2, "Pumpkin", 1) and w:plant(5, 2, "Magnetshroom", 2)
+	local fused = w:plant_at(5, 2)
+	H.check("第 35 关从已选的两张主卡付足 225 阳光并生成磁性南瓜",
+		planted and fused.kind == "MagnetPumpkin" and w.sun == 0
+		and w:cooldown_left("Pumpkin", 1) > 0 and w:cooldown_left("Magnetshroom", 2) > 0)
+	local collector = w:place_preplant { id = "Magnetshroom", col = 5, row = 1 }
+	local carrier = H.spawn(w, "BucketZombie", 2)
+	carrier.x = w.board:col_center(5) + 20
+	w:update_plant_tags(collector, Rules.plants.Magnetshroom, 1 / 60)
+	local bucket = collector.magnet_item
+	H.check("第 35 关回收的铁桶可以免费把磁性南瓜升级为铁桶南瓜",
+		bucket and w:pick_equipment(bucket.id, 1) and w:use_equipment(5, 2, 1)
+		and w:plant_at(5, 2).kind == "IronPumpkin" and w.sun == 0)
+end
+
+for _, kind in ipairs({ "IronPumpkin", "JackboxPumpkin", "PickaxePumpkin" }) do
+	local level = H.level({ scene = "NightPool" })
+	level.adventure = true
+	local w = require("src.battle.world").new(level)
+	local shell = w:place_preplant { id = kind, col = 5, row = 2 }
+	local vehicle = H.spawn(w, "DriverZombie", 2)
+	local frozen = H.spawn(w, "BucketZombie", 2)
+	vehicle.x, frozen.x, frozen.freeze_timer = shell.x + 20, shell.x + 30, 1
+	w.fertilizer_stock = 1
+	local fed = w:fertilize(5, 2)
+	w:update_plant_tags(shell, Rules.plants[kind], 29 / 60)
+	local waiting = vehicle.hp == vehicle.max_hp
+	w:update_plant_tags(shell, Rules.plants[kind], 1 / 60)
+	H.check(kind .. " 施肥后半秒命中无护甲载具，冻结的敌人不受辐射伤害",
+		fed and waiting and vehicle.hp == vehicle.max_hp - 20 and frozen.hp == frozen.max_hp and not shell.magnet_item)
+end
+
+do
 	local w = H.world({ scene = "NightPool", deck = { "Magnetshroom" } })
 	local magnet = H.plant(w, "Magnetshroom", 5, 2)
 	local unit = w.board.cw / 1.35

@@ -215,6 +215,16 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 
 `AttrackItem` 在 `0x214ebd0–0x214ebdc` 写入消化倒计时。`Plant.UpdateAttributeCountdown` 在倒计时归零时触发属性回调，`SeaMagnet.AttributeEvent`（`0x216b078`）在回调中累计消化次数，第三件消化完毕后才写入 10 秒，作用于第四件及以后。`Fertilize.Upgrade`（`0x230bec8–0x230bee0`）把正数倒计时限制在 0.5 秒以内，完成回调仍由计时器触发。铁桶的拾取与融合见下节。 [磁力菇](https://wiki.biligame.com/pvzrh/磁力菇) · [海磁力菇](https://wiki.biligame.com/pvzrh/海磁力菇)
 
+### 磁性南瓜的融合和磁力辐射
+
+`MixData.FogPlant` 在 `0x20edb08–0x20edb24` 登记有序配方，南瓜（24）作底座，叠种磁力菇（25）生成磁性南瓜（1092）。外壳升级保留内株和承托层。预制体 64009、64026、64031 和 64036 分别在磁性南瓜、铁桶南瓜、玩偶南瓜和矿工南瓜上挂载同一个 `MagnetPumpkin` 脚本。Lua 将四种南瓜接入同一套辐射逻辑，冒险可正常种出磁性南瓜，再使用回收铁桶升级。 [磁性南瓜](https://wiki.biligame.com/pvzrh/磁性南瓜)
+
+`MagnetSystem.BuildAdjacencyList` 在 `0x23120d4–0x2312148` 检查两株磁力植物的行差和列差均不大于 1，`GroupMushroomsIntoSystems` 经 `BFS` 遍历连通组。Lua 在辐射时沿当前格子的磁力链计数，包含南瓜自身，移栽与铲除都会改变接下来一轮计数。
+
+`MagnetPumpkin.Start`（`0x214d760`）和 `AttributeEvent`（`0x214d784`）各写入 6 秒属性倒计时。肥料可把剩余时间缩至 0.5 秒。查询框以 `Shadow` 上方 0.2 Unity 单位为中心，宽高均为 3 单位（`0x214d84c–0x214d8c8`），并且只取同行及相邻行的敌方地面目标。普通铁桶、橄榄帽、铁门、扶梯、玩偶匣、跳杆和矿工镐可触发辐射判定，另有按类型命中的机械海豚、雪橇车、机械巨人、机械保龄球等。防具分支使用 `FirstArmorType`、`SecondArmorType` 和 `UniqueItemType`，空中及潜行状态走地面目标过滤。Lua 接入了冒险候选中的这些目标。 [4.1 铁器与防具](https://wiki.biligame.com/pvzrh/机制/武器与防具)
+
+`0x214dbbc–0x214dc34` 用 20 × 连通株数 × 僵尸速度系数计算伤害，向零取整后，对落点所在格为水的敌人翻倍，按 `Shieldless` 结算。速度来自 `Zombie.theSpeed`，它在 `UpdateSpeed`（`0x22dc5f4`）用初始速度与各状态倍率相乘，停步啃咬的敌人仍可能受伤。Lua 默认速度系数为 1，按已有寒冷、冻结、黄油、水草和狂暴状态换算伤害。个别敌人专用的速度系数与原版受击边缘仍待逐个实测。
+
 ### 流光磁力菇的光照和光爆
 
 `LanternMagnet.MagnetUpdate`（`0x21415d4`）在消化计时归零后调用 `SetRange`（`0x2141618`），按当时的光照等级选择吸取半径与下一次消化时间。吸取沿用基础磁力菇的范围查询，并检查目标行差。光照变化会影响下一次吸取。

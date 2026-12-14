@@ -482,6 +482,16 @@ Rules.magnet_fusions = {
 	Cactus = "MagnetCactus",
 	Plantern = "LaternMagnet",
 	Blover = "MagnetBlover",
+	Pumpkin = "MagnetPumpkin",
+}
+Rules.magnet_pumpkin = {
+	kinds = { MagnetPumpkin = true, IronPumpkin = true, JackboxPumpkin = true, PickaxePumpkin = true },
+	interval = 6, damage_per_plant = 20, height = 0.2, half_extent = 1.5,
+	-- 这些敌人的类型本身就符合辐射条件，拆下装备后仍可命中。
+	chassis = {
+		SubmarineZombie = true, DriverZombie = true, SuperDriver = true,
+		IronGargantuar = true, IronRedGargantuar = true, MachineNutZombie = true, IronPeaZombie = true,
+	},
 }
 Rules.bucket_fusions = {
 	PeaShooter = "IronPea",

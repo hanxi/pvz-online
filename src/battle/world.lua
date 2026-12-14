@@ -691,9 +691,9 @@ local function upgrade_result(level, existing, kind)
 		if lawn_recipe and lawn_recipe[kind] and Rules.plants[lawn_recipe[kind]] then
 			return lawn_recipe[kind]
 		end
-		-- 海磁力菇需要海蘑菇作底座，其余配方允许交换底座。
+		-- 海蘑菇与南瓜需要留在底座位置。
 		local material = kind == "Magnetshroom" and existing.kind
-			or existing.kind == "Magnetshroom" and kind ~= "SeaShroom" and kind
+			or existing.kind == "Magnetshroom" and kind ~= "SeaShroom" and kind ~= "Pumpkin" and kind
 		if material and Rules.magnet_fusions[material] then
 			return Rules.magnet_fusions[material]
 		end
@@ -714,6 +714,9 @@ function World:plant_fusion(existing, kind)
 	if self.level.adventure then
 		local shell = existing
 		while shell and shell.layer == "Fly" do shell = shell.on end
+		if shell and shell ~= existing and shell.kind == "Pumpkin" and kind == "Magnetshroom" then
+			return shell, "MagnetPumpkin"
+		end
 		if shell and shell.kind == "CaltropPumpkin" then
 			if kind == "Pumpkin" and shell.hp * 3 < shell.max_hp * 2 then
 				return shell, shell.kind
@@ -1498,6 +1501,29 @@ function World:magnet_links(visit)
 	end
 end
 
+function World:magnet_group_size(plant)
+	local group = { plant }
+	local seen = { [plant] = true }
+	local i = 1
+	while i <= #group do
+		local member = group[i]
+		for col = member.col - 1, member.col + 1 do
+			for row = member.row - 1, member.row + 1 do
+				local other = self:plant_at(col, row)
+				while other do
+					if not seen[other] and Rules.plants[other.kind].magnet then
+						seen[other] = true
+						group[#group + 1] = other
+					end
+					other = other.on
+				end
+			end
+		end
+		i = i + 1
+	end
+	return #group
+end
+
 local function can_fertilize_cattail(self, plant)
 	return self.level.cattail_unlocked and plant and plant.kind == "LilyPad" and not plant.occupant
 end
@@ -1522,6 +1548,7 @@ function World:fertilizer_candidate(col, row)
 	local plant = top
 	while plant do
 		if plant.hp < plant.max_hp or (plant.chew_cd or 0) > 0 or (plant.magnet_timer or 0) > 0
+			or Rules.magnet_pumpkin.kinds[plant.kind]
 			or (plant.cannon_ready_at and plant.cannon_ready_at > self.time + CANNON_PUSH_READY + 1e-9)
 			or (plant.doom_fume_ready_at or 0) > self.time + 1e-9
 			or (plant.kind == "SunSeaShroom" and (plant.sun_sea_stage or 1) < 3)
@@ -1549,6 +1576,8 @@ function World:apply_fertilizer(top)
 		end
 		if plant.magnet_timer then
 			plant.magnet_timer = math.min(plant.magnet_timer, 0.5)
+		elseif Rules.magnet_pumpkin.kinds[plant.kind] then
+			plant.magnet_timer = 0.5
 		end
 		if plant.cannon_ready_at then
 			local charge_at = self.time + 0.5
@@ -5208,7 +5237,9 @@ function World:update_plant_tags(plant, def, dt)
 		plant.silenced = plant.silenced - dt
 		return
 	end
-	if magnet_blover or plant.kind == "Magnetshroom" or plant.kind == "SeaMagnet" or plant.kind == "LaternMagnet" then
+	if Rules.magnet_pumpkin.kinds[plant.kind] then
+		self:update_magnet_pumpkin(plant, dt)
+	elseif magnet_blover or plant.kind == "Magnetshroom" or plant.kind == "SeaMagnet" or plant.kind == "LaternMagnet" then
 		update_magnet(self, plant, dt, true)
 	elseif def.magnet and plant.kind ~= "MagnetStar" and plant.kind ~= "MagnetCactus" then
 		-- 其他磁力分支沿用原有吸取周期，等单株规则核对后再细分。
@@ -5519,6 +5550,44 @@ end
 local function boxes_overlap(cx, cy, half_width, half_height, x, y, target_half_width, target_half_height)
 	return math.abs(cx - x) <= half_width + target_half_width
 		and math.abs(cy - y) <= half_height + target_half_height
+end
+
+function World:update_magnet_pumpkin(plant, dt)
+	local rule = Rules.magnet_pumpkin
+	plant.magnet_timer = (plant.magnet_timer or rule.interval) - dt
+	if plant.magnet_timer > 1e-9 then
+		return
+	end
+	plant.magnet_timer = rule.interval
+	local board = self.board
+	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+	local y = board:physics_y(plant.x, plant.y) - rule.height * uy
+	local group_damage
+	for i = 1, #self.zombies do
+		local zombie = self.zombies[i]
+		local kind = zombie.kind
+		if math.abs(zombie.row - plant.row) <= 1 and flat_target(self, zombie, false)
+			and boxes_overlap(plant.x, y, rule.half_extent * ux, rule.half_extent * uy,
+				self:zombie_collision_box(zombie)) then
+			local first_armor = zombie.armor_hp > zombie.armor2_hp
+				and (Rules.bucket_carriers[kind] or Rules.helmet_carriers[kind])
+			local second_armor = zombie.armor2_hp > 0 and Rules.magnet_second_items[kind]
+			local tool = zombie.metal and (has_jackbox(kind) or POGO_ZOMBIES[kind])
+			if (first_armor or second_armor or tool or rule.chassis[kind])
+				and (zombie.freeze_timer or 0) <= 0 and (zombie.butter_timer or 0) <= 0 then
+				group_damage = group_damage or rule.damage_per_plant * self:magnet_group_size(plant)
+				-- 原版使用僵尸的动画速度倍率，停步啃咬也会受辐射。
+				local cold = zombie.slow_timer > 0 and COLD_SPEED or 1
+				local kelp = (zombie.kelp_until or 0) > self.time and 0.5 or 1
+				local speed = cold * kelp * zombie_rage(zombie, Rules.zombies[kind])
+					* (self.level.speed_mult or 1)
+				local damage = math.floor(group_damage * speed)
+				local col = math.min(board.cols, math.max(1, math.floor((zombie.x - board.left) / board.cw) + 1))
+				if board:is_water(zombie.row, col) then damage = damage * 2 end
+				if damage > 0 then damage_zombie(self, zombie, damage, "magnet", true) end
+			end
+		end
+	end
 end
 
 function World:start_spike_attack(plant)
