@@ -259,8 +259,11 @@ if rigs.IronBalloonZombie then
 	check("地面换甲时播放坠落片段首帧", actor.state == "fall" and actor.once and actor.time == 0)
 	world.time = 2.5
 	actors:update(world, 1 / 60)
-	check("坠落片段使用击落后的逻辑时间", actor.state == "fall" and actor.time == 0.5)
-	world.time = 3.05
+	check("铁桶坚果气球以 0.8 倍速采样坠落片段", actor.state == "fall" and actor.time == 0.4)
+	world.time = 2 + 75 / 60
+	actors:update(world, 1 / 60)
+	check("铁桶坚果气球第 75 帧仍处于坠落片段", actor.state == "fall" and actor.time == 1)
+	world.time = 2 + 76 / 60
 	actors:update(world, 1 / 60)
 	check("坠落片段结束后切换地面步态", actor.state == "walk2" and not actor.once)
 	zombie.state, world.time = "die", 2.5

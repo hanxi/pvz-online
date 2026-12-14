@@ -2946,12 +2946,20 @@ do
 
 	local FogAdventure = require "tests.lib.fog_adventure"
 	local MinerAdventure = require "tests.lib.miner_adventure"
+	local fog_belt_defense = require "tests.lib.fog_belt_adventure"
 
 	local function enter_fog_adventure(stage, replay)
 		local picker = setmetatable({}, { __index = SeedSelect })
+		SWITCH = nil
 		picker:enter(app, { adventure_stage = stage })
+		if Adventure.is_conveyor(stage) then
+			assert(SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage)
+			local battle = setmetatable({}, { __index = Battle })
+			battle:enter(app, SWITCH.params)
+			return battle, fog_belt_defense(replay)
+		end
 		picker:frame(app, 0)
-		local strategy = stage == 33 and MinerAdventure or FogAdventure
+		local strategy = stage >= 33 and MinerAdventure or FogAdventure
 		for _, index in ipairs(strategy.picks(stage, replay)) do
 			click_button(picker, picker.options[index])
 		end
@@ -3129,79 +3137,6 @@ do
 	check("重启后保存第 30 关进度，锤子没有进入种子卡槽",
 		Save.adventure_cleared() == 30 and #Adventure.cards(30) == #Adventure.cards(29))
 
-	local function fog_pool_defense(w)
-		for _, row in ipairs({ 3, 4 }) do
-			for col = 2, 7 do
-				if w:plant(col, row, "SeaShroom") then
-					return
-				end
-			end
-		end
-		for _, zombie in ipairs(w.zombies) do
-			if zombie.state ~= "die" and not zombie.charmed then
-				local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
-				if zombie.flying then
-					for front = 2, 4 do
-						if w:plant(front, zombie.row, "Cactus") then
-							return
-						end
-					end
-				elseif col and zombie.in_water and w:plant(col, row, "Tanglekelp") then
-					return
-				elseif col and zombie.kind == "JackboxZombie" and w:plant(col, row, "Squash") then
-					return
-				end
-			end
-		end
-		pool_defense(w)
-	end
-
-	local function late_fog_defense(w)
-		local whale_stage = w.level.seed == 20270111
-		-- 气球波次之前攒足三叶草的费用，其他时段照常用阳光铺防线。
-		local reserve_sun = whale_stage and (w.time >= 80 and w.time <= 118 or w.time >= 162 and w.time <= 219)
-		if whale_stage and not reserve_sun then
-			for _, row in ipairs({ 5, 6, 1, 2 }) do
-				if not w:plant_at(1, row) and w:plant(1, row, "SunFlower") then
-					return
-				end
-			end
-			if w.time >= 42 and not w:plant_at(3, 2) and w:plant(3, 2, "StarFruit") then
-				return
-			end
-		end
-		for _, zombie in ipairs(w.zombies) do
-			if zombie.state ~= "die" and not zombie.charmed then
-				local x = math.floor(zombie.x)
-				local y = math.floor(zombie.y - w.board.ch * 0.45)
-				if (zombie.x < w.board:col_center(2) or zombie.kind == "DoorZombie" or zombie.kind == "KirovZombie"
-					or (zombie.kind == "MinerZombie" and not zombie.underground))
-					and w:hammer(x, y) then
-					return
-				end
-				if zombie.flying and zombie.kind == "BalloonZombie" then
-					for col = 2, 4 do
-						if w:plant(col, 6, "Blover") then
-							return
-						end
-					end
-				elseif not zombie.flying and not zombie.underground then
-					local col, row = w.board:cell_at(zombie.x - w.board.cw, zombie.y - 1)
-					if col and not w:plant_at(col, row) and w:plant(col, row, "SmallPuff") then
-						return
-					end
-				end
-			end
-		end
-		if not w:plant_at(2, 4) and w:plant(2, 4, "SeaShroom") then
-			return
-		end
-		if reserve_sun and w.sun <= 100 then
-			return
-		end
-		fog_pool_defense(w)
-	end
-
 	for offset, reward in ipairs({ "Blover", "StarFruit", "Pumpkin" }) do
 		local stage = 30 + offset
 		local select = setmetatable({}, { __index = SeedSelect })
@@ -3350,8 +3285,6 @@ do
 			end
 			check("第 34 关第 75 帧的白鲸落水进入战斗特效队列",
 				splash and splash.x == rider.x and splash.y == w.board:row_bottom(3))
-			battle:enter(app, { adventure_stage = stage, picks = picks })
-			w = battle.world
 		else
 			check("第 35 关空草坪开局，起始阳光 150",
 				#w.plants == 0 and w.sun == 150 and w.time == 0 and w.magnet_lesson == 1
@@ -3418,7 +3351,7 @@ do
 				and not w.wave_start_time and #w.zombies == 0)
 			advance_to(53 * 60)
 			check("第五十三秒显示收尾提示并启动出怪倒计时", w.magnet_lesson == 7
-				and w.wave_start_time and w.next_wave == 1)
+				and w.wave_start_time and w.wave_clock.countdown == 5 and w.next_wave == 1)
 			advance_to(58 * 60 - 1)
 			check("第五十八秒前没有常规出怪", w.magnet_lesson == 7 and #w.zombies == 0)
 			advance_to(58 * 60)
@@ -3461,12 +3394,13 @@ do
 			end
 			check("第 35 关二级光照吸走铁桶并在目标处提交光爆",
 				target.armor_hp == 0 and target.hp == 70 and flash ~= nil)
-			battle:enter(app, { adventure_stage = stage, picks = picks })
-			w = battle.world
 		end
-		finish_adventure(battle, nil, late_fog_defense)
-		check(("第 %d 关清场并结算奖励"):format(stage),
-			w.state == "won" and first_reward(battle) == (reward or nil)
+		local defense
+		battle, defense = enter_fog_adventure(stage, false)
+		w = battle.world
+		finish_adventure(battle, nil, defense)
+		check(("第 %d 关打完 40 波并结算奖励"):format(stage),
+			w.state == "won" and w.next_wave == 41 and #w.level.waves == 40 and first_reward(battle) == reward
 			and Save.adventure_cleared() == stage, w.state)
 		if stage == 35 and w.state == "won" then
 			SWITCH = nil
@@ -3581,63 +3515,11 @@ do
 	fog_belt:frame(app, 0)
 	check("第 36 关融合株吹走迷雾并吸掉远处铁桶", belt.fog.offset > 0 and armor.armor_hp == 0)
 
-	local function fog_belt_defense(w)
-		for _, zombie in ipairs(w.zombies) do
-			if zombie.state ~= "die" and not zombie.underground then
-				local priority = zombie.kind == "KirovZombie" or zombie.kind == "SuperJackboxZombie"
-					or zombie.kind == "IronBalloonZombie" or zombie.x < w.board:col_center(2)
-				if priority and w:hammer(math.floor(zombie.x), math.floor(zombie.y - w.board.ch * 0.45)) then
-					return
-				end
-			end
-		end
-		for _, row in ipairs({ 3, 4 }) do
-			if w:plant(2, row, "LilyPad") then
-				return
-			end
-			local support = w:plant_at(2, row)
-			if support and support.kind == "LilyPad" and w:fertilize(2, row) then
-				return
-			end
-			for col = 5, 8 do
-				if w:plant(col, row, "SeaShroom") then
-					return
-				end
-			end
-		end
-		for _, row in ipairs({ 5, 2, 6, 1 }) do
-			local p = w:plant_at(4, row)
-			if not p and w:plant(4, row, "Cactus") then
-				return
-			elseif p and p.kind == "Cactus" and w:plant(4, row, "Magnetshroom") then
-				return
-			end
-		end
-		for _, zombie in ipairs(w.zombies) do
-			if zombie.state ~= "die" then
-				if zombie.kind == "BalloonZombie" and zombie.flying and w:plant(8, 2, "Blover") then
-					return
-				elseif zombie.kind == "SuperJackboxZombie" and zombie.metal
-					and w:plant(6, zombie.row, "Magnetshroom") then
-					return
-				end
-			end
-		end
-		if #w.conveyor.items >= 5 then
-			for _, kind in ipairs(w.conveyor.items) do
-				for _, row in ipairs({ 2, 5, 1, 6, 4, 3 }) do
-					if w:plant(7, row, kind) or w:plant(9, row, kind) then
-						return
-					end
-				end
-			end
-		end
-	end
-
 	fog_belt:enter(app, { adventure_stage = 36 })
-	finish_adventure(fog_belt, nil, fog_belt_defense)
+	finish_adventure(fog_belt, nil, fog_belt_defense(false))
 	check("第 36 关从零阳光用传送带清场并解锁卷心菜投手",
-		fog_belt.world.state == "won" and first_reward(fog_belt) == "Cabbagepult"
+		fog_belt.world.state == "won" and fog_belt.world.next_wave == 41 and #fog_belt.world.level.waves == 40
+		and first_reward(fog_belt) == "Cabbagepult"
 		and Save.adventure_cleared() == 36, fog_belt.world.state)
 	Save.reset()
 	cards = Adventure.cards(36)
@@ -4831,7 +4713,7 @@ do
 		finish_adventure_pool(battle, lily_secondary, nil, kelp_secondary)
 		local world = battle.world
 		local wave_count = stage >= 23 and 40 or stage >= 21 and 30 or 20
-		check(("二周目第 %d 关从选卡入场并打完 %d 波，通关进度已保存"):format(stage, wave_count),
+		check(("二周目第 %d 关从正常入口打完 %d 波，通关进度已保存"):format(stage, wave_count),
 			battle.adventure_stage == stage and world.state == "won" and #world.level.waves == wave_count
 			and world.next_wave == wave_count + 1
 			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, world.state)
@@ -4867,14 +4749,14 @@ do
 			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, world.state)
 		Save.reset()
 	end
-	for stage = 28, 33 do
+	for stage = 28, 36 do
 		local battle, defense = enter_fog_adventure(stage, true)
 		local w = battle.world
-		local waves = stage <= 29 and 20 or stage <= 31 and 30 or 40
+		local waves = stage <= 29 and 20 or stage <= 31 and 30 or stage <= 33 and 40 or 50
 		check(("二周目第 %d 关保留锤子且直接起算首波"):format(stage),
-			w.level.hammer_enabled and w.wave_clock.countdown == 15 and not w.lumos_lesson)
+			w.level.hammer_enabled and w.wave_clock.countdown == 15 and not w.lumos_lesson and not w.magnet_lesson)
 		finish_adventure(battle, nil, defense)
-		check(("二周目第 %d 关从选卡入场并打完 %d 波，通关进度已保存"):format(stage, waves),
+		check(("二周目第 %d 关从正常入口打完 %d 波，通关进度已保存"):format(stage, waves),
 			w.state == "won" and w.next_wave == waves + 1 and #w.level.waves == waves
 			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, w.state)
 		Save.reset()

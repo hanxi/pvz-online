@@ -372,6 +372,21 @@ do
 	H.check("右上和右下斜线命中", hp_lost(a) > 0 and hp_lost(b) > 0)
 	H.check("同一行正前方的目标避开五条射线", hp_lost(front) == 0)
 end
+do
+	local w = world({ "IronStar" })
+	local star = H.plant(w, "IronStar", 5, 3)
+	local door = z(w, "DoorZombie", 3, 3)
+	local bucket = z(w, "BucketZombie", 2, 7)
+	bucket.x = star.x + w.board.ch * math.sqrt(3)
+	local shield, helmet = door.armor2_hp, bucket.armor_hp
+	H.check("铁桶杨桃仍沿五个方向发射实体铁星", w:fire_projectile(star, Rules.plants.IronStar)
+		and #w.projectiles == 5 and w.projectiles[1].kind == "star" and w.projectiles[1].iron_star)
+	for _ = 1, 180 do w:update_projectiles(1 / 60) end
+	H.check("向后的铁星一起扣除铁门和 80 点本体韧性",
+		door.armor2_hp == 0 and hp_lost(door) == shield + 80)
+	H.check("铁星对只有一类防具的铁桶僵尸仍造成 80 点伤害",
+		bucket.armor_hp == helmet - 80 and hp_lost(bucket) == 80)
+end
 
 H.section("猫尾草和磁力尖刺")
 do

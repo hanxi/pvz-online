@@ -4298,6 +4298,7 @@ function World:fire_projectile(plant, def, phase)
 			homing = opts.homing,
 			cattail_target = opts.cattail_target,
 			magnetic = plant.kind == "MagnetCactus" or plant.kind == "MagnetStar",
+			iron_star = plant.kind == "IronStar" or nil,
 			air_target = opts.air_target or def.air_target,
 			air_only = opts.air_only,
 			charm = def.charm == true,
@@ -4517,7 +4518,7 @@ function World:fire_projectile(plant, def, phase)
 				add(plant.row, { x_offset = offset })
 			end
 		end
-	elseif plant.kind == "StarFruit" or plant.kind == "MagnetStar" then
+	elseif plant.kind == "StarFruit" or plant.kind == "MagnetStar" or plant.kind == "IronStar" then
 		local y = plant.y - self.board.ch * 0.45
 		for _, direction in ipairs(STAR_DIRECTIONS) do
 			if star_target(self, plant.x, y, direction[1], direction[2], math.huge) then
@@ -5885,7 +5886,9 @@ function World:update_projectiles(dt)
 			if blocked then
 				table.remove(self.projectiles, i)
 			elseif hit then
-				damage_zombie(self, hit, p.dmg, p.kind, p.vx < 0, p)
+				-- 铁星在命中时把当前二类防具韧性加入普通伤害，无论飞行方向。
+				local damage = p.iron_star and p.dmg + hit.armor2_hp or p.dmg
+				damage_zombie(self, hit, damage, p.kind, not p.iron_star and p.vx < 0, p)
 				table.remove(self.projectiles, i)
 			elseif p.x < self.board.left - 80 or p.x > self.board.right + 80
 				or p.y < self.board.top - 80 or p.y > self.board.bottom + 80 then
@@ -7927,6 +7930,7 @@ function World:hash()
 			mix(q(p.y))
 			mix(q(p.vx))
 			mix(q(p.vy))
+			if p.iron_star then mix(1) end
 		end
 		if p.kind == "sun_pea" or p.sun_on_hit then
 			mix(p.sun_on_hit and 1 or 0)

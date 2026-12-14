@@ -1,6 +1,6 @@
 local Adventure = require "src.modes.adventure"
 local Host = require "src.battle.host"
--- 第 33 关同时从左侧出土和右侧进攻，保留范围伤害和全场防空。
+-- 雾夜后段保留范围伤害和全场防空，同时处理从左侧出土的矿工。
 local M = {}
 local lawn_rows = { 2, 5, 1, 6 }
 local water_rows = { 3, 4 }
@@ -12,9 +12,10 @@ function M.picks(stage, replay)
 		FumeShroom = true, DoomShroom = true, Tanglekelp = true,
 	}
 	if replay then
-		wanted.Melonpult, wanted.IceShroom = true, true
+		wanted[stage == 34 and "CherryBomb" or "Melonpult"], wanted.IceShroom = true, true
 	else
 		wanted.Jalapeno = true
+		if stage == 34 then wanted.IceShroom = true end
 	end
 	local picks = {}
 	local cleared = stage - 1 + (replay and 45 or 0)
@@ -26,13 +27,19 @@ function M.picks(stage, replay)
 	return picks
 end
 
-function M.defense(w, _, replay)
+function M.defense(w, stage, replay)
 	local board = w.board
+	local whales = stage == 34
+	local whale_replay = whales and replay
+	local air_column = whale_replay and 6.5 or replay and 8.5 or 7
+	local reserve_from = whale_replay and 465 or whales and 690 or 575
 	local function seed(col, row, kind, slot)
 		local cost = w:plant_price(kind, slot)
 		if not cost then return false end
 		-- 后几轮防空需要随时拿得出三叶草的 100 阳光。
-		if replay and w.time > 575 and kind ~= "Blover" and w.sun < cost + 100 then return false end
+		local reserve = whale_replay and (w.time > 930 and 75 or 145) or 100
+		if (replay or whales) and w.time > reserve_from
+			and kind ~= "Blover" and w.sun < cost + reserve then return false end
 		return w:plant(col, row, kind, slot)
 	end
 	local function place(col, row, kind)
@@ -47,6 +54,8 @@ function M.defense(w, _, replay)
 		return seed(col, row, "SunFlower") or seed(col, row, "SunFlower", sun_secondary)
 	end
 	local function hammer(z)
+		-- 最后几波把锤子留给接近左端的正面敌人。
+		if whale_replay and w.next_wave >= 47 and (z.moving_right or z.x > board:col_center(3)) then return false end
 		return w:hammer(math.floor(z.x), math.floor(z.y - board.ch * 0.45))
 	end
 	return function()
@@ -64,20 +73,69 @@ function M.defense(w, _, replay)
 				end
 			end
 		end
+		if whale_replay then
+			for _, row in ipairs(water_rows) do
+				local z = front[row]
+				if z and z.kind == "SnowDolphinrider" and not z.whale_jump
+					and z.x < board:col_center(6) then
+					local col = (z.x - board.left) // board.cw
+					for c = col, math.max(1, col - 2), -1 do
+						if not w:plant_at(c, row) then
+							if seed(c, row, "Tanglekelp") or seed(c, row, "SeaShroom") or seed(c, row, "LilyPad") then return end
+							for _, p in ipairs(w.plants) do
+								if p.row == 7 - row and (p.kind == "LilyPad" or p.kind == "SeaShroom")
+									and w:move_plant(p.col, p.row, c, row) then return end
+							end
+						end
+					end
+				end
+			end
+		end
 		for _, row in ipairs(rows) do
 			local z = air[row]
-			if z and z.x < board:col_center(replay and 8.5 or 7) then
+			if z and z.x < board:col_center(air_column) then
 				for col = 8, 10 do
 					if seed(col, 2, "Blover") or seed(col, 5, "Blover") then return end
 				end
 				if z.x < board:col_center(replay and 6 or 4) and hammer(z) then return end
 			end
 		end
-		if replay and w.time > 400 and w:affordable("DoomShroom") then
+		if whale_replay and w.time > 660 and w:affordable("CherryBomb") then
+			local best, bx, by = 0
+			for _, row in ipairs(lawn_rows) do
+				for col = 1, 5 do
+					if not w:plant_at(col, row) then
+						local value = 0
+						for _, z in ipairs(w.zombies) do
+							if z.state ~= "die" and not z.charmed and math.abs(z.row - row) <= 1
+								and math.abs(z.x - board:col_center(col)) < 1.2 * board.cw then
+								value = value + z.hp + z.armor_hp
+							end
+						end
+						if value > best then best, bx, by = value, col, row end
+					end
+				end
+			end
+			if best > 1000 and w:plant(bx, by, "CherryBomb") then return end
+		end
+		if whale_replay and w.next_wave >= 47 then
+			for _, row in ipairs(rows) do
+				local z = front[row]
+				if z and z.x < board:col_center(2.5) then
+					if hammer(z) then return end
+					for _, lane in ipairs(lawn_rows) do
+						for col = 7, 9 do
+							if w:plant(col, lane, "IceShroom") then return end
+						end
+					end
+				end
+			end
+		end
+		if (replay or whales) and w.time > (whales and 450 or 400) and w:affordable("DoomShroom") then
 			local near
 			for _, row in ipairs(rows) do
 				local z = front[row] or air[row]
-				if z and z.x < board:col_center(3.2) and (not near or z.x < near.x) then near = z end
+				if z and z.x < board:col_center(whales and 3.6 or 3.2) and (not near or z.x < near.x) then near = z end
 			end
 			if near then
 				local best, best_row, best_value
@@ -111,6 +169,15 @@ function M.defense(w, _, replay)
 				end
 			end
 		end
+		if whales then
+			for _, row in ipairs(water_rows) do
+				local z = rear[row]
+				if z and z.kind == "SnowDolphinrider" and z.x < board:col_center(6) then
+					local cell = math.max(1, (z.x - board.left) // board.cw + 1)
+					if seed(cell + 1, row, "Tanglekelp") or seed(cell, row, "Tanglekelp") then return end
+				end
+			end
+		end
 		for _, row in ipairs(lawn_rows) do
 			local z = rear[row]
 			if z and not z.underground and z.x > board.left and hammer(z) then return end
@@ -133,8 +200,8 @@ function M.defense(w, _, replay)
 					for c = 5, 10 do
 						if not replay and seed(c, row, "Jalapeno") or col <= 4 and seed(c, row, "DoomShroom") then return end
 					end
-					if col <= 5 and hammer(z) then return end
-					if replay and col <= 4 then
+					if col <= 5 and (hammer(z) or whale_replay and seed(col - 1, row, "CherryBomb")) then return end
+					if (replay or whales) and col <= 4 then
 						for c = 1, 4 do
 							if seed(c, 3, "IceShroom") or seed(c, 4, "IceShroom") then return end
 						end
@@ -154,6 +221,27 @@ function M.defense(w, _, replay)
 			for _, row in ipairs(lawn_rows) do
 				local p = w:plant_at(col, row)
 				if not p and sun(col, row) then return end
+			end
+		end
+		if whale_replay and w.time > 550 then
+			for _, row in ipairs(water_rows) do
+				local z = front[row]
+				if z and z.x < board:col_center(7) then
+					for col = 2, 5 do
+						local p = w:plant_at(col, row)
+						if p and p.kind == "FumeShroom" and seed(col, row, "IceShroom") then return end
+						if p and p.kind == "LilyPad" and seed(col, row, "FumeShroom") then return end
+						if not p and w.sun >= 240 and seed(col, row, "LilyPad") then return end
+					end
+				end
+			end
+		end
+		if whale_replay and w.fertilizer_stock > 0 and w.time > 125 then
+			for col = 4, 7 do
+				for _, row in ipairs(water_rows) do
+					local p = w:plant_at(col, row)
+					if not p and seed(col, row, "LilyPad") or p and p.kind == "LilyPad" and w:fertilize(col, row) then return end
+				end
 			end
 		end
 		if replay and w.time > 45 then
@@ -176,7 +264,7 @@ function M.defense(w, _, replay)
 				end
 			end
 		end
-		if not replay then
+		if not replay or whale_replay and w.time >= 35 then
 			for col = 1, 3 do
 				for _, row in ipairs(lawn_rows) do
 					local p = w:plant_at(col, row)
