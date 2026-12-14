@@ -529,16 +529,8 @@ local function forty_first_lawn()
 	end
 	return {
 		sun = 300, seed = 20270118, pre = pre,
-		waves = {
-			{ at = 25, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 49, list = { "ConeZombie", "NormalZombie" }, rows = { 4, 2 } },
-			{ at = 73, list = { "FlagZombie", "CatapultZombie", "BungiZombie" }, rows = { 5, 3, 2 }, big = true },
-			{ at = 101, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 1 } },
-			{ at = 127, list = { "FlagZombie", "MachineNutZombie", "ConeZombie" }, rows = { 1, 4, 5 }, big = true },
-			{ at = 157, list = { "BungiZombie", "NormalZombie" }, rows = { 2, 3 } },
-			{ at = 192, list = { "FlagZombie", "CatapultZombie", "MachineNutZombie", "ConeZombie", "NormalZombie" },
-				rows = { 5, 3, 2, 4, 1 }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "NormalZombie", "ConeZombie", "BungiZombie", "CatapultZombie", "MachineNutZombie" },
 	}
 end
 
@@ -745,34 +737,6 @@ local function choose_cards(stage, cleared, picks, dave_enabled)
 	return slots, deck, mains
 end
 
-local function add_replay_waves(level)
-	local regular = {}
-	for _, wave in ipairs(level.waves) do
-		for i, kind in ipairs(wave.list) do
-			if kind ~= "FlagZombie" then
-				regular[#regular + 1] = { kind = kind, row = wave.rows and wave.rows[i] }
-			end
-		end
-	end
-	-- 二周目起固定增加十波，每十波增加一面旗。
-	local final = table.remove(level.waves)
-	local at = level.waves[#level.waves].at
-	local gap = final.at - at
-	for i = 1, 10 do
-		local index = 1 + (level.seed + i - 1) % #regular
-		local entry = regular[index]
-		at = at + gap
-		local wave = { at = at, list = { entry.kind }, rows = entry.row and { entry.row } }
-		if i == 1 then
-			wave.list[2] = "FlagZombie"
-			wave.big = true
-		end
-		level.waves[#level.waves + 1] = wave
-	end
-	final.at = at + gap
-	level.waves[#level.waves + 1] = final
-end
-
 function M.plan(stage, cleared, picks, dave_enabled)
 	if not M.can_enter(stage, cleared) then
 		return nil
@@ -792,16 +756,11 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	local level = spec.level()
 	local replay = cleared >= #stages
 	if replay then
-		if not level.wave_pool then
-			add_replay_waves(level)
-		end
 		level.seed = (level.seed + cleared) & 0x7fffffff
 		level.wave_start_move = nil
 	end
-	if level.wave_pool then
-		local count = level.wave_count + (replay and 10 or 0)
-		level.waves, level.wave_interval = Build.classic_waves(level.wave_pool, Rules, level.seed, count)
-	end
+	local count = level.wave_count + (replay and 10 or 0)
+	level.waves, level.wave_interval = Build.classic_waves(level.wave_pool, Rules, level.seed, count)
 	level.adventure = true
 	level.sceneKey = spec.scene or "Day"
 	level.roof_rules = level.sceneKey == "Roof"
@@ -849,7 +808,7 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.night_lesson = not replay and spec.night_lesson or nil
 	level.opening_hint = spec.opening_hint
 	level.pause_for_hint = spec.pause_for_hint
-	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
+	level.money = (stage >= 41 or mains and mains.Marigold) and 3000 or nil
 	if spec.glove_lesson and not replay then
 		level.glove_lesson = glove_lesson()
 	end

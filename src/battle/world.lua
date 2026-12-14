@@ -5004,7 +5004,7 @@ local function umbrella_push_target(self, plant, zombie)
 		and not zombie.big_jump_vy and not Rules.zombies[zombie.kind].vehicle
 end
 
-local function update_corn_umbrella(self, plant)
+local function update_push_umbrella(self, plant)
 	if self.time + 1e-9 < (plant.umbrella_ready_at or 0) then
 		return
 	end
@@ -5028,7 +5028,7 @@ local function update_corn_umbrella(self, plant)
 		if umbrella_push_target(self, plant, zombie) and math.abs(zombie.x - plant.x) <= 2 / 1.35 * cell_width then
 			pushed = pushed + 1
 			if not damage_zombie(self, zombie, 40, "umbrella") then
-				if can_butter(zombie) then
+				if plant.kind == "CornUmbrella" and can_butter(zombie) then
 					zombie.butter_timer = math.max(zombie.butter_timer or 0, pot and 4 or 2)
 				end
 				if zombie.x < limit then
@@ -5036,6 +5036,8 @@ local function update_corn_umbrella(self, plant)
 				end
 				if POGO_ZOMBIES[zombie.kind] then
 					lose_pogo_jumper(zombie)
+				elseif zombie.kind == "MachineNutZombie" then
+					zombie.roll_stopped = true
 				end
 			end
 		end
@@ -5186,8 +5188,8 @@ function World:update_plants(dt)
 			self:update_squash(plant, def)
 		elseif plant.kind == "SquashNut" then
 			self:update_squash_nut(plant, def)
-		elseif plant.kind == "CornUmbrella" then
-			update_corn_umbrella(self, plant)
+		elseif plant.kind == "CornUmbrella" or plant.kind == "NutUmbrella" then
+			update_push_umbrella(self, plant)
 		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
 			or def.effect == "pull" and plant.kind ~= "Threekelp" then
 			self:update_effect_plant(plant, def, dt)

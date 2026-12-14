@@ -432,6 +432,7 @@ do
 		{ stage = 38, count = 10, pots = 15, pool = "NormalZombie,ConeZombie,PogoZombie" },
 		{ stage = 39, count = 20, pots = 15, pool = "NormalZombie,ConeZombie,BucketZombie" },
 		{ stage = 40, count = 20, pots = 15, pool = "NormalZombie,ConeZombie,BucketZombie,DoorZombie,LadderZombie,BucketNutZombie" },
+		{ stage = 41, count = 30, pots = 15, pool = "NormalZombie,ConeZombie,BungiZombie,CatapultZombie,MachineNutZombie" },
 		{ stage = 42, count = 30, pots = 15, pool = "NormalZombie,ConeZombie,BucketZombie,SuperPogoZombie,CatapultZombie" },
 	}
 	for _, spec in ipairs(roof_opening) do
@@ -480,7 +481,7 @@ do
 	for _, kind in ipairs(Adventure.assets(lesson22).usePlant) do loaded_plants[kind] = true end
 	check("第 22 关只带豌豆射手也会预载三线水草射手", loaded_plants.Threekelp)
 	for _, stage in ipairs({ 2, 3, 5, 6, 9, 11, 12, 14, 16, 17, 18, 19, 20, 21, 23, 25, 26, 27,
-		28, 29, 31, 32, 33, 34, 36, 37, 38, 39, 40 }) do
+		28, 29, 31, 32, 33, 34, 36, 37, 38, 39, 40, 41 }) do
 		local picks = not Adventure.is_conveyor(stage) and { 1 } or nil
 		local world = World.new(assert(Adventure.plan(stage, stage - 1, picks)))
 		local first_opening = advance_until_event(world, "wave", 1, 16)

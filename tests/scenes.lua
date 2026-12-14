@@ -3771,6 +3771,7 @@ do
 	end
 
 	local GoldRoof = require "tests.lib.gold_roof_adventure"
+	local UmbrellaRoof = require "tests.lib.umbrella_roof_adventure"
 	local roof_wave_cards = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true,
 		Marigold = true, Melonpult = true, Jalapeno = true, DoomShroom = true, CherryBomb = true, IceShroom = true }
 	for offset, reward in ipairs({ "Pot", "Cornpult", "Garlic", "Umbrellaleaf", "Marigold", "Melonpult", "CobCannon", false }) do
@@ -3785,9 +3786,10 @@ do
 		if early_roof then
 			want.IceShroom, want.DoomShroom, want.Jalapeno, want.CherryBomb = true, true, true, true
 		end
+		if stage == 41 then want = UmbrellaRoof.cards(false) end
 		if stage == 42 then want = GoldRoof.cards(false) end
 		choose_roof_cards(select, stage == 43 and roof_wave_cards or want)
-		local total_picks = (stage == 42 or stage == 44) and 10
+		local total_picks = (stage == 42 or stage == 44) and 10 or stage == 41 and 9
 			or 2 + offset + (early_roof and 4 or stage >= 40 and 1 or 0)
 		check(("第 %d 关可从读档后的选卡入口进入"):format(stage),
 			SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage
@@ -4028,8 +4030,9 @@ do
 			end
 			local count = 0
 			for _ in pairs(pool) do count = count + 1 end
-			check("第 41 关三旗屋顶每行三个花盆并直接入场",
-				#w.plants == 15 and table.concat(pot_rows, ",") == "3,3,3,3,3" and not battle.tips)
+			check("第 41 关以 300 阳光、3000 钱币和 15 个花盆进入三旗屋顶",
+				#w.plants == 15 and table.concat(pot_rows, ",") == "3,3,3,3,3" and not battle.tips
+				and w.sun == 300 and w.money == 3000 and w.wave_clock.countdown == 15 and flag_count(w) == 3)
 			check("第 41 关编队覆盖五种常规僵尸与旗帜", count == 6 and pool.NormalZombie
 				and pool.ConeZombie and pool.CatapultZombie and pool.BungiZombie
 				and pool.MachineNutZombie and pool.FlagZombie)
@@ -4320,7 +4323,8 @@ do
 			battle:enter(app, assert(SWITCH).params)
 			w = battle.world
 		end
-		local defend = stage == 42 and GoldRoof.defense(w, false) or function(world)
+		local defend = stage == 42 and GoldRoof.defense(w, false)
+			or stage == 41 and UmbrellaRoof.defense(w, false) or function(world)
 			if stage >= 43 or early_roof then
 				defend_four_flags(world, stage == 44, early_roof)
 			else
@@ -4328,7 +4332,7 @@ do
 			end
 		end
 		finish_adventure(battle, nil, defend)
-		local full_waves = stage <= 38 and 10 or stage <= 40 and 20 or stage == 41 and 7 or stage == 42 and 30 or 40
+		local full_waves = stage <= 38 and 10 or stage <= 40 and 20 or stage <= 42 and 30 or 40
 		check(("第 %d 关清场并结算奖励"):format(stage),
 			w.state == "won" and #w.level.waves == full_waves and w.next_wave == full_waves + 1
 			and first_reward(battle) == (reward or nil)
@@ -4779,12 +4783,12 @@ do
 	end
 	local roof_replay_cards = { SunFlower = true, Cabbagepult = true, Pot = true, Magnetshroom = true,
 		Melonpult = true, IceShroom = true, DoomShroom = true, Jalapeno = true, CherryBomb = true }
-	for _, stage in ipairs({ 37, 38, 39, 40, 42 }) do
-		if stage == 42 then assert(Save.complete_adventure(86)) end
+	for stage = 37, 42 do
 		local picker = setmetatable({}, { __index = SeedSelect })
 		picker:enter(app, { adventure_stage = stage })
 		picker:frame(app, 0)
-		choose_roof_cards(picker, stage == 42 and GoldRoof.cards(true) or roof_replay_cards)
+		choose_roof_cards(picker, stage == 42 and GoldRoof.cards(true)
+			or stage == 41 and UmbrellaRoof.cards(true) or roof_replay_cards)
 		assert(SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage)
 		local battle = setmetatable({}, { __index = Battle })
 		battle:enter(app, SWITCH.params)
@@ -4792,7 +4796,8 @@ do
 		local waves = stage <= 38 and 20 or stage <= 40 and 30 or 40
 		check(("二周目第 %d 关保留花盆，十五秒后出怪"):format(stage),
 			#w.plants == (stage == 37 and 25 or 15) and w.wave_clock.countdown == 15 and not w.gold_lesson)
-		local defend = stage == 42 and GoldRoof.defense(w, true) or defend_four_flags
+		local defend = stage == 42 and GoldRoof.defense(w, true)
+			or stage == 41 and UmbrellaRoof.defense(w, true) or defend_four_flags
 		finish_adventure(battle, nil, defend)
 		Save.reset()
 		check(("二周目第 %d 关打完 %d 波，通关记录可重读"):format(stage, waves),

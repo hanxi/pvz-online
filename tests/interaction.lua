@@ -1855,6 +1855,62 @@ do
 end
 
 do
+	local Adventure = require "src.modes.adventure"
+	local World = require "src.battle.world"
+	local picks = {}
+	for index, card in ipairs(Adventure.cards(40)) do
+		if not card.secondary and (card.kind == "WallNut" or card.kind == "Umbrellaleaf") then
+			picks[#picks + 1] = index
+		end
+	end
+	local level = assert(Adventure.plan(41, 40, picks))
+	local assets = Adventure.assets(level)
+	H.check("第 41 关预载坚果保护伞", table.concat(assets.usePlant, ","):find("NutUmbrella", 1, true) ~= nil)
+
+	local function fuse(first, second)
+		local w = World.new(level)
+		local pot = w:plant_at(4, 3)
+		assert(w:plant(4, 3, first) and w:plant(4, 3, second))
+		local nut = w:plant_at(4, 3)
+		H.check("坚果保护伞从选中卡双向融合并保留花盆与 4000 韧性",
+			nut.kind == "NutUmbrella" and nut.on == pot and nut.hp == 4000 and w.sun == 150)
+		return w, nut
+	end
+
+	fuse("Umbrellaleaf", "WallNut")
+	local w, nut = fuse("WallNut", "Umbrellaleaf")
+	local zombie = H.spawn(w, "NormalZombie", 3)
+	local neighbor = H.spawn(w, "NormalZombie", 4)
+	zombie.x, neighbor.x = nut.x, nut.x
+	w:update_plants(1 / 60)
+	H.near("坚果保护伞向右击退同行僵尸 2 Unity 单位", zombie.x, nut.x + 2 / 1.35 * w.board.cw)
+	H.check("坚果伞造成 40 点伤害并扣除自身 100 韧性",
+		zombie.hp == zombie.max_hp - 40 and not zombie.butter_timer and neighbor.x == nut.x and nut.hp == 3900)
+	zombie.x = nut.x
+	w:update_plants(1 / 60)
+	H.check("坚果伞在一秒冷却期不会重复击退", zombie.x == nut.x and nut.hp == 3900)
+	w.time = w.time + 1
+	zombie.x = w.board:col_center(8)
+	local roller = H.spawn(w, "MachineNutZombie", 3)
+	roller.x = nut.x + 10
+	w:update_zombies(1 / 60)
+	H.check("坚果伞和普通保护伞一样拦停机械保龄球", roller.roll_stopped and nut.hp == 3900)
+	w.rolling_balls[1] = { row = 3, x = nut.x, life = 30, speed = 0, hit = {} }
+	w:update_bowling(1 / 60)
+	H.check("坚果伞挡住亡语冰火球并承受 500 伤害", #w.rolling_balls == 0 and nut.hp == 3400)
+
+	local outer_roller = H.spawn(w, "MachineNutZombie", 3)
+	local roller_x = nut.x + w.board.cw
+	outer_roller.x, zombie.x = roller_x, nut.x
+	w:update_plants(1 / 60)
+	H.check("机械保龄球还未接触坚果伞时也能被击退停滚",
+		outer_roller.roll_stopped and outer_roller.x > roller_x and outer_roller.hp == outer_roller.max_hp - 40)
+	local stopped_x = outer_roller.x
+	w:update_zombies(1 / 60)
+	H.eq("屋顶斜坡上的机械保龄球被击退后保持停滚", outer_roller.x, stopped_x)
+end
+
+do
 	local w = H.world({ scene = "Day" })
 	local high = w:place_preplant { id = "TallNut", col = 6, row = 1 }
 	local leaf = w:place_preplant { id = "Umbrellaleaf", col = 4, row = 2 }
