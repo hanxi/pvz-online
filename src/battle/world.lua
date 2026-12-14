@@ -177,6 +177,7 @@ function World.new(level)
 		events = {},
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
 		features = {},
+		ice_roads = {},         -- 按行记录车铺冰道的连续左缘和消退时间。
 		ladders = {},
 		rolling_balls = {},
 		equipment = {},
@@ -476,7 +477,7 @@ function World:feature_at(col, row)
 end
 
 -- 格子特性：grave 永久，crater/ice 默认 30s。墓碑不被冰道覆盖。
-function World:set_feature(col, row, kind, timer)
+function World:set_feature(col, row, kind, timer, ice_road)
 	if not col or not row then
 		return
 	end
@@ -493,39 +494,79 @@ function World:set_feature(col, row, kind, timer)
 		col = col,
 		row = row,
 		timer = timer,
+		ice_road = ice_road,
 	}
 end
 
 function World:clear_feature(col, row)
 	local key = col * 100 + row
 	local current = self.features[key]
-	self.features[key] = nil
+	local road = self.ice_roads[row]
+	if road and self.board:col_center(col) > road.edge then
+		self.features[key] = { kind = "ice", col = col, row = row, timer = road.timer, ice_road = true }
+	else
+		self.features[key] = nil
+	end
 	return current
 end
 
 function World:update_features(dt)
-	for key, feature in pairs(self.features) do
+	for row, road in pairs(self.ice_roads) do
+		road.timer = road.timer - dt
+		if road.timer <= 1e-9 then self.ice_roads[row] = nil end
+	end
+	for _, feature in pairs(self.features) do
 		if feature.timer then
 			feature.timer = feature.timer - dt
 			if feature.timer <= 1e-9 then
-				self.features[key] = nil
+				self:clear_feature(feature.col, feature.row)
 			end
 		end
 	end
 end
 
 function World:extend_ice_road(row, x)
-	local board = self.board
-	local first = math.floor((x - board.left) / board.cw + 0.5) + 1
-	-- 冰道从行末铺到车后，同行冰面随在场雪橇车一起续时。
+	local board, rules = self.board, Rules.ice_road
+	local start = board:col_center(1 + (rules.start_x + 4.8) / 1.35)
+	if board.key == "Roof" then
+		x = math.max(x, board:col_center(1 + (rules.roof_min_x + 4.8) / 1.35))
+	end
+	local road = self.ice_roads[row]
+	if road then
+		road.edge = math.min(road.edge, x)
+		road.timer = rules.fade
+	elseif x < start then
+		road = { edge = x, timer = rules.fade }
+		self.ice_roads[row] = road
+	end
+	-- 格心进入冰道后限制种植。车速和波次判断直接使用行内左缘。
 	for col = 1, board.cols do
 		local feature = self:feature_at(col, row)
 		if feature and feature.kind == "ice" then
-			feature.timer = 30
-		elseif not feature and col >= first then
-			self:set_feature(col, row, "ice", 30)
+			feature.timer = rules.fade
+		elseif not feature and road and board:col_center(col) > road.edge then
+			self:set_feature(col, row, "ice", road.timer, true)
 		end
 	end
+end
+
+function World:has_ice_road(row)
+	if self.ice_roads[row] then return true end
+	for col = 1, self.board.cols do
+		local feature = self:feature_at(col, row)
+		if feature and feature.kind == "ice" then return true end
+	end
+	return false
+end
+
+function World:ice_at_x(row, x)
+	local road = self.ice_roads[row]
+	if road and x >= road.edge then return true end
+	-- 保留配置预置的离散冰面。
+	local board = self.board
+	local col = math.min(board.cols, math.floor((x - board.left) / board.cw) + 1)
+	local feature = self:feature_at(col, row)
+	return feature and feature.kind == "ice" and not feature.ice_road
 end
 
 -- 地形判定（不含已有植物）：水路/坚实地面/厚实土壤/空中层。
@@ -2784,6 +2825,7 @@ local function blow_field(self, include_charmed)
 end
 
 function World:clear_row_ice(row)
+	self.ice_roads[row] = nil
 	for col = 1, self.board.cols do
 		local key = col * 100 + row
 		local feature = self.features[key]
@@ -3235,18 +3277,8 @@ function World:spawn_wave(wave)
 	local entry_x = self.level.adventure and board:col_center(board.cols + 2.6 / 1.35)
 	local health = 0
 	local function spawn(kind, row, x)
-		if self.level.adventure and kind == "SuperDriver" then
-			local iced = false
-			for col = 1, self.board.cols do
-				local feature = self:feature_at(col, row)
-				if feature and feature.kind == "ice" then
-					iced = true
-					break
-				end
-			end
-			if not iced then
-				kind = "DriverZombie"
-			end
+		if self.level.adventure and kind == "SuperDriver" and not self:has_ice_road(row) then
+			kind = "DriverZombie"
 		end
 		if Rules.zombies[kind] and Rules.zombies[kind].water and not self:row_has_water(row) then
 			row = self:pick_zombie_row(kind)
@@ -3951,9 +3983,9 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		return math.max(0.2, 0.8 - 0.05 * age) / 1.35
 	end
 	if zombie.kind == "SuperDriver" then
-		local col = math.min(self.board.cols, math.floor((zombie.x - self.board.left) / self.board.cw) + 1)
-		local feature = self:feature_at(col, zombie.row)
-		return (feature and feature.kind == "ice" and 0.8 or 0.2) / 1.35
+		local direction = (zombie.moving_right or zombie.charmed) and -1 or 1
+		local x = zombie.x + direction * Rules.ice_road.sled_offset * self.board.cw / 1.35
+		return (self:ice_at_x(zombie.row, x) and 0.8 or 0.2) / 1.35
 	end
 	local pole_lost = zombie.vaulted or zombie.vault_blocked
 	if POGO_ZOMBIES[zombie.kind] then
@@ -7602,7 +7634,7 @@ function World:update_zombies(dt)
 						z.roll_boost = self.board:roof_land_height(z.x) < 0 and (z.roll_boost or 0) + dt or nil
 					end
 					if z.kind == "DriverZombie" and not z.moving_right then
-						self:extend_ice_road(z.row, z.x)
+						self:extend_ice_road(z.row, z.x + Rules.ice_road.driver_offset * board.cw / 1.35)
 					end
 					local target
 					if contact_crusher then
@@ -8139,6 +8171,15 @@ function World:hash()
 		mix(key)
 		mix(code_of(feature.kind))
 		mix(q(feature.timer))
+		if feature.ice_road then mix(1) end
+	end
+	for row = 1, self.board.rows do
+		local road = self.ice_roads[row]
+		if road then
+			mix(row)
+			mix(q(road.edge))
+			mix(q(road.timer))
+		end
 	end
 	if next(self.ladders) then
 		for row = 1, self.board.rows do

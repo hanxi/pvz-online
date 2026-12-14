@@ -192,6 +192,12 @@ Rules.gold_casts = {
 	GoldCorn = { anim = "shoot3", release = { 39 / 60, 48 / 60, 57 / 60, 66 / 60 }, duration = 81 / 60 },
 }
 Rules.throwing_gargantuars = { Gargantuar = true, RedGargantuar = true }
+Rules.ice_road = {
+	fade = 30, start_x = 10, roof_min_x = 1.5,
+	-- 行驶时的车尾挂点和前轮相对 Shadow 的偏移，已乘预制体根缩放 0.25。
+	driver_offset = (3.729 + 0.85) * 0.25,
+	sled_offset = (-3.092 + 0.85) * 0.25,
+}
 Rules.snorkel_bites = { 40 / 60, 90 / 60 }
 Rules.trident = { release = 41 / 60, gravity = 9.81, row_height = 1.56 }
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }

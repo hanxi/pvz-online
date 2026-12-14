@@ -2753,7 +2753,8 @@ do
 			local probe = setmetatable({}, { __index = Battle })
 			probe:enter(app, { adventure_stage = stage, picks = picks, skip_tips = true })
 			local car = probe.world:spawn_zombie("DriverZombie", 2)
-			car.x = probe.board:col_center(9) - 1
+			-- 车尾在第八和第九列格心之间，地面层应合并画出末两列。
+			car.x = probe.board:col_center(8)
 			probe.host:advance()
 			local strip = probe.ice_trails[2]
 			local original_draw, drawn = strip.draw, 0

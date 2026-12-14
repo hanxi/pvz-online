@@ -220,17 +220,37 @@ do
 	local w = H.world({ scene = "Day" })
 	local z = H.spawn(w, "DriverZombie", 2)
 	z.x = w.board:col_center(8)
+	w:update_zombies(1 / 60)
+	H.near("普通雪橇车从车尾挂点开始铺冰", w.ice_roads[2] and w.ice_roads[2].edge or -1,
+		w.board:col_center(8) + 1.14475 * w.board.cw / 1.35)
 	H.tick(w, 0.6)
-	H.check("雪橇车在身后铺出连续冰道", not w:feature_at(7, 2)
-		and w:feature_at(8, 2) and w:feature_at(9, 2) and w:feature_at(10, 2))
+	H.check("车尾越过格心后才封锁该格种植", not w:feature_at(8, 2)
+		and w:feature_at(9, 2) and w:feature_at(10, 2))
 	z.x = w.board:col_center(6)
 	H.tick(w, 0.1)
-	H.check("雪橇车延长冰道时同步刷新同行的消退时间", w:feature_at(6, 2)
-		and w:feature_at(6, 2).timer == 30 and w:feature_at(10, 2).timer == 30)
+	H.check("雪橇车延长冰道时同步刷新同行的消退时间", w:feature_at(7, 2)
+		and w:feature_at(7, 2).timer == 30 and w:feature_at(10, 2).timer == 30)
 	w:update_features(29.99)
-	H.check("整行冰道在最后续时后接近三十秒仍然存在", w:feature_at(6, 2) and w:feature_at(10, 2))
+	H.check("整行冰道在最后续时后接近三十秒仍然存在", w:feature_at(7, 2) and w:feature_at(10, 2))
 	w:update_features(0.01)
-	H.check("同行冰道到三十秒同步消退", not w:feature_at(6, 2) and not w:feature_at(10, 2))
+	H.check("同行冰道到三十秒同步消退", not w:feature_at(7, 2) and not w:feature_at(10, 2)
+		and not w:has_ice_road(2))
+end
+
+do
+	local w = H.world({ scene = "Day", deck = { "SunFlower" } })
+	w:set_feature(6, 2, "crater", 1)
+	w:extend_ice_road(2, w.board:col_center(6) - 20)
+	w:update_features(1)
+	local feature = w:feature_at(6, 2)
+	H.check("同格弹坑先消失时，冰道仍阻止在格心种植", feature and feature.kind == "ice"
+		and feature.timer == 29 and not w:can_plant(6, 2, "SunFlower"))
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	w:extend_ice_road(2, w.board:col_center(3))
+	H.check("屋顶冰道左缘止于斜坡顶部", not w:feature_at(5, 2) and w:feature_at(6, 2))
 end
 
 do
@@ -312,6 +332,38 @@ do
 end
 
 H.section("雪橇冰车")
+do
+	local w = H.world({ scene = "Pool" })
+	local board = w.board
+	local edge = board:col_center(8) - 0.3 * board.cw
+	w:extend_ice_road(2, edge)
+	local car = H.spawn(w, "SuperDriver", 2)
+	car.x = edge + 0.55 * board.cw / 1.35
+	local x = car.x
+	w:update_zombies(1 / 60)
+	H.near("冰车车身仍在冰格内，前轮越过连续左缘后已经减速", x - car.x, board.cw * 0.2 / 1.35 / 60)
+	car.x = edge + 0.57 * board.cw / 1.35
+	x = car.x
+	w:update_zombies(1 / 60)
+	H.near("同一格内前轮仍在冰上时按冰面速度行驶", x - car.x, board.cw * 0.8 / 1.35 / 60)
+	local before = w:hash()
+	w:extend_ice_road(2, edge - 1)
+	H.check("冰道边缘移动但格心覆盖不变时同步哈希仍变化", w:hash() ~= before)
+end
+
+do
+	local w = H.world({ scene = "Pool" })
+	w.level.adventure = true
+	w:extend_ice_road(2, w.board.right + 20)
+	H.check("场外已铺冰时仍无受影响的可种植格", not w:feature_at(w.board.cols, 2))
+	local wave = { list = { "SuperDriver" }, rows = { 2 } }
+	w:spawn_wave(wave)
+	H.eq("场外冰道也允许当前行派出雪橇冰车", w.zombies[1].kind, "SuperDriver")
+	w:jalapeno_fire(2, w.board:col_center(3), "Jalapeno", 1800)
+	w:spawn_wave(wave)
+	H.eq("辣椒清除场外冰道后恢复派普通雪橇车", w.zombies[2].kind, "DriverZombie")
+end
+
 do
 	local w = H.world({ scene = "Pool", speed_mult = 2, pre = {
 		{ id = "Caltrop", col = 6, row = 2 }, { id = "Caltrop", col = 4, row = 2 },
