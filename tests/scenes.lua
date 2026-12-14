@@ -3597,7 +3597,7 @@ do
 		end
 	end
 
-	local function defend_four_flags(w, target_catapults)
+	local function defend_four_flags(w, target_catapults, early_roof)
 		local board = w.board
 		local rows, melon_rows = { 3, 2, 4, 1, 5 }, { 2, 4, 3, 1, 5 }
 		local nearest, populations, weak = {}, {}, 0
@@ -3730,6 +3730,8 @@ do
 			if col == 5 or w.sun >= 400 then
 				for _, row in ipairs(melon_rows) do
 					if w:plant(col, row, "Melonpult") then return end
+					if early_roof and (w:plant(col, row, "Cornpult") or w:plant(col, row, "Cabbagepult")
+						or w:plant(col - 1, row, "Cabbagepult")) then return end
 					if not w:plant_at(col, row) and w.sun >= 325 and w:plant(col, row, "Pot") then return end
 				end
 			end
@@ -3778,10 +3780,14 @@ do
 		local want = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true, Cornpult = true,
 			Garlic = stage < 44, Umbrellaleaf = true, Marigold = stage < 44, Jalapeno = stage >= 40,
 			Melonpult = stage >= 43, CobCannon = stage == 44, WallNut = stage == 44 }
+		local early_roof = stage == 37 or stage == 39
+		if early_roof then
+			want.IceShroom, want.DoomShroom, want.Jalapeno, want.CherryBomb = true, true, true, true
+		end
 		choose_roof_cards(select, stage == 43 and roof_wave_cards or want)
 		check(("第 %d 关可从读档后的选卡入口进入"):format(stage),
 			SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage
-			and #SWITCH.params.picks == (stage == 44 and 10 or 2 + offset + (stage >= 40 and 1 or 0)))
+			and #SWITCH.params.picks == (stage == 44 and 10 or 2 + offset + (early_roof and 4 or stage >= 40 and 1 or 0)))
 		if stage == 41 then
 			check("第 41 关卡池排成三行，价格按钮留足一行宽度",
 				select.panels[#select.panels].y == select.panels[1].y + 2 * (select.layout.height + 12)
@@ -4308,14 +4314,16 @@ do
 			w = battle.world
 		end
 		finish_adventure(battle, nil, function(world)
-			if stage >= 43 then
-				defend_four_flags(world, stage == 44)
+			if stage >= 43 or early_roof then
+				defend_four_flags(world, stage == 44, early_roof)
 			else
 				roof_defense(world, stage)
 			end
 		end)
+		local full_waves = stage <= 38 and 10 or stage == 39 and 20 or #w.level.waves
 		check(("第 %d 关清场并结算奖励"):format(stage),
-			w.state == "won" and first_reward(battle) == (reward or nil)
+			w.state == "won" and #w.level.waves == full_waves and w.next_wave == full_waves + 1
+			and first_reward(battle) == (reward or nil)
 			and Save.adventure_cleared() == stage, w.state)
 		if stage == 37 and w.state == "won" then
 			SWITCH = nil
@@ -4760,6 +4768,26 @@ do
 			w.state == "won" and w.next_wave == waves + 1 and #w.level.waves == waves
 			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, w.state)
 		Save.reset()
+	end
+	local roof_replay_cards = { SunFlower = true, Cabbagepult = true, Pot = true, Magnetshroom = true,
+		Melonpult = true, IceShroom = true, DoomShroom = true, Jalapeno = true, CherryBomb = true }
+	for stage = 37, 39 do
+		local picker = setmetatable({}, { __index = SeedSelect })
+		picker:enter(app, { adventure_stage = stage })
+		picker:frame(app, 0)
+		choose_roof_cards(picker, roof_replay_cards)
+		assert(SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage)
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, SWITCH.params)
+		local w = battle.world
+		local waves = stage == 39 and 30 or 20
+		check(("二周目第 %d 关保留花盆，十五秒后出怪"):format(stage),
+			#w.plants == (stage == 37 and 25 or 15) and w.wave_clock.countdown == 15)
+		finish_adventure(battle, nil, defend_four_flags)
+		Save.reset()
+		check(("二周目第 %d 关打完 %d 波，通关记录可重读"):format(stage, waves),
+			w.state == "won" and #w.level.waves == waves and w.next_wave == waves + 1
+			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, w.state)
 	end
 	Save.clear_progress()
 	check("清除进度会重置冒险周目并保留戴夫选卡开关", Save.adventure_cleared() == 0

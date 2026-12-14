@@ -489,14 +489,8 @@ local function thirty_seventh_lawn()
 		seed = 20270114,
 		-- 首通前还没有花盆卡，每行预置五盆，含一处平顶种植位。
 		pre = roof_pots(2, 4, 1, 3, 6),
-		waves = {
-			{ at = 24, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 49, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 4 } },
-			{ at = 77, list = { "ConeZombie", "NormalZombie" }, rows = { 2, 5 } },
-			{ at = 108, list = { "NormalZombie", "ConeZombie", "NormalZombie" }, rows = { 3, 4, 1 } },
-			{ at = 141, list = { "FlagZombie", "ConeZombie", "NormalZombie", "ConeZombie" },
-				rows = { 1, 2, 3, 5 }, big = true, final = true },
-		},
+		wave_count = 10,
+		wave_pool = { "NormalZombie", "ConeZombie" },
 	}
 end
 
@@ -505,14 +499,8 @@ local function thirty_eighth_lawn()
 		sun = 300,
 		seed = 20270115,
 		pre = roof_pots(2, 4, 5),
-		waves = {
-			{ at = 22, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 47, list = { "ConeZombie", "NormalZombie" }, rows = { 2, 5 } },
-			{ at = 72, list = { "PogoZombie", "NormalZombie" }, rows = { 2, 4 } },
-			{ at = 103, list = { "NormalZombie", "ConeZombie", "NormalZombie" }, rows = { 1, 3, 5 } },
-			{ at = 134, list = { "FlagZombie", "PogoZombie", "ConeZombie", "NormalZombie" },
-				rows = { 4, 5, 2, 1 }, big = true, final = true },
-		},
+		wave_count = 10,
+		wave_pool = { "NormalZombie", "ConeZombie", "PogoZombie" },
 	}
 end
 
@@ -521,16 +509,8 @@ local function thirty_ninth_lawn()
 		sun = 300,
 		seed = 20270116,
 		pre = roof_pots(3, 4, 6),
-		waves = {
-			{ at = 23, list = { "NormalZombie" }, rows = { 1 } },
-			{ at = 46, list = { "ConeZombie", "NormalZombie" }, rows = { 3, 4 } },
-			{ at = 73, list = { "BucketZombie", "NormalZombie" }, rows = { 4, 5 } },
-			{ at = 100, list = { "FlagZombie", "ConeZombie", "BucketZombie" }, rows = { 4, 1, 2 }, big = true },
-			{ at = 127, list = { "NormalZombie", "BucketZombie" }, rows = { 2, 3 } },
-			{ at = 159, list = { "BucketZombie", "ConeZombie", "NormalZombie" }, rows = { 5, 4, 1 } },
-			{ at = 190, list = { "FlagZombie", "ConeZombie", "BucketZombie", "NormalZombie", "ConeZombie" },
-				rows = { 5, 2, 3, 4, 1 }, big = true, final = true },
-		},
+		wave_count = 20,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie" },
 	}
 end
 
