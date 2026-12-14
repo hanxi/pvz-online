@@ -1633,11 +1633,66 @@ do
 	H.check("持续锁定时，爆破片段第 121 帧才进入下一次循环出手", #w.projectiles == 0)
 	step_catapult(w, 1)
 	w:update_projectiles(3.4)
-	H.check("无保护伞时十字范围扣 1000", nut.hp == nut.max_hp - 1000 and nearby.hp == nearby.max_hp - 1000)
+	H.check("直击坚果只扣主目标 1000，旁边植物不受伤",
+		nut.hp == nut.max_hp - 1000 and nearby.hp == nearby.max_hp)
 	step_catapult(w, 121)
 	w:remove_plant(nut)
+	local diagonal = w:place_preplant { id = "WallNut", col = 4, row = 2 }
+	local far = w:place_preplant { id = "WallNut", col = 5, row = 3 }
 	w:update_projectiles(2)
-	H.check("爆炸樱桃落到已铲空的格子也会伤害十字相邻格", nearby.hp == nearby.max_hp - 2000)
+	H.check("落到空格时按圆与碰撞框相交，侧邻和贴近的斜对角受伤",
+		nearby.hp == nearby.max_hp - 1000 and diagonal.hp == diagonal.max_hp - 1000 and far.hp == far.max_hp)
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	local near_pot = w:place_preplant { id = "Pot", col = 4, row = 3 }
+	local near_nut = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+	local plant = w:place_preplant { id = "Melonpult", col = 3, row = 3 }
+	local diagonal = w:place_preplant { id = "WallNut", col = 4, row = 4 }
+	local truck = assert(w:spawn_zombie("CherryCatapultZombie", 3))
+	truck.basketballs, truck.x = 20, w.board:col_center(w.board.cols)
+	step_catapult(w, 64)
+	w:update_projectiles(2)
+	H.check("屋顶直击普通植物时十字溅射覆盖相邻花盆和植株",
+		plant._removed and near_pot._removed and near_nut.hp == near_nut.max_hp - 1000)
+	H.eq("普通植物的直击溅射排除斜对角", diagonal.hp, diagonal.max_hp)
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	local plant = w:place_preplant { id = "Melonpult", col = 3, row = 3 }
+	local lower_left = w:place_preplant { id = "Jalapeno", col = 2, row = 4 }
+	local lower_right = w:place_preplant { id = "Jalapeno", col = 4, row = 4 }
+	local truck = assert(w:spawn_zombie("CherryCatapultZombie", 3))
+	truck.basketballs, truck.x = 20, w.board:col_center(w.board.cols)
+	step_catapult(w, 64)
+	w:remove_plant(plant, "shovel")
+	w:update_projectiles(2)
+	H.check("屋顶坡度使两个斜邻格的空地爆炸判定不同",
+		lower_left.hp == lower_left.max_hp and lower_right._removed)
+end
+
+do
+	local w = H.world({ scene = "Day" })
+	local nut = w:place_preplant { id = "CherryNut", col = 3, row = 3 }
+	local nearby = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+	local truck = assert(w:spawn_zombie("CherryCatapultZombie", 3))
+	truck.basketballs, truck.x = 20, w.board:col_center(w.board.cols)
+	nut.hp = nut.max_hp - 700
+	step_catapult(w, 64)
+	w:update_projectiles(2)
+	H.check("爆炸樱桃为樱桃坚果恢复 200 韧性，坚果吸收溅射", nut.hp == nut.max_hp - 500 and nearby.hp == nearby.max_hp)
+	local shell = w:place_preplant { id = "Pumpkin", col = 3, row = 3 }
+	step_catapult(w, 121)
+	w:update_projectiles(2)
+	H.check("直击南瓜只扣南瓜外壳 1000 韧性", shell.hp == shell.max_hp - 1000
+		and nut.hp == nut.max_hp - 500 and nearby.hp == nearby.max_hp)
+	local umbrella = w:place_preplant { id = "CherryUmbrella", col = 4, row = 2 }
+	step_catapult(w, 121)
+	w:update_projectiles(2)
+	H.check("樱桃保护伞弹开樱桃时免伤，爆炸没有波及被保护的南瓜",
+		umbrella.anim == "block" and umbrella.hp == umbrella.max_hp and shell.hp == shell.max_hp - 1000)
 end
 
 H.finish()

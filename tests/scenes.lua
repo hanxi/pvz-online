@@ -3654,6 +3654,7 @@ do
 	local function defend_four_flags(w, target_catapults, early_roof)
 		local board = w.board
 		local rows, melon_rows = { 3, 2, 4, 1, 5 }, { 2, 4, 3, 1, 5 }
+		local guard_catapults = target_catapults and #w.level.waves > 40
 		local nearest, populations, weak = {}, {}, 0
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and not zombie.charmed then
@@ -3668,6 +3669,13 @@ do
 			if plant and plant.kind == "Melonpult" and w:plant(5, row, "IceShroom") then return end
 		end
 		if target_catapults then
+			if guard_catapults and w.next_wave >= 8 then
+				-- 两把伞罩住后排产阳光花盆，避免同一发樱桃打掉相邻几路的承托层。
+				for _, row in ipairs({ 2, 4 }) do
+					if w:plant(2, row, "Umbrellaleaf") then return end
+					if w.sun >= 125 and not w:plant_at(2, row) and w:plant(2, row, "Pot") then return end
+				end
+			end
 			local aim, best = nil, 0
 			for _, zombie in ipairs(w.zombies) do
 				if zombie.kind == "CherryCatapultZombie" and zombie.state == "shoot" then
@@ -3769,7 +3777,8 @@ do
 			end
 		end
 		for _, row in ipairs(rows) do
-			if (not nearest[row] or nearest[row].x > board:col_center(4))
+			if not (guard_catapults and (row == 2 or row == 4))
+				and (not nearest[row] or nearest[row].x > board:col_center(4))
 				and w.sun >= (shooters < 4 and 175 or 75) then
 				if not w:plant_at(2, row) and w:plant(2, row, "Pot") then return end
 				if w:plant(2, row, "SunFlower") then return end
@@ -4838,13 +4847,16 @@ do
 	end
 	local roof_replay_cards = { SunFlower = true, Cabbagepult = true, Pot = true, Magnetshroom = true,
 		Melonpult = true, IceShroom = true, DoomShroom = true, Jalapeno = true, CherryBomb = true }
+	local catapult_replay_cards = { SunFlower = true, Cabbagepult = true, Pot = true, Umbrellaleaf = true,
+		Marigold = true, Melonpult = true, IceShroom = true, DoomShroom = true, Jalapeno = true, CherryBomb = true }
 	for stage = 37, 45 do
 		local picker = setmetatable({}, { __index = SeedSelect })
 		SWITCH = nil
 		picker:enter(app, { adventure_stage = stage })
 		if stage ~= 45 then
 			picker:frame(app, 0)
-			choose_roof_cards(picker, stage >= 43 and roof_wave_cards or stage == 42 and GoldRoof.cards(true)
+			choose_roof_cards(picker, stage == 44 and catapult_replay_cards or stage == 43 and roof_wave_cards
+				or stage == 42 and GoldRoof.cards(true)
 				or stage == 41 and UmbrellaRoof.cards(true) or roof_replay_cards)
 		else
 			check("二周目第 45 关从传送带直接入场", SWITCH and SWITCH.name == "battle"

@@ -226,8 +226,9 @@ local function project_plant(id, p)
 	def.uncrushable = has_tag(p.categories, "UncrashablePlants")
 	local nut = has_tag(p.categories, "WallNutPlants") or has_tag(p.categories, "TallNutPlants")
 	def.nut = nut
+	def.big_nut = has_tag(p.categories, "BigNutPlants")
 	def.rolling_ball_blocker = def.uncrushable or def.layer == "Pumpkin" or nut
-	def.ladder_target = (nut or has_tag(p.categories, "PumpkinPlants")) and not has_tag(p.categories, "BigNutPlants")
+	def.ladder_target = (nut or has_tag(p.categories, "PumpkinPlants")) and not def.big_nut
 	def.charm = has_tag(p.tags, "魅惑")
 	def.summon = has_tag(p.tags, "召唤")
 	def.thorns = has_tag(p.tags, "反伤")

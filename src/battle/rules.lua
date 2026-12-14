@@ -133,6 +133,34 @@ do
 	}
 end
 Rules.basketball = { flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5 / 1.56 }
+Rules.cherry_impact = {
+	radius = 1.5, ground_height = 0.5, heal = 200,
+	-- 4.1 预制体较宽的植物碰撞框。中心相对 Shadow，数值为 Unity 单位。
+	plant_boxes = {
+		Pot = { -0.00524, 0.27455, 1.10406, 1.00365 },
+		WallNut = { -0.00537, 0.52661, 1.05363, 1.22217 },
+		TallNut = { -0.11472, 0.46767, 1.21467, 1.23530 },
+		Pumpkin = { 0, 0.09069, 1.37251, 0.67222 },
+		PeaShooter = { -0.02534, 0.37683, 1.02843, 1.00446 },
+		SunFlower = { -0.08704, 0.42318, 1.02842, 1.07421 },
+		TwinFlower = { -0.03096, 0.47212, 1.12794, 1.21344 },
+		Umbrellaleaf = { 0.02365, 0.46954, 1.16855, 1.20908 },
+		Cabbagepult = { -0.04946, 0.25978, 0.83168, 0.76230 },
+		Cornpult = { -0.03781, 0.41872, 0.95005, 1.09276 },
+		IceShroom = { -0.01318, 0.44233, 1.27276, 1.13793 },
+		Jalapeno = { -0.02667, 0.47099, 0.66666, 1.20664 },
+		Garlic = { -0.01693, 0.32375, 0.82466, 0.87854 },
+		CherryNut = { 0.00330, 0.55348, 1.06005, 1.24900 },
+		CherryUmbrella = { 0.05982, 0.46418, 1.27957, 1.15141 },
+	},
+}
+do
+	local boxes = Rules.cherry_impact.plant_boxes
+	boxes.CherryPot, boxes.GoldPot = boxes.Pot, boxes.Pot
+	boxes.CherryPumpkin, boxes["MachineNut-3"] = boxes.Pumpkin, boxes.WallNut
+	boxes.Melonpult, boxes.WinterMelon = boxes.Cabbagepult, boxes.Cabbagepult
+	boxes.CabbageUmbrella = boxes.Umbrellaleaf
+end
 Rules.catapult = {
 	-- 控制器 6928/6929 的发射事件、动作出口和爆破片段长度。
 	release = 64 / 60, shoot_exit = 106 / 60, rest_exit = 105 / 60, cherry_loop = 121 / 60,

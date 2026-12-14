@@ -5559,6 +5559,63 @@ local function basketball_plant(plant)
 	end
 end
 
+do
+	local spec = Rules.cherry_impact
+	local generic_box = { 0, 0.45, 1, 1 }
+	local healing_shells = { CherryPumpkin = true, CherryUltimatePumpkin = true, BigPumpkin = true }
+
+	local function hit(self, plant, damage)
+		local def = Rules.plants[plant.kind]
+		if not targetable(plant, true) or plant.hp <= 0 or def.air or def.caltrop then return end
+		if plant.kind == "CherryNut" or healing_shells[plant.kind] then
+			plant.hp = math.min(plant.max_hp, plant.hp + spec.heal)
+			return
+		end
+		local shell = self:plant_at(plant.col, plant.row)
+		while shell and shell.layer ~= "Pumpkin" do shell = shell.on end
+		if shell and healing_shells[shell.kind] then return end
+		damage_plant(self, plant, plant.kind == MACHINE_NUT and damage // 2 or damage, "zombie_damage")
+		return plant.hp <= 0
+	end
+
+	function World:explode_catapult_cherry(p, landing, target)
+		local board = self.board
+		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+		local y = board:physics_y(p.x, landing.y) - spec.ground_height / uy
+		local nearby = {}
+		if target then
+			local def = Rules.plants[target.kind]
+			-- 直击先结算主目标。坚果和南瓜在普通难度吸收这次溅射。
+			if hit(self, target, p.dmg) then self:remove_plant(target, "zombie_damage") end
+			if target.layer ~= "Pumpkin" and not def.big_nut and target.kind ~= "Firecracker"
+				and target.kind ~= "CherryJalapeno" and (not def.nut or self.level.difficulty == 5) then
+				for _, plant in ipairs(self.plants) do
+					if math.abs(plant.col - target.col) + math.abs(plant.row - target.row) == 1 then
+						nearby[#nearby + 1] = plant
+					end
+				end
+			end
+		else
+			-- 落地路径没有主目标，按实际地面高度做圆与碰撞框的查询。
+			for _, plant in ipairs(self.plants) do
+				if math.abs(plant.row - landing.row) <= 1 then
+					local box = spec.plant_boxes[plant.kind] or generic_box
+					local dx = math.max(0, math.abs((p.x - plant.x) * ux - box[1]) - box[3] / 2)
+					local dy = math.max(0, math.abs((y - board:physics_y(plant.x, plant.y)) * uy + box[2]) - box[4] / 2)
+					if dx * dx + dy * dy <= spec.radius ^ 2 then nearby[#nearby + 1] = plant end
+				end
+			end
+		end
+		-- 同一次爆炸先结算每一层伤害，再拆除被炸毁的花盆和载荷。
+		local dead = {}
+		for _, plant in ipairs(nearby) do
+			if hit(self, plant, p.dmg) then dead[#dead + 1] = plant end
+		end
+		for _, plant in ipairs(dead) do self:remove_plant(plant, "zombie_damage") end
+		emit(self, { type = "explode", kind = p.kind, x = p.x, y = p.y })
+	end
+end
+
 local function basketball_impact(self, p, landing)
 	local cherry = p.kind == "cherry_basketball"
 	local col, row = landing.col, landing.row
@@ -5566,7 +5623,7 @@ local function basketball_impact(self, p, landing)
 	local umbrella = target and umbrella_for(self, col, row)
 	if umbrella then
 		umbrella_block(self, umbrella)
-		if cherry then
+		if cherry and umbrella.kind ~= "CherryUmbrella" then
 			damage_plant(self, umbrella, 100, "zombie_damage")
 			if umbrella.hp <= 0 then
 				self:remove_plant(umbrella, "zombie_damage")
@@ -5580,31 +5637,20 @@ local function basketball_impact(self, p, landing)
 		p.reflect_wait, p.arc_target = Rules.basketball.reflect_wait, nil
 		return true
 	end
-	local function hit(plant)
-		local damage = cherry and plant.kind == MACHINE_NUT and p.dmg / 2 or p.dmg
-		damage_plant(self, plant, damage, "zombie_damage")
-		if plant.hp <= 0 then
-			self:remove_plant(plant, "zombie_damage")
-		end
-	end
 	if cherry then
-		for _, offset in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
-			local plant = basketball_plant(self:plant_at(col + offset[1], row + offset[2]))
-			if plant then
-				hit(plant)
-			end
-		end
-	elseif target and target.layer == "Pumpkin" then
+		self:explode_catapult_cherry(p, landing, target)
+		return
+	end
+	if target and target.layer == "Pumpkin" then
 		local inside = basketball_plant(target.on)
 		if inside and not PLATFORM_LAYER[inside.layer] then
 			target = inside
 		end
 	end
 	if target then
-		hit(target)
-	end
-	if target or cherry then
-		emit(self, { type = cherry and "explode" or "hit", kind = p.kind, x = p.x, y = p.y })
+		damage_plant(self, target, p.dmg, "zombie_damage")
+		if target.hp <= 0 then self:remove_plant(target, "zombie_damage") end
+		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 	end
 end
 
