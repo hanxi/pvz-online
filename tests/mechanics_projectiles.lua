@@ -476,6 +476,30 @@ do
 		hp_lost(zombie) == 90 and #w.suns == 2 and w.suns[2].value == 5)
 end
 
+do
+	local World = require "src.battle.world"
+	for _, impact in ipairs({ "命中僵尸", "飞出草坪" }) do
+		local level = H.level { scene = "Day", sun = 150 }
+		level.adventure = true
+		local w = World.new(level)
+		local target = impact == "命中僵尸" and z(w, "NormalZombie", 3, 6)
+		local shot = { kind = "sun_pea", row = 3, x = target and target.x - 16 or w.board.right + 79,
+			y = w.board:row_bottom(3) - 40, dmg = 30, sun_on_hit = true }
+		w.projectiles[1] = shot
+		w:update_projectiles(1 / 60)
+		local sun = assert(w.suns[1])
+		H.check(impact .. "时只在阳光豌豆的位置抛出一枚 5 阳光", #w.projectiles == 0
+			and #w.suns == 1 and sun.value == 5 and sun.x == shot.x and sun.y == shot.y
+			and not w:collect_id(sun.id) and w.sun == 150)
+		w:update_suns(1 / 60)
+		H.check(impact .. "后的首帧仍向上抛", sun.y < shot.y and w.sun == 150)
+		for _ = 1, 120 do w:update_suns(1 / 60) end
+		local arrivals = H.events(w, "sun_collect")
+		H.check(impact .. "后阳光自动飞回并入账一次", #w.suns == 0 and w.sun == 155
+			and #arrivals == 1 and arrivals[1].arrived)
+	end
+end
+
 H.section("喷菇")
 do
 	local w = night({ "FumeShroom" })
@@ -658,14 +682,15 @@ do
 	H.check("第二张叶子原位融合下层花盆并保留上株", plain_pot._removed and pot.kind == "UmbrellaPot"
 		and pot.occupant == leaf and w:plant_at(4, 3) == leaf)
 	local refund = w.suns[#w.suns]
-	H.check("融合按卡片扣费，返还的 25 阳光要拾取", w.sun == 100 and #w.suns == sun_count + 1
-		and refund.value == 25 and refund.x == pot.x)
-	assert(w:collect(refund))
+	H.check("融合按卡片扣费，返还的 25 阳光从伞盆弹出", w.sun == 100 and #w.suns == sun_count + 1
+		and refund.value == 25 and refund.x == pot.x and not w:collect(refund))
+	for _ = 1, 150 do w:update_suns(1 / 60) end
+	H.eq("屋顶天降与伞盆退款自动分别入账", w.sun, 150)
 	assert(w:plant(4, 3, "Cabbagepult"))
 	local umbrella = w:plant_at(4, 3)
 	local cabbage = w:place_preplant { id = "Cabbagepult", row = 3, col = 2 }
 	H.check("随后叠种卷心菜得到有伞盆承托的菜伞", umbrella.kind == "CabbageUmbrella" and umbrella.on == pot
-		and pot.occupant == umbrella and w.sun == 25)
+		and pot.occupant == umbrella and w.sun == 50)
 	local original = z(w, "NormalZombie", 3, 8)
 	local near = z(w, "NormalZombie", 2, 5)
 	local outside = z(w, "NormalZombie", 1, 4)

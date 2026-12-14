@@ -422,25 +422,24 @@ end
 Rules.sky_sun_interval = 7.5
 Rules.sky_sun_value = 25
 Rules.sun_life = 12
-Rules.adventure_sky_sun = {
+Rules.adventure_sun = {
 	first_col = 4,
 	last_col = 9,
 	spawn_height = 1,
+	grid_width = 1.35,
 	land_grid_height = 1.67,
 	pool_roof_grid_height = 1.45,
 	fly_rate = 5,
 	shrink_distance = 1,
 	shrink_rate = 3,
-	initial_scale = 1.5,
+	scales = { [5] = 0.5, [15] = 0.75, [25] = 1.5, [50] = 2.5 },
 	arrival_scale = 0.3,
 }
--- 产出型阳光（向日葵等）的弹道，照客户端 CoinSun.Start / PositionUpdate 的常量抄：
--- 初速是 (Random.Range(-1.5, 1.5), 4.0)，每帧 velocity.y -= 12 * dt，
--- 落到出生点下方 0.5 才停住。单位是格，用到时再乘 board.ch / board.cw。
-Rules.sun_pop_up = 4            -- 向上初速（格/秒）
-Rules.sun_pop_gravity = 12      -- 重力（格/秒²）
-Rules.sun_pop_sway = 1.5        -- 横向初速上限（格/秒，正负对称）
-Rules.sun_pop_drop = 0.5        -- 比出生点低多少格停住
+-- CoinSun.Start / PositionUpdate 的抛体参数。冒险按 Unity 单位换算，旧关卡按格换算。
+Rules.sun_pop_up = 4
+Rules.sun_pop_gravity = 12
+Rules.sun_pop_sway = 1.5
+Rules.sun_pop_drop = 0.5
 Rules.pea_speed = 320
 Rules.mower_speed = 620
 Rules.zombie_attack_range = 26

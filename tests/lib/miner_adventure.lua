@@ -74,6 +74,20 @@ function M.defense(w, stage, replay)
 				end
 			end
 		end
+		if not replay and (stage == 33 or whales) then
+			-- 割草机用完后先拦截贴近左侧的敌人，水路用缠绕水草和睡莲上的辣椒。
+			for _, row in ipairs(rows) do
+				local z = front[row]
+				if z and w.mowers[row].used and z.x < board:col_center(4.6) then
+					if hammer(z) then return end
+					local col = math.max(1, (z.x - board.left) // board.cw)
+					if board:is_water(row, col) and seed(col, row, "Tanglekelp") then return end
+					for c = 1, 10 do
+						if place(c, row, "Jalapeno") then return end
+					end
+				end
+			end
+		end
 		if whale_replay then
 			for _, row in ipairs(water_rows) do
 				local z = front[row]

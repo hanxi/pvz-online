@@ -375,11 +375,11 @@ do
 	H.check("海蘑菇原地融合为阳光海蘑菇，按向日葵卡收费",
 		grown.kind == "SunSeaShroom" and not grown.on and base._removed and w.sun == 100
 		and w.cooldowns.SunFlower == 7.5)
-	H.check("融合掉落两枚 25 阳光，拾取前不计入存量",
-		#w.suns == 2 and w.suns[1].value == 25 and w.suns[2].value == 25 and w.sun == 100)
-	w:collect(w.suns[1])
-	w:collect(w.suns[1])
-	H.eq("拾取融合返还的 50 阳光", w.sun, 150)
+	H.check("融合抛出两枚 25 阳光，飞回前不能拾取或计入余额",
+		#w.suns == 2 and w.suns[1].value == 25 and w.suns[2].value == 25 and w.sun == 100
+		and not w:collect_id(w.suns[1].id))
+	for _ = 1, 150 do w:update_suns(1 / 60) end
+	H.check("两枚返还阳光自动飞回后共入账 50", #w.suns == 0 and w.sun == 150)
 	H.tick(w, 4)
 	H.check("首轮倒计时结束后仍有半秒出光延时", #w.suns == 0
 		and grown.sun_sea_release_left == 0.5 and grown.sun_sea_stage == 1)

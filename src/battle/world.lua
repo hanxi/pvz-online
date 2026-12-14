@@ -1754,19 +1754,38 @@ function World:spawn_sun(x, y, ty, value)
 	return sun
 end
 
+function World:adventure_sun_unit_y()
+	local board, rules = self.board, Rules.adventure_sun
+	local row_height = (board.key == "Roof" or board.rows == 6) and rules.pool_roof_grid_height or rules.land_grid_height
+	return board.ch / row_height
+end
+
+function World:spawn_adventure_sun(x, y, value, pop)
+	local rules = Rules.adventure_sun
+	local sun = self:spawn_sun(x, y, y, value)
+	sun.auto_scale = rules.scales[sun.value] or rules.scales[Rules.sky_sun_value]
+	if pop then
+		local board = self.board
+		local unit_y = self:adventure_sun_unit_y()
+		-- 只用物件 ID 抽取横向初速，保持同一种子与操作下的出怪随机序列。
+		local sway = ((sun.id * 1103515245 + 12345) % 3001) / 1500 - 1
+		sun.vx = sway * Rules.sun_pop_sway * board.cw / rules.grid_width
+		sun.vy = -Rules.sun_pop_up * unit_y
+		sun.ty = board:screen_y(x, y) + Rules.sun_pop_drop * unit_y
+	end
+	return sun
+end
+
 function World:spawn_sky_sun()
 	local board = self.board
 	if self.level.adventure then
-		local rules = Rules.adventure_sky_sun
+		local rules = Rules.adventure_sun
 		local col = rules.first_col - 1 + self.rng(rules.last_col - rules.first_col + 1)
 		local x = board:col_center(col)
-		local grid_height = (board.key == "Roof" or board.rows == 6) and rules.pool_roof_grid_height or rules.land_grid_height
-		local y = board.top - board.ch * (0.5 + rules.spawn_height / grid_height)
-		local sun = self:spawn_sun(x, y, y)
+		local y = board.top - 0.5 * board.ch - rules.spawn_height * self:adventure_sun_unit_y()
 		-- CoinSun.Start 在移动类型分流前也会抽取一次抛体的初始横速。
 		self.rng(3001)
-		sun.sky_scale = rules.initial_scale
-		sun.sky_yunit = grid_height / board.ch
+		self:spawn_adventure_sun(x, y)
 	else
 		local left, right = board.left, board.right
 		local top, bottom = board.top, board.bottom
@@ -1776,25 +1795,35 @@ function World:spawn_sky_sun()
 	end
 end
 
--- 植物产出的阳光（向日葵、爆炸产阳光）：客户端不是原地刷一颗，而是给 CoinSun 一个
--- 向上初速，靠重力落回（CoinSun.Start 的 (Random.Range(-1.5,1.5), 4.0)，
--- CoinSun.PositionUpdate 里 velocity.y -= 12*dt，落到出生点下方 0.5 格才停）。
--- 出生点取格子中心（客户端 SetCoin 按 col/row 定位），所以阳光从花盘附近弹出、
--- 升到略高于株顶再落回脚边。横向抖动用 id 派生，不额外消耗世界 rng，
--- 否则每多一株向日葵都会把后续波次的随机序列推走。
-function World:spawn_plant_sun(plant, value)
-	local ch, cw = self.board.ch, self.board.cw
-	local y = self.board:row_bottom(plant.row) - ch * 0.5
-	local sun = self:spawn_sun(plant.x, y, y + ch * Rules.sun_pop_drop,
-		value or Rules.sky_sun_value)
+function World:spawn_plant_sun(plant, value, coin)
+	local board = self.board
+	local y = board:row_bottom(plant.row) - board.ch * 0.5
+	if self.level.adventure and not coin and not self.iz then
+		-- SetCoin 的默认起点是列中心、该行地面上方 1 Unity 单位。
+		y = y - Rules.adventure_sun.spawn_height * self:adventure_sun_unit_y()
+		return self:spawn_adventure_sun(board:col_center(plant.col), y, value, true)
+	end
+	local sun = self:spawn_sun(plant.x, y, y + board.ch * Rules.sun_pop_drop, value)
 	local sway = ((sun.id * 1103515245 + 12345) % 2001) / 1000 - 1   -- [-1, 1]
-	sun.vx = sway * Rules.sun_pop_sway * cw
-	sun.vy = -Rules.sun_pop_up * ch
+	sun.vx = sway * Rules.sun_pop_sway * board.cw
+	sun.vy = -Rules.sun_pop_up * board.ch
+	sun.coin = coin
 	return sun
 end
 
+function World:spawn_projectile_sun(projectile, hit)
+	if self.level.adventure then
+		self:spawn_adventure_sun(projectile.x, projectile.y, 5, true)
+	else
+		local board = self.board
+		local x = hit and projectile.x or math.min(projectile.x, board.right)
+		local landing = hit and hit.y - board.ch * 0.25 or board:row_bottom(projectile.row)
+		self:spawn_sun(x, projectile.y, landing, 5)
+	end
+end
+
 function World:collect(sun, arrived)
-	if not sun or (sun.sky_scale and not arrived) then return false end
+	if not sun or (sun.auto_scale and not arrived) then return false end
 	for i = #self.suns, 1, -1 do
 		if self.suns[i] == sun then
 			table.remove(self.suns, i)
@@ -1817,7 +1846,7 @@ function World:sun_at(x, y)
 	for i = #self.suns, 1, -1 do
 		local sun = self.suns[i]
 		local dx, dy = x - sun.x, y - sun.y
-		if not sun.sky_scale and dx * dx + dy * dy <= 46 * 46 then
+		if not sun.auto_scale and dx * dx + dy * dy <= 46 * 46 then
 			return sun
 		end
 	end
@@ -5677,7 +5706,7 @@ function World:update_plants(dt)
 					plant.coin_release_left = nil
 					local roll = marigold and self.rng(100) or 0
 					local value = roll == 0 and 25 or roll <= 20 and 300 or roll <= 95 and 100 or 1000
-					self:spawn_plant_sun(plant, value).coin = true
+					self:spawn_plant_sun(plant, value, true)
 				end
 			end
 			plant.coin_timer = (plant.coin_timer or 25) - dt
@@ -6564,7 +6593,7 @@ function World:update_projectiles(dt)
 				p.hits = p.hits or {}
 				p.hits[hit.id] = true
 				if p.sun_on_hit then
-					self:spawn_sun(p.x, p.y, hit.y - self.board.ch * 0.25, 5)
+					self:spawn_projectile_sun(p, hit)
 					p.sun_on_hit = nil
 				end
 				if p.kind == "firepea" then
@@ -6626,7 +6655,7 @@ function World:update_projectiles(dt)
 			elseif (p.end_x and p.x >= p.end_x) or p.x > self.board.right + 80
 				or (not p.rebound and p.x < self.board.left - 80) then
 				if p.sun_on_hit then
-					self:spawn_sun(math.min(p.x, self.board.right), p.y, self.board:row_bottom(p.row), 5)
+					self:spawn_projectile_sun(p)
 				end
 				table.remove(self.projectiles, i)
 			end
@@ -8076,32 +8105,42 @@ function World:update_zombies(dt)
 	end
 end
 
-function World:advance_sky_sun(sun, dt)
-	local board, rules, hud = self.board, Rules.adventure_sky_sun, config.sun_hud
+function World:advance_adventure_sun(sun, dt)
+	local board, rules, hud = self.board, Rules.adventure_sun, config.sun_hud
+	local unit_y = self:adventure_sun_unit_y()
 	local y = board:screen_y(sun.x, sun.y)
+	if sun.vy then
+		sun.vy = sun.vy + Rules.sun_pop_gravity * unit_y * dt
+		sun.x = sun.x + sun.vx * dt
+		y = y + sun.vy * dt
+		sun.y = y - board:slope_offset(sun.x)
+		-- 越过落地高度的这一帧保留抛体位置，从下一帧才向顶栏飞行。
+		if y > sun.ty then sun.vx, sun.vy = nil, nil end
+		return false
+	end
 	local dx, dy = hud.icon_x - sun.x, hud.icon_y - y
 	local step = math.min(1, rules.fly_rate * dt)
 	sun.x = sun.x + step * dx
 	sun.y = y + step * dy - board:slope_offset(sun.x)
 	-- 原版先用移动前的世界坐标判断是否进入收缩范围，再在收缩结束时入账。
-	local ux, uy = dx * 1.35 / board.cw, dy * sun.sky_yunit
+	local ux, uy = dx * rules.grid_width / board.cw, dy / unit_y
 	if ux * ux + uy * uy <= rules.shrink_distance ^ 2 then
-		sun.sky_scale = sun.sky_scale * (1 - math.min(1, rules.shrink_rate * dt))
+		sun.auto_scale = sun.auto_scale * (1 - math.min(1, rules.shrink_rate * dt))
 	end
-	return sun.sky_scale <= rules.arrival_scale
+	return sun.auto_scale <= rules.arrival_scale
 end
 
 function World:update_suns(dt)
 	for i = #self.suns, 1, -1 do
 		local sun = self.suns[i]
-		if sun.sky_scale then
-			if self:advance_sky_sun(sun, dt) then
+		if sun.auto_scale then
+			if self:advance_adventure_sun(sun, dt) then
 				self:collect(sun, true)
 			end
 			goto next_sun
 		end
 		if sun.vy then
-			-- 产出型阳光：客户端 CoinSun 的抛物线，落到落点（出生点下方半格）就定住
+			-- 旧关卡的掉落物在目标位置停留，供拾取或结算 IZ 击杀。
 			sun.vy = sun.vy + Rules.sun_pop_gravity * self.board.ch * dt
 			sun.x = sun.x + sun.vx * dt
 			sun.y = sun.y + sun.vy * dt
@@ -8837,7 +8876,13 @@ function World:hash()
 	for _, s in ipairs(self.suns) do
 		mix(q(s.x))
 		mix(q(s.y))
-		if s.sky_scale then mix(q(s.sky_scale)) end
+		if s.auto_scale then
+			mix(q(s.auto_scale))
+			mix(q(s.vx))
+			mix(q(s.vy))
+			mix(q(s.ty))
+			mix(s.value)
+		end
 		if self.money then
 			mix(s.coin and s.value or 0)
 		end

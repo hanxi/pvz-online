@@ -403,7 +403,7 @@ function M:frame(app, t)
 	self.mute_btn.active = muted
 	self.mute_btn:draw(batch, t)
 
-	-- 开启后 World.tick 收走可点选的阳光。冒险天降阳光由关卡规则自动入账。
+	-- 开启后 World.tick 收走可点选的阳光。冒险阳光由关卡规则在飞行后自动入账。
 	text.draw(batch, 1, i18n.t "settings.auto_sun", 1240, 632, 170, ROW_H, c.text_ink, "l")
 	local auto_sun = Save.get("auto_sun", false) and true or false
 	self.auto_sun_btn.label = i18n.t(auto_sun and "settings.on" or "settings.off")

@@ -1029,7 +1029,7 @@ end
 local function draw_suns(self, batch, world)
 	for _, sun in ipairs(world.suns) do
 		local y = world.board:screen_y(sun.x, sun.y)
-		local scale = sun.sky_scale and sun.sky_scale / Rules.adventure_sky_sun.initial_scale or 1
+		local scale = sun.auto_scale and sun.auto_scale / Rules.adventure_sun.scales[Rules.sky_sun_value] or 1
 		-- 三层星芒太阳；图集本帧还没到时退回一个黄圆，别让阳光隐形
 		if sun.coin and self.coin_marker then
 			self.coin_marker:draw(batch, sun.x - 31, y - 17)

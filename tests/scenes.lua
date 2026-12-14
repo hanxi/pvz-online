@@ -1367,6 +1367,23 @@ do
 		waiting:tick(1 / 60)
 		check("教学放行后满 5 秒出怪，移除机枪也继续倒计时", waiting.next_wave == 2)
 	end
+	do
+		local probe = setmetatable({}, { __index = Battle })
+		probe:enter(app, { adventure_stage = 1, picks = { 1, 3 } })
+		probe.intro_active = false
+		for _ = 1, 12 * 60 do probe.host:advance() end
+		assert(probe:do_cmd { k = "plant", p = "SunFlower", col = 3, row = 3, card = 2 })
+		for _ = 1, 7.25 * 60 do probe.host:advance() end
+		probe:frame(app, 0)
+		local w = probe.world
+		local balance = w.sun
+		check("战斗画面抛落向日葵阳光时阳光栏仍显示现有余额",
+			#w.suns == 1 and w.suns[1].vy and probe.sun_shown == balance and #probe.sun_fly == 0)
+		for _ = 1, 2 * 60 do probe.host:advance() end
+		probe:frame(app, 0)
+		check("向日葵阳光抵达后顶栏同步入账，无重复飞回动画",
+			#w.suns == 0 and w.sun == balance + 25 and probe.sun_shown == w.sun and #probe.sun_fly == 0)
+	end
 	scene:mouse_button(app, 0, 1, second.x + 8, second.y + 8)
 	check("同种副卡点中自己的卡槽", scene.selected == "PeaShooter" and scene.selected_slot == 2)
 	scene:mouse_button(app, 0, 1, click_x or -1, click_y or -1)
@@ -1534,7 +1551,7 @@ do
 
 	local sixth_battle = setmetatable({}, { __index = Battle })
 	sixth_battle:enter(app, { adventure_stage = 6, picks = { 1, 3, 5, 7, 9, 11 } })
-	finish_adventure(sixth_battle, nil, defend_opening)
+	finish_adventure(sixth_battle, nil, DayAdventure.defend)
 	check("第 6 关打完套娃波次并解锁礼盒", first_reward(sixth_battle) == "Present"
 		and Save.adventure_cleared() == 6)
 	click_button(sixth_battle, sixth_battle.result_buttons[1])
@@ -1764,9 +1781,13 @@ do
 		advance_to(720)
 		check("第 12 秒开始首波倒计时", w.puff_lesson == 4 and w.wave_clock.countdown == 5)
 		advance_to(1019)
-		local only_plant_sun = #w.suns == 3
-		for _, sun in ipairs(w.suns) do only_plant_sun = only_plant_sun and sun.value == 15 end
-		check("第 17 秒前只产出阳光菇的阳光，僵尸尚未入场", w.next_wave == 1 and only_plant_sun)
+		local total, only_plant_sun = w.sun - 150, true
+		for _, sun in ipairs(w.suns) do
+			total = total + sun.value
+			only_plant_sun = only_plant_sun and sun.value == 15
+		end
+		check("第 17 秒前阳光菇共生产 45 阳光，僵尸尚未入场",
+			w.next_wave == 1 and only_plant_sun and total == 45)
 		advance_to(1020)
 		check("第 17 秒首波出怪并结束提示", w.next_wave == 2 and not w.puff_lesson)
 	end
@@ -3670,20 +3691,25 @@ do
 			local plant = w:plant_at(5, row)
 			if plant and plant.kind == "Melonpult" and w:plant(5, row, "IceShroom") then return end
 		end
-		if guard_catapults and w:affordable("Jalapeno") then
+		local reserve_hammer = false
+		if guard_catapults then
 			for _, row in ipairs(rows) do
+				if w.mowers[row].used then reserve_hammer = true end
 				local zombie = nearest[row]
-				if zombie and w.mowers[row].used and zombie.x < board:col_center(3.8) then
-					for col = 1, 3 do
-						if w:plant(col, row, "Jalapeno") then return end
-						if w.sun >= 150 and not w:plant_at(col, row) and w:plant(col, row, "Pot") then return end
-					end
-					-- 铲出一只后排花盆，给应急辣椒留种植位。
-					for col = 1, 3 do
-						local plant = w:shovel_target(col, row)
-						if plant and plant.on and plant.kind ~= "Jalapeno" and not plant.on._removed then
-							w:remove_plant(plant, "shovel")
+				if zombie and w.mowers[row].used and zombie.x < board:col_center(4.4) then
+					if w:hammer(math.floor(zombie.x), math.floor(zombie.y - board.ch * 0.45)) then return end
+					if w:affordable("Jalapeno") then
+						for col = 1, 3 do
 							if w:plant(col, row, "Jalapeno") then return end
+							if w.sun >= 150 and not w:plant_at(col, row) and w:plant(col, row, "Pot") then return end
+						end
+						-- 铲出一只后排花盆，给应急辣椒留种植位。
+						for col = 1, 3 do
+							local plant = w:shovel_target(col, row)
+							if plant and plant.on and plant.kind ~= "Jalapeno" and not plant.on._removed then
+								w:remove_plant(plant, "shovel")
+								if w:plant(col, row, "Jalapeno") then return end
+							end
 						end
 					end
 				end
@@ -3710,7 +3736,8 @@ do
 			end
 			-- 优先清掉开始投篮的车，给后排双子向日葵留下产阳光的时间。
 			if aim and (aim.basketballs < 23 or best > 2) then
-				if w:hammer(math.floor(math.min(aim.x, board.right - 2)), math.floor(aim.y - board.ch * 0.45)) then return end
+				if not reserve_hammer and w:hammer(math.floor(math.min(aim.x, board.right - 2)),
+					math.floor(aim.y - board.ch * 0.45)) then return end
 				-- 末两波攒一个辣椒冷却，留给已经冲过前排的目标。
 				if w.sun >= 150 and (not guard_catapults or w.next_wave < #w.level.waves - 1) then
 					for col = 8, 3, -1 do

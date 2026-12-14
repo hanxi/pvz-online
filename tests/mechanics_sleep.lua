@@ -66,6 +66,60 @@ do
 		start_x + (Config.sun_hud.icon_x - start_x) * 5 / 60)
 end
 
+H.section("冒险植物阳光")
+do
+	local w = require("src.battle.world").new(assert(Adventure.plan(1, 0, { 1, 3 })))
+	local plant = H.plant(w, "SunFlower", 3, 3)
+	local balance = w.sun
+	w.auto_sun = true
+	w:update_plants(plant.timer + 1 / 60)
+	local sun = assert(w.suns[1])
+	local board = w.board
+	local unit_y = board.ch / 1.67
+	local origin_y = board:row_bottom(3) - 0.5 * board.ch - unit_y
+	H.near("向日葵阳光位于行中心上方一个 Unity 单位", sun.y, origin_y)
+	H.near("从向日葵所在列中心起抛", sun.x, board:col_center(3))
+	H.check("抛落期间点击和收集指令均不提前入账",
+		not w:click(sun.x, sun.y) and not w:collect_id(sun.id) and w.sun == balance)
+	H.tick_once(w)
+	H.near("抛体首帧先扣减竖直初速", sun.y, origin_y - (4 - 12 / 60) * unit_y / 60)
+	H.check("提前自动拾取开关不跳过飞行", #w.suns == 1 and w.sun == balance)
+	H.tick(w, 44 / 60)
+	H.near("抛物线第 45 帧仍在落地线以上", sun.y, origin_y + 0.45 * unit_y)
+	local before_landing = sun.x
+	H.tick_once(w)
+	H.near("第 46 帧仍按抛体向下越过落地线", sun.y, origin_y + (161 / 300) * unit_y)
+	H.check("落地帧未转向顶栏且未入账", math.abs(sun.x - before_landing) <= 1.5 * board.cw / 1.35 / 60
+		and #w.suns == 1 and w.sun == balance)
+	local landing_x, landing_y = sun.x, sun.y
+	H.tick_once(w)
+	H.near("落地后首帧飞向顶栏横坐标", sun.x, landing_x + (Config.sun_hud.icon_x - landing_x) * 5 / 60)
+	H.near("落地后首帧飞向顶栏纵坐标", sun.y, landing_y + (Config.sun_hud.icon_y - landing_y) * 5 / 60)
+	for _ = 1, 120 do
+		if #w.suns == 0 then break end
+		H.tick_once(w)
+	end
+	local arrivals = H.events(w, "sun_collect")
+	H.check("有且只有一次 25 阳光的抵达入账", #w.suns == 0 and w.sun == balance + 25
+		and #arrivals == 1 and arrivals[1].arrived and not w:collect_id(sun.id))
+	H.tick_once(w)
+	H.check("入账后下一帧没有重复结算", w.sun == balance + 25 and not H.has_event(w, "sun_collect"))
+end
+
+do
+	local w = require("src.battle.world").new(assert(Adventure.plan(1, 0, { 1, 3 })))
+	local hud = Config.sun_hud
+	for _, spec in ipairs({ { 5, 10 }, { 15, 18 }, { 25, 32 }, { 50, 42 } }) do
+		local value, shrink_frames = table.unpack(spec)
+		local balance = w.sun
+		w:spawn_adventure_sun(hud.icon_x, hud.icon_y, value)
+		for _ = 1, shrink_frames - 1 do w:update_suns(1 / 60) end
+		H.check(value .. " 阳光收缩到阈值前保持原余额", #w.suns == 1 and w.sun == balance)
+		w:update_suns(1 / 60)
+		H.check(value .. " 阳光按自身初始尺寸完成收缩后入账", #w.suns == 0 and w.sun == balance + value)
+	end
+end
+
 H.section("投影")
 do
 	H.check("大喷菇是夜间植物", Rules.plants.FumeShroom.nocturnal == true)
