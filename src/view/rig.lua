@@ -485,8 +485,8 @@ function Rig:world(i)
 	return w
 end
 
--- 绘制。(x, y) 是脚底中心的设计坐标；flip 为真时整个骨骼水平镜像（僵尸掉头）。
-function Rig:draw(batch, x, y, scale, flip)
+-- (x, y) 落在指定挂点或默认脚底。flip 为真时整个骨骼水平镜像。
+function Rig:draw(batch, x, y, scale, flip, anchor)
 	if not self.bundle then
 		return
 	end
@@ -501,6 +501,11 @@ function Rig:draw(batch, x, y, scale, flip)
 	-- 根原点相对脚底的偏移：foot 是最低点相对根原点的 Unity y（向上为正）
 	local ox = x
 	local oy = y + (self.data.foot or 0) * u
+	if anchor then
+		local point = self:world(anchor)
+		ox = x - point[1] * u * (flip and -1 or 1)
+		oy = y + point[2] * u
+	end
 	local origin_screen_y = oy
 	-- 显隐不参与插值：按 Unity crossfade 语义，过渡过半前仍用旧状态的显隐，
 	-- 过半后才切新状态。否则 walk→die 时 head/jaw/hair 在身体还站着时瞬间消失，

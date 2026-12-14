@@ -2598,15 +2598,11 @@ end
 
 function World:lob_body_box(zombie)
 	local rules, board = Rules.throw_lob, self.board
-	local ux, uy = board.cw / 1.35, board.ch / 1.56
-	local size = submerged(self, zombie) and rules.snorkel_size or rules.body_sizes[zombie.kind]
-	if size then
-		local height = size[2] * uy
-		return zombie.x, zombie.y - height / 2, size[1] * ux, height
-	end
-	local box = Rules.zombie_body_boxes[zombie.kind] or Rules.zombie_body_boxes.NormalZombie
-	local x = zombie.x + box[1] * ux * (zombie.flip and -1 or 1)
-	local y = zombie.y - (box[2] - box[5]) * uy
+	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+	local boxes = rules.shadow_boxes
+	local box = submerged(self, zombie) and rules.snorkel_box or boxes[zombie.kind] or boxes.NormalZombie
+	local x = zombie.x + box[1] * ux * ((zombie.flip or zombie.charmed) and -1 or 1)
+	local y = zombie.y - board:roof_zombie_lift() - box[2] * uy
 	return x, y, box[3] * ux, box[4] * uy
 end
 
@@ -2686,7 +2682,7 @@ end
 -- 射手索敌：只认前方同一行的敌对目标（允许半个格的贴身容差）；
 -- 飞行僵尸只有带 air_target 的植物能打，否则豌豆会对着气球空放。
 local function flat_range(self, x, def, range, air)
-	if self.level.roof_rules and self.board:slope_offset(x) > 0 then
+	if self.level.roof_rules and self.board:roof_land_height(x) < 0 then
 		local cap = air and 1.5 or def.id == "SmallPuff" and 1 or 1.2
 		return math.min(range or math.huge, cap)
 	end
@@ -3990,7 +3986,8 @@ local function aim_lob(self, shot, target, duration)
 		x, y = cx, cy - height / 2
 		center_offset = x - target.x
 		local dx = (x - shot.x) * 1.35 / board.cw
-		local dy = (board:screen_y(target.x, y) - board:screen_y(shot.x, shot.y)) * 1.56 / board.ch
+		local dy = (board:physics_y(target.x, y) - board:physics_y(shot.x, shot.y))
+			* board:unity_row_height() / board.ch
 		close = dx * dx + dy * dy < 1.5 ^ 2
 	else
 		close = in_circle(self, { x = x, y = y - board.ch * 0.45 }, shot, 1.5 / 1.35)
@@ -4004,7 +4001,9 @@ local function aim_lob(self, shot, target, duration)
 		local speed = zombie_walk_speed(self, target, def, cold, zombie_rage(target, def))
 		x = x + travel * speed * (target.moving_right and 1 or -1)
 	end
-	y = y + board:slope_offset(x - center_offset) - board:slope_offset(x)
+	if shot.lob_flight then
+		y = board:physics_y(x - center_offset, y) - board:physics_y(x, 0)
+	end
 	-- 以发射时的位置和速度算落点，后续击退或冻结只影响僵尸。
 	aim_arc(shot, { id = target.id, x = x, y = y, row = target.row }, travel)
 end
@@ -5783,14 +5782,14 @@ local function melon_impact(self, p, direct)
 	end
 	-- 原版按碰撞查询回报的总数衰减，再筛选可受溅射的目标。每次查询最多 50 个碰撞体。
 	local board = self.board
-	local ux, uy = 1.35 / board.cw, 1.56 / board.ch
-	local y = board:screen_y(p.x, p.y) + Rules.throw_lob.ground_height / uy
+	local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+	local y = board:physics_y(p.x, p.y) + Rules.throw_lob.ground_height / uy
 	local nearby, overlaps = {}, 0
 	for _, zombie in ipairs(self.zombies) do
 		if zombie.state ~= "die" then
 			local cx, cy, width, height = self:lob_body_box(zombie)
 			local dx = math.max(0, math.abs(p.x - cx) - width / 2) * ux
-			local dy = math.max(0, math.abs(y - board:screen_y(zombie.x, cy)) - height / 2) * uy
+			local dy = math.max(0, math.abs(y - board:physics_y(zombie.x, cy)) - height / 2) * uy
 			if dx * dx + dy * dy <= MELON_RADIUS ^ 2 then
 				overlaps = overlaps + 1
 				if zombie ~= direct and math.abs(zombie.row - p.row) <= 1 and lob_target(zombie) then
@@ -5838,7 +5837,7 @@ do
 
 	function World:update_lob_flight(p, dt)
 		local board, rules = self.board, Rules.throw_lob
-		local ux, uy = 1.35 / board.cw, 1.56 / board.ch
+		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
 		local gravity = rules.gravity / uy
 		local box = p.lob_large_corn and rules.corn or rules[p.kind] or rules.cabbage
 		local half_width, half_height = box[3] / (2 * ux), box[4] / (2 * uy)
@@ -5846,17 +5845,17 @@ do
 		local ground = board:row_bottom(p.row) - rules.ground_height / uy
 		while dt > 1e-9 do
 			local umbrella = p.lob_umbrella
-			local x, y = p.x, board:screen_y(p.x, p.y)
+			local x, y = p.x, board:physics_y(p.x, p.y)
 			if not p.lob_vx then
 				local aim = p.arc_target
-				local aim_y = board:screen_y(aim.x, aim.y) - (umbrella and rules.plant_aim_height / uy or 0)
+				local aim_y = board:physics_y(aim.x, aim.y) - (umbrella and rules.plant_aim_height / uy or 0)
 				p.lob_vx = (aim.x - x) / p.travel
 				p.lob_vy = (aim_y - y) / p.travel - gravity * p.travel / 2
 			end
 			local step = math.min(dt, 1 / 60)
 			local to_x = x + p.lob_vx * step
 			local to_y = y + (p.lob_vy + gravity * step / 2) * step
-			local ground_gap = to_y - board:slope_offset(to_x) - ground
+			local ground_gap = to_y - board:physics_y(to_x, ground)
 			local fraction, landed, received, direct = 1
 			if ground_gap > 0 and p.lob_vy + gravity * step > 0 then
 				local from_gap = p.y - ground
@@ -5865,7 +5864,7 @@ do
 			if umbrella and targetable(umbrella) and umbrella.row == p.row then
 				local canopy = rules.canopy
 				local cx = umbrella.x + canopy[1] / ux
-				local cy = board:screen_y(umbrella.x, umbrella.y) - canopy[2] / uy
+				local cy = board:physics_y(umbrella.x, umbrella.y) - canopy[2] / uy
 				local contact = contact_fraction(x + ox, y - oy, to_x + ox, to_y - oy, cx, cy,
 					half_width + canopy[3] / (2 * ux), half_height + canopy[4] / (2 * uy))
 				if contact and contact <= fraction then
@@ -5877,7 +5876,7 @@ do
 					and zombie.state ~= "thrown" and lob_target(zombie) then
 					local cx, cy, width, height = self:lob_body_box(zombie)
 					local contact = contact_fraction(x + ox, y - oy, to_x + ox, to_y - oy,
-						cx, board:screen_y(zombie.x, cy), half_width + width / 2, half_height + height / 2)
+						cx, board:physics_y(zombie.x, cy), half_width + width / 2, half_height + height / 2)
 					if contact and (contact < fraction or contact == fraction and not received and not direct) then
 						fraction, landed, received, direct = contact, false, false, zombie
 					end
@@ -5886,7 +5885,7 @@ do
 
 			local elapsed = step * fraction
 			p.x = x + (to_x - x) * fraction
-			p.y = y + (to_y - y) * fraction - board:slope_offset(p.x)
+			p.y = y + (to_y - y) * fraction - board:physics_y(p.x, 0)
 			p.lob_vy = p.lob_vy + gravity * elapsed
 			p.progress = p.progress + elapsed / p.travel
 			dt = dt - elapsed
@@ -6679,14 +6678,6 @@ local function check_lawn_edge(self, zombie)
 	end
 end
 
-local function roof_ground_height(board, x)
-	if (board.slope_columns or 0) > 0 then
-		local x_from_slope = (x - board:col_center(5)) * 1.35 / board.cw
-		return math.min(0, x_from_slope) * 0.22
-	end
-	return 0
-end
-
 do
 	local function pogo_obstacle(self, zombie, row, high_only)
 		local reach = self.board.cw * (0.5 / 1.35) + Rules.zombie_attack_range
@@ -6748,7 +6739,7 @@ local function update_pogo_big_jump(self, zombie, dt)
 		local start_x, start_height = zombie.x, zombie.big_jump_height
 		local end_x = start_x - board.cw * (4.25 / 1.35) * dt
 		local height = start_height + vy * dt - 5 * dt * dt
-			+ roof_ground_height(board, start_x) - roof_ground_height(board, end_x)
+			+ board:roof_land_height(start_x) - board:roof_land_height(end_x)
 		zombie.big_jump_vy = vy - 10 * dt
 		if zombie.big_jump_vy < 0 and height <= 1e-9 then
 			-- 在帧内落地时只推进到轨迹与地面的交点。
@@ -6808,7 +6799,7 @@ local function update_thrown_imp(self, zombie, dt)
 	end
 	local next_x = zombie.x + zombie.imp_vx / 1.35 * board.cw * dt
 	local height = zombie.imp_height + zombie.imp_vy * dt - 2.25 * dt * dt
-		+ roof_ground_height(board, zombie.x) - roof_ground_height(board, next_x)
+		+ board:roof_land_height(zombie.x) - board:roof_land_height(next_x)
 	zombie.imp_vy = zombie.imp_vy - 4.5 * dt
 	if height <= 0 and zombie.imp_vy < 0 then
 		-- 斜坡上用本帧的交点校正横坐标，落地动作从接触地面开始。
@@ -7297,7 +7288,7 @@ function World:update_zombies(dt)
 					end
 					local cells = zombie_move_cells(self, z, def)
 					if z.kind == "MachineNutZombie" then
-						local slope = self.board:slope_offset(z.x) > 0 and 0.5 or 1
+						local slope = self.board:roof_land_height(z.x) < 0 and 0.5 or 1
 						cells = cells * slope * (z.roll_factor or 1)
 					end
 					z.x = z.x + cells * self.board.cw * cold * rage * dt
@@ -7329,7 +7320,7 @@ function World:update_zombies(dt)
 						goto continue
 					end
 					if z.kind == "MachineNutZombie" then
-						z.roll_boost = self.board:slope_offset(z.x) > 0 and (z.roll_boost or 0) + dt or nil
+						z.roll_boost = self.board:roof_land_height(z.x) < 0 and (z.roll_boost or 0) + dt or nil
 					end
 					if z.kind == "DriverZombie" and not z.moving_right then
 						self:extend_ice_road(z.row, z.x)
@@ -7523,7 +7514,7 @@ end
 
 local function advance_rolling_ball(self, ball, dt)
 	local board = self.board
-	local decel = board:slope_offset(ball.x) > 0 and -0.20 or 0.25
+	local decel = board:roof_land_height(ball.x) < 0 and -0.20 or 0.25
 	ball.life = ball.life - dt
 	ball.speed = math.max(0, ball.speed - decel * dt)
 	ball.x = ball.x - ball.speed * ROLLING_SPEED_SCALE * board.cw * dt

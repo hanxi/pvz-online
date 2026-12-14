@@ -50,21 +50,68 @@ Rules.throw_lob = {
 	melon = { -0.003484 * 0.4, -0.075479 * 0.4, 2.223972 * 0.4, 1.700608 * 0.4 },
 	corn = { -0.012087 * 0.4, -0.022979 * 0.4, 1.690100 * 0.4, 1.121360 * 0.4 },
 	kernel = { -0.012087 * 0.4, -0.022979 * 0.4, 1.258660 * 0.4, 0.512324 * 0.4 },
-	-- 已提取尺寸、尚未对齐骨架锚点的僵尸，用脚底线承托碰撞框。
-	body_sizes = {
-		MachineNutZombie = { 4.278278 * 0.25, 5.869527 * 0.25 },
-		CatapultZombie = { 4.215793 * 0.33, 5.797315 * 0.33 },
-		CherryCatapultZombie = { 4.215793 * 0.33, 5.797315 * 0.33 },
-		LadderZombie = { 1.323354 * 0.770190, 2.460305 * 0.770190 },
-		Gargantuar = { 3.733479 * 0.38, 5.447330 * 0.38 },
-		RedGargantuar = { 3.733479 * 0.38, 5.447330 * 0.38 },
-		IronGargantuar = { 2.946699 * 0.6, 3.881114 * 0.6 },
-		ImpZombie = { 1.972592 * 0.38, 3.328071 * 0.38 },
-		PogoZombie = { 3.593847 * 0.31, 6.254204 * 0.31 },
-		SuperPogoZombie = { 3.593847 * 0.31, 6.254204 * 0.31 },
-	},
-	snorkel_size = { 0.571825 * 1.25, 0.505017 * 1.25 },
 }
+
+do
+	-- 预制体的碰撞框中心相对 Shadow 的 X、Y 以及宽、高，按根节点缩放换算为 Unity 单位。
+	local jackbox = { -0.168449, 0.876834, 1.068899, 1.986607 }
+	local cone = { -0.101565, 0.865342, 0.840627, 1.973542 }
+	local catapult = { 0.284052, 0.860039, 1.391212, 1.913114 }
+	local normal = { -0.099717, 0.865342, 0.807934, 1.973542 }
+	local pogo = { -0.132390, 0.880320, 1.114093, 1.938803 }
+	local paper = { -0.216831, 0.808253, 0.907089, 1.827068 }
+	local polevaulter = { -0.123321, 0.907415, 0.646434, 1.932230 }
+	local driver = { 0.463032, 0.716994, 2.552187, 1.908928 }
+	Rules.throw_lob.snorkel_box = { 0.028116, 0.196902, 0.714781, 0.631271 }
+	local football = { -0.008033, 0.976009, 1.088926, 2.088597 }
+	local gargantuar = { 0.170608, 0.909907, 1.418722, 2.069985 }
+	Rules.throw_lob.shadow_boxes = {
+		BalloonZombie = { -0.159149, 1.321464, 0.916126, 2.467024 },
+		BucketNutZombie = normal,
+		BucketZombie = { -0.102064, 0.837428, 0.779241, 1.909879 },
+		BucketZombieDuck = { -0.335159, 0.841844, 0.631725, 1.816154 },
+		BungiZombie = { 0.000000, 0.949426, 1.868099, 1.787821 },
+		CatapultZombie = catapult,
+		CherryCatapultZombie = catapult,
+		CherryNutZombie = normal,
+		CherryPaperZombie = paper,
+		ConeZombie = cone,
+		ConeZombieDuck = { -0.346697, 0.841844, 0.654802, 1.816154 },
+		DollDiamond = cone,
+		DollGold = cone,
+		DollSilver = cone,
+		Dolphinrider = { -0.143818, 0.776853, 0.462034, 1.896934 },
+		DoorZombie = normal,
+		DriverZombie = driver,
+		DrownZombie = polevaulter,
+		ElitePaperZombie = paper,
+		FlagZombie = normal,
+		FootballZombie = football,
+		Gargantuar = gargantuar,
+		ImpZombie = { -0.013412, 0.546561, 0.749585, 1.264667 },
+		IronBalloonZombie = { -0.159149, 1.304237, 0.916126, 2.432569 },
+		IronGargantuar = { 0.065880, 0.979156, 1.768020, 2.328669 },
+		IronPeaZombie = normal,
+		JackboxZombie = jackbox,
+		JacksonZombie = { -0.020921, 0.864827, 0.644207, 1.882553 },
+		LadderZombie = { -0.299927, 0.906748, 1.019234, 1.894902 },
+		MachineNutZombie = { 0.000000, 0.625000, 1.069570, 1.467382 },
+		MinerZombie = { -0.008745, 0.878090, 0.599950, 2.000776 },
+		NormalZombie = normal,
+		PaperZombie = paper,
+		PeaShooterZombie = normal,
+		PogoZombie = pogo,
+		PolevaulterZombie = polevaulter,
+		RedGargantuar = gargantuar,
+		SnowDolphinrider = { -0.143818, 0.854123, 0.462034, 1.900272 },
+		SuperDriver = driver,
+		SuperJackboxZombie = jackbox,
+		SuperPogoZombie = pogo,
+		TallIceNutZombie = normal,
+		TallNutFootballZombie = football,
+		ZombieDuck = { -0.360671, 0.837354, 0.682750, 1.825132 },
+	}
+end
 Rules.basketball = { flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5 / 1.56 }
 Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }
 

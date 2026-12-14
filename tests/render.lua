@@ -96,6 +96,31 @@ if rigs.MagnetBlover then
 end
 
 local actors = require("src.view.actors").new()
+if rigs.IronGargantuar then
+	local board = require("src.core.board").of("Roof")
+	local zombie = { id = 1, kind = "IronGargantuar", state = "walk", hp = 3000, max_hp = 3000,
+		x = board:col_center(5), y = board:row_bottom(3) }
+	local world = { plants = {}, zombies = { zombie }, board = board }
+	actors:update(world, 0)
+	local actor = actors.zombies[zombie.id]
+	actor.rig.draw_order = { actor.anchor }
+	local x, y
+	local render = {
+		layer = function(_, _, _, px, py)
+			if px then x, y = px, py end
+		end,
+		add = function() end,
+	}
+	for _, flip in ipairs({ false, true }) do
+		zombie.flip = flip
+		x, y = nil, nil
+		actors:draw_zombies(render, world)
+		check("机械巨人骨架的 Shadow 与棋盘站位对齐（镜像 " .. tostring(flip) .. "）",
+			x and math.abs(x - zombie.x) < 1e-6
+			and math.abs(y - board:screen_y(zombie.x, zombie.y) + board:roof_zombie_lift()) < 1e-6)
+	end
+end
+
 do
 	local pads = require("src.view.actors").new()
 	pads.appear.LilyPad = { sprite = 1, w = 100, h = 74 }

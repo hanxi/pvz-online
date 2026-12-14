@@ -267,6 +267,12 @@ function Actors:zombie_actor(zombie)
 		local state, once = Actors.state_for(zombie, r)
 		r:play(state, once)
 		actor = { rig = r, entity = zombie, kind = zombie.kind }
+		for index, part in ipairs(r.data.parts) do
+			if part.parent == 1 and part.name == "Shadow" then
+				actor.anchor = index
+				break
+			end
+		end
 		self.zombies[zombie.id] = actor
 	end
 	return actor
@@ -570,7 +576,7 @@ function Actors:draw_zombies(batch, world)
 			goto continue
 		end
 		local actor = self.zombies[zombie.id]
-		local foot = world.board:screen_y(zombie.x, zombie.y)
+		local foot = world.board:screen_y(zombie.x, zombie.y) - world.board:roof_zombie_lift()
 		if zombie.state ~= "die" and zombie.big_jump_height then
 			foot = foot - zombie.big_jump_height * world.board.ch / 1.5
 		elseif zombie.state == "thrown" then
@@ -589,10 +595,10 @@ function Actors:draw_zombies(batch, world)
 				flip = (zombie.id % 2 == 0)
 			elseif FLIP_TEST == 3 then
 				-- 同一姿态并排画两遍：左正常、右镜像，用于直接比像素（texquad vs perspective_quad）
-				actor.rig:draw(batch, zombie.x - 90, zy, nil, false)
-				actor.rig:draw(batch, zombie.x + 90, zy, nil, true)
+				actor.rig:draw(batch, zombie.x - 90, zy, nil, false, actor.anchor)
+				actor.rig:draw(batch, zombie.x + 90, zy, nil, true, actor.anchor)
 			else
-				actor.rig:draw(batch, zombie.x, zy, nil, flip)
+				actor.rig:draw(batch, zombie.x, zy, nil, flip, actor.anchor)
 			end
 		else
 			-- 立绘兜底不处理镜像：客户端僵尸立绘本身朝左，与 walk 默认朝向一致

@@ -128,6 +128,25 @@ function Board:screen_y(x, y)
 	return y + self:slope_offset(x)
 end
 
+function Board:unity_row_height()
+	return (self.key == "Roof" or self.rows == 6) and 1.45 or 1.56
+end
+
+function Board:roof_land_height(x)
+	if self.key ~= "Roof" then return 0 end
+	-- 原版首列中心为 -4.8，屋顶的物理坡顶横坐标为 1.5。
+	local world_x = -4.8 + (x - self:col_center(1)) * 1.35 / self.cw
+	return math.min(0, world_x - 1.5) * 0.22
+end
+
+function Board:physics_y(x, y)
+	return y - self:roof_land_height(x) * self.ch / self:unity_row_height()
+end
+
+function Board:roof_zombie_lift()
+	return self.key == "Roof" and 0.3 * self.ch / self:unity_row_height() or 0
+end
+
 function Board:screen_cell_at(x, y)
 	return self:cell_at(x, y - self:slope_offset(x))
 end

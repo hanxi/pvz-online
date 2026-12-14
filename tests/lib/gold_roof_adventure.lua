@@ -223,7 +223,8 @@ function M.defense(w, replay)
 
 		for _, row in ipairs(lanes) do
 			local z = front[row]
-			local attack_col = replay and 6.6 or w.time < 110 and 3.4 or 7.5
+			-- 首周目在瓜跳进入后排前补屋顶火力。
+			local attack_col = replay and 6.6 or w.time < 125 and 4.7 or 7.5
 			if z and z.x < board:col_center(attack_col) and w.sun >= 100 then
 				for _, c in ipairs({4, 3, 5, 6, 2, 7}) do
 					local p = w:plant_at(c, row)

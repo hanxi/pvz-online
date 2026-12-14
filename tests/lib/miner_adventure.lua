@@ -245,6 +245,15 @@ function M.defense(w, stage, replay)
 				end
 			end
 		end
+		if miner_replay and w.time > 80 then
+			-- 先减速撑杆，以便后排继续覆盖成群的地面敌人。
+			for _, row in ipairs(lawn_rows) do
+				for col = 2, 6 do
+					local plant = w:plant_at(col, row)
+					if plant and plant.kind == "Melonpult" and seed(col, row, "IceShroom") then return end
+				end
+			end
+		end
 		if replay and w.time > 45 then
 			for _, row in ipairs(rows) do
 				local z = front[row] or rear[row]

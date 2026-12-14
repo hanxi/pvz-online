@@ -734,7 +734,7 @@ do
 	local w = H.world({ scene = "Roof" })
 	local cabbage = w:place_preplant { id = "Cabbagepult", row = 3, col = 2 }
 	w:place_preplant { id = "CabbageUmbrella", row = 3, col = 4 }
-	local zombie = z(w, "NormalZombie", 3, 4.25)
+	local zombie = z(w, "NormalZombie", 3, 4.7)
 	zombie.freeze_timer = 1
 	assert(w:fire_projectile(cabbage, Rules.plants.Cabbagepult))
 	local shot = w.projectiles[1]
@@ -758,6 +758,29 @@ do
 end
 
 H.section("斜坡弹道")
+do
+	local w = H.world({ scene = "Roof" })
+	local board = w.board
+	local crest = board:col_center(1) + 6.3 / 1.35 * board.cw
+	H.near("原版屋顶坡顶在左数第 5 又 2/3 列的中心坐标", board:roof_land_height(crest), 0)
+	H.near("坡顶左侧一格的地面低 0.297 Unity 单位",
+		board:roof_land_height(crest - board.cw), -0.297)
+	H.near("坡顶右侧一格保持平地", board:roof_land_height(crest + board.cw), 0)
+	local roller = z(w, "MachineNutZombie", 3, 7)
+	local x, y, _, h = w:lob_body_box(roller)
+	H.near("机械保龄球碰撞框居中并使用 Shadow 的纵向偏移", x, roller.x)
+	H.near("机械保龄球碰撞中心高于屋顶 Shadow 0.625 单位，站位另抬高 0.3",
+		(roller.y - y) * 1.45 / board.ch, 0.925)
+	H.near("机械保龄球碰撞框顶边按屋顶 1.45 单位格高换算",
+		(roller.y - y + h / 2) * 1.45 / board.ch, 1.658691)
+	local giant = z(w, "IronGargantuar", 3, 7)
+	local right = w:lob_body_box(giant)
+	giant.flip = true
+	local left = w:lob_body_box(giant)
+	H.near("机械巨人掉头时绕 Shadow 镜像碰撞框横向偏移",
+		(right - left) * 1.35 / board.cw, 2 * 0.065880)
+end
+
 do
 	local level = H.level({ scene = "Roof", deck = { "Pot", "PeaShooter", "Cabbagepult" } })
 	level.roof_rules = true

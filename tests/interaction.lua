@@ -1314,7 +1314,7 @@ do
 	local w = H.world({ scene = "Roof", deck = { "Cabbagepult" } })
 	local plant = H.plant(w, "Cabbagepult", 5, 3)
 	local target = H.spawn(w, "NormalZombie", 3)
-	target.x, target.freeze_timer = plant.x + w.board.cw * 0.75, 1
+	target.x, target.freeze_timer = plant.x + w.board.cw * 0.9, 1
 	w:fire_projectile(plant, Rules.plants.Cabbagepult)
 	local shot = w.projectiles[1]
 	w:update_projectiles(1 / 60)
