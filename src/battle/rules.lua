@@ -206,6 +206,12 @@ Rules.throwing_gargantuars = { Gargantuar = true, RedGargantuar = true }
 Rules.mine = {
 	prepare_min = 14, prepare_max = 16, rise_time = 50 / 60,
 	arm_rate = { PotatoMine = 1, PeaMine = 2 },
+	blast_radius = 1,
+	-- 两个触雷框均相对 Shadow，乘过预制体根节点的 0.25 缩放。
+	trigger_boxes = {
+		PotatoMine = { -0.025912, 0.315831, 1.124806, 0.793057 },
+		PeaMine = { 0.003064, 0.443146, 1.087526, 1.036195 },
+	},
 }
 Rules.ice_road = {
 	fade = 30, start_x = 10, roof_min_x = 1.5,

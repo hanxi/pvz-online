@@ -1761,7 +1761,7 @@ function World:remove_plant(plant, reason, keep_occupant)
 		local def = Rules.plants[plant.kind]
 		if def and def.deathrattle then
 			plant._rattle_done = true
-			self:trigger_plant_deathrattle(plant, def, reason)
+			self:trigger_plant_deathrattle(plant, def)
 		end
 	end
 	local key = plant.col * 100 + plant.row
@@ -1804,6 +1804,10 @@ end
 
 local function remove_crushed_plant(self, plant, damage_only, keep_occupant)
 	if plant._removed then return end
+	if not damage_only and plant.armed and Rules.mine.trigger_boxes[plant.kind] then
+		self:detonate_mine(plant, "zombie_damage", keep_occupant)
+		return
+	end
 	local ev = {
 		type = damage_only and "plant_eaten" or "plant_crushed",
 		kind = plant.kind, layer = plant.layer, x = plant.x, y = plant.y, at = self.time,
@@ -2409,9 +2413,10 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
 	if World.scholar_protected(zombie) then
 		bypass_second = false
-	elseif reason == "gold_bomb" or reason == "winter_melon" then
-		-- 这两种攻击独立结算二类护甲，再用完整伤害打本体与一类护甲。
+	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" then
+		-- 地雷爆炸分别向二类护甲和本体路径传入完整伤害。
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
+		bypass_second = bypass_second or reason == "mine"
 	end
 	local bypassed_hp = bypass_second and zombie.armor2_hp or 0
 	reduce_zombie_hp(zombie, amount, bypass_second)
@@ -2831,14 +2836,64 @@ local function in_circle(self, plant, zombie, radius)
 	return dx * dx + dy * dy <= radius * radius
 end
 
-function World:mine_blast(plant, damage)
-	emit(self, { type = "mine", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
-	for index = 1, #self.zombies do
-		local zombie = self.zombies[index]
-		if hostile(zombie) and not zombie.flying and in_circle(self, plant, zombie, 100 / 135) then
-			damage_zombie(self, zombie, damage, "mine")
+local function circle_overlaps_box(x, y, units_per_x, units_per_y, radius_sq, cx, cy, half_width, half_height)
+	local dx = math.max(0, math.abs(cx - x) - half_width) * units_per_x
+	local dy = math.max(0, math.abs(cy - y) - half_height) * units_per_y
+	return dx * dx + dy * dy <= radius_sq
+end
+
+local function boxes_overlap(cx, cy, half_width, half_height, x, y, target_half_width, target_half_height)
+	return math.abs(cx - x) <= half_width + target_half_width
+		and math.abs(cy - y) <= half_height + target_half_height
+end
+
+do
+	local function mine_zombie_box(self, zombie)
+		local x, y, half_width, half_height = self:zombie_collision_box(zombie)
+		local board = self.board
+		local lift = (zombie.big_jump_height or 0) * board.ch / board:unity_row_height()
+			+ (zombie.squash_launch_height or 0) * board.cw / 1.35
+		return x, y - lift, half_width, half_height
+	end
+
+	local function mine_target(plant, zombie)
+		return zombie.row == plant.row and hostile(zombie) and not zombie.flying and zombie.state ~= "thrown"
+	end
+
+	function World:mine_touched(plant, trigger_box)
+		local x, y, half_width, half_height = self:plant_collision_box(plant, nil, trigger_box)
+		for _, zombie in ipairs(self.zombies) do
+			if mine_target(plant, zombie) and not zombie.pole_jump_time
+				and (not pogo_armed(zombie) or zombie.big_jump_vy)
+				and (not Rules.pole_vault.kinds[zombie.kind] or zombie.vaulted or zombie.vault_blocked)
+				and boxes_overlap(x, y, half_width, half_height, mine_zombie_box(self, zombie)) then
+				return true
+			end
+		end
+		return false
+	end
+
+	function World:mine_blast(plant, damage)
+		emit(self, { type = "mine", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+		local board = self.board
+		local units_per_x, units_per_y = 1.35 / board.cw, board:unity_row_height() / board.ch
+		local y = board:physics_y(plant.x, plant.y)
+		for index = 1, #self.zombies do
+			local zombie = self.zombies[index]
+			if mine_target(plant, zombie) and circle_overlaps_box(plant.x, y, units_per_x, units_per_y,
+				Rules.mine.blast_radius ^ 2, mine_zombie_box(self, zombie)) then
+				damage_zombie(self, zombie, damage, "mine")
+			end
 		end
 	end
+end
+
+function World:detonate_mine(plant, reason, keep_occupant)
+	local def = Rules.plants[plant.kind]
+	local damage = plant.kind == "PeaMine" and 60 * def.dmg or def.explode
+	-- 先移除雷，爆炸引发的其他亡语就不会再次结算这株雷。
+	self:remove_plant(plant, reason, keep_occupant)
+	self:mine_blast(plant, damage)
 end
 
 local function apply_red_heat(zombie)
@@ -4187,14 +4242,14 @@ function World:update_effect_plant(plant, def, dt)
 					plant.armed = true
 				end
 			end
+		elseif Rules.mine.trigger_boxes[plant.kind] then
+			if self:mine_touched(plant, Rules.mine.trigger_boxes[plant.kind]) then
+				self:detonate_mine(plant)
+			end
 		else
 			local targets = zombies_in_rect(self, plant.x, plant.y,
 				self.board.cw * 0.6, self.board.ch * 0.6)
 			if #targets > 0 then
-				if plant.kind == "PeaMine" then
-					self:remove_plant(plant)
-					return
-				end
 				emit(self, { type = "mine", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
 				emit(self, { type = "explode", x = plant.x, y = plant.y })
 				for _, z in ipairs(targets) do
@@ -5047,12 +5102,6 @@ function World:summon_ally(plant, def)
 	return true
 end
 
-local function circle_overlaps_box(x, y, units_per_x, units_per_y, radius_sq, cx, cy, half_width, half_height)
-	local dx = math.max(0, math.abs(cx - x) - half_width) * units_per_x
-	local dy = math.max(0, math.abs(cy - y) - half_height) * units_per_y
-	return dx * dx + dy * dy <= radius_sq
-end
-
 local MAGNET_FATAL_ARMOR = { BucketNutZombie = true, IronBalloonZombie = true, TallNutFootballZombie = true }
 local MAGNET_BLOWER_WIND_AT = 23 / 60
 local MAGNET_BLOWER_EXPIRES_AT = MAGNET_BLOWER_WIND_AT + 10
@@ -5361,7 +5410,7 @@ function World:trigger_battlecry(plant, def)
 	emit(self, { type = "battlecry", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
 end
 
-function World:trigger_plant_deathrattle(plant, def, reason)
+function World:trigger_plant_deathrattle(plant, def)
 	if plant.kind == "EndoFlame" then
 		spawn_equipment(self, "fertilizer", plant)
 		return
@@ -5369,9 +5418,6 @@ function World:trigger_plant_deathrattle(plant, def, reason)
 		self:mine_blast(plant, 1800)
 		return
 	elseif plant.kind == "PeaMine" then
-		if plant.armed and reason ~= "shovel" then
-			self:mine_blast(plant, 1800)
-		end
 		for index = 0, 35 do
 			local angle = index * math.pi / 18
 			self.projectiles[#self.projectiles + 1] = {
@@ -5598,11 +5644,6 @@ function World:update_adventure_sun_production(plant, def, dt)
 		plant.sun_release_left = 0.5
 	plant.production_bright_at = self.time
 	end
-end
-
-local function boxes_overlap(cx, cy, half_width, half_height, x, y, target_half_width, target_half_height)
-	return math.abs(cx - x) <= half_width + target_half_width
-		and math.abs(cy - y) <= half_height + target_half_height
 end
 
 function World:update_magnet_pumpkin(plant, dt)

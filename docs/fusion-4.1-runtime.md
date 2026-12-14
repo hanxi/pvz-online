@@ -79,6 +79,13 @@ MuMu 的第 8 关预览包含四种配表敌人与普僵。实战发放的三张
 - `CreatePlant.CheckMix` 在 `0x20626dc–0x20626ec` 读取土豆雷底座的剩余准备值，普通豌豆射手底座使用 15 秒。`0x2063324–0x2063350` 对同类产物沿用该值，零值改为 0.5 秒。豌豆土豆雷先直接扣减准备值（`0x21fd680–0x21fd6a0`），随后调用普通土豆雷的更新（`0x21fd6e4`），基类在 `0x20d5b7c–0x20d5ba0` 再走一次属性计时。无速度效果时合计每秒扣减 2 秒。
 - Lua 用关卡种子以 1 毫秒步进采样初始等待，将第 50 帧作为出土就绪点。动画走现有骨架切换，触雷由后续逻辑帧处理。 [土豆雷](https://wiki.biligame.com/pvzrh/土豆雷)
 
+#### 土豆雷的触发和爆炸
+
+- `PotatoMine.OnTriggerStay2D`（`0x20ea038`）先筛掉濒死、魅惑及特定状态，检查僵尸行号、地雷是否就绪和是否已引爆。`PotatoSearchZombie`（`0x20ea104`）排除撑杆助跑、撑杆起跳、飞行、跳跳杆常规弹跳与空中小鬼。`SuperPogoZombie.BigJump`（`0x22a01f0`）写入的大跳状态 20 走碰撞判定。普通雷与豌豆雷的触发框来自 `resources.assets` 的 BoxCollider2D 128770、127411。换算成相对 Shadow 的中心与宽高，普通雷为（−0.025912，0.315831，1.124806，0.793057），豌豆雷为（0.003064，0.443146，1.087526，1.036195），单位为 Unity。`OnCrash`（`0x20e5f9c`）在地雷已就绪时也引爆。
+- `PotatoMine.BombEffect`、`PeaMine.BombEffect` 与 `PotatoNut.Explode` 都调用 `AoeDamage.SmallBombPotato`（`0x2414340`）。爆炸以 Shadow 为圆心，半径为 1 Unity 单位，筛选同一行的碰撞体，跳过飞行、空中小鬼与魅惑单位（`0x2414240–0x24142a0`）。普通土豆雷用配表攻击值 1800，豌豆土豆雷用攻击值 30 乘 60，土豆坚果按受损档位传入 500 或 1800。豌豆雷的 36 发散射走独立亡语，触雷及碾压走爆炸入口。
+- 伤害查询传入枚举 10（`Explode`）。`Zombie.ApplyDamage` 的该分支（跳转表 `0xcbe0ea`，入口 `0x22df924`）先对二类防具结算完整伤害，再用同一伤害值经过一类防具结算本体（`0x22dfaac–0x22dfb4c`）。
+- Lua 用现有僵尸碰撞框和屋顶物理高度参与查询，并按场上实体顺序结算。单次引爆发一个地雷特效。 [土豆雷](https://wiki.biligame.com/pvzrh/土豆雷) · [豌豆土豆雷](https://wiki.biligame.com/pvzrh/豌豆土豆雷)
+
 #### 第 9 关奖励火红莲
 
 4.1 的火红莲数值资产 195574 登记 125 阳光、50 秒卡片冷却和 300 韧性。`EndoFlame.Awake`（`0x212c3b8–0x212c3bc`）把独立的 `attributeCount` 设为 6。普通火红莲每吸收一发就扣一次计数，耗尽时调用 `Plant.Die`（`0x212ca20–0x212ca44`）。韧性仍按普通受伤和治疗规则结算。 [火红莲](https://wiki.biligame.com/pvzrh/火红莲)

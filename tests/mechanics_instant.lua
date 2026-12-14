@@ -283,6 +283,92 @@ do
 	H.check("已经出土的土豆雷融合时从半秒准备计时重新开始",
 		w:plant(3, 2, "PeaShooter") and w:plant_at(3, 2).arm_timer == 0.5)
 end
+do
+	local w = world()
+	local mine = put(w, "PotatoMine", 4, 2)
+	mine.armed = true
+	local function target(kind, row, offset)
+		local z = zombie_at(w, kind, row, 4)
+		z.x = z.x + offset * w.board.cw
+		return z
+	end
+	local balloon = target("BalloonZombie", 2, 0)
+	local pole = target("PolevaulterZombie", 2, 0)
+	local jumping = target("ImpZombie", 2, 0)
+	jumping.state = "thrown"
+	local ally = target("NormalZombie", 2, 0)
+	ally.charmed = true
+	local other = target("NormalZombie", 3, 0)
+	other.y = mine.y
+	w:update_plants(1 / 60)
+	H.check("飞行、撑杆助跑、空中小鬼、魅惑和邻行僵尸均不引爆地雷", not mine._removed)
+	local edge = target("NormalZombie", 2, 0.69)
+	local splash = target("Gargantuar", 2, 0.95)
+	local outside = target("NormalZombie", 2, 1.2)
+	local hp = splash.hp
+	w:update_plants(1 / 60)
+	H.check("僵尸碰撞框进入触雷范围便引爆", mine._removed and edge.state == "die")
+	H.check("触雷与伤害分开判定，外侧巨人受到 1800 点爆炸伤害", splash.hp == hp - 1800
+		and outside.hp == outside.max_hp)
+	H.check("爆炸只伤同一行且排除飞行和被魅惑的目标", other.hp == other.max_hp
+		and balloon.hp == balloon.max_hp and jumping.hp == jumping.max_hp and ally.hp == ally.max_hp
+		and pole.state == "die")
+	H.check("一次引爆只提交一次爆炸效果", #H.events(w, "mine") == 1 and #H.events(w, "explode") == 0)
+end
+do
+	local w = world()
+	local mine = put(w, "PotatoMine", 4, 2)
+	local jumper = zombie_at(w, "SuperPogoZombie", 2, 4)
+	mine.armed, jumper.metal = true, true
+	w:update_plants(1 / 60)
+	H.check("跳跳杆常规弹跳不会触雷", not mine._removed)
+	jumper.big_jump_height, jumper.big_jump_vy = 2, -1
+	w:update_plants(1 / 60)
+	H.check("大跳碰撞框仍在触雷框上方时不引爆", not mine._removed)
+	jumper.big_jump_height = 0.1
+	w:update_plants(1 / 60)
+	H.check("大跳落到触雷框内会引爆", mine._removed and #H.events(w, "mine") == 1)
+end
+do
+	local w = world { hp_mult = 10 }
+	local mine = put(w, "PotatoMine", 4, 2)
+	local door = zombie_at(w, "DoorZombie", 2, 4)
+	local body = door.hp - door.armor_hp
+	local shield = door.armor2_hp
+	mine.armed = true
+	w:update_plants(1 / 60)
+	H.check("爆炸给二类防具和本体各结算一份完整伤害", mine._removed and door.armor2_hp == shield - 1800
+		and door.hp - door.armor_hp == body - 1800)
+end
+do
+	local w = world()
+	local pea = w:place_preplant { id = "PeaMine", col = 4, row = 2 }
+	local z = zombie_at(w, "Gargantuar", 2, 4)
+	pea.armed, pea.timer, z.x = true, 100, pea.x
+	local hp = z.hp
+	w:update_plants(1 / 60)
+	H.check("豌豆土豆雷被碰触时引爆并散射 36 发", pea._removed and z.hp == hp - 1800
+		and #w.projectiles == 36 and #H.events(w, "mine") == 1)
+	local another = w:place_preplant { id = "PeaMine", col = 4, row = 3 }
+	local eater = zombie_at(w, "NormalZombie", 3, 4)
+	another.armed = true
+	w:remove_plant(another, "zombie_damage")
+	H.check("豌豆土豆雷因普通伤害退场时散射", #w.projectiles == 72)
+	H.check("豌豆土豆雷因普通伤害退场不产生第二次爆炸", eater.hp == eater.max_hp
+		and #H.events(w, "mine") == 1)
+end
+do
+	local w = world()
+	local ready = put(w, "PotatoMine", 4, 2)
+	ready.armed = true
+	local buried = w:place_preplant { id = "PotatoMine", col = 4, row = 3 }
+	local first = zombie_at(w, "DriverZombie", 2, 4)
+	local second = zombie_at(w, "DriverZombie", 3, 4)
+	w:crush_plants_in_contact(first, { ready, n = 1 })
+	w:crush_plants_in_contact(second, { buried, n = 1 })
+	H.check("被碾压的已就绪雷引爆，未就绪雷直接消失", ready._removed and buried._removed
+		and first.state == "die" and second.hp == second.max_hp and #H.events(w, "mine") == 1)
+end
 
 -- 10) pull：只对水路目标生效
 H.section("pull")
