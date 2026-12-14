@@ -257,30 +257,37 @@ do
 		"NormalZombie,ConeZombie,PolevaulterZombie",
 		"NormalZombie,ConeZombie,BucketZombie,PeaShooterZombie",
 		"NormalZombie,ConeZombie,BucketZombie,DollDiamond",
+		"NormalZombie,ConeZombie,BucketZombie,DollDiamond,CherryPaperZombie",
+		"BucketNutZombie,BucketZombie,IronPeaZombie,DoorZombie",
+		"NormalZombie,ConeZombie,PolevaulterZombie,BucketNutZombie,DollDiamond,CherryPaperZombie,CherryNutZombie,BucketZombie",
 	}
 	for stage, roster in ipairs(opening_pool) do
 		for round = 1, 3 do
 			local picks = stage == 1 and round == 1 and { 1, 3 } or { 1 }
 			local level = assert(Adventure.plan(stage, stage - 1 + 45 * (round - 1), picks, false))
-			check_adventure_waves(stage, round, stage >= 4 and 20 or 10, level)
+			check_adventure_waves(stage, round, ((stage - 1) // 3 + 1) * 10, level)
 			if stage == 4 then
 				check(("冒险第 4 关第 %d 周目手套教学按周目开启"):format(round),
 					(level.glove_lesson ~= nil) == (round == 1))
 			end
+			if stage == 7 or stage == 8 then
+				check(("冒险第 %d 关第 %d 周目按周目开启练习"):format(stage, round),
+					(level.practice ~= nil) == (round == 1))
+			end
 			if round == 1 then
 				local valid = table.concat(level.wave_pool or {}, ",") == roster
-				local allowed = {}
+				local allowed = { NormalZombie = true, FlagZombie = true }
 				for kind in roster:gmatch("[^,]+") do allowed[kind] = true end
-				for _, wave in ipairs(level.waves) do
+				for number, wave in ipairs(level.waves) do
 					for _, kind in ipairs(wave.list) do
-						valid = valid and (kind == "FlagZombie" or allowed[kind])
+						valid = valid and allowed[kind] and not (number < 10 and Rules.zombies[kind].elite)
 					end
 				end
 				check(("冒险第 %d 关只抽取该关候选并补充旗手"):format(stage), valid)
 			end
 		end
 	end
-	for _, stage in ipairs({ 2, 3, 5, 6 }) do
+	for _, stage in ipairs({ 2, 3, 5, 6, 9 }) do
 		local world = World.new(assert(Adventure.plan(stage, stage - 1, { 1 })))
 		local first_opening = advance_until_event(world, "wave", 1, 16)
 		local second_opening = advance_until_event(world, "wave", 2, 31)

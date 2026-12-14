@@ -1058,6 +1058,7 @@ do
 	local SeedSelect = require "src.scenes.seed_select"
 	local Battle = require "src.scenes.battle"
 	local Adventure = require "src.modes.adventure"
+	local defend_day = require "tests.lib.adventure_day"
 	local function first_reward(battle)
 		return battle.adventure_rewards and battle.adventure_rewards[1]
 	end
@@ -1177,6 +1178,7 @@ do
 		end
 		battle:frame(app, 0)
 	end
+	local day_picks = { 1, 3, 5, 6, 7, 9, 11, 12, 13 }
 	local picker = setmetatable({}, { __index = SeedSelect })
 	picker:enter(app, { adventure_stage = 2 })
 	picker:frame(app, 0)
@@ -1479,73 +1481,141 @@ do
 	click_button(sixth_battle, sixth_battle.result_buttons[1])
 	check("第 6 关结算进入没有植物奖励的第 7 关", SWITCH and SWITCH.name == "seed_select"
 		and SWITCH.params.adventure_stage == 7)
-	local gift_picker = setmetatable({}, { __index = SeedSelect })
-	gift_picker:enter(app, SWITCH.params)
-	check("第 7 关选卡识别新增礼盒", gift_picker.stage == 7 and gift_picker.required_index == 13
-		and gift_picker.cards[13].kind == "Present")
-	for _, index in ipairs({ 1, 3, 5, 7, 9 }) do
-		click_button(gift_picker, gift_picker.options[index])
-	end
-	SWITCH = nil
-	click_button(gift_picker, gift_picker.buttons[#gift_picker.buttons])
-	check("第 7 关缺礼盒时留在选卡页", not SWITCH and not Adventure.plan(7, 6, { 1, 3 }))
-	click_button(gift_picker, gift_picker.options[13])
-	click_button(gift_picker, gift_picker.buttons[#gift_picker.buttons])
-	local seventh_battle = setmetatable({}, { __index = Battle })
-	seventh_battle:enter(app, SWITCH.params)
-	local lesson = seventh_battle.world
-	for _ = 1, 60 * 16 do
-		lesson:tick(1 / 60)
-	end
-	check("开礼盒前天降阳光且首波等待", lesson.next_wave == 1 and lesson.wave_start_time == nil
-		and #lesson.suns > 0)
-	assert(lesson:plant(2, 3, "PeaShooter"))
-	local before_gift = lesson.sun
-	check("在已有植物上放礼盒不会扣费或放行", not lesson:plant(2, 3, "Present")
-		and lesson.sun == before_gift and not lesson.wave_start_time)
-	seventh_battle:do_cmd { k = "plant", p = "Present", col = 7, row = 3, card = 6 }
-	seventh_battle.host:advance()
-	local revealed = lesson:plant_at(7, 3)
-	check("礼盒按卡槽扣费冷却并原地生成候选植物", revealed
-		and lesson.sun == before_gift - 100 and lesson:cooldown_left("Present", 6) > 14
-		and lesson.wave_start_time and lesson.next_wave == 1
-		and revealed.kind ~= "Present" and lesson:cooldown_left(revealed.kind) == 0)
-	for _ = 1, 898 do
-		lesson:tick(1 / 60)
-	end
-	check("礼盒放行后完整等待首波倒计时", lesson.next_wave == 1)
-	lesson:tick(1 / 60)
-	check("礼盒开出植物满 15 秒后刷怪", lesson.next_wave == 2)
-	finish_adventure(seventh_battle)
-	check("第 7 关结算保存且植物卡池数量不变", lesson.state == "won" and not seventh_battle.adventure_rewards
-		and Save.adventure_cleared() == 7 and #Adventure.cards(7) == #Adventure.cards(6))
-	Save.reset()
-	local eighth_battle = setmetatable({}, { __index = Battle })
-	local eighth_params = { adventure_stage = 8, picks = { 1, 3, 5, 7, 9 } }
-	eighth_battle:enter(app, eighth_params)
-	eighth_battle.intro_active = false
-	eighth_battle:close_tips()
-	local eighth = eighth_battle.world
-	local target = assert(eighth:spawn_zombie("BucketNutZombie", 1))
-	target.x = eighth.board:col_center(7)
-	eighth.projectiles = { { kind = "pea", row = 1, x = target.x - 14, y = target.y - 45, dmg = target.hp } }
-	eighth_battle.host:advance()
-	local bucket = eighth.equipment[1]
-	check("第 8 关铁桶坚果被普通弹命中后掉出铁桶", bucket and bucket.kind == "bucket")
-	if bucket then
-		assert(eighth:plant(2, 1, "PeaShooter"))
-		eighth_battle:mouse_button(app, 0, 1, bucket.x, eighth.board:screen_y(bucket.x, bucket.y))
+	do
+		local gift_picker = setmetatable({}, { __index = SeedSelect })
+		gift_picker:enter(app, SWITCH.params)
+		local without_gift = assert(Adventure.plan(7, 6, { 1, 3 }))
+		check("第 7 关可选礼盒，未携带礼盒也能用练习卡", gift_picker.stage == 7 and not gift_picker.required_index
+			and gift_picker.cards[13].kind == "Present" and without_gift.card_slots[3].kind == "Present"
+			and without_gift.card_slots[3].lesson == "fuse_gift")
+		for _, index in ipairs(day_picks) do
+			click_button(gift_picker, gift_picker.options[index])
+		end
+		click_button(gift_picker, gift_picker.buttons[#gift_picker.buttons])
+		local seventh_battle = setmetatable({}, { __index = Battle })
+		seventh_battle:enter(app, SWITCH.params)
+		local lesson = seventh_battle.world
+		seventh_battle.intro_active = false
+		local function advance(w, frames)
+			for _ = 1, frames do w:tick(1 / 60) end
+		end
+		advance(lesson, 359)
+		check("第 7 关前 6 秒只提示，练习卡和演示植物尚未出现", lesson.practice_step == "intro"
+			and not lesson.practice_plant and #seventh_battle.hud:card_list(lesson) == 9)
+		advance(lesson, 1)
+		local sample = assert(lesson.practice_plant)
+		check("第 7 关 6 秒后放置双发射手", sample.kind == "DoubleShooter" and lesson.next_wave == 1)
+		local invalid = World.new(assert(Adventure.plan(7, 6, day_picks)))
+		assert(invalid:place_preplant { id = "CherryNut", col = 8, row = 1 })
+		check("无可用配方时保留礼盒阳光和冷却", not invalid:plant(8, 1, "Present", 9)
+			and invalid.sun == 500 and invalid:cooldown_left("Present", 9) == 0)
+		lesson.auto_sun = true
+		advance(lesson, 1)
+		-- 练习时预先栽好生产列，进入后半程旗波仍有阳光可用。
+		for frame = 1, 60 * 150 do
+			if frame % 15 == 0 then
+				for row = 1, 5 do
+					for col = 1, 2 do
+						local plant = lesson:plant_at(col, row)
+						if not plant or plant.kind == "SunFlower" then lesson:plant(col, row, "SunFlower") end
+					end
+				end
+			end
+			lesson:tick(1 / 60)
+		end
+		local sun = lesson.sun
+		assert(lesson:plant(7, 3, "Present", 9))
+		check("空地开盒扣费冷却，教学仍等双发射手", lesson:plant_at(7, 3).kind ~= "Present"
+			and lesson.sun == sun - 100 and lesson:cooldown_left("Present", 9) == 15)
+		advance(lesson, 901)
+		check("等待期间天降阳光照常，空地开盒跳不过教学", lesson.next_wave == 1 and not lesson.wave_start_time
+			and lesson.sun > sun - 100 and lesson.practice_step == "fuse_gift")
+		seventh_battle:do_cmd { k = "plant", p = "Present", col = sample.col, row = sample.row, card = 9 }
+		seventh_battle.host:advance()
+		check("礼盒能与演示双发射手融合且只冷却礼盒卡槽", sample._removed
+			and lesson:plant_at(sample.col, sample.row).kind == "SplitPea" and lesson.practice_step == "gift_ready"
+			and lesson:cooldown_left("PeaShooter", 1) == 0)
+		advance(lesson, 179)
+		check("礼盒融合后等满 3 秒才出现演示僵尸", not lesson.practice_zombie and not lesson.wave_start_time)
+		advance(lesson, 1)
+		local foe = assert(lesson.practice_zombie)
+		check("第 7 关发演示读报与一次性樱桃坚果卡", foe.kind == "CherryPaperZombie"
+			and lesson:card_active(10) and #seventh_battle.hud:card_list(lesson) == 10)
+		seventh_battle:do_cmd { k = "plant", p = "CherryNut", col = 5, row = foe.row, card = 10 }
+		seventh_battle.host:advance()
+		check("放下练习卡后仍等待演示僵尸退场", not lesson:card_active(10) and lesson.practice_step == "defeat"
+			and lesson:plant_at(5, foe.row).kind == "CherryNut")
+		for _ = 1, 1200 do
+			if foe.x < lesson.board:col_center(8.5) then break end
+			lesson:tick(1 / 60)
+		end
+		assert(lesson:plant(8, foe.row, "Chomper"))
+		local spent = 0
+		for frame = 1, 180 do
+			lesson:tick(1 / 60)
+			spent = frame
+			if lesson.practice_step == "done" then break end
+		end
+		check("击败演示僵尸才开启 5 秒首波倒计时", lesson.practice_step == "done" and lesson.wave_clock.countdown == 5)
+		advance(lesson, 299)
+		check("第 7 关首波倒计时未满时仍等待", lesson.next_wave == 1)
+		advance(lesson, 1)
+		check("第 7 关满 5 秒后发常规首波", lesson.next_wave == 2)
+		advance(lesson, 600 - spent - 300)
+		finish_adventure(seventh_battle, nil, defend_day)
+		check("第 7 关结算保存且植物卡池数量不变", lesson.state == "won" and not seventh_battle.adventure_rewards
+			and Save.adventure_cleared() == 7 and #Adventure.cards(7) == #Adventure.cards(6), lesson.state)
+		Save.reset()
+		local eighth_battle = setmetatable({}, { __index = Battle })
+		local eighth_params = { adventure_stage = 8, picks = day_picks }
+		eighth_battle:enter(app, eighth_params)
+		eighth_battle.intro_active = false
+		eighth_battle:close_tips()
+		local eighth = eighth_battle.world
+		eighth.auto_sun = true
+		local base = eighth.level.practice.plant
+		assert(eighth:plant(base.col, base.row, "SunFlower"))
+		advance(eighth, 239)
+		check("第 8 关介绍期间没有演示敌人或练习卡", not eighth.practice_zombie
+			and #eighth_battle.hud:card_list(eighth) == 9)
+		advance(eighth, 1)
+		local target = assert(eighth.practice_zombie)
+		check("第 8 关 4 秒后发演示铁桶坚果与三张练习卡", target.kind == "BucketNutZombie"
+			and eighth.next_wave == 1 and #eighth_battle.hud:card_list(eighth) == 12)
+		eighth_battle:do_cmd { k = "plant", p = "PeaMine", col = 6, row = target.row, card = 10 }
 		eighth_battle.host:advance()
-		check("第 8 关点击战场铁桶后拿到手上", eighth.held_equipment[1] == bucket)
-		local x = eighth.board:col_center(2)
-		eighth_battle:mouse_button(app, 0, 1, x, eighth.board:row_bottom(1) - eighth.board.ch / 2)
-		eighth_battle.host:advance()
-		eighth_battle:frame(app, 0)
-		check("第 8 关把手持铁桶放在豌豆射手上", eighth:plant_at(2, 1).kind == "IronPea" and #eighth.equipment == 0)
+		check("两张豌豆土豆雷练习卡分别消耗", not eighth:card_active(10) and eighth:card_active(11))
+		assert(eighth:plant(4, target.row, "PeaMine", 11))
+		assert(eighth:plant(5, target.row, "PotatoNut", 12))
+		for _ = 1, 60 * 70 do
+			eighth:tick(1 / 60)
+			if eighth.practice_step == "equip" then break end
+		end
+		local bucket = eighth.equipment[1]
+		check("第 8 关击败演示铁桶坚果后掉出铁桶并等待装备", bucket and bucket.kind == "bucket"
+			and eighth.practice_step == "equip" and eighth.next_wave == 1 and not eighth:card_active(11))
+		if bucket then
+			advance(eighth, 490)
+			check("第 8 关误过拾取时限可捡补发铁桶，首波仍等装备", eighth.equipment[1] ~= bucket
+				and eighth.equipment[1].kind == "bucket" and eighth.next_wave == 1)
+			check("缺少可装备的植物时在相邻空格补上豌豆射手", eighth:plant_at(base.col, base.row).kind == "SunFlower"
+				and eighth:plant_at(base.col + 1, base.row).kind == "PeaShooter")
+			bucket = eighth.equipment[1]
+			eighth_battle:mouse_button(app, 0, 1, bucket.x, eighth.board:screen_y(bucket.x, bucket.y))
+			eighth_battle.host:advance()
+			check("第 8 关点击战场铁桶后拿到手上", eighth.held_equipment[1] == bucket)
+			local x = eighth.board:col_center(base.col + 1)
+			eighth_battle:mouse_button(app, 0, 1, x, eighth.board:row_bottom(base.row) - eighth.board.ch / 2)
+			eighth_battle.host:advance()
+			check("第 8 关用手持铁桶融合，随后才开始首波计时", eighth:plant_at(base.col + 1, base.row).kind == "IronPea"
+				and #eighth.equipment == 0 and eighth.wave_clock.countdown == 5,
+				("%s / %s / %s"):format(eighth:plant_at(base.col + 1, base.row).kind, eighth.practice_step,
+					eighth.wave_clock.countdown))
+			eighth_battle:frame(app, 0)
+		end
+		finish_adventure(eighth_battle, nil, defend_day)
+		check("第 8 关通关解锁高坚果", first_reward(eighth_battle) == "TallNut" and Save.adventure_cleared() == 8, eighth.state)
 	end
-	eighth_battle:enter(app, eighth_params)
-	finish_adventure(eighth_battle)
-	check("第 8 关通关解锁高坚果", first_reward(eighth_battle) == "TallNut" and Save.adventure_cleared() == 8)
 	local veteran = setmetatable({}, { __index = SeedSelect })
 	veteran:enter(app)
 	veteran:frame(app, 0)
@@ -1558,15 +1628,22 @@ do
 
 	check("通关第 8 关的存档接续第 9 关", veteran.stage == 9)
 	local ninth_battle = setmetatable({}, { __index = Battle })
-	ninth_battle:enter(app, { adventure_stage = 9, picks = { 1, 3, 5, 7, 9, 15 } })
+	local ninth_params = { adventure_stage = 9, picks = { 1, 3, 5, 6, 7, 9, 10, 11, 12, 15 } }
+	ninth_battle:enter(app, ninth_params)
 	local ninth = ninth_battle.world
-	ninth_battle:do_cmd { k = "plant", p = "TallNut", col = 5, row = 3, card = 6 }
+	check("第 9 关开场提示高坚果配方，首波照常计时且草坪为空", ninth.level.opening_hint == "adventure.tall_nut_hint"
+		and ninth.wave_start_time == 0 and #ninth.plants == 0 and not ninth:can_plant(5, 3, "TallNut", false, 10))
+	assert(ninth:plant(5, 3, "WallNut"))
+	ninth_battle:do_cmd { k = "plant", p = "TallNut", col = 5, row = 3, card = 10 }
 	ninth_battle.host:advance()
 	local tall = ninth:plant_at(5, 3)
-	check("第 9 关可在预置坚果上用选中的高坚果卡", tall and tall.kind == "TallNut" and ninth.sun == 375)
-	finish_adventure(ninth_battle)
+	check("第 9 关高坚果卡只能叠到已种植坚果上", tall and tall.kind == "TallNut" and ninth.sun == 325)
+	-- 从空场用前期经济打法打完整局，升级卡由实际战况使用。
+	ninth_battle:enter(app, ninth_params)
+	ninth = ninth_battle.world
+	finish_adventure(ninth_battle, nil, defend_day)
 	check("第 9 关同时解锁火红莲和小喷菇", ninth.state == "won"
-		and table.concat(ninth_battle.adventure_rewards or {}, ",") == "EndoFlame,SmallPuff")
+		and table.concat(ninth_battle.adventure_rewards or {}, ",") == "EndoFlame,SmallPuff", ninth.state)
 	click_button(ninth_battle, ninth_battle.result_buttons[1])
 	check("第 9 关胜利按钮打开第 10 关选卡", SWITCH and SWITCH.name == "seed_select"
 		and SWITCH.params.adventure_stage == 10)

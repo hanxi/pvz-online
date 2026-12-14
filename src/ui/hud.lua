@@ -228,7 +228,7 @@ end
 
 function Hud:card_list(world)
 	if not world.conveyor then
-		if not world.pea_lesson then
+		if not world.pea_lesson and not self.level.practice then
 			return self.cards
 		end
 		local shown = {}
@@ -478,8 +478,6 @@ function Hud:draw_wave(batch, world)
 			label = i18n.t("adventure.plant_first", i18n.unit_name(kind, Rules.plants[kind].name))
 		elseif world.level.wave_start_move then
 			label = i18n.t "adventure.move_first"
-		elseif world.level.wave_start_present then
-			label = i18n.t "adventure.present_first"
 		end
 	end
 	text.draw(batch, 2, label,

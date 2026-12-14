@@ -194,6 +194,7 @@ local function project_plant(id, p)
 		stack = (p.layer == "Pumpkin") or (not layer_known and env["可以叠种"] == true),
 		dense = env["合理密植"] == true,
 		blocks_vault = contains_id(p.bodySize, "高耸") or id == "TallNut",
+		low_profile = p.bodySize == "低矮",
 		giant = p.bodySize == "巨型",
 	}
 
@@ -224,6 +225,7 @@ local function project_plant(id, p)
 	end
 	def.uncrushable = has_tag(p.categories, "UncrashablePlants")
 	local nut = has_tag(p.categories, "WallNutPlants") or has_tag(p.categories, "TallNutPlants")
+	def.nut = nut
 	def.rolling_ball_blocker = def.uncrushable or def.layer == "Pumpkin" or nut
 	def.ladder_target = (nut or has_tag(p.categories, "PumpkinPlants")) and not has_tag(p.categories, "BigNutPlants")
 	def.charm = has_tag(p.tags, "魅惑")
@@ -390,6 +392,7 @@ local function project_zombie(id, z)
 		summon_level = num(z.summonLevel, 1),
 		-- 飞行（气球僵尸）：普通子弹打不到，防空/抛物线/猫尾草可以。
 		flying = id == "KirovZombie" or contains_id(id, "balloon") or contains_id(z.name, "气球"),
+		swallow_immune = size == "巨人" or size == "BOSS",
 		leader = has_tag(z.kinds, "领袖僵尸") or id == "ZombieBoss2",
 		-- 冰车类别供冰面移动与火焰溅射判定使用。
 		ice_rider = Traits.ice_rider(id),

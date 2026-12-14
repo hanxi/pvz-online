@@ -7,7 +7,16 @@ local Catalog = require "src.data.catalog"
 local M = { max_cards = 10 }
 local GLOVE_UNLOCK_STAGE = 3
 local FERTILIZER_UNLOCK_STAGE = 12
-local PRESENT_PLANTS = { "PeaShooter", "SunFlower", "WallNut", "PotatoMine", "CherryBomb", "Chomper" }
+local PRESENT_PLANTS = {}
+for id, plant in pairs((Catalog.raw("units") or {}).plants or {}) do
+	for _, kind in ipairs(plant.kinds or {}) do
+		if kind == "基础植物" and id ~= "Present" and Rules.plants[id] then
+			PRESENT_PLANTS[#PRESENT_PLANTS + 1] = id
+			break
+		end
+	end
+end
+table.sort(PRESENT_PLANTS)
 
 local function first_lawn()
 	return {
@@ -80,16 +89,8 @@ local function seventh_lawn()
 	return {
 		sun = 500,
 		seed = 20261215,
-		waves = {
-			{ at = 15, list = { "NormalZombie" }, rows = { 5 } },
-			{ at = 35, list = { "ConeZombie", "NormalZombie" }, rows = { 4, 2 } },
-			{ at = 60, list = { "FlagZombie", "ConeZombie", "BucketZombie" }, rows = { 5, 1, 3 }, big = true },
-			{ at = 83, list = { "CherryPaperZombie", "NormalZombie" }, rows = { 2, 4 } },
-			{ at = 108, list = { "FlagZombie", "BucketZombie", "DollDiamond" }, rows = { 3, 5, 1 }, big = true },
-			{ at = 132, list = { "ConeZombie", "CherryPaperZombie", "NormalZombie" }, rows = { 3, 4, 2 } },
-			{ at = 164, list = { "FlagZombie", "BucketZombie", "ConeZombie", "CherryPaperZombie", "ConeZombie" },
-				rows = { 1, 2, 5, 3, 4 }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "DollDiamond", "CherryPaperZombie" },
 	}
 end
 
@@ -97,16 +98,8 @@ local function eighth_lawn()
 	return {
 		sun = 500,
 		seed = 20261216,
-		waves = {
-			{ at = 18, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 40, list = { "NormalZombie", "BucketZombie" }, rows = { 5, 2 } },
-			{ at = 64, list = { "FlagZombie", "DoorZombie", "NormalZombie" }, rows = { 4, 1, 3 }, big = true },
-			{ at = 85, list = { "IronPeaZombie", "DoorZombie" }, rows = { 5, 2 } },
-			{ at = 110, list = { "FlagZombie", "BucketNutZombie", "BucketZombie" }, rows = { 1, 3, 4 }, big = true },
-			{ at = 134, list = { "IronPeaZombie", "NormalZombie", "BucketNutZombie" }, rows = { 2, 3, 5 } },
-			{ at = 166, list = { "FlagZombie", "DoorZombie", "IronPeaZombie", "BucketNutZombie", "BucketZombie" },
-				rows = { 5, 2, 1, 4, 3 }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "BucketNutZombie", "BucketZombie", "IronPeaZombie", "DoorZombie" },
 	}
 end
 
@@ -114,21 +107,21 @@ local function ninth_lawn()
 	return {
 		sun = 500,
 		seed = 20261217,
-		pre = { { id = "WallNut", col = 5, row = 3 } },
-		waves = {
-			{ at = 16, list = { "NormalZombie" }, rows = { 2 } },
-			{ at = 36, list = { "ConeZombie", "PolevaulterZombie" }, rows = { 1, 3 } },
-			{ at = 60, list = { "FlagZombie", "BucketZombie", "CherryNutZombie" },
-				rows = { 5, 4, 2 }, big = true },
-			{ at = 83, list = { "CherryPaperZombie", "ConeZombie" }, rows = { 4, 5 } },
-			{ at = 109, list = { "FlagZombie", "DollDiamond", "NormalZombie" },
-				rows = { 2, 3, 1 }, big = true },
-			{ at = 136, list = { "BucketNutZombie", "PolevaulterZombie", "ConeZombie" }, rows = { 5, 2, 3 } },
-			{ at = 171, list = { "FlagZombie", "CherryNutZombie", "ConeZombie", "BucketZombie", "PolevaulterZombie" },
-				rows = { 4, 1, 2, 3, 5 }, big = true, final = true },
-		},
+		wave_count = 30,
+		wave_pool = { "NormalZombie", "ConeZombie", "PolevaulterZombie", "BucketNutZombie",
+			"DollDiamond", "CherryPaperZombie", "CherryNutZombie", "BucketZombie" },
 	}
 end
+
+local gift_practice = {
+	kind = "gift", delay = 6, row = 4, zombie = "CherryPaperZombie",
+	plant = { id = "DoubleShooter", col = 4, row = 2 },
+}
+
+local bucket_practice = {
+	kind = "bucket", delay = 4, row = 3, zombie = "BucketNutZombie",
+	plant = { id = "PeaShooter", col = 2, row = 3 },
+}
 
 local function tenth_lawn()
 	return {
@@ -857,9 +850,9 @@ local stages = {
 	{ level = fourth_lawn, rewards = { "PotatoMine" }, glove_lesson = true },
 	{ level = fifth_lawn, rewards = { "Chomper" } },
 	{ level = sixth_lawn, rewards = { "Present" } },
-	{ level = seventh_lawn, wave_start_present = true },
-	{ level = eighth_lawn, rewards = { "TallNut" } },
-	{ level = ninth_lawn, rewards = { "EndoFlame", "SmallPuff" } },
+	{ level = seventh_lawn, practice = gift_practice },
+	{ level = eighth_lawn, practice = bucket_practice, rewards = { "TallNut" } },
+	{ level = ninth_lawn, first_opening_hint = "adventure.tall_nut_hint", rewards = { "EndoFlame", "SmallPuff" } },
 	{ level = tenth_lawn, scene = "Night", rewards = { "FumeShroom" }, wave_start_plant = "SmallPuff" },
 	{ level = eleventh_lawn, scene = "Night", rewards = { "HypnoShroom", "Gravebuster" } },
 	{ level = twelfth_lawn, scene = "Night", rewards = { "fertilizer" } },
@@ -926,7 +919,7 @@ end
 
 function M.required_plant(stage)
 	local spec = stages[stage]
-	return spec and (spec.wave_start_plant or spec.wave_start_present and "Present") or nil
+	return spec and spec.wave_start_plant or nil
 end
 
 local function lock_dave_cards(cards, cleared, stage)
@@ -1086,8 +1079,21 @@ function M.plan(stage, cleared, picks, dave_enabled)
 			slots[#slots + 1] = { kind = "PeaShooter", cost = 1, lesson = true }
 		end
 	end
-	level.wave_start_present = not replay and spec.wave_start_present or nil
 	level.present_plants = mains and mains.Present and PRESENT_PLANTS or nil
+	if spec.practice and not replay then
+		level.practice = spec.practice
+		if spec.practice.kind == "gift" then
+			level.present_plants = PRESENT_PLANTS
+			if not mains.Present then
+				slots[#slots + 1] = { kind = "Present", cost = 100, lesson = "fuse_gift" }
+			end
+			slots[#slots + 1] = { kind = "CherryNut", cost = 1, lesson = "defeat" }
+		else
+			for _, kind in ipairs({ "PeaMine", "PeaMine", "PotatoNut" }) do
+				slots[#slots + 1] = { kind = kind, cost = 1, lesson = "defeat" }
+			end
+		end
+	end
 	level.glove_enabled = cleared >= GLOVE_UNLOCK_STAGE
 	level.glove_cd = 10
 	level.hammer_enabled = (replay or stage > 30) and cleared >= 30
@@ -1161,6 +1167,9 @@ function M.assets(level)
 	if level.wave_pool then
 		add_zombies(level.wave_pool)
 	end
+	if level.practice then
+		add_zombies { level.practice.zombie }
+	end
 	if level.gold_lesson then
 		add_zombies({ "NormalZombie", "RedGargantuar" })
 	end
@@ -1186,6 +1195,20 @@ function M.assets(level)
 	end
 	for _, kind in ipairs(level.deck) do
 		available[kind] = true
+	end
+	for _, kind in ipairs(level.present_plants or {}) do
+		available[kind] = true
+	end
+	if level.practice then
+		local specimen = level.practice.plant.id
+		plants[#plants + 1] = specimen
+		available[specimen] = true
+		for _, card in ipairs(level.card_slots) do
+			if card.lesson then
+				plants[#plants + 1] = card.kind
+				available[card.kind] = true
+			end
+		end
 	end
 	for _, lesson in ipairs({ "glove_lesson", "heat_lesson", "lumos_lesson", "magnet_lesson" }) do
 		for _, phase in ipairs(level[lesson] or {}) do
@@ -1231,6 +1254,15 @@ function M.assets(level)
 			plants[#plants + 1] = fusion
 		end
 		available.GatlingPea = true
+	end
+	for base, recipes in pairs(Rules.lawn_fusions) do
+		if available[base] then
+			for material, fused in pairs(recipes) do
+				if available[material] and Rules.plants[fused] then
+					plants[#plants + 1] = fused
+				end
+			end
+		end
 	end
 	if level.fertilizer_interval then
 		-- 施肥升级不要求把进阶植物放进卡槽，仍须提前下载外观。

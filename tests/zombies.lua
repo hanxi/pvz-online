@@ -66,6 +66,107 @@ do
 	check("第一颗豌豆命中坚果扣 20 韧性", target.hp == target.max_hp - 20)
 end
 
+do
+	local w = world_for({ board = Board.of("Day") })
+	local nut = w:place_preplant { id = "CherryNut", col = 3, row = 3 }
+	local neighbor = w:place_preplant { id = "SunFlower", col = 3, row = 2 }
+	local reader = w:spawn_zombie("CherryPaperZombie", 3)
+	reader.x = w.board:col_center(8)
+	for _ = 1, 60 do w:tick(1 / 60) end
+	check("樱桃读报报纸完整时不开火", #w.projectiles == 0)
+	w.projectiles = { { kind = "pea", row = 3, x = reader.x - 12, y = reader.y - 45, dmg = 200 } }
+	w:tick(1 / 60)
+	check("报纸打破时开始原地怒吼", reader.state == "losePaper" and reader.armor2_hp == 0)
+	local still = reader.x
+	for _ = 1, 118 do w:tick(1 / 60) end
+	check("怒吼期间不移动也不开火", reader.x == still and #w.projectiles == 0 and not reader.cherry_angry)
+	for _ = 1, 3 do
+		w:tick(1 / 60)
+		if #w.projectiles > 0 then break end
+	end
+	check("樱桃读报怒吼后发射 1000 伤害的爆炸樱桃", reader.cherry_angry and w.projectiles[1]
+		and w.projectiles[1].kind == "cherry" and w.projectiles[1].dmg == 1000)
+	local first = reader.shoot_timer
+	for _ = 1, 44 do w:tick(1 / 60) end
+	check("樱桃打满 0.75 秒才连发", first > 0 and #w.projectiles == 1)
+	w:tick(1 / 60)
+	check("樱桃读报以 0.75 秒为射击间隔", #w.projectiles == 2)
+	nut.hp = 2500
+	w.projectiles = { { kind = "cherry", row = 3, x = nut.x + 15, y = nut.y - 60, dmg = 1000, dir = -1, zombie_bullet = true } }
+	w:update_projectiles(1 / 60)
+	check("命中樱桃坚果回复 200 韧性并隔绝十字溅射", nut.hp == 2700 and neighbor.hp == neighbor.max_hp)
+	w:remove_plant(nut, "shovel")
+	local target = w:place_preplant { id = "PeaShooter", col = 3, row = 3 }
+	w.projectiles = { { kind = "cherry", row = 3, x = target.x + 15, y = target.y - 60,
+		dmg = 1000, dir = -1, zombie_bullet = true } }
+	w:update_projectiles(1 / 60)
+	check("命中普通植物使目标和邻格同时受伤", target._removed and neighbor._removed)
+	local adjacent = w:place_preplant { id = "WallNut", col = 7, row = 3 }
+	reader.x = adjacent.x + 25
+	w.projectiles = { { kind = "pea", row = 3, x = reader.x - 12, y = reader.y - 45, dmg = reader.hp } }
+	w:update_projectiles(1 / 60)
+	check("樱桃读报阵亡时附近植物不受爆炸伤害", reader.state == "die" and adjacent.hp == adjacent.max_hp)
+end
+
+do
+	local w = world_for({ board = Board.of("Day") })
+	local plant = w:place_preplant { id = "Chomper", col = 4, row = 2 }
+	local doll = w:spawn_zombie("DollDiamond", plant.row)
+	doll.x = plant.x + w.board.cw * 0.5
+	w:update_plants(1 / 60)
+	check("大嘴花整只吞下标准体型钻石套娃，不触发换甲", doll.state == "die" and #w.zombies == 1
+		and doll.kind == "DollDiamond" and plant.chew_cd == 40)
+	local other = w:place_preplant { id = "Chomper", col = 4, row = 4 }
+	local giant = w:spawn_zombie("Gargantuar", other.row)
+	giant.x = other.x + w.board.cw * 0.5
+	local hp = giant.hp
+	w:update_plants(1 / 60)
+	check("大嘴花咬巨人只造成 40 伤害并进入一秒重试", giant.hp == hp - 40 and other.chew_cd == 1)
+end
+
+do
+	local w = world_for({ board = Board.of("Day") })
+	local pea = w:place_preplant { id = "PeaMine", col = 2, row = 1 }
+	local foe = w:spawn_zombie("ConeZombie", 1)
+	foe.x = pea.x + w.board.cw * 2 / 1.35
+	pea.timer = 0
+	w:update_plants(1 / 60)
+	check("未出土的豌豆土豆雷照样开火，距敌两个世界单位时为 0.7 秒",
+		not pea.armed and #w.projectiles == 1 and w.projectiles[1].dmg == 30 and math.abs(pea.timer - 0.7) < 1e-9)
+	local hp = foe.hp
+	w:remove_plant(pea, "shovel")
+	check("铲去未出土的豌豆土豆雷仍散射 36 颗土豆豌豆", #w.projectiles == 37 and foe.hp == hp)
+	local nut = w:place_preplant { id = "PotatoNut", col = 3, row = 3 }
+	local bucket = w:spawn_zombie("BucketNutZombie", 3)
+	bucket.x = nut.x + w.board.cw * 0.5
+	local max_hp = bucket.hp
+	local function hit_nut(damage)
+		w.projectiles = { { kind = "zpea", row = 3, x = nut.x + 15, y = nut.y - 60,
+			dmg = damage, dir = -1, zombie_bullet = true } }
+		w:update_projectiles(1 / 60)
+	end
+	for _ = 1, 16 * 60 do w:update_plants(1 / 60) end
+	check("土豆坚果接触敌人时保留本体，不当作普通地雷引爆", not nut._removed and bucket.hp == max_hp)
+	hit_nut(1335)
+	check("土豆坚果首次跨过二分之三韧性线造成 500 伤害", bucket.hp == max_hp - 500)
+	hit_nut(1)
+	check("同一损伤线只触发一次", bucket.hp == max_hp - 500)
+	hit_nut(1332)
+	check("土豆坚果首次跨过三分之一韧性线再次造成 500 伤害", bucket.hp == max_hp - 1000)
+	hit_nut(1332)
+	check("土豆坚果死亡时的爆炸足以击败受伤的铁桶坚果僵尸", nut._removed and bucket.state == "die")
+end
+
+do
+	local w = world_for({ board = Board.of("Day") })
+	local nut = w:place_preplant { id = "PotatoNut", col = 1, row = 2 }
+	local eater = w:spawn_zombie("NormalZombie", nut.row)
+	nut.hp, eater.x = 1, nut.x + 28
+	w:tick(1 / 60)
+	check("咬死土豆坚果的僵尸被亡语击败后保留死亡状态", nut._removed and eater.state == "die"
+		and w:alive_zombies() == 0 and w.state == "won")
+end
+
 -- 投影：只有 env=水路 的僵尸被标记；地面/空中/双地形都不限制
 do
 	local counts = { water = 0, all = 0 }

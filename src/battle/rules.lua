@@ -68,7 +68,9 @@ Rules.whale = {
 Rules.zombie_bite_clips = {
 	MinerZombie = { events = { 55 / 60, 130 / 60 }, length = 162 / 60, rate = 1.8 },
 	SnowDolphinrider = { events = { 75 / 60, 175 / 60 }, length = 205 / 60, rate = 1.5 },
+	CherryPaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },
 }
+Rules.cherry_paper = { roar = 2, angry_speed = 2.5, angry_bite_rate = 1.5 }
 Rules.kirov = {
 	reload = 110 / 60,
 	anim_rate = 0.5,
@@ -111,18 +113,23 @@ Rules.squash = {
 	nut_hit = 70 / 60,
 	nut_finish = 100 / 60,
 }
-Rules.pea_fusions = {
+Rules.lawn_fusions = {
 	PeaShooter = { PeaShooter = "DoubleShooter", SunFlower = "PeaSunflower",
-		DoubleShooter = "SplitPea", SplitPea = "GatlingPea" },
+		DoubleShooter = "SplitPea", SplitPea = "GatlingPea", PotatoMine = "PeaMine", WallNut = "PeaNut" },
 	SunFlower = { PeaShooter = "PeaSunflower" },
 	DoubleShooter = { PeaShooter = "SplitPea", DoubleShooter = "GatlingPea" },
 	SplitPea = { PeaShooter = "GatlingPea" },
+	WallNut = { CherryBomb = "CherryNut", PotatoMine = "PotatoNut", PeaShooter = "PeaNut" },
+	CherryBomb = { WallNut = "CherryNut" },
+	PotatoMine = { PeaShooter = "PeaMine", WallNut = "PotatoNut" },
 }
 
 if Units.rebuild() then
 	-- 客户端 attackDamage 是啃咬伤害，豌豆另用图鉴记录的射击数值。
 	Units.override(TUNED_PLANTS, {
 		PeaShooterZombie = { shot_damage = 20, interval = 1.5 },
+		-- 读报的樱桃爆炸来自子弹，死亡时不执行樱桃坚果僵尸的爆炸。
+		CherryPaperZombie = { shot_damage = 1000, interval = 0.75, elite = true, cherry_bomb = false },
 	})
 	Rules.plants = Units.plants
 	Rules.zombies = Units.zombies

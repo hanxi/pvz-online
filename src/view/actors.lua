@@ -183,9 +183,9 @@ function Actors.state_for(zombie, rig)
 		return Rules.miner[zombie.miner_phase].clip, true
 	elseif zombie.whale_jump and rig:has_state("dolphinjump") then
 		return "dolphinjump", true
-	elseif zombie.scholar_roar_left and rig:has_state("losePaper") then
+	elseif (zombie.scholar_roar_left or zombie.cherry_roar_left) and rig:has_state("losePaper") then
 		return "losePaper", true
-	elseif zombie.scholar_angry and zombie.state == "attack" and rig:has_state("attack2") then
+	elseif (zombie.scholar_angry or zombie.cherry_angry) and zombie.state == "attack" and rig:has_state("attack2") then
 		return "attack2"
 	elseif zombie.state == "throw" or zombie.state == "thrown" or zombie.state == "land" then
 		if rig:has_state(zombie.state) then
@@ -248,7 +248,8 @@ function Actors.state_for(zombie, rig)
 			return "water"
 		end
 	end
-	if (zombie.vaulted or zombie.vault_blocked or zombie.trident_spent or zombie.scholar_angry) and rig:has_state("walk2") then
+	if (zombie.vaulted or zombie.vault_blocked or zombie.trident_spent or zombie.scholar_angry or zombie.cherry_angry)
+		and rig:has_state("walk2") then
 		return "walk2"
 	end
 	return "walk"
@@ -413,6 +414,8 @@ function Actors:update(world, dt)
 				anim_dt = zombie.smash_elapsed - actor.rig.time
 			elseif state == "losePaper" and zombie.scholar_roar_left then
 				anim_dt = Rules.scholar.roar - zombie.scholar_roar_left - actor.rig.time
+			elseif state == "losePaper" and zombie.cherry_roar_left then
+				anim_dt = Rules.cherry_paper.roar - zombie.cherry_roar_left - actor.rig.time
 			elseif state == "pop" and zombie.jackbox_open_left then
 				anim_dt = (Rules.jackbox.open - zombie.jackbox_open_left) * Rules.jackbox.anim_rate - actor.rig.time
 			elseif state == "throw" and zombie.kirov_reload_left then

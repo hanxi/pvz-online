@@ -87,6 +87,16 @@ local PROJ_ART = {
 	zpea = "fx_projectiles_ProjectileZombie",
 }
 local PEA_LESSON_TEXT = { "adventure.pea_plant_sun", "adventure.pea_fuse_sun", "adventure.pea_practice" }
+local PRACTICE_TEXT = {
+	gift = {
+		intro = "adventure.gift_intro", fuse_gift = "adventure.gift_fuse", gift_ready = "adventure.gift_ready",
+		defeat = "adventure.gift_defeat", done = "adventure.practice_done",
+	},
+	bucket = {
+		intro = "adventure.bucket_intro", defeat = "adventure.bucket_defeat", equip = "adventure.bucket_equip",
+		done = "adventure.practice_done",
+	},
+}
 local HEAT_LESSON_TEXT = { "adventure.heat_intro", "adventure.heat_damage", "adventure.heat_spread" }
 local LESSON_W = 1170
 local LESSON_X = (config.design.w - LESSON_W) / 2
@@ -293,7 +303,7 @@ function M:enter(app, params)
 	self.scene = Scenes.get(self.level.sceneKey)
 	self.world = World.new(self.level)
 	self.lesson_panel = (self.level.pea_lesson or self.level.kelp_lesson or self.level.heat_lesson
-		or self.level.lumos_lesson or self.level.magnet_lesson or self.level.glove_lesson)
+		or self.level.lumos_lesson or self.level.magnet_lesson or self.level.glove_lesson or self.level.practice)
 		and theme.frame(LESSON_X, LESSON_Y, LESSON_W, 48, theme.colors.cream, 18) or nil
 	self.hammer_marker = self.level.hammer_enabled and theme.pill(28, 28, 0xcff8cb47) or nil
 	self.coin_marker = self.level.money and theme.pill(62, 34, theme.colors.yellow) or nil
@@ -1812,6 +1822,8 @@ function M:frame(app, t)
 	local lesson_text = PEA_LESSON_TEXT[self.world.pea_lesson] or HEAT_LESSON_TEXT[self.world.heat_lesson]
 	if self.world.glove_lesson and self.world.next_wave == 1 then
 		lesson_text = self.level.glove_lesson[self.world.glove_lesson].hint
+	elseif self.world.practice_step and self.world.next_wave == 1 then
+		lesson_text = PRACTICE_TEXT[self.level.practice.kind][self.world.practice_step]
 	elseif self.world.kelp_demo then
 		lesson_text = "adventure.kelp_lesson"
 	elseif self.world.kelp_lesson_until then

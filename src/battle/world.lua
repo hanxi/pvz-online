@@ -168,7 +168,7 @@ function World.new(level)
 		cooldowns = {},
 		next_id = 1,
 		next_wave = 1,
-		wave_start_time = not (level.wave_start_plant or level.wave_start_move or level.wave_start_present
+		wave_start_time = not (level.wave_start_plant or level.wave_start_move or level.practice
 			or level.gold_lesson or level.kelp_lesson or level.heat_lesson
 			or level.lumos_lesson or level.magnet_lesson or level.glove_lesson) and 0 or nil,
 		state = "playing",      -- playing / won / lost
@@ -194,7 +194,9 @@ function World.new(level)
 		heat_lesson = level.heat_lesson and 1 or nil,
 		lumos_lesson = level.lumos_lesson and 1 or nil,
 		magnet_lesson = level.magnet_lesson and 1 or nil,
-		lesson_used = level.pea_lesson and {} or nil,
+		practice_step = level.practice and "intro" or nil,
+		practice_at = level.practice and level.practice.delay or nil,
+		lesson_used = (level.pea_lesson or level.practice) and {} or nil,
 		stats = { planted = 0, killed = 0, sun = 0 },
 	}, World)
 
@@ -401,7 +403,16 @@ end
 
 function World:card_active(slot)
 	local card = self.level.card_slots and self.level.card_slots[slot]
-	return not card or not card.lesson or (self.pea_lesson >= 3 and not self.lesson_used[slot])
+	if not card or not card.lesson then
+		return true
+	end
+	if self.lesson_used[slot] then
+		return false
+	end
+	if card.lesson == true then
+		return (self.pea_lesson or 0) >= 3
+	end
+	return card.lesson == self.practice_step
 end
 
 function World:plant_price(kind, slot)
@@ -626,9 +637,9 @@ local function upgrade_result(level, existing, kind)
 		if existing.kind == "Caltrop" and kind == "Jalapeno" then
 			return "JalaSpike"
 		end
-		local pea_recipe = Rules.pea_fusions[existing.kind]
-		if pea_recipe and pea_recipe[kind] and Rules.plants[pea_recipe[kind]] then
-			return pea_recipe[kind]
+		local lawn_recipe = Rules.lawn_fusions[existing.kind]
+		if lawn_recipe and lawn_recipe[kind] and Rules.plants[lawn_recipe[kind]] then
+			return lawn_recipe[kind]
 		end
 		-- 海磁力菇需要海蘑菇作底座，其余配方允许交换底座。
 		local material = kind == "Magnetshroom" and existing.kind
@@ -645,6 +656,18 @@ local function upgrade_result(level, existing, kind)
 	end
 end
 
+function World:gift_candidates(col, row)
+	local options = {}
+	local target = self:plant_at(col, row)
+	local empty = not target or PLATFORM_LAYER[target.layer] and not target.occupant
+	for _, material in ipairs(self.level.present_plants) do
+		if (empty or upgrade_result(self.level, target, material)) and self:can_plant(col, row, material, true) then
+			options[#options + 1] = material
+		end
+	end
+	return options
+end
+
 -- free=true 时跳过阳光/冷却/传送带：只校验格子与层叠（手套移动用）。
 function World:can_plant(col, row, kind, free, slot)
 	local def = Rules.plants[kind]
@@ -656,6 +679,14 @@ function World:can_plant(col, row, kind, free, slot)
 	end
 	if col < 1 or col > self.board.cols or row < 1 or row > self.board.rows then
 		return false, "超出 Lawn"
+	end
+	if kind == "Present" and self.level.present_plants then
+		local options = self:gift_candidates(col, row)
+		if #options == 0 then
+			return false, "礼盒在这里无法开出植物"
+		end
+		local ok, reason, cost, key = self:can_buy_plant(kind, free, slot)
+		return ok, reason, cost, key, options
 	end
 	-- 地形与叠层用 def.water/ground/soil/air/stack（src/battle/units.lua 投影，真值是
 	-- 客户端 layer 与 wiki 的「种植环境」），口径对齐原版 Board::CanPlantAt：
@@ -691,7 +722,7 @@ function World:can_plant(col, row, kind, free, slot)
 	if existing and existing.cannon_ready_at then
 		return false, "玉米炮占用两个格子"
 	end
-	if existing and ((kind == "Present" and self.level.present_plants) or kind == "PresentZombie") then
+	if existing and kind == "PresentZombie" then
 		return false, "礼盒需放在空格"
 	end
 
@@ -757,7 +788,10 @@ function World:can_plant(col, row, kind, free, slot)
 	if def.span == 2 and not upgrade and not partner and not span_partner(self, col, row, def) then
 		return false, "需要相邻的空格"
 	end
+	return self:can_buy_plant(kind, free, slot)
+end
 
+function World:can_buy_plant(kind, free, slot)
 	if free then
 		return true
 	end
@@ -782,6 +816,9 @@ end
 
 function World:can_fuse(col, row, kind, slot)
 	local target = self:plant_at(col, row)
+	if kind == "Present" and self.level.present_plants then
+		return target and not PLATFORM_LAYER[target.layer] and self:can_plant(col, row, kind, false, slot) or false
+	end
 	if not (upgrade_result(self.level, target, kind)
 		or kind == "CobCannon" and cannon_partner(self, col, row)) then
 		return false
@@ -916,6 +953,9 @@ function World:fuse_plant(existing, material, result)
 		if result == "SilverPot" then
 			self.sun = self.sun + 25
 		end
+	end
+	if result == "PeaMine" and not self.iz then
+		self.sun = self.sun + 50
 	end
 	return plant
 end
@@ -1153,7 +1193,7 @@ function World:use_equipment(col, row, slot)
 end
 
 function World:plant(col, row, kind, slot)
-	local ok, reason, cost, cooldown_key = self:can_plant(col, row, kind, false, slot)
+	local ok, reason, cost, cooldown_key, gift = self:can_plant(col, row, kind, false, slot)
 	if not ok then
 		return false, reason
 	end
@@ -1197,9 +1237,8 @@ function World:plant(col, row, kind, slot)
 		emit(self, { type = "plant", kind = kind, col = col, row = row })
 		return true
 	end
-	local opened = kind == "Present" and self.level.present_plants
-	if opened then
-		kind = opened[self.rng(#opened)]
+	if gift then
+		kind = gift[self.rng(#gift)]
 		def = Rules.plants[kind]
 	end
 	local existing = self.grid[key]
@@ -1271,8 +1310,8 @@ function World:plant(col, row, kind, slot)
 		self.grid[plant.span_cells[2]] = plant
 	end
 	self.stats.planted = self.stats.planted + 1
-	if opened and self.level.wave_start_present and not self.wave_start_time then
-		self.wave_start_time = self.time
+	if kind == "PeaMine" and not self.iz then
+		self.sun = self.sun + 50
 	end
 	emit(self, { type = "plant", kind = kind, col = col, row = row })
 	self:trigger_battlecry(plant, def)
@@ -1499,13 +1538,13 @@ function World:remove_plant(plant, reason, keep_occupant)
 		end
 		plant.span_cells = nil
 	end
-	-- 亡语：铲除/升级不算死亡；自爆/被吃/被子弹打死才触发。
-	if not plant._rattle_done and reason ~= "shovel" and reason ~= "upgrade"
+	-- 豌豆土豆雷被铲掉也会散射；其他植物正常铲除时不执行亡语。
+	if not plant._rattle_done and (reason ~= "shovel" or plant.kind == "PeaMine") and reason ~= "upgrade"
 		and reason ~= "graveyard" then
 		local def = Rules.plants[plant.kind]
 		if def and def.deathrattle then
 			plant._rattle_done = true
-			self:trigger_plant_deathrattle(plant, def)
+			self:trigger_plant_deathrattle(plant, def, reason)
 		end
 	end
 	local key = plant.col * 100 + plant.row
@@ -1840,6 +1879,14 @@ local function damage_plant(self, plant, damage, reason)
 			plant.sun_nut_cracks = cracks
 		end
 	end
+	if plant.kind == "PotatoNut" and plant.hp > 0 then
+		local crack = plant.hp < plant.max_hp // 3 and 2 or (plant.hp < 2 * plant.max_hp // 3 and 1 or 0)
+		local triggered = plant.potato_nut_cracks or 0
+		if crack ~= 0 and (triggered & crack) == 0 then
+			plant.potato_nut_cracks = triggered | crack
+			self:mine_blast(plant, 500)
+		end
+	end
 end
 
 local function kill_zombie(self, zombie, reason, normal_death)
@@ -1859,6 +1906,9 @@ local function kill_zombie(self, zombie, reason, normal_death)
 		self.stats.killed = self.stats.killed + 1
 	end
 	emit(self, { type = "zombie_die", kind = zombie.kind, row = zombie.row, x = zombie.x, reason = reason })
+	if reason == "swallowed" then
+		return
+	end
 	if zombie.red_heat and not zombie.charmed then
 		self:spread_red_heat(zombie)
 	end
@@ -1902,7 +1952,7 @@ end
 
 -- 伤害结算统一入口：命中事件、死亡与后续亡语都从里走，避免各分支漏结算。
 local function reduce_zombie_hp(zombie, amount, bypass_second)
-	if zombie.jackbox_open_left or zombie.kirov_crash_at then
+	if zombie.jackbox_open_left or zombie.kirov_crash_at or zombie.cherry_roar_left then
 		return
 	end
 	local armor2 = zombie.armor2_hp
@@ -1921,6 +1971,8 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 		zombie.state = "losePaper"
 		zombie.scholar_roar_left = Rules.scholar.roar
 		zombie.scholar_bite_left = nil
+	elseif zombie.kind == "CherryPaperZombie" and armor2 > 0 and zombie.armor2_hp == 0 and zombie.hp > 0 then
+		zombie.state, zombie.cherry_roar_left, zombie.bite_clip_time = "losePaper", Rules.cherry_paper.roar, nil
 	end
 end
 
@@ -2424,6 +2476,16 @@ local function in_circle(self, plant, zombie, radius)
 	local dx = (zombie.x - plant.x) / self.board.cw
 	local dy = (zombie.y - plant.y) / self.board.ch
 	return dx * dx + dy * dy <= radius * radius
+end
+
+function World:mine_blast(plant, damage)
+	emit(self, { type = "mine", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+	for index = 1, #self.zombies do
+		local zombie = self.zombies[index]
+		if hostile(zombie) and not zombie.flying and in_circle(self, plant, zombie, 100 / 135) then
+			damage_zombie(self, zombie, damage, "mine")
+		end
+	end
 end
 
 local function apply_red_heat(zombie)
@@ -3107,7 +3169,71 @@ function World:place_lesson_plant(item)
 		self:remove_plant(plant, "upgrade")
 		plant = self:plant_at(item.col, item.row)
 	end
-	self:place_preplant(item)
+	return self:place_preplant(item)
+end
+
+function World:update_practice_lesson()
+	local step, practice = self.practice_step, self.level.practice
+	if step == "done" then
+		if self.next_wave > 1 then
+			self.practice_step, self.practice_zombie = nil, nil
+		end
+		return false
+	end
+	if self.time + 1e-9 < (self.practice_at or 0) then
+		return true
+	end
+
+	if step == "intro" and practice.kind == "gift" then
+		self.practice_plant = self:place_lesson_plant(practice.plant)
+		self.practice_step = "fuse_gift"
+	elseif step == "fuse_gift" and self.practice_plant._removed then
+		self.practice_plant = nil
+		self.practice_step, self.practice_at = "gift_ready", self.time + 3
+	elseif step == "intro" or step == "gift_ready" then
+		self.practice_zombie = self:spawn_zombie(practice.zombie, practice.row)
+		self.practice_step, self.practice_at = "defeat", nil
+	elseif step == "defeat" then
+		local zombie = self.practice_zombie
+		if zombie.state == "die" or zombie.charmed then
+			self.practice_step = practice.kind == "gift" and "done" or "equip"
+		end
+	elseif step == "equip" then
+		local has_base = false
+		for _, plant in ipairs(self.plants) do
+			if not plant._removed then
+				if plant.kind == "IronPea" or plant.kind == "IronNut" then
+					self.practice_step = "done"
+					break
+				end
+				has_base = has_base or plant.kind == "PeaShooter" or plant.kind == "WallNut"
+			end
+		end
+		if self.practice_step ~= "done" then
+			if not has_base then
+				local item = practice.plant
+				for offset = 0, self.board.cols - 1 do
+					local col = (item.col - 1 + offset) % self.board.cols + 1
+					if not self:plant_at(col, item.row) and self:can_plant(col, item.row, item.id, true) then
+						self:place_preplant { id = item.id, col = col, row = item.row }
+						break
+					end
+				end
+			end
+			-- 普通桶会过期，灰烬伤害也可能烧掉桶。教程需要一直有一件道具可用。
+			for _, part in ipairs(self.equipment) do
+				if part.kind == "bucket" then return true end
+			end
+			local zombie = self.practice_zombie
+			spawn_equipment(self, "bucket", { id = zombie.id, y = zombie.y,
+				x = math.max(self.board:col_center(1), math.min(zombie.x, self.board:col_center(self.board.cols))) })
+		end
+	end
+	if self.practice_step == "done" then
+		self.wave_start_time = self.time
+		self.wave_clock.countdown = 5
+	end
+	return true
 end
 
 function World:update_heat_lesson()
@@ -3255,6 +3381,9 @@ do
 end
 
 function World:update_waves(dt)
+	if self.practice_step and self:update_practice_lesson() then
+		return
+	end
 	if self.glove_lesson and self:update_glove_lesson() then
 		return
 	end
@@ -3395,7 +3524,16 @@ function World:update_effect_plant(plant, def, dt)
 			plant.chew_cd = 20
 			emit(self, { type = "chew", kind = plant.kind, row = plant.row, x = z.x, y = z.y })
 			local targets = { z }
-			if z.max_hp < 3000 then
+			if plant.kind == "Chomper" then
+				local target = Rules.zombies[z.kind]
+				if z.flying or z.underground or target.swallow_immune or target.leader then
+					plant.chew_cd = 1
+					damage_zombie(self, z, 40, "chew")
+				else
+					plant.chew_cd = 40
+					kill_zombie(self, z, "swallowed")
+				end
+			elseif z.max_hp < 3000 then
 				kill_zombie(self, z, "chew")
 			else
 				damage_zombie(self, z, def.explode or 1800, "chew")
@@ -3427,6 +3565,22 @@ function World:update_effect_plant(plant, def, dt)
 			end
 		end
 	elseif effect == "mine" then
+		if plant.kind == "PotatoNut" then
+			-- 土豆坚果只在破损和死亡时爆炸，仍可站在敌人面前阻挡。
+			return
+		end
+		if plant.kind == "PeaMine" then
+			plant.timer = plant.timer - dt
+			if plant.timer <= 1e-9 then
+				local zombie = nearest_in_row(self, plant.row, plant.x, plant.x, math.huge)
+				if zombie and self:fire_projectile(plant, def) then
+					local distance = (zombie.x - plant.x) * 1.35 / self.board.cw
+					plant.timer = math.max(0.5, math.min(1.5, (distance - 1) / 5 + 0.5))
+				else
+					plant.timer = 0.2
+				end
+			end
+		end
 		if not plant.armed then
 			plant.arm_timer = (plant.arm_timer or 15) - dt
 			if plant.arm_timer <= 0 then
@@ -3436,6 +3590,10 @@ function World:update_effect_plant(plant, def, dt)
 			local targets = zombies_in_rect(self, plant.x, plant.y,
 				self.board.cw * 0.6, self.board.ch * 0.6)
 			if #targets > 0 then
+				if plant.kind == "PeaMine" then
+					self:remove_plant(plant)
+					return
+				end
 				emit(self, { type = "mine", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
 				emit(self, { type = "explode", x = plant.x, y = plant.y })
 				for _, z in ipairs(targets) do
@@ -3531,6 +3689,9 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 end
 
 local function zombie_rage(zombie, def)
+	if zombie.kind == "CherryPaperZombie" then
+		return zombie.cherry_angry and Rules.cherry_paper.angry_speed or 1
+	end
 	return zombie.jackbox_rage and 2 or (def.rage and zombie.hp < zombie.max_hp * 0.5 and 1.5 or 1)
 end
 
@@ -4482,7 +4643,25 @@ function World:trigger_battlecry(plant, def)
 	emit(self, { type = "battlecry", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
 end
 
-function World:trigger_plant_deathrattle(plant, def)
+function World:trigger_plant_deathrattle(plant, def, reason)
+	if plant.kind == "PotatoNut" then
+		self:mine_blast(plant, 1800)
+		return
+	elseif plant.kind == "PeaMine" then
+		if plant.armed and reason ~= "shovel" then
+			self:mine_blast(plant, 1800)
+		end
+		for index = 0, 35 do
+			local angle = index * math.pi / 18
+			self.projectiles[#self.projectiles + 1] = {
+				id = self.next_id, kind = "pea", radial = true,
+				x = plant.x, y = plant.y - self.board.ch * 0.45, dmg = def.dmg,
+				vx = math.cos(angle), vy = math.sin(angle),
+			}
+			self.next_id = self.next_id + 1
+		end
+		return
+	end
 	if plant.kind == MACHINE_NUT then
 		local element = plant.machine_element
 		if element then
@@ -4961,6 +5140,31 @@ local function basketball_impact(self, p, landing)
 	end
 end
 
+function World:cherry_splash(projectile, target)
+	local def = Rules.plants[target.kind]
+	if target.layer == "Pumpkin" or def.nut and (self.level.difficulty or 2) <= 4 then
+		return
+	end
+	for _, offset in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
+		local plant = self:plant_at(target.col + offset[1], target.row + offset[2])
+		if plant then
+			if plant.kind == "CherryNut" then
+				plant.hp = math.min(plant.max_hp, plant.hp + 200)
+			else
+				damage_plant(self, plant, projectile.dmg, "zombie_damage")
+				if plant.hp <= 0 then self:remove_plant(plant, "zombie_damage") end
+			end
+		end
+	end
+	for _, zombie in ipairs(self.zombies) do
+		if zombie.charmed and in_circle(self, target, zombie, 1) then
+			damage_zombie(self, zombie, 300, "cherry")
+		end
+	end
+	emit(self, { type = "explode", kind = projectile.kind, x = projectile.x, y = projectile.y })
+	return true
+end
+
 function World:update_reflected_basketball(p, dt)
 	local board = self.board
 	local gravity = board.ch * Rules.basketball.gravity
@@ -5302,7 +5506,7 @@ function World:update_projectiles(dt)
 					p.x, p.y = to_x, to_y
 				end
 			end
-		elseif p.kind == "star" then
+		elseif p.kind == "star" or p.radial then
 			local step = Rules.pea_speed * dt
 			local hit, at = star_target(self, p.x, p.y, p.vx, p.vy, step)
 			local travel = at or step
@@ -5320,11 +5524,13 @@ function World:update_projectiles(dt)
 			end
 		elseif p.zombie_bullet then
 			p.x = p.x + Rules.pea_speed * dir * dt
+			local cherry = p.kind == "cherry"
 			-- 僵尸子弹（植物僵尸）：向左飞，打中该行最靠右的植物
 			local hit
 			for j = 1, (plant_rows[p.row] and plant_rows[p.row].n or 0) do
 				local plant = plant_rows[p.row][j]
 				if plant.hp > 0 and targetable(plant)
+					and (not cherry or not Rules.plants[plant.kind].low_profile)
 					and p.x <= plant.x + 26 and p.x >= plant.x - 26 then
 					if not hit or higher(plant, hit) then
 						hit = plant
@@ -5332,8 +5538,13 @@ function World:update_projectiles(dt)
 				end
 			end
 			if hit then
-				damage_plant(self, hit, p.dmg, "zombie_damage")
-				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+				local exploded = cherry and self:cherry_splash(p, hit)
+				if cherry and hit.kind == "CherryNut" then
+					hit.hp = math.min(hit.max_hp, hit.hp + 200)
+				else
+					damage_plant(self, hit, p.dmg, "zombie_damage")
+				end
+				if not exploded then emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y }) end
 				if hit.hp <= 0 then
 					emit(self, { type = "plant_eaten", kind = hit.kind, x = hit.x, y = hit.y })
 					-- 魅惑陷阱：被子弹打掉时也要翻转开火者
@@ -6347,7 +6558,17 @@ function World:update_zombies(dt)
 				end
 				goto continue
 			end
+			if z.cherry_roar_left then
+				z.cherry_roar_left = z.cherry_roar_left - dt * cold * (self.level.speed_mult or 1)
+				if z.cherry_roar_left <= 1e-9 then
+					z.cherry_roar_left, z.cherry_angry, z.state = nil, true, "walk"
+				end
+				goto continue
+			end
+			local cherry_paper = z.kind == "CherryPaperZombie"
 			local rage = zombie_rage(z, def)
+			local bite_rage = cherry_paper and 1 or rage
+			local bite_rate = z.cherry_angry and Rules.cherry_paper.angry_bite_rate or 1
 			local ladder_target = z.ladder_target
 			if ladder_target then
 				if z.charmed or z.armor2_hp <= 0 or ladder_target._removed
@@ -6449,10 +6670,10 @@ function World:update_zombies(dt)
 					if z.kind == "ElitePaperZombie" then
 						bites = World.scholar_bites(z, dt * cold)
 					elseif bite_timing then
-						bites = World.animated_bites(z, bite_timing, dt * cold)
+						bites = World.animated_bites(z, bite_timing, dt * cold * bite_rate)
 					end
 					if bites ~= 0 then
-						damage_zombie(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * rage, "charmed")
+						damage_zombie(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * bite_rage, "charmed")
 					end
 					goto continue
 				elseif z.charmed then
@@ -6567,13 +6788,13 @@ function World:update_zombies(dt)
 						end
 					end
 					-- 植物僵尸：边走边朝左开火（与行走/啃咬独立，所以被坚果墙挡住时也能隔墙打）
-					if def.shooter then
+					if def.shooter and (not cherry_paper or z.cherry_angry) then
 						z.shoot_timer = z.shoot_timer - dt
 						if z.shoot_timer <= 1e-9 and find_shoot_target(self, z, plant_rows) then
-							z.shoot_timer = (def.interval or 1.4) / cold
+							z.shoot_timer = (def.interval or 1.4) / (cherry_paper and 1 or cold)
 							self.projectiles[#self.projectiles + 1] = {
 								id = self.next_id,
-								kind = "zpea",
+								kind = cherry_paper and "cherry" or "zpea",
 								row = z.row,
 								x = z.x - 18,
 								y = z.y - 60,
@@ -6592,7 +6813,7 @@ function World:update_zombies(dt)
 					elseif z.kind == "ElitePaperZombie" and target then
 						bites = World.scholar_bites(z, dt * cold)
 					elseif bite_timing and target then
-						bites = World.animated_bites(z, bite_timing, dt * cold)
+						bites = World.animated_bites(z, bite_timing, dt * cold * bite_rate)
 					end
 					if target then
 						z.state = "attack"
@@ -6610,7 +6831,7 @@ function World:update_zombies(dt)
 							z.garlic_wait, z.state = 1, "walk"
 							z.bite_clip_time = nil
 						else
-							damage_plant(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * rage, "zombie_damage")
+							damage_plant(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * bite_rage, "zombie_damage")
 						end
 						local target_def = Rules.plants[target.kind]
 						if target_def and target_def.thorns then
@@ -6629,8 +6850,10 @@ function World:update_zombies(dt)
 							self:remove_plant(target, "zombie_damage")
 							z.scholar_bite_left = nil
 							z.bite_clip_time = nil
-							z.state = "walk"
+							if z.state ~= "die" then z.state = "walk" end
 						end
+						-- 土豆坚果等植物的破损或亡语会在这一口内击杀啃食者。
+						if z.state == "die" then goto continue end
 					elseif not z.brain_bite_timer then
 						z.bite_clip_time = nil
 						if not (self.iz and z.x <= brain_x and not z.moving_right) then
@@ -6652,7 +6875,7 @@ function World:update_zombies(dt)
 								table.remove(self.zombies, i)
 							end
 						end
-					elseif check_lawn_edge(self, z) then
+					elseif not z.charmed and check_lawn_edge(self, z) then
 						return
 					end
 				end
@@ -6863,7 +7086,14 @@ function World:hash()
 		mix(self.glove_demo and self.glove_demo.id or 0)
 		mix(q(self.wave_start_time or -1))
 	end
-	if self.level.wave_start_plant or self.level.wave_start_move or self.level.wave_start_present or self.level.gold_lesson then
+	if self.level.practice then
+		mix(self.practice_step and code_of(self.practice_step) or 0)
+		mix(q(self.practice_at))
+		mix(self.practice_plant and self.practice_plant.id or 0)
+		mix(self.practice_zombie and self.practice_zombie.id or 0)
+		mix(q(self.wave_start_time or -1))
+	end
+	if self.level.wave_start_plant or self.level.wave_start_move or self.level.gold_lesson then
 		mix(q(self.wave_start_time or -1))
 	end
 	if self.level.kelp_lesson then
@@ -6891,6 +7121,8 @@ function World:hash()
 		mix(p.col * 100 + p.row)
 		mix(q(p.hp))
 		mix(p.armed and 1 or 0)
+		if p.kind == "PotatoNut" then mix(p.potato_nut_cracks or 0) end
+		if p.kind == "PeaMine" then mix(q(p.arm_timer)) end
 		mix(q(p.chew_cd))
 		if p.magnet_timer then
 			mix(q(p.magnet_timer))
@@ -7140,6 +7372,11 @@ function World:hash()
 			mix(q(z.scholar_bite_left))
 			mix(z.scholar_angry and 1 or 0)
 		end
+		if z.kind == "CherryPaperZombie" then
+			mix(q(z.cherry_roar_left))
+			mix(z.cherry_angry and 1 or 0)
+			mix(q(z.shoot_timer))
+		end
 		if z.ladder_target then
 			mix(z.ladder_target.id)
 			mix(q(z.ladder_left))
@@ -7274,7 +7511,7 @@ function World:hash()
 			mix(p.air_only and 1 or 0)
 			mix(p.pierce_left or -1)
 		end
-		if p.kind == "star" then
+		if p.kind == "star" or p.radial then
 			mix(q(p.y))
 			mix(q(p.vx))
 			mix(q(p.vy))
