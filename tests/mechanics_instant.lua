@@ -83,6 +83,19 @@ do
 	H.check("本行僵尸死亡", same.state == "die")
 	H.check("邻行僵尸存活", other.state ~= "die")
 end
+do
+	local w = world()
+	local cold = zombie_at(w, "Gargantuar", 2, 6)
+	local frozen = zombie_at(w, "Gargantuar", 2, 8)
+	cold.slow_timer, cold.freeze_value, cold.cold = 10, 90, true
+	frozen.slow_timer, frozen.freeze_timer, frozen.freeze_value, frozen.cold = 14, 4, 10, true
+	put(w, "Jalapeno", 4, 2)
+	H.tick(w, 1.3)
+	H.check("火爆辣椒解除幸存者的寒冷并保留未触发的冻结值",
+		cold.hp == cold.max_hp - 1800 and cold.slow_timer == 0 and not cold.cold and cold.freeze_value == 90)
+	H.check("火爆辣椒解冻时清除冻结值",
+		frozen.hp == frozen.max_hp - 1800 and frozen.freeze_timer == 0 and frozen.freeze_value == 0)
+end
 
 -- 4) 毁灭菇的范围以种下的格子为中心。
 H.section("DoomShroom")

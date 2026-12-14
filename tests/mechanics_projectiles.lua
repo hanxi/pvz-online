@@ -320,11 +320,14 @@ do
 	H.check("火爆辣椒叠种在地刺上融合为火焰地刺",
 		w:plant(4, 2, "Jalapeno") and w:plant_at(4, 2).kind == "JalaSpike")
 	local source = z(w, "NormalZombie", 2, 4)
+	source.freeze_value, source.slow_timer, source.cold = 50, 10, true
 	for _ = 1, 60 + 19 do w:update_plants(1 / 60) end
 	H.check("火焰地刺先索敌，攻击第 20 帧前未扣血或附加红温",
 		hp_lost(source) == 0 and not source.red_heat)
 	w:update_plants(1 / 60)
 	H.check("火焰地刺先扣 40，再附加红温", hp_lost(source) == 40 and source.red_heat)
+	H.check("火焰地刺解除寒冷并保留未触发的冻结值",
+		source.slow_timer == 0 and not source.cold and source.freeze_value == 50)
 
 	local function hit(target, amount, kind, slow)
 		w.projectiles = { { kind = kind or "pea", row = target.row, x = target.x - 16,
@@ -335,15 +338,20 @@ do
 	H.eq("红温放大 21 点离散直伤并向下取整", hp_lost(source), 71)
 	local adjacent = z(w, "NormalZombie", 2, 5)
 	adjacent.x = source.x + 0.55 * w.board.cw
+	adjacent.freeze_value = 60
 	local remote = z(w, "NormalZombie", 2, 5)
 	remote.x = source.x + 1.1 * w.board.cw
 	local next_row = z(w, "NormalZombie", 3, 4)
+	next_row.freeze_value, next_row.freeze_timer, next_row.slow_timer, next_row.cold = 10, 4, 14, true
 	hit(source, 200)
 	H.check("红温亡语先造成 100 点伤害，再标记幸存者",
 		source.state == "die" and hp_lost(adjacent) == 100 and adjacent.red_heat)
 	H.check("爆发以附近碰撞为限", hp_lost(remote) == 0 and not remote.red_heat)
 	H.check("邻行僵尸的碰撞体接触爆发时也会受伤并红温",
 		hp_lost(next_row) == 100 and next_row.red_heat)
+	H.eq("红温传播保留未触发的冻结值", adjacent.freeze_value, 60)
+	H.check("红温传播解冻时清除冻结值",
+		next_row.freeze_timer == 0 and next_row.freeze_value == 0 and not next_row.cold)
 	hit(adjacent, 200)
 	H.check("传播来的红温也能触发亡语", adjacent.state == "die" and hp_lost(remote) == 100 and remote.red_heat)
 	hit(remote, 20, "snow", 3)
@@ -1250,13 +1258,26 @@ do
 	local nearby = H.spawn(w, "NormalZombie", 3)
 	local excluded = H.spawn(w, "DriverZombie", 3)
 	nearby.x, excluded.x = target.x + 30, target.x + 40
-	target.slow_timer, target.freeze_timer, target.cold = 5, 4, true
-	nearby.slow_timer, nearby.cold = 5, true
+	target.slow_timer, target.freeze_timer, target.freeze_value, target.cold = 5, 4, 10, true
+	nearby.slow_timer, nearby.freeze_value, nearby.cold = 5, 70, true
 	shoot_through_torch(w, shooter)
 	H.eq("经过两株树桩的普通豌豆只点燃一次", hp_lost(target), 40)
 	H.check("火焰直击解除冻结和寒冷", target.freeze_timer == 0 and target.slow_timer == 0 and not target.cold)
+	H.eq("火焰直击解冻时清除冻结值", target.freeze_value, 0)
 	H.eq("40 伤害的火焰豌豆对近邻溅射 13 点", hp_lost(nearby), 13)
 	H.check("溅射解除寒冷且跳过雪橇车", not nearby.cold and hp_lost(excluded) == 0)
+	H.eq("火焰溅射保留未触发的冻结值", nearby.freeze_value, 70)
+end
+do
+	local w, shooter, target = torch_lane("PeaShooter", "NormalZombie")
+	local snow_pea = w:place_preplant({ id = "SnowPea", col = 5, row = 3 })
+	target.slow_timer, target.freeze_value, target.cold = 10, 90, true
+	shoot_through_torch(w, shooter)
+	H.check("火焰直击解除寒冷并保留未触发的冻结值",
+		not target.cold and target.slow_timer == 0 and target.freeze_value == 90)
+	shoot_through_torch(w, snow_pea)
+	H.check("随后一发冰豆累计到阈值，冻结并造成 80 点伤害",
+		target.freeze_timer == 4 and target.freeze_cap == 200 and hp_lost(target) == 120)
 end
 do
 	local w, shooter, target = torch_lane("SnowPea", "NormalZombie")

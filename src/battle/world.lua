@@ -2548,8 +2548,11 @@ local function can_butter(zombie)
 end
 
 local function thaw_zombie(zombie)
+	-- 冻结值由冰块解除时清零，单独解除寒冷时保留积累。
+	if (zombie.freeze_timer or 0) > 0 then
+		zombie.freeze_value = 0
+	end
 	zombie.freeze_timer = 0
-	zombie.freeze_value = 0
 	zombie.slow_timer = 0
 	zombie.cold = false
 end
