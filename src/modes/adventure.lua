@@ -127,19 +127,17 @@ local function tenth_lawn()
 	return {
 		sun = 150,
 		seed = 20261218,
-		features = {
-			{ kind = "grave", col = 8, row = 1 },
-			{ kind = "grave", col = 7, row = 3 },
-			{ kind = "grave", col = 9, row = 5 },
-		},
-		waves = {
-			{ at = 13, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 32, list = { "NormalZombie", "NormalZombie" }, rows = { 2, 4 } },
-			{ at = 55, list = { "ConeZombie", "NormalZombie" }, rows = { 1, 5 } },
-			{ at = 79, list = { "ConeZombie", "NormalZombie", "NormalZombie" }, rows = { 2, 3, 4 } },
-			{ at = 113, list = { "FlagZombie", "NormalZombie", "ConeZombie" },
-				rows = { 5, 2, 4 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
-		},
+		wave_count = 10,
+		wave_pool = { "NormalZombie", "ConeZombie" },
+	}
+end
+
+local function puff_lesson()
+	return {
+		{ hint = "adventure.puff_intro" },
+		{ at = 4, hint = "adventure.puff_stack", plants = { { id = "SmallPuff", col = 4, row = 2, count = 3 } } },
+		{ at = 8, hint = "adventure.puff_fuse", fusion = { material = "SunFlower", col = 4, row = 2 } },
+		{ at = 12, hint = "adventure.puff_done", first_wave_delay = 5 },
 	}
 end
 
@@ -147,18 +145,8 @@ local function eleventh_lawn()
 	return {
 		sun = 150,
 		seed = 20261219,
-		features = {
-			{ kind = "grave", col = 9, row = 1 },
-			{ kind = "grave", col = 8, row = 4 },
-		},
-		waves = {
-			{ at = 16, list = { "NormalZombie" }, rows = { 2 } },
-			{ at = 37, list = { "NormalZombie", "ConeZombie" }, rows = { 4, 2 } },
-			{ at = 63, list = { "DoorZombie", "NormalZombie" }, rows = { 4, 5 } },
-			{ at = 89, list = { "ConeZombie", "DoorZombie" }, rows = { 1, 2 } },
-			{ at = 123, list = { "FlagZombie", "DoorZombie", "ConeZombie", "NormalZombie" },
-				rows = { 3, 4, 5, 2 }, grave_pool = { "NormalZombie" }, big = true, final = true },
-		},
+		wave_count = 10,
+		wave_pool = { "NormalZombie", "ConeZombie", "DoorZombie" },
 	}
 end
 
@@ -166,19 +154,8 @@ local function twelfth_lawn()
 	return {
 		sun = 150,
 		seed = 20261220,
-		features = {
-			{ kind = "grave", col = 6, row = 2 },
-			{ kind = "grave", col = 7, row = 3 },
-			{ kind = "grave", col = 8, row = 5 },
-		},
-		waves = {
-			{ at = 18, list = { "NormalZombie" }, rows = { 3 } },
-			{ at = 40, list = { "NormalZombie", "ConeZombie" }, rows = { 1, 5 } },
-			{ at = 68, list = { "PaperZombie", "NormalZombie" }, rows = { 2, 4 } },
-			{ at = 96, list = { "FootballZombie", "ConeZombie" }, rows = { 3, 5 } },
-			{ at = 133, list = { "FlagZombie", "PaperZombie", "ConeZombie", "NormalZombie" },
-				rows = { 4, 2, 5, 3 }, grave_pool = { "NormalZombie", "ConeZombie" }, big = true, final = true },
-		},
+		wave_count = 10,
+		wave_pool = { "NormalZombie", "ConeZombie", "PaperZombie", "FootballZombie" },
 	}
 end
 
@@ -853,9 +830,9 @@ local stages = {
 	{ level = seventh_lawn, practice = gift_practice },
 	{ level = eighth_lawn, practice = bucket_practice, rewards = { "TallNut" } },
 	{ level = ninth_lawn, first_opening_hint = "adventure.tall_nut_hint", rewards = { "EndoFlame", "SmallPuff" } },
-	{ level = tenth_lawn, scene = "Night", rewards = { "FumeShroom" }, wave_start_plant = "SmallPuff" },
-	{ level = eleventh_lawn, scene = "Night", rewards = { "HypnoShroom", "Gravebuster" } },
-	{ level = twelfth_lawn, scene = "Night", rewards = { "fertilizer" } },
+	{ level = tenth_lawn, scene = "Night", graves = true, rewards = { "FumeShroom" }, puff_lesson = true },
+	{ level = eleventh_lawn, scene = "Night", graves = true, rewards = { "HypnoShroom", "Gravebuster" } },
+	{ level = twelfth_lawn, scene = "Night", graves = true, rewards = { "fertilizer" } },
 	{ level = thirteenth_lawn, scene = "Night", rewards = { "ScaredyShroom" } },
 	{ level = fourteenth_lawn, scene = "Night", rewards = { "IceShroom" } },
 	{ level = fifteenth_lawn, scene = "Night", rewards = { "DoomShroom" }, hint = "adventure.freeze_lesson" },
@@ -1064,6 +1041,10 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.sceneKey = spec.scene or "Day"
 	level.roof_rules = level.sceneKey == "Roof"
 	level.board = Board.of(level.sceneKey)
+	if spec.graves then
+		level.features = Build.classic_graves(level.board, level.seed)
+		level.waves[#level.waves].grave_pool = { "NormalZombie", "ConeZombie", "BucketZombie" }
+	end
 	level.mushrooms_awake = true
 	if level.conveyor then
 		level.conveyor.first_delay = 0
@@ -1104,6 +1085,9 @@ function M.plan(stage, cleared, picks, dave_enabled)
 	level.money = (stage >= 42 or mains and mains.Marigold) and 3000 or nil
 	if spec.glove_lesson and not replay then
 		level.glove_lesson = glove_lesson()
+	end
+	if spec.puff_lesson and not replay then
+		level.puff_lesson = puff_lesson()
 	end
 	if spec.kelp_lesson and cleared < stage then
 		level.kelp_lesson = 4
@@ -1217,6 +1201,11 @@ function M.assets(level)
 				available[item.id] = true
 			end
 		end
+	end
+	if level.puff_lesson then
+		-- 自动演示不依赖玩家的卡组。
+		plants[#plants + 1] = "SmallPuff"
+		plants[#plants + 1] = "SunShroom"
 	end
 	if available.Caltrop and available.Jalapeno then
 		plants[#plants + 1] = "JalaSpike"

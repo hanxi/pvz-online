@@ -15,6 +15,7 @@ local TUNED_PLANTS = {
 		bullet = "pea", muzzle = { x = 40, y = -94 },
 	},
 	SunFlower = { cost = 50, cd = 7.5, hp = 300, sun = 25, interval = 24, first = 7 },
+	SunShroom = { cost = 25, sun = 15, interval = 25, first = 4 },
 	TwinFlower = { sun = 25, interval = 20, first = 7 },
 	SunNut = { sun = 25, interval = 15, first = 15 },
 	WallNut = { cost = 50, cd = 30, hp = 4000 },
@@ -68,9 +69,11 @@ Rules.whale = {
 Rules.zombie_bite_clips = {
 	MinerZombie = { events = { 55 / 60, 130 / 60 }, length = 162 / 60, rate = 1.8 },
 	SnowDolphinrider = { events = { 75 / 60, 175 / 60 }, length = 205 / 60, rate = 1.5 },
+	PaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },
 	CherryPaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },
 }
-Rules.cherry_paper = { roar = 2, angry_speed = 2.5, angry_bite_rate = 1.5 }
+Rules.newspaper = { roar = 2, angry_speed = 2.5, angry_bite_rate = 1.5 }
+Rules.newspaper_zombies = { PaperZombie = true, CherryPaperZombie = true }
 Rules.kirov = {
 	reload = 110 / 60,
 	anim_rate = 0.5,
@@ -102,6 +105,7 @@ Rules.hammer = {
 	},
 }
 Rules.sun_sea_shroom = { growth = { 20, 40 }, suns = { 15, 25, 50 }, growth_clip = 62 / 60, release = 0.5 }
+Rules.sun_shroom = { growth = 120, mature_sun = 25, release = 0.5 }
 -- 4.1 动画控制器的退出时间及片段事件，均从当前片段开始计。
 Rules.squash = {
 	look = 1.5 * 5 / 6,
@@ -117,6 +121,7 @@ Rules.lawn_fusions = {
 	PeaShooter = { PeaShooter = "DoubleShooter", SunFlower = "PeaSunflower",
 		DoubleShooter = "SplitPea", SplitPea = "GatlingPea", PotatoMine = "PeaMine", WallNut = "PeaNut" },
 	SunFlower = { PeaShooter = "PeaSunflower" },
+	SmallPuff = { SunFlower = "SunShroom" },
 	DoubleShooter = { PeaShooter = "SplitPea", DoubleShooter = "GatlingPea" },
 	SplitPea = { PeaShooter = "GatlingPea" },
 	WallNut = { CherryBomb = "CherryNut", PotatoMine = "PotatoNut", PeaShooter = "PeaNut" },

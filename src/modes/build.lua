@@ -66,23 +66,47 @@ local function weighted_zombies(kinds, rules, exclude_elites)
 	return pool
 end
 
-local function zombie_sampler(seed)
+local function seeded_pick(seed)
 	local s = (seed or 1) % 2147483647
 	if s <= 0 then
 		s = 1
 	end
+	return function(count)
+		s = (s * 16807) % 2147483647
+		return (s % count) + 1
+	end
+end
+
+local function zombie_sampler(seed)
+	local sample = seeded_pick(seed)
 	return function(pool)
 		if #pool == 0 then
 			return "NormalZombie", 1
 		end
-		s = (s * 16807) % 2147483647
-		local pick = (s % pool[#pool].weight_end) + 1
+		local pick = sample(pool[#pool].weight_end)
 		for _, entry in ipairs(pool) do
 			if pick <= entry.weight_end then
 				return entry.id, entry.cost
 			end
 		end
 	end
+end
+
+function M.classic_graves(board, seed)
+	local sample = seeded_pick(seed)
+	local cells = {}
+	for col = board.cols - 4, board.cols do
+		for row = 1, board.rows do
+			cells[#cells + 1] = { kind = "grave", col = col, row = row }
+		end
+	end
+	-- 普通难度加八座，生成完十一座后以等概率决定是否再放一座。
+	local count = 10 + sample(2)
+	local graves = {}
+	for i = 1, count do
+		graves[i] = table.remove(cells, sample(#cells))
+	end
+	return graves
 end
 
 local function plan_waves(stage, rules, seed, tutorial)

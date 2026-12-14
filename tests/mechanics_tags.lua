@@ -171,8 +171,9 @@ end
 H.section("暴怒")
 do
 	local w = world("Day")
-	local normal = z(w, "PaperZombie", 1, 8)
-	local angry = z(w, "PaperZombie", 2, 8)
+	-- 普通读报按报纸脱落触发，由 tests/zombies.lua 验证。这一条覆盖通用低血暴怒。
+	local normal = z(w, "BucketPaper", 1, 8)
+	local angry = z(w, "BucketPaper", 2, 8)
 	angry.hp = 1
 	local x1, x2 = normal.x, angry.x
 	H.tick(w, 1.0)

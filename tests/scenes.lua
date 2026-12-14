@@ -1665,28 +1665,73 @@ do
 	local night = night_battle.world
 	check("第 10 关是 150 阳光的五行夜场", night.board.key == "Night" and night.sun == 150
 		and night.board.rows == 5 and AUDIO.battle == "Night")
-	for _ = 1, 60 * 14 do
-		night:tick(1 / 60)
-	end
-	check("夜场等待种植期间无天降也无出怪", #night.suns == 0 and night.next_wave == 1 and not night.wave_start_time)
 	local drawn = 0
 	local grave_draw = night_battle.grave_stone.draw
 	night_battle.grave_stone.draw = function() drawn = drawn + 1 end
 	night_battle:frame(app, 0)
 	night_battle.grave_stone.draw = grave_draw
-	check("第 10 关三座墓碑均提交绘制并阻挡种植", drawn == 3 and not night:can_plant(8, 1, "SmallPuff"))
-	night_battle:do_cmd { k = "plant", p = "SmallPuff", col = 5, row = 3, card = 6 }
-	night_battle.host:advance()
-	local puff = night:plant_at(5, 3)
-	check("小喷菇在夜间清醒，种下后开启倒计时", puff and not puff.asleep and night.wave_start_time ~= nil)
+	local blocked = true
+	for _, stone in ipairs(night.level.features) do
+		blocked = blocked and not night:can_plant(stone.col, stone.row, "SmallPuff")
+	end
+	check("第 10 关所有墓碑均提交绘制并阻挡种植", drawn == #night.level.features and blocked)
 	do
-		local grave_wave = require("src.battle.world").new(assert(Adventure.plan(10, 9, { 19 })))
-		grave_wave:clear_feature(7, 3)
+		local lesson = setmetatable({}, { __index = Battle })
+		lesson:enter(app, { adventure_stage = 10, picks = { 1 } })
+		lesson.intro_active = false
+		lesson:frame(app, 0)
+		local w = lesson.world
+		local item = w.level.puff_lesson[2].plants[1]
+		local function advance_to(tick)
+			while w.time + 1e-9 < tick / 60 do lesson.host:advance() end
+		end
+		advance_to(239)
+		check("第 10 关可只选豌豆，开场第 4 秒前仅显示说明",
+			lesson.lesson_panel and #w.level.deck == 1 and #w.plants == 0 and w.puff_lesson == 1)
+		advance_to(240)
+		local top = w:plant_at(item.col, item.row)
+		check("第 4 秒预置三株清醒小喷菇", w.puff_lesson == 2 and #w.plants == 3
+			and top and top.kind == "SmallPuff" and not top.asleep and top.on.on
+			and not top.on.on.on and w.next_wave == 1)
+		advance_to(479)
+		check("第 8 秒前小喷菇继续保留", w:plant_at(item.col, item.row) == top)
+		advance_to(480)
+		local fused = #w.plants == 3
+		for _, plant in ipairs(w.plants) do
+			fused = fused and plant.kind == "SunShroom" and not plant.asleep
+		end
+		check("第 8 秒自动融合三株阳光菇，阳光和卡片不减少", fused and w.sun == 150
+			and w:cooldown_left("PeaShooter", 1) == 0 and w.puff_lesson == 3)
+		advance_to(720)
+		check("第 12 秒开始首波倒计时", w.puff_lesson == 4 and w.wave_clock.countdown == 5)
+		advance_to(1019)
+		local only_plant_sun = #w.suns == 3
+		for _, sun in ipairs(w.suns) do only_plant_sun = only_plant_sun and sun.value == 15 end
+		check("第 17 秒前只产出阳光菇的阳光，僵尸尚未入场", w.next_wave == 1 and only_plant_sun)
+		advance_to(1020)
+		check("第 17 秒首波出怪并结束提示", w.next_wave == 2 and not w.puff_lesson)
+	end
+	for stage = 10, 12 do
+		local grave_wave = require("src.battle.world").new(assert(Adventure.plan(stage, stage - 1, { 1 })))
+		local removed = grave_wave.level.features[1]
+		grave_wave:clear_feature(removed.col, removed.row)
+		grave_wave:spawn_wave(grave_wave.level.waves[1])
+		check(("第 %d 关首波没有墓碑僵尸"):format(stage), #grave_wave.zombies == #grave_wave.level.waves[1].list)
 		grave_wave.next_wave = #grave_wave.level.waves
-		grave_wave:spawn_wave(grave_wave.level.waves[grave_wave.next_wave])
-		check("末旗只从尚存墓碑的位置额外出怪", #grave_wave.zombies == 5
-			and grave_wave.zombies[4].x == grave_wave.board:col_center(8) and grave_wave.zombies[4].row == 1
-			and grave_wave.zombies[5].x == grave_wave.board:col_center(9) and grave_wave.zombies[5].row == 5)
+		local final = grave_wave.level.waves[grave_wave.next_wave]
+		local first_grave = #grave_wave.zombies + #final.list + 1
+		grave_wave:spawn_wave(final)
+		local valid = #grave_wave.zombies == first_grave + #grave_wave.level.features - 2
+		local seen = {}
+		for i = first_grave, #grave_wave.zombies do
+			local z = grave_wave.zombies[i]
+			local col = grave_wave.board:cell_at(z.x, grave_wave.board:row_bottom(z.row) - 1)
+			local stone = col and grave_wave:feature_at(col, z.row)
+			valid = valid and stone and not seen[stone]
+				and (z.kind == "NormalZombie" or z.kind == "ConeZombie" or z.kind == "BucketZombie")
+			if stone then seen[stone] = true end
+		end
+		check(("第 %d 关末旗每个尚存墓碑只出一只普僵、路障或铁桶"):format(stage), valid)
 	end
 	finish_adventure(night_battle)
 	check("第 10 关通关解锁大喷菇", first_reward(night_battle) == "FumeShroom"
@@ -1718,15 +1763,18 @@ do
 	local twelfth_battle = setmetatable({}, { __index = Battle })
 	twelfth_battle:enter(app, { adventure_stage = 12, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 25 } })
 	local graveyard = twelfth_battle.world
+	local grave = graveyard.level.features[1]
 	check("第 12 关可携带两种新植物，吞噬者只在墓碑格上种植",
 		twelfth_battle.adventure_stage == 12 and twelfth_battle.hud.cards[8].kind == "HypnoShroom"
-		and not graveyard:can_plant(5, 2, "Gravebuster") and graveyard:can_plant(6, 2, "Gravebuster"))
-	twelfth_battle:do_cmd { k = "plant", p = "Gravebuster", col = 6, row = 2, card = 9 }
-	for _ = 1, 300 do
+		and not graveyard:can_plant(5, 2, "Gravebuster") and graveyard:can_plant(grave.col, grave.row, "Gravebuster"))
+	twelfth_battle:do_cmd { k = "plant", p = "Gravebuster", col = grave.col, row = grave.row, card = 9 }
+	for _ = 1, 299 do
 		twelfth_battle.host:advance()
 	end
-	check("墓碑吞噬者消失后可在原格种植", not graveyard:feature_at(6, 2)
-		and not graveyard:plant_at(6, 2) and graveyard:can_plant(6, 2, "SmallPuff"))
+	check("墓碑吞噬者需要满 5 秒清除一座墓碑", graveyard:feature_at(grave.col, grave.row) ~= nil)
+	twelfth_battle.host:advance()
+	check("墓碑吞噬者消失后可在原格种植", not graveyard:feature_at(grave.col, grave.row)
+		and not graveyard:plant_at(grave.col, grave.row) and graveyard:can_plant(grave.col, grave.row, "SmallPuff"))
 	finish_adventure(twelfth_battle, armor_defense)
 	check("第 12 关解锁肥料工具且卡池不增加", first_reward(twelfth_battle) == "fertilizer"
 		and #Adventure.cards(12) == #Adventure.cards(11) and not twelfth_battle.hud.fertilizer_btn)
@@ -4302,6 +4350,40 @@ do
 				and wave.big and wave.list[level.wave_pool and 1 or 2] == "FlagZombie"
 				and wave.at == first.waves[#first.waves].at)
 		end
+	end
+	for progress = 47, 54 do
+		assert(Save.complete_adventure(progress))
+	end
+	for stage = 10, 12 do
+		local replay_picker = setmetatable({}, { __index = SeedSelect })
+		replay_picker:enter(app, { adventure_stage = stage })
+		replay_picker:frame(app, 0)
+		local deck = { SunFlower = true, PeaShooter = true, SmallPuff = true, FumeShroom = true,
+			Gravebuster = true, Melonpult = true, WallNut = true, CherryBomb = true, HypnoShroom = true }
+		for i, card in ipairs(replay_picker.cards) do
+			if not card.secondary and deck[card.kind] then
+				click_button(replay_picker, replay_picker.options[i])
+			end
+		end
+		click_button(replay_picker, replay_picker.buttons[#replay_picker.buttons])
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, SWITCH.params)
+		local world = battle.world
+		finish_adventure(battle, function(w)
+			if armor_defense(w) then return true end
+			for _, z in ipairs(w.zombies) do
+				if z.state ~= "die" and not z.charmed then
+					if w:plant(3, z.row, "Melonpult") then return true end
+					local col = w.board:cell_at(z.x, z.y - 1)
+					if col and col <= 4 and w:plant(col, z.row, "CherryBomb") then return true end
+				end
+			end
+		end)
+		check(("二周目第 %d 关从选卡进入，打完二十波后保存且不重复解锁"):format(stage),
+			battle.adventure_stage == stage and world.state == "won" and #world.level.waves == 20
+			and world.next_wave == 21 and not world.level.puff_lesson and not battle.adventure_rewards
+			and Save.adventure_cleared() == 45 + stage, world.state)
+		Save.reset()
 	end
 	Save.clear_progress()
 	check("清除进度会重置冒险周目并保留戴夫选卡开关", Save.adventure_cleared() == 0

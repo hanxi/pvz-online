@@ -183,9 +183,9 @@ function Actors.state_for(zombie, rig)
 		return Rules.miner[zombie.miner_phase].clip, true
 	elseif zombie.whale_jump and rig:has_state("dolphinjump") then
 		return "dolphinjump", true
-	elseif (zombie.scholar_roar_left or zombie.cherry_roar_left) and rig:has_state("losePaper") then
+	elseif (zombie.scholar_roar_left or zombie.paper_roar_left) and rig:has_state("losePaper") then
 		return "losePaper", true
-	elseif (zombie.scholar_angry or zombie.cherry_angry) and zombie.state == "attack" and rig:has_state("attack2") then
+	elseif (zombie.scholar_angry or zombie.paper_angry) and zombie.state == "attack" and rig:has_state("attack2") then
 		return "attack2"
 	elseif zombie.state == "throw" or zombie.state == "thrown" or zombie.state == "land" then
 		if rig:has_state(zombie.state) then
@@ -248,7 +248,7 @@ function Actors.state_for(zombie, rig)
 			return "water"
 		end
 	end
-	if (zombie.vaulted or zombie.vault_blocked or zombie.trident_spent or zombie.scholar_angry or zombie.cherry_angry)
+	if (zombie.vaulted or zombie.vault_blocked or zombie.trident_spent or zombie.scholar_angry or zombie.paper_angry)
 		and rig:has_state("walk2") then
 		return "walk2"
 	end
@@ -334,6 +334,12 @@ function Actors:update(world, dt)
 				local growing = plant.anim == "grow1" or plant.anim == "grow2"
 				local idle = stage == 1 and "idle" or "idle" .. (stage - 1)
 				rig:play(growing and plant.anim or idle, growing)
+			elseif plant.kind == "SunShroom" and plant.sun_shroom_mature and rig:has_state("idle2") then
+				if rig.state == "idle" and rig:has_state("grow") then
+					rig:play("grow", true)
+				elseif rig.state ~= "grow" or rig.time >= rig:clip_length() then
+					rig:play("idle2")
+				end
 			elseif plant.anim == "scaredidle" and rig:has_state("scaredidle") then
 				rig:play("scaredidle")
 			elseif is_shoot_state(plant.anim) and rig:has_state(plant.anim) then
@@ -414,8 +420,8 @@ function Actors:update(world, dt)
 				anim_dt = zombie.smash_elapsed - actor.rig.time
 			elseif state == "losePaper" and zombie.scholar_roar_left then
 				anim_dt = Rules.scholar.roar - zombie.scholar_roar_left - actor.rig.time
-			elseif state == "losePaper" and zombie.cherry_roar_left then
-				anim_dt = Rules.cherry_paper.roar - zombie.cherry_roar_left - actor.rig.time
+			elseif state == "losePaper" and zombie.paper_roar_left then
+				anim_dt = Rules.newspaper.roar - zombie.paper_roar_left - actor.rig.time
 			elseif state == "pop" and zombie.jackbox_open_left then
 				anim_dt = (Rules.jackbox.open - zombie.jackbox_open_left) * Rules.jackbox.anim_rate - actor.rig.time
 			elseif state == "throw" and zombie.kirov_reload_left then
@@ -480,11 +486,33 @@ function Actors:update(world, dt)
 	end
 end
 
+local function dense_position(plant, cw)
+	local index, count = 1, 1
+	local below, above = plant.on, plant.occupant
+	while below and below.dense and below.layer == plant.layer do
+		index, count = index + 1, count + 1
+		below = below.on
+	end
+	while above and above.dense and above.layer == plant.layer do
+		count = count + 1
+		above = above.occupant
+	end
+	if count == 3 and index == 1 then
+		return plant.x, plant.y - cw * 0.22
+	elseif count > 1 then
+		return plant.x + (index == count and 1 or -1) * cw * 0.21, plant.y
+	end
+	return plant.x, plant.y
+end
+
 -- 种植：原版种下去就是满尺寸的植株，没有上浮/破土；泥土由 battle 的崩土颗粒负责。
 function Actors:draw_plants(batch, world, placeholder, cw)
 	for _, plant in ipairs(world.plants) do
 		local actor = self.plants[plant.id]
 		local x, y = plant.x, plant.y
+		if plant.dense then
+			x, y = dense_position(plant, cw)
+		end
 		local flight = plant.squash_flight
 		if flight then
 			local air_age = world.time - plant.squash_started - Rules.squash.look - Rules.squash.takeoff

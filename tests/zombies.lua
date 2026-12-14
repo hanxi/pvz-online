@@ -79,12 +79,12 @@ do
 	check("报纸打破时开始原地怒吼", reader.state == "losePaper" and reader.armor2_hp == 0)
 	local still = reader.x
 	for _ = 1, 118 do w:tick(1 / 60) end
-	check("怒吼期间不移动也不开火", reader.x == still and #w.projectiles == 0 and not reader.cherry_angry)
+	check("怒吼期间不移动也不开火", reader.x == still and #w.projectiles == 0 and not reader.paper_angry)
 	for _ = 1, 3 do
 		w:tick(1 / 60)
 		if #w.projectiles > 0 then break end
 	end
-	check("樱桃读报怒吼后发射 1000 伤害的爆炸樱桃", reader.cherry_angry and w.projectiles[1]
+	check("樱桃读报怒吼后发射 1000 伤害的爆炸樱桃", reader.paper_angry and w.projectiles[1]
 		and w.projectiles[1].kind == "cherry" and w.projectiles[1].dmg == 1000)
 	local first = reader.shoot_timer
 	for _ = 1, 44 do w:tick(1 / 60) end
@@ -106,6 +106,36 @@ do
 	w.projectiles = { { kind = "pea", row = 3, x = reader.x - 12, y = reader.y - 45, dmg = reader.hp } }
 	w:update_projectiles(1 / 60)
 	check("樱桃读报阵亡时附近植物不受爆炸伤害", reader.state == "die" and adjacent.hp == adjacent.max_hp)
+end
+
+do
+	local w = world_for({ board = Board.of("Night") })
+	local reader = w:spawn_zombie("PaperZombie", 3)
+	reader.x = w.board:col_center(8)
+	local start = reader.x
+	w:tick(1 / 60)
+	local calm_step = start - reader.x
+	local function hit(damage)
+		w.projectiles = { { kind = "pea", row = 3, x = reader.x - 12, y = reader.y - 45, dmg = damage } }
+		w:update_projectiles(1 / 60)
+	end
+	hit(199)
+	check("普通读报剩一韧性报纸时仍正常行走", reader.armor2_hp == 1 and not reader.paper_roar_left)
+	hit(1)
+	local still = reader.x
+	for _ = 1, 119 do w:tick(1 / 60) end
+	check("普通读报掉报纸后本体剩 270 韧性，原地停满两秒",
+		reader.hp == 270 and reader.state == "losePaper" and reader.x == still and not reader.paper_angry)
+	w:tick(1 / 60)
+	w:tick(1 / 60)
+	check("普通读报暴怒后移速达到原来的 2.5 倍", reader.paper_angry
+		and math.abs(still - reader.x - calm_step * 2.5) < 1e-6)
+	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	reader.x = nut.x + 25
+	for _ = 1, 19 do w:tick(1 / 60) end
+	check("暴怒读报啃咬不足三分之一秒时不扣韧性", nut.hp == nut.max_hp)
+	w:tick(1 / 60)
+	check("暴怒读报每三分之一秒啃咬 50 韧性", nut.hp == nut.max_hp - 50)
 end
 
 do

@@ -170,7 +170,7 @@ function World.new(level)
 		next_wave = 1,
 		wave_start_time = not (level.wave_start_plant or level.wave_start_move or level.practice
 			or level.gold_lesson or level.kelp_lesson or level.heat_lesson
-			or level.lumos_lesson or level.magnet_lesson or level.glove_lesson) and 0 or nil,
+			or level.lumos_lesson or level.magnet_lesson or level.glove_lesson or level.puff_lesson) and 0 or nil,
 		state = "playing",      -- playing / won / lost
 		events = {},
 		-- 格子特性：墓碑/弹坑/冰道，key = col * 100 + row。
@@ -191,6 +191,7 @@ function World.new(level)
 		rng = make_rng(level.seed),
 		pea_lesson = level.pea_lesson and 1 or nil,
 		glove_lesson = level.glove_lesson and 1 or nil,
+		puff_lesson = level.puff_lesson and 1 or nil,
 		heat_lesson = level.heat_lesson and 1 or nil,
 		lumos_lesson = level.lumos_lesson and 1 or nil,
 		magnet_lesson = level.magnet_lesson and 1 or nil,
@@ -944,6 +945,17 @@ end
 
 function World:fuse_plant(existing, material, result)
 	local plant = upgrade_plant(self, existing, result)
+	if result == "SunShroom" then
+		-- 一张向日葵卡融合本格里所有兼容的小喷菇。其他密植株和承托层继续留在链上。
+		local member = plant.on
+		while member and member.dense and member.layer == plant.layer do
+			local below = member.on
+			if member.kind == "SmallPuff" then
+				upgrade_plant(self, member, result)
+			end
+			member = below
+		end
+	end
 	if result == "SunSeaShroom" then
 		self:spawn_plant_sun(plant, 25)
 		self:spawn_plant_sun(plant, 25)
@@ -1372,6 +1384,7 @@ function World:can_fertilize(col, row)
 			or (plant.cannon_ready_at and plant.cannon_ready_at > self.time + CANNON_PUSH_READY + 1e-9)
 			or (plant.doom_fume_ready_at or 0) > self.time + 1e-9
 			or (plant.kind == "SunSeaShroom" and (plant.sun_sea_stage or 1) < 3)
+			or (plant.kind == "SunShroom" and not plant.sun_shroom_mature)
 			or can_fertilize_cattail(self, plant)
 			or (plant.kind == "PotatoMine" and not plant.armed)
 			or (plant == top and FERTILIZER_UPGRADES[plant.kind]) then
@@ -1408,6 +1421,9 @@ function World:fertilize(col, row)
 		end
 		if plant.kind == "SunSeaShroom" and (plant.sun_sea_stage or 1) < 3 then
 			plant.sun_sea_growth_left = math.min(plant.sun_sea_growth_left or Rules.sun_sea_shroom.growth[1], 0.5)
+		end
+		if plant.kind == "SunShroom" and not plant.sun_shroom_mature then
+			plant.sun_shroom_growth_left, plant.sun_shroom_mature = nil, true
 		end
 		if plant.kind == "PotatoMine" then
 			plant.armed = true
@@ -1952,7 +1968,8 @@ end
 
 -- 伤害结算统一入口：命中事件、死亡与后续亡语都从里走，避免各分支漏结算。
 local function reduce_zombie_hp(zombie, amount, bypass_second)
-	if zombie.jackbox_open_left or zombie.kirov_crash_at or zombie.cherry_roar_left then
+	if zombie.jackbox_open_left or zombie.kirov_crash_at
+		or (zombie.kind == "CherryPaperZombie" and zombie.paper_roar_left) then
 		return
 	end
 	local armor2 = zombie.armor2_hp
@@ -1971,8 +1988,8 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 		zombie.state = "losePaper"
 		zombie.scholar_roar_left = Rules.scholar.roar
 		zombie.scholar_bite_left = nil
-	elseif zombie.kind == "CherryPaperZombie" and armor2 > 0 and zombie.armor2_hp == 0 and zombie.hp > 0 then
-		zombie.state, zombie.cherry_roar_left, zombie.bite_clip_time = "losePaper", Rules.cherry_paper.roar, nil
+	elseif Rules.newspaper_zombies[zombie.kind] and armor2 > 0 and zombie.armor2_hp == 0 and zombie.hp > 0 then
+		zombie.state, zombie.paper_roar_left, zombie.bite_clip_time = "losePaper", Rules.newspaper.roar, nil
 	end
 end
 
@@ -3169,6 +3186,9 @@ function World:place_lesson_plant(item)
 		self:remove_plant(plant, "upgrade")
 		plant = self:plant_at(item.col, item.row)
 	end
+	for _ = 2, item.count or 1 do
+		self:place_preplant(item)
+	end
 	return self:place_preplant(item)
 end
 
@@ -3277,12 +3297,25 @@ function World:update_timed_lesson(field)
 	for _, item in ipairs(phase.plants or {}) do
 		self:place_lesson_plant(item)
 	end
+	if phase.fusion then
+		local item = phase.fusion
+		local plant = self:plant_at(item.col, item.row)
+		local result = upgrade_result(self.level, plant, item.material)
+		if result then
+			self:fuse_plant(plant, item.material, result)
+		end
+	end
 	for _, row in ipairs(phase.rows or {}) do
 		local zombie = self:spawn_zombie("NormalZombie", row)
 		zombie.x = self.board:col_center(self.board.cols)
 	end
 	if phase.first_wave_delay then
-		self.wave_start_time = phase.at + phase.first_wave_delay - self.level.waves[1].at
+		if self.wave_clock then
+			self.wave_start_time = self.time
+			self.wave_clock.countdown = phase.first_wave_delay
+		else
+			self.wave_start_time = phase.at + phase.first_wave_delay - self.level.waves[1].at
+		end
 	end
 end
 
@@ -3386,6 +3419,13 @@ function World:update_waves(dt)
 	end
 	if self.glove_lesson and self:update_glove_lesson() then
 		return
+	end
+	if self.puff_lesson then
+		local started = self.wave_start_time
+		self:update_timed_lesson("puff_lesson")
+		if not started then
+			return
+		end
 	end
 	if self.lumos_lesson then
 		self:update_timed_lesson("lumos_lesson")
@@ -3689,8 +3729,8 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 end
 
 local function zombie_rage(zombie, def)
-	if zombie.kind == "CherryPaperZombie" then
-		return zombie.cherry_angry and Rules.cherry_paper.angry_speed or 1
+	if Rules.newspaper_zombies[zombie.kind] then
+		return zombie.paper_angry and Rules.newspaper.angry_speed or 1
 	end
 	return zombie.jackbox_rage and 2 or (def.rage and zombie.hp < zombie.max_hp * 0.5 and 1.5 or 1)
 end
@@ -4797,6 +4837,38 @@ function World:update_sun_sea_shroom(plant, def, work_dt, frame_dt)
 	end
 end
 
+function World:update_sun_shroom(plant, def, work_dt, frame_dt)
+	local timing = Rules.sun_shroom
+	if not plant.sun_shroom_producing and not self.iz then
+		plant.sun_shroom_producing = true
+		plant.timer = def.first + (self.rng(3001) - 1) / 1000
+	end
+	if not plant.sun_shroom_mature then
+		local left = (plant.sun_shroom_growth_left or timing.growth) - work_dt
+		if left <= 1e-9 then
+			plant.sun_shroom_mature = true
+			plant.sun_shroom_growth_left = nil
+		else
+			plant.sun_shroom_growth_left = left
+		end
+	end
+	if self.iz then
+		return
+	end
+	if plant.sun_shroom_release_left then
+		plant.sun_shroom_release_left = plant.sun_shroom_release_left - frame_dt
+		if plant.sun_shroom_release_left <= 1e-9 then
+			plant.sun_shroom_release_left = nil
+			self:spawn_plant_sun(plant, plant.sun_shroom_mature and timing.mature_sun or def.sun)
+		end
+	end
+	plant.timer = plant.timer - frame_dt
+	if plant.timer <= 1e-9 then
+		plant.timer = plant.timer + def.interval * (0.95 + (self.rng(1001) - 1) / 10000)
+		plant.sun_shroom_release_left = timing.release
+	end
+end
+
 function World:update_plants(dt)
 	-- 连锁爆炸可能在一株植物更新时移除多株，保留本帧的遍历顺序。
 	local updates, count = self._plant_updates, #self.plants
@@ -4849,6 +4921,8 @@ function World:update_plants(dt)
 			self:update_gold_cast(plant, def)
 		elseif plant.kind == "SunSeaShroom" then
 			self:update_sun_sea_shroom(plant, def, dt, frame_dt)
+		elseif plant.kind == "SunShroom" then
+			self:update_sun_shroom(plant, def, dt, frame_dt)
 		elseif plant.cannon_ready_at then
 			update_cannon(self, plant, def)
 		elseif self.level.adventure and plant.kind == "DoomFume" then
@@ -6558,17 +6632,17 @@ function World:update_zombies(dt)
 				end
 				goto continue
 			end
-			if z.cherry_roar_left then
-				z.cherry_roar_left = z.cherry_roar_left - dt * cold * (self.level.speed_mult or 1)
-				if z.cherry_roar_left <= 1e-9 then
-					z.cherry_roar_left, z.cherry_angry, z.state = nil, true, "walk"
+			if z.paper_roar_left then
+				z.paper_roar_left = z.paper_roar_left - dt * cold * (self.level.speed_mult or 1)
+				if z.paper_roar_left <= 1e-9 then
+					z.paper_roar_left, z.paper_angry, z.state = nil, true, "walk"
 				end
 				goto continue
 			end
 			local cherry_paper = z.kind == "CherryPaperZombie"
 			local rage = zombie_rage(z, def)
-			local bite_rage = cherry_paper and 1 or rage
-			local bite_rate = z.cherry_angry and Rules.cherry_paper.angry_bite_rate or 1
+			local bite_rage = Rules.newspaper_zombies[z.kind] and 1 or rage
+			local bite_rate = z.paper_angry and Rules.newspaper.angry_bite_rate or 1
 			local ladder_target = z.ladder_target
 			if ladder_target then
 				if z.charmed or z.armor2_hp <= 0 or ladder_target._removed
@@ -6788,7 +6862,7 @@ function World:update_zombies(dt)
 						end
 					end
 					-- 植物僵尸：边走边朝左开火（与行走/啃咬独立，所以被坚果墙挡住时也能隔墙打）
-					if def.shooter and (not cherry_paper or z.cherry_angry) then
+					if def.shooter and (not cherry_paper or z.paper_angry) then
 						z.shoot_timer = z.shoot_timer - dt
 						if z.shoot_timer <= 1e-9 and find_shoot_target(self, z, plant_rows) then
 							z.shoot_timer = (def.interval or 1.4) / (cherry_paper and 1 or cold)
@@ -7101,8 +7175,8 @@ function World:hash()
 		mix(q(self.kelp_lesson_until))
 		mix(q(self.wave_start_time or -1))
 	end
-	if self.level.heat_lesson or self.level.lumos_lesson or self.level.magnet_lesson then
-		mix(self.heat_lesson or self.lumos_lesson or self.magnet_lesson or 0)
+	if self.level.heat_lesson or self.level.lumos_lesson or self.level.magnet_lesson or self.level.puff_lesson then
+		mix(self.heat_lesson or self.lumos_lesson or self.magnet_lesson or self.puff_lesson or 0)
 		mix(q(self.wave_start_time or -1))
 	end
 	local clock = self.wave_clock
@@ -7209,6 +7283,13 @@ function World:hash()
 			mix(p.sun_sea_stage or 0)
 			mix(q(p.sun_sea_growth_left))
 			mix(q(p.sun_sea_release_left))
+			mix(p.asleep and 1 or 0)
+		elseif p.kind == "SunShroom" then
+			mix(q(p.timer))
+			mix(p.sun_shroom_producing and 1 or 0)
+			mix(q(p.sun_shroom_release_left))
+			mix(q(p.sun_shroom_growth_left))
+			mix(p.sun_shroom_mature and 1 or 0)
 			mix(p.asleep and 1 or 0)
 		end
 	end
@@ -7372,9 +7453,11 @@ function World:hash()
 			mix(q(z.scholar_bite_left))
 			mix(z.scholar_angry and 1 or 0)
 		end
+		if Rules.newspaper_zombies[z.kind] then
+			mix(q(z.paper_roar_left))
+			mix(z.paper_angry and 1 or 0)
+		end
 		if z.kind == "CherryPaperZombie" then
-			mix(q(z.cherry_roar_left))
-			mix(z.cherry_angry and 1 or 0)
 			mix(q(z.shoot_timer))
 		end
 		if z.ladder_target then

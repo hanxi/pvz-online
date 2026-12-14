@@ -211,6 +211,52 @@ do
 	check("预置三株后到顶", w4:can_plant(1, 1, "SmallPuff") == false)
 end
 
+do
+	local level = level_for({ "SmallPuff", "SunFlower" })
+	level.board = Board.of("Night")
+	level.adventure = true
+	level.sun = 150
+	level.card_slots = { { kind = "SmallPuff", cost = 0 }, { kind = "SunFlower", cost = 50 } }
+	level.pre = {
+		{ id = "Pot", col = 4, row = 1 },
+		{ id = "SmallPuff", col = 4, row = 1 },
+		{ id = "SunShroom", col = 4, row = 1 },
+	}
+	local w = World.new(level)
+	local pot, existing = w.plants[1], w.plants[3]
+	check("夜场的剩余密植位可以用小喷菇卡补种", w:plant(4, 1, "SmallPuff", 1))
+	check("一张向日葵卡融合本格两株小喷菇", w:plant(4, 1, "SunFlower", 2))
+	local top = w:plant_at(4, 1)
+	local bottom = top and top.on and top.on.on
+	check("融合保留已存在的阳光菇和花盆，费用与冷却只扣一次",
+		w.sun == 100 and w:cooldown_left("SunFlower", 2) == 7.5 and #w.plants == 4
+		and top.kind == "SunShroom" and top.on == existing and bottom and bottom.kind == "SunShroom"
+		and bottom.on == pot and pot.occupant == bottom and bottom.occupant == existing and existing.occupant == top)
+	local function step(frames)
+		for _ = 1, frames do w:update_plants(1 / 60) end
+	end
+	step(269)
+	check("阳光菇首次产出至少等待 4.5 秒", #w.suns == 0 and not top.sun_shroom_mature)
+	step(181)
+	check("7.5 秒内三株未长大的阳光菇各产 15 阳光", #w.suns == 3 and w.suns[1].value == 15
+		and w.suns[2].value == 15 and w.suns[3].value == 15)
+	step(6749)
+	check("阳光菇到 120 秒才成熟", not top.sun_shroom_mature)
+	step(1)
+	check("阳光菇满 120 秒成熟", top.sun_shroom_mature)
+	local before = #w.suns
+	step(1576)
+	local mature_output = #w.suns >= before + 3
+	for i = before + 1, #w.suns do
+		mature_output = mature_output and w.suns[i].value == 25
+	end
+	check("成熟后的下轮产出各为 25 阳光", mature_output)
+	local young = w:place_preplant { id = "SunShroom", col = 3, row = 1 }
+	w.fertilizer_stock = 1
+	check("施肥可立即催熟阳光菇并扣一袋库存", w:fertilize(3, 1)
+		and young.sun_shroom_mature and w.fertilizer_stock == 0)
+end
+
 -- 投影字段自洽：地面类/土壤类不会同时是水路，空中/叠种层各有着落
 do
 	local counts = { water = 0, ground = 0, soil = 0, air = 0, stack = 0, dense = 0 }
