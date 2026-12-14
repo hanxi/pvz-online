@@ -624,11 +624,16 @@ do
 	H.check("投手先瞄准前方最近的卷心菜保护伞", shot.lob_umbrella == umbrella)
 	local near = z(w, "NormalZombie", 3, 7)
 	near.freeze_timer = 1
-	for _ = 1, 89 do w:update_projectiles(1 / 60) end
+	for _ = 1, 60 do w:update_projectiles(1 / 60) end
 	H.check("到达菜伞前不加伤害也不命中", shot.dmg == 40 and near.hp == near.max_hp)
-	w:update_projectiles(1 / 60)
-	H.check("菜伞只接力一次，改瞄同行近敌，伤害升至 70",
-		w.projectiles[1] == shot and shot.travel == 0.5 and shot.arc_target.id == near.id
+	local contact_frame = 60
+	while shot.lob_umbrella and contact_frame < 90 do
+		w:update_projectiles(1 / 60)
+		contact_frame = contact_frame + 1
+	end
+	H.check("下降时先接触伞面，再以 70 伤害重投同行近敌",
+		contact_frame < 90 and shot.x < umbrella.x and w.projectiles[1] == shot
+		and shot.travel == 0.5 and shot.arc_target.id == near.id
 		and shot.dmg == 70 and not shot.lob_umbrella and umbrella.anim == "block2")
 	for _ = 1, 30 do w:update_projectiles(1 / 60) end
 	H.check("接力弹只命中新目标一次，经过下一个菜伞不叠乘",
@@ -703,8 +708,43 @@ do
 	assert(w:fire_projectile(cabbage, Rules.plants.GoldCabbage))
 	H.check("金卷心菜也能瞄准接力植物", w.projectiles[1].lob_umbrella == umbrella)
 	w:remove_plant(umbrella, "shovel")
+	local replacement = w:place_preplant { id = "CabbageUmbrella", row = 3, col = 4 }
 	for _ = 1, 90 do w:update_projectiles(1 / 60) end
-	H.check("菜伞移除后，原定接力的金卷心菜弹安全结束", #w.projectiles == 0 and hp_lost(zombie) == 0)
+	H.check("补种的菜伞接不到原定目标的子弹，子弹越过瞄准点继续下落",
+		#w.projectiles == 1 and replacement.anim ~= "block2" and hp_lost(zombie) == 0)
+	for _ = 1, 20 do w:update_projectiles(1 / 60) end
+	H.check("错过保护伞的金卷心菜弹落地后消失", #w.projectiles == 0 and hp_lost(zombie) == 0)
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	local melon = w:place_preplant { id = "Melonpult", row = 3, col = 2 }
+	local umbrella = w:place_preplant { id = "CabbageUmbrella", row = 3, col = 4 }
+	local target = z(w, "NormalZombie", 3, 5)
+	local adjacent = z(w, "NormalZombie", 4, 4)
+	assert(w:fire_projectile(melon, Rules.plants.Melonpult))
+	w:remove_plant(umbrella, "shovel")
+	for _ = 1, 110 do w:update_projectiles(1 / 60) end
+	local hits = H.events(w, "hit")
+	H.check("未接到的西瓜落地只碎裂一次，附近敌人只受溅射伤害", #w.projectiles == 0
+		and #hits == 1 and hits[1].kind == "melon" and hp_lost(target) == 26 and hp_lost(adjacent) == 26)
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	local cabbage = w:place_preplant { id = "Cabbagepult", row = 3, col = 2 }
+	w:place_preplant { id = "CabbageUmbrella", row = 3, col = 4 }
+	local zombie = z(w, "NormalZombie", 3, 4)
+	zombie.freeze_timer = 1
+	assert(w:fire_projectile(cabbage, Rules.plants.Cabbagepult))
+	local shot = w.projectiles[1]
+	for _ = 1, 90 do
+		w:update_projectiles(1 / 60)
+		if not shot.lob_umbrella then break end
+	end
+	H.check("菜伞向近身僵尸重投时采用 0.1 秒飞行时间", shot.travel == 0.1 and shot.arc_target.id == zombie.id)
+	for _ = 1, 6 do w:update_projectiles(1 / 60) end
+	H.check("近身重投只命中一次", hp_lost(zombie) == 70 and #w.projectiles == 0)
 end
 
 do
