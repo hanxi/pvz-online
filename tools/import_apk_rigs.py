@@ -20,6 +20,7 @@
   python3 tools/import_apk_rigs.py                       # 只报告
   python3 tools/import_apk_rigs.py --write               # 写回 assets/，之后跑 make assets rigs assets-update
   python3 tools/import_apk_rigs.py --only PortalPea      # 只处理指定实体
+  python3 tools/import_apk_rigs.py --only Pumpkin --write # 重导导错变体的已有骨架
   python3 tools/import_apk_rigs.py --apk /path/to.apk    # 换 APK
 
 除植物/僵尸外，PROPS 里的玩法道具（割草机 LawnMower、泳池清洁车 PoolCleaner）也走
@@ -79,6 +80,19 @@ PROPS = [
     ("PoolCleaner", "PoolCleanerPrefab"),
 ]
 
+# 已有骨架但导错了变体：客户端把普通/火爆/魅惑/铁质等变体都注册成同一个 prefab 名，
+# root_prefabs 按名字取第一个，于是 GatlingPea 拿成火爆版（JalaPeashooter 贴图）、
+# Melonpult 拿成铁西瓜、UltimateSunNut 拿成火爆版、Pumpkin 拿成毁灭版，卡面立绘与
+# 骨架主色对不上。这里按 prefab 根 GameObject 的 pathId 精确指定要导的那一套。
+# pathId 是 4.1 APK 的快照锚点：换 APK 后要先枚举同名 prefab 的全部变体，用立绘/主色
+# 核对出新的 pathId 再改这里（可用 --only 只重导受影响实体）。
+REPAIRS = [
+    ("GatlingPea", "GatlingPeaPrefab", 39514),
+    ("Melonpult", "MelonpultPrefab", 46179),
+    ("UltimateSunNut", "UltimateSunNutPrefab", 44245),
+    ("Pumpkin", "PumpkinPrefab", 64037),
+]
+
 # 显隐由客户端 C# 控制的部件：动画只动 transform 或换图，不动 m_IsActive，所以照抄
 # 曲线的话它们永远是 prefab 里的默认关闭状态。按「哪个状态动了它就说明它该开着」补齐：
 #   PoolCleaner_body2       水位船体（水面上的那截船身），只在两个 water 状态有位置曲线
@@ -132,8 +146,16 @@ class Extractor:
                 return c["component"]["m_PathID"]
         return None
 
-    def root_prefabs(self):
-        """根 prefab 名 → (AnimatorController pathId, 根 Transform pathId)。"""
+    def root_prefab_variants(self):
+        """根 prefab 名 → [(根 GameObject pathId, AnimatorController pathId, 根 Transform pathId)]。
+
+        客户端会给普通/火爆/魅惑/铁质等变体注册同一个 prefab 名（GatlingPeaPrefab
+        有 3 套、MelonpultPrefab 有 4 套），只按名字取第一个会拿到错的美术。这里保留
+        全部候选，由 REPAIRS 按 prefab 根 pathId 精确指定要导的那一套。
+        """
+        cached = getattr(self, "_root_variants", None)
+        if cached is not None:
+            return cached
         roots = {}
         for obj in self.env.objects:
             if obj.type.name != "Animator":
@@ -150,8 +172,22 @@ class Extractor:
             if tr["m_Father"]["m_PathID"] != 0:
                 continue      # 只要 prefab 根：父节点为空的才收
             go = self.byid[go_id].read_typetree()
-            roots.setdefault(go.get("m_Name", ""), (ctrl_id, tr_id))
+            roots.setdefault(go.get("m_Name", ""), []).append((go_id, ctrl_id, tr_id))
+        self._root_variants = roots
         return roots
+
+    def root_prefabs(self):
+        """根 prefab 名 → (AnimatorController pathId, 根 Transform pathId)；同名取第一个。"""
+        return {name: (v[0][1], v[0][2])
+                for name, v in self.root_prefab_variants().items()}
+
+    def root_prefab_by_go(self, go_id):
+        """根 GameObject pathId → (AnimatorController pathId, 根 Transform pathId)。"""
+        for _name, variants in self.root_prefab_variants().items():
+            for go, ctrl, tr in variants:
+                if go == go_id:
+                    return (ctrl, tr)
+        return None
 
     def hierarchy(self, tr_id):
         """返回（节点列表, 绑定 path hash → 完整路径）。
@@ -625,6 +661,34 @@ def main():
                 json.dump(rig, fh, ensure_ascii=False)
             new_parts += write_parts(ex, used_sprites(rig), index)
             manifest.setdefault("props", {})[entity] = entity
+        done.append(entity)
+
+    for entity, prefab, root_go in REPAIRS:
+        if not wanted(entity):
+            continue
+        root = ex.byid.get(root_go)
+        got_name = root.read_typetree().get("m_Name", "") if root is not None else ""
+        if got_name != prefab:
+            print("MISS %-18s prefab 根 %s 现在是 %s（APK 换版后 pathId 失效？）" % (
+                entity, root_go, got_name or "空"))
+            continue
+        hit = ex.root_prefab_by_go(root_go)
+        if not hit:
+            print("MISS %-18s %s 没有 Animator 根" % (entity, prefab))
+            continue
+        rig = export_entity(ex, entity, hit[0], hit[1])
+        if rig is None:
+            print("MISS %-18s %s（节点上没有贴图）" % (entity, prefab))
+            continue
+        print("fix  %-18s parts=%-3d states=%-46s clips=%d ← %s#%s" % (
+            entity, len(rig["parts"]), ",".join(sorted(rig["states"])),
+            len(rig["clips"]), prefab, root_go))
+        if args.write:
+            with open(os.path.join(RIGS, entity + ".json"), "w", encoding="utf-8") as fh:
+                json.dump(rig, fh, ensure_ascii=False)
+            new_parts += write_parts(ex, used_sprites(rig), index)
+            kind = "zombies" if any(k in entity for k in ZOMBIE_HINT) else "plants"
+            manifest.setdefault(kind, {})[entity] = entity
         done.append(entity)
 
     if args.write and done:

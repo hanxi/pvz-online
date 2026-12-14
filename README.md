@@ -364,6 +364,11 @@ python3 tools/import_apk_rigs.py --write       # 落盘，之后 make assets rig
 `tools/decode_curves.py`，与仓内其余骨架同一口径）；`SuperFume` 在 APK 里没有
 Animator，只能导 rest pose（静态姿势，不播动画）。
 
+客户端会把普通/火爆/魅惑/铁质等变体注册成**同一个 prefab 名**（如 `GatlingPeaPrefab`
+3 套、`MelonpultPrefab` 4 套）。`REPAIRS` 表按 prefab 根 GameObject 的 pathId 精确
+指定要导的那一套，`--only <实体> --write` 可只重导受影响骨架；换 APK 后要重新枚举
+同名变体并用卡面立绘核对 pathId。
+
 ## 致谢
 
 感谢融合版 Wiki 的维护者整理植物、僵尸与玩法资料，为本项目的规则核对提供参考。
