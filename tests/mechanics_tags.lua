@@ -65,10 +65,17 @@ end
 H.section("战吼")
 do
 	local w = world("Day", { "DarkThreePeater" })
-	local zombie = z(w, "NormalZombie", 1, 5)
-	H.plant(w, "DarkThreePeater", 2, 1)
-	H.check("战吼后本行减速", zombie.slow_timer and zombie.slow_timer > 2,
-		tostring(zombie.slow_timer))
+	local center = z(w, "NormalZombie", 2, 5)
+	local above = z(w, "DriverZombie", 1, 5)
+	local below = z(w, "NormalZombie", 3, 5)
+	local away = z(w, "NormalZombie", 4, 5)
+	w:set_feature(6, 1, "ice", 30)
+	w:set_feature(6, 4, "ice", 30)
+	local plant = H.plant(w, "DarkThreePeater", 2, 2)
+	H.check("焦黑三线的战吼对三行结算火线，保留射手和隔行目标",
+		center.state == "die" and above.state == "die" and below.state == "die"
+		and away.state == "walk" and w:plant_at(2, 2) == plant and H.has_event(w, "battlecry"))
+	H.check("焦黑三线火线清除范围内的冰道", not w:feature_at(6, 1) and w:feature_at(6, 4))
 end
 
 H.section("大招")

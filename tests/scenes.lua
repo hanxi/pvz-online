@@ -2638,46 +2638,7 @@ do
 		check("重启后缠绕水草仍在可选卡池", Save.adventure_cleared() == 21 and Adventure.cards(21)[43].kind == "Tanglekelp")
 	end
 
-	local function late_pool_defense(w, prefer_spikes)
-		if w.kelp_demo or w.kelp_lesson_until then
-			return
-		end
-		local car_in_play = false
-		for _, zombie in ipairs(w.zombies) do
-			local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
-			if zombie.state ~= "die" then
-				if zombie.kind == "DriverZombie" or zombie.kind == "SuperDriver" then
-					if prefer_spikes then
-						for _, plant in ipairs(w.plants) do
-							if (plant.kind == "Caltrop" or plant.kind == "SpikeRock")
-								and plant.row == zombie.row and plant.x < zombie.x then
-								goto next_zombie
-							end
-						end
-					end
-					car_in_play = true
-					if col and w:plant(col, row, "Caltrop") then
-						return
-					end
-					for cell = 1, 4 do
-						if w:plant(cell, zombie.row, "Jalapeno") then
-							return
-						end
-					end
-				elseif col and (zombie.kind == "SubmarineZombie" or zombie.kind == "Dolphinrider" or col <= 4 and zombie.in_water)
-					and w:plant(col, row, "Tanglekelp") then
-					return
-				elseif col and (zombie.kind == "PolevaulterZombie" or zombie.kind == "DoorZombie")
-					and w:plant(col, row, "Squash") then
-					return
-				end
-			end
-			::next_zombie::
-		end
-		if not car_in_play or w.sun >= 225 then
-			pool_defense(w)
-		end
-	end
+	local PoolAdventure = require "tests.lib.pool_adventure"
 	for offset, reward in ipairs({ "Jalapeno", "Caltrop", "TorchWood" }) do
 		local stage = 21 + offset
 		local select = setmetatable({}, { __index = SeedSelect })
@@ -2807,7 +2768,7 @@ do
 		local battle = setmetatable({}, { __index = Battle })
 		battle:enter(app, { adventure_stage = stage, picks = picks })
 		local w = assert(battle.world)
-		check(("冒险第 %d 关配置四面旗"):format(stage), flag_count(w) == 4 and w.sun == 300)
+		check(("冒险第 %d 关配置四十波、四面旗"):format(stage), #w.level.waves == 40 and flag_count(w) == 4 and w.sun == 300)
 		if stage == 25 then
 			check("第 25 关从空草坪开始，火炬树桩可选", #w.plants == 0
 				and w.level.card_slots[9].kind == "TorchWood")
@@ -2849,18 +2810,24 @@ do
 			local spikes = w:plant_at(6, 5)
 			check("第 26 关使用解锁卡片升级自己种下的地刺",
 				spikes and spikes.kind == "SpikeRock" and w.sun == 75)
-		end
-		local punctured = false
-		finish_adventure(battle, nil, function(world)
-			late_pool_defense(world, stage == 26)
-			if stage == 26 and not punctured then
-				local spikes = world:plant_at(6, 5)
-				punctured = spikes and spikes.kind == "SpikeRock" and spikes.hp == 400
+			w:spawn_wave { list = { "DriverZombie" }, rows = { 5 } }
+			local car = w.zombies[1]
+			car.x = w.board:col_center(6) + w.board.cw / 2
+			for _ = 1, 2 * 60 do
+				battle.host:advance()
+				if car.state == "die" then break end
 			end
-		end)
-		if stage == 26 then
-			check("第 26 关波次中的雪橇车触发地刺王扎胎并扣 50 韧性", punctured)
+			check("第 26 关地刺王扎破雪橇车轮胎并扣 50 韧性", car.state == "die" and spikes.hp == 400)
 		end
+		for _, index in ipairs(PoolAdventure.picks(stage, false)) do
+			click_button(select, select.options[index])
+		end
+		click_button(select, select.buttons[#select.buttons])
+		battle:enter(app, SWITCH.params)
+		w = battle.world
+		finish_adventure(battle, nil, function(world)
+			PoolAdventure.defend_pick_stage(world, stage)
+		end)
 		local reward = stage == 25 and "SpikeRock" or nil
 		check(("冒险第 %d 关清场、奖励及进度结算"):format(stage),
 			w.state == "won" and first_reward(battle) == reward and Save.adventure_cleared() == stage, w.state)
@@ -2876,7 +2843,8 @@ do
 	local belt_battle = setmetatable({}, { __index = Battle })
 	belt_battle:enter(app, SWITCH.params)
 	local belt_world = belt_battle.world
-	check("第 27 关有四次旗波且最后一次收官", flag_count(belt_world) == 4
+	check("第 27 关有四十波、四次旗波且最后一次收官",
+		#belt_world.level.waves == 40 and flag_count(belt_world) == 4
 		and belt_world.level.waves[#belt_world.level.waves].big
 		and belt_world.level.waves[#belt_world.level.waves].final)
 	local belt_enemies = {}
@@ -2959,45 +2927,10 @@ do
 	click_button(belt_battle, belt_battle.result_buttons[2])
 	check("传送带失败可返回主菜单", SWITCH and SWITCH.name == "main_menu")
 
-	local function conveyor_defense(w)
-		for _, zombie in ipairs(w.zombies) do
-			if zombie.state ~= "die" then
-				local col, row = w.board:cell_at(zombie.x - 55, zombie.y - 1)
-				if (zombie.kind == "DriverZombie" or zombie.kind == "SuperDriver")
-					and (col and w:plant(col, row, "Caltrop") or w:plant(1, zombie.row, "Jalapeno")) then
-					return
-				elseif col then
-					if zombie.in_water and w:plant(col, row, "Tanglekelp") then
-						return
-					elseif w:plant(col, row, "Squash") then
-						return
-					end
-				end
-			end
-		end
-		for _, row in ipairs({ 2, 3, 4, 5, 6, 1 }) do
-			for col = 2, 4 do
-				if w:plant(col, row, "ThreePeater") then
-					return
-				elseif w:plant(col, row, "LilyPad") then
-					return
-				end
-			end
-		end
-		if #w.conveyor.items == w.level.conveyor.capacity then
-			for _, kind in ipairs(w.conveyor.items) do
-				for row = 1, w.board.rows do
-					if w:plant(7, row, kind) or w:plant(8, row, kind) then
-						return
-					end
-				end
-			end
-		end
-	end
 	belt_battle:enter(app, { adventure_stage = 27 })
 	local scholar_roared = false
 	finish_adventure(belt_battle, nil, function(w)
-		conveyor_defense(w)
+		PoolAdventure.defend_conveyor(w)
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.kind == "ElitePaperZombie" and zombie.scholar_angry then
 				scholar_roared = true
@@ -4881,6 +4814,36 @@ do
 		check(("二周目第 %d 关从选卡入场并打完 %d 波，通关进度已保存"):format(stage, wave_count),
 			battle.adventure_stage == stage and world.state == "won" and #world.level.waves == wave_count
 			and world.next_wave == wave_count + 1
+			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, world.state)
+		Save.reset()
+	end
+	for stage = 25, 27 do
+		local picker = setmetatable({}, { __index = SeedSelect })
+		SWITCH = nil
+		picker:enter(app, { adventure_stage = stage })
+		if stage ~= 27 then
+			picker:frame(app, 0)
+			for _, index in ipairs(PoolAdventure.picks(stage, true)) do
+				click_button(picker, picker.options[index])
+			end
+			click_button(picker, picker.buttons[#picker.buttons])
+		else
+			check("二周目第 27 关仍直接进入传送带",
+				SWITCH and SWITCH.name == "battle" and not SWITCH.params.picks)
+		end
+		local battle = setmetatable({}, { __index = Battle })
+		battle:enter(app, SWITCH.params)
+		finish_adventure(battle, nil, function(world)
+			if stage == 27 then
+				PoolAdventure.defend_conveyor(world)
+			else
+				PoolAdventure.defend_pick_stage(world, stage)
+			end
+		end)
+		local world = battle.world
+		check(("二周目第 %d 关打完五十波后保存且不重复解锁"):format(stage),
+			battle.adventure_stage == stage and world.state == "won" and #world.level.waves == 50
+			and world.next_wave == 51 and flag_count(world) == 5
 			and not battle.adventure_rewards and Save.adventure_cleared() == 45 + stage, world.state)
 		Save.reset()
 	end

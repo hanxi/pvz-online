@@ -301,18 +301,9 @@ local function twenty_fifth_lawn()
 	return {
 		sun = 300,
 		seed = 20270102,
-		waves = {
-			{ at = 17, list = { "ConeZombie" }, rows = { 2 } },
-			{ at = 39, list = { "NormalZombie", "NormalZombie" }, rows = { 3, 6 } },
-			{ at = 62, list = { "FlagZombie", "DoorZombie", "ConeZombie" }, rows = { 1, 2, 4 }, big = true },
-			{ at = 86, list = { "SubmarineZombie", "DrownZombie" }, rows = { 3, 5 } },
-			{ at = 111, list = { "FlagZombie", "BucketZombie", "NormalZombie" }, rows = { 5, 4, 1 }, big = true },
-			{ at = 135, list = { "SuperDriver", "ConeZombie" }, rows = { 6, 4 } },
-			{ at = 158, list = { "FlagZombie", "DoorZombie", "BucketZombie" }, rows = { 6, 2, 1 }, big = true },
-			{ at = 187, list = { "SubmarineZombie", "DrownZombie" }, rows = { 4, 5 } },
-			{ at = 220, list = { "FlagZombie", "SubmarineZombie", "BucketZombie", "NormalZombie", "DoorZombie" },
-				rows = { 1, 3, 6, 4, 2 }, big = true, final = true },
-		},
+		wave_count = 40,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie",
+			"SubmarineZombie", "SuperDriver", "DrownZombie" },
 	}
 end
 
@@ -320,18 +311,9 @@ local function twenty_sixth_lawn()
 	return {
 		sun = 300,
 		seed = 20270103,
-		waves = {
-			{ at = 19, list = { "NormalZombie", "ConeZombie" }, rows = { 2, 3 } },
-			{ at = 42, list = { "DriverZombie", "ConeZombie" }, rows = { 5, 1 } },
-			{ at = 69, list = { "FlagZombie", "NormalZombie", "BucketZombie" }, rows = { 2, 4, 6 }, big = true },
-			{ at = 95, list = { "SuperDriver", "NormalZombie" }, rows = { 5, 3 } },
-			{ at = 121, list = { "FlagZombie", "SubmarineZombie", "ConeZombie" }, rows = { 1, 4, 2 }, big = true },
-			{ at = 146, list = { "DriverZombie", "ConeZombie" }, rows = { 2, 4 } },
-			{ at = 168, list = { "FlagZombie", "BucketZombie", "SubmarineZombie" }, rows = { 6, 5, 3 }, big = true },
-			{ at = 194, list = { "DriverZombie", "DrownZombie" }, rows = { 5, 1 } },
-			{ at = 226, list = { "FlagZombie", "SubmarineZombie", "ConeZombie", "BucketZombie" },
-				rows = { 2, 4, 3, 6 }, big = true, final = true },
-		},
+		wave_count = 40,
+		wave_pool = { "NormalZombie", "ConeZombie", "BucketZombie", "DriverZombie",
+			"SubmarineZombie", "SuperDriver", "DrownZombie" },
 	}
 end
 
@@ -343,21 +325,9 @@ local function twenty_seventh_lawn()
 			"LilyPad", "LilyPad", "Squash", "ThreePeater", "ThreePeater",
 			"TorchWood", "Jalapeno", "Caltrop", "Tanglekelp", "WallNut",
 		} },
-		waves = {
-			{ at = 27, list = { "NormalZombie" }, rows = { 2 } },
-			{ at = 48, list = { "ConeZombie", "NormalZombie" }, rows = { 3, 4 } },
-			{ at = 71, list = { "DriverZombie", "NormalZombie" }, rows = { 5, 6 } },
-			{ at = 97, list = { "FlagZombie", "SnorkleZombie", "NormalZombie" }, rows = { 2, 4, 1 }, big = true },
-			{ at = 126, list = { "Dolphinrider", "ElitePaperZombie" }, rows = { 3, 5 } },
-			{ at = 153, list = { "FlagZombie", "DriverZombie", "ConeZombie", "SnorkleZombie" },
-				rows = { 1, 6, 2, 3 }, big = true },
-			{ at = 182, list = { "SubmarineZombie", "SuperDriver" }, rows = { 4, 6 } },
-			{ at = 210, list = { "FlagZombie", "Dolphinrider", "SnorkleZombie", "ConeZombie", "DrownZombie" },
-				rows = { 5, 4, 3, 6, 1 }, big = true },
-			{ at = 235, list = { "ConeZombie", "SnorkleZombie", "DriverZombie" }, rows = { 2, 4, 1 } },
-			{ at = 267, list = { "FlagZombie", "DriverZombie", "Dolphinrider", "SnorkleZombie", "ConeZombie" },
-				rows = { 2, 5, 3, 4, 6 }, big = true, final = true },
-		},
+		wave_count = 40,
+		wave_pool = { "NormalZombie", "ConeZombie", "Dolphinrider", "DriverZombie", "SubmarineZombie",
+			"ElitePaperZombie", "DrownZombie", "SuperDriver", "SnorkleZombie" },
 	}
 end
 

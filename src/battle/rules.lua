@@ -129,6 +129,9 @@ Rules.lawn_fusions = {
 	WallNut = { CherryBomb = "CherryNut", PotatoMine = "PotatoNut", PeaShooter = "PeaNut" },
 	CherryBomb = { WallNut = "CherryNut" },
 	PotatoMine = { PeaShooter = "PeaMine", WallNut = "PotatoNut" },
+	ThreePeater = { Jalapeno = "DarkThreePeater", TorchWood = "ThreeTorch" },
+	Jalapeno = { ThreePeater = "DarkThreePeater" },
+	TorchWood = { ThreePeater = "ThreeTorch" },
 }
 
 if Units.rebuild() then

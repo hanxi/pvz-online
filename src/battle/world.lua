@@ -13,7 +13,8 @@ local config = require "src.config"
 -- 数据未生成时退化成空表，不影响老关卡开跑。
 local ok_evolve, EvolveData = pcall(require, "gen.data.evolve")
 local EVOLVE_NEXT = (ok_evolve and type(EvolveData) == "table" and EvolveData.next) or {}
-local FERTILIZER_UPGRADES = { WallNut = "TallNut", FumeShroom = "GloomShroom", Caltrop = "SpikeRock" }
+local FERTILIZER_UPGRADES = { WallNut = "TallNut", FumeShroom = "GloomShroom",
+	Caltrop = "SpikeRock", DarkThreePeater = "ThreePeater" }
 local ADVENTURE_FUSION = { Cactus = "Plantern", Plantern = "Cactus" }
 local BALLOON_GROUND_ARMOR = { BalloonZombie = 0, IronBalloonZombie = 2200 }
 local POGO_ZOMBIES = { PogoZombie = true, SuperPogoZombie = true }
@@ -49,7 +50,7 @@ local CRUSH_DAMAGE_SPIKES = {
 }
 local TORCH_PEAS = {
 	PeaShooter = true, ThreePeater = true, DoubleShooter = true, GatlingPea = true,
-	SplitPea = true, SnowPea = true, PeaSunflower = true,
+	SplitPea = true, SnowPea = true, PeaSunflower = true, DarkThreePeater = true,
 }
 local PEA_VOLLEY = { DoubleShooter = 2, GatlingPea = 4 }
 
@@ -940,6 +941,9 @@ local function upgrade_plant(self, existing, kind)
 		self.grid[key] = plant
 	end
 	emit(self, { type = "upgrade", from = existing.kind, to = kind, col = col, row = row })
+	if kind == "DarkThreePeater" then
+		self:trigger_battlecry(plant, def)
+	end
 	return plant
 end
 
@@ -2723,18 +2727,55 @@ local function blow_field(self, include_charmed)
 	end
 end
 
+function World:clear_row_ice(row)
+	for col = 1, self.board.cols do
+		local key = col * 100 + row
+		local feature = self.features[key]
+		if feature and feature.kind == "ice" then
+			self.features[key] = nil
+		end
+	end
+end
+
+function World:jalapeno_fire(row, x, kind, damage)
+	apply_bowling_element(self, "fire", row)
+	for _, zombie in ipairs(zombies_in_row(self, row)) do
+		thaw_zombie(zombie)
+		if zombie.kind == "DriverZombie" or zombie.kind == "SuperDriver" or zombie.kind == "JacksonDriver" then
+			kill_zombie(self, zombie, "row")
+		elseif zombie.kind == "TallIceNutZombie" then
+			-- 火线按寒冰高坚果僵尸的最大本体与一类防具总和的三分之一结算。
+			damage_zombie(self, zombie, zombie.max_hp // 3, "row")
+		elseif zombie.hp - zombie.armor_hp <= damage and not World.scholar_protected(zombie) then
+			kill_zombie(self, zombie, "ash")
+		else
+			damage_zombie(self, zombie, damage, "row")
+		end
+	end
+	local y = self.board:row_bottom(row)
+	emit(self, { type = "explode", x = x, y = y })
+	for key, ladder in pairs(self.ladders) do
+		if ladder.row == row then self.ladders[key] = nil end
+	end
+	self:clear_row_ice(row)
+	emit(self, { type = "instant", effect = "row", kind = kind, row = row, x = x, y = y })
+end
+
 function World:trigger_instant(plant, def)
 	if plant.kind == "Blover" then
 		blow_field(self, false)
+		self:remove_plant(plant)
+		return
+	elseif plant.kind == "Jalapeno" then
+		self:jalapeno_fire(plant.row, plant.x, plant.kind, def.explode or 1800)
 		self:remove_plant(plant)
 		return
 	end
 	local effect = def.effect or "bomb"
 	local doom = plant.kind == "DoomShroom"
 	local ice = plant.kind == "IceShroom"
-	local jalapeno = plant.kind == "Jalapeno"
-	if ice or jalapeno then
-		apply_bowling_element(self, ice and "ice" or "fire", plant.row)
+	if ice then
+		apply_bowling_element(self, "ice", plant.row)
 	end
 	local targets = {}
 	local damage = def.explode or 1800
@@ -2772,15 +2813,7 @@ function World:trigger_instant(plant, def)
 	end
 
 	for _, z in ipairs(targets) do
-		if jalapeno then
-			thaw_zombie(z)
-		end
-		if jalapeno and (z.kind == "DriverZombie" or z.kind == "SuperDriver" or z.kind == "JacksonDriver") then
-			kill_zombie(self, z, "row")
-		elseif jalapeno and z.kind == "TallIceNutZombie" then
-			-- 火线对寒冰高坚果僵尸按最大本体与一类防具总和的三分之一结算。
-			damage_zombie(self, z, z.max_hp // 3, effect)
-		elseif (doom or jalapeno) and z.hp - z.armor_hp <= damage and not World.scholar_protected(z) then
+		if doom and z.hp - z.armor_hp <= damage and not World.scholar_protected(z) then
 			kill_zombie(self, z, "ash")
 		elseif damage > 0 and not (ice and z.flying) then
 			damage_zombie(self, z, damage, effect)
@@ -2831,12 +2864,7 @@ function World:trigger_instant(plant, def)
 			self:dye_lily(lily, "DoomShroom")
 		end
 	elseif effect == "row" then
-		for col = 1, self.board.cols do
-			local feature = self.features[col * 100 + plant.row]
-			if feature and feature.kind == "ice" then
-				self.features[col * 100 + plant.row] = nil
-			end
-		end
+		self:clear_row_ice(plant.row)
 	end
 	emit(self, { type = "instant", effect = effect, kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
 	self:remove_plant(plant)
@@ -4842,6 +4870,14 @@ function World:trigger_battlecry(plant, def)
 	if not def.battlecry or plant.asleep then
 		return
 	end
+	if plant.kind == "DarkThreePeater" then
+		local damage = Rules.plants.Jalapeno.explode or 1800
+		for row = math.max(1, plant.row - 1), math.min(self.board.rows, plant.row + 1) do
+			self:jalapeno_fire(row, plant.x, plant.kind, damage)
+		end
+		emit(self, { type = "battlecry", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+		return
+	end
 	local targets = zombies_in_row(self, plant.row)
 	for _, z in ipairs(targets) do
 		if not z.freeze_timer or z.freeze_timer <= 0 then
@@ -5275,34 +5311,69 @@ function World:explode(plant, def)
 	self:remove_plant(plant)
 end
 
-local function pass_torchwood(projectile, row, start_x, end_x, direction)
-	if not row or not projectile.can_ignite or projectile.kind == "firepea" then
-		return
-	end
-	-- 同一小步内离枪口最近的树桩先处理，保留冰豆融化与过第二株点燃的顺序。
-	local first, second
-	for j = 1, row.n do
-		local plant = row[j]
-		local offset = (plant.x - start_x) * direction
-		if plant.kind == "TorchWood" and not plant._removed and plant.hp > 0
-			and offset > 0 and (end_x - plant.x) * direction >= 0 then
-			if not first or offset < first then
-				first, second = offset, first
-			elseif offset ~= first and (not second or offset < second) then
-				second = offset
+do
+	local function crossed_torch(row, start_x, end_x, direction, kind)
+		local nearest
+		for j = 1, row.n do
+			local plant = row[j]
+			if (plant.kind == "TorchWood" or kind == "pea" and plant.kind == "ThreeTorch")
+				and not plant._removed and plant.hp > 0 and (plant.x - start_x) * direction > 0
+				and (end_x - plant.x) * direction >= 0
+				and (not nearest or (plant.x - nearest.x) * direction < 0) then
+				nearest = plant
 			end
 		end
+		return nearest
 	end
-	if first and projectile.kind == "snow" then
-		projectile.kind = "pea"
-		projectile.dmg = 20
-		projectile.slow = nil
-		projectile.freeze_value = nil
-		first = second
-	end
-	if first and projectile.kind == "pea" then
-		projectile.kind = "firepea"
-		projectile.dmg = projectile.dmg + 20
+
+	function World:pass_torchwood(projectile, row, start_x, end_x, direction)
+		if not row or not projectile.can_ignite or projectile.kind == "firepea" then
+			return
+		end
+		-- 同一小步内先融化冰豌豆，再检查是否经过了下一株树桩。
+		if projectile.kind == "snow" then
+			local torch = crossed_torch(row, start_x, end_x, direction, "snow")
+			if not torch then return end
+			projectile.kind = "pea"
+			projectile.dmg = 20
+			projectile.slow = nil
+			projectile.freeze_value = nil
+			start_x = torch.x
+		end
+		if projectile.kind ~= "pea" then return end
+		local torch = crossed_torch(row, start_x, end_x, direction, "pea")
+		if not torch then return end
+		if torch.kind == "TorchWood" then
+			projectile.kind, projectile.dmg = "firepea", projectile.dmg + 20
+			return
+		end
+
+		-- 三线火炬依次发送本行、两侧、三行。越界的侧发改从本行前方出膛。
+		local phase = torch.torch_phase or 0
+		torch.torch_phase = (phase + 1) % 3
+		local unit = self.board.cw / 1.35
+		local function split(row_index)
+			local shot = {}
+			for key, value in pairs(projectile) do shot[key] = value end
+			shot.id, shot.kind, shot.dmg = self.next_id, "firepea", projectile.dmg + 20
+			shot.x, shot.y, shot.row = torch.x, self.board:row_bottom(torch.row) - unit, torch.row
+			shot.threepeater_y = nil
+			shot.hits = nil
+			if row_index < 1 or row_index > self.board.rows then
+				shot.x = shot.x + 0.5 * unit
+			elseif row_index ~= torch.row then
+				shot.row = row_index
+				shot.threepeater_y = self.board:row_bottom(row_index) - unit
+			end
+			self.next_id = self.next_id + 1
+			self.projectiles[#self.projectiles + 1] = shot
+		end
+		if phase ~= 1 then split(torch.row) end
+		if phase ~= 0 then
+			split(torch.row - 1)
+			split(torch.row + 1)
+		end
+		return true
 	end
 end
 
@@ -5852,8 +5923,9 @@ function World:update_projectiles(dt)
 				table.remove(self.projectiles, i)
 				goto next_projectile
 			end
-			if in_lane then
-				pass_torchwood(p, plant_rows[p.row], start_x, end_x, dir)
+			if in_lane and self:pass_torchwood(p, plant_rows[p.row], start_x, end_x, dir) then
+				table.remove(self.projectiles, i)
+				goto next_projectile
 			end
 			if hit then
 				p.hits = p.hits or {}
@@ -7387,6 +7459,7 @@ function World:hash()
 		mix(p.armed and 1 or 0)
 		if p.kind == "PotatoNut" then mix(p.potato_nut_cracks or 0) end
 		if p.kind == "PeaMine" then mix(q(p.arm_timer)) end
+		if p.kind == "ThreeTorch" then mix(p.torch_phase or 0) end
 		mix(q(p.chew_cd))
 		if p.magnet_timer then
 			mix(q(p.magnet_timer))

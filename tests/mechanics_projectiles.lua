@@ -791,6 +791,28 @@ do
 		and not target.cold and target.freeze_value == 0)
 end
 do
+	local w = world()
+	local torch = w:place_preplant { id = "ThreeTorch", col = 4, row = 1 }
+	local function crossing(kind)
+		w.projectiles = { { kind = kind, row = 1, can_ignite = true, dmg = 25,
+			x = torch.x - 1, y = torch.y - 45 } }
+		w:update_projectiles(1 / 60)
+		return w.projectiles
+	end
+	local shots = crossing("snow")
+	H.check("三线火炬让冰豆直接通过", #shots == 1 and shots[1].kind == "snow" and not torch.torch_phase)
+	shots = crossing("pea")
+	H.check("三线火炬第一发在本行点燃并加二十伤害",
+		#shots == 1 and shots[1].row == 1 and shots[1].kind == "firepea" and shots[1].dmg == 45)
+	shots = crossing("pea")
+	H.check("三线火炬第二发只分到两侧，越界侧从本行前方发射",
+		#shots == 2 and shots[1].row == 1 and shots[1].x > torch.x and shots[2].row == 2
+		and shots[2].threepeater_y and shots[2].dmg == 45)
+	shots = crossing("pea")
+	H.check("三线火炬第三发覆盖三行后重置计数",
+		#shots == 3 and shots[1].row == 1 and shots[1].x == torch.x and torch.torch_phase == 0)
+end
+do
 	local w, shooter, shield = torch_lane("PeaShooter", "DoorZombie")
 	local behind = H.spawn(w, "NormalZombie", 3)
 	behind.x = shield.x + 30
