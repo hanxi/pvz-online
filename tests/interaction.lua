@@ -2860,6 +2860,45 @@ do
 	end
 end
 
+do
+	local level = H.level { scene = "Roof", deck = { "Marigold" }, auto_sun = true }
+	level.adventure, level.money = true, 99990
+	local w = require("src.battle.world").new(level)
+	w:place_preplant { id = "Pot", col = 3, row = 2 }
+	w:place_preplant { id = "Marigold", col = 3, row = 2 }
+	local twin = H.plant(w, "Marigold", 3, 2)
+	H.check("第 42 关可在花盆上叠种双子金盏花", twin.kind == "TwinMarigold" and twin.on.kind == "Pot")
+	local dt, rolls = 1 / 60, { 21, 96 }
+	w.rng = function(limit)
+		if limit == 100 then return table.remove(rolls, 1) end
+		return 1
+	end
+	for _ = 1, 1199 do w:update_plants(dt) end
+	H.check("双子金盏花首轮等待二十秒", not twin.coin_release_left and #w.suns == 0)
+	w:update_plants(dt)
+	H.check("双子金盏花倒计时结束时开始发亮，下一轮最短十八秒",
+		twin.coin_timer == 18 and twin.production_bright_at == w.time and twin.coin_release_left == 0.5)
+	for _ = 1, 29 do w:update_plants(dt) end
+	H.eq("双子金盏花在发亮半秒前还没有出币", #w.suns, 0)
+	w:update_plants(dt)
+	local silver, diamond = w.suns[1], w.suns[2]
+	H.check("半秒后同帧掉落两枚各自抽样的钱币", #w.suns == 2 and silver.coin and diamond.coin
+		and silver.value == 100 and diamond.value == 1000 and #rolls == 0)
+	H.check("钱币尚在抛落时无法手动拾取", not w:click(silver.x, silver.y) and w.money == 99990)
+	local start_y = w.board:screen_y(silver.x, silver.y)
+	for _ = 1, 35 do w:update_suns(dt) end
+	H.check("第 35 帧钱币仍未越过落地线", silver.vy and diamond.vy and w.money == 99990)
+	w:update_suns(dt)
+	H.check("第 36 帧钱币越过落地线，仍未入账", not silver.vy and not diamond.vy and w.money == 99990)
+	H.near("屋顶位置换算保留钱币抛体的实际落点", w.board:screen_y(silver.x, silver.y),
+		start_y + 0.56 * w:adventure_sun_unit_y())
+	local x, scale = silver.x, silver.auto_scale
+	w:update_suns(dt)
+	H.check("落地后向钱币栏移动，远处保留原大小", silver.x > x and silver.auto_scale == scale)
+	H.tick(w, 1)
+	H.check("抵达后两枚钱币自动到账并按 99999 封顶", #w.suns == 0 and w.money == 99999)
+end
+
 H.section("巨人投掷小鬼")
 do
 	local function pea(w, zombie, damage)

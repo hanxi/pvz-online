@@ -4284,6 +4284,29 @@ do
 			battle:enter(app, params)
 			w = battle.world
 			battle.intro_active = false
+			local producer = w:place_preplant { id = "Marigold", col = 5, row = 3 }
+			producer.coin_timer = 1 / 60
+			for _ = 1, 31 do battle.host:advance() end
+			local config = require "src.config"
+			local text = require "src.ui.text"
+			local i18n = require "src.ui.i18n"
+			local draw_text, balance_text = text.draw
+			text.draw = function(batch, style, label, x, y, ...)
+				if x == config.money_hud.x and y == config.money_hud.y then balance_text = label end
+				return draw_text(batch, style, label, x, y, ...)
+			end
+			battle:frame(app, 0)
+			local coin = w.suns[1]
+			check("第 42 关钱币入场时 HUD 仍显示原余额", coin and coin.coin and coin.vy
+				and balance_text == i18n.t("battle.gold_money", 3000))
+			for _ = 1, 90 do battle.host:advance() end
+			battle:frame(app, 0)
+			text.draw = draw_text
+			check("第 42 关钱币无需点击，抵达后 HUD 显示新增余额", coin and #w.suns == 0
+				and w.money == 3000 + coin.value and balance_text == i18n.t("battle.gold_money", w.money))
+			battle:enter(app, params)
+			w = battle.world
+			battle.intro_active = false
 			local function coffee(col, row)
 				battle:key(app, 69, 1)
 				local x = w.board:col_center(col)

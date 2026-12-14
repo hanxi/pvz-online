@@ -128,13 +128,38 @@ if rigs.SunFlower then
 		return observed_brightness
 	end
 	check("产光倒计时到期时开始亮度脉冲，仍未生成阳光",
-		plant.sun_bright_at == world.time and #world.suns == 0)
+		plant.production_bright_at == world.time and #world.suns == 0)
 	check("十五帧后把 2.5 倍亮度提交给骨骼贴图",
 		draw_after(15) == 2.5 and #world.suns == 0)
 	check("第三十帧亮度达到 4，阳光在同一帧生成",
 		draw_after(15) == 4 and #world.suns == 1)
 	check("第四十五帧亮度回落至 2.5", draw_after(15) == 2.5)
 	check("第六十帧恢复普通贴图绘制", draw_after(15) == nil)
+end
+
+if rigs.Marigold and rigs.GoldPot then
+	local H = require "tests.lib.harness"
+	local level = H.level { scene = "Roof" }
+	level.adventure, level.money = true, 3000
+	local world = require("src.battle.world").new(level)
+	local flower = world:place_preplant { id = "Marigold", col = 3, row = 2 }
+	local pot = world:place_preplant { id = "GoldPot", col = 3, row = 2 }
+	flower.coin_timer, pot.coin_timer = 1 / 60, 1 / 60
+	local bright_actors = require("src.view.actors").new()
+	local batch = { layer = function() end, add = function() end }
+	local function draw_after(frames)
+		H.tick(world, frames / 60)
+		bright_actors:update(world, 1 / 60)
+		bright_actors:draw_plants(batch, world)
+		return bright_actors.plants[flower.id].rig.brightness, bright_actors.plants[pot.id].rig.brightness
+	end
+	local flower_bright, pot_bright = draw_after(16)
+	check("金盏花与金花盆出币前使用同一亮度曲线", flower_bright == 2.5 and pot_bright == 2.5 and #world.suns == 0)
+	flower_bright, pot_bright = draw_after(15)
+	check("金盏花与金花盆在亮度峰值时各产一枚钱币", flower_bright == 4 and pot_bright == 4
+		and #world.suns == 2 and world.suns[1].coin and world.suns[2].coin)
+	flower_bright, pot_bright = draw_after(30)
+	check("出币后的金盏花与金花盆恢复普通亮度", flower_bright == nil and pot_bright == nil)
 end
 
 do

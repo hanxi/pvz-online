@@ -1770,18 +1770,21 @@ function World:adventure_sun_unit_y()
 	return board.ch / row_height
 end
 
+function World:pop_adventure_resource(item)
+	-- 物件自身的横向初速不消耗出怪随机序列。
+	local sway = ((item.id * 1103515245 + 12345) % 3001) / 1500 - 1
+	local unit_y = self:adventure_sun_unit_y()
+	item.vx = sway * Rules.sun_pop_sway * self.board.cw / Rules.adventure_sun.grid_width
+	item.vy = -Rules.sun_pop_up * unit_y
+	item.ty = self.board:screen_y(item.x, item.y) + Rules.sun_pop_drop * unit_y
+end
+
 function World:spawn_adventure_sun(x, y, value, pop)
 	local rules = Rules.adventure_sun
 	local sun = self:spawn_sun(x, y, y, value)
 	sun.auto_scale = rules.scales[sun.value] or rules.scales[Rules.sky_sun_value]
 	if pop then
-		local board = self.board
-		local unit_y = self:adventure_sun_unit_y()
-		-- 只用物件 ID 抽取横向初速，保持同一种子与操作下的出怪随机序列。
-		local sway = ((sun.id * 1103515245 + 12345) % 3001) / 1500 - 1
-		sun.vx = sway * Rules.sun_pop_sway * board.cw / rules.grid_width
-		sun.vy = -Rules.sun_pop_up * unit_y
-		sun.ty = board:screen_y(x, y) + Rules.sun_pop_drop * unit_y
+		self:pop_adventure_resource(sun)
 	end
 	return sun
 end
@@ -1808,10 +1811,18 @@ end
 function World:spawn_plant_sun(plant, value, coin)
 	local board = self.board
 	local y = board:row_bottom(plant.row) - board.ch * 0.5
-	if self.level.adventure and not coin and not self.iz then
+	if self.level.adventure and not self.iz then
 		-- SetCoin 的默认起点是列中心、该行地面上方 1 Unity 单位。
 		y = y - Rules.adventure_sun.spawn_height * self:adventure_sun_unit_y()
-		return self:spawn_adventure_sun(board:col_center(plant.col), y, value, true)
+		local x = board:col_center(plant.col)
+		if not coin then return self:spawn_adventure_sun(x, y, value, true) end
+		local rules = Rules.adventure_coin
+		local item = self:spawn_sun(x, y, y, value)
+		item.coin = true
+		item.auto_scale = value == 25 and rules.small_scale or rules.base_scale
+		item.fly_speed = rules.fly_speed
+		self:pop_adventure_resource(item)
+		return item
 	end
 	local sun = self:spawn_sun(plant.x, y, y + board.ch * Rules.sun_pop_drop, value)
 	local sway = ((sun.id * 1103515245 + 12345) % 2001) / 1000 - 1   -- [-1, 1]
@@ -1838,7 +1849,7 @@ function World:collect(sun, arrived)
 		if self.suns[i] == sun then
 			table.remove(self.suns, i)
 			if sun.coin then
-				self.money = math.min(99999, self.money + sun.value)
+				self.money = math.min(Rules.adventure_coin.max_balance, self.money + sun.value)
 				emit(self, { type = "coin_collect", x = sun.x, y = sun.y, value = sun.value })
 				return true
 			end
@@ -5457,7 +5468,7 @@ function World:update_adventure_sun_production(plant, def, dt)
 			plant.production_timer = interval * (0.95 + (self.sun_rng(1001) - 1) / 10000)
 		end
 		plant.sun_release_left = 0.5
-		plant.sun_bright_at = self.time
+	plant.production_bright_at = self.time
 	end
 end
 
@@ -5609,7 +5620,9 @@ function World:update_plants(dt)
 			end
 		end
 		local def = Rules.plants[plant.kind]
-		local produces_money = self.money and (plant.kind == "Marigold" or plant.kind == "SilverPot" or plant.kind == "GoldPot")
+		local twin_marigold = plant.kind == "TwinMarigold"
+		local marigold = plant.kind == "Marigold" or twin_marigold
+		local produces_money = self.money and (marigold or plant.kind == "SilverPot" or plant.kind == "GoldPot")
 		if not def then
 			self:remove_plant(plant)
 		elseif plant.kind == "PresentZombie" and not self.iz then
@@ -5762,22 +5775,26 @@ function World:update_plants(dt)
 		end
 		if produces_money then
 			self.gold_tool = true
-			local marigold = plant.kind == "Marigold"
 			if plant.coin_release_left then
 				plant.coin_release_left = plant.coin_release_left - dt
 				if plant.coin_release_left <= 1e-9 then
 					plant.coin_release_left = nil
-					local roll = marigold and self.rng(100) or 0
-					local value = roll == 0 and 25 or roll <= 20 and 300 or roll <= 95 and 100 or 1000
-					self:spawn_plant_sun(plant, value, true)
+					local count = twin_marigold and 2 or 1
+					for _ = 1, count do
+						local roll = marigold and self.rng(100) or 0
+						local value = roll == 0 and 25 or roll <= 20 and 300 or roll <= 95 and 100 or 1000
+						self:spawn_plant_sun(plant, value, true)
+					end
 				end
 			end
-			plant.coin_timer = (plant.coin_timer or 25) - dt
+			local interval = def.produce or (twin_marigold and 20 or 25)
+			plant.coin_timer = (plant.coin_timer or interval) - dt
 			if plant.coin_timer <= 1e-9 then
 				-- 重新抽取下一周期，当前产物留到半秒后的出币帧。
 				local sample = (self.rng(1000001) - 1) / 1000000
-				plant.coin_timer = marigold and 23 + 4 * sample or 22.5 + 5 * sample
+				plant.coin_timer = marigold and interval - 2 + 4 * sample or interval * 0.9 + interval * 0.2 * sample
 				plant.coin_release_left = 0.5
+				plant.production_bright_at = self.time
 			end
 		end
 		if plant.anim_timer and plant.anim_timer > 0 then
@@ -8171,17 +8188,21 @@ function World:update_zombies(dt)
 	end
 end
 
+function World:advance_adventure_pop(item, y, unit_y, gravity, dt)
+	item.vy = item.vy + gravity * unit_y * dt
+	item.x = item.x + item.vx * dt
+	y = y + item.vy * dt
+	item.y = y - self.board:slope_offset(item.x)
+	-- 越过落地高度的这一帧保留抛体位置，从下一帧才向顶栏飞行。
+	if y > item.ty then item.vx, item.vy = nil, nil end
+end
+
 function World:advance_adventure_sun(sun, dt)
 	local board, rules, hud = self.board, Rules.adventure_sun, config.sun_hud
 	local unit_y = self:adventure_sun_unit_y()
 	local y = board:screen_y(sun.x, sun.y)
 	if sun.vy then
-		sun.vy = sun.vy + Rules.sun_pop_gravity * unit_y * dt
-		sun.x = sun.x + sun.vx * dt
-		y = y + sun.vy * dt
-		sun.y = y - board:slope_offset(sun.x)
-		-- 越过落地高度的这一帧保留抛体位置，从下一帧才向顶栏飞行。
-		if y > sun.ty then sun.vx, sun.vy = nil, nil end
+		self:advance_adventure_pop(sun, y, unit_y, Rules.sun_pop_gravity, dt)
 		return false
 	end
 	local dx, dy = hud.icon_x - sun.x, hud.icon_y - y
@@ -8196,11 +8217,38 @@ function World:advance_adventure_sun(sun, dt)
 	return sun.auto_scale <= rules.arrival_scale
 end
 
+function World:advance_adventure_coin(coin, dt)
+	local board, rules, hud = self.board, Rules.adventure_coin, config.money_hud
+	local unit_y = self:adventure_sun_unit_y()
+	local y = board:screen_y(coin.x, coin.y)
+	if coin.vy then
+		self:advance_adventure_pop(coin, y, unit_y, rules.gravity, dt)
+		return false
+	end
+	local dx, dy = hud.x + hud.w / 2 - coin.x, hud.y + hud.h / 2 - y
+	local ux, uy = dx * Rules.adventure_sun.grid_width / board.cw, dy / unit_y
+	local distance = math.sqrt(ux * ux + uy * uy)
+	if distance <= rules.slow_distance then
+		coin.fly_speed = math.max(0, coin.fly_speed - rules.deceleration * dt)
+		coin.auto_scale = coin.auto_scale - rules.shrink_rate * dt
+	end
+	local step = distance > 0 and math.min(1, coin.fly_speed * dt / distance) or 0
+	coin.x = coin.x + step * dx
+	coin.y = y + step * dy - board:slope_offset(coin.x)
+	return coin.auto_scale < rules.arrival_scale
+end
+
 function World:update_suns(dt)
 	for i = #self.suns, 1, -1 do
 		local sun = self.suns[i]
 		if sun.auto_scale then
-			if self:advance_adventure_sun(sun, dt) then
+			local arrived
+			if sun.coin then
+				arrived = self:advance_adventure_coin(sun, dt)
+			else
+				arrived = self:advance_adventure_sun(sun, dt)
+			end
+			if arrived then
 				self:collect(sun, true)
 			end
 			goto next_sun
@@ -8956,6 +9004,7 @@ function World:hash()
 		end
 		if self.money then
 			mix(s.coin and s.value or 0)
+			if s.fly_speed then mix(q(s.fly_speed)) end
 		end
 		if self.iz then
 			mix(s.value)

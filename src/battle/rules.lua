@@ -305,6 +305,7 @@ Rules.lawn_fusions = {
 	PeaShooter = { PeaShooter = "DoubleShooter", SunFlower = "PeaSunflower",
 		DoubleShooter = "SplitPea", SplitPea = "GatlingPea", PotatoMine = "PeaMine", WallNut = "PeaNut" },
 	SunFlower = { PeaShooter = "PeaSunflower" },
+	Marigold = { Marigold = "TwinMarigold" },
 	SmallPuff = { SunFlower = "SunShroom" },
 	DoubleShooter = { PeaShooter = "SplitPea", DoubleShooter = "GatlingPea" },
 	SplitPea = { PeaShooter = "GatlingPea" },
@@ -439,6 +440,17 @@ Rules.adventure_sun = {
 	shrink_distance = 1,
 	shrink_rate = 3,
 	scales = { [5] = 0.5, [15] = 0.75, [25] = 1.5, [50] = 2.5 },
+	arrival_scale = 0.3,
+}
+Rules.adventure_coin = {
+	max_balance = 99999,
+	base_scale = 1.7,
+	small_scale = 1.7 * 0.75,
+	gravity = 16,
+	fly_speed = 300,
+	slow_distance = 2,
+	deceleration = 20,
+	shrink_rate = 5,
 	arrival_scale = 0.3,
 }
 -- CoinSun.Start / PositionUpdate 的抛体参数。冒险按 Unity 单位换算，旧关卡按格换算。

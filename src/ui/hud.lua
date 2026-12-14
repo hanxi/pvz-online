@@ -37,7 +37,7 @@ local PANEL_TAIL = 26
 local SUN = config.sun_hud
 local FERTILIZER = { x = 1448, y = 22, w = 100, h = 64 }
 local HAMMER = { x = 1438, y = 92, w = 120, h = 38 }
-local GOLD = { x = 1567, y = 92, w = 326, h = 38 }
+local GOLD = config.money_hud
 -- 铲子/手套在暂停胶囊左侧；卡槽最多 11 张（到 x=1456）不打架。
 -- 图标用 APK 解包的正式切片（assets/fx/shovel、assets/fx/glove），由 battle_00 预载。
 local GLOVE = { x = 1564, y = 22, w = 100, h = 64 }

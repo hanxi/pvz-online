@@ -593,9 +593,9 @@ local function dense_position(plant, cw)
 	return plant.x, plant.y
 end
 
-local function sun_brightness(plant, time)
-	if not plant.sun_bright_at then return end
-	local step = math.floor((time - plant.sun_bright_at) * 60 + 1e-6)
+local function production_brightness(plant, time)
+	if not plant.production_bright_at then return end
+	local step = math.floor((time - plant.production_bright_at) * 60 + 1e-6)
 	if step > 0 and step < 60 then
 		return 4 - math.abs(step - 30) / 10
 	end
@@ -630,7 +630,7 @@ function Actors:draw_plants(batch, world, placeholder, cw)
 			y = y + (flight.y - y) * eased - lift
 		end
 		y = world.board:screen_y(x, y)
-		local brightness = sun_brightness(plant, world.time)
+		local brightness = production_brightness(plant, world.time)
 		if actor then
 			actor.rig.brightness = brightness
 			actor.rig:draw(batch, x, y)
