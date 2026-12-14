@@ -42,6 +42,17 @@
     "UltimateSunNut": "旧骨架是火爆版（贴图 UltimateJalaNut，红色）；改为根 GameObject 44245 的普通版（黄色）",
     "Pumpkin": "旧骨架是毁灭南瓜（贴图 DoomPumpkin，黑褐色）；改为根 GameObject 64037 的普通南瓜（橙色）"
   },
+  "fxFixes": {
+    "why": "命中特效不是整帧翻页，而是 ParticleSystem：UVModule 用 Sprite 模式列出精灵，InitialModule 给数量/寿命/速度/尺寸（尺寸 1→0 收回、重力 10u/s²、出生球 0.3u、实例缩放 0.5）。1u≈100px，所以粒子高度 = startSize*50px、初速 = startSpeed*50px/s；Sprite 模式下大小与精灵分辨率无关（星星原图只有 5~9px）。工具：tools/inspect_apk_effects.py（枚举/反查/导出），tools/inspect_il2cpp_calls.py（反查 Bullet_*.HitZombie 里的 SetParticle 枚举）。",
+    "PeaSplat": "6 颗 豌豆破裂_6/_5/_4（Sprite 16913/14126/17221，贴图 PeaSplat），尺寸 25px；_0.._3 星形爆裂帧没有被任何粒子系统引用，已删",
+    "SnowPeaSplat": "6 颗 SnowPea_splats_3..0，寿命 0.4s、尺寸 12.5px；旧实现是 4 帧翻页 ×2.4 倍",
+    "PuffSplat": "孢子 6 颗 PuffShroom_puff2；原图 21×21 只在 SpriteAtlas 里，导出用同名独立精灵 133×113。IL2CPP Bullet_puff.HitZombie → SetParticle(17)",
+    "StarSplat": "星星/黄油 6 颗 Star_particles_2..0，尺寸 25px；IL2CPP Bullet_star/Bullet_butter → SetParticle(44)",
+    "MelonSplat": "甜瓜 8 颗 Melonpult_particles_0，size 1.0→50px、初速 3u/s；IL2CPP Bullet_melon → SetParticle(55)",
+    "Splat_white": "玉米粒 6 颗 Cornpult_kernal（Splat_white）；旧实现回退绿色豌豆",
+    "cabbage": "IL2CPP Bullet_cabbage → SetParticle(0 = PeaSplat)，卷心菜用豌豆飞溅。仙人掌/篮球/点燃豌豆的类只转发 Bullet.HitZombie，静态反查拿不到枚举，暂按豌豆飞溅兜底；篮球单图已删",
+    "removed": "firepea/zpea 的橙色爆炸帧与 RedSplat（花瓶碎片）、melonSplat/butter/basketball 单图已删；点燃豌豆与僵尸豌豆改走豌豆飞溅"
+  },
   "fingerprint": "assets/assets.lock.json（每目录 files/bytes + 清单 sha256；素材变动后 make assets-update）",
   "fonts": "系统字体优先；工程内保留完整 NotoSansSC-Regular.ttf（SIL OFL）作为源，make font 按游戏文案裁成 build/fonts/NotoSansSC-Regular.ttf，只有裁后文件进 runtime",
   "fontSource": "https://github.com/google/fonts/tree/main/ofl/notosanssc （Noto Sans SC，SIL OFL 1.1；源文件为静态 Regular TTF）",

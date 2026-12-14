@@ -562,13 +562,64 @@ do
 		check("落地后数字同步", scene.sun_shown == scene.world.sun,
 			tostring(scene.sun_shown) .. "/" .. tostring(scene.world.sun))
 
-		-- 命中特效：寒冰必须走 snow 帧并放大，不能再小到看不见。
+		-- 命中特效：原版各 *Splat 都是 6 颗粒子，不是整帧翻页；寒冰尺寸 0.25u。
 		scene.fx = {}
 		scene:fx_from_event({ type = "hit", kind = "snow", x = 500, y = 400 })
-		check("寒冰命中生成特效", #scene.fx == 1 and scene.fx[1].kind == "snow",
+		check("寒冰命中生成 6 颗粒子", #scene.fx == 6 and scene.fx[1].kind == "hit_burst",
 			tostring(#scene.fx))
-		check("寒冰命中特效放大", scene.fx[1] and scene.fx[1].scale >= 2,
-			tostring(scene.fx[1] and scene.fx[1].scale))
+		check("寒冰粒子用 SnowPea_splats", scene.fx[1].art == "fx_particles_SnowPea_splats_3",
+			tostring(scene.fx[1].art))
+		check("寒冰粒子尺寸沿用原版 0.25u", scene.fx[1].cfg.size == 12.5,
+			tostring(scene.fx[1].cfg.size))
+		scene.fx = {}
+
+		-- 豌豆命中：PeaSplat 是 6 颗圆豌豆粒子飞溅，不是整帧爆炸图。
+		scene.fx = {}
+		scene:fx_from_event({ type = "hit", kind = "pea", x = 500, y = 400 })
+		check("豌豆命中生成 6 颗飞溅", #scene.fx == 6, tostring(#scene.fx))
+		local fast, arts = 0, {}
+		for _, e in ipairs(scene.fx) do
+			if e.kind == "hit_burst" and math.sqrt(e.vx * e.vx + e.vy * e.vy) > 100 then
+				fast = fast + 1
+			end
+			if e.art then
+				arts[e.art] = true
+			end
+		end
+		check("豌豆飞溅带初速", fast == 6, tostring(fast))
+		check("豌豆飞溅只用圆豌豆三帧", arts["fx_particles_peaSplat_6"]
+			and arts["fx_particles_peaSplat_5"] and arts["fx_particles_peaSplat_4"])
+		for _ = 1, 40 do
+			scene:frame(app, 0)
+		end
+		local left = 0
+		for _, e in ipairs(scene.fx) do
+			if e.kind == "hit_burst" then
+				left = left + 1
+			end
+		end
+		check("豌豆飞溅播完自己消失", left == 0, tostring(left))
+		scene.fx = {}
+
+		-- 星星与黄油都走 StarSplat（IL2CPP 里 Bullet_star/Bullet_butter 都传 44）。
+		scene.fx = {}
+		scene:fx_from_event({ type = "hit", kind = "star", x = 500, y = 400 })
+		check("星星命中用 StarSplat", #scene.fx == 6
+			and scene.fx[1].art == "fx_particles_Star_particles_2", tostring(scene.fx[1] and scene.fx[1].art))
+		scene.fx = {}
+		scene:fx_from_event({ type = "hit", kind = "butter", x = 500, y = 400 })
+		check("黄油命中用 StarSplat", #scene.fx == 6
+			and scene.fx[1].art == "fx_particles_Star_particles_2", tostring(scene.fx[1] and scene.fx[1].art))
+
+		-- 甜瓜/玉米：MelonSplat 8 颗（size 1.0），Splat_white 6 颗玉米粒。
+		scene.fx = {}
+		scene:fx_from_event({ type = "hit", kind = "melon", x = 500, y = 400 })
+		check("甜瓜命中生成 8 颗果肉", #scene.fx == 8 and scene.fx[1].cfg.size == 50,
+			tostring(#scene.fx))
+		scene.fx = {}
+		scene:fx_from_event({ type = "hit", kind = "kernel", x = 500, y = 400 })
+		check("玉米粒命中用 Cornpult_kernal", #scene.fx == 6
+			and scene.fx[1].art == "fx_particles_Cornpult_kernal", tostring(scene.fx[1] and scene.fx[1].art))
 		scene.fx = {}
 
 		-- 选卡后鼠标移动：手上实体要跟着光标画预览（骨架/立绘缺图时不能崩）

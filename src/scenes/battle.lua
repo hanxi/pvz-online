@@ -110,20 +110,12 @@ local ROLLING_ART = {
 local LADDER_ART = "p24022"
 local EQUIPMENT_ART = { machine = "p11441", bucket = "p16386", helmet = "p7352", ladder = LADDER_ART, door = "p15974" }
 -- 命中/枪口/爆炸特效帧（atlas 名与 assets/fx/particles 一致）
+-- 弹道命中大多不是整帧图，而是粒子系统，见下方 HIT_BURST；这里只留真正的翻页/单图。
 local FX_FRAMES = {
-	-- 豌豆命中用 APK 的 PeaSplat 帧（绿色汁液）；旧映射的 splat_0..4 是橙色爆炸帧。
-	pea = { "fx_particles_peaSplat_0", "fx_particles_peaSplat_1",
-		"fx_particles_peaSplat_2", "fx_particles_peaSplat_3" },
-	firepea = { "fx_particles_splat_1", "fx_particles_splat_2",
-		"fx_particles_splat_3", "fx_particles_splat_4" },
-	snow = { "fx_particles_SnowPea_splats_0", "fx_particles_SnowPea_splats_1",
-		"fx_particles_SnowPea_splats_2", "fx_particles_SnowPea_splats_3" },
-	zpea = { "fx_particles_RedSplat_0", "fx_particles_RedSplat_1", "fx_particles_RedSplat_2",
-		"fx_particles_RedSplat_3", "fx_particles_RedSplat_4" },
 	muzzle = { "fx_particles_muzzle" },
 	explode = { "fx_particles_ExplosionPowie", "fx_particles_ExplosionSpudow",
 		"fx_particles_ExplosionCloud" },
-	-- 阶段 5 表现层：冻/榨/魅惑/溅水/升级/瓜类命中都用现成粒子，不新增美术。
+	-- 阶段 5 表现层：冻/榨/魅惑/溅水/升级都用现成粒子，不新增美术。
 	-- 产阳光不在这里做特效：客户端是 Producer.SunBright 让花盘发亮（骨架只有 idle，
 	-- 没法重放），旧实现拿 sun.webp 黄球盖在植物脚底，既错位又把三层太阳遮住，已删。
 	freeze = { "fx_particles_freeze" },
@@ -131,11 +123,41 @@ local FX_FRAMES = {
 	charm = { "fx_particles_RedSplat_5", "fx_particles_RedSplat_6" },
 	splash = { "fx_particles_splash_2" },
 	flash = { "fx_particles_SunExplosionPowie" },
-	melon = { "fx_particles_melonSplat" },
-	butter = { "fx_particles_Cornpult_butter_splat" },
-	basketball = { "fx_particles_basketball" },
 	spike = { "fx_particles_hit" },
 }
+-- 命中粒子表：照 APK 各 *Splat 粒子系统（UVModule 的 Sprite 列表 + InitialModule）。
+-- 原版参数：出生球半径 0.3u、实例缩放 0.5、重力 10u/s²、尺寸 1→0；1u≈100px，
+-- 故尺寸 = startSize*50px、初速 = startSpeed*50px/s、重力 = 500px/s²。
+-- Sprite 模式下粒子大小由 startSize 决定，与精灵分辨率无关（星星原图只有 5~9px）。
+local HIT_BURST = {
+	pea = { art = { "fx_particles_peaSplat_6", "fx_particles_peaSplat_5",
+		"fx_particles_peaSplat_4" }, count = 6, life = 0.5, speed = 250, size = 25 },
+	snow = { art = { "fx_particles_SnowPea_splats_3", "fx_particles_SnowPea_splats_2",
+		"fx_particles_SnowPea_splats_1", "fx_particles_SnowPea_splats_0" },
+		count = 6, life = 0.4, speed = 250, size = 12.5 },
+	spore = { art = { "fx_particles_PuffShroom_puff2" }, count = 6, life = 0.5,
+		speed = 250, size = 25 },
+	star = { art = { "fx_particles_Star_particles_2", "fx_particles_Star_particles_1",
+		"fx_particles_Star_particles_0" }, count = 6, life = 0.5, speed = 250, size = 25 },
+	melon = { art = { "fx_particles_Melonpult_particles_0" }, count = 8, life = 0.5,
+		speed = 150, size = 50 },
+	kernel = { art = { "fx_particles_Cornpult_kernal" }, count = 6, life = 0.5,
+		speed = 250, size = 25 },
+}
+HIT_BURST.butter = HIT_BURST.star       -- IL2CPP Bullet_butter.HitZombie → SetParticle(44 = StarSplat)
+HIT_BURST.cabbage = HIT_BURST.pea       -- IL2CPP Bullet_cabbage.HitZombie → SetParticle(0 = PeaSplat)
+HIT_BURST.gold_cabbage = HIT_BURST.pea
+-- 以下几种客户端走 Bullet.HitZombie / ParticleManager 包装，静态反查拿不到枚举，
+-- 先按同类弹道兜底；要改准先用 tools/inspect_il2cpp_calls.py 跟一层包装方法。
+HIT_BURST.cactus = HIT_BURST.pea        -- Bullet_cactus 没直接调 SetParticle
+HIT_BURST.basketball = HIT_BURST.pea    -- Bullet_basketball 只转发 Bullet.HitPlant/HitZombie
+HIT_BURST.firepea = HIT_BURST.pea       -- Bullet_firePea 同样只转发；旧的橙色爆炸帧已删
+HIT_BURST.zpea = HIT_BURST.pea          -- 僵尸射出的也是豌豆
+HIT_BURST.sun_pea = HIT_BURST.pea
+-- 玉米炮/金瓜命中走 explode 事件（ExplosionPowie 那组帧），不配 burst；客户端
+-- Bullet_cannon 的 CannonSplat 与这里的 explode 是两套表现，未接入。
+local HIT_BURST_GRAVITY = 500
+local HIT_BURST_RADIUS = 15
 -- 入场：先左右扫一遍草坪，再播「准备 / 安放 / 开战」大字。
 -- PVZ_SKIP_INTRO=1 或自动打法（autotest/bench）下直接进入可操作状态。
 local INTRO_LEN = 3.6
@@ -392,6 +414,7 @@ function M:enter(app, params)
 	self.rewarded = false
 	self.fx = {}          -- 枪口/命中/爆炸的短命特效
 	self.fx_art = {}
+	self.fx_seq = 0       -- 命中特效序号：PeaSplat 粒子的确定性随机种子
 	self.sun_fly = {}     -- 收阳光的飞行表现（纯表现层，不参与帧同步）
 	self.sun_shown = self.world.sun   -- HUD 数字：飞行落地后再追上真实值
 	self.dirt = {}        -- 种植破土甩出的土块（抛物落地）
@@ -1255,6 +1278,37 @@ function M:spawn_fx(kind, x, y, scale, life)
 	}
 end
 
+-- 命中飞溅用固定种子的确定性随机：联机对打两边必须飞出同一把豌豆。
+-- self.fx_seq 每次命中自增，同一事件序号下重放结果一致。
+local function hit_rand(seq, salt)
+	return ((seq * 1103515245 + salt * 12345 + 7) % 997) / 997
+end
+
+-- 按 HIT_BURST 的粒子参数模拟一次命中：N 颗各自从半径 15px 球面飞散、受重力、末尾缩没。
+function M:spawn_hit_burst(kind, x, y)
+	local cfg = HIT_BURST[kind] or HIT_BURST.pea
+	local sy = self.board:screen_y(x, y)
+	self.fx_seq = (self.fx_seq or 0) + 1
+	local seq = self.fx_seq
+	for i = 1, cfg.count do
+		local a = hit_rand(seq, i * 2 - 1) * math.pi * 2
+		-- 出生点在半径 15px 的球面：位置沿法线飞出去，和原版 Sphere 发射一致。
+		local r = math.sqrt(hit_rand(seq, i * 2)) * HIT_BURST_RADIUS
+		self.fx[#self.fx + 1] = {
+			kind = "hit_burst",
+			cfg = cfg,
+			art = cfg.art[1 + (i - 1) % #cfg.art],
+			x = x + math.cos(a) * r,
+			y = sy + math.sin(a) * r,
+			vx = math.cos(a) * cfg.speed,
+			vy = math.sin(a) * cfg.speed,
+			t = 0, life = cfg.life,
+			-- frameOverTime 的 speedRange 0~1：每颗换图速度随机，慢的停在第一帧。
+			morph = hit_rand(seq, 100 + i),
+		}
+	end
+end
+
 local function fx_art(self, name)
 	local id = self.fx_art[name]
 	if id == nil then
@@ -1272,6 +1326,11 @@ local function update_fx(self, dt)
 	for i = #self.fx, 1, -1 do
 		local e = self.fx[i]
 		e.t = e.t + dt
+		if e.kind == "hit_burst" then
+			e.x = e.x + e.vx * dt
+			e.vy = e.vy + HIT_BURST_GRAVITY * dt
+			e.y = e.y + e.vy * dt
+		end
 		if e.t >= e.life then
 			table.remove(self.fx, i)
 		end
@@ -1301,6 +1360,24 @@ local function draw_fx(self, batch)
 				elseif e.kind == "explode" then
 					s = s * (1 + 0.8 * u)
 				end
+				batch:layer(s, e.x - iw * s / 2, e.y - ih * s / 2)
+				batch:add(icon, 0, 0)
+				batch:layer()
+			end
+		elseif e.kind == "hit_burst" then
+			local u = e.t / e.life
+			local art = e.cfg.art
+			local idx = 1
+			if #art > 1 then
+				idx = math.min(#art, math.floor(u * e.morph * #art) + 1)
+			end
+			local name = art[idx]
+			local icon = fx_art(self, name)
+			if icon then
+				local iw, ih = sprites.size(name)
+				-- 原版 size over lifetime 从 1 收到 0；粒子大小由 startSize 定，与精灵分辨率无关。
+				local hgt = e.cfg.size * (1 - u)
+				local s = ih > 0 and hgt / ih or 0
 				batch:layer(s, e.x - iw * s / 2, e.y - ih * s / 2)
 				batch:add(icon, 0, 0)
 				batch:layer()
@@ -1389,10 +1466,12 @@ function M:fx_from_event(ev)
 			t = 0, life = 0.3,
 		}
 	elseif ev.type == "hit" then
-		local kind = FX_FRAMES[ev.kind] and ev.kind or "pea"
-		-- 寒冰命中的原图只有 14~21px，按 2.4x 画才看得见；豌豆帧本身已是设计尺寸。
-		local scale = kind == "snow" and 2.4 or 1.0
-		self:spawn_fx(kind, ev.x, ev.y, scale, 0.3)
+		if FX_FRAMES[ev.kind] then
+			self:spawn_fx(ev.kind, ev.x, ev.y, 1.0, 0.3)
+		else
+			-- 弹道命中走 APK 的 *Splat 粒子（见表头）；缺专用粒子时回退豌豆飞溅。
+			self:spawn_hit_burst(ev.kind, ev.x, ev.y)
+		end
 	elseif ev.type == "explode" then
 		self:spawn_fx("explode", ev.x, ev.y, 2.2, 0.5)
 	elseif ev.type == "hammer" or ev.type == "gold_power" or ev.type == "umbrella" or ev.type == "magnet_flash" then

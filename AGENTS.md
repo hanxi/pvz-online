@@ -214,6 +214,7 @@ gen/ build/    管线生成物
 | 植物落点与地砖错位 | 6 行泳池网格是 172 + 6×156；`board.lua` 只容忍半格溢出，不要整图压矮 |
 | 阳光是黄球 / 割草机很小 / 种下去没有土 | 太阳三层叠图（`Sun1/2/3`）；割草机按格子缩放并对齐图右缘；种植**没有**入土动画（客户端植物骨架只有 idle/shoot），土味全在 `battle.lua` 的 `spawn_dirt` 崩土颗粒里，别在 `actors.lua` 加位移/缩放/裁剪 |
 | 向日葵的阳光原地出现 / 植物脚下一个黄球 | 客户端 `CoinSun` 是抛体：初速 `(Random.Range(-1.5,1.5), 4.0)` 格/秒、重力 12 格/秒²、落到出生点下方 0.5 格定住（`world.spawn_plant_sun` 的 `rules.sun_pop_*`）。产阳光没有「太阳粒子」：客户端是 `Producer.SunBright` 让花盘发亮，骨架只有 idle 做不出来，别再用 `sun.webp` 黄球顶替 |
+| 豌豆命中是一大团绿色星形爆炸 / 寒冰命中几乎看不见 | 原版命中都是 ParticleSystem（6 颗粒子 + `UVModule` 的 Sprite 列表），不是整帧翻页：豌豆用 `豌豆破裂_4/5/6`、寒冰 `SnowPea_splats`、星星/黄油 `Star_particles`、甜瓜 `Melonpult_particles_0`、玉米 `Cornpult_kernal`。参数见 `battle.lua` 的 `HIT_BURST`；用 `tools/inspect_apk_effects.py --list/--find` 核对，粒子大小由 `startSize` 定、与原图分辨率无关。弹种→枚举的映射用 `tools/inspect_il2cpp_calls.py --callee CreateParticle.SetParticle --enum ParticleType --caller '^Bullet_'` 反查 |
 | 选卡后没有跟随预览 | `draw_hover` 用 `Actors:draw_ghost` 画骨架首帧；别只画格子高亮 |
 | 手机点哪儿都没反应 | wasm 的 sokol 只发 `touch_begin/moved/end` 且 `preventDefault`；`src/app.lua` 的 `cb.touch_*` 翻译成鼠标，删掉就全平台不可点 |
 | 手机竖屏只看到窄带 | 版面是 1920×1080 横版；`platform/web/src/mobile.ts` 先试全屏 + `orientation.lock('landscape')`（Android Chrome），锁不住（iOS Safari）才在顶部浮一条提示；主屏启动靠 `manifest.json` 的 `orientation` |

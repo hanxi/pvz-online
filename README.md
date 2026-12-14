@@ -364,6 +364,32 @@ python3 tools/import_apk_rigs.py --write       # 落盘，之后 make assets rig
 `tools/decode_curves.py`，与仓内其余骨架同一口径）；`SuperFume` 在 APK 里没有
 Animator，只能导 rest pose（静态姿势，不播动画）。
 
+命中/溅射特效在 APK 里是 ParticleSystem（`UVModule` 的 Sprite 列表 + `InitialModule`
+参数），**不是整帧翻页图**。用 `tools/inspect_apk_effects.py` 列出、反查或导出
+（需 `pip3 install "UnityPy>=1.25"`；1.10 读 ParticleSystem typetree 会越界）：
+
+```sh
+python3 tools/inspect_apk_effects.py --list Splat      # 看粒子数量/寿命/尺寸与精灵列表
+python3 tools/inspect_apk_effects.py --find 豌豆破裂     # 反查哪些粒子系统引用了某张精灵
+python3 tools/inspect_apk_effects.py --export assets/fx/particles --sprite-id 14704 16968
+```
+
+导出后 `make assets assets-update`；运行时命中粒子参数在 `src/scenes/battle.lua` 的
+`HIT_BURST`。Sprite 模式下粒子大小由 `startSize` 决定，与原图分辨率无关（星星原图只有 5~9px）。
+
+弹种→粒子类型写在 IL2CPP 里（`Bullet_*.HitZombie` 先 `mov w0, #枚举` 再
+`bl CreateParticle.SetParticle`），光看资源猜不出来。拿仓外解包得到的 `dump.cs`
+（每个方法行尾带 RVA/Offset）与 `libil2cpp.so` 反查（需 `pip3 install capstone`）：
+
+```sh
+python3 tools/inspect_il2cpp_calls.py --callee CreateParticle.SetParticle \
+    --enum ParticleType --caller '^Bullet_'
+```
+
+只打印 w0；命中若经 `Bullet.HitZombie` 或 `ParticleManager` 包装转发，工具不会自动
+跟这层间接，要把包装方法当 `--callee` 再查它的调用方。同目录有 `symbols.tsv` /
+`calls.tsv` 预索引时自动用上（后者能只给 `--callee` 做全量反查）。
+
 客户端会把普通/火爆/魅惑/铁质等变体注册成**同一个 prefab 名**（如 `GatlingPeaPrefab`
 3 套、`MelonpultPrefab` 4 套）。`REPAIRS` 表按 prefab 根 GameObject 的 pathId 精确
 指定要导的那一套，`--only <实体> --write` 可只重导受影响骨架；换 APK 后要重新枚举
