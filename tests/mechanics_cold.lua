@@ -219,14 +219,41 @@ do
 		zombie.freeze_timer > 3.5 and zombie.freeze_cap == 1000 and zombie.freeze_value == 0)
 end
 
+H.section("叠加控制计时")
+do
+	local w = H.world { scene = "Night", deck = { "IceShroom" } }
+	local mushroom = H.plant(w, "IceShroom", 2, 3)
+	local ordinary = H.spawn(w, "NormalZombie", 2)
+	local chilled = H.spawn(w, "NormalZombie", 3)
+	local frozen = H.spawn(w, "NormalZombie", 4)
+	chilled.slow_timer, chilled.cold = 15, true
+	frozen.freeze_timer, frozen.slow_timer, frozen.cold = 6, 16, true
+	w:trigger_instant(mushroom, Rules.plants.IceShroom)
+	H.eq("寒冰菇施加 4 秒冻结", ordinary.freeze_timer, 4)
+	H.eq("寒冰菇在冻结时一并施加 14 秒寒冷", ordinary.slow_timer, 14)
+	H.eq("寒冰菇保留剩余 15 秒的寒冷", chilled.slow_timer, 15)
+	H.check("再次冻结保留较长的冻结与寒冷",
+		frozen.freeze_timer == 6 and frozen.slow_timer == 16)
+
+	H.tick(w, 4)
+	H.eq("冻结经过 4 秒自然结束", ordinary.freeze_timer, 0)
+	H.near("普通目标解冻时仍有 10 秒寒冷", ordinary.slow_timer, 10)
+	H.near("已有较长寒冷的目标解冻时剩余 11 秒", chilled.slow_timer, 11)
+	H.near("较长冻结继续剩余 2 秒", frozen.freeze_timer, 2)
+	H.near("较长冻结期间寒冷也经过 4 秒", frozen.slow_timer, 12)
+end
+
 do
 	local w = world()
 	local zombie = H.spawn(w, "NormalZombie", 3)
-	zombie.slow_timer = 10
-	zombie.freeze_timer = 2
-	H.tick(w, 1.0)
-	H.check("冻结期间寒冷计时不流失", (zombie.slow_timer or 0) > 9.9,
-		tostring(zombie.slow_timer))
+	zombie.slow_timer, zombie.cold = 1, true
+	w:damage_lob_target({ kind = "butter", dmg = 40 }, zombie)
+	H.eq("黄油命中时定身 4 秒", zombie.butter_timer, 4)
+	local x = zombie.x
+	H.tick(w, 1)
+	H.near("寒冷耗尽时黄油还剩 3 秒", zombie.butter_timer, 3)
+	H.check("黄油定身期间寒冷会结束", zombie.slow_timer == 0 and not zombie.cold)
+	H.eq("寒冷结束后黄油仍使目标保持定身", zombie.x, x)
 end
 
 H.section("寒冰蘑菇")

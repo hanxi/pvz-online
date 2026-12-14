@@ -2573,10 +2573,9 @@ local function freeze_zombie(self, zombie, seconds)
 		apply_cold(zombie, 10)
 		return
 	end
-	zombie.red_heat = nil
-	zombie.freeze_timer = math.max(zombie.freeze_timer or 0, seconds or FREEZE_TIME)
-	zombie.slow_timer = math.max(zombie.slow_timer or 0, seconds or FREEZE_TIME)
-	zombie.cold = true
+	local duration = seconds or FREEZE_TIME
+	zombie.freeze_timer = math.max(zombie.freeze_timer or 0, duration)
+	apply_cold(zombie, duration + COLD_TIME)
 	emit(self, { type = "freeze", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
 end
 
@@ -8079,12 +8078,13 @@ function World:update_zombies(dt)
 				if z.freeze_timer == 0 then
 					z.freeze_value = 0
 				end
-			elseif not buttered then
-				if z.slow_timer > 0 then
-					z.slow_timer = math.max(0, z.slow_timer - dt)
-					if z.slow_timer == 0 then
-						z.cold = false
-					end
+			end
+			-- 寒冷与冻结、黄油同时计时，因此可能在硬控期间结束。
+			if z.slow_timer > 0 then
+				local remaining = z.slow_timer - dt
+				z.slow_timer = remaining > 1e-9 and remaining or 0
+				if z.slow_timer == 0 then
+					z.cold = false
 				end
 			end
 			if z.whale_jump then

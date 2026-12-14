@@ -119,7 +119,7 @@ do
 	H.check("飞行气球免疫寒冰菇的冻结和伤害", flying.freeze_timer == 0 and flying.hp == flying.max_hp)
 	H.check("冻结计时约 4s", z.freeze_timer > 3.5 and z.freeze_timer <= 4.0,
 		tostring(z.freeze_timer))
-	H.eq("冻结期间保留完整的 10 秒寒冷", z.slow_timer, 10)
+	H.near("寒冰菇引爆 0.1 秒后还剩 13.9 秒寒冷", z.slow_timer, 13.9)
 end
 
 -- 6) IceDoom：global + freeze
