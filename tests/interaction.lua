@@ -2427,6 +2427,7 @@ do
 	local World = require "src.battle.world"
 	local level = assert(Adventure.plan(3, 2, { 3, 4, 7, 8 }))
 	local w = World.new(level)
+	w.sun_rng = function(n) return n == 1001 and 501 or 1 end
 	local wall = H.plant(w, "WallNut", 4, 2)
 	wall.hp = 500
 	H.check("受伤坚果是向日葵的有效融合目标",
@@ -2441,10 +2442,12 @@ do
 		and nut.kind == "SunNut" and nut.hp == 4000 and w:plant_at(5, 2).kind == "SunNut")
 	H.check("冒险资产计划包含阳光坚果", table.concat(Adventure.assets(level).usePlant, ","):find("SunNut", 1, true) ~= nil)
 	w:remove_plant(w:plant_at(5, 2), "shovel")
-	w:update_plants(14)
-	H.eq("未满十五秒和铲除融合产物都不产阳光", #w.suns, 0)
-	w:update_plants(1)
-	H.check("阳光坚果每十五秒产一枚 25 阳光", #w.suns == 1 and w.suns[1].value == 25)
+	w:update_plants(4 + 1 / 60)
+	H.check("首产倒计时越过零后预约出光，下一轮按十五秒基数计时",
+		#w.suns == 0 and nut.sun_release_left == 0.5 and nut.production_timer == 15)
+	w:update_plants(0.5)
+	H.check("半秒后只有留在场上的阳光坚果产出一枚 25 阳光",
+		#w.suns == 1 and w.suns[1].value == 25)
 	local zombie = H.spawn(w, "NormalZombie", 2)
 	zombie.x = nut.x + 10
 	nut.hp = 2667
@@ -2458,7 +2461,8 @@ do
 	H.check("再次破损额外产 25 阳光", #w.suns == 3 and w.suns[3].value == 25)
 	nut.hp = 1
 	w:update_zombies(1 / 60)
-	H.check("阳光坚果被吃掉时产出 50 阳光", nut._removed and #w.suns == 4 and w.suns[4].value == 50)
+	H.check("阳光坚果被吃掉时掉落两枚 25 阳光",
+		nut._removed and #w.suns == 5 and w.suns[4].value == 25 and w.suns[5].value == 25)
 end
 
 H.section("瓜跳蓄力、运动与断杆")

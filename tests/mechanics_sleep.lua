@@ -69,10 +69,17 @@ end
 H.section("冒险植物阳光")
 do
 	local w = require("src.battle.world").new(assert(Adventure.plan(1, 0, { 1, 3 })))
+	w.sun_rng = function() return 1 end
 	local plant = H.plant(w, "SunFlower", 3, 3)
 	local balance = w.sun
 	w.auto_sun = true
-	w:update_plants(plant.timer + 1 / 60)
+	w:update_plants(4)
+	H.check("首产倒计时到零仍未进入出光延时", #w.suns == 0 and not plant.sun_release_left)
+	w:update_plants(1 / 60)
+	H.near("向日葵下轮倒计时取 25 秒的 95%", plant.production_timer, 23.75)
+	w:update_plants(29 / 60)
+	H.eq("首产延时最后一帧之前没有阳光", #w.suns, 0)
+	w:update_plants(1 / 60)
 	local sun = assert(w.suns[1])
 	local board = w.board
 	local unit_y = board.ch / 1.67
@@ -118,6 +125,44 @@ do
 		w:update_suns(1 / 60)
 		H.check(value .. " 阳光按自身初始尺寸完成收缩后入账", #w.suns == 0 and w.sun == balance + value)
 	end
+end
+
+do
+	local World = require "src.battle.world"
+	for _, spec in ipairs({ { "TwinFlower", 21, 2 }, { "SunNut", 15.75, 1 }, { "PeaSunflower", 27, 1 } }) do
+		local kind, interval, count = table.unpack(spec)
+		local level = H.level { scene = "Night", pre = { { id = kind, col = 2, row = 3 } } }
+		level.adventure = true
+		local w = World.new(level)
+		local p = assert(w:plant_at(2, 3))
+		local first = p.production_timer
+		H.check(kind .. " 预置时即抽取 4–7 秒首产计时", first and first >= 4 and first <= 7)
+		w.sun_rng = function(n) return n end
+		w:update_plants(first + 1 / 60)
+		H.near(kind .. " 按各自的生产方式抽取循环间隔上界", p.production_timer, interval)
+		H.eq(kind .. " 进入延时后仍未生成阳光", #w.suns, 0)
+		w:update_plants(0.5)
+		local value = 0
+		for _, sun in ipairs(w.suns) do value = value + sun.value end
+		H.check(kind .. " 半秒后每枚结算 25 阳光", #w.suns == count and value == count * 25)
+	end
+end
+
+do
+	local level = H.level { scene = "Night", deck = { "SunFlower" } }
+	level.adventure = true
+	local w = require("src.battle.world").new(level)
+	w.sun_rng = function() return 1 end
+	local p = H.plant(w, "SunFlower", 2, 3)
+	w:update_plants(4 + 1 / 60)
+	H.check("出光预约期间可用手套移动原植株",
+		p.sun_release_left == 0.5 and w:move_plant(2, 3, 3, 3) and w:plant_at(3, 3) == p)
+	w:update_plants(0.5)
+	H.check("移动后沿用倒计时并在新格产出", #w.suns == 1 and w.suns[1].x == w.board:col_center(3))
+	w:update_plants(p.production_timer + 1 / 60)
+	w:remove_plant(p, "shovel")
+	w:update_plants(0.5)
+	H.eq("铲除有待产出阳光的植株后取消这次出光", #w.suns, 1)
 end
 
 H.section("投影")

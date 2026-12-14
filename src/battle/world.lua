@@ -194,6 +194,7 @@ function World.new(level)
 		sun_timer = Rules.sky_sun_interval,
 		rng = make_rng(level.seed),
 		spike_rng = make_rng(level.seed and level.seed + 1 or 20261210),
+		sun_rng = level.adventure and level.mode ~= "iz" and make_rng((level.seed or 20261209) + 2),
 		pea_lesson = level.pea_lesson and 1 or nil,
 		glove_lesson = level.glove_lesson and 1 or nil,
 		puff_lesson = level.puff_lesson and 1 or nil,
@@ -321,6 +322,12 @@ function World:place_zombie(kind, row, col)
 	return zombie ~= nil
 end
 
+function World:init_sun_production(plant)
+	if self.sun_rng and Rules.adventure_sun_producers[plant.kind] then
+		plant.production_timer = 4 + (self.sun_rng(3001) - 1) / 1000
+	end
+end
+
 -- 预置植物：不耗阳光、不进冷却，直接落格（IZ 与配方关大量使用）。
 -- 客户端同一格可能有层叠条目（睡莲 + 载荷、花盆/南瓜 + 植物），这里按 layer 挂接：
 -- 睡莲先到时载荷站在它上面；若数据把睡莲写在后面，把它补到底座。
@@ -351,6 +358,7 @@ function World:place_preplant(item, carrier)
 		asleep = starts_asleep(self, def),
 		pre = true,
 	}
+	self:init_sun_production(plant)
 	self.next_id = self.next_id + 1
 	if carrier and carrier.occupant then
 		-- 睡莲可把新产出的植物夹在承托层和同格外壳之间。
@@ -1005,6 +1013,7 @@ local function upgrade_plant(self, existing, kind)
 		occupant = occupant,
 		asleep = existing.asleep == true,
 	}
+	self:init_sun_production(plant)
 	self.next_id = self.next_id + 1
 	local index = #self.plants + 1
 	if occupant then
@@ -1407,6 +1416,7 @@ function World:plant(col, row, kind, slot)
 		asleep = starts_asleep(self, def),
 		clear_timer = (kind == "Gravebuster" or kind == "GraveBuster") and 5 or nil,
 	}
+	self:init_sun_production(plant)
 	if partner then
 		plant.span_cells = { key, partner.col * 100 + row }
 		plant.span_on = second_pot
@@ -2077,14 +2087,26 @@ local function damage_plant(self, plant, damage, reason)
 	else
 		plant.hp = plant.hp - damage
 	end
-	if plant.kind == "SunNut" and not self.iz and plant.hp > 0 then
-		local cracks = math.floor((plant.max_hp - plant.hp) * 3 / plant.max_hp)
-		local previous = plant.sun_nut_cracks or 0
-		if cracks > previous then
-			for _ = previous + 1, cracks do
+	if plant.kind == "SunNut" and not self.iz then
+		if self.level.adventure then
+			-- 两个破损区间各自只触发一次。一次伤害跨过中间区间时只触发当前档。
+			local third = plant.max_hp // 3
+			local crack = plant.hp < third and 2
+				or (plant.hp > third and plant.hp < 2 * plant.max_hp // 3 and 1 or 0)
+			local triggered = plant.sun_nut_cracks or 0
+			if crack ~= 0 and (triggered & crack) == 0 then
 				self:spawn_plant_sun(plant, 25)
+				plant.sun_nut_cracks = triggered | crack
 			end
-			plant.sun_nut_cracks = cracks
+		elseif plant.hp > 0 then
+			local cracks = math.floor((plant.max_hp - plant.hp) * 3 / plant.max_hp)
+			local previous = plant.sun_nut_cracks or 0
+			if cracks > previous then
+				for _ = previous + 1, cracks do
+					self:spawn_plant_sun(plant, 25)
+				end
+				plant.sun_nut_cracks = cracks
+			end
 		end
 	end
 	if plant.kind == "PotatoNut" and plant.hp > 0 then
@@ -5247,7 +5269,12 @@ function World:trigger_plant_deathrattle(plant, def, reason)
 			freeze_zombie(self, z, 4)
 		end
 	elseif effect == "sun" then
-		self:spawn_plant_sun(plant, plant.kind == "SunNut" and 50 or nil)
+		if plant.kind == "SunNut" and self.level.adventure and not self.iz then
+			self:spawn_plant_sun(plant, 25)
+			self:spawn_plant_sun(plant, 25)
+		else
+			self:spawn_plant_sun(plant, plant.kind == "SunNut" and 50 or nil)
+		end
 	else
 		local amount = effect == "bomb" and 1800 or 300
 		for _, z in ipairs(targets) do
@@ -5333,7 +5360,7 @@ function World:update_sun_sea_shroom(plant, def, work_dt, frame_dt)
 	if not plant.sun_sea_stage then
 		plant.sun_sea_stage = 1
 		plant.sun_sea_growth_left = plant.sun_sea_growth_left or timing.growth[1]
-		if not self.iz then
+		if not self.iz and not self.sun_rng then
 			plant.timer = def.first + (self.rng(3001) - 1) / 1000
 		end
 	end
@@ -5348,7 +5375,7 @@ function World:update_sun_sea_shroom(plant, def, work_dt, frame_dt)
 		end
 		plant.sun_sea_growth_left = left
 	end
-	if self.iz then
+	if self.iz or self.sun_rng then
 		return
 	end
 	-- 生长按工作速度，生产与延时出光按游戏时间各自结算。
@@ -5368,7 +5395,7 @@ end
 
 function World:update_sun_shroom(plant, def, work_dt, frame_dt)
 	local timing = Rules.sun_shroom
-	if not plant.sun_shroom_producing and not self.iz then
+	if not plant.sun_shroom_producing and not self.iz and not self.sun_rng then
 		plant.sun_shroom_producing = true
 		plant.timer = def.first + (self.rng(3001) - 1) / 1000
 	end
@@ -5381,7 +5408,7 @@ function World:update_sun_shroom(plant, def, work_dt, frame_dt)
 			plant.sun_shroom_growth_left = left
 		end
 	end
-	if self.iz then
+	if self.iz or self.sun_rng then
 		return
 	end
 	if plant.sun_shroom_release_left then
@@ -5395,6 +5422,36 @@ function World:update_sun_shroom(plant, def, work_dt, frame_dt)
 	if plant.timer <= 1e-9 then
 		plant.timer = plant.timer + def.interval * (0.95 + (self.rng(1001) - 1) / 10000)
 		plant.sun_shroom_release_left = timing.release
+	end
+end
+
+function World:update_adventure_sun_production(plant, def, dt)
+	if plant.sun_release_left then
+		plant.sun_release_left = plant.sun_release_left - dt
+		if plant.sun_release_left <= 1e-9 then
+			plant.sun_release_left = nil
+			local value = def.sun
+			if plant.kind == "SunSeaShroom" then
+				value = Rules.sun_sea_shroom.suns[plant.sun_sea_stage]
+			elseif plant.sun_shroom_mature then
+				value = Rules.sun_shroom.mature_sun
+			end
+			self:spawn_plant_sun(plant, value)
+			if plant.kind == "TwinFlower" then
+				self:spawn_plant_sun(plant, value)
+			end
+		end
+	end
+	if plant.asleep then return end
+	plant.production_timer = plant.production_timer - dt
+	if plant.production_timer < -1e-9 then
+		local interval = def.produce or Rules.adventure_sun_producers[plant.kind]
+		if plant.kind == "PeaSunflower" then
+			plant.production_timer = interval + self.sun_rng(5) - 3
+		else
+			plant.production_timer = interval * (0.95 + (self.sun_rng(1001) - 1) / 10000)
+		end
+		plant.sun_release_left = 0.5
 	end
 end
 
@@ -5657,7 +5714,7 @@ function World:update_plants(dt)
 					goto continue
 				end
 			end
-			if def.sun_interval and not self.iz then
+			if def.sun_interval and not self.iz and not self.sun_rng then
 				-- 混合植物用独立计时器，开火或没有目标都不会重置生产倒计时。
 				plant.production_timer = (plant.production_timer or 7) - dt
 				if plant.production_timer <= 1e-9 then
@@ -5684,7 +5741,7 @@ function World:update_plants(dt)
 					plant.timer = 0.2    -- 没目标时每 0.2s 再看一眼
 				end
 			end
-		elseif def.sun and not self.iz and not produces_money then
+		elseif def.sun and not self.iz and not produces_money and not plant.production_timer then
 			-- IZ 里防守方的向日葵不产阳光：玩家只能靠啃掉植物拿阳光
 			plant.timer = plant.timer - dt
 			if plant.timer <= 0 then
@@ -5724,6 +5781,9 @@ function World:update_plants(dt)
 			end
 		end
 		if not plant._removed then
+			if self.sun_rng and plant.production_timer then
+				self:update_adventure_sun_production(plant, def, frame_dt)
+			end
 			self:update_plant_tags(plant, def, dt)
 		end
 		::continue::
@@ -8307,6 +8367,7 @@ function World:hash()
 	mix(q(self.catapult_contact_time))
 	mix(q(self.sun))
 	mix(self.spike_rng())
+	if self.sun_rng then mix(self.sun_rng()) end
 	if self.money then
 		mix(self.money)
 		mix(self.gold_tool and 1 or 0)
@@ -8475,9 +8536,13 @@ function World:hash()
 		if p.umbrella_ready_at then
 			mix(q(p.umbrella_ready_at))
 		end
+		if self.sun_rng and p.production_timer then
+			mix(q(p.production_timer))
+			mix(q(p.sun_release_left))
+		end
 		if p.kind == "PeaSunflower" then
 			mix(p.sun_shots or 0)
-			mix(q(p.production_timer))
+			if not self.sun_rng then mix(q(p.production_timer)) end
 		elseif p.kind == "SunSeaShroom" then
 			mix(q(p.timer))
 			mix(p.sun_sea_stage or 0)

@@ -365,7 +365,7 @@ do
 	local reversed = w:plant_at(3, 4)
 	H.check("海蘑菇无法反向叠种到向日葵上", not w:can_plant(3, 4, "SeaShroom", true))
 	w:remove_plant(reversed)
-	w.rng = function(n)
+	w.sun_rng = function(n)
 		if n == 3001 then return 1 end
 		assert(n == 1001)
 		return 501
@@ -380,18 +380,18 @@ do
 		and not w:collect_id(w.suns[1].id))
 	for _ = 1, 150 do w:update_suns(1 / 60) end
 	H.check("两枚返还阳光自动飞回后共入账 50", #w.suns == 0 and w.sun == 150)
-	H.tick(w, 4)
+	H.tick(w, 4 + 1 / 60)
 	H.check("首轮倒计时结束后仍有半秒出光延时", #w.suns == 0
-		and grown.sun_sea_release_left == 0.5 and grown.sun_sea_stage == 1)
+		and grown.sun_release_left == 0.5 and grown.sun_sea_stage == 1)
 	H.tick(w, 0.5)
 	H.eq("初生阳光海蘑菇产出 15 阳光", w.suns[#w.suns] and w.suns[#w.suns].value, 15)
-	H.tick(w, 15.5)
+	H.tick(w, 929 / 60)
 	H.check("种下满 20 秒第一次长大", grown.sun_sea_stage == 2 and grown.anim == "grow1")
-	H.tick(w, 14.5)
+	H.tick(w, 873 / 60)
 	H.eq("中期产出 25 阳光", w.suns[#w.suns] and w.suns[#w.suns].value, 25)
-	H.tick(w, 25.5)
+	H.tick(w, 1527 / 60)
 	H.check("种下满 60 秒第二次长大", grown.sun_sea_stage == 3 and grown.anim == "grow2")
-	H.tick(w, 4.5)
+	H.tick(w, 275 / 60)
 	H.eq("成熟后产出 50 阳光", w.suns[#w.suns] and w.suns[#w.suns].value, 50)
 end
 
@@ -408,6 +408,42 @@ do
 	H.tick(w, 0.5)
 	H.check("满韧性的成熟株拒绝重复催长",
 		grown.sun_sea_stage == 3 and not w:fertilize(2, 3) and w.fertilizer_stock == 1)
+end
+
+H.section("冒险阳光坚果破损与死亡")
+do
+	local level = H.level { scene = "Night", pre = {
+		{ id = "SunNut", col = 2, row = 2 },
+		{ id = "SunNut", col = 2, row = 3 },
+		{ id = "SunNut", col = 2, row = 4 },
+	} }
+	level.adventure = true
+	local w = require("src.battle.world").new(level)
+	local function shoot(row, damage)
+		local p = assert(w:plant_at(2, row))
+		w.projectiles[1] = { kind = "pea", zombie_bullet = true, row = row, x = p.x + 8, y = p.y - 40,
+			dir = -1, dmg = damage }
+		w:update_projectiles(1 / 60)
+		return p
+	end
+	shoot(2, 1334)
+	H.eq("三分之二取整边界不触发中度破损", #w.suns, 0)
+	shoot(2, 1)
+	H.check("阳光坚果刚进中档时只释放一枚阳光", #w.suns == 1 and w.suns[1].value == 25)
+	shoot(2, 1332)
+	H.eq("三分之一取整边界不触发重度破损", #w.suns, 1)
+	shoot(2, 1)
+	H.eq("低于三分之一后释放第二枚", #w.suns, 2)
+	shoot(2, 2000)
+	H.check("两档已触发的阳光坚果死亡时独立抛出两枚 25",
+		not w:plant_at(2, 2) and #w.suns == 4 and w.suns[3].value == 25 and w.suns[4].value == 25)
+	local skipped = shoot(3, 3000)
+	H.check("一次重击跨过中档时仅触发重度破损", skipped.hp == 1000 and #w.suns == 5)
+	w:remove_plant(skipped, "shovel")
+	H.eq("铲除不执行通常死亡掉落", #w.suns, 5)
+	shoot(4, 4000)
+	H.check("致死打击先触发尚未出现的重度破损，再掉落死亡两枚阳光",
+		not w:plant_at(2, 4) and #w.suns == 8)
 end
 
 -- 13) 自动拾取：World.tick 内结算

@@ -1372,8 +1372,9 @@ do
 		probe:enter(app, { adventure_stage = 1, picks = { 1, 3 } })
 		probe.intro_active = false
 		for _ = 1, 12 * 60 do probe.host:advance() end
+		probe.world.sun_rng = function(n) return n or 1 end
 		assert(probe:do_cmd { k = "plant", p = "SunFlower", col = 3, row = 3, card = 2 })
-		for _ = 1, 7.25 * 60 do probe.host:advance() end
+		for _ = 1, 7.75 * 60 do probe.host:advance() end
 		probe:frame(app, 0)
 		local w = probe.world
 		local balance = w.sun
@@ -1955,6 +1956,13 @@ do
 
 		local pult = w:plant_price("Melonpult") ~= nil
 		if pult then
+			-- 二周目在补第二排投手前升级后排向日葵，给末波的应急植物留阳光。
+			if w.sun >= 100 and w.time > 45 then
+				for _, row in ipairs(rows) do
+					local plant = w:plant_at(1, row)
+					if plant and plant.kind == "SunFlower" and w:plant(1, row, "SunFlower") then return end
+				end
+			end
 			for _, row in ipairs(rows) do
 				local melon = w:plant_at(4, row)
 				if melon and melon.kind == "Melonpult" and w:plant(4, row, "IceShroom") then return end
@@ -3698,6 +3706,22 @@ do
 				local zombie = nearest[row]
 				if zombie and w.mowers[row].used and zombie.x < board:col_center(4.4) then
 					if w:hammer(math.floor(zombie.x), math.floor(zombie.y - board.ch * 0.45)) then return end
+					-- 末几波的后排危机用樱桃炸弹补足辣椒的冷却间隔。
+					if w.next_wave > #w.level.waves - 3 and w:affordable("CherryBomb") then
+						local center = math.floor((zombie.x - board.left) / board.cw) + 1
+						local near = { center, center - 1, center + 1 }
+						for _, col in ipairs(near) do
+							if w:plant(col, row, "CherryBomb") then return end
+							if not w:plant_at(col, row) and w:plant(col, row, "Pot") then return end
+						end
+						for _, col in ipairs(near) do
+							local plant = w:shovel_target(col, row)
+							if plant and plant.on then
+								w:remove_plant(plant, "shovel")
+								if w:plant(col, row, "CherryBomb") then return end
+							end
+						end
+					end
 					if w:affordable("Jalapeno") then
 						for col = 1, 3 do
 							if w:plant(col, row, "Jalapeno") then return end
@@ -4848,7 +4872,7 @@ do
 		local world = battle.world
 		if puff_secondary then
 			-- 撑杆关前期多积攒阳光，给末旗补后排火力。
-			finish_late_night(battle, puff_secondary, stage == 17 and 110 or stage == 18 and 135 or nil)
+			finish_late_night(battle, puff_secondary, stage == 17 and 145 or stage == 18 and 135 or nil)
 		elseif stage >= 13 then
 			finish_adventure(battle, nil, defend_classic_night)
 		else

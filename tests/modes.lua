@@ -600,12 +600,17 @@ do
 		world:plant(3, 1, "SunFlower") and world.sun == sun_before - 50
 		and world:plant_at(3, 1).kind == "TwinFlower" and world:plant_at(3, 1).on == pot)
 	local twin = world:plant_at(3, 1)
-	twin.timer = 1 / 60
+	check("融合后的双子向日葵重新抽取 4–7 秒首产计时",
+		twin.production_timer >= 4 and twin.production_timer <= 7 and not twin.sun_release_left)
+	world.sun_rng = function(n) return n == 1001 and 501 or 1 end
 	local before = #world.suns
-	world:update_plants(1 / 60)
-	check("双子向日葵一次产出两枚 25 阳光，随后倒计时 20 秒",
+	world:update_plants(twin.production_timer + 1 / 60)
+	check("双子向日葵产出前延时半秒，循环基数 20 秒",
+		#world.suns == before and twin.sun_release_left == 0.5 and twin.production_timer == 20)
+	world:update_plants(0.5)
+	check("双子向日葵一次产出两枚 25 阳光",
 		#world.suns == before + 2 and world.suns[before + 1].value == 25
-		and world.suns[before + 2].value == 25 and twin.timer == 20)
+		and world.suns[before + 2].value == 25)
 
 	local melon_pot = world:plant_at(5, 3)
 	check("西瓜投手与寒冰菇通过选卡融合成冰瓜",

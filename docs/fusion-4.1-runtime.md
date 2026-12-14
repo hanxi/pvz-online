@@ -77,16 +77,20 @@ Lua 的经典冒险按固定 60 Hz 运行这段飞行，以项目阳光栏图标
 - `ResourceManager` 的小弹阳光、小阳光、普通阳光、大阳光预制体（35972、33046、57502、48964）横向初始缩放依次为 0.5、0.75、1.5、2.5，面额依次为 5、15、25、50。四类共用 0.3 的入账阈值。冒险阳光完成飞行后发出一条入账事件，阳光栏在同一事件更新。金盏花和花盆的钱币走独立的钱币流程。
 - 第三发阳光豌豆命中僵尸或地面时，从弹体位置抛出一枚 5 阳光，沿同一流程回收。 `CreatePlant.CheckMix` 生成阳光海蘑菇的两枚融合返还阳光，也使用普通产出的移动类型 0。 [豌豆向日葵](https://wiki.biligame.com/pvzrh/豌豆向日葵) · [阳光海蘑菇](https://wiki.biligame.com/pvzrh/阳光海蘑菇)
 
-普通生产者的产出时序仍待对齐。 `CreatePlant.SetPlantAttributes` 在新建有生产间隔的植物时抽取 4–7 秒的首产倒计时（`0x2060ed8–0x2060ef4`）。 `Producer.ProducerUpdate` 在到期时将下轮计时设为配表基数乘 0.95–1.05，并延时 0.5 秒出光（`0x21b3740–0x21b37c8`）。配表里向日葵、双子向日葵和阳光坚果的基数分别为 25、20、15 秒，三者的生产更新均继承自 `Producer`。 [植物数值表](../data/client/plant-stats.json)
+新建植物由 `CreatePlant.SetPlantAttributes` 抽取 4–7 秒的首产倒计时（`0x2060ed8–0x2060ef4`）。 `Producer.ProducerUpdate` 在倒计时低于零后，将下轮计时设为配表基数乘 0.95–1.05，并延时 0.5 秒出光（`0x21b3740–0x21b37c8`）。向日葵、双子向日葵、阳光坚果、阳光菇和阳光海蘑菇的产出基数分别是 25、20、15、25、15 秒。冒险 Lua 在落地、融合或预置时抽取首产倒计时，产出计时使用游戏时间及独立的种子随机序列，融合创建的新植株重新抽取。 [植物数值表](../data/client/plant-stats.json)
 
-阳光坚果的死亡掉落也有待对齐。 `SunNut.DieEvent`（`0x210fd64–0x210fd90`）连续调用两次虚表槽 `0x5e8`，该槽解析为 `Producer.ProduceSunWithNoSound`，因此死亡时落下两枚 25 阳光。Lua 当前用一枚 50 阳光结算。 [阳光坚果](https://wiki.biligame.com/pvzrh/阳光坚果)
+发亮演出仍待接入。 `Producer.SunBright` 的协程（`0x21b39c0–0x21b3b28`）将亮度从 1 逐步升至 4，再降回 1，每次恢复协程增减 0.1。豌豆向日葵的协程（`0x210e758–0x210e8c0`）采用同样的幅度和步长。两者通过 `Plant.SetBrightness` 更新渲染亮度，产出由独立的半秒延时触发。
+
+普通阳光入账的余额上限也待对齐。 `Board.GetSun` 先把产出计入 `BoardStatistics.sunProduced`（`0x20887880–0x20887890`），再把余额限制在 `Board.maxSun`（`0x20887894–0x208878b4`）。该值默认为 50000，激活旅行增益 1012 时翻倍。 [棋盘初值与阳光上限](fusion-4.1-numbers.md#1-配方关开局与缺省字段)
+
+阳光坚果的 `ReplaceSprite`（`0x210fd94–0x2110018`）在当前韧性严格处于取整的三分之一与三分之二之间、严格低于三分之一时，各调用一次普通产光。两档分别保留触发标志（`0x210fe8c–0x210feac`、`0x210ff68–0x210ff84`），跨档重击只进入伤后的破损档。 `SunNut.TakeDamage` 在扣除伤害后执行破损判定（`0x210fd48–0x210fd60`），所以致死打击仍可首次触发重度破损。随后 `SunNut.DieEvent`（`0x210fd64–0x210fd90`）以两次 `Producer.ProduceSunWithNoSound` 再抛出两枚 25 阳光。 [阳光坚果](https://wiki.biligame.com/pvzrh/阳光坚果)
 
 ## 冒险入门豌豆与阳光弹
 
 | 4.1 ARM64 方法 | 核对结果 |
 | --- | --- |
 | `PeaSunFlower.Update` `0x210e3b0` | 先走通用射手更新，植物活动时再调用独立的阳光生产函数。数值资产给出 30 伤害、1.5 秒攻击间隔、25 秒生产基数。 |
-| `PeaSunFlower.PeaSunProduceUpdate` `0x210e3e4` | 每次到期时以生产基数加整数随机 `Range(-2, 3)` 重置计时，实际取 −2 到 2。启动亮度效果后以 0.5 秒延时触发产出。Lua 先落地循环间隔，首产计时暂用项目的 7 秒。 |
+| `PeaSunFlower.PeaSunProduceUpdate` `0x210e3e4` | 首产沿用 4–7 秒的取样。每次到期时以 25 秒加整数随机 `Range(-2, 3)` 重置计时，得到 23–27 秒的循环间隔。Lua 把产光与攻击分开计时，进入出光阶段后延时 0.5 秒产出。 |
 | `PeaSunFlower.Shoot1` `0x210e4a4` | 创建类型 8 的小阳光豌豆。每次发射先将植物计数加 1，第三发将其清零，并把子弹计数标记为 3。 |
 | `Bullet_smallSun.HitZombie` `0x203e3a0`，`HitLand` `0x203e4fc` | 两条命中路径都检查子弹标记等于 3，再创建类型 13 的太阳道具，对应 5 阳光。触发时点跟随子弹命中或落地。 |
 | `SplitPea.Shoot1` `0x2207004`，`Shoot2` `0x2207154` | 反向发射使用移动方式 7 `Split_left`，正向发射沿用基础豌豆弹。Lua 用当前画面左缘反弹，普通豌豆额外的连发间距沿用项目弹道几何。 |

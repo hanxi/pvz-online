@@ -148,9 +148,11 @@ function M.defense(w, stage, replay)
 		end
 		if (replay or whales) and w.time > (whales and 450 or 400) and w:affordable("DoomShroom") then
 			local near
+			-- 二周目白鲸关的末段在前排解围，给缺割草机的后排留出缓冲。
+			local danger_col = whale_replay and 5.3 or whales and 3.6 or 3.2
 			for _, row in ipairs(rows) do
 				local z = front[row] or air[row]
-				if z and z.x < board:col_center(whales and 3.6 or 3.2) and (not near or z.x < near.x) then near = z end
+				if z and z.x < board:col_center(danger_col) and (not near or z.x < near.x) then near = z end
 			end
 			if near then
 				local best, best_row, best_value
@@ -238,7 +240,7 @@ function M.defense(w, stage, replay)
 				if not p and sun(col, row) then return end
 			end
 		end
-		if whale_replay and w.time > 550 then
+		if whales and w.time > (replay and 550 or 350) then
 			for _, row in ipairs(water_rows) do
 				local z = front[row]
 				if z and z.x < board:col_center(7) then
@@ -251,7 +253,7 @@ function M.defense(w, stage, replay)
 				end
 			end
 		end
-		if whale_replay and w.fertilizer_stock > 0 and w.time > 125 then
+		if whales and w.fertilizer_stock > 0 and w.time > 125 then
 			for col = 4, 7 do
 				for _, row in ipairs(water_rows) do
 					local p = w:plant_at(col, row)

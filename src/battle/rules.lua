@@ -422,6 +422,11 @@ end
 Rules.sky_sun_interval = 7.5
 Rules.sky_sun_value = 25
 Rules.sun_life = 12
+-- 4.1 已核对的生产者。未生成数值表时也保留对应的产出基数。
+Rules.adventure_sun_producers = {
+	SunFlower = 25, TwinFlower = 20, SunNut = 15, PeaSunflower = 25,
+	SunShroom = 25, SunSeaShroom = 15,
+}
 Rules.adventure_sun = {
 	first_col = 4,
 	last_col = 9,
