@@ -444,6 +444,7 @@ Rules.adventure_sun = {
 }
 Rules.adventure_coin = {
 	max_balance = 99999,
+	butter_values = { SilverCorn = 25, GoldCorn = 100 },
 	base_scale = 1.7,
 	small_scale = 1.7 * 0.75,
 	gravity = 16,

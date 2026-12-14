@@ -1789,6 +1789,16 @@ function World:spawn_adventure_sun(x, y, value, pop)
 	return sun
 end
 
+function World:spawn_adventure_coin(x, y, value, small)
+	local rules = Rules.adventure_coin
+	local coin = self:spawn_sun(x, y, y, value)
+	coin.coin = true
+	coin.auto_scale = small and rules.small_scale or rules.base_scale
+	coin.fly_speed = rules.fly_speed
+	self:pop_adventure_resource(coin)
+	return coin
+end
+
 function World:spawn_sky_sun()
 	local board = self.board
 	if self.level.adventure then
@@ -1815,14 +1825,8 @@ function World:spawn_plant_sun(plant, value, coin)
 		-- SetCoin 的默认起点是列中心、该行地面上方 1 Unity 单位。
 		y = y - Rules.adventure_sun.spawn_height * self:adventure_sun_unit_y()
 		local x = board:col_center(plant.col)
-		if not coin then return self:spawn_adventure_sun(x, y, value, true) end
-		local rules = Rules.adventure_coin
-		local item = self:spawn_sun(x, y, y, value)
-		item.coin = true
-		item.auto_scale = value == 25 and rules.small_scale or rules.base_scale
-		item.fly_speed = rules.fly_speed
-		self:pop_adventure_resource(item)
-		return item
+		if coin then return self:spawn_adventure_coin(x, y, value, value == 25) end
+		return self:spawn_adventure_sun(x, y, value, true)
 	end
 	local sun = self:spawn_sun(plant.x, y, y + board.ch * Rules.sun_pop_drop, value)
 	local sway = ((sun.id * 1103515245 + 12345) % 2001) / 1000 - 1   -- [-1, 1]
@@ -4453,6 +4457,8 @@ local function gold_power(self, plant)
 	local timing = Rules.gold_casts[plant.kind]
 	plant.gold_ready_at, plant.hp = self.time + 2, def.hp
 	plant.gold_cast_at, plant.gold_release = self.time, 1
+	-- 大招切换攻击动作，普通攻击尚未到达的动画事件随之取消。
+	plant.lob_shot_at, plant.lob_kind = nil, nil
 	plant.anim, plant.anim_timer = timing.anim, 0
 	emit(self, { type = "gold_power", x = plant.x, y = plant.y })
 end
@@ -4692,7 +4698,7 @@ function World:fire_projectile(plant, def, phase)
 			local kind = pending or "cabbage"
 			if not pending then
 				if corn then
-					local pot = ordinary_corn and plant.on and plant.on.kind
+					local pot = (ordinary_corn or self.level.adventure) and plant.on and plant.on.kind
 					local odds = (pot == "CornPot" or pot == "SuperCaltropPot") and 2 or 4
 					kind = self.rng(odds) == 1 and "butter" or "kernel"
 				elseif melon then
@@ -4703,7 +4709,7 @@ function World:fire_projectile(plant, def, phase)
 			end
 			shot_anim = kind == "butter" and "shoot2" or "shoot"
 			if phase == "windup" then
-				local timing = ordinary_corn and Rules.corn or Rules.cabbage
+				local timing = corn and Rules.corn or Rules.cabbage
 				plant.lob_shot_at, plant.lob_kind = self.time + timing.release, kind
 				plant.anim, plant.anim_timer = shot_anim, timing.shoot_exit
 				return true
@@ -4712,7 +4718,9 @@ function World:fire_projectile(plant, def, phase)
 			shot.lob_flight = true
 			shot.lob_large_corn = ordinary_corn or nil
 			shot.winter_melon = winter or nil
-			shot.coin_on_hit = kind == "butter" and plant.kind == "GoldCorn" and self.money and 100 or nil
+			if kind == "butter" and self.money and (self.level.adventure or plant.kind == "GoldCorn") then
+				shot.coin_value = Rules.adventure_coin.butter_values[plant.kind]
+			end
 			shot.melon_pot = melon and plant.on and plant.on.kind == "MelonPot" or nil
 			local umbrella = self:lob_umbrella_for(plant.row, shot.x)
 			if umbrella then
@@ -5686,13 +5694,13 @@ function World:update_plants(dt)
 			end
 			plant.anim = "scaredidle"
 			plant.anim_timer = 0
-		elseif plant.kind == "Cabbagepult" or plant.kind == "Cornpult" then
+		elseif plant.kind == "Cabbagepult" or plant.kind == "Cornpult" or self.level.adventure and CORN_PULTS[plant.kind] then
 			if plant.lob_shot_at and self.time + 1e-9 >= plant.lob_shot_at then
 				self:fire_projectile(plant, def, "lob_release")
 				plant.lob_shot_at, plant.lob_kind = nil, nil
 			end
 			plant.timer = plant.timer - dt
-			if plant.kind == "Cornpult" then
+			if CORN_PULTS[plant.kind] then
 				-- 空行也重抽下一次检查时间，黄油只在允许出手时抽取。
 				if plant.timer < -1e-9 then
 					plant.timer = def.interval * (0.95 + (self.rng(1001) - 1) / 10000)
@@ -6141,6 +6149,13 @@ do
 	end
 end
 
+function World:hit_lob_ground(p)
+	emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+	if p.coin_value and self.level.adventure then
+		self:spawn_adventure_coin(p.x, p.y, p.coin_value, true)
+	end
+end
+
 function World:hit_lob_landing(p, landing)
 	local direct, distance
 	for _, zombie in ipairs(self.zombies) do
@@ -6155,12 +6170,16 @@ function World:hit_lob_landing(p, landing)
 	if direct then
 		self:damage_lob_target(p, direct)
 	else
-		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+		self:hit_lob_ground(p)
 	end
 	return direct
 end
 
 function World:damage_lob_target(p, zombie)
+	if p.coin_value and self.level.adventure then
+		-- CoinMoney 先在黄油触碰处创建，再结算伤害和定身。
+		self:spawn_adventure_coin(p.x, p.y, p.coin_value, true)
+	end
 	local damage = p.execution and zombie.hp - zombie.armor2_hp <= p.execution and 1000000 or p.dmg
 	local killed
 	if p.winter_melon then
@@ -6174,8 +6193,8 @@ function World:damage_lob_target(p, zombie)
 	if not killed and p.kind == "butter" and can_butter(zombie) then
 		zombie.butter_timer = 4
 	end
-	if p.coin_on_hit then
-		self:spawn_sun(p.x, p.y, zombie.y, p.coin_on_hit).coin = true
+	if p.coin_value and not self.level.adventure then
+		self:spawn_sun(p.x, p.y, zombie.y, p.coin_value).coin = true
 	end
 end
 
@@ -6382,7 +6401,7 @@ do
 				if p.kind == "melon" then
 					melon_impact(self, p)
 				else
-					emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+					self:hit_lob_ground(p)
 				end
 				return true
 			end
@@ -6510,14 +6529,9 @@ function World:update_projectiles(dt)
 					end
 					emit(self, { type = "explode", x = p.x, y = p.y })
 				elseif hostile(target) and target.state ~= "thrown" and not target.flying then
-					local damage = p.execution and target.hp - target.armor2_hp <= p.execution and 1000000 or p.dmg
-					local killed = damage_zombie(self, target, damage, "lob", true, p)
-					if not killed and p.kind == "butter" and can_butter(target) then
-						target.butter_timer = 4
-					end
-					if p.coin_on_hit then
-						self:spawn_sun(p.x, p.y, target.y, p.coin_on_hit).coin = true
-					end
+					self:damage_lob_target(p, target)
+				elseif p.coin_value and self.level.adventure then
+					self:hit_lob_ground(p)
 				end
 				table.remove(self.projectiles, i)
 			end
@@ -8531,7 +8545,7 @@ function World:hash()
 			mix(q(p.lantern_shot_at))
 			mix(q(p.lantern_second_at))
 			mix(p.lantern_air and 1 or 0)
-		elseif p.kind == "Cornpult" then
+		elseif p.kind == "Cornpult" or self.level.adventure and CORN_PULTS[p.kind] then
 			mix(q(p.timer))
 			mix(q(p.lob_shot_at))
 			mix(p.lob_kind and code_of(p.lob_kind) or 0)
@@ -8949,7 +8963,7 @@ function World:hash()
 			end
 			if self.money then
 				mix(p.execution or 0)
-				mix(p.coin_on_hit or 0)
+				mix(p.coin_value or 0)
 			end
 		end
 		if p.magnetic then

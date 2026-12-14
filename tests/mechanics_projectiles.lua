@@ -996,6 +996,90 @@ do
 	H.check("持杆跳跳承受黄油伤害但免疫定身", hp_lost(pogo) == 40 and not pogo.butter_timer)
 end
 
+H.section("银、金玉米钱币黄油")
+do
+	local dt = 1 / 60
+	local function setup(kind, pot_kind, roll)
+		local level = H.level { scene = "Roof" }
+		level.adventure, level.money = true, 3000
+		local w = require("src.battle.world").new(level)
+		w:place_preplant { id = pot_kind or "Pot", row = 3, col = 2 }
+		local corn = w:place_preplant { id = kind, row = 3, col = 2 }
+		local target = z(w, "NormalZombie", 3, 7)
+		target.freeze_timer = 3
+		local draws = {}
+		w.rng = function(limit)
+			draws[#draws + 1] = limit
+			return limit == 1001 and limit or roll or 1
+		end
+		corn.timer = 0
+		return w, corn, target, draws
+	end
+
+	for _, variant in ipairs({ { "SilverCorn", 25, 60 }, { "GoldCorn", 100, 80 } }) do
+		local kind, value, damage = table.unpack(variant)
+		for _, miss in ipairs({ false, true }) do
+			local w, corn, target, draws = setup(kind)
+			H.tick_once(w)
+			H.check(kind .. " 出手前先抽下一轮间隔和黄油，进入起手动作",
+				table.concat(draws, ",") == "1001,4" and corn.anim == "shoot2" and #w.projectiles == 0)
+			H.near(kind .. " 下一次射击检查折算为 3.15 秒", corn.timer, 3.15)
+			H.tick(w, 19 * dt)
+			H.eq(kind .. " 第 20 帧前没有投出黄油", #w.projectiles, 0)
+			if miss then target.row = 4 end
+			H.tick_once(w)
+			local butter = assert(w.projectiles[1])
+			H.check(kind .. " 第 20 帧投出已选中的黄油，飞行中没有钱币",
+				butter.kind == "butter" and butter.coin_value == value and #w.suns == 0 and #draws == 2)
+			w:update_projectiles(2)
+			local coin = w.suns[1]
+			H.check(kind .. (miss and " 黄油落到空地时" or " 黄油命中时") .. "在弹体位置只抛出一枚小钱币",
+				#w.projectiles == 0 and #w.suns == 1 and coin and coin.coin and coin.value == value
+				and coin.auto_scale == Rules.adventure_coin.small_scale and coin.x == butter.x and coin.y == butter.y
+				and coin.vy < 0 and w.money == 3000 and not w:click(coin.x, coin.y))
+			H.check(kind .. " 黄油只对接触到的目标造成伤害和定身",
+				hp_lost(target) == (miss and 0 or damage) and (target.butter_timer == 4) == not miss)
+			H.tick(w, 1.5)
+			H.check(kind .. " 的钱币无需点击，飞抵钱币栏才可用", #w.suns == 0 and w.money == 3000 + value)
+		end
+	end
+
+	local w, corn, target, draws = setup("SilverCorn", "CornPot", 2)
+	H.tick(w, 21 * dt)
+	local shot = assert(w.projectiles[1])
+	H.check("银玉米使用玉米盆的黄油分母，抽中玉米粒时不附带钱币",
+		table.concat(draws, ",") == "1001,2" and shot.kind == "kernel" and not shot.coin_value)
+	w:update_projectiles(2)
+	H.check("银玉米粒命中后只结算普通伤害", hp_lost(target) == Rules.plants[corn.kind].dmg and #w.suns == 0)
+
+	local relay_world, _, relay_target = setup("GoldCorn")
+	relay_world:place_preplant { id = "Pot", row = 3, col = 4 }
+	local umbrella = relay_world:place_preplant { id = "CabbageUmbrella", row = 3, col = 4 }
+	H.tick(relay_world, 21 * dt)
+	local relayed = assert(relay_world.projectiles[1])
+	H.eq("金黄油先瞄准同行接力的菜伞", relayed.lob_umbrella, umbrella)
+	for _ = 1, 100 do
+		relay_world:update_projectiles(dt)
+		if not relayed.lob_umbrella then break end
+	end
+	H.check("接力时只转投同一发黄油，钱币留到最终命中",
+		relayed.lob_relayed and relayed.coin_value == 100 and #relay_world.suns == 0)
+	relay_world:update_projectiles(2)
+	H.check("接力后的金黄油结束时掉落一枚钱币",
+		#relay_world.suns == 1 and relay_world.suns[1].value == 100 and hp_lost(relay_target) == 140)
+
+	local cast_world, gold = setup("GoldCorn")
+	H.tick_once(cast_world)
+	cast_world.gold_tool = true
+	H.check("金咖啡豆可在黄油抬手期间发动大招", gold.lob_kind == "butter" and cast_world:gold_coffee(2, 3)
+		and not gold.lob_kind and not gold.lob_shot_at)
+	H.tick(cast_world, 38 * dt)
+	H.eq("金咖啡豆切换动作后不再补发原黄油", #cast_world.projectiles, 0)
+	H.tick_once(cast_world)
+	H.check("大招仍在第 39 帧生成本身的炮弹", #cast_world.projectiles == 1
+		and cast_world.projectiles[1].kind == "gold_bomb" and not cast_world.projectiles[1].coin_value)
+end
+
 H.section("追踪")
 do
 	local w = H.world({ scene = "Pool", deck = { "CattailPlant", "LilyPad" } })
