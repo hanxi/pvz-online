@@ -1568,35 +1568,37 @@ function World:can_fertilize(col, row)
 end
 
 function World:apply_fertilizer(top)
+	-- 原版缩短正在进行的属性倒计时，植物仍在各自的更新中完成动作。
+	local max_delay = 0.5
 	local plant = top
 	while plant do
 		plant.hp = plant.max_hp
-		if plant.chew_cd then
-			plant.chew_cd = 0
+		if (plant.chew_cd or 0) > 0 then
+			plant.chew_cd = math.min(plant.chew_cd, max_delay)
 		end
 		if plant.magnet_timer then
-			plant.magnet_timer = math.min(plant.magnet_timer, 0.5)
+			plant.magnet_timer = math.min(plant.magnet_timer, max_delay)
 		elseif Rules.magnet_pumpkin.kinds[plant.kind] then
-			plant.magnet_timer = 0.5
+			plant.magnet_timer = max_delay
 		end
 		if plant.cannon_ready_at then
-			local charge_at = self.time + 0.5
+			local charge_at = self.time + max_delay
 			if plant.cannon_shot then
 				charge_at = math.max(charge_at, plant.cannon_shot.start_at + CANNON_SHOOT_EXIT)
 			end
 			plant.cannon_ready_at = math.min(plant.cannon_ready_at, charge_at + CANNON_PUSH_READY)
 		end
 		if plant.doom_fume_ready_at then
-			plant.doom_fume_ready_at = math.min(plant.doom_fume_ready_at, self.time + 0.5)
+			plant.doom_fume_ready_at = math.min(plant.doom_fume_ready_at, self.time + max_delay)
 		end
 		if plant.kind == "SunSeaShroom" and (plant.sun_sea_stage or 1) < 3 then
-			plant.sun_sea_growth_left = math.min(plant.sun_sea_growth_left or Rules.sun_sea_shroom.growth[1], 0.5)
+			plant.sun_sea_growth_left = math.min(plant.sun_sea_growth_left or Rules.sun_sea_shroom.growth[1], max_delay)
 		end
 		if plant.kind == "SunShroom" and not plant.sun_shroom_mature then
-			plant.sun_shroom_growth_left, plant.sun_shroom_mature = nil, true
+			plant.sun_shroom_growth_left = math.min(plant.sun_shroom_growth_left or Rules.sun_shroom.growth, max_delay)
 		end
-		if plant.kind == "PotatoMine" then
-			plant.armed = true
+		if plant.kind == "PotatoMine" and not plant.armed then
+			plant.arm_timer = math.min(plant.arm_timer or 15, max_delay)
 		end
 		plant = plant.on
 	end
@@ -4082,7 +4084,8 @@ function World:update_effect_plant(plant, def, dt)
 	local effect = def.effect
 	if effect == "chew" then
 		if (plant.chew_cd or 0) > 0 then
-			plant.chew_cd = plant.chew_cd - dt
+			plant.chew_cd = math.max(0, plant.chew_cd - dt)
+			if plant.chew_cd <= 1e-9 then plant.chew_cd = 0 end
 			return
 		end
 		local z = nearest_in_row(self, plant.row, plant.x,
@@ -4152,7 +4155,7 @@ function World:update_effect_plant(plant, def, dt)
 		end
 		if not plant.armed then
 			plant.arm_timer = (plant.arm_timer or 15) - dt
-			if plant.arm_timer <= 0 then
+			if plant.arm_timer <= 1e-9 then
 				plant.armed = true
 			end
 		else
@@ -8737,7 +8740,7 @@ function World:hash()
 		mix(p.armed and 1 or 0)
 		if p.endoflame_charges then mix(p.endoflame_charges) end
 		if p.kind == "PotatoNut" then mix(p.potato_nut_cracks or 0) end
-		if p.kind == "PeaMine" then mix(q(p.arm_timer)) end
+		if p.kind == "PeaMine" or p.kind == "PotatoMine" then mix(q(p.arm_timer)) end
 		if p.kind == "ThreeTorch" then mix(p.torch_phase or 0) end
 		mix(q(p.chew_cd))
 		if p.magnet_timer then

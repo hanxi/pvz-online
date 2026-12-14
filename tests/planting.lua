@@ -252,9 +252,28 @@ do
 	end
 	check("成熟后的下轮产出各为 25 阳光", mature_output)
 	local young = w:place_preplant { id = "SunShroom", col = 3, row = 1 }
+	local nearly_grown = w:place_preplant { id = "SunShroom", col = 3, row = 2 }
+	nearly_grown.sun_shroom_growth_left = 0.25
+	local mine = w:place_preplant { id = "PotatoMine", col = 4, row = 1 }
+	local chomper = w:place_preplant { id = "Chomper", col = 4, row = 2 }
+	chomper.chew_cd = 40
+	w.fertilizer_stock = 4
+	check("施肥后植物继续等待各自的属性倒计时", w:fertilize(3, 1) and w:fertilize(3, 2)
+		and w:fertilize(4, 1) and w:fertilize(4, 2)
+		and not young.sun_shroom_mature and not nearly_grown.sun_shroom_mature and not mine.armed
+		and chomper.chew_cd == 0.5 and w.fertilizer_stock == 0)
+	step(14)
+	check("施肥后不到四分之一秒仍未长大", not nearly_grown.sun_shroom_mature)
+	step(1)
+	check("施肥保留更短的剩余倒计时", nearly_grown.sun_shroom_mature)
+	step(14)
+	check("半秒前阳光菇未长大、土豆雷未就绪且大嘴花仍在消化",
+		not young.sun_shroom_mature and not mine.armed and chomper.chew_cd > 0)
+	step(1)
+	check("施肥半秒后阳光菇长大、土豆雷就绪且大嘴花结束消化",
+		young.sun_shroom_mature and mine.armed and chomper.chew_cd == 0)
 	w.fertilizer_stock = 1
-	check("施肥可立即催熟阳光菇并扣一袋库存", w:fertilize(3, 1)
-		and young.sun_shroom_mature and w.fertilizer_stock == 0)
+	check("已长大的满韧性阳光菇保留肥料", not w:fertilize(3, 1) and w.fertilizer_stock == 1)
 end
 
 -- 投影字段自洽：地面类/土壤类不会同时是水路，空中/叠种层各有着落
