@@ -6,6 +6,7 @@ package.path = "./?.lua;" .. package.path
 -- 场景冒烟会触发成就/商店/花园的存档读写；统一落到临时文件，不碰仓库里的 save.json。
 local Save = require "src.save"
 local World = require "src.battle.world"
+local Fertilizer = require "tests.lib.adventure_fertilizer"
 local TMP_SAVE = "tmp/agent-scenes-save.json"
 os.remove(TMP_SAVE)
 Save.PATH = TMP_SAVE
@@ -1217,9 +1218,11 @@ do
 		local w = battle.world
 		w.auto_sun = true
 		local limit = battle.adventure_stage >= 43 and 380 or 310
+		local reserve_fertilizer = not w.board.nightTint or w.board.fog or w.level.hammer_enabled
 		-- 末旗警报后，也留足常规僵尸从场外走到后排及墓碑僵尸出土的时间。
 		limit = math.max(limit, w.level.waves[#w.level.waves].at + 120)
 		for tick = 1, 60 * limit do
+			if tick % 15 == 0 and reserve_fertilizer then Fertilizer.reserve(w) end
 			if tick % 15 == 0 and defend then
 				defend(w)
 			elseif tick % 15 == 0 and not (extra_defense and extra_defense(w))
@@ -1995,7 +1998,7 @@ do
 				if z.x < board:col_center(3.2) and w:hammer(math.floor(z.x), math.floor(z.y - board.ch * 0.45)) then return end
 				if w:plant(5, row, "WallNut") then return end
 				local wall = w:plant_at(5, row)
-				if wall and wall.hp < wall.max_hp * 0.45 and w:fertilize(5, row) then return end
+				if wall and wall.hp < wall.max_hp * 0.45 and Fertilizer.use(w, 5, row) then return end
 			end
 		end
 
@@ -2056,7 +2059,7 @@ do
 		if not (lesson and lesson.kind == "fertilizer") then return false end
 		local step = w.night_lesson
 		local p = step == 5 and lesson.nut or step == 7 and lesson.wounded
-		return p and w:fertilize(p.col, p.row)
+		return p and Fertilizer.use(w, p.col, p.row)
 	end
 	do
 		Save.reset()
@@ -2069,48 +2072,70 @@ do
 			local ticks = math.floor((second - world.time) * 60 + 0.5)
 			for _ = 1, ticks do battle.host:advance() end
 		end
+		local function pick_bag(bag)
+			battle:mouse_button(app, 0, 1, bag.x, world.board:screen_y(bag.x, bag.y))
+		end
 		local function fertilize(item)
-			battle:mouse_button(app, 0, 1, 1498, 54)
 			battle:mouse_button(app, 0, 1, world.board:col_center(item.col), world.board:row_bottom(item.row) - 4)
 		end
 		battle:frame(app, 0)
-		check("第 13 关开局显示肥料说明，备有工具但尚未发放肥料",
-			Save.adventure_cleared() == 12 and battle.lesson_panel and world.fertilizer_stock == 0
-			and battle.hud:fertilizer_at(1498, 54) and not world:plant_at(lesson.nut.col, lesson.nut.row))
+		check("第 13 关开局显示肥料说明，等待场上发放肥料",
+			Save.adventure_cleared() == 12 and battle.lesson_panel and #world.equipment == 0
+			and not battle.hud.fertilizer_btn and not world:plant_at(lesson.nut.col, lesson.nut.row))
 		advance_to(16)
 		local nut = world:plant_at(lesson.nut.col, lesson.nut.row)
+		local first = world.equipment[1]
 		check("第 16 秒发第一袋肥料和示范坚果，常规出怪继续暂停",
-			world.night_lesson == 5 and world.fertilizer_stock == 1 and nut and nut.kind == "WallNut"
+			world.night_lesson == 5 and first and first.kind == "fertilizer" and nut and nut.kind == "WallNut"
 			and world.next_wave == 1 and #world.zombies == 0)
 		advance_to(20)
+		pick_bag(first)
+		battle.host:advance()
 		fertilize { col = 2, row = 2 }
-		check("示范等待玩家施肥，点空格保留工具及库存",
-			world.night_lesson == 5 and world.next_wave == 1 and battle.tool == "fertilizer" and world.fertilizer_stock == 1)
-		battle:mouse_button(app, 0, 1, world.board:col_center(nut.col), world.board:row_bottom(nut.row) - 4)
+		check("从场上拾起一袋肥料，点空格仍持有",
+			world.night_lesson == 5 and world.next_wave == 1 and world.held_equipment[1] == first)
+		fertilize(nut)
 		battle.host:advance()
 		check("第一袋肥料通过战斗命令升级高坚果",
 			world:plant_at(nut.col, nut.row).kind == "TallNut" and world.night_lesson == 6
-			and world.sun == 150 and world.fertilizer_stock == 0 and not battle.tool)
-		advance_to(24 + 1 / 60)
+			and world.sun == 150 and #world.equipment == 0 and not world.held_equipment[1])
+		advance_to(24 + 2 / 60)
 		local injured = world:plant_at(lesson.wounded.col, lesson.wounded.row)
+		local second = world.equipment[1]
 		check("升级说明四秒后发第二袋肥料并呈现受伤的大嘴坚果",
-			world.night_lesson == 7 and world.fertilizer_stock == 1 and injured and injured.kind == "NutChomper"
+			world.night_lesson == 7 and second and second.kind == "fertilizer" and injured and injured.kind == "NutChomper"
 			and injured.hp == 1 and injured.max_hp == 4000 and world.next_wave == 1)
+		pick_bag(second)
+		battle.host:advance()
 		fertilize(lesson.wounded)
 		battle.host:advance()
 		check("第二袋肥料回满大嘴坚果韧性并进入最后说明",
-			world.night_lesson == 8 and injured.hp == injured.max_hp and world.fertilizer_stock == 0)
-		advance_to(28 + 2 / 60)
+			world.night_lesson == 8 and injured.hp == injured.max_hp and #world.equipment == 0)
+		advance_to(28 + 4 / 60)
 		check("满血说明结束后第 13 关首波倒计时为 5 秒",
 			world.night_lesson == 9 and world.wave_clock.countdown == 5)
-		advance_to(33 + 1 / 60)
+		advance_to(33 + 3 / 60)
 		check("倒计时少一帧仍没有首波", world.next_wave == 1)
 		battle.host:advance()
 		check("倒计时满五秒才发第一波", world.next_wave == 2 and not world.night_lesson)
-		advance_to(70 - 1 / 60)
-		check("未到 70 秒时肥料库存仍为零", world.fertilizer_stock == 0)
+		advance_to(70.5 - 1 / 60)
+		check("自然肥料产生前场上没有肥料袋", #world.equipment == 0)
 		battle.host:advance()
-		check("第 70 秒自然补充一袋肥料", world.fertilizer_stock == 1)
+		check("第 70.5 秒在草坪左上自然生成一袋肥料",
+			#world.equipment == 1 and world.equipment[1].kind == "fertilizer" and world.equipment[1].x < world.board.left)
+		battle:enter(app, { adventure_stage = 13, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 25 } })
+		battle.intro_active = false
+		world = battle.world
+		advance_to(47)
+		check("教学袋过期后仍等待练习，场上没有补发的练习袋",
+			world.night_lesson == 5 and #world.equipment == 0)
+		advance_to(70.5)
+		pick_bag(assert(world.equipment[1]))
+		battle.host:advance()
+		fertilize(lesson.nut)
+		battle.host:advance()
+		check("第 13 关可以拾取自然肥料继续过期后的教学",
+			world.night_lesson == 6 and world:plant_at(lesson.nut.col, lesson.nut.row).kind == "TallNut")
 		battle:enter(app, { adventure_stage = 13, picks = { 1, 3, 5, 7, 9, 19, 21, 23, 25 } })
 		finish_adventure(battle, nil, function(w)
 			if not practice_fertilizer(w) then defend_classic_night(w) end
@@ -2152,7 +2177,7 @@ do
 					if gun and gun.kind == "DoomFume" and z.x > gun.x + 10
 						and (z.x < board:col_center(7.3) or pressure[row] >= 2000) then
 						if w:fire_doom_fume(col, row) then return end
-						if z.x < board:col_center(6.1) and w:fertilize(col, row) then return end
+						if z.x < board:col_center(6.1) and Fertilizer.use(w, col, row) then return end
 					end
 				end
 				local col = math.floor((z.x - board.left) / board.cw) + 1
@@ -2218,7 +2243,7 @@ do
 			for _, col in ipairs({ 5, 4 }) do
 				if w:plant(col, row, "TallNut") then return end
 				local wall = w:plant_at(col, row)
-				if wall and wall.hp < wall.max_hp * 0.45 and w:fertilize(col, row) then return end
+				if wall and wall.hp < wall.max_hp * 0.45 and Fertilizer.use(w, col, row) then return end
 			end
 			local z = nearest[row]
 			if z and z.x > board:col_center(5) + 60 and puff(5, row) then return end
@@ -2615,7 +2640,7 @@ do
 		end
 		for _, row in ipairs(rows) do
 			local front = w:plant_at(5, row)
-			if front and front.hp < front.max_hp * 0.4 and w:fertilize(5, row) then return end
+			if front and front.hp < front.max_hp * 0.4 and Fertilizer.use(w, 5, row) then return end
 			if nearest[row] and place(5, row, "WallNut") then return end
 			if nearest[row] and front and front.kind == "WallNut" and w:plant(5, row, "PotatoMine") then return end
 		end
@@ -3062,7 +3087,7 @@ do
 	for i = 1, 13 do belt_world.conveyor.items[i] = "WallNut" end
 	belt_world.conveyor.items[1], belt_world.conveyor.items[13] = "LilyPad", "LilyPad"
 	local last_card = belt_battle.hud:card_list(belt_world)[13]
-	check("第十三张卡位于种子槽内并给肥料按钮留出空间",
+	check("第十三张卡位于种子槽内",
 		last_card.x + last_card.w < belt_battle.hud.panel_w and belt_battle.hud.panel_w < 1448)
 	belt_battle:mouse_button(app, 0, 1, last_card.x + 8, last_card.y + 8)
 	check("点选末张重复卡只选中第十三槽", belt_battle.selected_slot == 13 and belt_battle.selected == "LilyPad")
@@ -4703,7 +4728,7 @@ do
 		end
 		for _, plant in ipairs(w.plants) do
 			if (plant.kind == "Umbrellaleaf" or plant.kind == "CornUmbrella") and plant.hp <= 350
-				and w:fertilize(plant.col, plant.row) then return end
+				and Fertilizer.use(w, plant.col, plant.row) then return end
 		end
 		for _, row in ipairs(rows) do
 			local zombie = nearest[row]

@@ -106,7 +106,7 @@ function Hud.new(level)
 		self.glove_on = theme.frame(GLOVE.x, GLOVE.y, GLOVE.w, GLOVE.h, c.lime, GLOVE.h / 2)
 		self.glove_dim = theme.chunk(GLOVE.w, GLOVE.h, MASK_COLOR, GLOVE.h / 2)
 	end
-	if level.fertilizer_interval then
+	if level.fertilizer_interval and not level.fertilizer_on_field then
 		local b = FERTILIZER
 		self.fertilizer_btn = theme.frame(b.x, b.y, b.w, b.h, c.cream, b.h / 2)
 		self.fertilizer_on = theme.frame(b.x, b.y, b.w, b.h, c.lime, b.h / 2)

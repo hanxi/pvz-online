@@ -186,8 +186,8 @@ function World.new(level)
 		machine_nut_count = 0,
 		glove_timer = 0,
 		hammer_ready_at = level.hammer_enabled and 0 or nil,
-		fertilizer_stock = level.fertilizer_interval and (level.fertilizer_start or 0),
-		fertilizer_due = level.fertilizer_interval,
+		fertilizer_stock = not level.fertilizer_on_field and level.fertilizer_interval and (level.fertilizer_start or 0) or nil,
+		fertilizer_due = level.fertilizer_first or level.fertilizer_interval,
 		-- 自动拾取阳光：设置页开关，建关时写入 level.auto_sun。
 		-- 必须在 World.tick 内结算，联机/回放才能得到同一份状态与哈希。
 		auto_sun = level.auto_sun and true or false,
@@ -1180,7 +1180,7 @@ function World:update_lily(lily, dt)
 	end
 end
 
-local function spawn_equipment(self, kind, source, magnet)
+local function spawn_equipment(self, kind, source, magnet, stationary)
 	local board = self.board
 	local part = {
 		id = self.next_id, kind = kind,
@@ -1188,14 +1188,16 @@ local function spawn_equipment(self, kind, source, magnet)
 		ground = source.y, life = kind == "fertilizer" and Rules.endoflame.fertilizer_life or 8,
 		magnet = magnet,
 	}
-	if kind == "machine" then
+	if stationary then
+		part.y = source.y
+	elseif kind == "machine" then
 		part.ground = math.min(source.y, board.bottom - 2 * ROLLING_SPEED_SCALE * board.ch)
 	elseif kind == "fertilizer" then
 		part.y = source.y - board.ch / board:unity_row_height()
 	end
 	if magnet then
 		magnet.magnet_item = part
-	else
+	elseif not stationary then
 		-- 铁桶的弹跳方向跟随来源编号，避免改变抽卡和战斗所用的随机序列。
 		local spread = kind == "machine" and self.rng(301) - 1 or source.id * 137 % 301
 		part.vx = (spread - 150) / 100 * ROLLING_SPEED_SCALE * board.cw
@@ -1203,6 +1205,11 @@ local function spawn_equipment(self, kind, source, magnet)
 	end
 	self.next_id = self.next_id + 1
 	self.equipment[#self.equipment + 1] = part
+	return part
+end
+
+function World:spawn_fertilizer(x, y)
+	return spawn_equipment(self, "fertilizer", { x = x, y = y }, nil, true)
 end
 
 local function detach_equipment(part)
@@ -3681,7 +3688,7 @@ do
 		if item.wounded then
 			plant.hp = 1
 		end
-		self.fertilizer_stock = self.fertilizer_stock + 1
+		self:spawn_fertilizer(plant.x, plant.y - self.board.ch * 0.55)
 	end
 
 	local function update_fertilizer_lesson(self, lesson, step)
@@ -3692,7 +3699,6 @@ do
 				if plant.kind == "TallNut" then return true end
 			end
 			if self.night_lesson_plant._removed then
-				-- 误铲后可以重做，练习肥料仍只发一次。
 				self.night_lesson_plant = self:place_lesson_plant(lesson.nut)
 			end
 			return false
@@ -8939,7 +8945,7 @@ function World:hash()
 		end
 	end
 	if self.fertilizer_due then
-		mix(self.fertilizer_stock)
+		mix(self.fertilizer_stock or 0)
 		mix(q(self.fertilizer_due))
 	end
 	local feature_keys = {}
@@ -9365,7 +9371,13 @@ function World:tick(dt)
 		self.glove_timer = math.max(0, self.glove_timer - dt)
 	end
 	if self.fertilizer_due and self.time >= self.fertilizer_due - 1e-9 then
-		self.fertilizer_stock = self.fertilizer_stock + 1
+		if self.level.fertilizer_on_field then
+			local board = self.board
+			-- 用项目的草坪左侧留白放置道具，使屋顶和泳池上的袋子都可以点到。
+			self:spawn_fertilizer(math.max(54, board.left - 0.6 * board.cw), board.top + 0.4 * board.ch)
+		else
+			self.fertilizer_stock = self.fertilizer_stock + 1
+		end
 		self.fertilizer_due = self.fertilizer_due + self.level.fertilizer_interval
 	end
 	self:update_features(dt)

@@ -1,3 +1,4 @@
+local Fertilizer = require "tests.lib.adventure_fertilizer"
 local Adventure = require "src.modes.adventure"
 local Host = require "src.battle.host"
 -- 雾夜后段保留范围伤害和全场防空，同时处理从左侧出土的矿工。
@@ -209,7 +210,7 @@ function M.defense(w, stage, replay)
 						if w:fire_doom_fume(c, row) then return end
 						if col <= 5 then
 							local p = w:plant_at(c, row)
-							if p and p.kind == "DoomFume" and w:fertilize(c, row) then return end
+							if p and p.kind == "DoomFume" and Fertilizer.use(w, c, row) then return end
 						end
 					end
 				end
@@ -253,11 +254,11 @@ function M.defense(w, stage, replay)
 				end
 			end
 		end
-		if whales and w.fertilizer_stock > 0 and w.time > 125 then
+		if whales and Fertilizer.available(w) and w.time > 125 then
 			for col = 4, 7 do
 				for _, row in ipairs(water_rows) do
 					local p = w:plant_at(col, row)
-					if not p and seed(col, row, "LilyPad") or p and p.kind == "LilyPad" and w:fertilize(col, row) then return end
+					if not p and seed(col, row, "LilyPad") or p and p.kind == "LilyPad" and Fertilizer.use(w, col, row) then return end
 				end
 			end
 		end
@@ -280,7 +281,7 @@ function M.defense(w, stage, replay)
 					if (pressure[row] or 0) > 600 and z.x < board:col_center(5) then
 						for c = 4, 8 do
 							local p = w:plant_at(c, row)
-							if p and w:fertilize(c, row) then return end
+							if p and Fertilizer.use(w, c, row) then return end
 						end
 						for _, p in ipairs(w.plants) do
 							if p.row ~= row and p.col >= 3 and (p.kind == "GloomShroom" or p.kind == "DoomFume" or p.kind == "Melonpult")

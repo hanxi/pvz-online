@@ -548,12 +548,44 @@ do
 		check("传送带用火爆辣椒叠种三线射手时立即放出三行火线",
 			belt:plant(2, 2, "ThreePeater") and belt:plant(2, 2, "Jalapeno")
 			and belt:plant_at(2, 2).kind == "DarkThreePeater" and target.state == "die" and outside.state == "walk")
-		belt.fertilizer_stock = 1
+		belt.fertilizer_due = 1 / 60
+		belt.conveyor.timer = 1
+		belt:tick(1 / 60)
+		local fertilizer = require "tests.lib.adventure_fertilizer"
 		check("施肥把焦黑三线还原成三线射手",
-			belt:fertilize(2, 2) and belt:plant_at(2, 2).kind == "ThreePeater" and belt.fertilizer_stock == 0)
+			fertilizer.use(belt, 2, 2) and belt:plant_at(2, 2).kind == "ThreePeater" and #belt.equipment == 0)
 		check("火炬树桩和三线射手可在传送带正常融合三线火炬",
 			belt:plant(4, 2, "TorchWood") and belt:plant(4, 2, "ThreePeater")
 			and belt:plant_at(4, 2).kind == "ThreeTorch" and #belt.conveyor.items == 0 and belt.sun == 0)
+	end
+	do
+		local level = assert(Adventure.plan(14, 13, { 1, 3 }))
+		local w = World.new {
+			board = level.board, deck = {}, waves = { { at = 99999 } },
+			fertilizer_on_field = level.fertilizer_on_field, fertilizer_first = level.fertilizer_first,
+			fertilizer_interval = level.fertilizer_interval,
+		}
+		check("冒险自然肥料首袋约 70 秒出现，后续周期 72 秒",
+			w.fertilizer_due == 70.5 and level.fertilizer_interval == 72 and not w.fertilizer_stock)
+		local function ticks(n)
+			for _ = 1, n do w:tick(1 / 60) end
+		end
+		ticks(70 * 60 + 29)
+		check("背景第九次事件前地图上没有肥料", #w.equipment == 0)
+		ticks(1)
+		local first = w.equipment[1]
+		check("到时在地图左上生成可拾取的肥料袋", first and first.kind == "fertilizer" and first.x < w.board.left
+			and w:equipment_at(first.x, first.y) == first and not w.fertilizer_stock)
+		ticks(30 * 60)
+		check("自然肥料在场上等待 30 秒后过期", #w.equipment == 0)
+		ticks(42 * 60)
+		local second = w.equipment[1]
+		local picked = second and w:pick_equipment(second.id, 1)
+		ticks(31 * 60)
+		check("第二袋按 72 秒周期发放，拾取后暂停过期计时",
+			picked and w.held_equipment[1] == second and second.life >= 29.9)
+		ticks(41 * 60)
+		check("持有的肥料独立于下一袋自然生成的肥料", #w.equipment == 2 and w.held_equipment[1] == second)
 	end
 	check("通关经典冒险前重玩水草弹与红温关仍进行演示",
 		Adventure.plan(22, 24, { 1 }).kelp_lesson and Adventure.plan(24, 24, { 1 }).heat_lesson)

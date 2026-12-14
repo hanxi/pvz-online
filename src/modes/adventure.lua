@@ -865,7 +865,9 @@ function M.plan(stage, cleared, picks, dave_enabled)
 		}
 	end
 	if replay or stage > FERTILIZER_UNLOCK_STAGE then
-		level.fertilizer_interval = 70
+		level.fertilizer_on_field = true
+		level.fertilizer_first = 70.5
+		level.fertilizer_interval = 72
 	end
 	return level
 end

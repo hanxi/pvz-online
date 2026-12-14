@@ -1,3 +1,4 @@
+local Fertilizer = require "tests.lib.adventure_fertilizer"
 local Host = require "src.battle.host"
 local rows = { 2, 5, 1, 6, 3, 4 }
 local dry = { 2, 5, 1, 6 }
@@ -81,11 +82,11 @@ local function defend(w, replay)
 	end
 
 	-- 睡莲保留给猫尾草，从水路保护其它行和左端。
-	if w.fertilizer_stock > 0 then
+	if Fertilizer.available(w) then
 		for col = 2, 6 do
 			for _, row in ipairs(wet) do
 				local support = w:plant_at(col, row)
-				if support and support.kind == "LilyPad" and w:fertilize(col, row) then return end
+				if support and support.kind == "LilyPad" and Fertilizer.use(w, col, row) then return end
 				if not support and w:plant(col, row, "LilyPad") then return end
 			end
 		end

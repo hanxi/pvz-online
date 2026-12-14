@@ -1,3 +1,4 @@
+local Fertilizer = require "tests.lib.adventure_fertilizer"
 -- 屋顶回归走战前选卡、金花盆联动和常规清场。
 local M = {}
 local lanes = { 3, 2, 4, 1, 5 }
@@ -188,10 +189,10 @@ function M.defense(w, replay)
 			end
 		end
 
-		if w.fertilizer_stock > 0 then
+		if Fertilizer.available(w) then
 			for _, p in ipairs(w.plants) do
 				if (p.kind == "Umbrellaleaf" or p.kind == "CornUmbrella" or p.kind == "SunNut")
-					and p.hp < p.max_hp * 0.6 and w:fertilize(p.col, p.row) then return end
+					and p.hp < p.max_hp * 0.6 and Fertilizer.use(w, p.col, p.row) then return end
 			end
 		end
 		for _, c in ipairs({2, 1}) do

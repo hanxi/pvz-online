@@ -1,4 +1,5 @@
 local M = {}
+local Fertilizer = require "tests.lib.adventure_fertilizer"
 
 local land_rows = { 2, 5, 1, 6 }
 local water_rows = { 3, 4 }
@@ -90,7 +91,7 @@ function M.defend_pick_stage(w, stage)
 					if w:fire_doom_fume(cell, row) then return end
 					if col <= 5 and w:ready_doom_fume(cell, row) == nil then
 						local p = w:plant_at(cell, row)
-						if p and p.kind == "DoomFume" and w:fertilize(cell, row) then return end
+						if p and p.kind == "DoomFume" and Fertilizer.use(w, cell, row) then return end
 					end
 				end
 			end
@@ -149,7 +150,7 @@ end
 function M.defend_conveyor(w)
 	local replay = w.level.hammer_enabled
 	local board = w.board
-	if (w.fertilizer_stock or 0) > 0 then
+	if Fertilizer.available(w) then
 		for _, row in ipairs(land_rows) do
 			local rocks
 			for _, p in ipairs(w.plants) do
@@ -157,7 +158,7 @@ function M.defend_conveyor(w)
 			end
 			for col = 10, 5, -1 do
 				local p = w:plant_at(col, row)
-				if p and p.kind == "Caltrop" and not rocks and w:fertilize(col, row) then return end
+				if p and p.kind == "Caltrop" and not rocks and Fertilizer.use(w, col, row) then return end
 			end
 		end
 	end
@@ -173,7 +174,7 @@ function M.defend_conveyor(w)
 				for col = 1, 7 do
 					local p = w:plant_at(col, center)
 					if p and p.kind == "ThreePeater" and w:plant(col, center, "Jalapeno") then return end
-					if p and p.kind == "DarkThreePeater" and w:fertilize(col, center) then return end
+					if p and p.kind == "DarkThreePeater" and Fertilizer.use(w, col, center) then return end
 				end
 			end
 		end
@@ -220,15 +221,15 @@ function M.defend_conveyor(w)
 			local z = nearest[row]
 			if p and (p.kind == "WallNut" or p.kind == "TallNut" or p.kind == "SquashNut")
 				and z and z.x < p.x + board.cw * 1.5 then
-				if w:fertilize(col, row) then return end
+				if Fertilizer.use(w, col, row) then return end
 			end
 		end
 	end
-	if w.level.cattail_unlocked and (w.fertilizer_stock or 0) > 0 then
+	if w.level.cattail_unlocked and Fertilizer.available(w) then
 		for _, row in ipairs(water_rows) do
 			for col = 1, 3 do
 				local p = w:plant_at(col, row)
-				if p and p.kind == "LilyPad" and w:fertilize(col, row) then return end
+				if p and p.kind == "LilyPad" and Fertilizer.use(w, col, row) then return end
 			end
 		end
 	end

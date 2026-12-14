@@ -1,3 +1,4 @@
+local Fertilizer = require "tests.lib.adventure_fertilizer"
 -- 用坚果伞维持前排，毁灭大喷菇清理成群敌人。
 local M = {}
 local rows = { 3, 2, 4, 1, 5 }
@@ -104,7 +105,11 @@ function M.defense(w, replay)
 		end
 
 		-- 挡在车前的花盆可能已被篮球打掉。先在远离碾压路线的后排留出辣椒落点。
-		if replay and w:affordable("Jalapeno") then
+		for _, zombie in ipairs(zombies) do
+			if zombie.kind == "CatapultZombie" and zombie.basketballs <= 2 and w.mowers[zombie.row].used
+				and w:cooldown_left("Jalapeno") <= 0 and w.sun < 150 then return end
+		end
+		if w:affordable("Jalapeno") then
 			for _, row in ipairs(rows) do
 				local zombie = nearest[row]
 				if zombie and zombie.kind == "CatapultZombie" and zombie.basketballs == 0
@@ -219,12 +224,12 @@ function M.defense(w, replay)
 
 		-- 后段留出花盆加辣椒的预算，优先处理越过布防线的僵尸。
 		if replay and w.time > 135 and w.sun < 150 then return end
-		if w.fertilizer_stock > 0 then
+		if Fertilizer.available(w) then
 			for _, plant in ipairs(w.plants) do
 				if ((plant.kind == "NutUmbrella" or plant.kind == "SunNut") and plant.hp < 1700
 					or plant.kind == "CabbageUmbrella" and plant.hp < 600
 					or plant.kind == "DoomFume" and (pressure[plant.row] or 0) > 1600
-					and (plant.doom_fume_ready_at or 0) - w.time >= 7) and w:fertilize(plant.col, plant.row) then return end
+					and (plant.doom_fume_ready_at or 0) - w.time >= 7) and Fertilizer.use(w, plant.col, plant.row) then return end
 			end
 		end
 		for _, row in ipairs(rows) do
