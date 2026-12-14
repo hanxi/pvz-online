@@ -164,6 +164,8 @@ end
 Rules.catapult = {
 	-- 控制器 6928/6929 的发射事件、动作出口和爆破片段长度。
 	release = 64 / 60, shoot_exit = 106 / 60, rest_exit = 105 / 60, cherry_loop = 121 / 60,
+	-- 转红后两段 0.25 秒过渡期间，车身在实机中共移动约四分之一格。
+	cherry_blend = 15 / 60, cherry_step_speed = 0.5,
 	-- CataUpdate 在僵尸右边界外推量 2.35 单位的基础上回退 2 单位。
 	start_offset = 0.35 / 1.35,
 }

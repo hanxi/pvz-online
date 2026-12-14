@@ -1619,9 +1619,24 @@ do
 		H.check("前五发为普通篮球 " .. i, w.projectiles[1] and w.projectiles[1].kind == "basketball")
 		w:update_projectiles(3.4)
 	end
-	step_catapult(w, 105)
+	local stop_x = truck.x
+	step_catapult(w, 42)
+	H.check("第五发出手后先完成普通投篮动作，再进入装填", truck.catapult_clip == "rest" and truck.x == stop_x)
+	step_catapult(w, 15)
+	H.check("装填过渡结束后进入红车步态", truck.catapult_clip == "walk1" and truck.x == stop_x)
+	truck.freeze_timer = 1 / 60
+	step_catapult(w, 1)
+	H.check("冻结会一起暂停红车步态和前移", truck.catapult_clip == "walk1"
+		and truck.catapult_time < 1e-9 and truck.x == stop_x)
+	step_catapult(w, 15)
+	H.check("红车步态过渡到爆破动作时已向前移动，尚未出弹",
+		truck.catapult_clip == "shoot2" and truck.x < stop_x and #w.projectiles == 0)
+	step_catapult(w, 15)
+	H.near("转红前移的总距离约为四分之一格", stop_x - truck.x, w.board.cw / 4, 1e-6)
+	local new_stop_x = truck.x
+	step_catapult(w, 48)
 	H.check("第五发之后进入爆破动作，出手前一帧无樱桃", truck.catapult_clip == "shoot2"
-		and truck.basketballs == 20 and #w.projectiles == 0)
+		and truck.basketballs == 20 and #w.projectiles == 0 and truck.x == new_stop_x)
 	step_catapult(w, 1)
 	H.check("第五发之后改为爆炸樱桃", truck.basketballs == 19
 		and w.projectiles[1] and w.projectiles[1].kind == "cherry_basketball")
@@ -1630,7 +1645,8 @@ do
 		umbrella.hp == umbrella.max_hp - 100 and nut.hp == nut.max_hp and nearby.hp == nearby.max_hp)
 	w:remove_plant(umbrella)
 	step_catapult(w, 120)
-	H.check("持续锁定时，爆破片段第 121 帧才进入下一次循环出手", #w.projectiles == 0)
+	H.check("持续锁定时，爆破片段第 121 帧才进入下一次循环出手，车身保持停驻",
+		#w.projectiles == 0 and truck.x == new_stop_x)
 	step_catapult(w, 1)
 	w:update_projectiles(3.4)
 	H.check("直击坚果只扣主目标 1000，旁边植物不受伤",
@@ -1642,6 +1658,21 @@ do
 	w:update_projectiles(2)
 	H.check("落到空格时按圆与碰撞框相交，侧邻和贴近的斜对角受伤",
 		nearby.hp == nearby.max_hp - 1000 and diagonal.hp == diagonal.max_hp - 1000 and far.hp == far.max_hp)
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	w.level.speed_mult = 1.1
+	w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local truck = assert(w:spawn_zombie("CherryCatapultZombie", 3))
+	truck.x = w.board:col_center(w.board.cols)
+	truck.basketballs, truck.catapult_clip, truck.catapult_time = 20, "rest", 0
+	local stop_x = truck.x
+	step_catapult(w, 85)
+	H.check("变速后的爆破动作未到出手帧时不消耗弹药", #w.projectiles == 0 and truck.basketballs == 20)
+	step_catapult(w, 1)
+	H.check("变速后的爆破动作越过出手帧时发射", #w.projectiles == 1 and truck.basketballs == 19)
+	H.near("步长跨过动作过渡帧时仍保留完整前移距离", stop_x - truck.x, w.board.cw / 4, 1e-6)
 end
 
 do

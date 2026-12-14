@@ -2311,6 +2311,7 @@ local function charm_zombie(self, zombie)
 	zombie.smash_elapsed = nil
 	zombie.bite_clip_time = nil
 	zombie.catapult_target, zombie.catapult_clip, zombie.catapult_time = nil, nil, nil
+	zombie.catapult_walk_tail = nil
 	zombie.trident_delay, zombie.trident_windup = nil, nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
@@ -6658,14 +6659,31 @@ local function catapult_fire(self, zombie, row, dt)
 	if not clip then
 		if not candidate then return false end
 		clip = shot_clip
+		zombie.catapult_walk_tail = cherry or nil
 	end
 	local before = zombie.catapult_time or 0
 	local age = before + dt
+	local walk_time = 0
 	if clip == "rest" then
-		if age >= timing.rest_exit - 1e-9 then
-			clip, age = candidate and shot_clip or nil, math.max(0, age - timing.rest_exit)
+		local exit = cherry and timing.cherry_blend or timing.rest_exit
+		if age >= exit - 1e-9 then
+			-- 普通投篮过渡到装填后，红车由装填转入步态，再进入爆破投掷。
+			clip, age = cherry and "walk1" or candidate and shot_clip or nil, math.max(0, age - exit)
+			if clip == "walk1" then walk_time = math.min(age, timing.cherry_blend) end
+		end
+	elseif clip == "walk1" then
+		walk_time = math.min(age, timing.cherry_blend) - before
+		if age >= timing.cherry_blend - 1e-9 then
+			clip, age = candidate and "shoot2" or nil, math.max(0, age - timing.cherry_blend)
+			zombie.catapult_walk_tail = candidate and true or nil
+			if clip then walk_time = walk_time + math.min(age, timing.cherry_blend) end
 		end
 	else
+		if zombie.catapult_walk_tail then
+			-- 步态到投掷的混合期仍有位移，持续投掷的后续循环停在原地。
+			walk_time = math.min(age, timing.cherry_blend) - before
+			zombie.catapult_walk_tail = age < timing.cherry_blend - 1e-9 or nil
+		end
 		target = zombie.catapult_target
 		if target and before < timing.release - 1e-9 and age >= timing.release - 1e-9 then
 			zombie.basketballs = zombie.basketballs - 1
@@ -6676,10 +6694,8 @@ local function catapult_fire(self, zombie, row, dt)
 		end
 		local exit = clip == "shoot2" and candidate and timing.cherry_loop or timing.shoot_exit
 		if age >= exit - 1e-9 then
-			-- 普通投篮后装填。爆破片段在持续锁定时循环，第五发后直接换弹种。
+			-- 普通投篮后装填。爆破片段在持续锁定时循环。
 			if clip == "shoot2" then
-				clip = candidate and "shoot2" or nil
-			elseif zombie.kind == "CherryCatapultZombie" and zombie.basketballs == 20 then
 				clip = candidate and "shoot2" or nil
 			else
 				clip = zombie.basketballs > 0 and "rest" or nil
@@ -6688,7 +6704,12 @@ local function catapult_fire(self, zombie, row, dt)
 		end
 	end
 	zombie.catapult_clip, zombie.catapult_time = clip, clip and age
-	if candidate then
+	zombie.x = zombie.x - walk_time * timing.cherry_step_speed * self.board.cw
+	if clip == "walk1" or walk_time > 0 and clip == nil then
+		zombie.state = "walk"
+		return true
+	end
+	if candidate or walk_time > 0 or cherry and zombie.basketballs == 20 and (clip == "shoot" or clip == "rest") then
 		zombie.state = "shoot"
 		return true
 	end
@@ -8178,8 +8199,10 @@ function World:hash()
 		end
 		if z.basketballs then
 			mix(z.basketballs)
-			mix(z.catapult_clip == "rest" and 1 or z.catapult_clip == "shoot" and 2 or z.catapult_clip == "shoot2" and 3 or 0)
+			mix(z.catapult_clip == "rest" and 1 or z.catapult_clip == "shoot" and 2
+				or z.catapult_clip == "shoot2" and 3 or z.catapult_clip == "walk1" and 4 or 0)
 			mix(q(z.catapult_time))
+			mix(z.catapult_walk_tail and 1 or 0)
 			mix(z.catapult_target and z.catapult_target.id or 0)
 		end
 		if z.kind == "DrownZombie" then

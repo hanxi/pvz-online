@@ -114,10 +114,13 @@ end
 if rigs.CherryCatapultZombie then
 	local truck_actors = require("src.view.actors").new()
 	local truck = { id = 1, kind = "CherryCatapultZombie", state = "shoot", basketballs = 20,
-		catapult_clip = "shoot2", catapult_time = 64 / 60, x = 800, y = 560, hp = 900, max_hp = 900 }
+		catapult_clip = "walk1", catapult_time = 8 / 60, x = 800, y = 560, hp = 900, max_hp = 900 }
 	local world = { plants = {}, zombies = { truck } }
 	truck_actors:update(world, 1 / 60)
 	local rig = truck_actors.zombies[truck.id].rig
+	check("投篮车转红前移时按逻辑进度播放红车步态", rig.state == "walk1" and math.abs(rig.time - 8 / 60) < 1e-6)
+	truck.catapult_clip, truck.catapult_time = "shoot2", 64 / 60
+	truck_actors:update(world, 1 / 60)
 	check("爆破投篮车骨架对齐出手帧", rig.state == "shoot2" and math.abs(rig.time - 64 / 60) < 1e-6)
 	truck.catapult_time = 0
 	truck_actors:update(world, 1 / 60)
