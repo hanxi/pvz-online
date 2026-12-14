@@ -658,12 +658,36 @@ local function upgrade_result(level, existing, kind)
 	end
 end
 
+function World:plant_fusion(existing, kind)
+	local result = upgrade_result(self.level, existing, kind)
+	if result then
+		return existing, result
+	end
+	if self.level.adventure and kind == "Umbrellaleaf" and existing then
+		-- 空花盆先承托叶子。上层没有配方时，才允许融合下方的普通花盆。
+		local occupied = existing.layer == "Default"
+		local carrier = existing.on
+		while carrier do
+			if carrier.kind == "Pot" then
+				if occupied then return carrier, "UmbrellaPot" end
+				return
+			end
+			if carrier.layer == "Default" then
+				occupied = true
+				result = upgrade_result(self.level, carrier, kind)
+				if result then return carrier, result end
+			end
+			carrier = carrier.on
+		end
+	end
+end
+
 function World:gift_candidates(col, row)
 	local options = {}
 	local target = self:plant_at(col, row)
 	local empty = not target or PLATFORM_LAYER[target.layer] and not target.occupant
 	for _, material in ipairs(self.level.present_plants) do
-		if (empty or upgrade_result(self.level, target, material)) and self:can_plant(col, row, material, true) then
+		if (empty or self:plant_fusion(target, material)) and self:can_plant(col, row, material, true) then
 			options[#options + 1] = material
 		end
 	end
@@ -701,7 +725,7 @@ function World:can_plant(col, row, kind, free, slot)
 	local key = col * 100 + row
 	local existing = self.grid[key]
 	local layer = def.layer or "Default"
-	local upgrade = upgrade_result(self.level, existing, kind)
+	local fusion_target, upgrade = self:plant_fusion(existing, kind)
 	local partner
 	if self.level.adventure and kind == "CobCannon" then
 		partner = cannon_partner(self, col, row)
@@ -711,8 +735,9 @@ function World:can_plant(col, row, kind, free, slot)
 	end
 	-- 空着的承托层（睡莲/花盆）：这一格还能再站一株
 	local carrier = existing and PLATFORM_LAYER[existing.layer] and not existing.occupant and existing or nil
-	if (upgrade or partner) and existing.on and PLATFORM_LAYER[existing.on.layer] then
-		carrier = existing.on
+	local base = fusion_target or existing
+	if (upgrade or partner) and base.on and PLATFORM_LAYER[base.on.layer] then
+		carrier = base.on
 	end
 	if self.level.roof_rules and def.stack and not carrier then
 		local lower = existing
@@ -764,7 +789,7 @@ function World:can_plant(col, row, kind, free, slot)
 	end
 	if existing then
 		if upgrade or partner then
-			if (existing.layer or "Default") ~= (Rules.plants[upgrade or kind].layer or "Default") then
+			if (base.layer or "Default") ~= (Rules.plants[upgrade or kind].layer or "Default") then
 				return false, "升级植物层不一致"
 			end
 		elseif PLATFORM_LAYER[layer] then
@@ -821,7 +846,7 @@ function World:can_fuse(col, row, kind, slot)
 	if kind == "Present" and self.level.present_plants then
 		return target and not PLATFORM_LAYER[target.layer] and self:can_plant(col, row, kind, false, slot) or false
 	end
-	if not (upgrade_result(self.level, target, kind)
+	if not (self:plant_fusion(target, kind)
 		or kind == "CobCannon" and cannon_partner(self, col, row)) then
 		return false
 	end
@@ -966,9 +991,9 @@ function World:fuse_plant(existing, material, result)
 	end
 	if material == "Marigold" and SILVER_FUSIONS[existing.kind] == result then
 		self.gold_tool = true
-		if result == "SilverPot" then
-			self.sun = self.sun + 25
-		end
+	end
+	if existing.kind == "Pot" and plant.layer == "Pot" then
+		self:spawn_plant_sun(plant, 25)
 	end
 	if result == "PeaMine" and not self.iz then
 		self.sun = self.sun + 50
@@ -1258,10 +1283,10 @@ function World:plant(col, row, kind, slot)
 		def = Rules.plants[kind]
 	end
 	local existing = self.grid[key]
-	local upgrade = upgrade_result(self.level, existing, kind)
+	local fusion_target, upgrade = self:plant_fusion(existing, kind)
 
 	if upgrade then
-		self:fuse_plant(existing, kind, upgrade)
+		self:fuse_plant(fusion_target, kind, upgrade)
 		return true
 	end
 	if kind == "CattailPlant" and existing and existing.lily_crop == "DoomShroom" then
@@ -1487,12 +1512,12 @@ function World:move_plant(from_col, from_row, to_col, to_row)
 	local plant = self:plant_at(from_col, from_row)
 	local to_key = to_col * 100 + to_row
 	local existing = self.grid[to_key]
-	local upgrade = upgrade_result(self.level, existing, plant.kind)
+	local fusion_target, upgrade = self:plant_fusion(existing, plant.kind)
 
 	if upgrade then
 		local material = plant.kind
 		self:remove_plant(plant, "upgrade")
-		plant = self:fuse_plant(existing, material, upgrade)
+		plant = self:fuse_plant(fusion_target, material, upgrade)
 	else
 		-- 摘下源格植物时把格子让回原有承托层，挂到目标格时沿用种植的层叠规则。
 		local below = plant.on
@@ -3957,6 +3982,11 @@ local function aim_lob(self, shot, target, duration)
 	aim_arc(shot, { id = target.id, x = x, y = target.y, row = target.row }, travel)
 end
 
+function World:thrower_vision_x()
+	local board = self.board
+	return board:col_center(board.cols + Rules.thrower_vision_cells)
+end
+
 function World:lob_umbrella_for(row, x)
 	local board = self.board
 	local first_col = math.floor((x - board.left) / board.cw + 0.5) + 1
@@ -4381,11 +4411,12 @@ function World:fire_projectile(plant, def, phase)
 		local winter = plant.kind == "WinterMelon"
 		local melon = plant.kind == "Melonpult" or winter
 		local ordinary_corn = plant.kind == "Cornpult"
+		local vision = self:thrower_vision_x()
 		for _, zombie in ipairs(self.zombies) do
 			if hostile(zombie) and zombie.state ~= "thrown"
 				and not zombie.flying and not zombie.underground and zombie.row == plant.row
 				and (not melon or (lob_target(zombie) and not submerged(self, zombie)))
-				and zombie.x >= plant.x and (not target or zombie.x < target.x) then
+				and zombie.x > plant.x and zombie.x < vision and (not target or zombie.x < target.x) then
 				target = zombie
 			end
 		end
@@ -5698,10 +5729,11 @@ function World:relay_lob(p, landing)
 	end
 	umbrella_block(self, umbrella, true)
 	local row_range = umbrella.on and umbrella.on.kind == "UmbrellaPot" and 1 or 0
+	local vision = self:thrower_vision_x()
 	local target, nearest
 	for _, zombie in ipairs(self.zombies) do
 		if math.abs(zombie.row - umbrella.row) <= row_range and lob_target(zombie)
-			and zombie.state ~= "thrown" and not submerged(self, zombie) then
+			and zombie.x < vision and zombie.state ~= "thrown" and not submerged(self, zombie) then
 			local distance = math.abs(zombie.x - umbrella.x)
 			if not target or distance < nearest then
 				target, nearest = zombie, distance

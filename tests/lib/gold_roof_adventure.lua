@@ -14,7 +14,7 @@ function M.defense(w, replay)
 	local board = w.board
 	local gold_demo_used
 	local reserve = replay and 185 or 115
-	local grow_at = replay and 175 or 95
+	local grow_at = replay and 300 or 95
 	local function open_pot(col, row, cash)
 		return w.sun >= cash and not w:plant_at(col, row) and w:plant(col, row, "Pot")
 	end
@@ -200,7 +200,7 @@ function M.defense(w, replay)
 
 		for _, row in ipairs(lanes) do
 			local z = front[row]
-			local attack_col = not replay and w.time < 110 and 3.4 or 7.5
+			local attack_col = replay and 6.6 or w.time < 110 and 3.4 or 7.5
 			if z and z.x < board:col_center(attack_col) and w.sun >= 100 then
 				for _, c in ipairs({4, 3, 5, 6, 2, 7}) do
 					local p = w:plant_at(c, row)

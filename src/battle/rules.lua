@@ -50,6 +50,7 @@ do
 	}
 end
 Rules.cabbage = { release = 19 / 60, shoot_exit = 62 / 60 }
+Rules.thrower_vision_cells = 2.35 / 1.35
 Rules.corn = { release = 20 / 60, shoot_exit = 62 / 60 }
 Rules.gold_casts = {
 	GoldCabbage = { anim = "supershoot", release = { 19 / 60 }, duration = 1 },

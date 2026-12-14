@@ -982,6 +982,9 @@ function M.assets(level)
 	if available.Cornpult and available.Umbrellaleaf then
 		plants[#plants + 1] = "CornUmbrella"
 	end
+	if available.Pot and available.Umbrellaleaf then
+		plants[#plants + 1] = "UmbrellaPot"
+	end
 	for _, recipe in ipairs(Rules.lily_fusions) do
 		local result = recipe[3]
 		if result ~= "TwinFlower" and (available.LilyPad or result == "SquashNut")

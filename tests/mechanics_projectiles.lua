@@ -578,18 +578,25 @@ do
 end
 
 H.section("卷心菜保护伞投掷接力")
-do
+local function umbrella_roof()
 	local Adventure = require "src.modes.adventure"
-	local World = require "src.battle.world"
 	local picks = {}
 	for index, card in ipairs(Adventure.cards(40)) do
 		if not card.secondary and (card.kind == "Cabbagepult" or card.kind == "Umbrellaleaf") then
 			picks[#picks + 1] = index
 		end
 	end
-	local level = assert(Adventure.plan(41, 40, picks))
+	return assert(Adventure.plan(41, 40, picks))
+end
+
+do
+	local Adventure = require "src.modes.adventure"
+	local World = require "src.battle.world"
+	local level = umbrella_roof()
+	local assets = table.concat(Adventure.assets(level).usePlant, ",")
 	H.check("第 41 关选齐素材时预载卷心菜保护伞",
-		table.concat(Adventure.assets(level).usePlant, ","):find("CabbageUmbrella", 1, true) ~= nil)
+		assets:find("CabbageUmbrella", 1, true) ~= nil)
+	H.check("预置花盆和选入的保护伞足以预载保护伞花盆", assets:find("UmbrellaPot", 1, true) ~= nil)
 
 	local function fuse(first, second)
 		local w = World.new(level)
@@ -606,8 +613,12 @@ do
 	for _ = 1, 451 do w:tick(1 / 60) end
 	assert(w:plant(2, 3, "Cabbagepult"))
 	local later_umbrella = w:place_preplant { id = "CabbageUmbrella", row = 3, col = 6 }
-	local far = z(w, "NormalZombie", 3, 9)
 	local cabbage = w:plant_at(2, 3)
+	local vision = w.board:col_center(w.board.cols + 2.35 / 1.35)
+	local far = z(w, "NormalZombie", 3, 9)
+	far.x = vision
+	H.check("投手在索敌上限处不启动攻击", not w:fire_projectile(cabbage, Rules.plants.Cabbagepult))
+	far.x = vision - 0.01
 	assert(w:fire_projectile(cabbage, Rules.plants.Cabbagepult))
 	local shot = assert(w.projectiles[1])
 	H.check("投手先瞄准前方最近的卷心菜保护伞", shot.lob_umbrella == umbrella)
@@ -625,11 +636,28 @@ do
 end
 
 do
-	local w = H.world({ scene = "Roof" })
-	local pot = w:place_preplant { id = "UmbrellaPot", row = 3, col = 4 }
-	local umbrella = w:place_preplant { id = "CabbageUmbrella", row = 3, col = 4 }
+	local w = require("src.battle.world").new(umbrella_roof())
+	local plain_pot = w:plant_at(4, 3)
+	H.check("空花盆上的第一张叶子保护伞按种植处理", not w:can_fuse(4, 3, "Umbrellaleaf"))
+	assert(w:plant(4, 3, "Umbrellaleaf"))
+	local leaf = w:plant_at(4, 3)
+	H.check("叶子先种在普通花盆上", leaf.kind == "Umbrellaleaf" and leaf.on == plain_pot and w.sun == 200)
+	for _ = 1, 451 do w:tick(1 / 60) end
+	H.check("上层没有配方时可提示和执行花盆融合", w:can_fuse(4, 3, "Umbrellaleaf"))
+	local sun_count = #w.suns
+	assert(w:plant(4, 3, "Umbrellaleaf"))
+	local pot = leaf.on
+	H.check("第二张叶子原位融合下层花盆并保留上株", plain_pot._removed and pot.kind == "UmbrellaPot"
+		and pot.occupant == leaf and w:plant_at(4, 3) == leaf)
+	local refund = w.suns[#w.suns]
+	H.check("融合按卡片扣费，返还的 25 阳光要拾取", w.sun == 100 and #w.suns == sun_count + 1
+		and refund.value == 25 and refund.x == pot.x)
+	assert(w:collect(refund))
+	assert(w:plant(4, 3, "Cabbagepult"))
+	local umbrella = w:plant_at(4, 3)
 	local cabbage = w:place_preplant { id = "Cabbagepult", row = 3, col = 2 }
-	H.check("菜伞由保护伞花盆承托", umbrella.on == pot)
+	H.check("随后叠种卷心菜得到有伞盆承托的菜伞", umbrella.kind == "CabbageUmbrella" and umbrella.on == pot
+		and pot.occupant == umbrella and w.sun == 25)
 	local original = z(w, "NormalZombie", 3, 8)
 	local near = z(w, "NormalZombie", 2, 5)
 	local outside = z(w, "NormalZombie", 1, 4)
@@ -641,9 +669,11 @@ do
 
 	assert(w:fire_projectile(cabbage, Rules.plants.Cabbagepult))
 	original.state, near.state = "die", "die"
+	local beyond = z(w, "NormalZombie", 3, 10)
+	beyond.x = w.board:col_center(w.board.cols + 2.35 / 1.35)
 	for _ = 1, 90 do w:update_projectiles(1 / 60) end
 	local shot = assert(w.projectiles[1])
-	H.check("找不到合格目标时以原伤害向本行末列抛出",
+	H.check("索敌上限处的僵尸不触发增伤，菜伞以原伤害向本行末列抛出",
 		shot.dmg == 40 and shot.travel == 0.5 and shot.arc_target.x == w.board:col_center(w.board.cols))
 	for _ = 1, 30 do w:update_projectiles(1 / 60) end
 	H.check("空抛结束后清理原来的子弹", #w.projectiles == 0)
@@ -653,6 +683,16 @@ do
 	H.near("伞盆将菜伞击退距离增至 3 Unity 单位", zombie.x, umbrella.x + 3 / 1.35 * w.board.cw)
 	H.check("菜伞击退扣自身 100 韧性，僵尸不受伤也不被黄油定身",
 		umbrella.hp == 900 and hp_lost(zombie) == 0 and not zombie.butter_timer)
+end
+
+do
+	local w = require("src.battle.world").new(umbrella_roof())
+	local pot = w:plant_at(4, 3)
+	w:place_preplant { id = "Cabbagepult", row = 3, col = 4 }
+	local shell = w:place_preplant { id = "Pumpkin", row = 3, col = 4 }
+	assert(w:plant(4, 3, "Umbrellaleaf"))
+	H.check("南瓜内的卷心菜优先融合，同时保留南瓜和普通花盆", w:plant_at(4, 3) == shell
+		and shell.on.kind == "CabbageUmbrella" and shell.on.on == pot)
 end
 
 do

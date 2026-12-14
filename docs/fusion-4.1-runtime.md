@@ -475,6 +475,8 @@ Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体�
 - 普通保护伞预制体 130063 使用控制器 6803，`block` 片段 5023 在第 0 帧触发 `BlockStart`，第 45 帧（0.75 秒）触发 `BlockOver` 和 `AllBlockOver`。后者清除 `blocking` 状态（`0x21a252c`）。收伞后恢复触发撑伞动作，持续拦截期间的篮球照常结算。Lua 骨架和拦截逻辑共用 0.75 秒撑伞进度。
 - 坚果保护伞在 4.1 配表中的韧性为 4000，基础费用为 150 阳光，带坚果和保护伞两个分类。APK 的 `NutUmbrellaPrefab`（pathId 41763）绑定 `NutUmbrella`（组件 pathId 208392），它沿用 `CornUmbrella` 的触发和范围。`NutUmbrella.BlockEffect`（`0x215c080–0x215c144`）造成 40 伤害后调用击退，位移为 2 Unity 单位，有保护伞花盆时为 3 单位。`MachineNutZombie.KnockBack`（`0x22847d0–0x22847ec`）收到两种伞传入的击退方向后，将横移速度清零。Lua 在撞到伞或被击退时均保留停滚状态，坚果伞的击退无黄油硬控。 [坚果保护伞](https://wiki.biligame.com/pvzrh/坚果保护伞)
 - 卷心菜保护伞的 `OnTriggerEnter2D`（`0x211a680–0x211a6ec`）检查原弹目标、行号、阵营与已接力标记。`Thrower.FindUmbrella`（`0x222f7d0`）沿本行从射手前方寻找接力植物，`Shoot1` 和 `MelonShoot` 优先对该植物调用 `Bullet.ThrowTo`。`AdjustBulletSpeed`（`0x211a834–0x211a8ac`）重投给合格目标时传入 0.5 秒，伤害乘 1.75 后截断取整，并标记子弹已接力。没有合格目标时调用 `ThrowToNull`，以原伤害向本行末列抛出。`UmbrellaSearchZombie`（`0x211aa80–0x211abec`）按水平距离选目标，有保护伞花盆时把候选扩到相邻行。`BlockEffect`（`0x211a948–0x211a9ec`）施加无伤害的击退。MuMu 第 41 关实测叶子保护伞和卷心菜可分别种在普通花盆上，再叠种成卷心菜保护伞。Lua 用逻辑落点近似原版碰撞回调，接力回归覆盖卷心菜和已有保护伞花盆的跨行索敌。 [卷心菜保护伞](https://wiki.biligame.com/pvzrh/卷心菜保护伞)
+- `Board.SetBoundaries`（`0x2082a84–0x2082aac`）以最右列中心加 2.35 Unity 单位设置植物索敌上限，常量位于 `0xc900d0`。`Plant.Awake`（`0x20d5224–0x20d5228`）复制上限。普通投手与卷心菜保护伞都要求目标的横坐标严格小于该值（`0x222f0a4–0x222f0b0`、`0x211ab9c–0x211aba8`）。常规出生点位于最右列中心外 2.6 单位，敌人先走过 0.25 单位才进入该索敌范围。
+- `MixData.RoofPlant`（`0x20edc50–0x20edc5c`）登记有序配方：普通花盆（27）为底座，叶子保护伞（30）为材料，产出保护伞花盆（1133）。`CreatePlant.CheckMix` 先按植物层级排序，再查有序配方。底座为普通花盆时，`0x206293c–0x206297c` 另生成一枚普通阳光。MuMu 第 41 关在空花盆上第一次种出普通叶子保护伞，第二次在同格种下叶子才融合底座，原叶子保留。再叠种卷心菜得到以伞盆承托的菜伞。Lua 保留种植与上层融合的优先级，并生成可拾取的 25 阳光。 [保护伞花盆](https://wiki.biligame.com/pvzrh/保护伞花盆)
 
 ### 投篮车的锁定、飞行与落点
 
