@@ -271,7 +271,10 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 - 首周目 30 波、三旗。 `InitZombieList.AdvantureZombieTypeSpawn` 第 23 关分支（`0x24362d0–0x2436394`）加入枚举 0、2、4、5、14、16，依次是普僵、路障、铁桶、读报、机械海豚、雪橇车。首次通关解锁地刺。`TutorManager.Update` 与 `AnimUIOver.ShowText` 均走默认返回。MuMu 选卡预览展示这六种僵尸，300 阳光空场开局，首波按常规倒计时入场。 [第 23 关](https://wiki.biligame.com/pvzrh/冒险模式_第23关)
 - `DriverZombie..ctor` 在 `0x2260f40–0x2260f50` 把 `startSpeed` 和 `currentSpeed` 都设为 0.8。 `PositionUpdate`（`0x225fd60`）先把当前速度交给刚体，再在值大于 0.2 时加上 `-0.05 × deltaTime`。约 12 秒降到下限，源码所用的 1.35 Unity 单位每格对应起步约 0.593 格/秒和末速约 0.148 格/秒。Lua 用 60 Hz 战斗时钟计算这段速度曲线。 [雪橇车僵尸](https://wiki.biligame.com/pvzrh/雪橇车僵尸)
 - `DriverZombie.CreateIceRoad`（`0x225fe3c`）读取根节点的第 3 个子节点。预制体 57096 中该车尾节点相对 `Shadow` 的横向偏移为 `(3.729 − (−0.85)) × 0.25 = 1.14475` Unity 单位。它以该位置向左延伸同一行冰道，并把消退计时写回 30 秒。边界默认在 Unity 横坐标 10，屋顶左缘最远延伸至坡顶 `x = 1.5`。`IceRoad.Update`（`0x207962c`）到期重置边界。`IceRoadRule.Check`（`0x24a930c`）在格心位于冰道左缘右侧时阻止种植，墓碑吞噬者与塔防版墓碑吞噬者跳过检查。Lua 保存连续左缘，用它投影受影响的格子并保留弹坑和墓碑。冰面绘制仍按受影响的格子合并，车辆摆动动画的挂点偏移仍待实机核对。
-- 雪橇车的 `OnTriggerStay2D`（`0x2260884`）调用 `Zombie.CrashEntity`，后退参数为 1 Unity 单位。抗碾压植物承受 `500 × 僵尸等级`，基础雪橇车的等级为 1。 `Caltrop.KillCar`（`0x211ccd8`）和 `SpikeRock.KillCar`（`0x21718a0`）负责扎胎，基础地刺消耗，地刺王基础损耗 50。Lua 继续在接触帧结算扎胎。
+- 雪橇车的 `OnTriggerStay2D`（`0x2260884`）调用 `Zombie.CrashEntity`，后退参数为 1 Unity 单位。抗碾压植物承受 `500 × 僵尸等级`，基础雪橇车的等级为 1。两种雪橇车使用同尺寸的车身碰撞体，车身中心相对 `Shadow` 偏移为 `(0.463032, 0.716994)`，宽 2.552187、高 1.908928，单位均为 Unity 单位。
+- `Caltrop.OnTriggerEnter2D`（`0x211cc08`）接触同排敌方车辆时请求播放攻击。地刺与地刺王各有一个开启接触捕获的窄框，宽高分别为 `0.899850 × 0.492080` 和 `0.718719 × 0.526759`。`Caltrop.get_Cols`（`0x211cb00`）在 `Shadow` 上方 0.5 单位查询宽 1、高 2 的矩形，`ReadyToAttack`（`0x2115460`）也能用此区域触发攻击。地刺控制器 6449 的片段 4109 以原速播放，在片段时间 0.333333 秒运行 `AnimAttack`。Lua 在攻击开始后的第 20 帧查询区域并结算扎胎，对应基础地刺、寒冰地刺和火焰地刺。 [Unity 接触捕获层](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Collider2D-contactCaptureLayers.html)
+- `Caltrop.Update`（`0x211ca7c`）的主动查找倒计时归零后，按配置间隔加上随机的 ±0.1 秒重新计时。Lua 当前的主动查找间隔取固定配置值。
+- 寒冰地刺和火焰地刺先用同一扎胎区域，再以 `Shadow` 为中心查询宽高各 1 Unity 单位的普通刺击区域。寒冰地刺的 `AnimAttack`（`0x213a93c`）命中后累加 10 冻结等级。Lua 移除了误套给寒冰地刺的一次性全场冻结引信，普通目标的冻结等级累计尚待接入。火焰地刺和火焰地刺王的普通刺击都可给幸存的敌方车辆附加红温。
 - `Jalapeno.AnimExplode`（`0x20e7e74`）经 `BoardAction.CreateFireLine` 把同行冰道左缘重置。 `Jalapeno.OnCrash`（`0x20e7ed8`）直接调用爆炸动画事件。 `BoardAction.<FireLineDamage>d__6.MoveNext`（`0x209d198`）对三类冰车直接调用死亡分支，普通目标先解冻，再经 `Zombie.Charred` 结算灰烬伤害。自绘冰面的边缘、植物碰撞体和动画时间仍待 MuMu 实机复核。 [火爆辣椒](https://wiki.biligame.com/pvzrh/火爆辣椒)
 
 ### 第 24 关红温教学与雪橇冰车
@@ -279,7 +282,7 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 - 首周目 30 波、三旗。 `InitZombieList.AdvantureZombieTypeSpawn`（`0x2436398–0x243645c`）依次加入普僵、路障、铁桶、铁门、机械海豚和雪橇冰车。 `BoardSpawner.AdjustRowForSpecialZombies`（`0x20a05e0–0x20a064c`）检查选中行的冰道左缘。冰道边界等于初始位置时，把候选编号 18 改为 16，由普通雪橇车入场造冰。Lua 在冒险波次中按连续左缘判断，场外已经铺出的冰道也计入。 [第 24 关](https://wiki.biligame.com/pvzrh/冒险模式_第24关)
 - `TutorManager.TutorUpdate24`（`0x22506d0`）先显示 4 秒提示。第二段在第一、二行分别安排火焰地刺和地刺，为两行各放一株豌豆射手，再分别生成一只普僵。教学以场上敌人数归零作为阶段条件。随后第一行后排换入樱桃裂荚射手，第一、二行各刷 15 只普僵作为第二次对照。清完后调用 `TutorOver`，将常规波次倒计时写为 5 秒。 [第 24 关教学](https://wiki.biligame.com/pvzrh/冒险模式_第24关)
 - 火焰地刺的 `JalaSpike.AnimAttack`（`0x2140ba4`）先按无视二类防具的方式结算直接伤害，再通过虚函数调用 `Zombie.SetJalaed`（`0x22e2e88`）。红温附加成功后调用 `Warm`。普通红温在 `Zombie.GetDamage`（`0x22c6378–0x22c63f8`）乘以 1.5，离散伤害结算时向下取整。新的寒冷在 `ColdEffect.OnStart` 移除红温。`Zombie.Die`（`0x22c9794–0x22c97bc`）对红温目标触发 100 点基础伤害。`JalaedExplode`（`0x22de770–0x22de7ec`）将爆点抬高 0.7 Unity 单位，按默认半径 1 Unity 单位查找相交碰撞体，先打伤害，再把状态传给目标。Lua 对已有碰撞体数据的僵尸使用矩形重叠判定，其余使用脚底距离近似。 [红温机制](https://wiki.biligame.com/pvzrh/机制/状态属性)
-- `SuperDriverZombie.PositionUpdate`（`0x229a6e4`）把同行冰道左缘与根节点的第 5 个子节点横坐标比较。预制体 57095 中该前轮节点相对 `Shadow` 偏移 `(−3.092 − (−0.85)) × 0.25 = −0.5605` Unity 单位。前轮在左缘以左时取每秒 0.2 Unity 单位，在左缘或其右侧时取每秒 0.8，约为每秒 0.148、0.593 格。Lua 使用该挂点与连续左缘判断车速。`KillByCaltrop`（`0x229a830`）以 50% 本体韧性为分界，高于分界时先受本体上限一半的伤害。扎胎仍用车身与格子的距离近似。 [雪橇冰车僵尸](https://wiki.biligame.com/pvzrh/雪橇冰车僵尸)
+- `SuperDriverZombie.PositionUpdate`（`0x229a6e4`）把同行冰道左缘与根节点的第 5 个子节点横坐标比较。预制体 57095 中该前轮节点相对 `Shadow` 偏移 `(−3.092 − (−0.85)) × 0.25 = −0.5605` Unity 单位。前轮在左缘以左时取每秒 0.2 Unity 单位，在左缘或其右侧时取每秒 0.8，约为每秒 0.148、0.593 格。Lua 使用该挂点与连续左缘判断车速。`KillByCaltrop`（`0x229a830`）以 50% 本体韧性为分界，高于分界时先受本体上限一半的伤害。刺击事件随后还能使幸存车辆承受普通伤害，基础地刺和地刺王每击为 20。 [雪橇冰车僵尸](https://wiki.biligame.com/pvzrh/雪橇冰车僵尸)
 - MuMu 在已通关第 24 关、尚未通关第 45 关的档中仍播放两段演示，第二段同时出现 30 个目标，两行割草机在首波开始时都在位。Lua 用第五、六行的自编阵形实现每行 1 只和 15 只的对照，回归中无需玩家操作或使用割草机。MuMu 二周目以空草坪入场，保留 `AnimUIOver.ShowText`（`0x20222d4`）选择的红温提示，首波出现时进度条有四旗。Lua 二周目保留该提示，按常规 15 秒倒计时和 40 波守关。
 
 ### 第 25 关敌人池与三叉戟投掷
@@ -294,7 +297,7 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 
 - 首周目 40 波、四旗，初始阳光 300。`InitZombieList.AdvantureZombieTypeSpawn` 第 26 关分支（`0x2436520`）依次登记编号 0、2、4、16、14，随后经共有后缀（`0x24365dc–0x2436600`）加入编号 18 和 20。对应普僵、路障、铁桶、普通雪橇车、机械海豚、雪橇冰车和三叉戟僵尸。Lua 从空草坪开局，按普通难度预算生成波次。 [第 26 关](https://wiki.biligame.com/pvzrh/冒险模式_第26关)
 - `AnimUIOver.Die` 在开场结束时调用 `AnimUIOver.ShowText`（`0x20218dc`）。经典冒险的第 26 关从跳转表进入 `0x20222e0`，读取地刺王升级提示，在 `0x2022708–0x202272c` 调用 `Core.InGameText.ShowText`，传入 10 秒和 `cover=false`。`TutorManager.Update`（`0x224e348–0x224e364`）走默认返回。MuMu 中提示自动消失，首波随后出现四旗进度条。选卡时可带地刺王，战斗中可正常种地刺再原位升级。Lua 同样用限时提示承载说明。 [第 26 关提示](https://wiki.biligame.com/pvzrh/冒险模式_第26关)
-- `SpikeRock.KillCar`（`0x21718a0`）针对同排车辆调用扎胎虚方法，默认给地刺王扣 50 韧性。地刺南瓜外壳另有 500 韧性的分摊分支。普通雪橇车会直接爆炸，雪橇冰车由 `SuperDriverZombie.KillByCaltrop`（`0x229a830`）按剩余韧性是否高于上限一半决定半血伤害或引爆。Lua 在第 26 关复用已有的升级和车辆接触结算。 [地刺王](https://wiki.biligame.com/pvzrh/地刺王)
+- 控制器 6456 以 1.2 倍速播放攻击片段 4100。两次 `AnimAttack` 分别在片段时间 0.333333 与 0.700000 秒触发，对应 Lua 60 Hz 的第 17、35 帧。每次 `SpikeRock.KillCar`（`0x21718a0`）重新查找同排区域内的车辆，每辆车扣地刺王 50 韧性。持续接触的雪橇冰车可以被同一段动画连续扎两次。Lua 的地刺王和火焰地刺王共用这两次检查。普通僵尸的刺击节拍、地刺南瓜外壳分摊及其他融合形态的车辆判定仍待分别核对。 [地刺王](https://wiki.biligame.com/pvzrh/地刺王)
 
 ### 第 27 关敌人池与学者僵尸
 

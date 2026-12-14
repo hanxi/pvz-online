@@ -5247,6 +5247,65 @@ function World:update_sun_shroom(plant, def, work_dt, frame_dt)
 	end
 end
 
+local function boxes_overlap(cx, cy, half_width, half_height, x, y, target_half_width, target_half_height)
+	return math.abs(cx - x) <= half_width + target_half_width
+		and math.abs(cy - y) <= half_height + target_half_height
+end
+
+function World:start_spike_attack(plant)
+	if not plant.spike_attack_age then
+		plant.spike_attack_age, plant.anim = 0, "attack"
+	end
+end
+
+function World:update_spike_vehicle_attack(plant, def, clip, dt)
+	local before = plant.spike_attack_age
+	local after = before + dt * clip.rate
+	for _, hit in ipairs(clip.hits) do
+		if before < hit - 1e-9 and after >= hit - 1e-9 then
+			local cx, cy, half_width, half_height = self:plant_collision_box(plant, nil, Rules.spike_vehicle_query)
+			local punctured = false
+			for _, zombie in ipairs(self.zombies) do
+				if hostile(zombie) and zombie.row == plant.row and Rules.zombies[zombie.kind].ice_rider
+					and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
+					punctured = true
+					if zombie.kind == "SuperDriver" and zombie.hp > zombie.max_hp / 2 then
+						damage_zombie(self, zombie, zombie.max_hp // 2, "spike")
+					else
+						kill_zombie(self, zombie, "spike")
+					end
+					if def.spike_rock then
+						damage_plant(self, plant, 50, "zombie_damage")
+					end
+				end
+			end
+			-- 同一个动画事件扎完轮胎后，再按普通刺击处理幸存车辆。
+			local searing = plant.kind == "JalaSpike" or plant.kind == "FireSpikeRock"
+			if plant.kind == "JalaSpike" or plant.kind == "IceCaltrop" then
+				cx, cy, half_width, half_height = self:plant_collision_box(plant, nil, Rules.elemental_caltrop_damage_query)
+			end
+			for _, zombie in ipairs(self.zombies) do
+				if zombie.kind == "SuperDriver" and hostile(zombie) and zombie.row == plant.row
+					and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
+					if not damage_zombie(self, zombie, def.dmg, "spike", true) and searing then
+						apply_red_heat(zombie)
+					end
+				end
+			end
+			if punctured and (not def.spike_rock or plant.hp <= 0) then
+				emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
+				self:remove_plant(plant, "zombie_damage", true)
+				return
+			end
+		end
+	end
+	if after >= clip.duration - 1e-9 then
+		plant.spike_attack_age, plant.anim = nil, "idle"
+	else
+		plant.spike_attack_age = after
+	end
+end
+
 function World:update_plants(dt)
 	-- 连锁爆炸可能在一株植物更新时移除多株，保留本帧的遍历顺序。
 	local updates, count = self._plant_updates, #self.plants
@@ -5328,19 +5387,28 @@ function World:update_plants(dt)
 				self:trigger_instant(plant, def)
 			end
 		elseif def.spike then
-			-- 地刺类不发射子弹：每 interval 对踩在本格上的僵尸结算一次伤害。
+			local clip = Rules.spike_vehicle_clips[plant.kind]
+			if plant.spike_attack_age then
+				self:update_spike_vehicle_attack(plant, def, clip, dt)
+				if plant._removed then goto continue end
+			end
 			plant.timer = plant.timer - dt
 			if plant.timer <= 0 then
 				plant.timer = def.interval or 1
 				for _, z in ipairs(self.zombies) do
-					if hostile(z) and z.row == plant.row
-						and not z.flying
-						and math.abs(z.x - plant.x) <= self.board.cw * 0.6 then
-						local damage = plant.kind == "SpikeRock" and def.dmg * 2 or def.dmg
-						local searing = plant.kind == "JalaSpike"
-						local killed = damage_zombie(self, z, damage, "spike", searing)
-						if searing and not killed and not z.underground then
-							apply_red_heat(z)
+					if hostile(z) and z.row == plant.row and not z.flying then
+						if clip and Rules.zombies[z.kind].ice_rider then
+							local x, y, width, height = self:plant_collision_box(plant, nil, Rules.spike_vehicle_query)
+							if boxes_overlap(x, y, width, height, self:zombie_collision_box(z)) then
+								self:start_spike_attack(plant)
+							end
+						elseif math.abs(z.x - plant.x) <= self.board.cw * 0.6 then
+							local damage = plant.kind == "SpikeRock" and def.dmg * 2 or def.dmg
+							local searing = plant.kind == "JalaSpike"
+							local killed = damage_zombie(self, z, damage, "spike", searing)
+							if searing and not killed and not z.underground then
+								apply_red_heat(z)
+							end
 						end
 					end
 				end
@@ -5590,9 +5658,9 @@ end
 
 local GENERIC_PLANT_BOX = { 0, 0.45, 1, 1 }
 
-function World:plant_collision_box(plant, x)
+function World:plant_collision_box(plant, x, box)
 	local board = self.board
-	local box = Rules.plant_shadow_boxes[plant.kind] or GENERIC_PLANT_BOX
+	box = box or Rules.plant_shadow_boxes[plant.kind] or GENERIC_PLANT_BOX
 	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
 	x = x or plant.x
 	return x + box[1] * ux, board:physics_y(x, plant.y) - box[2] * uy, box[3] * ux / 2, box[4] * uy / 2
@@ -7202,11 +7270,6 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 	return true
 end
 
-local function crush_boxes_overlap(cx, cy, half_width, half_height, x, y, target_half_width, target_half_height)
-	return math.abs(cx - x) <= half_width + target_half_width
-		and math.abs(cy - y) <= half_height + target_half_height
-end
-
 function World:crush_plants_in_contact(zombie, row)
 	local contacts
 	local submarine = zombie.kind == "SubmarineZombie"
@@ -7215,19 +7278,34 @@ function World:crush_plants_in_contact(zombie, row)
 	local x = zombie.x
 	local reach = Rules.zombie_attack_range + 14
 	local cx, cy, half_width, half_height
-	if zombie.kind == "IronGargantuar" then
+	if driver or zombie.kind == "IronGargantuar" then
 		cx, cy, half_width, half_height = self:zombie_collision_box(zombie)
 	end
 	for i = row and row.n or 0, 1, -1 do
 		local plant = row[i]
 		if plant.hp > 0 and targetable(plant, true) then
 			local def = Rules.plants[plant.kind]
+			local clip = driver and Rules.spike_vehicle_clips[plant.kind]
+			if clip then
+				if boxes_overlap(cx, cy, half_width, half_height, self:plant_collision_box(plant, nil, clip.trigger)) then
+					contacts = contacts or {}
+					contacts[#contacts + 1] = plant.id
+					local previous = zombie.spike_contacts
+					if previous then
+						for _, id in ipairs(previous) do
+							if id == plant.id then goto next_plant end
+						end
+					end
+					self:start_spike_attack(plant)
+				end
+				goto next_plant
+			end
 			local contact
-			if cx then
-				contact = crush_boxes_overlap(cx, cy, half_width, half_height, self:plant_collision_box(plant))
+			if zombie.kind == "IronGargantuar" then
+				contact = boxes_overlap(cx, cy, half_width, half_height, self:plant_collision_box(plant))
 				if not contact and plant.span_cells then
 					local other_x = self.board:col_center(plant.span_cells[2] // 100)
-					contact = crush_boxes_overlap(cx, cy, half_width, half_height,
+					contact = boxes_overlap(cx, cy, half_width, half_height,
 						self:plant_collision_box(plant, other_x))
 				end
 			else
@@ -7307,7 +7385,7 @@ function World:crush_duel_targets(zombie, row, dt)
 	for i = 1, row.n do
 		local other = row[i]
 		if other.state ~= "die" and other.charmed ~= zombie.charmed and not other.flying and not other.underground then
-			local contact = cx and crush_boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(other))
+			local contact = cx and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(other))
 				or not cx and math.abs(other.x - zombie.x) <= Rules.zombie_attack_range + 14
 			if contact then damage_zombie(self, other, 20 * ticks, "charmed", true) end
 		end
@@ -8055,6 +8133,11 @@ function World:hash()
 		mix(q(p.lunge))
 		if p.wet_until then
 			mix(q(p.wet_until))
+		end
+		if Rules.spike_vehicle_clips[p.kind] then
+			mix(q(p.timer))
+			mix(p.spike_attack_age and 1 or 0)
+			mix(q(p.spike_attack_age))
 		end
 		if p.kind == "ThreePeater" then
 			mix(q(p.timer))

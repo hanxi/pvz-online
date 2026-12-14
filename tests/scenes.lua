@@ -2868,10 +2868,11 @@ do
 			w:spawn_wave { list = { "DriverZombie" }, rows = { 5 } }
 			local car = w.zombies[1]
 			car.x = w.board:col_center(6) + w.board.cw / 2
-			for _ = 1, 2 * 60 do
-				battle.host:advance()
-				if car.state == "die" then break end
-			end
+			battle.host:advance()
+			for _ = 1, 16 do battle.host:advance() end
+			check("第 26 关地刺王扎胎前车辆和地刺王韧性未变",
+				car.hp == car.max_hp and spikes.hp == spikes.max_hp)
+			battle.host:advance()
 			check("第 26 关地刺王扎破雪橇车轮胎并扣 50 韧性", car.state == "die" and spikes.hp == 400)
 		end
 		for _, index in ipairs(PoolAdventure.picks(stage, false)) do

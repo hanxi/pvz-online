@@ -272,7 +272,7 @@ local function project_plant(id, p)
 	end
 
 	-- 特殊非 instant 植物：寒冰菇/魅惑菇/咖啡豆仍走 effect 字段，但不进 explode。
-	if def.effect == "freeze" and arch ~= "instant" then
+	if def.effect == "freeze" and arch ~= "instant" and id ~= "IceCaltrop" then
 		def.fuse = 1.5
 	end
 

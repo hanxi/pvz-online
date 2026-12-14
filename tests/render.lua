@@ -96,6 +96,20 @@ if rigs.MagnetBlover then
 end
 
 local actors = require("src.view.actors").new()
+if rigs.SpikeRock then
+	local plant = { id = 1, kind = "SpikeRock", anim = "attack", spike_attack_age = 0 }
+	local world = { plants = { plant }, zombies = {} }
+	actors:update(world, 1 / 60)
+	local rock = actors.plants[plant.id].rig
+	check("地刺王扎胎从攻击片段首帧开始播放", rock.state == "attack" and rock.once and rock.time == 0)
+	plant.spike_attack_age = 17 / 60 * 1.2
+	actors:update(world, 1 / 30)
+	check("地刺王扎胎骨架随战斗时钟推进", rock.time == plant.spike_attack_age and not rock.blend_from)
+	plant.spike_attack_age, plant.anim = nil, "idle"
+	actors:update(world, 1 / 60)
+	check("地刺王扎胎结束后恢复待机动作", rock.state == "idle")
+end
+
 if rigs.PolevaulterZombie then
 	local pole_actors = require("src.view.actors").new()
 	local pole = { id = 1, kind = "PolevaulterZombie", state = "vault", pole_jump_time = 1.4,

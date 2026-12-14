@@ -198,6 +198,23 @@ Rules.ice_road = {
 	driver_offset = (3.729 + 0.85) * 0.25,
 	sled_offset = (-3.092 + 0.85) * 0.25,
 }
+Rules.spike_vehicle_query = { 0, 0.5, 1, 2 }
+Rules.elemental_caltrop_damage_query = { 0, 0, 1, 1 }
+do
+	-- 攻击事件用片段时间，地刺王的攻击状态以 1.2 倍速播放。
+	local caltrop = {
+		trigger = { -0.044824, -0.049431, 0.899850, 0.492080 },
+		rate = 1, duration = 0.75 * 42 / 60 + 0.25, hits = { 20 / 60 },
+	}
+	local rock = {
+		trigger = { 0.023699, -0.124066, 0.718719, 0.526759 },
+		rate = 1.2, duration = 56 / 60, hits = { 20 / 60, 42 / 60 },
+	}
+	Rules.spike_vehicle_clips = {
+		Caltrop = caltrop, IceCaltrop = caltrop, JalaSpike = caltrop,
+		SpikeRock = rock, FireSpikeRock = rock,
+	}
+end
 Rules.snorkel_bites = { 40 / 60, 90 / 60 }
 Rules.trident = { release = 41 / 60, gravity = 9.81, row_height = 1.56 }
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }

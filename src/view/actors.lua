@@ -357,6 +357,11 @@ function Actors:update(world, dt)
 				end
 			elseif plant.anim == "scaredidle" and rig:has_state("scaredidle") then
 				rig:play("scaredidle")
+			elseif plant.spike_attack_age and rig:has_state("attack") then
+				rig:play("attack", true)
+				rig.time = plant.spike_attack_age
+				rig.blend_t = plant.spike_attack_age / Rules.spike_vehicle_clips[plant.kind].rate
+				anim_dt = 0
 			elseif is_shoot_state(plant.anim) and rig:has_state(plant.anim) then
 				rig:play(plant.anim, true)
 				if plant.kind == "LanternCactus" and plant.anim == "shoot2" then

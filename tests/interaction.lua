@@ -281,7 +281,11 @@ do
 	w:tick(1 / 60)
 	H.check("雪橇车碾掉坚果后继续走", not w:plant_at(6, 2) and car.state == "walk"
 		and not car.vaulted and car.x > wall.x)
-	car.x = spikes.x + 5
+	car.x = spikes.x + w.board.cw * 0.8
+	w:tick(1 / 60)
+	H.check("雪橇车车身进入地刺碰撞区时启动攻击", spikes.anim == "attack" and car.state == "walk")
+	H.tick(w, 19 / 60)
+	H.check("扎胎事件前车辆和地刺仍在场", car.state == "walk" and w:plant_at(4, 2) == spikes)
 	w:tick(1 / 60)
 	H.check("地刺扎破雪橇车轮胎后消耗", car.state == "die" and not w:plant_at(4, 2))
 
@@ -382,11 +386,101 @@ do
 	H.check("雪橇冰车经过的陆地保持可种植", not w:feature_at(7, 2))
 	car.x = first.x + 10
 	w:update_zombies(1 / 60)
-	H.check("第一次扎胎只扣韧性上限的一半",
-		car.hp == car.max_hp / 2 and car.state == "walk" and not w:plant_at(6, 2))
+	H.check("碰到地刺时雪橇冰车保持满韧性", car.hp == car.max_hp and car.state == "walk")
+	for _ = 1, 20 do w:update_plants(1 / 60) end
+	H.check("第一次扎胎后另算地刺的 20 点普通刺击",
+		car.hp == car.max_hp / 2 - 20 and car.state == "walk" and not w:plant_at(6, 2))
 	car.x = second.x + 10
 	w:update_zombies(1 / 60)
+	for _ = 1, 20 do w:update_plants(1 / 60) end
 	H.check("到一半韧性后再扎胎会炸毁雪橇冰车", car.state == "die" and not w:plant_at(4, 2))
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "SpikeRock", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local sled = H.spawn(w, "SuperDriver", 2)
+	sled.x = spike.x + 5
+	H.tick_once(w)
+	H.tick(w, 16 / 60)
+	H.check("地刺王第 17 帧前尚未扎胎", sled.hp == sled.max_hp and spike.hp == spike.max_hp)
+	H.tick_once(w)
+	H.check("地刺王第 17 帧扎胎并扣 50 韧性",
+		sled.state == "walk" and sled.hp == sled.max_hp / 2 - 20 and spike.hp == spike.max_hp - 50)
+	H.tick(w, 17 / 60)
+	H.check("第二次扎胎前雪橇冰车仍能行驶", sled.state == "walk" and spike.hp == spike.max_hp - 50)
+	H.tick_once(w)
+	H.check("连续接触时地刺王第 35 帧再次扎胎",
+		sled.state == "die" and spike.hp == spike.max_hp - 100)
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "SpikeRock", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local first = H.spawn(w, "DriverZombie", 2)
+	local second = H.spawn(w, "DriverZombie", 2)
+	local adjacent = H.spawn(w, "DriverZombie", 1)
+	local charmed = H.spawn(w, "DriverZombie", 2)
+	first.x, second.x, adjacent.x, charmed.x = spike.x, spike.x, spike.x, spike.x
+	charmed.charmed = true
+	H.tick_once(w)
+	H.tick(w, 17 / 60)
+	H.check("同一扎胎事件按每辆同行敌车扣除地刺王韧性",
+		first.state == "die" and second.state == "die" and spike.hp == spike.max_hp - 100)
+	H.check("扎胎排除邻行车辆和魅惑车辆", adjacent.state == "walk" and charmed.state ~= "die")
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "Caltrop", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local car = H.spawn(w, "DriverZombie", 2)
+	car.x = spike.x + 5
+	H.tick_once(w)
+	car.x = spike.x + w.board.cw * 2
+	H.tick(w, 20 / 60)
+	H.check("扎胎事件重新查询车身，已离开范围的雪橇车和地刺都留在场上",
+		car.state == "walk" and car.hp == car.max_hp and w:plant_at(5, 2) == spike)
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "Caltrop", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local car = H.spawn(w, "DriverZombie", 2)
+	car.x = spike.x + 1.26 * w.board.cw / 1.35
+	w:update_zombies(1 / 60)
+	H.check("仅进入较宽的刺击查询框时不触发接触攻击", spike.anim == "idle")
+	spike.timer = 0
+	w:update_plants(1 / 60)
+	H.check("主动查询仍能对宽框内的雪橇车开始攻击", spike.anim == "attack" and car.state == "walk")
+	for _ = 1, 20 do w:update_plants(1 / 60) end
+	H.check("宽框内的雪橇车在动画事件时被扎胎", car.state == "die" and spike._removed)
+end
+
+do
+	for _, sample in ipairs({
+		{ kind = "JalaSpike", frames = 20, searing = true },
+		{ kind = "IceCaltrop", frames = 20, searing = false },
+		{ kind = "FireSpikeRock", frames = 17, searing = true },
+	}) do
+		local w = H.world({ scene = "Pool", pre = { { id = sample.kind, col = 5, row = 2 } } })
+		local spike = w:plant_at(5, 2)
+		local car = H.spawn(w, "SuperDriver", 2)
+		car.x = spike.x
+		H.tick_once(w)
+		H.tick(w, sample.frames / 60)
+		H.check(sample.kind .. " 命中幸存冰车后按属性结算刺击",
+			car.hp == car.max_hp / 2 - 40 and (car.red_heat == true) == sample.searing
+			and (car.freeze_timer or 0) == 0 and (car.slow_timer or 0) == 0)
+	end
+end
+
+do
+	local w = H.world({ scene = "Pool", pre = { { id = "IceCaltrop", col = 5, row = 2 } } })
+	local spike = w:plant_at(5, 2)
+	local distant = H.spawn(w, "NormalZombie", 1)
+	H.tick(w, 2)
+	H.check("寒冰地刺是持续放置的地刺，安静时不消耗也不冻结全场",
+		w:plant_at(5, 2) == spike and (distant.freeze_timer or 0) == 0)
 end
 
 H.section("迷雾")
@@ -1498,6 +1592,7 @@ do
 	local car = H.spawn(w, "DriverZombie", 2)
 	car.x = spikes.x + 5
 	H.tick_once(w)
+	H.tick(w, 17 / 60)
 	H.check("地刺王炸毁雪橇车后韧性减少 50", car.state == "die" and spikes.hp == 400)
 	w:place_preplant({ id = "Caltrop", col = 5, row = 4 })
 	H.check("肥料把地刺原位升为地刺王", w:fertilize(5, 4)
