@@ -2881,7 +2881,7 @@ do
 	function World:mine_touched(plant, trigger_box)
 		local x, y, half_width, half_height = self:plant_collision_box(plant, nil, trigger_box)
 		for _, zombie in ipairs(self.zombies) do
-			if mine_target(plant, zombie) and not zombie.pole_jump_time
+			if mine_target(plant, zombie) and not zombie.headless and not zombie.pole_jump_time
 				and (not pogo_armed(zombie) or zombie.big_jump_vy)
 				and (not Rules.pole_vault.kinds[zombie.kind] or zombie.vaulted or zombie.vault_blocked)
 				and boxes_overlap(x, y, half_width, half_height, mine_zombie_box(self, zombie)) then
@@ -3056,10 +3056,11 @@ local function zombies_in_row(self, row, min_x, max_x)
 	return out
 end
 
-local function nearest_in_row(self, row, x, min_x, max_x)
+local function nearest_in_row(self, row, min_x, max_x, skip_headless)
 	local best
 	for _, z in ipairs(self.zombies) do
 		if hostile(z) and z.row == row
+			and (not skip_headless or not z.headless)
 			and z.x >= (min_x or -math.huge) and z.x <= (max_x or math.huge) then
 			if not best or z.x < best.x then
 				best = z
@@ -4198,8 +4199,8 @@ function World:update_effect_plant(plant, def, dt)
 			if plant.chew_cd <= 1e-9 then plant.chew_cd = 0 end
 			return
 		end
-		local z = nearest_in_row(self, plant.row, plant.x,
-			plant.x - self.board.cw * 0.2, plant.x + self.board.cw * 1.2)
+		local z = nearest_in_row(self, plant.row, plant.x - self.board.cw * 0.2,
+			plant.x + self.board.cw * 1.2, plant.kind == "Chomper")
 		if z then
 			plant.anim = "shoot"
 			plant.anim_timer = 0.5
@@ -4237,7 +4238,7 @@ function World:update_effect_plant(plant, def, dt)
 				self:remove_plant(plant)
 			end
 		else
-			local z = nearest_in_row(self, plant.row, plant.x,
+			local z = nearest_in_row(self, plant.row,
 				plant.x - self.board.cw * 0.2, plant.x + self.board.cw * 1.1)
 			if z then
 				plant.lunge = 0.4
@@ -4254,7 +4255,7 @@ function World:update_effect_plant(plant, def, dt)
 		if plant.kind == "PeaMine" then
 			plant.timer = plant.timer - dt
 			if plant.timer <= 1e-9 then
-				local zombie = nearest_in_row(self, plant.row, plant.x, plant.x, math.huge)
+				local zombie = nearest_in_row(self, plant.row, plant.x, math.huge)
 				if zombie and self:fire_projectile(plant, def) then
 					local distance = (zombie.x - plant.x) * 1.35 / self.board.cw
 					plant.timer = math.max(0.5, math.min(1.5, (distance - 1) / 5 + 0.5))
@@ -4298,7 +4299,7 @@ function World:update_effect_plant(plant, def, dt)
 		end
 	elseif effect == "pull" then
 		if self.board:is_water(plant.row, plant.col) then
-			local z = nearest_in_row(self, plant.row, plant.x,
+			local z = nearest_in_row(self, plant.row,
 				plant.x - self.board.cw * 0.2, plant.x + self.board.cw * 1.5)
 			if z then
 				emit(self, { type = "pull", kind = plant.kind, row = plant.row, x = z.x, y = z.y })
@@ -4916,7 +4917,7 @@ function World:fire_projectile(plant, def, phase)
 		end
 	elseif proj == "lob" or proj == "cannon" then
 		local z = proj == "cannon" and nearest_any(self, plant.x)
-			or nearest_in_row(self, plant.row, plant.x, plant.x, self.board.right + 80)
+			or nearest_in_row(self, plant.row, plant.x, self.board.right + 80)
 		if z then
 			fired = add(z.row, {
 				arc = true,
@@ -8435,7 +8436,8 @@ function World:update_zombies(dt)
 						end
 					end
 					-- 植物僵尸：边走边朝左开火（与行走/啃咬独立，所以被坚果墙挡住时也能隔墙打）
-					if def.shooter and (not cherry_paper or z.paper_angry) then
+					if def.shooter and (not cherry_paper or z.paper_angry)
+						and not (z.headless and Rules.zombie_shooting_needs_head[z.kind]) then
 						z.shoot_timer = z.shoot_timer - dt
 						if z.shoot_timer <= 1e-9 and find_shoot_target(self, z, plant_rows) then
 							z.shoot_timer = (def.interval or 1.4) / (cherry_paper and 1 or cold)
@@ -8473,6 +8475,7 @@ function World:update_zombies(dt)
 						if hypnotized then
 							target.hp = 0
 						elseif target.kind == "Garlic" then
+							if z.headless then goto continue end
 							z.garlic_pot = target.on and target.on.kind == "GarlicPot"
 							damage_plant(self, target, z.garlic_pot and 10 or 15, "zombie_damage")
 							z.garlic_wait, z.state = 1, "walk"

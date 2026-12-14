@@ -186,6 +186,13 @@ Rules.zombie_independent_body_damage = {
 	SuperHorse = true, SuperPenguinZombie = true, SuperSnowMonsterZombie = true,
 	UltiWaterGargantuar = true, YellowGargantuar = true, ZombieBoss2 = true, ZombieLoonNut = true,
 }
+-- 这些射手在准备射击或出弹时检查 beforeDying。植物僵尸标签还包括其他攻击类型。
+Rules.zombie_shooting_needs_head = {
+	CherryPaperZombie = true, CherryShooterZombie = true, DolphinPeaZombie = true,
+	GatlingFootballZombie = true, GatlingPeaZombie = true, IronBalloonZombie2 = true,
+	IronPeaDoorZombie = true, IronPeaZombie = true, PeaShooterZombie = true,
+	ProtalZombie = true, SnowGatlingPeaZombie = true,
+}
 Rules.catapult = {
 	puncture_delay = 2,
 	puncture_rate = { CatapultZombie = 1.5, CherryCatapultZombie = 1 },

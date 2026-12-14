@@ -2032,6 +2032,17 @@ do
 	H.check("大蒜盆上只扣 10 韧性并优先改道向中央",
 		garlic.hp == garlic.max_hp - 10 and z.row == 3 and z.garlic_shift)
 end
+do
+	local w = H.world({ scene = "Roof", deck = { "Garlic" } })
+	local garlic = H.plant(w, "Garlic", 5, 1)
+	local dying = H.spawn(w, "NormalZombie", 1)
+	dying.x = garlic.x + 10
+	w:damage_lob_target({ kind = "cabbage", dmg = 181 }, dying)
+	H.tick(w, 1.1)
+	H.check("濒死僵尸接触大蒜时不扣大蒜韧性也不改道",
+		dying.headless and dying.state == "attack" and dying.row == 1
+		and not dying.garlic_wait and garlic.hp == garlic.max_hp)
+end
 
 H.section("升级")
 do

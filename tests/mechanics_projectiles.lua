@@ -108,6 +108,26 @@ do
 	end
 end
 
+for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie", "CherryPaperZombie" }) do
+	local w = world({ "WallNut" })
+	local wall = H.plant(w, "WallNut", 2, 3)
+	local shooter = z(w, kind, 3, 6)
+	if kind == "CherryPaperZombie" then shooter.paper_angry = true end
+	local body = (shooter.body_max_hp + 2) // 3
+	w:damage_lob_target({ kind = "cabbage", dmg = shooter.hp - shooter.armor2_hp - body }, shooter)
+	H.tick_once(w)
+	local shot = w.projectiles[1]
+	H.check(kind .. " 在本体不低于阈值时仍可发射", not shooter.headless and shot and shot.owner == shooter)
+	w:damage_lob_target({ kind = "cabbage", dmg = 1 }, shooter)
+	shooter.shoot_timer = 0
+	H.tick_once(w)
+	H.check(kind .. " 进入濒死后的出弹时点不生成第二发", shooter.headless and shooter.state ~= "die"
+		and #w.projectiles == 1 and w.projectiles[1] == shot and not H.has_event(w, "zombie_shoot"))
+	for _ = 1, 180 do w:update_projectiles(1 / 60) end
+	H.check(kind .. " 掉头前发出的子弹仍能击中植物", #w.projectiles == 0 and shot
+		and wall.hp == wall.max_hp - shot.dmg)
+end
+
 H.section("直线射手索敌")
 do
 	local w = night({ "SmallPuff" })

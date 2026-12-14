@@ -221,6 +221,20 @@ do
 	H.tick(w2, 0.2)
 	H.check("大体型只掉血不被吞", big.state ~= "die" and big.hp < big.max_hp)
 end
+do
+	local w = world()
+	local plant = put(w, "Chomper", 2, 1)
+	local dying = zombie_at(w, "NormalZombie", 1, 2)
+	dying.x = plant.x + w.board.cw * 0.5
+	w:damage_lob_target({ kind = "cabbage", dmg = 181 }, dying)
+	H.tick_once(w)
+	H.check("只有濒死目标时大嘴花不消耗吞食冷却", dying.headless and dying.state ~= "die"
+		and not H.has_event(w, "chew") and (plant.chew_cd or 0) == 0)
+	local living = zombie_at(w, "NormalZombie", 1, 3)
+	H.tick_once(w)
+	H.check("大嘴花跨过较近的濒死僵尸吞食有效目标", dying.state ~= "die" and living.state == "die"
+		and plant.chew_cd == 40)
+end
 
 -- 8) squash：有目标才跳，无目标待机
 H.section("squash")
@@ -371,6 +385,20 @@ do
 		and balloon.hp == balloon.max_hp and jumping.hp == jumping.max_hp and ally.hp == ally.max_hp
 		and pole.state == "die")
 	H.check("一次引爆只提交一次爆炸效果", #H.events(w, "mine") == 1 and #H.events(w, "explode") == 0)
+end
+for _, kind in ipairs({ "PotatoMine", "PeaMine" }) do
+	local w = world()
+	local mine = w:place_preplant { id = kind, col = 4, row = 2 }
+	mine.armed, mine.timer = true, 100
+	local dying = zombie_at(w, "NormalZombie", 2, 4)
+	w:damage_lob_target({ kind = "cabbage", dmg = 181 }, dying)
+	H.tick_once(w)
+	H.check(kind .. " 就绪后仅有濒死僵尸接触时不引爆", dying.headless and dying.state ~= "die"
+		and not mine._removed and not H.has_event(w, "mine"))
+	local living = zombie_at(w, "NormalZombie", 2, 4)
+	H.tick_once(w)
+	H.check(kind .. " 由正常僵尸引爆后仍伤害范围内的濒死僵尸", living.state == "die" and dying.state == "die"
+		and mine._removed and #H.events(w, "mine") == 1)
 end
 do
 	local w = world()
