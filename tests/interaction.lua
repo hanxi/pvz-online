@@ -1292,20 +1292,21 @@ do
 	w:fire_projectile(plant, Rules.plants.Cabbagepult)
 	local shot = w.projectiles[1]
 	local predicted_x = shot.arc_target.x
+	local aim_x = w:lob_body_box(walker)
 	H.check("远距离卷心菜以 1.5 秒预判移动目标的落点",
-		shot.travel == 1.5 and predicted_x < walker.x)
+		shot.travel == 1.5 and predicted_x < aim_x)
 	walker.x = w.board:col_center(9)
 	local door = H.spawn(w, "DoorZombie", 3)
-	door.x = predicted_x
+	door.x = predicted_x - w.board.cw * 0.4
 	local adjacent = H.spawn(w, "NormalZombie", 4)
 	adjacent.x = predicted_x
 	local armor = door.armor2_hp
-	for _ = 1, 89 do w:update_projectiles(1 / 60) end
-	H.check("远距投掷在第 90 帧前仍未命中",
+	for _ = 1, 45 do w:update_projectiles(1 / 60) end
+	H.check("远距投掷在弹道中段尚未碰到铁门",
 		#w.projectiles == 1 and door.hp == door.max_hp and door.armor2_hp == armor)
-	w:update_projectiles(1 / 60)
-	H.check("卷心菜落点固定，命中同路铁门后方的本体并保留二类防具",
-		#w.projectiles == 0 and door.hp == door.max_hp - 40 and door.armor2_hp == armor
+	for _ = 46, 90 do w:update_projectiles(1 / 60) end
+	H.check("卷心菜接触途中进入本行的铁门后结算本体伤害",
+		shot.progress < 1 and #w.projectiles == 0 and door.hp == door.max_hp - 40 and door.armor2_hp == armor
 		and walker.hp == walker.max_hp and adjacent.hp == adjacent.max_hp)
 end
 
@@ -1313,14 +1314,14 @@ do
 	local w = H.world({ scene = "Roof", deck = { "Cabbagepult" } })
 	local plant = H.plant(w, "Cabbagepult", 5, 3)
 	local target = H.spawn(w, "NormalZombie", 3)
-	target.x, target.freeze_timer = plant.x + w.board.cw * 0.4, 1
+	target.x, target.freeze_timer = plant.x + w.board.cw * 0.75, 1
 	w:fire_projectile(plant, Rules.plants.Cabbagepult)
 	local shot = w.projectiles[1]
-	for _ = 1, 5 do w:update_projectiles(1 / 60) end
-	H.check("近身卷心菜缩短至 0.1 秒，前五帧不结算",
-		shot.travel == 0.1 and #w.projectiles == 1 and target.hp == target.max_hp)
 	w:update_projectiles(1 / 60)
-	H.check("第六帧结算近身投掷", #w.projectiles == 0 and target.hp == target.max_hp - 40)
+	H.check("近身卷心菜按 0.1 秒计算飞行速度，尚未接触时不扣韧性",
+		shot.travel == 0.1 and #w.projectiles == 1 and target.hp == target.max_hp)
+	for _ = 2, 6 do w:update_projectiles(1 / 60) end
+	H.check("近身弹接触后提前结算", shot.progress < 1 and #w.projectiles == 0 and target.hp == target.max_hp - 40)
 end
 
 do
@@ -1337,7 +1338,7 @@ do
 	H.tick_once(w)
 	local shot = w.projectiles[1]
 	H.check("第十九帧按出手时的目标位置发射", shot and shot.kind == "cabbage"
-		and shot.arc_target.x == target.x and cabbage.anim == "shoot")
+		and shot.arc_target.x == w:lob_body_box(target) and cabbage.anim == "shoot")
 end
 
 H.section("跳跳和大蒜")

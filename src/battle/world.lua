@@ -2214,7 +2214,7 @@ local FREEZE_CAP_START = 100
 local FREEZE_CAP_STEP = 100
 local FREEZE_CAP_MAX = 400
 local ICE_PEA_FREEZE_VALUE = 10
-local MELON_RADIUS = 150 / 135
+local MELON_RADIUS = 1.5
 local THROW_GRAVITY = 9.81 * 1.5 / 1.35 -- Unity 重力换算成格/秒²。
 
 local function pogo_armed(zombie)
@@ -2594,6 +2594,20 @@ function World:zombie_body_distance_sq(x, y, zombie)
 	local dx = math.max(0, math.abs(x - cx) - box[3] * unit / 2) * 1.35 / board.cw
 	local dy = math.max(0, math.abs(y - cy) - box[4] * unit / 2) * 1.56 / board.ch
 	return dx * dx + dy * dy
+end
+
+function World:lob_body_box(zombie)
+	local rules, board = Rules.throw_lob, self.board
+	local ux, uy = board.cw / 1.35, board.ch / 1.56
+	local size = submerged(self, zombie) and rules.snorkel_size or rules.body_sizes[zombie.kind]
+	if size then
+		local height = size[2] * uy
+		return zombie.x, zombie.y - height / 2, size[1] * ux, height
+	end
+	local box = Rules.zombie_body_boxes[zombie.kind] or Rules.zombie_body_boxes.NormalZombie
+	local x = zombie.x + box[1] * ux * (zombie.flip and -1 or 1)
+	local y = zombie.y - (box[2] - box[5]) * uy
+	return x, y, box[3] * ux, box[4] * uy
 end
 
 function World:hammer_overlaps(strike, zombie)
@@ -3913,6 +3927,7 @@ local function aim_arc(p, target, travel)
 	p.arc_target, p.progress = target, 0
 	p.travel = travel or math.max(0.35, math.abs(target.x - p.x) / Rules.pea_speed)
 	p.start_x, p.start_y = p.x, p.y
+	p.lob_vx, p.lob_vy = nil, nil
 	return p
 end
 
@@ -3966,10 +3981,21 @@ local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
 end
 
 local function aim_lob(self, shot, target, duration)
-	-- 原版取炮口至碰撞体的距离，近身抛投缩短到 0.1 秒。
-	local center = { x = target.x, y = target.y - self.board.ch * 0.45 }
-	local travel = in_circle(self, center, shot, 1.5 / 1.35) and 0.1 or duration or 1.5
-	local x = target.x
+	local board = self.board
+	local x, y = target.x, target.y
+	local close, center_offset = false, 0
+	if shot.lob_flight then
+		-- ColliderPosition 是碰撞框顶边中心，屋顶的高度差也参与近身判定。
+		local cx, cy, _, height = self:lob_body_box(target)
+		x, y = cx, cy - height / 2
+		center_offset = x - target.x
+		local dx = (x - shot.x) * 1.35 / board.cw
+		local dy = (board:screen_y(target.x, y) - board:screen_y(shot.x, shot.y)) * 1.56 / board.ch
+		close = dx * dx + dy * dy < 1.5 ^ 2
+	else
+		close = in_circle(self, { x = x, y = y - board.ch * 0.45 }, shot, 1.5 / 1.35)
+	end
+	local travel = close and 0.1 or duration or 1.5
 	if target.state == "walk" and not target.reroute_row and not target.garlic_wait and not target.ladder_target
 		and not target.roll_stopped and not target.brain_bite_timer
 		and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
@@ -3978,8 +4004,9 @@ local function aim_lob(self, shot, target, duration)
 		local speed = zombie_walk_speed(self, target, def, cold, zombie_rage(target, def))
 		x = x + travel * speed * (target.moving_right and 1 or -1)
 	end
+	y = y + board:slope_offset(x - center_offset) - board:slope_offset(x)
 	-- 以发射时的位置和速度算落点，后续击退或冻结只影响僵尸。
-	aim_arc(shot, { id = target.id, x = x, y = target.y, row = target.row }, travel)
+	aim_arc(shot, { id = target.id, x = x, y = y, row = target.row }, travel)
 end
 
 function World:thrower_vision_x()
@@ -4413,9 +4440,8 @@ function World:fire_projectile(plant, def, phase)
 		local ordinary_corn = plant.kind == "Cornpult"
 		local vision = self:thrower_vision_x()
 		for _, zombie in ipairs(self.zombies) do
-			if hostile(zombie) and zombie.state ~= "thrown"
-				and not zombie.flying and not zombie.underground and zombie.row == plant.row
-				and (not melon or (lob_target(zombie) and not submerged(self, zombie)))
+			if zombie.row == plant.row and zombie.state ~= "thrown" and lob_target(zombie)
+				and (not melon or not submerged(self, zombie))
 				and zombie.x > plant.x and zombie.x < vision and (not target or zombie.x < target.x) then
 				target = zombie
 			end
@@ -4443,22 +4469,20 @@ function World:fire_projectile(plant, def, phase)
 				return true
 			end
 			local shot = add(plant.row, { kind = kind, dmg = kind == "butter" and corn or def.dmg })
+			shot.lob_flight = true
+			shot.lob_large_corn = ordinary_corn or nil
 			shot.winter_melon = winter or nil
 			shot.coin_on_hit = kind == "butter" and plant.kind == "GoldCorn" and self.money and 100 or nil
-			shot.fixed_lob = ordinary_corn or nil
 			shot.melon_pot = melon and plant.on and plant.on.kind == "MelonPot" or nil
 			local umbrella = self:lob_umbrella_for(plant.row, shot.x)
 			if umbrella then
 				shot.lob_umbrella = umbrella
-				shot.lob_large_corn = ordinary_corn or nil
 				aim_arc(shot, { id = umbrella.id, x = umbrella.x, y = umbrella.y, row = umbrella.row }, 1.5)
 			elseif not target then
 				local x = self.board:col_center(self.board.cols)
 				aim_arc(shot, { id = 0, x = x, y = plant.y, row = plant.row }, 1.5)
-			elseif ordinary_corn or melon or kind == "cabbage" then
-				aim_lob(self, shot, target)
 			else
-				aim_arc(shot, target)
+				aim_lob(self, shot, target)
 			end
 			fired = true
 		end
@@ -5700,32 +5724,35 @@ function World:hit_lob_landing(p, landing)
 		end
 	end
 	if direct then
-		local damage = p.execution and direct.hp - direct.armor2_hp <= p.execution and 1000000 or p.dmg
-		local killed
-		if p.winter_melon then
-			if direct.freeze_timer > 0 then damage = damage * 4 end
-			killed = damage_zombie(self, direct, damage, "winter_melon", true, p)
-			apply_cold(direct, nil, true)
-			add_freeze_value(self, direct, 50)
-		else
-			killed = damage_zombie(self, direct, damage, "lob", true, p)
-		end
-		if not killed and p.kind == "butter" and can_butter(direct) then
-			direct.butter_timer = 4
-		end
-		if p.coin_on_hit then
-			self:spawn_sun(p.x, p.y, direct.y, p.coin_on_hit).coin = true
-		end
+		self:damage_lob_target(p, direct)
 	else
 		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 	end
 	return direct
 end
 
+function World:damage_lob_target(p, zombie)
+	local damage = p.execution and zombie.hp - zombie.armor2_hp <= p.execution and 1000000 or p.dmg
+	local killed
+	if p.winter_melon then
+		if zombie.freeze_timer > 0 then damage = damage * 4 end
+		killed = damage_zombie(self, zombie, damage, "winter_melon", true, p)
+		apply_cold(zombie, nil, true)
+		add_freeze_value(self, zombie, 50)
+	else
+		killed = damage_zombie(self, zombie, damage, "lob", true, p)
+	end
+	if not killed and p.kind == "butter" and can_butter(zombie) then
+		zombie.butter_timer = 4
+	end
+	if p.coin_on_hit then
+		self:spawn_sun(p.x, p.y, zombie.y, p.coin_on_hit).coin = true
+	end
+end
+
 function World:relay_lob(p)
 	local umbrella = p.lob_umbrella
 	p.lob_umbrella = nil
-	p.lob_large_corn = nil
 	umbrella_block(self, umbrella, true)
 	local row_range = umbrella.on and umbrella.on.kind == "UmbrellaPot" and 1 or 0
 	local vision = self:thrower_vision_x()
@@ -5739,7 +5766,6 @@ function World:relay_lob(p)
 			end
 		end
 	end
-	p.fixed_lob = true
 	if target then
 		p.row = target.row
 		p.dmg = math.floor(p.dmg * 1.75)
@@ -5747,28 +5773,30 @@ function World:relay_lob(p)
 		aim_lob(self, p, target, 0.5)
 	else
 		local board = self.board
-		p.lob_empty = true
 		aim_arc(p, { id = 0, x = board:col_center(board.cols), y = umbrella.y, row = umbrella.row }, 0.5)
 	end
 end
 
-local function melon_impact(self, p, landing, grounded)
-	local direct
-	if grounded then
+local function melon_impact(self, p, direct)
+	if not direct then
 		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
-	else
-		direct = self:hit_lob_landing(p, landing)
 	end
 	-- 原版按碰撞查询回报的总数衰减，再筛选可受溅射的目标。每次查询最多 50 个碰撞体。
+	local board = self.board
+	local ux, uy = 1.35 / board.cw, 1.56 / board.ch
+	local y = board:screen_y(p.x, p.y) + Rules.throw_lob.ground_height / uy
 	local nearby, overlaps = {}, 0
 	for _, zombie in ipairs(self.zombies) do
-		if zombie.state ~= "die" and in_circle(self, landing, zombie, MELON_RADIUS) then
-			overlaps = overlaps + 1
-			if zombie ~= direct and math.abs(zombie.row - landing.row) <= 1 and lob_target(zombie) then
-				nearby[#nearby + 1] = zombie
-			end
-			if overlaps == 50 then
-				break
+		if zombie.state ~= "die" then
+			local cx, cy, width, height = self:lob_body_box(zombie)
+			local dx = math.max(0, math.abs(p.x - cx) - width / 2) * ux
+			local dy = math.max(0, math.abs(y - board:screen_y(zombie.x, cy)) - height / 2) * uy
+			if dx * dx + dy * dy <= MELON_RADIUS ^ 2 then
+				overlaps = overlaps + 1
+				if zombie ~= direct and math.abs(zombie.row - p.row) <= 1 and lob_target(zombie) then
+					nearby[#nearby + 1] = zombie
+				end
+				if overlaps == 50 then break end
 			end
 		end
 	end
@@ -5801,46 +5829,90 @@ do
 		return math.min(enter, leave), math.max(enter, leave)
 	end
 
-	function World:update_umbrella_flight(p, dt)
-		local board, target, umbrella = self.board, p.arc_target, p.lob_umbrella
-		local rules = Rules.umbrella_lob
+	local function contact_fraction(x, y, to_x, to_y, cx, cy, half_width, half_height)
+		local x_enter, x_leave = axis_interval(x, to_x, cx, half_width)
+		local y_enter, y_leave = axis_interval(y, to_y, cy, half_height)
+		local enter = math.max(0, x_enter, y_enter)
+		if enter <= math.min(1, x_leave, y_leave) then return enter end
+	end
+
+	function World:update_lob_flight(p, dt)
+		local board, rules = self.board, Rules.throw_lob
 		local ux, uy = 1.35 / board.cw, 1.56 / board.ch
-		local old_x, old_y = p.x, board:screen_y(p.x, p.y)
-		local start_y = board:screen_y(p.start_x, p.start_y)
-		local aim_y = board:screen_y(target.x, target.y) - (umbrella and rules.aim_height / uy or 0)
-		local lift = 9.81 * 1.5 / uy * p.travel ^ 2 / 2
-		local t = p.progress + dt / p.travel
-		p.progress = t
-		p.x = p.start_x + (target.x - p.start_x) * t
-		local y = start_y + (aim_y - start_y) * t - lift * t * (1 - t)
-		p.y = y - board:slope_offset(p.x)
-
-		if umbrella and targetable(umbrella) and umbrella.row == p.row then
-			local canopy = rules.canopy
-			local box = p.lob_large_corn and rules.corn or rules[p.kind] or rules.cabbage
-			local floor = board:screen_y(umbrella.x, umbrella.y)
-			local x_enter, x_leave = axis_interval((old_x - umbrella.x) * ux, (p.x - umbrella.x) * ux,
-				canopy[1] - box[1], (canopy[3] + box[3]) / 2)
-			local y_enter, y_leave = axis_interval((floor - old_y) * uy, (floor - y) * uy,
-				canopy[2] - box[2], (canopy[4] + box[4]) / 2)
-			local contact = math.max(0, x_enter, y_enter)
-			if contact <= math.min(1, x_leave, y_leave) then
-				p.x = old_x + (p.x - old_x) * contact
-				p.y = old_y + (y - old_y) * contact - board:slope_offset(p.x)
-				self:relay_lob(p)
-				return false
-			end
-		end
-
-		-- 目标移开或被铲除后，投掷物仍按出手时的轨迹下落。
+		local gravity = rules.gravity / uy
+		local box = p.lob_large_corn and rules.corn or rules[p.kind] or rules.cabbage
+		local half_width, half_height = box[3] / (2 * ux), box[4] / (2 * uy)
+		local ox, oy = box[1] / ux, box[2] / uy
 		local ground = board:row_bottom(p.row) - rules.ground_height / uy
-		if p.y > ground and aim_y - start_y - lift + 2 * lift * t > 0 then
-			if p.kind == "melon" then
-				melon_impact(self, p, { x = p.x, y = p.y + rules.ground_height / uy, row = p.row }, true)
-			else
-				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+		while dt > 1e-9 do
+			local umbrella = p.lob_umbrella
+			local x, y = p.x, board:screen_y(p.x, p.y)
+			if not p.lob_vx then
+				local aim = p.arc_target
+				local aim_y = board:screen_y(aim.x, aim.y) - (umbrella and rules.plant_aim_height / uy or 0)
+				p.lob_vx = (aim.x - x) / p.travel
+				p.lob_vy = (aim_y - y) / p.travel - gravity * p.travel / 2
 			end
-			return true
+			local step = math.min(dt, 1 / 60)
+			local to_x = x + p.lob_vx * step
+			local to_y = y + (p.lob_vy + gravity * step / 2) * step
+			local ground_gap = to_y - board:slope_offset(to_x) - ground
+			local fraction, landed, received, direct = 1
+			if ground_gap > 0 and p.lob_vy + gravity * step > 0 then
+				local from_gap = p.y - ground
+				fraction, landed = from_gap >= 0 and 0 or -from_gap / (ground_gap - from_gap), true
+			end
+			if umbrella and targetable(umbrella) and umbrella.row == p.row then
+				local canopy = rules.canopy
+				local cx = umbrella.x + canopy[1] / ux
+				local cy = board:screen_y(umbrella.x, umbrella.y) - canopy[2] / uy
+				local contact = contact_fraction(x + ox, y - oy, to_x + ox, to_y - oy, cx, cy,
+					half_width + canopy[3] / (2 * ux), half_height + canopy[4] / (2 * uy))
+				if contact and contact <= fraction then
+					fraction, landed, received = contact, false, true
+				end
+			end
+			for _, zombie in ipairs(self.zombies) do
+				if zombie.row == p.row and (not p.lob_hits or not p.lob_hits[zombie.id])
+					and zombie.state ~= "thrown" and lob_target(zombie) then
+					local cx, cy, width, height = self:lob_body_box(zombie)
+					local contact = contact_fraction(x + ox, y - oy, to_x + ox, to_y - oy,
+						cx, board:screen_y(zombie.x, cy), half_width + width / 2, half_height + height / 2)
+					if contact and (contact < fraction or contact == fraction and not received and not direct) then
+						fraction, landed, received, direct = contact, false, false, zombie
+					end
+				end
+			end
+
+			local elapsed = step * fraction
+			p.x = x + (to_x - x) * fraction
+			p.y = y + (to_y - y) * fraction - board:slope_offset(p.x)
+			p.lob_vy = p.lob_vy + gravity * elapsed
+			p.progress = p.progress + elapsed / p.travel
+			dt = dt - elapsed
+			if received then
+				self:relay_lob(p)
+				ground = board:row_bottom(p.row) - rules.ground_height / uy
+			elseif direct then
+				self:damage_lob_target(p, direct)
+				if p.kind == "melon" then melon_impact(self, p, direct) end
+				if not p.lob_large_corn then return true end
+				p.lob_hits = p.lob_hits or {}
+				p.lob_hits[direct.id] = true
+				p.lob_hit_count = (p.lob_hit_count or 0) + 1
+				if p.lob_hit_count == rules.corn_hits then return true end
+				if p.lob_vy > 0 then
+					p.lob_vy = -p.lob_vy * rules.corn_bounce_speed
+					p.lob_vx = p.lob_vx * rules.corn_bounce_speed
+				end
+			elseif landed then
+				if p.kind == "melon" then
+					melon_impact(self, p)
+				else
+					emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+				end
+				return true
+			end
 		end
 		return false
 	end
@@ -5897,8 +5969,8 @@ function World:update_projectiles(dt)
 			if self:update_reflected_basketball(p, dt) then
 				table.remove(self.projectiles, i)
 			end
-		elseif p.lob_umbrella or p.lob_empty then
-			if self:update_umbrella_flight(p, dt) then
+		elseif p.lob_flight then
+			if self:update_lob_flight(p, dt) then
 				table.remove(self.projectiles, i)
 			end
 		elseif p.arc_target then
@@ -5938,7 +6010,7 @@ function World:update_projectiles(dt)
 						end
 					end
 				elseif p.kind == "melon" then
-					melon_impact(self, p, target)
+					melon_impact(self, p, self:hit_lob_landing(p, target))
 				elseif p.kind == "cabbage" or p.fixed_lob then
 					self:hit_lob_landing(p, target)
 				elseif p.kind == "cannon" then
@@ -8044,15 +8116,20 @@ function World:hash()
 		mix(code_of(p.kind))
 		mix(p.row)
 		mix(q(p.x))
-		if p.lob_umbrella then
-			mix(p.lob_umbrella.id)
+		if p.lob_flight then
+			mix(p.lob_umbrella and p.lob_umbrella.id or 0)
 			mix(p.lob_large_corn and 1 or 0)
 			mix(q(p.arc_target.x))
+			mix(q(p.arc_target.y))
 			mix(q(p.y))
-		end
-		if p.lob_empty then
-			mix(1)
-			mix(q(p.y))
+			mix(q(p.lob_vx))
+			mix(q(p.lob_vy))
+			mix(p.lob_hit_count or 0)
+			if p.lob_hits then
+				for _, zombie in ipairs(self.zombies) do
+					if p.lob_hits[zombie.id] then mix(zombie.id) end
+				end
+			end
 		end
 		if p.lob_relayed then
 			mix(q(p.dmg))

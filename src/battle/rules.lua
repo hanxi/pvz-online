@@ -38,15 +38,32 @@ Rules.grave_rise = { duration = 3 / 3.5, depth_in_rows = 3 / 1.56 }
 Rules.bungi_grab_time = 41 / 60
 Rules.umbrella_block_time = 45 / 60
 Rules.umbrella_relay_time = 52 / 60
-Rules.umbrella_lob = {
-	aim_height = 0.75,
+Rules.throw_lob = {
+	plant_aim_height = 0.75,
 	ground_height = 0.5,
+	gravity = 9.81 * 1.5,
+	corn_hits = 3,
+	corn_bounce_speed = 0.5,
 	-- 4.1 BoxCollider2D 的中心与尺寸乘以各预制体根节点缩放，单位为 Unity。
 	canopy = { 0.521714 * 0.27, 1.814109 * 0.27, 2.194058 * 0.27, 4.628218 * 0.27 },
 	cabbage = { -0.012087 * 0.4, -0.071178 * 0.4, 2.017507 * 0.4, 1.313487 * 0.4 },
 	melon = { -0.003484 * 0.4, -0.075479 * 0.4, 2.223972 * 0.4, 1.700608 * 0.4 },
 	corn = { -0.012087 * 0.4, -0.022979 * 0.4, 1.690100 * 0.4, 1.121360 * 0.4 },
 	kernel = { -0.012087 * 0.4, -0.022979 * 0.4, 1.258660 * 0.4, 0.512324 * 0.4 },
+	-- 已提取尺寸、尚未对齐骨架锚点的僵尸，用脚底线承托碰撞框。
+	body_sizes = {
+		MachineNutZombie = { 4.278278 * 0.25, 5.869527 * 0.25 },
+		CatapultZombie = { 4.215793 * 0.33, 5.797315 * 0.33 },
+		CherryCatapultZombie = { 4.215793 * 0.33, 5.797315 * 0.33 },
+		LadderZombie = { 1.323354 * 0.770190, 2.460305 * 0.770190 },
+		Gargantuar = { 3.733479 * 0.38, 5.447330 * 0.38 },
+		RedGargantuar = { 3.733479 * 0.38, 5.447330 * 0.38 },
+		IronGargantuar = { 2.946699 * 0.6, 3.881114 * 0.6 },
+		ImpZombie = { 1.972592 * 0.38, 3.328071 * 0.38 },
+		PogoZombie = { 3.593847 * 0.31, 6.254204 * 0.31 },
+		SuperPogoZombie = { 3.593847 * 0.31, 6.254204 * 0.31 },
+	},
+	snorkel_size = { 0.571825 * 1.25, 0.505017 * 1.25 },
 }
 Rules.basketball = { flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5 / 1.56 }
 Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }

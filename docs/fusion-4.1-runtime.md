@@ -418,7 +418,7 @@ APK 首周目为六行雾夜泳池，40 波四旗，空草坪开局，起始阳�
 - `Board.SetPrePlants`（`0x20830c8`）先检查 `boardTag.isRoof` 和 `boardTag.isIZ`。非 IZ 屋顶按列循环三次，每次遍历全部行，传入 `PlantType.Pot=27`（`0x20831a8–0x2083230`）。这批花盆覆盖前三列。
 - 经典冒险分支单独比较关号 37（`0x2083278–0x2083294`）。命中后从零基列号 3 起，再在两列各放五个花盆（`0x2083298–0x2083300`）。这一关开场有 25 个花盆可供布防。该数量来自前后两个代码分支，Wiki 的初始植物栏没有列出花盆。
 - `TutorManager.Update` 的分流（`0x224e348–0x224e364`）在第 37 关返回。MuMu 首周目选卡页显示 300 阳光，预览只有普僵和路障。入场数得 25 个花盆，点击开战后第 20 秒尚未发怪，第 26 秒出现首个普僵和一旗进度条。Lua 预置每行五盆，部分花盆提供平顶种植位，首波等待 15 游戏秒，其后按预算分行。通关后可在下一关选花盆主副卡。
-- 卷心菜投手的配表给出 100 阳光、7.5 秒冷却、300 韧性、40 伤害及 3 秒攻击间隔。`Cabbage` 构造（`0x21bc56c`）复用 `Thrower` 的 1.5 秒默认飞行时间（`0x223069c`）。目标碰撞体距炮口小于 1.5 Unity 单位时，`Bullet.SetSpeed`（`0x26b0ba0–0x26b0c1c`）改用 0.1 秒。发射时读取目标速度和碰撞体中心，按 1.5 倍重力计算弹道。 `Bullet_cabbage.HitZombie`（`0x26b5a24–0x26b5a4c`）传入伤害类型 4，即穿过二类防具。动画片段 4046 以 1 倍速播放，第 19 帧触发 `AnimShoot`。Lua 在该帧重新索敌并预测落点，按棋盘碰撞范围挑选同路目标。普通卷心菜能命中潜水状态，原版 `TypeMgr.ThrowLandStatus`（`0x2465390`）允许状态 7。炮口和碰撞体的精确坐标仍待实机测量。 [卷心菜投手](https://wiki.biligame.com/pvzrh/卷心菜投手)
+- 卷心菜投手的配表给出 100 阳光、7.5 秒冷却、300 韧性、40 伤害及 3 秒攻击间隔。`Cabbage` 构造（`0x21bc56c`）复用 `Thrower` 的 1.5 秒默认飞行时间（`0x223069c`）。目标碰撞框顶边中心距炮口小于 1.5 Unity 单位时，`Bullet.SetSpeed`（`0x26b0ba0–0x26b0c1c`）改用 0.1 秒。发射时读取目标速度和碰撞框顶边中心，按 1.5 倍重力计算弹道。 `Bullet_cabbage.HitZombie`（`0x26b5a24–0x26b5a4c`）传入伤害类型 4，即穿过二类防具。动画片段 4046 以 1 倍速播放，第 19 帧触发 `AnimShoot`。Lua 在该帧重新索敌并按本行碰撞框判定飞行中的直击。原版 `Lawnf.ThrowLandStatus`（`0x2465390`）允许对状态 7 的潜水僵尸索敌，`MoveWay_throw.UpdateHitFilter` 也允许弹道与其发生碰撞。 [卷心菜投手](https://wiki.biligame.com/pvzrh/卷心菜投手)
 
 ### 第 38 关屋顶花盆与普通跳跳僵尸
 
@@ -433,8 +433,10 @@ APK 首周目为六行雾夜泳池，40 波四旗，空草坪开局，起始阳�
 首周目为五行十列白天屋顶，300 起始阳光，20 波两旗，战前选卡，首通解锁大蒜。`WaveManager.InitAdvWave` 的波数表（`0xcbed24`）给出 20 波。`InitZombieList.AdvantureZombieTypeSpawn`（`0x2436d48–0x2436db8`，共享尾段 `0x2437284`）登记 0、2、4，即普僵、路障、铁桶。屋顶通用初始化放置 15 个花盆，`TutorManager.Update` 对 39 走默认返回。MuMu 首周目选卡页显示 300 阳光和可选玉米投手，预览包括普僵、路障和铁桶。进场数得 15 个花盆，首波出现时显示两旗。Lua 每行预置三个花盆，按项目布局提供斜坡和平顶种植位。选卡进场后先等待 15 秒，再按预算派兵。 [第 39 关](https://wiki.biligame.com/pvzrh/冒险模式_第39关)
 
 - 玉米投手的配表为 100 阳光、7.5 秒冷却、300 韧性、3 秒基础攻击间隔。`Cornpult.PlantShootUpdate`（`0x21c1fb4–0x21c20a8`）在攻击倒计时低于零后先抽取下一间隔，系数为 0.95–1.05（常量 `0xc8feb0`、`0xc8ff18`）。标准间隔范围是 2.85–3.15 秒。通过可射击检查后，从 `[0, butterP)` 抽一个整数，结果为零触发黄油动作。 `Cornpult.OnCreate` 和 `OnMove` 将常规分母 4、花盆分母 2 传给 `PotEffects.CornPotEffect`，后者识别玉米花盆 1114 和窝油帝盆 978。Lua 的普通玉米采用同局种子抽取间隔和弹种，并在抽签时检查当前承托层。 [玉米投手](https://wiki.biligame.com/pvzrh/玉米投手)
-- 玉米投手控制器 6490 的 `shoot` 和 `shoot2` 分别使用片段 4212、4213。两段均在第 20 帧（1/3 秒）触发 `AnimShoot` / `AnimShoot2`。两个回调在出手时重新索敌并计算落点，常规飞行 1.5 秒，近距离缩为 0.1 秒。目标消失时仍向本路末端发射。Lua 复用卷心菜的预测弹道和同行落点检测，碰撞体精确坐标沿用项目棋盘的近似范围。
-- 玉米粒 20 伤害，黄油 40 伤害。 `Bullet_butter.HitZombie`（`0x26b3c08–0x26b3c48`）先以类型 4 伤害结算，再向目标传入 4 秒黄油定身。类型 4 穿过二类防具，普通铁桶属于一类防具，1100 点铁桶韧性仍先于 270 点本体韧性扣减。 [玉米投手](https://wiki.biligame.com/pvzrh/玉米投手) · [铁桶僵尸](https://wiki.biligame.com/pvzrh/铁桶僵尸)
+- 玉米投手控制器 6490 的 `shoot` 和 `shoot2` 分别使用片段 4212、4213。两段均在第 20 帧（1/3 秒）触发 `AnimShoot` / `AnimShoot2`。两个回调在出手时重新索敌并计算落点，常规飞行 1.5 秒，近距离缩为 0.1 秒。目标消失时仍向本路末端发射。Lua 复用卷心菜的预测弹道和同行碰撞检测。
+- 玉米粒 20 伤害，黄油 40 伤害。`Cornpult.GetBulletType` 和 `GetBulletType2`（`0x21c1fa4`、`0x21c1fac`）分别产生枚举 54、55，即 `Bullet_bigKernal`、`Bullet_bigButter`。两种弹的 `SetPenetrationTime`（`0x26b358c`、`0x26b32b8`）在经典冒险设置最多三次命中。下降时命中会将水平速度乘 0.5、垂直速度乘 −0.5，再继续飞行。黄油先按类型 4 伤害结算，再尝试定身 4 秒（`0x26b337c–0x26b33d0`）。类型 4 穿过二类防具，普通铁桶属于一类防具，1100 点铁桶韧性仍先于 270 点本体韧性扣减。 [玉米投手](https://wiki.biligame.com/pvzrh/玉米投手) · [铁桶僵尸](https://wiki.biligame.com/pvzrh/铁桶僵尸)
+
+MuMu 首周目第 39 关录像开启僵尸韧性显示。第五路的普通僵尸被玉米粒命中后从 270 降到 250，再降到 230。下一发黄油使韧性降到 190，命中时出现头顶黄油并停步。录像覆盖伤害和定身，反弹速度及连续命中上限由 APK 指令确认。隔离实例的测试档已逐字节恢复。 [玉米投手](https://wiki.biligame.com/pvzrh/玉米投手)
 
 ### 第 40 关屋顶扶梯、铁门与大蒜
 
@@ -474,7 +476,7 @@ Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体�
 - `Umbrellaleaf.Block`（`0x21a20f8–0x21a2150`）先禁用篮球碰撞器，再启动 `DelayBlock`。 `DelayBlock.MoveNext`（`0x21a2540`）等待 2.5 个固定物理帧。APK 的 `TimeManager` 给出每帧 0.02 秒，因此反弹的等待阈值为 0.05 秒。之后把篮球的水平速度翻倍、垂直速度反向（`0x21a25f0–0x21a2610`）。Lua 在约定落点拦截，按 60 Hz 推进反弹。球保持纯视觉运动，飞出棋盘边界或再次落地时清除。
 - 普通保护伞预制体 130063 使用控制器 6803，`block` 片段 5023 在第 0 帧触发 `BlockStart`，第 45 帧（0.75 秒）触发 `BlockOver` 和 `AllBlockOver`。后者清除 `blocking` 状态（`0x21a252c`）。收伞后恢复触发撑伞动作，持续拦截期间的篮球照常结算。Lua 骨架和拦截逻辑共用 0.75 秒撑伞进度。
 - 坚果保护伞在 4.1 配表中的韧性为 4000，基础费用为 150 阳光，带坚果和保护伞两个分类。APK 的 `NutUmbrellaPrefab`（pathId 41763）绑定 `NutUmbrella`（组件 pathId 208392），它沿用 `CornUmbrella` 的触发和范围。`NutUmbrella.BlockEffect`（`0x215c080–0x215c144`）造成 40 伤害后调用击退，位移为 2 Unity 单位，有保护伞花盆时为 3 单位。`MachineNutZombie.KnockBack`（`0x22847d0–0x22847ec`）收到两种伞传入的击退方向后，将横移速度清零。Lua 在撞到伞或被击退时均保留停滚状态，坚果伞的击退无黄油硬控。 [坚果保护伞](https://wiki.biligame.com/pvzrh/坚果保护伞)
-- 卷心菜保护伞的 `OnTriggerEnter2D`（`0x211a680–0x211a6ec`）检查原弹目标、行号、阵营与已接力标记。`Thrower.FindUmbrella`（`0x222f7d0`）沿本行从射手前方寻找接力植物，`Shoot1` 和 `MelonShoot` 优先对该植物调用 `Bullet.ThrowTo`。`AdjustBulletSpeed`（`0x211a834–0x211a8ac`）重投给合格目标时传入 0.5 秒，伤害乘 1.75 后截断取整，并标记子弹已接力。没有合格目标时调用 `ThrowToNull`，以原伤害向本行末列抛出。`UmbrellaSearchZombie`（`0x211aa80–0x211abec`）按水平距离选目标，有保护伞花盆时把候选扩到相邻行。`BlockEffect`（`0x211a948–0x211a9ec`）施加无伤害的击退。MuMu 第 41 关实测叶子保护伞和卷心菜可分别种在普通花盆上，再叠种成卷心菜保护伞。`Bullet.ThrowTo(Plant)`（`0x26b0ee8–0x26b0f18`）向植物锚点上方 0.75 Unity 单位投掷。菜伞预制体 41755 的有效碰撞框为 129419，局部中心为 (0.521714, 1.814109)，宽高为 (2.194058, 4.628218)，由根节点缩放 0.27 换算。Lua 按 60 Hz 检查本帧轨迹是否与原定植株的碰撞框相交，接触时立即接力，补种的植株接不到原定目标的弹。重投给僵尸时，`Bullet.ThrowTo(Zombie)`（`0x26b0b9c–0x26b0bc4`）在弹到目标碰撞体中心的距离小于 1.5 Unity 单位时改用 0.1 秒。原目标被移除且未接力的弹继续下落，无目标的接力弹瞄准末列格点。`MoveWay_throw.PositionUpdate`（`0x204e7cc–0x204e820`）在弹下落至地面上方 0.5 Unity 单位以下时结算。落地的西瓜按弹位置下移 0.5 Unity 单位查询溅射。Lua 仍按当前棋盘和逻辑落点近似僵尸接触。 [卷心菜保护伞](https://wiki.biligame.com/pvzrh/卷心菜保护伞)
+- 卷心菜保护伞的 `OnTriggerEnter2D`（`0x211a680–0x211a6ec`）检查原弹目标、行号、阵营与已接力标记。`Thrower.FindUmbrella`（`0x222f7d0`）沿本行从射手前方寻找接力植物，`Shoot1` 和 `MelonShoot` 优先对该植物调用 `Bullet.ThrowTo`。`AdjustBulletSpeed`（`0x211a834–0x211a8ac`）重投给合格目标时传入 0.5 秒，伤害乘 1.75 后截断取整，并标记子弹已接力。没有合格目标时调用 `ThrowToNull`，以原伤害向本行末列抛出。`UmbrellaSearchZombie`（`0x211aa80–0x211abec`）按水平距离选目标，有保护伞花盆时把候选扩到相邻行。`BlockEffect`（`0x211a948–0x211a9ec`）施加无伤害的击退。MuMu 第 41 关实测叶子保护伞和卷心菜可分别种在普通花盆上，再叠种成卷心菜保护伞。`Bullet.ThrowTo(Plant)`（`0x26b0ee8–0x26b0f18`）向植物锚点上方 0.75 Unity 单位投掷。菜伞预制体 41755 的有效碰撞框为 129419，局部中心为 (0.521714, 1.814109)，宽高为 (2.194058, 4.628218)，由根节点缩放 0.27 换算。Lua 按 60 Hz 检查本帧轨迹是否与原定植株的碰撞框相交，接触时立即接力，补种的植株接不到原定目标的弹。常规重投时间为 0.5 秒。重投给僵尸时，`Bullet.ThrowTo(Zombie)`（`0x26b0b9c–0x26b0bc4`）在弹到目标碰撞框顶边中心的距离小于 1.5 Unity 单位时改用 0.1 秒。原目标被移除且未接力的弹继续下落，无目标的接力弹瞄准末列格点。`MoveWay_throw.PositionUpdate`（`0x204e7cc–0x204e820`）在弹下落至地面上方 0.5 Unity 单位以下时结算。落地的西瓜按弹位置下移 0.5 Unity 单位查询溅射。Lua 重投时继续检查行内碰撞，可在到达瞄准点前命中。 [卷心菜保护伞](https://wiki.biligame.com/pvzrh/卷心菜保护伞)
 - `Board.SetBoundaries`（`0x2082a84–0x2082aac`）以最右列中心加 2.35 Unity 单位设置植物索敌上限，常量位于 `0xc900d0`。`Plant.Awake`（`0x20d5224–0x20d5228`）复制上限。普通投手与卷心菜保护伞都要求目标的横坐标严格小于该值（`0x222f0a4–0x222f0b0`、`0x211ab9c–0x211aba8`）。常规出生点位于最右列中心外 2.6 单位，敌人先走过 0.25 单位才进入该索敌范围。
 - `MixData.RoofPlant`（`0x20edc50–0x20edc5c`）登记有序配方：普通花盆（27）为底座，叶子保护伞（30）为材料，产出保护伞花盆（1133）。`CreatePlant.CheckMix` 先按植物层级排序，再查有序配方。底座为普通花盆时，`0x206293c–0x206297c` 另生成一枚普通阳光。MuMu 第 41 关在空花盆上第一次种出普通叶子保护伞，第二次在同格种下叶子才融合底座，原叶子保留。再叠种卷心菜得到以伞盆承托的菜伞。Lua 保留种植与上层融合的优先级，并生成可拾取的 25 阳光。 [保护伞花盆](https://wiki.biligame.com/pvzrh/保护伞花盆)
 
@@ -554,12 +556,14 @@ Windows MuMu 测试实例的已安装 APK 与本地 `pvz4.1.apk` 的 SHA-256 一
 | 方法 | 4.1 执行分支 |
 | --- | --- |
 | `Thrower..ctor` `0x223069c`、`Thrower.Shoot1` `0x222fdf0` | 标准飞行时间 1.5 秒。开火时把该时长和当前目标传给 `Bullet.ThrowTo`。 |
-| `Bullet.ThrowTo` `0x26b0a30`、`Lawnf.CalculateProjectileWithSpeed` `0x26c7fcc` | 发射点距离目标碰撞体中心小于 1.5 Unity 单位时，飞行时间改为 0.1 秒。读取目标碰撞体位置和当前速度，预判落点。使用工程重力的 1.5 倍。`globalgamemanagers` 的 `Physics2DSettings.m_Gravity.y` 为 −9.81，弹道的竖向加速度约为 −14.715 Unity 单位/秒²。 |
+| `Bullet.ThrowTo` `0x26b0a30`、`Lawnf.CalculateProjectileWithSpeed` `0x26c7fcc` | `Zombie.get_ColliderPosition`（`0x22dafb4–0x22db058`）取碰撞框中心后，在竖直方向加上半高，即顶部中心。发射点到该点小于 1.5 Unity 单位时，飞行时间改为 0.1 秒。按该点和目标当前速度预判。使用工程重力的 1.5 倍。`globalgamemanagers` 的 `Physics2DSettings.m_Gravity.y` 为 −9.81，弹道的竖向加速度约为 −14.715 Unity 单位/秒²。 |
 | `Bullet_melon.HitZombie` `0x203428c`、`HitLand` `0x20337b0` | 直击生成一次西瓜破碎粒子，按 `NormalAll` 结算 80 点，再溅射。落地也生成一次破碎粒子并调用溅射，主目标为空。 |
 | `Bullet_melon.AttackOtherZombie` `0x20338c4`、`0x20339d0` | 以弹体当前位置下移 0.5 Unity 单位后为圆心查询半径 1.5，最多收集 50 个碰撞体。伤害分母取查询返回数。受击者另行筛选，排除主目标、魅惑者、隔两行及以上的僵尸，以及掘地、起跳、飞行和蹦极等状态。 |
 | `AttackOtherZombie` `0x2033b84–0x2033bc8`、`PotEffects.MelonPotEffect` `0x246dd24` | 普通西瓜溅射取 `min(floor(伤害 × 0.33), max(1, floor(8 × 伤害 / 查询数)))`。例如伤害 80 时上限 26，查询 27 个碰撞体时为 23。西瓜花盆在开火时赋予强化标记，伤害取 `floor(伤害 × 0.67)`，80 点直击对应 53 点溅射。 |
 
-Lua 按 60 Hz 推进抛物线，使用草坪坐标估算命中和溅射范围。护甲和伤害在模拟落点结算，西瓜花盆状态在开火时记录。原版碰撞体边缘、屋顶斜坡上的提前命中时刻，以及落地前落点偏移仍待实机测量。 [西瓜子弹](https://wiki.biligame.com/pvzrh/西瓜子弹) · [西瓜花盆](https://wiki.biligame.com/pvzrh/西瓜花盆)
+`Bullet.OnTriggerEnter2D`（`0x26af7bc–0x26af810`）对实际发生接触的僵尸调用 `CheckZombie`。后者（`0x26b04c0–0x26b0530`）检查碰撞过滤和目标状态，再调用具体弹种的直击分支。抛物线飞过原瞄准点后可继续前进，下降到地面上方 0.5 Unity 单位以下时走落地分支。
+
+Lua 以每秒 60 步在屋顶投影后的坐标中检查抛射物和僵尸碰撞框。西瓜以破碎位置下移 0.5 Unity 单位为圆心，用 1.5 Unity 单位半径查询溅射。动作、换行和炮口沿用项目锚点。已提取尺寸但缺少锚点标定的僵尸，把碰撞框放在脚底线上。其他未标定单位借用普通僵尸碰撞框。原版逐帧的姿态、接触顺序和碰撞时刻还需用实机样本对照。 [西瓜子弹](https://wiki.biligame.com/pvzrh/西瓜子弹) · [西瓜花盆](https://wiki.biligame.com/pvzrh/西瓜花盆)
 
 ## 玉米加农炮的装填、发射与灰烬伤害
 

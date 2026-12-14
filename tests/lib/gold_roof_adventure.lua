@@ -4,7 +4,7 @@ local lanes = { 3, 2, 4, 1, 5 }
 
 function M.cards(replay)
 	return {
-		SunFlower = true, WallNut = true, Cabbagepult = true, Pot = true,
+		SunFlower = true, Marigold = true, Cabbagepult = true, Pot = true,
 		Umbrellaleaf = true, Magnetshroom = true, IceShroom = true, DoomShroom = true,
 		Jalapeno = true, Cornpult = not replay, Melonpult = replay,
 	}
@@ -14,7 +14,7 @@ function M.defense(w, replay)
 	local board = w.board
 	local gold_demo_used
 	local reserve = replay and 185 or 115
-	local grow_at = replay and 300 or 95
+	local grow_at = replay and 175 or 95
 	local function open_pot(col, row, cash)
 		return w.sun >= cash and not w:plant_at(col, row) and w:plant(col, row, "Pot")
 	end
@@ -62,6 +62,16 @@ function M.defense(w, replay)
 			end
 		end
 
+		if not w.gold_lesson and w.money >= 1000 then
+			for _, plant in ipairs(w.plants) do
+				if plant.kind == "SilverCabbage" and w:gold_coffee(plant.col, plant.row) then return end
+			end
+			for _, plant in ipairs(w.plants) do
+				if plant.kind == "Cabbagepult" and plant.col <= 5 and w.sun >= 190
+					and w:plant(plant.col, plant.row, "Marigold") then return end
+			end
+		end
+
 		if not w.gold_lesson and w.gold_tool and w.money >= 1000 and #zombies >= 4 then
 			local condition = urgencies >= 2 or #zombies >= 12
 			if condition then
@@ -74,12 +84,25 @@ function M.defense(w, replay)
 
 		for _, row in ipairs(lanes) do
 			local z = pogo[row]
-			if z and z.x < board:col_center(9.5) and not z.big_jump_vy then
-				for _, c in ipairs({6, 7, 5, 4, 3, 2}) do
-					if math.abs(z.x-board:col_center(c)) < board.cw * 2.8 and w:plant(c, row, "Magnetshroom") then return end
+			if z and z.x < board:col_center(10.5) and not z.big_jump_vy then
+				local columns = { 8, 7, 6, 5, 4, 3, 2, 1 }
+				for _, col in ipairs(columns) do
+					if math.abs(z.x - board:col_center(col)) < board.cw * 2.5
+						and w:plant(col, row, "Magnetshroom") then return end
 				end
-				for _, c in ipairs({6, 5, 4}) do
-					if z.x > board:col_center(c) and open_pot(c, row, 200) then return end
+				for _, col in ipairs(columns) do
+					if z.x > board:col_center(col) and z.x < board:col_center(col + 2.5)
+						and open_pot(col, row, 175) then return end
+				end
+				if z.x < board:col_center(5.7) and w:affordable("Magnetshroom") then
+					for _, col in ipairs({ 4, 3, 5, 2, 6 }) do
+						local plant = w:shovel_target(col, row)
+						if plant and plant.on and (plant.kind == "Cornpult" or plant.kind == "Cabbagepult")
+							and math.abs(z.x - board:col_center(col)) < board.cw * 2 then
+							w:remove_plant(plant, "shovel")
+							if w:plant(col, row, "Magnetshroom") then return end
+						end
+					end
 				end
 			end
 		end
