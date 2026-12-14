@@ -1042,7 +1042,9 @@ do
 	check("陆上仍用 walk", Actors.state_for({ state = "walk", in_water = false }, duck) == "walk")
 	check("无水中状态的僵尸涉水走 walk",
 		Actors.state_for({ state = "walk", in_water = true }, plain) == "walk")
-	local pole = rig_with { walk = true, walk2 = true, attack = true }
+	local pole = rig_with { walk = true, walk2 = true, attack = true, jump = true }
+	local jump, single = Actors.state_for({ state = "vault", pole_jump_time = 0 }, pole)
+	check("撑杆起跳后播放一次跳跃片段", jump == "jump" and single)
 	check("翻越后切到无撑杆步态", Actors.state_for({ state = "walk", vaulted = true }, pole) == "walk2")
 	check("被挡下后也切到无撑杆步态", Actors.state_for({ state = "walk", vault_blocked = true }, pole) == "walk2")
 	local ladder = rig_with { walk = true, set = true, walk2 = true }
@@ -4742,8 +4744,8 @@ do
 		battle:enter(app, SWITCH.params)
 		local world = battle.world
 		if puff_secondary then
-			-- 第 18 关二周目多维持一段开局产阳光阵形，再转入后排火力。
-			finish_late_night(battle, puff_secondary, stage == 18 and 135 or nil)
+			-- 撑杆关前期多积攒阳光，给末旗补后排火力。
+			finish_late_night(battle, puff_secondary, stage == 17 and 110 or stage == 18 and 135 or nil)
 		elseif stage >= 13 then
 			finish_adventure(battle, nil, defend_classic_night)
 		else

@@ -38,6 +38,26 @@ Rules.grave_rise = { duration = 3 / 3.5, depth_in_rows = 3 / 1.56 }
 Rules.bungi_grab_time = 41 / 60
 Rules.umbrella_block_time = 45 / 60
 Rules.umbrella_relay_time = 52 / 60
+Rules.pole_vault = {
+	kinds = { PolevaulterZombie = true, DancerPolZombie = true, DancePolZombie2 = true },
+	rate = 2, check_at = 2, end_at = 3.5,
+	-- 动作 5984、5976 的根节点横移曲线，时间按片段秒数。
+	root_cubic = 0.085196525, root_quadratic = -0.447281718,
+	-- 起跳查询沿前方偏 0.7，框宽 0.7。受阻查询的框宽为 1.0。
+	start_offset = 0.7, start_half_width = 0.35, block_half_width = 0.5,
+	block_offset = 0.5, partner_offset = 1.5,
+	-- 同行植物预制体碰撞框相对 Shadow 的水平边界。
+	plant_bounds = {
+		WallNut = { -0.532188, 0.521442 }, GarlicNut = { -0.541188, 0.512442 },
+		TallNut = { -0.722055, 0.520124 }, TallNutFootball = { -0.653055, 0.589124 },
+		Pumpkin = { -0.686255, 0.697383 }, SunFlower = { -0.601247, 0.495332 },
+		PeaShooter = { -0.539556, 0.505269 }, SmallPuff = { -0.441508, 0.480046 },
+		PotatoMine = { -0.588315, 0.536490 }, Squash = { -0.609116, 0.560751 },
+		TorchWood = { -0.540836, 0.541948 },
+		Pot = { -0.557266, 0.546792 }, LilyPad = { -0.611013, 0.634751 },
+		Cabbagepult = { -0.465300, 0.382391 },
+	},
+}
 Rules.throw_lob = {
 	plant_aim_height = 0.75,
 	ground_height = 0.5,

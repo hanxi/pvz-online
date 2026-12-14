@@ -96,6 +96,21 @@ if rigs.MagnetBlover then
 end
 
 local actors = require("src.view.actors").new()
+if rigs.PolevaulterZombie then
+	local pole_actors = require("src.view.actors").new()
+	local pole = { id = 1, kind = "PolevaulterZombie", state = "vault", pole_jump_time = 1.4,
+		x = 800, y = 560, hp = 720, max_hp = 720 }
+	local world = { plants = {}, zombies = { pole } }
+	pole_actors:update(world, 1 / 60)
+	local actor = pole_actors.zombies[pole.id]
+	check("撑杆骨架按战斗进度播放跳跃，并隐藏影子",
+		actor.rig.state == "jump" and math.abs(actor.rig.time - 1.4) < 1e-6
+		and actor.anchor and not actor.rig.active[actor.anchor])
+	pole.state, pole.pole_jump_time, pole.vaulted = "walk", nil, true
+	pole_actors:update(world, 1 / 60)
+	check("撑杆落地后恢复影子并切换到慢步", actor.rig.state == "walk2" and actor.rig.active[actor.anchor])
+end
+
 if rigs.IronGargantuar then
 	local board = require("src.core.board").of("Roof")
 	local zombie = { id = 1, kind = "IronGargantuar", state = "walk", hp = 3000, max_hp = 3000,

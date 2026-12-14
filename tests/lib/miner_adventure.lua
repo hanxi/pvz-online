@@ -33,11 +33,11 @@ function M.defense(w, stage, replay)
 	local whale_replay = whales and replay
 	local miner_replay = stage == 33 and replay
 	local air_column = whale_replay and 6.5 or replay and 8.5 or 7
-	local reserve_from = whale_replay and 465 or whales and 690 or miner_replay and 200 or 575
+	local reserve_from = whale_replay and 465 or whales and 690 or miner_replay and 365 or 575
 	local function seed(col, row, kind, slot)
 		local cost = w:plant_price(kind, slot)
 		if not cost then return false end
-		-- 第 33 关提早留出防空气球的预算，同时把双子向日葵建起来。
+		-- 第 33 关先建双子向日葵和冰瓜，再留出应急防空的预算。
 		local reserve = whale_replay and (w.time > 930 and 75 or 145) or 100
 		if (replay or whales) and w.time > reserve_from
 			and kind ~= "Blover" and w.sun < cost + reserve then return false end

@@ -212,6 +212,9 @@ do
 	local target = H.plant(w, "WallNut", 5, 3)
 	summoner.x = target.x + 5
 	w:tick(1 / 60)
+	H.tick(w, 104 / 60)
+	H.check("舞王起跳后等到落地帧才召唤", summoner.state == "vault" and #w.zombies == 1)
+	w:tick(1 / 60)
 	local positions = {}
 	for _, zombie in ipairs(w.zombies) do
 		if zombie.summoned and zombie.kind == "DancePolZombie2" then
@@ -229,17 +232,19 @@ do
 	local w = world("Day", { "TallNut" })
 	local wall = H.plant(w, "TallNut", 5, 3)
 	local summoner = z(w, "DancerPolZombie", 3, 5)
-	summoner.x = wall.x + 5
-	H.tick(w, 1)
-	H.check("高坚果挡下舞王撑杆及其召唤", not summoner.vaulted and #w.zombies == 1)
+	summoner.x = wall.x + 1.5 / 1.35 * w.board.cw
+	H.tick(w, 2)
+	H.check("高坚果挡下舞王撑杆及其召唤",
+		summoner.vault_blocked and not summoner.vaulted and #w.zombies == 1)
 end
 do
 	local w = world("Pool", { "WallNut" })
 	H.plant(w, "WallNut", 3, 2)
 	local summoner = z(w, "DancerPolZombie", 2, 3)
-	w:tick(1 / 60)
+	summoner.x = summoner.x + 5
+	H.tick(w, 106 / 60)
 	H.check("伴舞撑杆仅出现在有效陆地格", summoner.vaulted and #w.zombies == 4
-		and w.zombies[2].row == 1 and w.zombies[3].row == 2 and w.zombies[4].row == 2)
+		and w.zombies[2].row == 2 and w.zombies[3].row == 2 and w.zombies[4].row == 1)
 end
 
 H.section("撑杆翻越")
@@ -247,12 +252,24 @@ do
 	local w = H.world({ scene = "Day", pre = {
 		{ id = "WallNut", col = 6, row = 3 },
 		{ id = "WallNut", col = 4, row = 3 },
+		{ id = "PeaShooter", col = 1, row = 3 },
 	} })
 	local front, rear = w:plant_at(6, 3), w:plant_at(4, 3)
 	local pole = z(w, "PolevaulterZombie", 3, 6)
-	pole.x = front.x + 5
+	local start = front.x + 1.55 / 1.35 * w.board.cw
+	pole.x = start
+	w:tick(1 / 60)
+	H.check("撑杆在接触坚果前起跳并保留起点", pole.state == "vault" and pole.x == start)
+	H.check("普通豌豆在撑杆跳跃期间失去目标",
+		not w:fire_projectile(w:plant_at(1, 3), Rules.plants.PeaShooter))
+	H.tick(w, 60 / 60)
+	H.near("撑杆在检查阻挡的第 60 帧累计前移约 1.10755 Unity 单位",
+		(start - pole.x) * 1.35 / w.board.cw, 1.1075547)
+	H.tick(w, 44 / 60)
+	H.check("第 104 帧仍在跳跃且坚果未受伤", pole.state == "vault" and front.hp == front.max_hp)
 	w:tick(1 / 60)
 	H.check("撑杆僵尸完整越过第一株普通坚果", pole.vaulted and pole.x < front.x and front.hp == front.max_hp)
+	H.near("影片根位移总长约 1.8264 Unity 单位", (start - pole.x) * 1.35 / w.board.cw, 1.8264003)
 	local x = pole.x
 	H.tick(w, 1)
 	H.check("落地后每秒移动 0.08 格", math.abs(x - pole.x - w.board.cw * 0.08) < 1e-6)
@@ -265,7 +282,7 @@ do
 	local nut = H.plant(w, "GarlicNut", 5, 3)
 	local pole = z(w, "PolevaulterZombie", 3, 5)
 	pole.x = nut.x + 5
-	w:tick(1 / 60)
+	H.tick(w, 106 / 60)
 	H.check("标准体型的大蒜坚果可被越过", nut.max_hp >= 3000 and pole.vaulted and nut.hp == nut.max_hp)
 end
 do
@@ -276,10 +293,14 @@ do
 	} })
 	local tall = w:plant_at(6, 3)
 	local pole = z(w, "PolevaulterZombie", 3, 6)
-	pole.x = tall.x + 5
+	pole.x = tall.x + 1.5 / 1.35 * w.board.cw
+	w:tick(1 / 60)
+	H.tick(w, 59 / 60)
+	H.check("撑杆先起跳，到检查帧前还没有被高坚果挡下", pole.state == "vault" and not pole.vault_blocked)
 	w:tick(1 / 60)
 	H.check("低韧性且带南瓜外壳的高坚果仍能挡住撑杆", pole.vault_blocked and not pole.vaulted
-		and pole.state == "attack" and pole.x > tall.x)
+		and pole.state == "walk" and pole.x > tall.x)
+	H.near("受阻后落在植物前方 0.5 Unity 单位", (pole.x - tall.x) * 1.35 / w.board.cw, 0.5)
 	w:remove_plant(tall, "shovel")
 	w:remove_plant(w:plant_at(6, 3), "shovel")
 	local rear = w:plant_at(4, 3)
@@ -287,6 +308,21 @@ do
 	w:tick(1 / 60)
 	H.check("被高坚果挡下后无法翻越下一株坚果", not pole.vaulted and pole.state == "attack"
 		and rear.hp < rear.max_hp)
+end
+do
+	local w = world("Day", { "Caltrop", "TallNut" })
+	local spike = H.plant(w, "Caltrop", 6, 3)
+	local tall = H.plant(w, "TallNut", 4, 3)
+	local pole = z(w, "PolevaulterZombie", 3, 6)
+	pole.x = spike.x + 5
+	w:tick(1 / 60)
+	H.check("地刺本身不触发起跳", not pole.pole_jump_time and not pole.vaulted)
+	pole.x = tall.x + 1.5 / 1.35 * w.board.cw
+	w:tick(1 / 60)
+	H.tick(w, 59 / 60)
+	w:remove_plant(tall, "shovel")
+	H.tick(w, 46 / 60)
+	H.check("中途铲掉高坚果时，已起跳的撑杆继续落地", pole.vaulted and not pole.vault_blocked)
 end
 do
 	local w = world("Pool", { "LilyPad" })

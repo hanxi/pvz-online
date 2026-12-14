@@ -2223,7 +2223,7 @@ end
 
 local function can_butter(zombie)
 	return not (pogo_armed(zombie) or zombie.underground or zombie.bungi_timer or zombie.scholar_roar_left
-		or zombie.state == "thrown" or zombie.state == "land"
+		or zombie.state == "thrown" or zombie.state == "land" or zombie.pole_jump_time
 		or zombie.kind == "MachineNutZombie" or zombie.kind == "IronGargantuar" or Rules.zombies[zombie.kind].ice_rider)
 end
 
@@ -2259,6 +2259,10 @@ local function freeze_zombie(self, zombie, seconds)
 	end
 	if zombie.state == "thrown" or zombie.state == "land" then
 		apply_cold(zombie, (seconds or FREEZE_TIME) + COLD_TIME)
+		return
+	end
+	if zombie.pole_jump_time then
+		apply_cold(zombie, 10)
 		return
 	end
 	zombie.red_heat = nil
@@ -2302,7 +2306,7 @@ local function charm_zombie(self, zombie)
 		return false
 	end
 	zombie.charmed = true
-	zombie.state = "walk"
+	zombie.state = zombie.pole_jump_time and "vault" or "walk"
 	zombie.anim = "walk"
 	zombie.smash_elapsed = nil
 	zombie.bite_clip_time = nil
@@ -2390,7 +2394,8 @@ end
 
 local function flat_target(self, zombie, air_target)
 	return hostile(zombie) and zombie.state ~= "thrown" and not zombie.underground and not zombie.whale_jump
-		and (air_target or not zombie.flying and not zombie.squash_launch_vy) and not submerged(self, zombie)
+		and (air_target or not zombie.flying and not zombie.squash_launch_vy and not zombie.pole_jump_time)
+		and not submerged(self, zombie)
 end
 
 do
@@ -2565,7 +2570,7 @@ end
 
 local function lob_target(zombie)
 	return hostile(zombie) and not zombie.flying and not zombie.underground
-		and not zombie.big_jump_vy and not zombie.bungi_timer and not zombie.whale_jump
+		and not zombie.big_jump_vy and not zombie.bungi_timer and not zombie.whale_jump and not zombie.pole_jump_time
 end
 
 function World:can_hammer()
@@ -6686,6 +6691,88 @@ local function check_lawn_edge(self, zombie)
 end
 
 do
+	local timing = Rules.pole_vault
+	local partner_offsets = { { 1, 0 }, { -1, 0 }, { 0, -1 }, { 0, 1 } }
+
+	local function obstacle(self, zombie, plants, center, half_width, tall_only)
+		if not plants then return end
+		local box_min, box_max = center - half_width, center + half_width
+		local scale = self.board.cw / 1.35
+		local nearest, distance
+		for i = 1, plants.n do
+			local plant = plants[i]
+			local def = Rules.plants[plant.kind]
+			local gap = (plant.x - zombie.x) * (zombie.moving_right and 1 or -1)
+			local in_front = tall_only or gap > 0
+			local eligible = tall_only and def.blocks_vault
+				or not tall_only and not def.air and not def.caltrop
+			if in_front and eligible and plant.hp > 0 and targetable(plant, true)
+				and not self.ladders[plant.col * 100 + plant.row] then
+				local bounds = timing.plant_bounds[plant.kind]
+				local left, right = bounds and bounds[1] or -0.5, bounds and bounds[2] or 0.5
+				if plant.x + right * scale >= box_min and plant.x + left * scale <= box_max
+					and (not distance or math.abs(gap) < distance) then
+					nearest, distance = plant, math.abs(gap)
+				end
+			end
+		end
+		return nearest
+	end
+
+	function World:try_pole_jump(zombie, plants)
+		if zombie.vault_blocked or zombie.vaulted or zombie.charmed or zombie.garlic_shift then return false end
+		local scale = self.board.cw / 1.35
+		local direction = zombie.moving_right and 1 or -1
+		local center = zombie.x + direction * timing.start_offset * scale
+		if not obstacle(self, zombie, plants, center, timing.start_half_width * scale, false) then return false end
+		zombie.state, zombie.pole_jump_time = "vault", 0
+		emit(self, { type = "vault", kind = zombie.kind, row = zombie.row, x = zombie.x })
+		return true
+	end
+
+	local function root_x(age)
+		return (timing.root_cubic * age + timing.root_quadratic) * age * age
+	end
+
+	local function summon_partners(self, zombie, kind)
+		local board = self.board
+		for _, offset in ipairs(partner_offsets) do
+			local x = zombie.x + offset[1] * timing.partner_offset * board.cw / 1.35
+			local row = zombie.row + offset[2]
+			local col = board:cell_at(x, board:row_bottom(row) - 1)
+			if col and not board:is_water(row, col) then
+				local child = self:spawn_zombie(kind, row)
+				child.x, child.summoned, child.charmed = x, true, zombie.charmed
+				emit(self, { type = "summon", kind = zombie.kind, row = row, x = x })
+			end
+		end
+	end
+
+	function World:update_pole_jump(zombie, plants, def, dt)
+		local before = zombie.pole_jump_time
+		local age = math.min(timing.end_at, before + dt * timing.rate)
+		local scale = self.board.cw / 1.35
+		local direction = (zombie.moving_right or zombie.charmed) and -1 or 1
+		if before < timing.check_at and age >= timing.check_at - 1e-9 then
+			local at_check = zombie.x + direction * (root_x(timing.check_at) - root_x(before)) * scale
+			local blocker = obstacle(self, zombie, plants, at_check, timing.block_half_width * scale, true)
+			if blocker then
+				zombie.x = blocker.x + direction * timing.block_offset * scale
+				zombie.vault_blocked, zombie.pole_jump_time, zombie.state = true, nil, "walk"
+				return
+			end
+		end
+		zombie.x = zombie.x + direction * (root_x(age) - root_x(before)) * scale
+		if age < timing.end_at - 1e-9 then
+			zombie.pole_jump_time = age
+			return
+		end
+		zombie.vaulted, zombie.pole_jump_time, zombie.state = true, nil, "walk"
+		if def.vault_minion then summon_partners(self, zombie, def.vault_minion) end
+	end
+end
+
+do
 	local function pogo_obstacle(self, zombie, row, high_only)
 		local reach = self.board.cw * (0.5 / 1.35) + Rules.zombie_attack_range
 		local candidate
@@ -7157,6 +7244,13 @@ function World:update_zombies(dt)
 				goto continue
 			end
 			local cold = z.slow_timer > 0 and COLD_SPEED or 1
+			if z.pole_jump_time then
+				self:update_pole_jump(z, plant_rows[z.row], def, dt)
+				if not z.pole_jump_time and not (self.iz or z.charmed or z.moving_right) and check_lawn_edge(self, z) then
+					return
+				end
+				goto continue
+			end
 			if z.balloon_fall_left then
 				-- 气球防具已经消失，等坠落片段的 ChangeStatus 再恢复移动和啃咬。
 				local left = z.balloon_fall_left - dt * cold * (self.level.speed_mult or 1)
@@ -7398,7 +7492,9 @@ function World:update_zombies(dt)
 					if def.dance_minion then
 						dancing_speed = dance_speed(self, z, def, target, dt * cold)
 					end
-					if target and def.vault and z.kind ~= "SnowDolphinrider" and not POGO_ZOMBIES[z.kind]
+					if Rules.pole_vault.kinds[z.kind] then
+						if self:try_pole_jump(z, plant_rows[z.row]) then goto continue end
+					elseif target and def.vault and z.kind ~= "SnowDolphinrider" and not POGO_ZOMBIES[z.kind]
 						and not z.vault_blocked and not z.vaulted then
 						if blocks_vault(target) then
 							z.vault_blocked = true
@@ -7406,9 +7502,6 @@ function World:update_zombies(dt)
 							z.vaulted = true
 							z.x = math.min(z.x, target.x - self.board.cw * 0.7)
 							emit(self, { type = "vault", kind = z.kind, row = z.row, x = z.x })
-							if def.vault_minion then
-								summon_dancers(self, z, def.vault_minion)
-							end
 							target = nil
 						end
 					end
@@ -8082,6 +8175,7 @@ function World:hash()
 			mix(z.roll_stopped and 1 or 0)
 		end
 		mix(z.vaulted and 1 or z.vault_blocked and 2 or 0)
+		if z.pole_jump_time then mix(q(z.pole_jump_time)) end
 		if z.driver_spawn_time then
 			mix(q(z.driver_spawn_time))
 		end

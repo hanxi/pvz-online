@@ -181,6 +181,8 @@ function Actors.state_for(zombie, rig)
 		return "pop", true
 	elseif zombie.miner_phase then
 		return Rules.miner[zombie.miner_phase].clip, true
+	elseif zombie.pole_jump_time and rig:has_state("jump") then
+		return "jump", true
 	elseif zombie.whale_jump and rig:has_state("dolphinjump") then
 		return "dolphinjump", true
 	elseif (zombie.scholar_roar_left or zombie.paper_roar_left) and rig:has_state("losePaper") then
@@ -457,6 +459,8 @@ function Actors:update(world, dt)
 				actor.rig.time = zombie.pogo_clip_time
 				actor.rig.blend_from = nil
 				anim_dt = 0
+			elseif state == "jump" and zombie.pole_jump_time then
+				anim_dt = zombie.pole_jump_time - actor.rig.time
 			elseif state == "dolphinjump" and zombie.whale_jump then
 				anim_dt = zombie.whale_jump - actor.rig.time
 			elseif state == "eat" and zombie.bite_clip_time then
@@ -492,6 +496,10 @@ function Actors:update(world, dt)
 				end
 			end
 			actor.rig:update(anim_dt)
+			if state == "jump" and zombie.pole_jump_time and actor.anchor then
+				actor.rig.active[actor.anchor] = false
+				if actor.rig.blend_from then actor.rig.blend_from.active[actor.anchor] = false end
+			end
 		end
 	end
 	for id in pairs(self.zombies) do
