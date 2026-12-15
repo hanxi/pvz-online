@@ -20,6 +20,9 @@ function M.defense(w, replay)
 		return w.sun >= cash and not w:plant_at(col, row) and w:plant(col, row, "Pot")
 	end
 	local function hammer(z)
+		if not replay and w.next_wave >= 26 and z.kind ~= "SuperPogoZombie" and z.x > board:col_center(1.5) then
+			return false
+		end
 		return w:hammer(math.floor(z.x), math.floor(z.y - board.ch * 0.45))
 	end
 	local function doom(zombies)
@@ -92,15 +95,17 @@ function M.defense(w, replay)
 
 		for _, row in ipairs(lanes) do
 			local z = pogo[row]
-			if z and z.x < board:col_center(10.5) and not z.big_jump_vy then
+			if z and z.x < board:col_center(10.5) then
+				-- 在瓜跳落地前就配好前方的磁力菇，避免落地后才找花盆。
 				local columns = { 8, 7, 6, 5, 4, 3, 2, 1 }
 				for _, col in ipairs(columns) do
-					if math.abs(z.x - board:col_center(col)) < board.cw * 2.5
+					local gap = z.x - board:col_center(col)
+					if gap >= 0 and gap < board.cw * 2.5
 						and w:plant(col, row, "Magnetshroom") then return end
 				end
 				for _, col in ipairs(columns) do
 					if z.x > board:col_center(col) and z.x < board:col_center(col + 2.5)
-						and open_pot(col, row, 175) then return end
+						and open_pot(col, row, 125) then return end
 				end
 				if z.x < board:col_center(5.7) and w:affordable("Magnetshroom") then
 					for _, col in ipairs({ 4, 3, 5, 2, 6 }) do

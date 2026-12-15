@@ -43,6 +43,7 @@ local function world_for(opts)
 		redlineColumn = opts.redlineColumn,
 		hp_mult = opts.hp_mult,
 		speed_mult = opts.speed_mult,
+		difficulty = opts.difficulty,
 		seed = opts.seed,
 	})
 end
@@ -97,6 +98,42 @@ do
 	check("个体最高速率 1.4 乘关卡倍率 0.5，前 28 帧无伤", nut.hp == nut.max_hp)
 	w:update_zombies(1 / 60)
 	check("个体速率与关卡倍率乘积 0.7 时第 29 帧啃咬", nut.hp == nut.max_hp - 50)
+end
+
+for _, test in ipairs({
+	{ name = "普僵初始速率 1.2", kind = "NormalZombie", sample = 201, expected = 0.125557485 * 1.2 },
+	{ name = "普僵初始速率 1.201", kind = "NormalZombie", sample = 202, fast = true, expected = 0.152657006 * 1.201 },
+	{ name = "关卡倍率参与铁门步态选择", kind = "DoorZombie", sample = 101, multiplier = 1.1,
+		fast = true, expected = 0.152657006 * 1.21 },
+	{ name = "难度 4 加速发生在路障选定步态之后", kind = "ConeZombie", sample = 151, difficulty = 4,
+		expected = 0.125557485 * 1.25 },
+	{ name = "难度 5 按已乘关卡倍率的速度再加 0.2", kind = "BucketZombie", sample = 301,
+		multiplier = 0.8, difficulty = 5, expected = 0.121507247 * 1.24 },
+	{ name = "IZ 难度 5 仍按固定初始速率 1.3 进入快步态", kind = "NormalZombie", sample = 1,
+		mode = "iz", difficulty = 5, fast = true, expected = 0.152657006 * 1.3 },
+	{ name = "泳圈走游泳步态", kind = "NormalZombie", sample = 301, row = 3, expected = 0.167119336 * 1.3 },
+	{ name = "旗帜使用独立快步", kind = "FlagZombie", sample = 1, expected = 0.305314013 },
+}) do
+	local w = world_for({ mode = test.mode, difficulty = test.difficulty, speed_mult = test.multiplier })
+	w.zombie_bite_rng = function() return test.sample end
+	local z = w:spawn_zombie(test.kind, test.row or 1)
+	local before = z.x
+	w:update_zombies(1)
+	local distance = (before - z.x) / w.board.cw
+	check(test.name, z.fast_walk == test.fast and math.abs(distance - test.expected) < 1e-8,
+		("实际 %.6f 格，预期 %.6f 格"):format(distance, test.expected))
+end
+
+do
+	local w = world_for({ difficulty = 5, speed_mult = 0.8 })
+	w.zombie_bite_rng = function() return 301 end
+	local nut = w:place_preplant { id = "WallNut", col = 4, row = 1 }
+	local z = w:spawn_zombie("NormalZombie", 1)
+	z.x = nut.x + 16
+	for _ = 1, 16 do w:update_zombies(1 / 60) end
+	check("难度加值后的 1.24 倍速在第 16 步仍未触发首口", nut.hp == nut.max_hp and not z.fast_walk)
+	w:update_zombies(1 / 60)
+	check("同一个初始动画速率也在第 17 步触发啃咬", nut.hp == nut.max_hp - 50)
 end
 
 do
@@ -429,8 +466,8 @@ do
 	w:tick(1 / 60)
 	check("第 115 帧怒吼事件结束，下一帧恢复移动", reader.paper_angry and reader.x == still)
 	w:tick(1 / 60)
-	check("普通读报暴怒后移速达到原来的 2.5 倍", reader.paper_angry
-		and math.abs(still - reader.x - calm_step * 2.5) < 1e-6)
+	check("普通读报破报后按 121 帧行走片段推进", reader.paper_angry
+		and math.abs(still - reader.x - calm_step * 300 / 121) < 1e-6)
 	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
 	reader.x = nut.x + 25
 	for _ = 1, 21 do w:tick(1 / 60) end
@@ -699,12 +736,13 @@ end
 
 do
 	local world = world_for({ hp_mult = 1 / 3, speed_mult = 0.75 })
+	world.zombie_bite_rng = function() return 201 end
 	local z = world:spawn_zombie("BucketPaper", 1)
 	check("本体与两层护甲分别截断", z.hp == 822 and z.armor_hp == 732)
 	local before = z.x
 	world:update_zombies(1 / 60)
-	local expected = Rules.zombies.BucketPaper.speedCells * world.board.cw * 0.75 / 60
-	check("移动按速度倍率缩放", math.abs(before - z.x - expected) < 1e-6)
+	local expected = 0.125028250 * 1.2 * 0.75 * world.board.cw / 60
+	check("铁桶读报的移动同时乘个体速率和关卡倍率", math.abs(before - z.x - expected) < 1e-6)
 end
 
 do

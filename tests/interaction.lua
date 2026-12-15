@@ -2424,6 +2424,7 @@ do
 	end
 	local nut = ladder_at(5, 2)
 	local second_nut = ladder_at(7, 2)
+	w.zombie_bite_rng = function() return 1 end
 	local walker = H.spawn(w, "NormalZombie", 2)
 	walker.x = nut.x + 10
 	H.tick_once(w)
@@ -2434,7 +2435,7 @@ do
 	w:update_projectiles(1 / 60)
 	H.eq("扶梯上的僵尸仍受地面子弹伤害", walker.hp, hp - 20)
 	H.tick(w, 1)
-	local walk_speed = Rules.zombie_speed(Rules.zombies.NormalZombie, w.board.cw)
+	local walk_speed = 0.125557485 * w.board.cw
 	local ladder_speed = w.board.cw * 100 / 135
 	H.near("一秒内在步速基础上额外推进一个 Unity 单位", x - walker.x, walk_speed + ladder_speed, 1e-6)
 	H.check("攀爬结束时高度不变且坚果未被啃咬", walker.y == y and not walker.ladder_climb_left and nut.hp == nut.max_hp)
@@ -3448,12 +3449,13 @@ do
 	local w = H.world { scene = "Roof" }
 	local board = w.board
 	local corn = w:place_preplant { id = "GoldCorn", col = 7, row = 3 }
+	w.zombie_bite_rng = function() return 301 end
 	local target = H.spawn(w, "BucketZombie", 3)
 	target.x = board:col_center(7.5)
 	local aim_x = w:lob_body_box(target)
 	w:release_gold_power(corn, Rules.plants.GoldCorn)
 	local shot = assert(w.projectiles[1])
-	local predicted_x = aim_x - Rules.zombies.BucketZombie.speedCells * board.cw * 1.5
+	local predicted_x = aim_x - 0.147732592 * 1.3 * board.cw * 1.5
 	H.eq("近处目标仍按一秒半预判小金炮弹", shot.travel, 1.5)
 	target.x, target.freeze_timer = board:col_center(10), 5
 	w:update_projectiles(1.5)

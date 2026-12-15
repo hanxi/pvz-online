@@ -178,17 +178,17 @@ end
 H.section("暴怒")
 do
 	local w = world("Day")
+	w.zombie_bite_rng = function() return 1 end
 	local normal = z(w, "BucketPaper", 1, 8)
 	local angry = z(w, "BucketPaper", 2, 8)
-	angry.bite_speed = 1
 	H.tick_once(w)
 	w.projectiles = { { kind = "pea", row = 2, x = angry.x - 12, y = angry.y - 45, dmg = 1650 } }
 	w:update_projectiles(1 / 60)
 	H.tick(w, 115 / 60)
 	local x1, x2 = normal.x, angry.x
 	H.tick(w, 1.0)
-	H.check("铁桶读报只在破报怒吼后以 2.5 倍移速行走",
-		not normal.paper_angry and angry.paper_angry and math.abs((x1 - normal.x) * 2.5 - (x2 - angry.x)) < 1e-6)
+	H.check("铁桶读报在破报怒吼后按 121 帧行走片段推进",
+		not normal.paper_angry and angry.paper_angry and math.abs((x1 - normal.x) * 300 / 121 - (x2 - angry.x)) < 1e-6)
 end
 
 H.section("僵尸召唤")

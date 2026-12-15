@@ -471,6 +471,30 @@ do
 		CherryPaperZ95 = { events = { 65 / 60 }, length = 2, rate = 2, angry_rate = 6 },
 	}
 end
+do
+	-- 用循环位移、预制体缩放和播放速率折成格/秒，个体速率在出生后另乘。
+	local common = { normal = 0.125557485, fast = 0.152657006 }
+	local duck = { normal = common.normal, swim = 0.167119336 }
+	local newspaper = { normal = 0.125028250, angry = 0.309987394 }
+	local football = { normal = 0.362667066 }
+	local ladder = { normal = 0.282540658, disarmed = 0.094180226 }
+	local pea = { normal = 0.152657006 }
+	Rules.zombie_fast_walk_threshold = 0x1.333334p0 -- 原版的单精度 1.2。
+	Rules.zombie_difficulty_speed = { [4] = 0.1, [5] = 0.2 }
+	Rules.zombie_walk = {
+		NormalZombie = common, ConeZombie = common, DoorZombie = common,
+		BucketZombie = { normal = 0.121507247, fast = 0.147732592 },
+		FlagZombie = { normal = 0.305314013 },
+		ZombieDuck = duck, ConeZombieDuck = duck, BucketZombieDuck = duck,
+		PeaShooterZombie = pea, IronPeaZombie = pea,
+		SnowBucketZombie = { normal = common.normal },
+		PaperZombie = newspaper, BucketPaper = newspaper,
+		CherryPaperZombie = { normal = 0.125028250, angry = 0.312570620 },
+		FootballZombie = football, TallNutFootballZombie = football, FlagFootball = football,
+		BlackFootball = { normal = 0.533333906 },
+		LadderZombie = ladder, SuperLadderZombie = ladder,
+	}
+end
 Rules.newspaper = { roar = 115 / 60, angry_speed = 2.5 }
 Rules.newspaper_zombies = { PaperZombie = true, CherryPaperZombie = true, CherryPaperZ95 = true, BucketPaper = true }
 Rules.bucket_paper = {

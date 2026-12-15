@@ -34,7 +34,7 @@ end
 
 function M.picks(stage, replay)
 	if replay and stage == 26 then
-		return { 3, 4, 21, 31, 37, 43, 44, 45, 47, 48 }
+		return { 3, 4, 21, 31, 37, 43, 44, 45, 47, 39 }
 	end
 	return { 3, 4, 5, 21, 31, 37, 43, 45, 47, 39 }
 end
@@ -51,6 +51,8 @@ function M.defend_pick_stage(w, stage)
 			local zombie = nearest[row]
 			if zombie and w.mowers[row].used and zombie.x < board:col_center(4.3) then
 				if fire_lane(w, row) or w:hammer(math.floor(zombie.x), math.floor(zombie.y - board.ch * 0.45)) then return end
+				local col = math.max(1, math.floor((zombie.x - board.left) / board.cw))
+				if not board:is_water(row, col) and w:plant(col, row, "Squash") then return end
 				for col = 3, 6 do
 					if w:fire_doom_fume(col, row) then return end
 				end

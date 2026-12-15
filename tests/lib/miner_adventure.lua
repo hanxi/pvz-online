@@ -14,6 +14,7 @@ function M.picks(stage, replay)
 	}
 	if replay then
 		wanted[stage == 34 and "CherryBomb" or "Melonpult"], wanted.IceShroom = true, true
+		if stage == 33 then wanted.CherryBomb = true end
 	else
 		wanted.Jalapeno = true
 		if stage == 33 or stage == 34 then wanted.IceShroom = true end
@@ -21,7 +22,9 @@ function M.picks(stage, replay)
 	local picks = {}
 	local cleared = stage - 1 + (replay and 45 or 0)
 	for index, card in ipairs(Adventure.cards(cleared, stage, false)) do
-		if wanted[card.kind] and (not card.secondary or card.kind == "SunFlower") then
+		local secondary = stage == 34 and card.kind == "DoomShroom"
+			or stage ~= 34 and not (replay and stage == 33) and card.kind == "SunFlower"
+		if wanted[card.kind] and (not card.secondary or secondary) then
 			picks[#picks + 1] = index
 		end
 	end
@@ -48,9 +51,10 @@ function M.defense(w, stage, replay)
 		return board:is_water(row, col) and not w:plant_at(col, row) and seed(col, row, "LilyPad")
 			or seed(col, row, kind)
 	end
-	local sun_secondary
+	local sun_secondary, doom_secondary
 	for slot, card in ipairs(w.level.card_slots) do
 		if card.secondary and card.kind == "SunFlower" then sun_secondary = slot end
+		if card.secondary and card.kind == "DoomShroom" then doom_secondary = slot end
 	end
 	local function sun(col, row)
 		return seed(col, row, "SunFlower") or seed(col, row, "SunFlower", sun_secondary)
@@ -72,6 +76,25 @@ function M.defense(w, stage, replay)
 				elseif not z.underground then
 					if not front[row] or z.x < front[row].x then front[row] = z end
 					if z.x < board:col_center(10.8) then pressure[row] = (pressure[row] or 0) + z.hp end
+				end
+			end
+		end
+		-- 已失去割草机的行出现近敌时，可以动用平时保留的阳光和全场冻结。
+		local exposed
+		for _, row in ipairs(rows) do
+			local z = front[row]
+			if z and w.mowers[row].used and z.x < board:col_center(4.5)
+				and (not exposed or z.x < exposed.x) then exposed = z end
+		end
+		if exposed and (whales or miner_replay) then
+			if exposed.x < board:col_center(2.7) and hammer(exposed) then return end
+			local col = (exposed.x - board.left) // board.cw
+			if w:plant(col, exposed.row, "Tanglekelp") then return end
+			if exposed.freeze_timer <= 0 then
+				for _, row in ipairs(lawn_rows) do
+					for c = 7, 10 do
+						if not w:plant_at(c, row) and w:plant(c, row, "IceShroom") then return end
+					end
 				end
 			end
 		end
@@ -116,7 +139,7 @@ function M.defense(w, stage, replay)
 				if z.x < board:col_center(replay and 6 or 4) and hammer(z) then return end
 			end
 		end
-		if whale_replay and w.time > 660 and w:affordable("CherryBomb") then
+		if (whale_replay or miner_replay) and (exposed or w.time > 660) and w:affordable("CherryBomb") then
 			local best, bx, by = 0
 			for _, row in ipairs(lawn_rows) do
 				for col = 1, 5 do
@@ -147,21 +170,25 @@ function M.defense(w, stage, replay)
 				end
 			end
 		end
-		if (replay or whales) and w.time > (whales and 450 or 400) and w:affordable("DoomShroom") then
+		local doom_slot = not w:affordable("DoomShroom") and doom_secondary or nil
+		if (replay or whales) and (exposed or w.time > (whales and 450 or 400))
+			and w:can_buy_plant("DoomShroom", false, doom_slot) then
 			local near
 			-- 二周目白鲸关的末段在前排解围，给缺割草机的后排留出缓冲。
 			local danger_col = whale_replay and 5.3 or whales and 3.6 or 3.2
 			for _, row in ipairs(rows) do
 				local z = front[row] or air[row]
-				if z and z.x < board:col_center(danger_col) and (not near or z.x < near.x) then near = z end
+				if z and z.x < board:col_center(danger_col + (w.mowers[row].used and 1.5 or 0))
+					and (not near or z.x < near.x) then near = z end
 			end
 			if near then
 				local best, best_row, best_value
 				for col = 1, 5 do
 					local dx = (board:col_center(col) - near.x) / board.cw
-					for _, row in ipairs(lawn_rows) do
-						if dx ^ 2 + (row - near.row) ^ 2 <= 10 and not w:plant_at(col, row)
-							and w:can_plant(col, row, "DoomShroom") then
+					for _, row in ipairs(rows) do
+						local plant = w:plant_at(col, row)
+						if dx ^ 2 + (row - near.row) ^ 2 <= 10 and (not plant or plant.kind == "LilyPad")
+							and w:can_plant(col, row, "DoomShroom", false, doom_slot) then
 							local value = 0
 							for _, z in ipairs(w.zombies) do
 								local tx = (board:col_center(col) - z.x) / board.cw
@@ -173,7 +200,7 @@ function M.defense(w, stage, replay)
 						end
 					end
 				end
-				if best and w:plant(best, best_row, "DoomShroom") then return end
+				if best and w:plant(best, best_row, "DoomShroom", doom_slot) then return end
 				if w:can_hammer() and hammer(near) then return end
 				for _, row in ipairs(lawn_rows) do
 					if math.abs(row - near.row) <= 1 then

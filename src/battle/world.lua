@@ -2850,7 +2850,13 @@ end
 function World:zombie_animation_rate(zombie)
 	local origin = zombie.bite_speed or zombie.gatling_speed or 1
 	local kelp = (zombie.kelp_until or 0) > self.time and 0.5 or 1
-	return origin * (self.level.speed_mult or 1) * kelp
+	local multiplier = self.level.speed_mult or 1
+	local speed = origin * multiplier
+	if multiplier ~= 0 and not self.iz and Rules.zombie_walk[zombie.kind] then
+		-- 难度加值在选定出生步态之后才写入初始动画速率。
+		speed = speed + (Rules.zombie_difficulty_speed[self.level.difficulty] or 0)
+	end
+	return speed * kelp
 end
 
 function World:animated_bites(zombie, timing, dt)
@@ -3733,7 +3739,7 @@ function World:spawn_zombie(kind, row)
 	end
 	-- 地面僵尸下水换泳圈形态（客户端 waterForm：普僵/路障/铁桶 → *Duck）。
 	-- 只有整行都是水（泳池）才算「下水」：河道是逐格水，干格上的僵尸不该被
-	-- 换成水形态（那会让它按 0.16 格/秒走，而不是 0.13），只是涉水经过。
+	-- 换成水形态并进入游泳步态，只是涉水经过。
 	local wet_row = self:row_all_water(row)
 	if def.water_form and wet_row then
 		local wet = Rules.zombies[def.water_form]
@@ -3773,6 +3779,12 @@ function World:spawn_zombie(kind, row)
 		-- IZ 初始化固定个体速度。普通关用独立随机序列保持出波和卡带抽样。
 		bite_speed = self.iz and 1.3 or 1 + (self.zombie_bite_rng(401) - 1) / 1000
 	end
+	local walk = Rules.zombie_walk[kind]
+	local fast_walk
+	if walk and walk.fast then
+		local initial = string.unpack("<f", string.pack("<f", bite_speed * (self.level.speed_mult or 1)))
+		fast_walk = initial > Rules.zombie_fast_walk_threshold
+	end
 	local zombie = {
 		id = self.next_id,
 		kind = kind,
@@ -3803,6 +3815,7 @@ function World:spawn_zombie(kind, row)
 		pogo_clip_time = POGO_ZOMBIES[kind] and 0 or nil,
 		mini_speed = mini_speed,
 		bite_speed = bite_speed,
+		fast_walk = fast_walk or nil,
 		mini_passed = kind == "MiniSandMonster" and {} or nil,
 		flying = def.flying == true,
 		machine_type = kind == "MachineNutZombie" and
@@ -4763,8 +4776,23 @@ local function zombie_rage(zombie, def)
 end
 
 local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
-	local cells = zombie_move_cells(self, zombie, def, dancing_speed)
-	return cells * self.board.cw * cold * rage
+	local walk = Rules.zombie_walk[zombie.kind]
+	local cells
+	if walk then
+		local base = (zombie.in_water and walk.swim)
+			or (zombie.fast_walk and walk.fast)
+			or (zombie.paper_angry and walk.angry)
+			or (zombie.armor2_hp <= 0 and walk.disarmed)
+			or walk.normal
+		cells = base * self:zombie_animation_rate(zombie)
+	else
+		cells = zombie_move_cells(self, zombie, def, dancing_speed) * rage
+	end
+	if zombie.charmed and zombie.kind == "MachineNutZombie" then
+		local slope = self.board:roof_land_height(zombie.x) < 0 and 0.5 or 1
+		return cells * slope * (zombie.roll_factor or 1) * self.board.cw * cold
+	end
+	return cells * self.board.cw * cold
 		* (zombie.roll_factor or 1) * (1 + (zombie.roll_boost or 0))
 end
 
@@ -9752,12 +9780,7 @@ function World:update_zombies(dt)
 					if z.kind == "SnorkleZombie" then
 						update_snorkel(self, z, false, dt * cold)
 					end
-					local cells = zombie_move_cells(self, z, def)
-					if z.kind == "MachineNutZombie" then
-						local slope = self.board:roof_land_height(z.x) < 0 and 0.5 or 1
-						cells = cells * slope * (z.roll_factor or 1)
-					end
-					z.x = z.x + cells * self.board.cw * cold * rage * dt
+					z.x = z.x + zombie_walk_speed(self, z, def, cold, rage) * dt
 					if z.x > self.board.right + 40 then
 						table.remove(self.zombies, i)
 					end
@@ -10513,6 +10536,7 @@ function World:hash()
 			mix(q(z.bite_speed))
 			mix(q(z.bite_clip_time))
 		end
+		if z.fast_walk then mix(1) end
 		if z.eat_target then mix(z.eat_target.id) end
 		if z.roof_shadow_y then
 			mix(q(z.roof_shadow_y))

@@ -4792,9 +4792,10 @@ do
 		end
 		for _, row in ipairs(rows) do
 			local zombie = nearest[row]
-			if zombie and zombie.x < w.board:col_center(4.2)
+			local exposed = w.mowers[row].used
+			if zombie and zombie.x < w.board:col_center(exposed and 5.4 or 4.2)
 				and (pressure[row] >= 2800 and (count[row] >= 3 or zombie.hp > 950)
-					or zombie.x < w.board:col_center(2.8)) then
+					or exposed or zombie.x < w.board:col_center(2.8)) then
 				if plant_in_row(row, "Jalapeno", { 7, 2, 4, 6, 1, 3, 5, 8 }) then return end
 				if w:conveyor_has("Jalapeno") then
 					for _, col in ipairs({ 7, 8, 6, 5, 4, 3, 2, 1 }) do
@@ -5063,8 +5064,9 @@ do
 		battle:enter(app, SWITCH.params)
 		local world = battle.world
 		if puff_secondary then
-			-- 撑杆关前期多积攒阳光，给末旗补后排火力。
-			finish_late_night(battle, puff_secondary, stage == 17 and 205 or stage == 18 and 135 or nil)
+			-- 留出时间种后排向日葵，补开战后被伴舞或撑杆突破的行。
+			local sunflower_until = ({ [16] = 155, [17] = 205, [18] = 135 })[stage]
+			finish_late_night(battle, puff_secondary, sunflower_until)
 		elseif stage >= 13 then
 			finish_adventure(battle, nil, defend_classic_night)
 		else

@@ -71,7 +71,9 @@ local function defend(world, stage, replay, secondary)
 				end
 			end
 			if not cover then
-				for col = 1, 4 do
+				-- 用僵尸前方的空格补防空，后排已种满后仍可用较靠右的格子。
+				for col = 1, board.cols do
+					if board:col_center(col) >= z.x then break end
 					if world.sun >= 125 or world:plant_at(col, row) then
 						if place(col, row, "Cactus") then return end
 						if secondary.Cactus and world:plant(col, row, "Cactus", secondary.Cactus) then return end

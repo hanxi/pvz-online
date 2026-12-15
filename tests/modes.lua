@@ -372,14 +372,14 @@ do
 	w.zombie_bite_rng = function(n) return n end
 	local black = w:spawn_zombie("BlackFootball", 2)
 	black.x = nut.x + 20
-	for _ = 1, 21 do w:update_zombies(1 / 60) end
+	for _ = 1, 19 do w:update_zombies(1 / 60) end
 	local before = nut.hp
 	w:update_zombies(1 / 60)
 	local first_bite = nut.hp
-	for _ = 1, 31 do w:update_zombies(1 / 60) end
+	for _ = 1, 26 do w:update_zombies(1 / 60) end
 	local before_second = nut.hp
 	w:update_zombies(1 / 60)
-	check("速率 1.4 的黑橄榄在第 22 与第 54 步各咬 100，期间不平射",
+	check("难度 5 把黑橄榄从 1.4 加速至 1.6，第 20 与第 47 步各咬 100",
 		black.bite_speed == 1.4 and before == nut.max_hp and first_bite == before - 100
 		and first_bite == before_second and nut.hp == before - 200 and #w.projectiles == 0)
 
