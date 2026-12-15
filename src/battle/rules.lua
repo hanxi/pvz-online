@@ -74,6 +74,11 @@ Rules.pole_vault = {
 		Cabbagepult = { -0.465300, 0.382391 },
 	},
 }
+Rules.pogo = {
+	cycle = 1, block_at = 0.25, half_width = 0.5, block_offset = 0.5,
+	-- 原版允许在绝对横坐标 1.5 到末列中心左侧 0.15 之间开始蓄力。
+	charge_min_x = 1.5, charge_end_margin = 0.15,
+}
 Rules.throw_lob = {
 	plant_aim_height = 0.75,
 	ground_height = 0.5,
@@ -481,6 +486,7 @@ do
 	local ladder = { normal = 0.282540658, disarmed = 0.094180226 }
 	local pea = { normal = 0.152657006 }
 	local pole = { normal = 0.303703602, unarmed = 0.079305571 }
+	local pogo = { normal = 0.209222222, bounce = 0.8 / 1.35, crossing = 1.7 / 1.35 }
 	Rules.zombie_fast_walk_threshold = 0x1.333334p0 -- 原版的单精度 1.2。
 	Rules.zombie_difficulty_speed = { [4] = 0.1, [5] = 0.2 }
 	Rules.zombie_walk = {
@@ -498,6 +504,7 @@ do
 		PolevaulterZombie = pole, DancePolZombie2 = pole,
 		DancerPolZombie = { normal = pole.normal, unarmed = 0.088416669 },
 		DrownZombie = pole, SnowDrownZombie = pole,
+		PogoZombie = pogo, SuperPogoZombie = pogo,
 	}
 end
 Rules.newspaper = { roar = 115 / 60, angry_speed = 2.5 }

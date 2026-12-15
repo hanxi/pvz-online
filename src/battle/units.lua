@@ -15,7 +15,7 @@
 --   support   其余                           静态阻挡（未知机制的最小可玩兜底）
 local M = {}
 local VAULT_LANDED_SPEED = {
-	SnowDolphinrider = 0.19, Dolphinrider = 0.19, PogoZombie = 0.21, SuperPogoZombie = 0.21,
+	SnowDolphinrider = 0.19, Dolphinrider = 0.19,
 }
 
 local Traits = require "src.battle.traits"

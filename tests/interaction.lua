@@ -2093,19 +2093,21 @@ do
 	local first = H.plant(w, "WallNut", 8, 2)
 	local second = w:place_preplant { id = "WallNut", col = 6, row = 2 }
 	local tall = H.plant(w, "TallNut", 4, 2)
+	w.zombie_bite_rng = function() return 201 end
 	local pogo = H.spawn(w, "PogoZombie", 2)
 	local dt = 1 / 60
-	pogo.x, pogo.pogo_speed = first.x + 10, 1.25
+	pogo.x, pogo.pogo_speed = first.x + w.board.cw / 1.35, 1.25
 	local start_x = pogo.x
-	for _ = 1, 49 do w:update_zombies(dt) end
+	for _ = 1, 47 do w:update_zombies(dt) end
 	H.check("持杆跳跳遇普通坚果先停在前方，等待落地", pogo.x == start_x and pogo.pogo_paused
 		and pogo.pogo_wait == 2 and first.hp == first.max_hp)
 	w:update_zombies(dt)
-	H.check("首次落地仅准备起跳", pogo.x == start_x and pogo.pogo_paused and pogo.pogo_wait == 1)
-	for _ = 51, 99 do w:update_zombies(dt) end
+	H.check("小跳速率 1.25 时第 48 步落地，仅准备起跳",
+		pogo.x == start_x and pogo.pogo_paused and pogo.pogo_wait == 1)
+	for _ = 49, 95 do w:update_zombies(dt) end
 	H.eq("第二次落地前仍停在原地", pogo.x, start_x)
 	w:update_zombies(dt)
-	local step = 0.59 * (1.7 / 0.8) * w.board.cw * dt
+	local step = 1.7 * 1.2 * w.board.cw / 1.35 * dt
 	H.check("再次落地后以越障速度恢复横移", not pogo.pogo_paused
 		and math.abs(pogo.x - (start_x - step)) < 1e-6)
 	for _ = 1, 540 do
@@ -2909,6 +2911,23 @@ do
 end
 
 H.section("瓜跳蓄力、运动与断杆")
+do
+	local w = H.world({ scene = "Roof" })
+	local unit = w.board.cw / 1.35
+	local left = H.spawn(w, "SuperPogoZombie", 2)
+	local near_left = H.spawn(w, "SuperPogoZombie", 3)
+	local near_right = H.spawn(w, "SuperPogoZombie", 4)
+	local right = H.spawn(w, "SuperPogoZombie", 5)
+	local left_edge = w.board:col_center(1) + 6.3 * unit
+	local right_edge = w.board:col_center(w.board.cols) - 0.15 * unit
+	left.x, near_left.x = left_edge - 0.01 * unit, left_edge + 0.01 * unit
+	near_right.x, right.x = right_edge - 0.01 * unit, right_edge + 0.01 * unit
+	w:update_zombies(1 / 60)
+	H.check("瓜跳只在坡顶右侧至末列中心左侧 0.15 Unity 单位之间蓄力",
+		left.state == "walk" and near_left.state == "pogo_charge"
+		and near_right.state == "pogo_charge" and right.state == "walk")
+end
+
 do
 	local w = H.world({ scene = "Roof" })
 	local nut = w:place_preplant { id = "WallNut", col = 4, row = 3 }

@@ -207,6 +207,7 @@ do
 	local bungi = zombie_at(w, "BungiZombie", 1, 6)
 	local pogo = zombie_at(w, "SuperPogoZombie", 2, 6)
 	pogo.big_jump_vy = 6
+	local grounded_pogo = zombie_at(w, "SuperPogoZombie", 2, 7)
 	local buried = zombie_at(w, "MinerZombie", 3, 6)
 	local rising = zombie_at(w, "MinerZombie", 3, 7)
 	w:start_miner_phase(rising, "rise")
@@ -218,6 +219,9 @@ do
 	H.check("蹦极僵尸受到 15 秒寒冷", bungi.slow_timer == 15 and bungi.freeze_timer == 0 and bungi.hp == bungi.max_hp)
 	H.check("大跳中的跳跳僵尸受到 15 秒寒冷",
 		pogo.slow_timer == 15 and pogo.freeze_timer == 0 and pogo.hp == pogo.max_hp)
+	H.check("持杆瓜跳在地面也受到 15 秒寒冷并承受寒冰菇的 20 点伤害",
+		grounded_pogo.slow_timer == 15 and grounded_pogo.freeze_timer == 0
+		and grounded_pogo.metal and grounded_pogo.hp == grounded_pogo.max_hp - 20)
 	H.check("掘地矿工保持原状态", buried.hp == buried.max_hp and buried.freeze_timer == 0 and not buried.cold)
 	H.check("出土矿工承受 20 点伤害", rising.max_hp - rising.hp == 20 and rising.freeze_timer == 0 and not rising.cold)
 	H.check("抛出的小鬼受到伤害和 10 秒寒冷",

@@ -111,6 +111,25 @@ for _, case in ipairs({
 		math.abs((x - z.x) / w.board.cw - unarmed_speed * 1.1) < 1e-8)
 end
 
+for _, kind in ipairs({ "PogoZombie", "SuperPogoZombie" }) do
+	local w = world_for({ difficulty = 5, speed_mult = 0.8 })
+	w.zombie_bite_rng = function() return 301 end
+	local z = w:spawn_zombie(kind, 1)
+	z.pogo_speed, z.slow_timer, z.kelp_until = 1.25, 2, 1
+	local x = z.x
+	w:update_zombies(1 / 60)
+	local speed = (1.3 * 0.8 + 0.2) * 0.5 * 0.5
+	check(kind .. " 持杆横移受初始速度、难度加值、寒冷和水草影响",
+		math.abs((x - z.x) / w.board.cw - 0.8 / 1.35 * speed / 60) < 1e-8)
+	check(kind .. " 小跳片段仍按独立的 1.25 倍速推进",
+		math.abs(z.pogo_clip_time - 1.25 / 60) < 1e-8)
+	z.metal = false
+	x = z.x
+	w:update_zombies(1 / 60)
+	check(kind .. " 断杆后用行走片段的平均格速继续乘当前速度",
+		math.abs((x - z.x) / w.board.cw - 0.209222222 * speed / 60) < 1e-8)
+end
+
 do
 	local w = world_for({ speed_mult = 0.5, seed = 42 })
 	w.zombie_bite_rng = function(n) return n end

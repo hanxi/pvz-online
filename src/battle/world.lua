@@ -2760,7 +2760,7 @@ local function thaw_zombie(zombie)
 end
 
 local function freeze_zombie(self, zombie, seconds, level)
-	if zombie.kind == "PogoZombie" and (zombie.metal or zombie.pogo_headless) then
+	if POGO_ZOMBIES[zombie.kind] and (zombie.metal or zombie.headless) then
 		apply_cold(zombie, 15)
 		return
 	end
@@ -4740,17 +4740,8 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		return (self:ice_at_x(zombie.row, x) and 0.8 or dry_speed) / 1.35
 	end
 	local pole_lost = zombie.vaulted or zombie.vault_blocked
-	if POGO_ZOMBIES[zombie.kind] then
-		pole_lost = not pogo_armed(zombie)
-	end
 	local speed = zombie.mini_speed or dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
-	if pogo_armed(zombie) then
-		if zombie.pogo_paused then
-			return 0
-		elseif (zombie.pogo_wait or 0) > 0 then
-			speed = speed * (1.7 / 0.8)
-		end
-	elseif zombie.kind == "LadderZombie" and zombie.armor2_hp <= 0 then
+	if zombie.kind == "LadderZombie" and zombie.armor2_hp <= 0 then
 		speed = 0.09
 	elseif BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and not zombie.flying then
 		speed = 0.1
@@ -4783,6 +4774,9 @@ local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
 			or (zombie.armor2_hp <= 0 and walk.disarmed)
 			or ((zombie.vaulted or zombie.vault_blocked or zombie.trident_spent) and walk.unarmed)
 			or walk.normal
+		if walk.bounce and pogo_armed(zombie) then
+			base = zombie.pogo_paused and 0 or (zombie.pogo_wait or 0) > 0 and walk.crossing or walk.bounce
+		end
 		cells = base * self:zombie_animation_rate(zombie)
 	else
 		cells = zombie_move_cells(self, zombie, def, dancing_speed) * rage
@@ -8822,14 +8816,17 @@ do
 end
 
 do
+	local timing = Rules.pogo
 	local function pogo_obstacle(self, zombie, row, high_only)
-		local reach = self.board.cw * (0.5 / 1.35) + Rules.zombie_attack_range
+		local unit = self.board.cw / 1.35
 		local candidate
 		for i = 1, row and row.n or 0 do
 			local plant = row[i]
 			local def = Rules.plants[plant.kind]
 			local gap = zombie.x - plant.x
-			if gap > 0 and gap <= reach and plant.hp > 0 and targetable(plant, true)
+			local bounds = Rules.pole_vault.plant_bounds[plant.kind]
+			local right = bounds and bounds[2] or 0.5
+			if gap > 0 and gap <= (timing.half_width + right) * unit and plant.hp > 0 and targetable(plant, true)
 				and not def.air and not def.caltrop and (not high_only or def.blocks_vault)
 				and (not candidate or higher(plant, candidate)) then
 				candidate = plant
@@ -8846,11 +8843,11 @@ do
 		elseif wait == 0 and pogo_obstacle(self, zombie, row, false) then
 			zombie.pogo_paused, wait = true, 2
 		end
-		local duration = 62 / 60
 		local previous = zombie.pogo_clip_time
+		-- 小跳使用独立的 jumpSpeed。寒冷影响横移和落地后的走路及啃咬。
 		local phase = previous + dt * zombie.pogo_speed
-		if phase >= duration then
-			phase = phase - duration
+		if phase >= timing.cycle - 1e-9 then
+			phase = math.max(0, phase - timing.cycle)
 			previous = 0
 			if zombie.pogo_paused then
 				if zombie.pogo_started then
@@ -8865,11 +8862,12 @@ do
 			wait = math.max(0, wait - 1)
 		end
 		zombie.pogo_clip_time, zombie.pogo_wait = phase, wait
-		if wait == 1 and not zombie.pogo_paused and previous < 0.25 and phase >= 0.25 then
+		if wait == 1 and not zombie.pogo_paused
+			and previous < timing.block_at - 1e-9 and phase >= timing.block_at - 1e-9 then
 			local obstacle = pogo_obstacle(self, zombie, row, true)
 			if obstacle then
 				lose_pogo_jumper(zombie)
-				zombie.x = obstacle.x + self.board.cw * (0.5 / 1.35)
+				zombie.x = obstacle.x + self.board.cw * (timing.block_offset / 1.35)
 			end
 		end
 	end
@@ -8894,8 +8892,9 @@ local function update_pogo_big_jump(self, zombie, dt)
 		end
 		return true
 	end
-	local limit = board:col_center(board.cols) - board.cw * 10.5 / 135
-	if zombie.big_jump_done or zombie.x > limit or zombie.x < board:col_center(5) then
+	local world_x = -4.8 + (zombie.x - board:col_center(1)) * 1.35 / board.cw
+	local right = board:col_center(board.cols) - board.cw * Rules.pogo.charge_end_margin / 1.35
+	if zombie.big_jump_done or zombie.x >= right or world_x <= Rules.pogo.charge_min_x then
 		return false
 	end
 	zombie.state = "pogo_charge"
@@ -9736,7 +9735,7 @@ function World:update_zombies(dt)
 				if z.kind == "SuperPogoZombie" and not z.charmed and update_pogo_big_jump(self, z, dt) then
 					goto continue
 				end
-				self:update_pogo_jump(z, plant_rows[z.row], dt * cold)
+				self:update_pogo_jump(z, plant_rows[z.row], dt)
 				if not z.metal then
 					goto continue
 				end

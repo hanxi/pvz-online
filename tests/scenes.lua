@@ -3934,7 +3934,7 @@ do
 			end
 		end
 		if target_catapults then
-			if guard_catapults and w.next_wave >= 8 then
+			if w.next_wave >= 5 then
 				-- 两把伞罩住后排产阳光花盆，避免同一发樱桃打掉相邻几路的承托层。
 				for _, row in ipairs({ 2, 4 }) do
 					if w:plant(2, row, "Umbrellaleaf") then return end
@@ -4044,7 +4044,7 @@ do
 			end
 		end
 		for _, row in ipairs(rows) do
-			if not (guard_catapults and (row == 2 or row == 4))
+			if not (target_catapults and (row == 2 or row == 4))
 				and (not nearest[row] or nearest[row].x > board:col_center(4))
 				and w.sun >= (shooters < 4 and 175 or 75) then
 				if not w:plant_at(2, row) and w:plant(2, row, "Pot") then return end
@@ -4104,6 +4104,8 @@ do
 	local UmbrellaRoof = require "tests.lib.umbrella_roof_adventure"
 	local roof_wave_cards = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true,
 		Marigold = true, Melonpult = true, Jalapeno = true, DoomShroom = true, CherryBomb = true, IceShroom = true }
+	local catapult_first_cards = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true,
+		Marigold = true, Melonpult = true, Jalapeno = true, Umbrellaleaf = true, CherryBomb = true, IceShroom = true }
 	for offset, reward in ipairs({ "Pot", "Cornpult", "Garlic", "Umbrellaleaf", "Marigold", "Melonpult", "CobCannon", false }) do
 		local stage = 36 + offset
 		local select = setmetatable({}, { __index = SeedSelect })
@@ -4681,7 +4683,7 @@ do
 			local defense_select = setmetatable({}, { __index = SeedSelect })
 			defense_select:enter(app)
 			defense_select:frame(app, 0)
-			choose_roof_cards(defense_select, roof_wave_cards)
+			choose_roof_cards(defense_select, catapult_first_cards)
 			check("第 44 关重新选卡后从完整开局进入四旗战斗", SWITCH and SWITCH.name == "battle"
 				and SWITCH.params.adventure_stage == 44 and #SWITCH.params.picks == 10)
 			battle:enter(app, assert(SWITCH).params)
