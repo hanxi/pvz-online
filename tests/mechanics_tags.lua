@@ -209,11 +209,12 @@ do
 end
 do
 	local w = world("Day", { "WallNut", "TallNut" })
+	w.zombie_bite_rng = function() return 1 end
 	local summoner = z(w, "DancerPolZombie", 3, 9)
 	H.tick(w, 12.2)
 	H.check("舞王撑杆走满 12 秒仍不定时召唤", #w.zombies == 1 and not summoner.vaulted)
 	local target = H.plant(w, "WallNut", 5, 3)
-	summoner.x = target.x + 5
+	summoner.x = target.x + 1.5 / 1.35 * w.board.cw
 	w:tick(1 / 60)
 	H.tick(w, 104 / 60)
 	H.check("舞王起跳后等到落地帧才召唤", summoner.state == "vault" and #w.zombies == 1)
@@ -226,10 +227,10 @@ do
 		end
 	end
 	H.check("成功翻越后在落点上下左右召唤伴舞撑杆", summoner.vaulted and #w.zombies == 5
-		and positions[402] and positions[303] and positions[503] and positions[404])
+		and positions[402] and positions[303] and positions[603] and positions[404])
 	local x = summoner.x
 	H.tick(w, 1)
-	H.check("舞王失去撑杆后每秒走 0.08 格", math.abs(x - summoner.x - w.board.cw * 0.08) < 1e-6)
+	H.near("舞王失去撑杆后使用独立的慢走速度", (x - summoner.x) / w.board.cw, 0.088416669)
 end
 do
 	local w = world("Day", { "TallNut" })
@@ -244,7 +245,7 @@ do
 	local w = world("Pool", { "WallNut" })
 	H.plant(w, "WallNut", 3, 2)
 	local summoner = z(w, "DancerPolZombie", 2, 3)
-	summoner.x = summoner.x + 5
+	summoner.x = summoner.x + 1.5 / 1.35 * w.board.cw
 	H.tick(w, 106 / 60)
 	H.check("伴舞撑杆仅出现在有效陆地格", summoner.vaulted and #w.zombies == 4
 		and w.zombies[2].row == 2 and w.zombies[3].row == 2 and w.zombies[4].row == 1)
@@ -257,6 +258,7 @@ do
 		{ id = "WallNut", col = 4, row = 3 },
 		{ id = "PeaShooter", col = 1, row = 3 },
 	} })
+	w.zombie_bite_rng = function() return 401 end
 	local front, rear = w:plant_at(6, 3), w:plant_at(4, 3)
 	local pole = z(w, "PolevaulterZombie", 3, 6)
 	local start = front.x + 1.55 / 1.35 * w.board.cw
@@ -266,16 +268,16 @@ do
 	H.check("普通豌豆在撑杆跳跃期间失去目标",
 		not w:fire_projectile(w:plant_at(1, 3), Rules.plants.PeaShooter))
 	H.tick(w, 60 / 60)
-	H.near("撑杆在检查阻挡的第 60 帧累计前移约 1.10755 Unity 单位",
-		(start - pole.x) * 1.35 / w.board.cw, 1.1075547)
+	H.near("个体速率 1.4 的撑杆仍在第 60 帧到达阻挡检查位置",
+		(start - pole.x) * 1.35 / w.board.cw, 1.3844433)
 	H.tick(w, 44 / 60)
 	H.check("第 104 帧仍在跳跃且坚果未受伤", pole.state == "vault" and front.hp == front.max_hp)
 	w:tick(1 / 60)
 	H.check("撑杆僵尸完整越过第一株普通坚果", pole.vaulted and pole.x < front.x and front.hp == front.max_hp)
-	H.near("影片根位移总长约 1.8264 Unity 单位", (start - pole.x) * 1.35 / w.board.cw, 1.8264003)
+	H.near("跳跃位移乘预制体缩放 1.25 后为 2.283 Unity 单位", (start - pole.x) * 1.35 / w.board.cw, 2.283)
 	local x = pole.x
 	H.tick(w, 1)
-	H.check("落地后每秒移动 0.08 格", math.abs(x - pole.x - w.board.cw * 0.08) < 1e-6)
+	H.near("落地后的慢走重新乘个体速率 1.4", (x - pole.x) / w.board.cw, 0.079305571 * 1.4)
 	pole.x = rear.x + 5
 	pole.bite_speed = 1
 	H.tick(w, 58 / 60)

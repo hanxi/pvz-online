@@ -56,7 +56,7 @@ Rules.umbrella_push = {
 }
 Rules.pole_vault = {
 	kinds = { PolevaulterZombie = true, DancerPolZombie = true, DancePolZombie2 = true },
-	rate = 2, check_at = 2, end_at = 3.5,
+	rate = 2, check_at = 2, end_at = 3.5, root_scale = 1.25,
 	-- 动作 5984、5976 的根节点横移曲线，时间按片段秒数。
 	root_cubic = 0.085196525, root_quadratic = -0.447281718,
 	-- 起跳查询沿前方偏 0.7，框宽 0.7。受阻查询的框宽为 1.0。
@@ -353,7 +353,7 @@ Rules.spike_shell_damage = 500
 Rules.plant_art_fallback = { CaltropPumpkin = "Pumpkin", IceSpikeRock = "SpikeRock" }
 Rules.snorkel_bites = { 40 / 60, 90 / 60 }
 Rules.trident = {
-	release = 41 / 60, aim_time = 1.5, aim_height = 0.5, lifetime = 3,
+	release = 41 / 60, throw_duration = 1, aim_time = 1.5, aim_height = 0.5, lifetime = 3,
 	aimed_gravity = 9.81 * 1.5, free_gravity = 10, free_vx = -10, free_vy = 5,
 	-- 第 41 帧 Shoot 相对 Shadow 的坐标，以及乘根节点缩放后的弹体碰撞框。
 	muzzle_x = -1.41559, muzzle_y = 2.84309,
@@ -457,7 +457,8 @@ do
 		NormalZombie = land, FlagZombie = land, ConeZombie = land, BucketZombie = land,
 		IceZombie = land, SnowBucketZombie = land, PeaShooterZombie = land, IronPeaZombie = land,
 		ZombieDuck = water, ConeZombieDuck = water, BucketZombieDuck = water,
-		PolevaulterZombie = pole, DrownZombie = pole, SnowDrownZombie = pole,
+		PolevaulterZombie = pole, DancerPolZombie = pole, DancePolZombie2 = pole,
+		DrownZombie = pole, SnowDrownZombie = pole,
 		DoorZombie = land, BucketNutZombie = land, CherryNutZombie = land,
 		DollGold = land, DollSilver = land, DollDiamond = land,
 		FootballZombie = football, TallNutFootballZombie = football, FlagFootball = football, BlackFootball = football,
@@ -479,6 +480,7 @@ do
 	local football = { normal = 0.362667066 }
 	local ladder = { normal = 0.282540658, disarmed = 0.094180226 }
 	local pea = { normal = 0.152657006 }
+	local pole = { normal = 0.303703602, unarmed = 0.079305571 }
 	Rules.zombie_fast_walk_threshold = 0x1.333334p0 -- 原版的单精度 1.2。
 	Rules.zombie_difficulty_speed = { [4] = 0.1, [5] = 0.2 }
 	Rules.zombie_walk = {
@@ -493,6 +495,9 @@ do
 		FootballZombie = football, TallNutFootballZombie = football, FlagFootball = football,
 		BlackFootball = { normal = 0.533333906 },
 		LadderZombie = ladder, SuperLadderZombie = ladder,
+		PolevaulterZombie = pole, DancePolZombie2 = pole,
+		DancerPolZombie = { normal = pole.normal, unarmed = 0.088416669 },
+		DrownZombie = pole, SnowDrownZombie = pole,
 	}
 end
 Rules.newspaper = { roar = 115 / 60, angry_speed = 2.5 }

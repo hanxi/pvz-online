@@ -98,6 +98,20 @@ function M.defense(w, stage, replay)
 				end
 			end
 		end
+		if stage == 33 then
+			-- 两条水路的火力提前补上，避免为追赶矿工而让泳圈僵尸成群通过。
+			for _, row in ipairs(water_rows) do
+				local z = front[row]
+				if z and z.x < board:col_center(7) then
+					for col = 2, 5 do
+						local plant = w:plant_at(col, row)
+						if not plant and w.sun > 175 and w:plant(col, row, "LilyPad") then return end
+						if plant and plant.kind == "LilyPad" and w:plant(col, row, replay and "Melonpult" or "FumeShroom") then return end
+						if plant and plant.kind == "Melonpult" and w:plant(col, row, "IceShroom") then return end
+					end
+				end
+			end
+		end
 		if not replay and (stage == 33 or whales) then
 			-- 割草机用完后先拦截贴近左侧的敌人，水路用缠绕水草和睡莲上的辣椒。
 			for _, row in ipairs(rows) do

@@ -54,7 +54,7 @@ for _, case in ipairs({
 	{ "BucketZombie", 3, 20, 58 }, { "IceZombie", 1, 20, 66 }, { "SnowBucketZombie", 1, 20, 66 },
 	{ "DrownZombie", 3, 59, 120 }, { "SnowDrownZombie", 3, 59, 120 },
 	{ "PeaShooterZombie", 1, 20, 66 }, { "IronPeaZombie", 1, 20, 66 },
-	{ "PolevaulterZombie", 1, 59, 120 },
+	{ "PolevaulterZombie", 1, 59, 120 }, { "DancerPolZombie", 1, 59, 120 }, { "DancePolZombie2", 1, 59, 120 },
 	{ "DoorZombie", 1, 20, 66 }, { "BucketNutZombie", 1, 20, 66 }, { "CherryNutZombie", 1, 20, 66 },
 	{ "DollGold", 1, 20, 66 }, { "DollSilver", 1, 20, 66 }, { "DollDiamond", 1, 20, 66 },
 	{ "PaperZombie", 1, 33, 93 }, { "CherryPaperZombie", 1, 33, 93 }, { "BucketPaper", 1, 33, 93 },
@@ -86,6 +86,29 @@ for _, case in ipairs({
 	check(z.kind .. " 第二口前维持第一口后的韧性", nut.hp == nut.max_hp - damage)
 	w:update_zombies(1 / 60)
 	check(("%s 第 %d 帧再扣 %d 韧性"):format(kind, second, damage), nut.hp == nut.max_hp - 2 * damage)
+end
+
+for _, case in ipairs({
+	{ "PolevaulterZombie", 0.079305571 }, { "DancePolZombie2", 0.079305571 },
+	{ "DancerPolZombie", 0.088416669 }, { "DrownZombie", 0.079305571 }, { "SnowDrownZombie", 0.079305571 },
+}) do
+	local kind, unarmed_speed = table.unpack(case)
+	local w = world_for({ difficulty = 4, speed_mult = 0.8 })
+	w.zombie_bite_rng = function() return 251 end
+	local z = w:spawn_zombie(kind, 1)
+	local x = z.x
+	w:update_zombies(1)
+	check(kind .. " 持武器时使用关卡倍率和难度加值推进奔跑片段",
+		math.abs((x - z.x) / w.board.cw - 0.303703602 * 1.1) < 1e-8)
+	x = z.x
+	if kind == "DrownZombie" or kind == "SnowDrownZombie" then
+		z.trident_spent, z.trident_delay = true, nil
+	else
+		z.vaulted = true
+	end
+	w:update_zombies(1)
+	check(kind .. " 失去武器后切换至自己的慢走片段",
+		math.abs((x - z.x) / w.board.cw - unarmed_speed * 1.1) < 1e-8)
 end
 
 do

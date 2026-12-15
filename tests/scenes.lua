@@ -2026,7 +2026,7 @@ do
 	click_button(twelfth_battle, twelfth_battle.result_buttons[1])
 	check("下一关按钮打开第 13 关选卡", SWITCH and SWITCH.name == "seed_select" and SWITCH.params.adventure_stage == 13)
 
-	local function defend_classic_night(w)
+	local function defend_classic_night(w, bring_ice)
 		local rows = { 3, 2, 4, 1, 5 }
 		local pressure, count, nearest = {}, {}, {}
 		local board, cluster = w.board, 0
@@ -2043,6 +2043,14 @@ do
 			local z = nearest[row]
 			if z and z.x < board:col_center(6) then
 				local col = math.floor((z.x - board.left) / board.cw) + 1
+				if bring_ice and w.mowers[row].used and z.x < board:col_center(4.5) then
+					if w:plant(col, row, "CherryBomb") or w:plant(col - 1, row, "CherryBomb") then return end
+					if z.freeze_timer <= 0 then
+						for _, r in ipairs(rows) do
+							if w:plant(7, r, "IceShroom") or w:plant(6, r, "IceShroom") then return end
+						end
+					end
+				end
 				if (cluster >= 5 or z.x < board:col_center(3.6)) and pressure[row] > 500
 					and (w:plant(col, row, "DoomShroom") or w:plant(col - 1, row, "DoomShroom")) then return end
 				if pressure[row] >= 500 and (z.x < board:col_center(4.8) or count[row] >= 4) then
@@ -2210,7 +2218,7 @@ do
 		return count
 	end
 	-- 两列大喷菇守住主线，后排补火力处理舞王的跨行伴舞。
-	local function defend_late_night(w, puff_secondary, sunflower_until, rows)
+	local function defend_late_night(w, puff_secondary, sunflower_until, rows, pole_guard)
 		rows = rows or { 3, 2, 4, 1, 5 }
 		local pressure, nearest = {}, {}
 		local board = w.board
@@ -2225,6 +2233,42 @@ do
 			return w:plant(col, row, kind) or w:plant(col - 1, row, kind)
 				or not back_only and w:plant(col + 1, row, kind)
 		end
+		if pole_guard == "tallnut" then
+			-- 在舞王撑杆起跳前补高坚果，避免它进入后排后召唤伴舞。
+			for _, z in ipairs(w.zombies) do
+				if z.kind == "DancerPolZombie" and z.state == "walk" and not z.charmed
+					and not z.vaulted and not z.vault_blocked and z.x < board:col_center(11) then
+					for col = 6, 3, -1 do
+						if z.x > board:col_center(col + 1.15) then
+							local wall = w:plant_at(col, z.row)
+							if wall and wall.kind == "WallNut" then
+								if w:plant(col, z.row, "TallNut") or Fertilizer.use(w, col, z.row) then return end
+							elseif not wall and w.sun >= 175 and w:plant(col, z.row, "WallNut") then return end
+						end
+					end
+				end
+			end
+		elseif pole_guard == "rescue" then
+			-- 优先处理已经用完割草机的行，冻结可以种在其他行的空位。
+			for _, row in ipairs(rows) do
+				local z = nearest[row]
+				if z and w.mowers[row].used and z.x < board:col_center(4) then
+					if w:hammer(math.floor(z.x), math.floor(z.y - board.ch * 0.45)) then return end
+					local col = math.max(1, math.floor((z.x - board.left) / board.cw) + 1)
+					for _, r in ipairs({ row, row - 1, row + 1 }) do
+						if plant_in("CherryBomb", col, r) or plant_in("DoomShroom", col, r) then return end
+					end
+					if z.freeze_timer <= 0 and w:affordable("IceShroom") then
+						for _, r in ipairs(rows) do
+							for c = 6, 9 do
+								if w:plant(c, r, "IceShroom") then return end
+							end
+						end
+					end
+				end
+			end
+		end
+		local buy_wall = not pole_guard or w.sun >= 180
 		for _, row in ipairs(rows) do
 			local z = nearest[row]
 			if z then
@@ -2272,8 +2316,8 @@ do
 				local fume = w:plant_at(3, row)
 				if fume and fume.kind == "FumeShroom" and w:plant(3, row, "DoomShroom") then return end
 				if not fume and w:plant(3, row, "FumeShroom") then return end
-				if w:plant(5, row, "WallNut") then return end
-				if w:plant(5, row, "TallNut") then return end
+				if buy_wall and w:plant(5, row, "WallNut") then return end
+				if (pole_guard ~= "tallnut" or w.sun >= 270) and w:plant(5, row, "TallNut") then return end
 				if w:plant(4, row, "WallNut") or w:plant(4, row, "TallNut") then return end
 				if z.x > board:col_center(5) + 60 and puff(5, row) then return end
 			end
@@ -2295,7 +2339,7 @@ do
 			if fume and fume.kind == "FumeShroom" and w:plant(4, row, "IceShroom") then return end
 		end
 		for _, row in ipairs(rows) do
-			if w:plant(5, row, "WallNut") then return end
+			if buy_wall and w:plant(5, row, "WallNut") then return end
 			for _, col in ipairs({ 5, 4 }) do
 				if w:plant(col, row, "TallNut") then return end
 				local wall = w:plant_at(col, row)
@@ -2329,9 +2373,9 @@ do
 		return picks, assert(puff_secondary)
 	end
 
-	local function finish_late_night(battle, puff_secondary, sunflower_until, rows)
+	local function finish_late_night(battle, puff_secondary, sunflower_until, rows, pole_guard)
 		finish_adventure(battle, nil, function(w)
-			defend_late_night(w, puff_secondary, sunflower_until or 70, rows)
+			defend_late_night(w, puff_secondary, sunflower_until or 70, rows, pole_guard)
 		end)
 	end
 	Save.reset()
@@ -2397,7 +2441,7 @@ do
 		battle.host:advance()
 		check("第 15 关首波计时满五秒后进入正式夜战", world.next_wave == 2 and not world.night_lesson)
 		battle:enter(app, stage)
-		finish_adventure(battle, nil, defend_classic_night)
+		finish_adventure(battle, nil, function(w) defend_classic_night(w, true) end)
 		check("第 15 关通关后解锁毁灭菇", first_reward(battle) == "DoomShroom"
 			and Save.adventure_cleared() == 15 and Adventure.cards(15)[31].kind == "DoomShroom", battle.world.state)
 	end
@@ -2503,7 +2547,7 @@ do
 	-- 选卡与使用盲盒已验，整关另用常规守法通关。
 	local picks17, puff17 = late_night_picks(17)
 	seventeenth_battle:enter(app, { adventure_stage = 17, picks = picks17 })
-	finish_late_night(seventeenth_battle, puff17)
+	finish_late_night(seventeenth_battle, puff17, nil, nil, "rescue")
 	check("第 17 关通关解锁忧郁菇", first_reward(seventeenth_battle) == "GloomShroom"
 		and Save.adventure_cleared() == 17)
 
@@ -5066,7 +5110,7 @@ do
 		if puff_secondary then
 			-- 留出时间种后排向日葵，补开战后被伴舞或撑杆突破的行。
 			local sunflower_until = ({ [16] = 155, [17] = 205, [18] = 135 })[stage]
-			finish_late_night(battle, puff_secondary, sunflower_until)
+			finish_late_night(battle, puff_secondary, sunflower_until, nil, stage <= 17 and "tallnut" or nil)
 		elseif stage >= 13 then
 			finish_adventure(battle, nil, defend_classic_night)
 		else

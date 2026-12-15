@@ -2822,7 +2822,7 @@ local function charm_zombie(self, zombie)
 	zombie.bite_clip_time = nil
 	zombie.catapult_target, zombie.catapult_clip, zombie.catapult_time = nil, nil, nil
 	zombie.catapult_walk_tail = nil
-	zombie.trident_delay, zombie.trident_windup = nil, nil
+	zombie.trident_delay, zombie.trident_throw_time = nil, nil
 	zombie.trident_giant_elapsed = nil
 	zombie.shoot_windup = nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
@@ -4756,8 +4756,6 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		speed = 0.1
 	elseif zombie.kind == "MinerZombie" and not zombie.underground then
 		speed = 0.13
-	elseif Rules.trident_zombies[zombie.kind] and zombie.trident_spent then
-		speed = 0.08
 	elseif zombie.armored_speed then
 		speed = Rules.armored_giant.walk_cells * zombie.armored_speed
 	elseif zombie.scholar_angry then
@@ -4783,6 +4781,7 @@ local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
 			or (zombie.fast_walk and walk.fast)
 			or (zombie.paper_angry and walk.angry)
 			or (zombie.armor2_hp <= 0 and walk.disarmed)
+			or ((zombie.vaulted or zombie.vault_blocked or zombie.trident_spent) and walk.unarmed)
 			or walk.normal
 		cells = base * self:zombie_animation_rate(zombie)
 	else
@@ -8801,9 +8800,10 @@ do
 		local before = zombie.pole_jump_time
 		local age = math.min(timing.end_at, before + dt * timing.rate)
 		local scale = self.board.cw / 1.35
+		local root_scale = scale * timing.root_scale
 		local direction = (zombie.moving_right or zombie.charmed) and -1 or 1
 		if before < timing.check_at and age >= timing.check_at - 1e-9 then
-			local at_check = zombie.x + direction * (root_x(timing.check_at) - root_x(before)) * scale
+			local at_check = zombie.x + direction * (root_x(timing.check_at) - root_x(before)) * root_scale
 			local blocker = obstacle(self, zombie, plants, at_check, timing.block_half_width * scale, true)
 			if blocker then
 				zombie.x = blocker.x + direction * timing.block_offset * scale
@@ -8811,7 +8811,7 @@ do
 				return
 			end
 		end
-		zombie.x = zombie.x + direction * (root_x(age) - root_x(before)) * scale
+		zombie.x = zombie.x + direction * (root_x(age) - root_x(before)) * root_scale
 		if age < timing.end_at - 1e-9 then
 			zombie.pole_jump_time = age
 			return
@@ -9676,13 +9676,19 @@ function World:update_zombies(dt)
 			local armored_dt = z.armored_speed and dt * cold * z.armored_speed * (self.level.speed_mult or 1)
 			if z.state == "throw" then
 				if Rules.trident_zombies[z.kind] then
-					z.trident_windup = z.trident_windup - dt * cold
-					if z.trident_windup <= 1e-9 then
+					local trident = Rules.trident
+					local elapsed = z.trident_throw_time + dt * cold * self:zombie_animation_rate(z)
+					if z.trident_throw_time < trident.release - 1e-9 and elapsed >= trident.release - 1e-9 then
 						if not z.headless then
 							self:launch_trident(z, plant_rows[z.row])
 							z.trident_spent = true
 						end
-						z.trident_windup, z.state = nil, "walk"
+					end
+					-- 离手只结算弹道，投掷片段结束后才切到慢走。
+					if elapsed >= trident.throw_duration - 1e-9 then
+						z.trident_throw_time, z.state = nil, "walk"
+					else
+						z.trident_throw_time = elapsed
 					end
 				elseif not (frozen or buttered) then
 					if armored_dt then
@@ -9829,7 +9835,7 @@ function World:update_zombies(dt)
 					end
 					if z.trident_delay and not z.headless and (z.trident_delay <= 1e-9
 						or self:touches_trident_plant(z, plant_rows[z.row])) then
-						z.state, z.trident_delay, z.trident_windup = "throw", nil, Rules.trident.release
+						z.state, z.trident_delay, z.trident_throw_time = "throw", nil, 0
 						goto continue
 					end
 					if target and z.kind == "LadderZombie" and z.armor2_hp > 0 and not z.charmed
@@ -10656,7 +10662,7 @@ function World:hash()
 		end
 		if Rules.trident_zombies[z.kind] then
 			mix(q(z.trident_delay or -1))
-			mix(q(z.trident_windup))
+			mix(q(z.trident_throw_time))
 			mix(z.trident_spent and 1 or 0)
 		end
 		if z.kind == "ElitePaperZombie" then

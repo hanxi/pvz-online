@@ -2070,6 +2070,7 @@ H.section("三叉戟投掷")
 do
 	local w = H.world { scene = "Night_6", pre = { { id = "WallNut", col = 5, row = 2 } } }
 	local nut = w:plant_at(5, 2)
+	w.zombie_bite_rng = function() return 1 end
 	local zombie = z(w, "SnowDrownZombie", 2, 9)
 	H.check("雪叉僵尸生成时具有首投倒计时", zombie.trident_delay and zombie.trident_delay >= 5 and zombie.trident_delay <= 9)
 	if zombie.trident_delay then zombie.trident_delay = 0 end
@@ -2352,7 +2353,7 @@ do
 		w:damage_lob_target({ kind = "cabbage", dmg = drowned.hp - 85 }, drowned)
 	end
 	local delay = waiting.trident_delay
-	for _ = 1, 42 do w:update_zombies(1 / 60) end
+	for _ = 1, 60 do w:update_zombies(1 / 60) end
 	H.check("濒死的持戟僵尸暂停倒计时，碰到植物也不开启投掷",
 		waiting.trident_delay == delay and waiting.state ~= "throw")
 	H.check("抬手后掉头的僵尸到离手帧也投不出三叉戟",
@@ -2367,6 +2368,7 @@ do
 	local shell = w:plant_at(5, 2)
 	local protected = shell.on
 	local umbrella = w:plant_at(4, 2)
+	w.zombie_bite_rng = function() return 1 end
 	local zombie = z(w, "DrownZombie", 2, 9)
 	local frozen_x = zombie.x
 	H.check("三叉戟持武器时从五到九秒抽取首投",
@@ -2394,10 +2396,30 @@ do
 			protected.hp == 1004 and hp_lost(shell) == 0 and hp_lost(umbrella) == 0)
 		H.eq("命中附加五秒潮湿", protected.wet_until, w.time + 5)
 	end
+	for _ = 1, 18 do w:update_zombies(1 / 60) end
+	H.check("第 59 帧仍在收势且原位不动", zombie.state == "throw" and zombie.x == frozen_x)
 	w:update_zombies(1 / 60)
-	H.near("投掷后以每秒 0.08 格步行", frozen_x - zombie.x, w.board.cw * 0.08 / 60)
+	H.check("第 60 帧收势结束", zombie.state == "walk" and zombie.x == frozen_x)
+	w:update_zombies(1 / 60)
+	H.near("收势后按约 0.0793 格每秒慢走", frozen_x - zombie.x, w.board.cw * 0.079305571 / 60)
 	for _ = 1, 600 do w:update_zombies(1 / 60) end
 	H.check("三叉戟僵尸在失去武器后不再次投掷", not w.projectiles[1] and zombie.trident_spent)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	w.zombie_bite_rng = function() return 251 end
+	local zombie = z(w, "SnowDrownZombie", 2, 9)
+	zombie.trident_delay = 0
+	w:update_zombies(1 / 60)
+	for _ = 1, 32 do w:update_zombies(1 / 60) end
+	H.eq("个体速率 1.25 的雪叉在第 32 帧仍未离手", #w.projectiles, 0)
+	w:update_zombies(1 / 60)
+	H.check("个体速率 1.25 的雪叉在第 33 帧离手", #w.projectiles == 1 and zombie.trident_spent)
+	for _ = 1, 14 do w:update_zombies(1 / 60) end
+	H.eq("加速后的第 47 帧仍在收势", zombie.state, "throw")
+	w:update_zombies(1 / 60)
+	H.eq("加速后的第 48 帧收势结束", zombie.state, "walk")
 end
 
 do
