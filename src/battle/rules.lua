@@ -11,7 +11,7 @@ local Units = require "src.battle.units"
 -- 渲染 shoot clip、量出口中心后取均值；改 actors.lua 的 PLANT_HEIGHT 后需重量。
 local TUNED_PLANTS = {
 	PeaShooter = {
-		cost = 100, cd = 7.5, hp = 300, dmg = 20, interval = 1.4, first = 0.8,
+		cost = 100, cd = 7.5, hp = 300, dmg = 20, interval = 1.5,
 		bullet = "pea", muzzle = { x = 40, y = -94 },
 	},
 	SunFlower = { cost = 50, cd = 7.5, hp = 300, sun = 25, interval = 24, first = 7 },
@@ -22,7 +22,7 @@ local TUNED_PLANTS = {
 	ThreePeater = { first = 0 },
 	CherryBomb = { cost = 150, cd = 50, hp = 300, explode = 1800, fuse = 1.2 },
 	SnowPea = {
-		cost = 175, cd = 7.5, hp = 300, dmg = 20, interval = 1.4, first = 0.8,
+		cost = 175, cd = 7.5, hp = 300, dmg = 20, interval = 1.5,
 		bullet = "snow", slow = 10, muzzle = { x = 36, y = -87 },
 	},
 }
@@ -213,6 +213,8 @@ Rules.catapult = {
 	start_offset = 0.35 / 1.35,
 }
 Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }
+-- 两种基础豌豆的片段在第 40 帧出弹，常速播放倍率为 2。
+Rules.basic_pea_release = { PeaShooter = 20 / 60, SnowPea = 20 / 60, SnowPeaShooter = 20 / 60 }
 
 do
 	local air_speed = 0.9
@@ -434,6 +436,7 @@ else
 			copy[k] = v
 		end
 		copy.name = id
+		copy.projectile = copy.bullet
 		copy.archetype = (copy.sun and "producer")
 			or (copy.bullet and "shooter")
 			or (copy.explode and "instant")

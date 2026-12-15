@@ -186,6 +186,51 @@ do
 	H.check("背后僵尸不触发", hp_lost(back) == 0, tostring(hp_lost(back)))
 end
 
+H.section("基础豌豆射手起手与出弹")
+for _, sample in ipairs({
+	{ plant = "PeaShooter", shot = "pea" },
+	{ plant = "SnowPeaShooter", shot = "snow" },
+	{ plant = "SnowPea", shot = "snow" },
+}) do
+	local w = world({ sample.plant })
+	local plant = H.plant(w, sample.plant, 2, 3)
+	local preplant = assert(w:place_preplant { id = sample.plant, col = 2, row = 4 })
+	local target = z(w, "NormalZombie", 3, 9)
+	target.freeze_timer = 6
+	local first = plant.timer
+	H.check(sample.plant .. " 选卡种植与预置植物独立抽取 0.3–1.2 秒索敌时间",
+		first >= 0.3 - 1e-9 and first <= 1.2 + 1e-9
+		and preplant.timer >= 0.3 - 1e-9 and preplant.timer <= 1.2 + 1e-9 and first ~= preplant.timer)
+	local start = math.ceil(first * 60 - 1e-9)
+	for _ = 1, start + 19 do H.tick_once(w) end
+	H.check(sample.plant .. " 起手后第 19 帧尚未出弹", plant.pea_release_left and #w.projectiles == 0)
+	target.charmed = true
+	H.tick_once(w)
+	H.check(sample.plant .. " 起手后的第 20 帧生成 20 伤害弹丸，目标退场也照常出弹",
+		not plant.pea_release_left and #w.projectiles == 1 and w.projectiles[1].kind == sample.shot
+		and w.projectiles[1].dmg == 20)
+end
+
+do
+	local w = world()
+	local plant = assert(w:place_preplant { id = "PeaShooter", col = 2, row = 3 })
+	local first = math.ceil(plant.timer * 60 - 1e-9)
+	for _ = 1, first do H.tick_once(w) end
+	local second = plant.timer
+	H.check("空行用 1.425–1.575 秒等待下一轮索敌", second >= 1.425 - 1e-9 and second <= 1.575 + 1e-9
+		and not plant.pea_release_left)
+	z(w, "NormalZombie", 3, 9)
+	local start = math.ceil(second * 60 - 1e-9)
+	for _ = 1, start - 1 do H.tick_once(w) end
+	H.check("上一轮空窗期间进入的目标要等本轮索敌", not plant.pea_release_left and #w.projectiles == 0)
+	H.tick_once(w)
+	H.check("下一轮起手同时重抽攻击间隔", plant.pea_release_left
+		and plant.timer >= 1.425 - 1e-9 and plant.timer <= 1.575 + 1e-9)
+	w:remove_plant(plant, "shovel")
+	H.tick(w, 20 / 60)
+	H.check("起手中的植株被铲除后不会再出弹", #w.projectiles == 0)
+end
+
 H.section("无目标不开火")
 do
 	local w = world({ "ThreePeater" })

@@ -197,6 +197,7 @@ function World.new(level)
 		sun_rng = level.adventure and level.mode ~= "iz" and make_rng((level.seed or 20261209) + 2),
 		mine_rng = make_rng((level.seed or 20261209) + 3),
 		zombie_shoot_rng = make_rng((level.seed or 20261209) + 4),
+		plant_shoot_rng = make_rng((level.seed or 20261209) + 5),
 		pea_lesson = level.pea_lesson and 1 or nil,
 		glove_lesson = level.glove_lesson and 1 or nil,
 		puff_lesson = level.puff_lesson and 1 or nil,
@@ -330,6 +331,13 @@ function World:init_sun_production(plant)
 	end
 end
 
+function World:initial_plant_attack_timer(kind, def)
+	if Rules.basic_pea_release[kind] then
+		return def.interval * (0.2 + (self.plant_shoot_rng(601) - 1) / 1000)
+	end
+	return def.first or def.interval or 0
+end
+
 function World:init_mine(plant, base)
 	local timing = Rules.mine
 	if not timing.arm_rate[plant.kind] then return end
@@ -364,7 +372,7 @@ function World:place_preplant(item, carrier)
 		y = self.board:row_bottom(item.row),
 		hp = hp,
 		max_hp = hp,
-		timer = def.first or (def.interval or 0),
+		timer = self:initial_plant_attack_timer(item.id, def),
 		anim = "idle",
 		anim_timer = 0,
 		fuse = def.fuse,
@@ -1023,7 +1031,7 @@ local function upgrade_plant(self, existing, kind)
 		y = self.board:row_bottom(row),
 		hp = def.hp,
 		max_hp = def.hp,
-		timer = def.first or (def.interval or 0),
+		timer = self:initial_plant_attack_timer(kind, def),
 		anim = "idle",
 		anim_timer = 0,
 		fuse = def.fuse,
@@ -1443,7 +1451,7 @@ function World:plant(col, row, kind, slot)
 		y = self.board:row_bottom(row),
 		hp = def.hp,
 		max_hp = def.hp,
-		timer = def.first or (def.interval or 0),
+		timer = self:initial_plant_attack_timer(kind, def),
 		anim = "idle",
 		anim_timer = 0,
 		fuse = def.fuse,
@@ -5125,7 +5133,7 @@ function World:fire_projectile(plant, def, phase)
 		end
 	else
 		-- 直线射手：本行前方必须有目标。
-		if target_in_row(self, plant.row, plant.x, def) then
+		if phase == "pea_release" or target_in_row(self, plant.row, plant.x, def) then
 			for shot = 1, PEA_VOLLEY[plant.kind] or 1 do
 				local p = add(plant.row, { x_offset = -18 * (shot - 1) })
 				if p and plant.kind == "PeaSunflower" then
@@ -5918,6 +5926,24 @@ do
 	end
 end
 
+function World:update_basic_pea_shoot(plant, def, dt, release)
+	if plant.pea_release_left then
+		plant.pea_release_left = plant.pea_release_left - dt
+		if plant.pea_release_left <= 1e-9 then
+			plant.pea_release_left = nil
+			-- 弹丸由出弹事件发射，这时起手时的目标可能已经退场。
+			self:fire_projectile(plant, def, "pea_release")
+		end
+	end
+	plant.timer = plant.timer - dt
+	if plant.timer <= 1e-9 then
+		plant.timer = def.interval * (0.95 + (self.plant_shoot_rng(1001) - 1) / 10000)
+		if target_in_row(self, plant.row, plant.x, def) then
+			plant.pea_release_left = release
+		end
+	end
+end
+
 function World:update_plants(dt)
 	-- 连锁爆炸可能在一株植物更新时移除多株，保留本帧的遍历顺序。
 	local updates, count = self._plant_updates, #self.plants
@@ -5953,6 +5979,7 @@ function World:update_plants(dt)
 			end
 		end
 		local def = Rules.plants[plant.kind]
+		local pea_release = Rules.basic_pea_release[plant.kind]
 		local twin_marigold = plant.kind == "TwinMarigold"
 		local marigold = plant.kind == "Marigold" or twin_marigold
 		local produces_money = self.money and (marigold or plant.kind == "SilverPot" or plant.kind == "GoldPot")
@@ -6063,6 +6090,8 @@ function World:update_plants(dt)
 			if plant.timer <= 1e-9 and not plant.lantern_shot_at then
 				plant.timer = self:fire_projectile(plant, def, "windup") and def.interval or 0.2
 			end
+		elseif pea_release then
+			self:update_basic_pea_shoot(plant, def, dt, pea_release)
 		elseif def.projectile then
 			if plant.kind == "Threekelp" then
 				self:update_effect_plant(plant, def, dt)
@@ -8827,6 +8856,7 @@ function World:hash()
 	if self.sun_rng then mix(self.sun_rng()) end
 	mix(self.mine_rng())
 	mix(self.zombie_shoot_rng())
+	mix(self.plant_shoot_rng())
 	if self.money then
 		mix(self.money)
 		mix(self.gold_tool and 1 or 0)
@@ -8932,7 +8962,10 @@ function World:hash()
 			mix(q(p.spike_attack_age))
 			mix(p.spike_attack_queued and 1 or 0)
 		end
-		if p.kind == "ThreePeater" then
+		if Rules.basic_pea_release[p.kind] then
+			mix(q(p.timer))
+			mix(q(p.pea_release_left))
+		elseif p.kind == "ThreePeater" then
 			mix(q(p.timer))
 			mix(q(p.threepeater_shot_at))
 			mix(q(p.threepeater_extra_at))
