@@ -2505,6 +2505,13 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		if not zombie.smash_elapsed then
 			zombie.state = "throw"
 		end
+	elseif zombie.kind == "DrownGargantuar" and not zombie.trident_spent and not zombie.trident_giant_elapsed
+		and not zombie.charmed and zombie.hp - zombie.armor_hp < (zombie.body_max_hp + 1) // 2 then
+		-- 持戟时本体韧性低于阈值即排队，砸击中的巨人到动画退出点再开始投掷。
+		zombie.trident_giant_elapsed = 0
+		if not zombie.smash_elapsed then
+			zombie.state = "throw"
+		end
 	end
 	if zombie.kind == Rules.zombie_gift.land then
 		local max_hp, armor = zombie_health(self, Rules.zombies[zombie.kind])
@@ -2542,16 +2549,13 @@ local function damage_fume(self, zombie, amount, reason)
 	damage_zombie(self, zombie, amount, reason or "fume", true)
 end
 
-function World:hit_kelp(projectile, zombie)
-	if damage_zombie(self, zombie, projectile.dmg, "kelp", false, projectile) then
-		return
-	end
+function World:apply_kelp(zombie, seconds)
 	local def = Rules.zombies[zombie.kind]
 	local col = math.floor((zombie.x - self.board.left) / self.board.cw) + 1
 	if def.leader or not (zombie.in_water or self.board:is_water(zombie.row, col)) then
 		return
 	end
-	zombie.kelp_until = math.max(self.time, zombie.kelp_until or self.time) + 2
+	zombie.kelp_until = math.max(self.time, zombie.kelp_until or self.time) + seconds
 	local hits = zombie.kelp_hits or 0
 	zombie.kelp_hits = hits + 1
 	-- 水草按命中前的层数结算，伤害基数不包含二类防具。
@@ -2561,6 +2565,12 @@ function World:hit_kelp(projectile, zombie)
 		if hits >= 30 and zombie.state ~= "die" then
 			damage_fume(self, zombie, upper, "kelp")
 		end
+	end
+end
+
+function World:hit_kelp(projectile, zombie)
+	if not damage_zombie(self, zombie, projectile.dmg, "kelp", false, projectile) then
+		self:apply_kelp(zombie, 2)
 	end
 end
 
@@ -2655,6 +2665,7 @@ local function charm_zombie(self, zombie)
 	zombie.catapult_target, zombie.catapult_clip, zombie.catapult_time = nil, nil, nil
 	zombie.catapult_walk_tail = nil
 	zombie.trident_delay, zombie.trident_windup = nil, nil
+	zombie.trident_giant_elapsed = nil
 	zombie.shoot_windup = nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
@@ -6634,6 +6645,26 @@ do
 		return p.trident_age > rules.lifetime + 1e-9
 	end
 
+	local function spawn_trident(self, zombie, x, y, target, horizontal_vx)
+		local board = self.board
+		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+		local p = {
+			id = self.next_id, kind = "trident", row = zombie.row, x = x, y = y - board:physics_y(x, 0),
+			trident_target = target, trident_age = 0, trident_time = 0,
+			vx = horizontal_vx or rules.free_vx,
+			vy = horizontal_vx and Rules.trident_giant.vy or rules.free_vy, gravity = rules.free_gravity,
+		}
+		if target then
+			p.travel, p.gravity = rules.aim_time, rules.aimed_gravity
+			local aim_y = board:physics_y(target.x, target.y) - rules.aim_height * uy
+			p.vx = (target.x - x) / (p.travel * ux)
+			p.vy = (y - aim_y) / (p.travel * uy) + p.gravity * p.travel / 2
+		end
+		p.angle = math.atan(-p.vy * uy, p.vx * ux)
+		self.next_id = self.next_id + 1
+		self.projectiles[#self.projectiles + 1] = p
+	end
+
 	function World:launch_trident(zombie, row)
 		local board = self.board
 		local col = math.floor((zombie.x - board.left) / board.cw) + 1
@@ -6651,21 +6682,39 @@ do
 		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
 		local x = zombie.x + rules.muzzle_x * ux
 		local y = board:physics_y(zombie.x, board:zombie_shadow_y(zombie)) - rules.muzzle_y * uy
-		local p = {
-			id = self.next_id, kind = "trident", row = zombie.row, x = x, y = y - board:physics_y(x, 0),
-			trident_target = target, trident_age = 0, trident_time = 0,
-			vx = rules.free_vx, vy = rules.free_vy, gravity = rules.free_gravity,
-		}
-		if target then
-			p.travel, p.gravity = rules.aim_time, rules.aimed_gravity
-			local aim_y = board:physics_y(target.x, target.y) - rules.aim_height * uy
-			p.vx = (target.x - x) / (p.travel * ux)
-			p.vy = (y - aim_y) / (p.travel * uy) + p.gravity * p.travel / 2
-		end
-		p.angle = math.atan(-p.vy * uy, p.vx * ux)
-		self.next_id = self.next_id + 1
-		self.projectiles[#self.projectiles + 1] = p
+		spawn_trident(self, zombie, x, y, target)
 		emit(self, { type = "zombie_shoot", kind = zombie.kind, x = zombie.x, y = zombie.y })
+	end
+
+	function World:update_giant_trident(zombie, dt)
+		local giant = Rules.trident_giant
+		local elapsed = zombie.trident_giant_elapsed + dt
+		if not zombie.trident_spent and elapsed >= giant.release - 1e-9 then
+			zombie.trident_spent = true
+			local board = self.board
+			local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+			local x = zombie.x + giant.muzzle_x * ux
+			local y = board:physics_y(zombie.x, board:zombie_shadow_y(zombie)) - giant.muzzle_y * uy
+			local rng = self.zombie_shoot_rng
+			local spread = {}
+			for i = 1, giant.count do
+				spread[i] = {
+					x = x + (rng(1001) - 501) / 500 * giant.spread_x * ux,
+					y = y - (rng(1001) - 501) / 500 * giant.spread_y * uy,
+				}
+			end
+			-- 原版先生成带随机偏移的弹体，再在各自的 Start 中抽取水平速度。
+			for _, origin in ipairs(spread) do
+				local speed = giant.min_speed + (giant.max_speed - giant.min_speed) * (rng(1001) - 1) / 1000
+				spawn_trident(self, zombie, origin.x, origin.y, nil, -speed)
+			end
+			emit(self, { type = "zombie_shoot", kind = zombie.kind, x = zombie.x, y = zombie.y })
+		end
+		if elapsed >= giant.exit - 1e-9 then
+			zombie.trident_giant_elapsed, zombie.state = nil, "walk"
+		else
+			zombie.trident_giant_elapsed = elapsed
+		end
 	end
 end
 
@@ -8249,7 +8298,11 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 		return false
 	end
 	local elapsed = before + dt
-	if before < GARGANTUAR_IMPACT_TIME - 1e-9 and elapsed >= GARGANTUAR_IMPACT_TIME - 1e-9 then
+	local drowned = zombie.kind == "DrownGargantuar" and Rules.trident_giant
+	local hit_time = drowned and drowned.smash_hit or GARGANTUAR_IMPACT_TIME
+	local exit_time = drowned and drowned.smash_exit or GARGANTUAR_SMASH_EXIT_TIME
+	local length = drowned and drowned.smash_length or GARGANTUAR_SMASH_TIME
+	if before < hit_time - 1e-9 and elapsed >= hit_time - 1e-9 then
 		gargantuar_duel(self, zombie, duel_row, cx, cy, Rules.zombies[zombie.kind].dmg)
 		local hits = {}
 		gargantuar_plant_cells(self, zombie, cx, cy, hits)
@@ -8258,7 +8311,12 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 				if plant.kind == "CaltropPumpkin" then
 					self:damage_spike_shell(plant)
 				elseif not self:protect_spike(plant) then
-					local damage = gargantuar_crush_resistant(plant) and 500 or CRUSH_DAMAGE_SPIKES[plant.kind] and 50
+					local kelp_nut = drowned and plant.kind == "KelpNut"
+					if kelp_nut then
+						self:apply_kelp(zombie, 1)
+					end
+					local damage = gargantuar_crush_resistant(plant) and 500
+						or (kelp_nut or CRUSH_DAMAGE_SPIKES[plant.kind]) and 50
 					if damage then
 						damage_plant(self, plant, damage, "zombie_damage")
 					end
@@ -8274,8 +8332,8 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 		end
 	end
 	-- 攻击动画循环播放，达到退出点才检查行走与投掷的转换条件。
-	if before < GARGANTUAR_SMASH_EXIT_TIME - 1e-9 and elapsed >= GARGANTUAR_SMASH_EXIT_TIME - 1e-9 then
-		if zombie.imp_throw_elapsed then
+	if before < exit_time - 1e-9 and elapsed >= exit_time - 1e-9 then
+		if zombie.imp_throw_elapsed or zombie.trident_giant_elapsed then
 			zombie.smash_elapsed, zombie.state = nil, "throw"
 			return true
 		elseif not gargantuar_has_target(self, zombie, duel_row, cx, cy) then
@@ -8283,8 +8341,7 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 			return true
 		end
 	end
-	zombie.smash_elapsed = elapsed >= GARGANTUAR_SMASH_TIME - 1e-9
-		and math.max(0, elapsed - GARGANTUAR_SMASH_TIME) or elapsed
+	zombie.smash_elapsed = elapsed >= length - 1e-9 and math.max(0, elapsed - length) or elapsed
 	return true
 end
 
@@ -8711,11 +8768,15 @@ function World:update_zombies(dt)
 						z.trident_windup, z.state = nil, "walk"
 					end
 				elseif not (frozen or buttered) then
-					update_gargantuar_throw(self, z, dt * cold)
+					if z.kind == "DrownGargantuar" then
+						self:update_giant_trident(z, dt * cold)
+					else
+						update_gargantuar_throw(self, z, dt * cold)
+					end
 				end
 				goto continue
 			end
-			local throwing_giant = Rules.throwing_gargantuars[z.kind]
+			local throwing_giant = Rules.throwing_gargantuars[z.kind] or z.kind == "DrownGargantuar"
 			if throwing_giant and update_gargantuar_smash(self, z, duel_rows and duel_rows[z.row],
 				(frozen or buttered) and 0 or dt * cold) then
 				goto continue
@@ -9636,6 +9697,10 @@ function World:hash()
 			if z.smash_elapsed then
 				mix(q(z.smash_elapsed))
 			end
+		elseif z.kind == "DrownGargantuar" then
+			mix(z.trident_spent and 1 or 0)
+			mix(z.trident_giant_elapsed and q(z.trident_giant_elapsed) + 1 or 0)
+			mix(q(z.smash_elapsed))
 		elseif z.kind == "IronGargantuar" then
 			mix(z.metal and 1 or 0)
 			mix(q(z.crush_duel_time))

@@ -321,6 +321,15 @@ Rules.trident = {
 	muzzle_x = -1.41559, muzzle_y = 2.84309,
 	box_x = 0.84519, box_y = 0.10191, half_width = 1.61825 / 2, half_height = 1.02215 / 2,
 }
+Rules.trident_giant = {
+	-- 控制器 6942 的投掷以 1.2 倍速播放，砸击以 0.9 倍速播放。
+	release = 125 / 60 / 1.2, exit = 172 / 60 * 0.91176468 / 1.2,
+	smash_hit = 110 / 60 / 0.9, smash_exit = 172 / 60 * 0.91176468 / 0.9,
+	smash_length = 172 / 60 / 0.9,
+	-- 第 125 帧 Shoot 相对 Shadow 的位置，已乘根缩放 0.38。
+	muzzle_x = 0.35720, muzzle_y = 0.71326, spread_x = 0.5, spread_y = 0.3,
+	count = 4, min_speed = 12, max_speed = 14, vy = -1,
+}
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }
 Rules.jackbox = { open = 65 / 60, anim_rate = 2 }
 Rules.balloon_fall = { rate = 0.8, duration = 75 / 60 }

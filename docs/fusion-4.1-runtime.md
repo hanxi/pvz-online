@@ -376,6 +376,7 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 - `TutorManager.Update` 在 `0x224e3a8–0x224e3b4` 对三关均返回默认路径。`AnimUIOver.ShowText` 的第 19 关分支（`0x20222c8–0x20222d0`）选用睡莲提示，经 `0x2022074` 设置显示 10 秒。第 20、21 关走默认返回。MuMu 中三关首周目仅带豌豆射手进入，300 初始阳光，草坪与水面均无预置植物。第 19 关的提示自行消失，首只僵尸随后出现。第 20 关的选卡预览含橄榄球，第 21 关的预览含铁桶和潜水僵尸。
 - MuMu 的第 19 关二周目有戴夫选卡和锤子，开场仍显示睡莲提示，第一波出现时进度条有两旗。`AnimUIOver.Die` 在 `0x20218dc` 调用 `ShowText`。经典冒险的提示选择依据模式和关次（`0x2021fd4–0x2022028`）。Lua 在该路径覆盖的第 9、16–19、31 关保留各周目的开场提示。
 - `BoardSpawner.SummonZombies` 在 `0x20a0020–0x20a0064` 选行后按地形校验。水路分支 `0x20a0b34–0x20a0c08` 根据水中变体和类别保留水路候选，必要时重选。陆路分支 `0x20a0e00–0x20a0e74` 将水路专属敌人送回水路。Lua 在本波挑行前筛掉不合适的路线。三关的常规末波走编队派兵。`Board.NewZombieUpdate` 的额外编队分支（`0x208b810–0x208b83c`）检查 `GameAPP.config.difficulty == 5`，并要求最大波号至少为 40。普通难度的第 23、24 关二周目虽有 40 波，仍走常规编队。
+- `Board.NewZombieUpdate` 在 `0x208b624–0x208b62c` 比较当前波和最大波，只在末波进入增援判断。`isUltimateSuperRandom` 与 `isTreasure` 都关闭时可通过额外筛选。`0x208b854–0x208ba9c` 读取 `GameAPP.advantureZhouMu`，字段值小于 2 时向本波追加一只 `GoldZombie`（43），达到 2 时依次追加 `CherryPaperZ95`（203）、`JacksonDriver`（201）和 `BlackFootball`（204）各一只。`ZombieSpawnData` 构造函数将行号初始化为 −1，派兵时再选行。该条是 APK 静态取证，仍待完整的高难度入口与末波 Lua 回归。
 
 ### 染色睡莲
 
@@ -439,7 +440,14 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 - 三叉戟预制体 `weapon`（52531）的 `DrownProjectile` 组件是 199327。`BoxCollider2D` 126369 的中心偏移约为 (0.84519, 0.10191)，宽高为 1.61825 × 1.02215 Unity 单位，已乘根节点缩放 1.2。刚体 125238 使用 Kinematic。`PositionUpdate`（`0x201eab4–0x201eb74`）每个 0.02 秒物理步更新纵速，并使用速度角加 180° 旋转弹体。Lua 以旋转矩形与植物碰撞框求交，物理步目前从离手起算。回归覆盖原靶移栽、撤除、叉身在轴点偏离一单位时接触高坚果，以及屋顶物理坐标下的高度换算。 [Unity 的 Kinematic 刚体说明](https://docs.unity3d.com/2022.3/Documentation/Manual/Rigidbody2D-Kinematic.html) · [弹道回归](../tests/mechanics_projectiles.lua)
 - `DrownProjectile.Update`（`0x201eff0–0x201f01c`、`0x201f06c–0x201f0d4`）在普通弹超过 3 秒时回收，也在低于 `Mouse.GetLandY` 时停止刚体并标记已落地。`0x201f200–0x201f234` 立即移除落入水路的弹。Lua 的干地落点保留到寿命结束，之后无伤害。
 - `DrownProjectile.OnTriggerEnter2D`（`0x201f254`）在普通投掷中按受击植物当时的韧性计算伤害，取 20% 向下取整和 60 中的较大值。普通保护伞无法拦截三叉戟。绿宝石伞与红宝石伞先将此值除以四（`0x201f4a4–0x201f4d0`），红宝石伞再乘自身 0.1 的承伤系数，满韧性 4000 时实扣 20。存活的受击植物获得 5 秒潮湿，行动速度乘 0.75，再次命中刷新时长。高难度末旗增援、特殊大三叉戟和 Unity 全局物理步的相位仍待核对。 [三叉戟僵尸](https://wiki.biligame.com/pvzrh/三叉戟僵尸) · [Lua 三叉戟弹道](../src/battle/world.lua)
-- 挑战关使用的 `DrownGargantuar` 有独立投掷分支。`AnimThrow`（`0x2262bbc–0x2262c24`）以 `Shoot` 为起点生成四枚叉，每枚独立抽取横向 ±0.5、纵向 ±0.3 的 Unity 单位偏移。`SetWeapon`（`0x2262e1c–0x2262e3c`）指定巨人所在行并打开 `horizontal`，让 `DrownProjectile.Start` 以向左 12–14、向下 1 的速度发射（`0x201ed3c–0x201ed68`）。Lua 尚未接入这个投掷入口。 [Lua 巨人投掷类型](../src/battle/rules.lua)
+
+### 三叉戟巨人的半血投掷
+
+- `DrownGargantuar.BodyTakeDamage`（`0x2262814–0x2262888`）要求僵尸存活、持戟且未被魅惑。受伤后的本体韧性低于最大本体韧性的一半向上取整时，离开持戟状态并触发投掷。基础韧性 3000 时，1500 仍持戟，1499 开始投掷。该分支全场有效，每只巨人最多触发一次。 [三叉戟巨人僵尸](https://wiki.biligame.com/pvzrh/三叉戟巨人僵尸)
+- 控制器 6942 以 1.2 倍速播放片段 5400，片段第 125 帧触发 `AnimThrow`，Lua 常速第 105 个逻辑步发射。退出点为片段长度的 0.91176468，Lua 在第 131 个逻辑步恢复行走。砸击中受伤会等到当前动作的退出点再起手。砸击片段 5397 以 0.9 倍速播放，第 110 帧结算砸击，退出点归一化时间同为 0.91176468。Lua 对应第 123 步结算、第 175 步允许切换。
+- `AnimThrow`（`0x2262bbc–0x2262c24`）取 `Shoot`（Transform 91249）坐标。片段第 125 帧的挂点相对 `Shadow` 偏移为 (0.35720, 0.71326) Unity 单位。每枚叉单独抽取横向 ±0.5、纵向 ±0.3 的偏移，共四枚。`SetWeapon`（`0x2262d58–0x2262e3c`）从 `Zombies/Zombie_drown/weapon` 生成同款弹体，指定巨人所在行并设置 `horizontal`。`DrownProjectile.Start`（`0x201ed3c–0x201ed68`）将初速度设为向左 12–14、向下 1，加速度为向下 10。每枚叉独立结算首个同排碰撞，读取受击时剩余韧性，应用普通叉的最低伤害、护伞减伤与潮湿时长。 [Lua 弹道回归](../tests/mechanics_projectiles.lua)
+- 水草坚果的 `Crashed`（`0x2141044`）在三叉戟巨人这类水栖目标砸中时，给僵尸追加一层水草和 1 秒水草持续时间，再扣自身 50 韧性。Lua 已覆盖这个单次砸击回调。动画混合、逐帧碰撞和其他砸击特殊植物的保护与溺亡分支仍缺 MuMu 对照样本。
+- 究极渊海三叉戟的 `UltimateFootballDrownZombie.GetDrownWeapon`（`0x22b2208–0x22b2210`）同时设置 `big` 和 `horizontal`。`DrownProjectile.Start`（`0x201ed68–0x201ed8c`）把这一分支的纵向初速设为向下 2。碰撞时使用 100 万伤害且可以继续命中后面的植物（`0x201f37c–0x201f3ac`）。这一分支仍待 Lua 接入。 [究极渊海三叉戟](https://wiki.biligame.com/pvzrh/究极渊海三叉戟)
 
 ### 第 26 关地刺王提示与敌人池
 

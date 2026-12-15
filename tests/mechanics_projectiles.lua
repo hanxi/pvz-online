@@ -2055,6 +2055,88 @@ end
 H.section("三叉戟投掷")
 do
 	local w = H.world { scene = "Pool" }
+	local giant = z(w, "DrownGargantuar", 3, 5)
+	local half = giant.body_max_hp // 2
+	w:damage_lob_target({ kind = "cabbage", dmg = half }, giant)
+	H.eq("三叉戟巨人恰好半血时仍持戟", giant.state, "walk")
+	w:damage_lob_target({ kind = "cabbage", dmg = 1 }, giant)
+	H.eq("三叉戟巨人在棋盘中部跌破半血也起手", giant.state, "throw")
+	for _ = 1, 104 do w:update_zombies(1 / 60) end
+	H.eq("三叉戟巨人出手前没有弹体", #w.projectiles, 0)
+	w:update_zombies(1 / 60)
+	H.eq("三叉戟巨人按 1.2 倍速在第 105 步投出四枚", #w.projectiles, 4)
+	H.eq("三叉戟巨人投掷时没有小鬼", #w.zombies, 1)
+	local ux, uy = w.board.cw / 1.35, w.board.ch / w.board:unity_row_height()
+	for _, shot in ipairs(w.projectiles) do
+		local dx, dy = (shot.x - giant.x) / ux, (giant.y - shot.y) / uy
+		H.check("横投出手偏移及速度在 APK 区间内", shot.kind == "trident" and shot.row == 3
+			and not shot.trident_target and math.abs(dx - 0.35720) <= 0.5 and math.abs(dy - 0.71326) <= 0.3
+			and shot.vx >= -14 and shot.vx <= -12 and shot.vy == -1 and shot.gravity == 10)
+	end
+	for _ = 1, 27 do w:update_zombies(1 / 60) end
+	H.eq("三叉戟巨人到退出点才恢复行走", giant.state, "walk")
+	w:damage_lob_target({ kind = "cabbage", dmg = 1 }, giant)
+	H.eq("三叉戟巨人低血再受伤也没有第二轮投掷", giant.state, "walk")
+end
+
+do
+	local w = H.world { scene = "Pool", pre = {
+		{ id = "TallNut", col = 5, row = 2 }, { id = "TallNut", col = 5, row = 3 },
+	} }
+	local other_row, target = w:plant_at(5, 2), w:plant_at(5, 3)
+	local giant = z(w, "DrownGargantuar", 3, 7)
+	w:damage_lob_target({ kind = "cabbage", dmg = giant.hp // 2 + 1 }, giant)
+	for _ = 1, 105 do w:update_zombies(1 / 60) end
+	for _ = 1, 40 do w:update_projectiles(1 / 60) end
+	local hp = target.max_hp
+	for _ = 1, 4 do hp = hp - math.max(60, hp // 5) end
+	H.eq("四枚叉逐次读取同行高坚果的当前韧性", target.hp, hp)
+	H.eq("横投命中后使植物潮湿五秒", target.wet_until, w.time + 5)
+	H.eq("横投忽略其他行的植物", hp_lost(other_row), 0)
+	H.eq("四枚叉命中后各自消耗", #w.projectiles, 0)
+end
+
+do
+	local w = H.world { scene = "Pool", pre = { { id = "WallNut", col = 6, row = 3 } } }
+	local nut = w:plant_at(6, 3)
+	local giant = z(w, "DrownGargantuar", 3, 7)
+	w:update_zombies(1 / 60)
+	w:damage_lob_target({ kind = "cabbage", dmg = giant.hp // 2 + 1 }, giant)
+	H.eq("巨人砸击时跌破半血先完成本轮动作", giant.state, "attack")
+	for _ = 1, 122 do w:update_zombies(1 / 60) end
+	H.check("砸击动作第 123 步扣血", not nut._removed)
+	w:update_zombies(1 / 60)
+	H.check("已有四叉待投时也完成这次砸击", nut._removed and #w.projectiles == 0)
+	for _ = 1, 51 do w:update_zombies(1 / 60) end
+	H.eq("砸击尚未到退出点时保持砸击", giant.state, "attack")
+	w:update_zombies(1 / 60)
+	H.eq("砸击第 175 步进入待投掷动作", giant.state, "throw")
+end
+
+do
+	local w = H.world { scene = "Pool", pre = { { id = "KelpNut", col = 6, row = 3 } } }
+	local nut = w:plant_at(6, 3)
+	local giant = z(w, "DrownGargantuar", 3, 7)
+	for _ = 1, 124 do w:update_zombies(1 / 60) end
+	H.check("三叉戟巨人砸击水草坚果只扣 50 韧性", not nut._removed and hp_lost(nut) == 50)
+	H.check("水草坚果受到砸击时给巨人叠一层水草", giant.kelp_hits == 1 and giant.kelp_until == w.time + 1)
+end
+
+do
+	local w = H.world { scene = "Pool" }
+	local giant = z(w, "DrownGargantuar", 3, 7)
+	w:damage_lob_target({ kind = "cabbage", dmg = giant.hp // 2 + 1 }, giant)
+	giant.freeze_timer = 0.5
+	for _ = 1, 30 do w:update_zombies(1 / 60) end
+	for _ = 1, 104 do w:update_zombies(1 / 60) end
+	H.eq("冻结暂停三叉戟巨人的投掷动作", #w.projectiles, 0)
+	w:damage_lob_target({ kind = "cabbage", dmg = giant.hp }, giant)
+	for _ = 1, 30 do w:update_zombies(1 / 60) end
+	H.eq("出手前死亡取消剩余投掷", #w.projectiles, 0)
+end
+
+do
+	local w = H.world { scene = "Pool" }
 	local waiting = z(w, "DrownZombie", 2, 9)
 	local throwing = z(w, "DrownZombie", 5, 9)
 	throwing.trident_delay = 1 / 60
