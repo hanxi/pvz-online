@@ -524,6 +524,8 @@ Rules.sun_pop_gravity = 12
 Rules.sun_pop_sway = 1.5
 Rules.sun_pop_drop = 0.5
 Rules.pea_speed = 320
+-- Board.SetBoundaries：左界 -10、首列中心 -4.8、列距 1.35 Unity 单位。
+Rules.pea_rebound_left_cells = (10 - 4.8) / 1.35
 Rules.mower_speed = 620
 Rules.zombie_attack_range = 26
 Rules.doll_next = { DollDiamond = "DollGold", DollGold = "DollSilver", DollSilver = "ConeZombie" }

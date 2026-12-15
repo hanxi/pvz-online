@@ -652,6 +652,25 @@ do
 end
 
 do
+	local w = world { "SplitPea" }
+	local plant = H.plant(w, "SplitPea", 1, 3)
+	w:fire_projectile(plant, Rules.plants.SplitPea, "pea_release", 2)
+	local shot = w.projectiles[1]
+	local left = w.board:col_center(1) - (5.2 / 1.35) * w.board.cw
+	shot.x = 0
+	w:update_projectiles(1 / 60)
+	H.check("裂荚反向弹越过画面左缘后仍向左飞", shot.x < 0 and shot.dir == -1)
+	shot.x = left
+	w:update_projectiles(0)
+	H.eq("裂荚反向弹到达子弹左界时尚未掉头", shot.dir, -1)
+	w:update_projectiles(1 / 60)
+	local turn_x = shot.x
+	H.check("裂荚反向弹越界后留在实际越界位置并掉头", turn_x < left and shot.dir == 1)
+	w:update_projectiles(1 / 60)
+	H.check("裂荚折返弹在画面外继续向右飞", #w.projectiles == 1 and shot.x > turn_x and shot.x < 0)
+end
+
+do
 	local World = require "src.battle.world"
 	for _, impact in ipairs({ "命中僵尸", "飞出草坪" }) do
 		local level = H.level { scene = "Day", sun = 150 }

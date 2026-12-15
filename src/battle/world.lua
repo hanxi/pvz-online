@@ -5188,7 +5188,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			fired = add(plant.row, { dir = 1 }) ~= nil
 		end
 		if plant.kind == "CherrySplit" and (front or back) then
-			-- 两发向后的豌豆可以在画面左侧折回，有机会再次经过正面。
+			-- 两发向后的子弹可以越过棋盘的子弹左边界后折回。
 			add(plant.row, { x = plant.x, dir = -1, rebound = true })
 			add(plant.row, { x = plant.x + 18, dir = -1, rebound = true })
 			fired = true
@@ -7205,8 +7205,9 @@ function World:update_projectiles(dt)
 				elseif p.pierce_left then
 					p.pierce_left = p.pierce_left - 1
 				end
-			elseif p.rebound and dir < 0 and p.x <= 0 then
-				p.x, p.dir = -p.x, 1
+			elseif p.rebound and dir < 0
+				and p.x < self.board:col_center(1) - Rules.pea_rebound_left_cells * self.board.cw then
+				p.dir = 1
 			elseif (p.end_x and p.x >= p.end_x) or p.x > self.board.right + 80
 				or (not p.rebound and p.x < self.board.left - 80) then
 				if p.sun_on_hit then
