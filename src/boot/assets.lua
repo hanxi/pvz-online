@@ -230,7 +230,7 @@ function M.level_need(stage_id, authored, extra_zombies)
 			end
 		end
 	end
-	-- 地面僵尸可能换成泳圈形态，套娃脱甲还会继续换形。提前收齐这些图集和骨架。
+	-- 波次会按地形切换陆地和泳圈形态，套娃脱甲也会换形。
 	if ok_rules and type(Rules.zombies) == "table" then
 		local seen = {}
 		for _, id in ipairs(ids) do
@@ -245,9 +245,12 @@ function M.level_need(stage_id, authored, extra_zombies)
 		for _, id in ipairs(ids) do
 			local def = Rules.zombies[id]
 			add_entity(def and def.water_form)
+			add_entity(Rules.wave_routes.land_forms[id])
 			add_entity(Rules.doll_next[id])
 			add_entity(def and (def.vault_minion or def.dance_minion))
-			if id == "JacksonDriver" then
+			if id == "SuperDriver" then
+				add_entity("DriverZombie")
+			elseif id == "JacksonDriver" then
 				for _, child in ipairs(Rules.jackson_driver_summons) do add_entity(child.kind) end
 			end
 			if id == "MachineNutZombie" then

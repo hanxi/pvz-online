@@ -1,4 +1,5 @@
 
+local Fertilizer = require "tests.lib.adventure_fertilizer"
 local Adventure = require "src.modes.adventure"
 
 -- 只用已选卡、合法落点和已解锁的工具推进整场战斗。
@@ -14,6 +15,10 @@ function M.picks(stage, replay)
 		DoomShroom = true, LilyPad = true, Tanglekelp = true, SmallPuff = true, Jalapeno = true,
 	}
 	local secondary = { SunFlower = true }
+	if stage == 32 and replay then
+		wanted.PeaShooter, wanted.SmallPuff = nil, nil
+		wanted.Cactus, wanted.Magnetshroom = true, true
+	end
 	if stage == 30 or stage == 31 then
 		wanted.PeaShooter, wanted.CherryBomb, wanted.SmallPuff = nil, nil, nil
 		wanted.SeaShroom, wanted.Cactus = true, true
@@ -76,6 +81,13 @@ local function defend(world, stage, replay, secondary)
 					if board:col_center(c) < z.x and world:plant(c, row, "DoomShroom") then return end
 				end
 			end
+			if replay and stage == 32 and z.kind == "KirovZombie" then
+				for col = 2, 7 do
+					if board:col_center(col) >= z.x then break end
+					local plant = world:plant_at(col, row)
+					if plant and plant.kind == "Cactus" and world:plant(col, row, "Magnetshroom") then return end
+				end
+			end
 			local cover
 			for _, p in ipairs(world.plants) do
 				if p.row == row and (p.kind == "Cactus" or p.kind == "LanternCactus") and p.x < z.x then
@@ -99,6 +111,15 @@ local function defend(world, stage, replay, secondary)
 					if (replay or z.x < board:col_center(6)) and hammer(z) then return end
 				end
 				if world.sun < 125 and z.x < board:col_center(6) then return end
+			end
+		end
+	end
+	if replay and stage == 32 and Fertilizer.available(world) then
+		for _, row in ipairs(wet) do
+			for col = 2, 4 do
+				local p = world:plant_at(col, row)
+				if p and p.kind == "LilyPad" and Fertilizer.use(world, col, row) then return end
+				if not p and world:plant(col, row, "LilyPad") then return end
 			end
 		end
 	end

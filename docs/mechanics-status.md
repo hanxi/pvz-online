@@ -29,7 +29,7 @@
 | 种植地形：水路/坚实地面/厚实土壤/空中/可叠种 | `units.lua` + `world.can_plant` | `tests/planting.lua` |
 | 承托层与叠层：睡莲/花盆、南瓜、同层每格一株 | `world.plant` / `place_preplant` | `tests/planting.lua` |
 | 合理密植（小喷菇家族每格 3 株） | `world.can_plant`（`DENSE_MAX`） | `tests/planting.lua` |
-| 僵尸地形：水路僵尸只进水行、地面僵尸可涉水 | `world.pick_zombie_row` / `can_place_zombie` | `tests/zombies.lua` |
+| 常规波次先按派兵计数和清理车保护抽行，再按地形和僵尸种类重选。IZ 保留独立的放置地形检查 | `world.pick_wave_row` / `can_place_zombie` | `tests/modes.lua` / `tests/zombies.lua` |
 | 泳圈形态（普僵/路障/铁桶下水换 `*Duck`，按 `in_water` 播 `swim`/`attack_water`/`drowning`） | `world.spawn_zombie` + `Actors.state_for` | `tests/zombies.lua` / `tests/scenes.lua` / `tests/stream.lua` |
 | 战斗骨架：射手/生产/爆发/墙/载具/辅助 | `units.archetype_of` + `world` | `tests/modes.lua` |
 | 冰豆寒冷/冻结值（10s 移动与攻速减半；10 点/发，满 100 冻 4s、上限逐次 +100 最高 1000、解冻清零；触发冻结的冰豆当次伤害即乘 4） | `world` 的 `apply_cold` / `add_freeze_value` / `projectile_damage` | `tests/mechanics_cold.lua` |

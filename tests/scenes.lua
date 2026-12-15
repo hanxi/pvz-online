@@ -2641,6 +2641,10 @@ do
 			deck.DoomShroom = stage == 22 and not replay
 			if replay then
 				deck.ThreePeater, deck.WallNut, deck.IceShroom = true, nil, nil
+				if stage == 24 then
+					-- 水路保留两张缠绕海草，陆路用地刺拦车，给后排留下输出时间。
+					deck.Caltrop, deck.Squash = true, nil
+				end
 			elseif stage == 24 then
 				deck.Caltrop, deck.PotatoMine = true, nil
 			end

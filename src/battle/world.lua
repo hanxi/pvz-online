@@ -3982,37 +3982,74 @@ function World:pick_zombie_row(kind)
 	return water[self.rng(#water)]
 end
 
-function World:pick_wave_row(kind, counts, reinforcement)
-	local best, fewest, protected = {}, math.huge, true
-	local def = Rules.zombies[kind]
-	-- 泳池的普通波次先筛路线，带泳圈形态的地面僵尸可以分到陆路或水路。
-	local water_only = def and def.water
-	local land_only = self.level.adventure and (self.board.key == "Pool" or self.board.key == "NightPool") and def
-		and not (def.water or def.water_form or def.flying)
-	for row = 1, self.board.rows do
-		local water = (water_only or land_only) and self:row_has_water(row)
-		local flooded = reinforcement and def and not (def.water or def.water_form or def.flying)
-			and self:row_all_water(row)
-		if not (water_only and not water or land_only and water or flooded) then
-			local mower = self.mowers[row]
-			local mower_wave = mower and mower.started_wave
-			local blocked = mower_wave ~= nil and self.next_wave - mower_wave < 3
-			if protected and not blocked then
-				best, fewest, protected = {}, math.huge, false
-			end
-			local count = counts[row] or 0
-			if blocked == protected and count <= fewest then
-				if count < fewest then
-					best, fewest = {}, count
+do
+	local function wave_terrain(board, row)
+		if board:row_is_water(row) then return "water" end
+		-- 原版河道将第 2–4 行标为 River，派兵行类型独立于种植格。
+		if board.key == "River" and row >= 2 and row <= 4 then return "river" end
+		return "land"
+	end
+
+	local function pick_wave_candidate(self, counts, terrain)
+		local best, fewest, protected = {}, math.huge, true
+		for row = 1, self.board.rows do
+			if not terrain or wave_terrain(self.board, row) == terrain then
+				local mower = self.mowers[row]
+				local mower_wave = mower and mower.started_wave
+				local blocked = mower_wave ~= nil and self.next_wave - mower_wave < 3
+				if not (terrain and blocked) then
+					if protected and not blocked then
+						best, fewest, protected = {}, math.huge, false
+					end
+					local count = counts[row] or 0
+					if blocked == protected and count <= fewest then
+						if count < fewest then
+							best, fewest = {}, count
+						end
+						best[#best + 1] = row
+					end
 				end
-				best[#best + 1] = row
 			end
 		end
+		return #best > 0 and best[self.rng(#best)] or nil
 	end
-	if #best == 0 then
-		return self:pick_zombie_row(kind)
+
+	function World:pick_wave_row(kind, counts, explicit_row)
+		local board, routes = self.board, Rules.wave_routes
+		-- 默认先在全场抽一次。指定行覆盖抽样结果，随后共用地形调整。
+		local row = pick_wave_candidate(self, counts)
+		if explicit_row and explicit_row >= 1 and explicit_row <= board.rows then row = explicit_row end
+		local def = Rules.zombies[kind]
+		if not def then return row, kind end
+		local terrain = wave_terrain(board, row)
+		local water = def.wave_water
+		if water == nil then water = def.water end
+		local air = def.wave_air
+		if air == nil then air = def.flying end
+		local land_form = routes.land_forms[kind]
+		local preferred
+		if terrain == "water" and not (water or air or land_form or def.water_form) then
+			preferred = "land"
+		elseif terrain == "river" and def.vehicle then
+			preferred = "land"
+		elseif terrain == "land" and water and not land_form then
+			preferred = "water"
+		end
+		if preferred then
+			row = pick_wave_candidate(self, counts, preferred) or pick_wave_candidate(self, counts)
+		end
+		if kind == "SuperDriver" and not self:has_ice_road(row) then
+			kind = "DriverZombie"
+		elseif kind == "UltimateSwordZombie" then
+			row = board.rows // 2 + 1
+		elseif row == 1 and routes.first_row_aircraft[kind] and board.rows > 1 then
+			row = 1 + self.rng(board.rows - 1)
+		elseif row == 1 and routes.first_row_heavy[kind] then
+			row = pick_wave_candidate(self, counts, "land") or row
+		end
+		if land_form and wave_terrain(board, row) ~= "water" then kind = land_form end
+		return row, kind
 	end
-	return best[self.rng(#best)]
 end
 
 local function wave_health(zombie)
@@ -4027,11 +4064,11 @@ function World:spawn_wave(wave)
 	local board = self.board
 	local entry_x = self.level.adventure and board:col_center(board.cols + 2.6 / 1.35)
 	local health = 0
-	local function spawn(kind, row, x)
-		if self.level.adventure and kind == "SuperDriver" and not self:has_ice_road(row) then
+	local function spawn(kind, row, x, routed)
+		if not routed and self.level.adventure and kind == "SuperDriver" and not self:has_ice_road(row) then
 			kind = "DriverZombie"
 		end
-		if Rules.zombies[kind] and Rules.zombies[kind].water and not self:row_has_water(row) then
+		if not routed and Rules.zombies[kind] and Rules.zombies[kind].water and not self:row_has_water(row) then
 			row = self:pick_zombie_row(kind)
 		end
 		local zombie = self:spawn_zombie(kind, row)
@@ -4042,13 +4079,17 @@ function World:spawn_wave(wave)
 			emit(self, { type = "spawn", kind = zombie.kind, row = row })
 		end
 	end
-	local row_counts = (self.level.wave_pool or wave.reinforcement_start) and {}
+	local native_routes = self.wave_clock or self.level.wave_pool
+	local row_counts = (native_routes or wave.reinforcement_start) and {}
 	for i, kind in ipairs(wave.list) do
 		local row = wave.rows and wave.rows[i]
-		local reinforcement = wave.reinforcement_start and i >= wave.reinforcement_start
-		row = row or ((self.level.wave_pool or reinforcement) and self:pick_wave_row(kind, row_counts, reinforcement)
-			or self:pick_zombie_row(kind))
-		spawn(kind, row)
+		local routed = native_routes or wave.reinforcement_start and i >= wave.reinforcement_start
+		if routed then
+			row, kind = self:pick_wave_row(kind, row_counts, row)
+		else
+			row = row or self:pick_zombie_row(kind)
+		end
+		spawn(kind, row, nil, routed)
 		if row_counts then
 			row_counts[row] = (row_counts[row] or 0) + 1
 		end

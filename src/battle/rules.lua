@@ -880,6 +880,22 @@ Rules.mower = {
 		FootballBoss = true, UltimateFootballDrownBoss = true,
 	},
 }
+Rules.wave_routes = {
+	land_forms = {},
+	first_row_aircraft = {
+		KirovZombie = true, LevatationZombie = true, SuperKirov = true,
+		SuperLevatation = true, MachineLevatation = true,
+		Kirov_a = true, Kirov_b = true, Kirov_c = true,
+	},
+	first_row_heavy = {
+		Gargantuar = true, RedGargantuar = true, IronGargantuar = true, IronRedGargantuar = true,
+		SuperGargantuar = true, UltimateGargantuar = true, UltimateKirovZombie = true,
+		ArmedGargantuar = true, UltimateGoldGargantuar = true,
+	},
+}
+for kind, def in pairs(Rules.zombies) do
+	if def.water_form then Rules.wave_routes.land_forms[def.water_form] = kind end
+end
 Rules.zombie_attack_range = 26
 Rules.doll_next = { DollDiamond = "DollGold", DollGold = "DollSilver", DollSilver = "ConeZombie" }
 Rules.magnet_fusions = {

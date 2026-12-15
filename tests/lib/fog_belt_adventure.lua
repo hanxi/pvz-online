@@ -2,10 +2,17 @@ local Fertilizer = require "tests.lib.adventure_fertilizer"
 local Host = require "src.battle.host"
 local rows = { 2, 5, 1, 6, 3, 4 }
 local dry = { 2, 5, 1, 6 }
+local outer_first = { 6, 1, 5, 2, 4, 3 }
+local outer_dry = { 6, 1, 5, 2 }
 local wet = { 3, 4 }
 local first_round_cattails = { 4, 3 }
+local rear_columns = { 1, 2, 4, 5, 6, 7, 8, 9 }
+local replay_columns = { 2, 4, 5, 6, 7, 8, 9 }
 local function defend(w, replay)
 	local board = w.board
+	-- 外侧路线只能从一侧获得杨桃支援，首周目优先在后排补足火力。
+	local rows = replay and rows or outer_first
+	local dry = replay and dry or outer_dry
 	local front, pressure, miners = {}, {}, {}
 	local flying, close, close_count, balloon = 0, 0, 0, false
 	local hammer_target, hammer_value
@@ -99,6 +106,16 @@ local function defend(w, replay)
 			if p and p.kind == "SeaShroom" and w:plant(col, row, "Magnetshroom") then return end
 		end
 	end
+	if not replay then
+		for _, row in ipairs(dry) do
+			local z = front[row]
+			if w.mowers[row].used and z and z.x < board:col_center(8) then
+				local p = w:plant_at(1, row)
+				if not p and w:plant(1, row, "StarFruit") then return end
+				if p and p.kind == "StarFruit" and w:plant(1, row, "Pumpkin") then return end
+			end
+		end
+	end
 	for _, row in ipairs(dry) do
 		local miner = miners[row]
 		if miner and miner.x < board:col_center(4) then
@@ -137,7 +154,7 @@ local function defend(w, replay)
 			end
 		end
 	end
-	for _, col in ipairs({ 2, 4, 5, 6, 7, 8, 9 }) do
+	for _, col in ipairs(replay and replay_columns or rear_columns) do
 		for _, row in ipairs(rows) do
 			local p = w:plant_at(col, row)
 			if not p or p.kind == "LilyPad" then

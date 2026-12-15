@@ -45,6 +45,21 @@ function M.defend_pick_stage(w, stage)
 	local kelp_secondary = submarine_replay and 7 or nil
 	local board = w.board
 	local nearest, pressure = threats_by_row(w)
+	if submarine_replay and Fertilizer.available(w) then
+		for _, row in ipairs(water_rows) do
+			local count = 0
+			for _, p in ipairs(w.plants) do
+				if p.kind == "CattailPlant" and p.row == row then count = count + 1 end
+			end
+			if count < 2 then
+				for col = 3, 5 do
+					local p = w:plant_at(col, row)
+					if p and p.kind == "LilyPad" and Fertilizer.use(w, col, row) then return end
+					if not p and w:plant(col, row, "LilyPad") then return end
+				end
+			end
+		end
+	end
 	if submarine_replay then
 		-- 割草机已经用完的行先救场，再补其他行的阳光生产。
 		for row = 1, 6 do

@@ -381,6 +381,9 @@ local function project_zombie(id, z)
 		-- 「地面」僵尸可以涉水（原版就是涉水/泳圈形态），「空中」不受地形限制。
 		-- 「地面、水路」这种双地形（究极小鬼快艇）按不限制处理。
 		water = z.environment == "水路" or id == "SnowDolphinrider",
+		-- 派兵查 TypeMgr 的客户端类别。水路卡限制和飞行战斗状态仍走各自的定义。
+		wave_water = z.categories and has_tag(z.categories, "WaterZombie"),
+		wave_air = z.categories and has_tag(z.categories, "IsAirZombie"),
 		-- 泳圈形态：客户端 waterForm 把普僵/路障/铁桶下水换成 *Duck（更快、带泳圈骨架）；
 		-- 指向自己的条目（究极僵尸等）不换形。这不是“能不能下水”的许可表。
 		water_form = (z.waterForm and z.waterForm ~= "Nothing" and z.waterForm ~= id) and z.waterForm or nil,

@@ -558,6 +558,68 @@ do
 		check("常规泳池波次选择合法路线并在入水时切换形态 " .. kind,
 			pool:row_all_water(row) == (not dry) and z.kind == expected)
 	end
+	do
+		local routed = World.new(assert(Adventure.plan(24, 23, { 1, 37 })))
+		local draws = {}
+		local function choose(...)
+			local picks = { ... }
+			draws = {}
+			routed.rng = function(n)
+				draws[#draws + 1] = n
+				return picks[#draws] or 1
+			end
+		end
+		choose(3, 2)
+		local row = routed:pick_wave_row("FootballZombie", {})
+		check("陆路僵尸先从六路抽中水路，再按四条陆路重抽", row == 2 and table.concat(draws, ",") == "6,4")
+		choose(3)
+		row = routed:pick_wave_row("NormalZombie", {})
+		check("能切换泳圈的普僵保留初抽水路", row == 3 and table.concat(draws, ",") == "6")
+		choose(1)
+		local land
+		row, land = routed:pick_wave_row("ZombieDuck", {})
+		check("鸭子普僵抽中陆路时还原为陆地形态", row == 1 and land == "NormalZombie"
+			and table.concat(draws, ",") == "6")
+
+		routed.next_wave = 6
+		routed.mowers[3].started_wave, routed.mowers[4].started_wave = 5, 5
+		choose(1, 2)
+		routed:spawn_wave { list = { "SnorkleZombie" } }
+		local swimmer = routed.zombies[1]
+		check("两条水路均受保护时回退到全场未保护路线，只派出一次", swimmer
+			and swimmer.row == 2 and swimmer.kind == "SnorkleZombie" and table.concat(draws, ",") == "4,4")
+		routed.mowers[3].started_wave, routed.mowers[4].started_wave = nil, nil
+		routed.mowers[2].started_wave = routed.next_wave - 1
+		choose(1, 1)
+		row = routed:pick_wave_row("KirovZombie", {})
+		check("飞艇抽中首行后从余下各行重抽", row == 2 and table.concat(draws, ",") == "5,5")
+		routed.mowers[2].started_wave = nil
+		choose(1, 3)
+		row = routed:pick_wave_row("Gargantuar", { [1] = 1 }, 1)
+		check("指定首行的巨人仍按本波计数重选陆路", row == 6 and table.concat(draws, ",") == "5,3")
+		choose(3)
+		local sled
+		row, sled = routed:pick_wave_row("SuperDriver", {}, 2)
+		check("无冰道时雪橇冰车在派兵时换成普通雪橇车", row == 2 and sled == "DriverZombie")
+		routed:set_feature(3, 2, "ice", 10, true)
+		choose(3)
+		row, sled = routed:pick_wave_row("SuperDriver", {}, 2)
+		check("有冰道时保留雪橇冰车", row == 2 and sled == "SuperDriver")
+		choose(1, 1, 1)
+		routed.zombies = {}
+		routed:spawn_wave { list = { "SnorkleZombie", "NormalZombie" } }
+		check("本波计数登记到调整后的实际派兵行", routed.zombies[1].row == 3 and routed.zombies[2].row == 1
+			and table.concat(draws, ",") == "6,2,5")
+
+		routed = World.new(assert(Build.plan(1323)))
+		choose(1, 2)
+		row = routed:pick_wave_row("DriverZombie", {}, 3)
+		check("第 1323 关载具抽中河道中间三行时重抽两条岸路", row == 5
+			and table.concat(draws, ",") == "5,2")
+		choose(3)
+		row = routed:pick_wave_row("DriverZombie", {}, 1)
+		check("第 1323 关载具可留在首行岸路", row == 1 and table.concat(draws, ",") == "5")
+	end
 	local final = pool.level.waves[#pool.level.waves]
 	pool.zombies, pool.next_wave = {}, #pool.level.waves
 	pool:spawn_wave(final)

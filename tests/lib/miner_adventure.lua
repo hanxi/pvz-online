@@ -18,6 +18,7 @@ function M.picks(stage, replay)
 		wanted.Jalapeno = true
 		if stage == 33 or stage == 34 then wanted.IceShroom = true end
 	end
+	if replay and stage == 33 then wanted.FumeShroom, wanted.Jalapeno = nil, true end
 	if stage == 35 then
 		wanted.Blover = nil
 		wanted.Cactus, wanted.Magnetshroom = true, true
@@ -91,6 +92,11 @@ function M.defense(w, stage, replay)
 				and (not exposed or z.x < exposed.x) then exposed = z end
 		end
 		if exposed and (whales or miner_replay or stage == 35) then
+			if miner_replay and exposed.x < board:col_center(3.8) then
+				for col = 1, board.cols do
+					if w:plant(col, exposed.row, "Jalapeno") then return end
+				end
+			end
 			if exposed.x < board:col_center(2.7) and hammer(exposed) then return end
 			local col = (exposed.x - board.left) // board.cw
 			if w:plant(col, exposed.row, "Tanglekelp") then return end
