@@ -281,7 +281,7 @@ do
 end
 
 do
-	-- 跨行弹道的 y 必须跟着行走；只改 row 不改 y 会让三发叠在同一高度。
+	-- 三发先共用枪口高度，再在物理步中分别向目标行偏转。
 	local w = world({ "ThreePeater" })
 	H.plant(w, "ThreePeater", 2, 3)
 	z(w, "NormalZombie", 2, 8)
@@ -295,13 +295,13 @@ do
 	end
 	local y_of = {}
 	for _, p in ipairs(w.projectiles) do
-		y_of[p.row] = p.y
+		y_of[p.row] = p
 	end
 	H.check("三发覆盖 2/3/4 行", y_of[2] and y_of[3] and y_of[4],
 		tostring(#w.projectiles))
+	w:update_projectiles(0.02)
 	H.check("跨行弹道高度按行错开",
-		y_of[2] and y_of[3] and y_of[4] and y_of[2] ~= y_of[3] and y_of[3] ~= y_of[4],
-		tostring(y_of[2]) .. "/" .. tostring(y_of[3]) .. "/" .. tostring(y_of[4]))
+		y_of[2] and y_of[3] and y_of[4] and y_of[2].y < y_of[3].y and y_of[3].y < y_of[4].y)
 end
 
 do
@@ -310,6 +310,8 @@ do
 		local plant = H.plant(w, "ThreePeater", 2, row)
 		local side = row == 1 and 2 or 5
 		local target = z(w, "NormalZombie", side, 8)
+		H.check("三线首轮索敌倒计时在 0.3 至 1.2 秒内 " .. row, plant.timer >= 0.3 and plant.timer <= 1.2)
+		plant.timer = 0
 		H.tick(w, 1 / 60)
 		H.check("相邻行触发三线射击准备 " .. row, plant.anim == "shoot" and #w.projectiles == 0)
 		H.tick(w, 27 / 60)
@@ -321,11 +323,13 @@ do
 		local pea = w.projectiles[2]
 		local distance = pea and math.abs(pea.y - w.projectiles[1].y) or math.huge
 		if pea then
-			local unit = w.board.cw / 1.35
-			local muzzle_y = w.projectiles[1].y + unit * 0.1
+			local unit = w.board.ch / 1.45
+			local muzzle_y = plant.y - 0.62123 * unit
 			local lane_y = w.board:row_bottom(side) - unit
 			H.near("侧线豌豆从本行枪口起飞并向相邻行偏转 " .. row, pea.y,
-				muzzle_y + (lane_y - muzzle_y) * (6 / 60))
+				muzzle_y + (lane_y - muzzle_y) * (6 * 0.02))
+			H.near("主线枪口相对侧线向右 0.1 单位 " .. row,
+				(w.projectiles[1].x - pea.x) * 1.35 / w.board.cw, 0.1)
 		end
 		H.tick(w, 11 / 60)
 		H.check("补发前一帧只有两颗，侧线豌豆已偏向相邻行 " .. row,
@@ -344,6 +348,45 @@ do
 	local behind = z(w, "NormalZombie", 1, 3)
 	behind.x = plant.x - 1
 	H.check("三线不被贴在身后的僵尸触发", not w:fire_projectile(plant, Rules.plants.ThreePeater))
+end
+
+do
+	local w = H.world({ scene = "Pool", deck = { "ThreePeater" } })
+	local plant = H.plant(w, "ThreePeater", 3, 1)
+	local zombie = z(w, "NormalZombie", 2, 10)
+	local ux, uy = w.board.cw / 1.35, w.board.ch / 1.45
+	zombie.x = w:thrower_vision_x() + 0.01 * ux
+	H.check("三线侧行的索敌使用原版右边界", not w:fire_projectile(plant, Rules.plants.ThreePeater))
+	zombie.x = zombie.x - 0.02 * ux
+	H.check("刚进入三线索敌上限就能起手", w:fire_projectile(plant, Rules.plants.ThreePeater))
+	w:fire_projectile(plant, Rules.plants.ThreePeater, "volley")
+	local shot = w.projectiles[2]
+	w.projectiles = { shot }
+	zombie.x = shot.x + 0.82 * ux
+	local same_row = z(w, "NormalZombie", 1, 3)
+	same_row.x = zombie.x
+	local x = shot.x
+	H.near("侧弹从原版枪口横坐标离手", (x - plant.x) / ux, 0.27692)
+	H.near("侧弹离手时与主弹同高", (plant.y - shot.y) / uy, 0.62123)
+	w:update_projectiles(1 / 60)
+	H.check("未到全局物理步时侧弹仍在枪口", shot.x == x and hp_lost(zombie) == 0)
+	w:update_projectiles(1 / 60)
+	H.check("侧弹在近身框接触时命中指定行，早于半行阈值",
+		hp_lost(zombie) == 20 and hp_lost(same_row) == 0 and #w.projectiles == 0
+		and math.abs(shot.y - (w.board:row_bottom(2) - uy)) > w.board.ch / 2)
+end
+
+do
+	local w = H.world({ scene = "Roof", deck = { "ThreePeater" } })
+	local plant = w:place_preplant { id = "ThreePeater", col = 1, row = 3 }
+	w:fire_projectile(plant, Rules.plants.ThreePeater, "volley")
+	local side = w.projectiles[2]
+	local start_x = side.x
+	w:update_projectiles(11 * 0.02)
+	H.check("坡面第 11 个物理步后主弹和侧弹均未落地", #w.projectiles == 3)
+	H.near("屋顶侧弹 11 个物理步前进 1.32 Unity 单位", (side.x - start_x) * 1.35 / w.board.cw, 1.32)
+	w:update_projectiles(0.02)
+	H.check("三线主弹和侧弹在坡面的第 12 个物理步落地", #w.projectiles == 0)
 end
 
 H.section("水草弹")
@@ -1101,7 +1144,7 @@ do
 	local w = world({ "Melonpult" })
 	H.plant(w, "Melonpult", 2, 3)
 	local same = z(w, "NormalZombie", 3, 5)
-	local adj = z(w, "NormalZombie", 4, 5)
+	local adj = z(w, "NormalZombie", 2, 5)
 	H.tick(w, 4.0)
 	H.check("落点本行受伤", hp_lost(same) > 0)
 	H.check("落点邻行溅射", hp_lost(adj) > 0)
@@ -1767,7 +1810,8 @@ do
 	local w = H.world({ scene = "Day", deck = { "Melonpult" } })
 	local melon = H.plant(w, "Melonpult", 3, 2)
 	local primary = z(w, "DoorZombie", 2, 6)
-	local nearby = z(w, "DoorZombie", 3, 6)
+	local nearby = z(w, "DoorZombie", 1, 6)
+	local below = z(w, "NormalZombie", 3, 6)
 	local distant = z(w, "NormalZombie", 4, 6)
 	local armor = primary.armor2_hp
 	primary.freeze_timer = 4
@@ -1778,13 +1822,15 @@ do
 	local shot = w.projectiles[1]
 	for _ = 1, 45 do w:update_projectiles(1 / 60) end
 	local middle_y = (shot.start_y + shot.arc_target.y) / 2
-	H.near("西瓜半程高度按 4.1 重力积分", (middle_y - shot.y) / w.board.ch, 9.81 * 1.5 * 1.5 ^ 2 / (8 * 1.56))
+	H.near("五行草坪按 1.67 单位行距换算西瓜半程高度",
+		(middle_y - shot.y) / w.board.ch, 9.81 * 1.5 * 1.5 ^ 2 / (8 * 1.67))
 	H.eq("弹道过顶点时主目标未受伤", primary.hp, primary.max_hp)
 	for _ = 46, 90 do w:update_projectiles(1 / 60) end
 	H.check("西瓜在飞行时间结束前碰撞，铁门和本体各承受 80 点伤害",
 		shot.progress < 1 and hp_lost(primary) == 160 and primary.armor2_hp == armor - 80)
-	H.check("相邻行的铁门和本体各承受 26 点溅射",
+	H.check("碰撞框进入爆圈的上方铁门和本体各承受 26 点溅射",
 		hp_lost(nearby) == 52 and nearby.armor2_hp == armor - 26)
+	H.eq("五行草坪下方相邻行的普僵碰撞框仍在这次爆圈外", hp_lost(below), 0)
 	H.eq("两行以外不受溅射", distant.hp, distant.max_hp)
 	local hits = H.events(w, "hit")
 	H.check("直击和溅射只产生一次西瓜破碎特效",
@@ -1798,11 +1844,11 @@ for _, reinforced in ipairs({ false, true }) do
 	end
 	local melon = w:place_preplant { id = "Melonpult", col = 3, row = 2 }
 	local primary = z(w, "NormalZombie", 2, 6)
-	local friendly = z(w, "NormalZombie", 3, 6)
+	local friendly = z(w, "NormalZombie", 1, 6)
 	friendly.charmed = true
 	local victims = {}
 	for i = 1, 25 do
-		victims[i] = z(w, "NormalZombie", 3, 6)
+		victims[i] = z(w, "NormalZombie", 1, 6)
 	end
 	primary.freeze_timer = 4
 	w:fire_projectile(melon, Rules.plants.Melonpult)
@@ -1856,7 +1902,7 @@ do
 	local w = world()
 	local melon = w:place_preplant { id = "WinterMelon", col = 3, row = 2 }
 	local primary = z(w, "DoorZombie", 2, 6)
-	local nearby = z(w, "NormalZombie", 3, 6)
+	local nearby = z(w, "NormalZombie", 1, 6)
 	primary.freeze_value, nearby.freeze_value = 50, 95
 	nearby.red_heat = true
 	w:fire_projectile(melon, Rules.plants.WinterMelon)
@@ -1879,7 +1925,7 @@ for _, reinforced in ipairs({ false, true }) do
 	primary.freeze_timer = 4
 	local victims = {}
 	for i = 1, 26 do
-		victims[i] = z(w, "NormalZombie", 3, 6)
+		victims[i] = z(w, "NormalZombie", 1, 6)
 		victims[i].freeze_timer = 4
 	end
 	w:fire_projectile(melon, Rules.plants.WinterMelon)
@@ -1901,7 +1947,7 @@ do
 	local w = world()
 	local melon = w:place_preplant { id = "WinterMelon", col = 3, row = 2 }
 	local primary = z(w, "NormalZombie", 2, 6)
-	local nearby = z(w, "NormalZombie", 3, 6)
+	local nearby = z(w, "NormalZombie", 1, 6)
 	primary.hp, primary.red_heat = 110, true
 	w:fire_projectile(melon, Rules.plants.WinterMelon)
 	w:update_projectiles(1.5)

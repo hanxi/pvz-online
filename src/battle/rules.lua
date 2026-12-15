@@ -19,7 +19,6 @@ local TUNED_PLANTS = {
 	TwinFlower = { sun = 25, interval = 20, first = 7 },
 	SunNut = { sun = 25, interval = 15, first = 15 },
 	WallNut = { cost = 50, cd = 30, hp = 4000 },
-	ThreePeater = { first = 0 },
 	CherryBomb = { cost = 150, cd = 50, hp = 300, explode = 1800, fuse = 1.2 },
 	SnowPea = {
 		cost = 175, cd = 7.5, hp = 300, dmg = 20, interval = 1.5,
@@ -261,7 +260,12 @@ Rules.catapult = {
 	-- CataUpdate 在僵尸右边界外推量 2.35 单位的基础上回退 2 单位。
 	start_offset = 0.35 / 1.35,
 }
-Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }
+Rules.threepeater = {
+	release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1,
+	-- 4920 的出弹事件采样 Shoot，相对 Shadow 换算到 Unity 单位。
+	muzzle_x = 0.27692, muzzle_y = 0.62123, straight_offset = 0.1,
+	extra_x = 0.35278, extra_y = 0.62503, side_height = 1,
+}
 do
 	-- 等到动画回调时才出弹。片段事件已按常速播放倍率换算为逻辑帧。
 	local single = { 20 }

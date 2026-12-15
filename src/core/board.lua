@@ -129,7 +129,8 @@ function Board:screen_y(x, y)
 end
 
 function Board:unity_row_height()
-	return (self.key == "Roof" or self.rows == 6) and 1.45 or 1.56
+	-- GetBoxYFromRow 用 1.45 换算屋顶和六路，其余场地用 1.67。
+	return (self.key == "Roof" or self.rows == 6) and 1.45 or 1.67
 end
 
 function Board:roof_land_height(x)

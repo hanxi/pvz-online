@@ -1083,7 +1083,7 @@ do
 	local spikes = H.plant(w, "Caltrop", 7, 3)
 	local plant = H.plant(w, "SunFlower", 6, 3)
 	local jack = H.spawn(w, "JackboxZombie", 3)
-	jack.x, jack.jackbox_timer, jack.bite_speed = above.x + 1.72 * w.board.cw, 1 / 60, 1
+	jack.x, jack.jackbox_timer, jack.bite_speed = above.x + 1.70 * w.board.cw, 1 / 60, 1
 	H.tick_once(w)
 	H.tick(w, 65 / 60)
 	H.check("玩偶匣的偏高爆心擦到上排坚果，保留下排等距坚果", above._removed and not below._removed)

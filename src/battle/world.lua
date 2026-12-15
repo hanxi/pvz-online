@@ -335,7 +335,7 @@ function World:init_sun_production(plant)
 end
 
 function World:initial_plant_attack_timer(kind, def)
-	if Rules.pea_shot_frames[kind] then
+	if Rules.pea_shot_frames[kind] or kind == "ThreePeater" then
 		return def.interval * (0.2 + (self.plant_shoot_rng(601) - 1) / 1000)
 	end
 	return def.first or def.interval or 0
@@ -3151,7 +3151,7 @@ end
 function World:spread_red_heat(source)
 	emit(self, { type = "explode", x = source.x, y = source.y })
 	local radius = Rules.red_heat.radius
-	local y = source.y - Rules.red_heat.center_above_foot * self.board.ch / 1.56
+	local y = source.y - Rules.red_heat.center_above_foot * self.board.ch / self.board:unity_row_height()
 	for i = 1, #self.zombies do
 		local target = self.zombies[i]
 		if hostile(target) and not target.flying and not target.underground and not target.bungi_timer then
@@ -3200,7 +3200,7 @@ function World:zombie_body_distance_sq(x, y, zombie)
 	local cx = zombie.x + box[1] * unit * (zombie.flip and -1 or 1)
 	local cy = zombie.y - (box[2] - box[5]) * unit - (zombie.flying and 26 * scale or 0)
 	local dx = math.max(0, math.abs(x - cx) - box[3] * unit / 2) * 1.35 / board.cw
-	local dy = math.max(0, math.abs(y - cy) - box[4] * unit / 2) * 1.56 / board.ch
+	local dy = math.max(0, math.abs(y - cy) - box[4] * unit / 2) * board:unity_row_height() / board.ch
 	return dx * dx + dy * dy
 end
 
@@ -3321,7 +3321,7 @@ local function target_in_row(self, row, x, def, min_x)
 	return false
 end
 
-function World:pea_has_target(plant, def)
+function World:pea_has_target(plant, def, row_gap)
 	-- 平射和投手的默认右边界来自同一块棋盘。
 	local max_x = self:thrower_vision_x()
 	local sight = flat_range(self, plant.x, def, def.sight_cells or def.range_cells, false)
@@ -3329,7 +3329,7 @@ function World:pea_has_target(plant, def)
 		max_x = math.min(max_x, plant.x + self.board.cw * sight)
 	end
 	for _, zombie in ipairs(self.zombies) do
-		if zombie.row == plant.row and zombie.x < max_x
+		if math.abs(zombie.row - plant.row) <= (row_gap or 0) and zombie.x < max_x
 			and (def.projectile == "split" or zombie.x > plant.x)
 			and flat_target(self, zombie, def.air_target) then
 			return true
@@ -5205,6 +5205,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			end_x = range and plant.x + self.board.cw * range,
 			-- 跨行弹道要跟着目标行走：只改 row 不改 y 会把三发豌豆叠在同一行。
 			y = opts.y or (self.board:row_bottom(row) + muzzle_dy),
+			contact_y = opts.contact_y,
 			dmg = opts.dmg or def.dmg,
 			slow = def.slow,
 			-- 冰豆每次命中累计 10 点冻结值；其他弹道不参与。
@@ -5223,6 +5224,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			arc_target = opts.arc_target,
 			target_x = opts.target_x,
 			threepeater_y = opts.threepeater_y,
+			threepeater = opts.threepeater,
 			homing = opts.homing,
 			cattail_target = opts.cattail_target,
 			magnetic = plant.kind == "MagnetCactus" or plant.kind == "MagnetStar",
@@ -5420,31 +5422,29 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			fired = add(plant.row, options) ~= nil
 		end
 	elseif plant.kind == "ThreePeater" then
-		local unit = self.board.cw / 1.35
-		if phase == "extra" then
-			add(plant.row, { x_offset = unit * 0.1 })
-			return true
-		elseif phase == "volley" then
-			add(plant.row)
+		local board, timing = self.board, Rules.threepeater
+		if phase == "extra" or phase == "volley" then
+			local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+			local extra = phase == "extra"
+			local x = plant.x + (extra and timing.extra_x or timing.muzzle_x + timing.straight_offset) * ux
+			local y = board:physics_y(plant.x, plant.y) - (extra and timing.extra_y or timing.muzzle_y) * uy
+			add(plant.row, { x = x, y = y - board:physics_y(x, 0), contact_y = y, threepeater = "straight" })
+			if extra then return true end
+			local side_x = plant.x + timing.muzzle_x * ux
 			for row = plant.row - 1, plant.row + 1, 2 do
-				if row >= 1 and row <= self.board.rows then
-					add(row, { y = my + unit * 0.1, threepeater_y = self.board:row_bottom(row) - unit })
+				if row >= 1 and row <= board.rows then
+					add(row, { x = side_x, y = y - board:physics_y(side_x, 0), contact_y = y, threepeater = "side" })
 				else
-					plant.threepeater_extra_at = self.time + Rules.threepeater.extra
+					plant.threepeater_extra_at = self.time + timing.extra
 				end
 			end
-			emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my })
+			emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = x, y = y - board:physics_y(x, 0) })
 			return true
 		end
-		if plant.threepeater_shot_at then
-			return false
-		end
-		for row = math.max(1, plant.row - 1), math.min(self.board.rows, plant.row + 1) do
-			if target_in_row(self, row, plant.x, def, plant.x + 1e-9) then
-				plant.threepeater_shot_at = self.time + Rules.threepeater.release
-				plant.anim, plant.anim_timer = "shoot", Rules.threepeater.shoot_exit
-				return true
-			end
+		if not plant.threepeater_shot_at and self:pea_has_target(plant, def, 1) then
+			plant.threepeater_shot_at = self.time + timing.release
+			plant.anim, plant.anim_timer = "shoot", timing.shoot_exit
+			return true
 		end
 		return false
 	elseif proj == "multi" then
@@ -6697,7 +6697,7 @@ function World:update_plants(dt)
 			end
 			plant.timer = plant.timer - dt
 			if plant.timer <= 1e-9 then
-				plant.timer = plant.timer + def.interval * (0.95 + (self.rng(1001) - 1) / 10000)
+				plant.timer = def.interval * (0.95 + (self.plant_shoot_rng(1001) - 1) / 10000)
 				self:fire_projectile(plant, def)
 			end
 		elseif plant.kind == "LanternCactus" then
@@ -6868,6 +6868,7 @@ do
 			shot.id, shot.kind, shot.dmg = self.next_id, "firepea", projectile.dmg + 20
 			shot.x, shot.y, shot.row = torch.x, self.board:row_bottom(torch.row) - unit, torch.row
 			shot.threepeater_y = nil
+			shot.threepeater = nil
 			shot.contact_y = nil
 			shot.hits = nil
 			if shot.roof_height then
@@ -6965,6 +6966,25 @@ do
 			end
 		end
 		return hit, first
+	end
+
+	function World:threepeater_contact(shot, to_x, to_y)
+		local board = self.board
+		local box = Rules.flat_pea_boxes[shot.kind]
+		local half_w = box[1] * board.cw / 2.7
+		local half_h = box[2] * board.ch / board:unity_row_height() / 2
+		local x, y = shot.x, shot.contact_y
+		local dx, dy = to_x - x, to_y - y
+		local ice, first = self:plant_ice_contact(shot.row, x, y, to_x, to_y, half_w, half_h)
+		local target
+		-- 主弹和侧弹都要求同行，命中时刻由碰撞框实际接触决定。
+		for _, zombie in ipairs(self.zombies) do
+			if zombie.row == shot.row and flat_target(self, zombie, false) then
+				local at = box_entry(x, y, dx, dy, half_w, half_h, self:zombie_collision_box(zombie))
+				if at and (not first or at < first) then target, ice, first = zombie, nil, at end
+			end
+		end
+		return target, ice, first or 1
 	end
 
 	function World:three_spike_contact(shot, from_x, from_y)
@@ -7722,6 +7742,45 @@ local function hit_rolling_ball(self, p, x, y, to_x, to_y)
 	return false
 end
 
+function World:update_threepeater_projectile(shot, row, steps)
+	local board, timing = self.board, Rules.threepeater
+	local step = Rules.roof_pea.physics_step
+	local dx = shot.flat_speed * step
+	for _ = 1, steps do
+		local x, y, display_y = shot.x, shot.contact_y, shot.y
+		if shot.roof_height and board:roof_land_height(x) < 0 then
+			shot.roof_height = shot.roof_height - dx * 1.35 / board.cw * Rules.roof_pea.rise_per_unit
+			if shot.roof_height < -1e-9 then return true end
+		end
+		local to_x, to_y = math.min(x + dx, shot.end_x or math.huge), y
+		if shot.threepeater == "side" then
+			local lane_y = board:physics_y(x, board:row_bottom(shot.row))
+				- timing.side_height * board.ch / board:unity_row_height()
+			to_y = y + (lane_y - y) * dx * 1.35 / board.cw
+		end
+		local target, ice, at = self:threepeater_contact(shot, to_x, to_y)
+		shot.x = x + (to_x - x) * at
+		shot.contact_y = y + (to_y - y) * at
+		shot.y = shot.contact_y - board:physics_y(shot.x, 0)
+		if hit_rolling_ball(self, shot, x, display_y, shot.x, shot.y)
+			or self:pass_torchwood(shot, row, x, shot.x, 1) then return true end
+		if target then
+			if shot.kind == "firepea" then
+				hit_firepea(self, shot, target)
+			else
+				damage_zombie(self, target, projectile_damage(shot, target), shot.kind, false, shot)
+			end
+			return true
+		elseif ice then
+			self:damage_plant_ice(ice, shot.dmg)
+			emit(self, { type = "hit", kind = shot.kind, x = shot.x, y = shot.y })
+			return true
+		end
+		if shot.x > board.right + 80 or shot.x == shot.end_x then return true end
+	end
+	return false
+end
+
 local function move_cannon_projectile(board, p, progress)
 	local elapsed = progress * p.travel
 	if elapsed < CANNON_ASCENT_TIME - 1e-9 then
@@ -7833,13 +7892,18 @@ function World:update_projectiles(dt)
 	local physics_phase = self.projectile_physics_time
 	local elapsed = physics_phase + dt
 	local step = Rules.zombie_physics_step
-	self.projectile_physics_time = math.max(0, elapsed - ((elapsed + 1e-9) // step) * step)
+	local physics_steps = (elapsed + 1e-9) // step
+	self.projectile_physics_time = math.max(0, elapsed - physics_steps * step)
 	for i = #self.projectiles, 1, -1 do
 		local p = self.projectiles[i]
 		local dir = p.dir or 1
 
 		if p.reflect_wait then
 			if self:update_reflected_basketball(p, dt) then
+				table.remove(self.projectiles, i)
+			end
+		elseif p.threepeater then
+			if self:update_threepeater_projectile(p, plant_rows[p.row], physics_steps) then
 				table.remove(self.projectiles, i)
 			end
 		elseif p.kind == "three_spike" then
@@ -10852,6 +10916,7 @@ function World:hash()
 		mix(q(p.x))
 		if p.flat_speed then mix(q(p.flat_speed)) end
 		if p.contact_y then mix(q(p.contact_y)) end
+		if p.threepeater then mix(code_of(p.threepeater)) end
 		if p.zombie_pea then
 			mix(code_of(p.zombie_pea))
 			mix(p.zombie_bullet and 1 or 0)

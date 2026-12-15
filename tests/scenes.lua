@@ -2248,7 +2248,8 @@ do
 					end
 				end
 			end
-		elseif pole_guard == "rescue" then
+		end
+		if pole_guard then
 			-- 优先处理已经用完割草机的行，冻结可以种在其他行的空位。
 			for _, row in ipairs(rows) do
 				local z = nearest[row]
