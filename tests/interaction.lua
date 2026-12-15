@@ -61,6 +61,51 @@ do
 	H.check("冷却结束可再移", w:can_move_plant(4, 2, 5, 1) == true)
 end
 
+H.section("浮空层种植和手套冷却")
+do
+	local w = H.world({ scene = "Day", deck = { "SunFlower" }, glove_cd = 9 })
+	local flower = H.plant(w, "SunFlower", 2, 1)
+	local floating = w:place_preplant { id = "BloverUmbrella", col = 4, row = 1 }
+	local sun, cd = w.sun, w:cooldown_left("SunFlower")
+	flower.hp = 123
+	H.check("手套能将普通植物移到浮空伞下，保留韧性和卡牌状态",
+		w:move_plant(2, 1, 4, 1) and w:plant_at(2, 1) == nil and w:plant_at(4, 1) == floating
+		and floating.on == flower and flower.occupant == floating and flower.hp == 123
+		and w.sun == sun and w:cooldown_left("SunFlower") == cd and w.glove_timer == 9)
+end
+
+for _, case in ipairs({
+	{ "BloverUmbrella", "Day", 1 },
+	{ "Pot", "Roof", 1 },
+	{ "LilyPad", "Pool", 3 },
+	{ "SmallPuff", "Night", 1 },
+}) do
+	local w = H.world({ scene = case[2], deck = { case[1] }, glove_cd = 9 })
+	local source = H.plant(w, case[1], 2, case[3])
+	H.check("手套可移动 " .. case[1], w:move_plant(2, case[3], 4, case[3])
+		and w:plant_at(4, case[3]) == source)
+	H.eq(case[1] .. " 移动后的实际手套冷却", w.glove_timer, case[1] == "SmallPuff" and 9 or 3)
+	if case[1] == "BloverUmbrella" then
+		for _ = 1, 179 do H.tick_once(w) end
+		H.check("第 179 帧仍不能再次移动", not w:can_move_plant(4, case[3], 2, case[3]))
+		H.tick_once(w)
+		H.check("第 180 帧手套恢复可用", w:can_move_plant(4, case[3], 2, case[3]))
+	end
+end
+
+do
+	local level = H.level({ scene = "Roof", deck = { "Pot", "SunFlower", "WallNut" } })
+	level.roof_rules, level.adventure = true, true
+	local w = require("src.battle.world").new(level)
+	local floating = w:place_preplant { id = "BloverUmbrella", col = 4, row = 1 }
+	H.check("屋顶浮空伞下仍须垫花盆", not w:can_plant(4, 1, "SunFlower"))
+	H.check("屋顶浮空伞下可以补花盆并种向日葵",
+		w:plant(4, 1, "Pot") and w:plant(4, 1, "SunFlower"))
+	H.check("浮空层下的向日葵可融合，保留花盆及原浮空伞",
+		w:can_fuse(4, 1, "WallNut") and w:plant(4, 1, "WallNut")
+		and w:plant_at(4, 1) == floating and floating.on.kind == "SunNut" and floating.on.on.kind == "Pot")
+end
+
 H.section("冒险开场卡牌冷却")
 do
 	local Adventure = require "src.modes.adventure"

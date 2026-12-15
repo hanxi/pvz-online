@@ -131,6 +131,26 @@ do
 	check("空中层下仍是原植物", w:plant_at(2, 1).on and w:plant_at(2, 1).on.kind == "SunFlower")
 end
 
+do
+	local w = world_for({ "BloverUmbrella", "LilyPad", "SunFlower", "Pumpkin" })
+	check("水面先放浮空保护伞", w:plant(2, 3, "BloverUmbrella") == true)
+	local floating = w:plant_at(2, 3)
+	local sun = w.sun
+	check("浮空植物不替代睡莲，非法种植不消费阳光", not w:plant(2, 3, "SunFlower") and w.sun == sun)
+	check("可在浮空伞下补睡莲与地面植物", w:plant(2, 3, "LilyPad") and w:plant(2, 3, "SunFlower"))
+	local flower = floating.on
+	local lily = flower and flower.on
+	check("南瓜插在浮空伞和地面植物之间", w:plant(2, 3, "Pumpkin")
+		and lily and lily.kind == "LilyPad" and floating == w:plant_at(2, 3)
+		and floating.on.kind == "Pumpkin" and floating.on.on == flower
+		and lily.occupant == flower and flower.occupant == floating.on)
+	w.cooldowns.SunFlower = 0
+	check("浮空下已有地面植物时同层仍拒绝补种", not w:can_plant(2, 3, "SunFlower"))
+	if lily then w:remove_plant(lily, "zombie_damage") end
+	check("承托层被毁后浮空植物保留且格子关系可复用",
+		w:plant_at(2, 3) == floating and not floating.on and #w.plants == 1)
+end
+
 -- 预置叠层：数据可能把承托层写在载荷之后（如 1216 的睡莲）。
 -- 逻辑链要把承托层垫到底，绘制顺序（self.plants）也要保持在载荷之前，
 -- 否则后插入的睡莲会把作物盖住。

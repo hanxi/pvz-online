@@ -2989,7 +2989,7 @@ end
 for _, case in ipairs({
 	{ id = 1204, wave = 4, kind = "CatapultZombie", col = 1, from = 4 },
 	{ id = 1358, wave = 10, kind = "CatapultZombie", col = 1 },
-	{ id = 1438, wave = 7, kind = "CherryCatapultZombie", col = 2, from = 1 },
+	{ id = 1438, wave = 7, kind = "CherryCatapultZombie", col = 1, plant_under = true },
 }) do
 	local Build, World = require "src.modes.build", require "src.battle.world"
 	local level = assert(Build.plan(case.id, 42))
@@ -3006,11 +3006,16 @@ for _, case in ipairs({
 	if case.from then
 		H.check("挑战 " .. case.id .. " 正常落卡并用手套把浮空伞移到投篮车同行后排",
 			w:plant(case.col, row, "SunFlower") and w:move_plant(case.from, row, case.col, row))
+		H.near("挑战 " .. case.id .. " 移动浮空伞后的实际手套冷却", w.glove_timer, 5 / 3, 1e-9)
+	elseif case.plant_under then
+		local floating = assert(w:plant_at(case.col, row))
+		H.check("挑战 " .. case.id .. " 直接在预置浮空伞下落向日葵卡",
+			w:plant(case.col, row, "SunFlower") and w:plant_at(case.col, row) == floating)
 	end
 	local cherry = case.kind == "CherryCatapultZombie"
 	local shot_kind = cherry and "cherry_basketball" or "basketball"
 	local top = assert(w:plant_at(case.col, row))
-	local sun, floating = case.from and top.on or top, case.from and top or top.on
+	local sun, floating = assert(top.on), top
 	local reflection, before_hp, before_umbrella_hp
 	for _ = 1, cherry and 1500 or 480 do
 		before_hp, before_umbrella_hp = sun.hp, floating.hp

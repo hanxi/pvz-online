@@ -354,6 +354,36 @@ function World:init_mine(plant, base)
 	end
 end
 
+function World.planting_base(top, layer)
+	local cover
+	if layer ~= "Fly" then
+		while top and top.layer == "Fly" do
+			cover, top = top, top.on
+		end
+	end
+	return top, cover
+end
+
+function World:insert_plant_below(plant, cover, moving)
+	local below = cover.on
+	plant.on, plant.occupant, cover.on = below, cover, plant
+	if below then below.occupant = plant end
+	if moving then
+		for i, placed in ipairs(self.plants) do
+			if placed == plant then
+				table.remove(self.plants, i)
+				break
+			end
+		end
+	end
+	for i, placed in ipairs(self.plants) do
+		if placed == cover then
+			table.insert(self.plants, i, plant)
+			return
+		end
+	end
+end
+
 -- 预置植物：不耗阳光、不进冷却，直接落格（IZ 与配方关大量使用）。
 -- 客户端同一格可能有层叠条目（睡莲 + 载荷、花盆/南瓜 + 植物），这里按 layer 挂接：
 -- 睡莲先到时载荷站在它上面；若数据把睡莲写在后面，把它补到底座。
@@ -387,17 +417,10 @@ function World:place_preplant(item, carrier)
 	self:init_sun_production(plant)
 	self:init_mine(plant)
 	self.next_id = self.next_id + 1
+	local _, air_cover = World.planting_base(existing, plant.layer)
 	if carrier and carrier.occupant then
 		-- 睡莲可把新产出的植物夹在承托层和同格外壳之间。
-		local cover = carrier.occupant
-		plant.on, plant.occupant = carrier, cover
-		carrier.occupant, cover.on = plant, plant
-		for i, planted in ipairs(self.plants) do
-			if planted == cover then
-				table.insert(self.plants, i, plant)
-				break
-			end
-		end
+		self:insert_plant_below(plant, carrier.occupant)
 	elseif not existing then
 		self.plants[#self.plants + 1] = plant
 		self.grid[key] = plant
@@ -419,8 +442,9 @@ function World:place_preplant(item, carrier)
 			end
 		end
 		table.insert(self.plants, at or (#self.plants + 1), plant)
+	elseif air_cover then
+		self:insert_plant_below(plant, air_cover)
 	else
-		-- 其余层（普通/南瓜/浮空）叠在最上面
 		plant.on = existing
 		existing.occupant = plant
 		self.grid[key] = plant
@@ -664,7 +688,7 @@ local function span_partner(self, col, row, def)
 end
 
 local function cannon_partner(self, col, row)
-	local plant = self:plant_at(col, row)
+	local plant = World.planting_base(self:plant_at(col, row), "Default")
 	if not plant or plant.kind ~= "Cornpult" or self:feature_at(col, row) then
 		return nil
 	end
@@ -734,9 +758,16 @@ local function upgrade_result(level, existing, kind)
 end
 
 function World:plant_fusion(existing, kind)
+	local def = Rules.plants[kind]
+	if not def then return nil end
 	local result = upgrade_result(self.level, existing, kind)
 	if result then
 		return existing, result
+	end
+	local lower = World.planting_base(existing, def.layer)
+	if lower ~= existing then
+		result = upgrade_result(self.level, lower, kind)
+		if result then return lower, result end
 	end
 	if self.level.adventure then
 		local shell = existing
@@ -777,7 +808,8 @@ end
 function World:gift_candidates(col, row)
 	local options = {}
 	local target = self:plant_at(col, row)
-	local empty = not target or PLATFORM_LAYER[target.layer] and not target.occupant
+	local ground = World.planting_base(target, "Default")
+	local empty = not ground or PLATFORM_LAYER[ground.layer]
 	for _, material in ipairs(self.level.present_plants) do
 		if (empty or self:plant_fusion(target, material)) and self:can_plant(col, row, material, true) then
 			options[#options + 1] = material
@@ -821,12 +853,13 @@ function World:can_plant(col, row, kind, free, slot)
 	--   合理密植（小喷菇家族）同层每格最多 3 株，且不和普通植物混种。
 	-- 屋顶冒险启用花盆约束，配方关由各关自己的卡池和地形决定。
 	local key = col * 100 + row
-	local existing = self.grid[key]
+	local top = self.grid[key]
 	local layer = def.layer or "Default"
+	local existing = World.planting_base(top, layer)
 	if self.plant_ice[key] and layer ~= "Fly" and layer ~= "Pumpkin" then
 		return false, "这里有植物了"
 	end
-	local fusion_target, upgrade = self:plant_fusion(existing, kind)
+	local fusion_target, upgrade = self:plant_fusion(top, kind)
 	local planting_def = upgrade and Rules.plants[upgrade] or def
 	local partner
 	if self.level.adventure and kind == "CobCannon" then
@@ -836,7 +869,7 @@ function World:can_plant(col, row, kind, free, slot)
 		end
 	end
 	-- 空着的承托层（睡莲/花盆）：这一格还能再站一株
-	local carrier = existing and PLATFORM_LAYER[existing.layer] and not existing.occupant and existing or nil
+	local carrier = existing and PLATFORM_LAYER[existing.layer] and existing or nil
 	local base = fusion_target or existing
 	if (upgrade or partner) and base.on and PLATFORM_LAYER[base.on.layer] then
 		carrier = base.on
@@ -852,7 +885,7 @@ function World:can_plant(col, row, kind, free, slot)
 	if existing and existing.cannon_ready_at then
 		return false, "玉米炮占用两个格子"
 	end
-	if existing and kind == "PresentZombie" then
+	if top and kind == "PresentZombie" then
 		return false, "礼盒需放在空格"
 	end
 
@@ -890,15 +923,15 @@ function World:can_plant(col, row, kind, free, slot)
 			return false, "地刺王需要地刺底座"
 		end
 	end
-	if existing then
-		if upgrade or partner then
-			if (base.layer or "Default") ~= (Rules.plants[upgrade or kind].layer or "Default") then
-				return false, "升级植物层不一致"
-			end
-		elseif PLATFORM_LAYER[layer] then
+	if upgrade or partner then
+		if (base.layer or "Default") ~= (Rules.plants[upgrade or kind].layer or "Default") then
+			return false, "升级植物层不一致"
+		end
+	elseif existing then
+		if PLATFORM_LAYER[layer] then
 			return false, "这里有植物了"
 		elseif def.dense then
-			-- 密植株只往同层（或承托层上）续种，不能被南瓜/浮空层压在下面后又夹一层
+			-- 密植株占用地面层，南瓜仍限制继续补种。
 			if existing.layer ~= layer and not carrier then
 				return false, "这里有植物了"
 			end
@@ -947,7 +980,8 @@ end
 function World:can_fuse(col, row, kind, slot)
 	local target = self:plant_at(col, row)
 	if kind == "Present" and self.level.present_plants then
-		return target and not PLATFORM_LAYER[target.layer] and self:can_plant(col, row, kind, false, slot) or false
+		local ground = World.planting_base(target, "Default")
+		return ground and not PLATFORM_LAYER[ground.layer] and self:can_plant(col, row, kind, false, slot) or false
 	end
 	if not (self:plant_fusion(target, kind)
 		or kind == "CobCannon" and cannon_partner(self, col, row)) then
@@ -1357,22 +1391,6 @@ function World:use_equipment(col, row, slot)
 	return true
 end
 
-function World:seat_spike_under_shell(plant, shell)
-	plant.on, plant.occupant, shell.on = nil, shell, plant
-	for i, placed in ipairs(self.plants) do
-		if placed == plant then
-			table.remove(self.plants, i)
-			break
-		end
-	end
-	for i, placed in ipairs(self.plants) do
-		if placed == shell then
-			table.insert(self.plants, i, plant)
-			break
-		end
-	end
-end
-
 function World:plant(col, row, kind, slot)
 	local ok, reason, cost, cooldown_key, gift = self:can_plant(col, row, kind, false, slot)
 	if not ok then
@@ -1423,8 +1441,9 @@ function World:plant(col, row, kind, slot)
 		kind = gift[self.rng(#gift)]
 		def = Rules.plants[kind]
 	end
-	local existing = self.grid[key]
-	local fusion_target, upgrade = self:plant_fusion(existing, kind)
+	local top = self.grid[key]
+	local existing, air_cover = World.planting_base(top, def.layer)
+	local fusion_target, upgrade = self:plant_fusion(top, kind)
 
 	if upgrade then
 		self:fuse_plant(fusion_target, kind, upgrade)
@@ -1432,7 +1451,7 @@ function World:plant(col, row, kind, slot)
 	end
 	if kind == "CattailPlant" and existing and existing.lily_crop == "DoomShroom" then
 		self:remove_plant(existing, "upgrade")
-		existing = nil
+		existing, air_cover = World.planting_base(self.grid[key], def.layer)
 	end
 
 	local partner, second_pot
@@ -1441,12 +1460,9 @@ function World:plant(col, row, kind, slot)
 		second_pot = partner.on
 		self:remove_plant(existing, "upgrade")
 		self:remove_plant(partner, "upgrade")
-		existing = self.grid[key]
+		existing, air_cover = World.planting_base(self.grid[key], def.layer)
 	end
-	-- 承托层（睡莲/花盆）垫在空位上；南瓜/浮空层压在当前最上面那株。
-	-- 链底到链顶由 plant.on 串起来，grid 只暴露最上面那株（与 place_preplant 同口径）。
-	local carrier = (existing and PLATFORM_LAYER[existing.layer] and not existing.occupant) and existing or nil
-	local on = carrier or existing
+	-- 按占用层挂接。地面层插入浮空层下，grid 仍指向同格最上面那株。
 	local plant = {
 		id = self.next_id,
 		kind = kind,
@@ -1462,7 +1478,7 @@ function World:plant(col, row, kind, slot)
 		fuse = def.fuse,
 		layer = def.layer or "Default",
 		dense = def.dense == true,
-		on = on,
+		on = existing,
 		asleep = starts_asleep(self, def),
 		clear_timer = (kind == "Gravebuster" or kind == "GraveBuster") and 5 or nil,
 	}
@@ -1482,12 +1498,12 @@ function World:plant(col, row, kind, slot)
 		end
 	end
 	self.next_id = self.next_id + 1
-	local shell = self:empty_spike_shell(existing, kind)
-	if shell then
-		self:seat_spike_under_shell(plant, shell)
+	local cover = self:empty_spike_shell(existing, kind) or air_cover
+	if cover then
+		self:insert_plant_below(plant, cover)
 	else
 		self.plants[#self.plants + 1] = plant
-		if on then on.occupant = plant end
+		if existing then existing.occupant = plant end
 		self.grid[key] = plant
 	end
 	if plant.kind == MACHINE_NUT then
@@ -1698,7 +1714,7 @@ function World:can_move_plant(from_col, from_row, to_col, to_row)
 		return false, "已经在目标格"
 	end
 	local target = to_col and to_row and self:plant_at(to_col, to_row)
-	if not self.level.adventure and upgrade_result(self.level, target, plant.kind) then
+	if not self.level.adventure and self:plant_fusion(target, plant.kind) then
 		return false, "目标格是升级底座，请直接种植升级"
 	end
 	return self:can_plant(to_col, to_row, plant.kind, true)
@@ -1711,8 +1727,10 @@ function World:move_plant(from_col, from_row, to_col, to_row)
 	end
 	local plant = self:plant_at(from_col, from_row)
 	local to_key = to_col * 100 + to_row
-	local existing = self.grid[to_key]
-	local fusion_target, upgrade = self:plant_fusion(existing, plant.kind)
+	local top = self.grid[to_key]
+	local existing, air_cover = World.planting_base(top, plant.layer)
+	local fusion_target, upgrade = self:plant_fusion(top, plant.kind)
+	local fast_recharge = plant.layer == "Fly" or PLATFORM_LAYER[plant.layer]
 
 	if upgrade then
 		local material = plant.kind
@@ -1730,9 +1748,9 @@ function World:move_plant(from_col, from_row, to_col, to_row)
 		plant.row = to_row
 		plant.x = self.board:col_center(to_col)
 		plant.y = self.board:row_bottom(to_row)
-		local shell = self:empty_spike_shell(existing, plant.kind)
-		if shell then
-			self:seat_spike_under_shell(plant, shell)
+		local cover = self:empty_spike_shell(existing, plant.kind) or air_cover
+		if cover then
+			self:insert_plant_below(plant, cover, true)
 		else
 			plant.on = existing
 			if existing then existing.occupant = plant end
@@ -1740,7 +1758,8 @@ function World:move_plant(from_col, from_row, to_col, to_row)
 		end
 	end
 	if (self.level.glove_cd or 0) > 0 then
-		self.glove_timer = self.level.glove_cd
+		-- 原版移动承托层或浮空层后，直接完成三分之二的冷却。
+		self.glove_timer = fast_recharge and self.level.glove_cd / 3 or self.level.glove_cd
 	end
 	if self.level.wave_start_move and not self.wave_start_time then
 		self.wave_start_time = self.time
@@ -1800,21 +1819,19 @@ function World:remove_plant(plant, reason, keep_occupant)
 	if not plant.squash_flight then
 		self.ladders[key] = nil
 	end
-	-- 兜底：睡莲被直接移除时，上面的植物一起移除，避免“悬空植物”。
-	-- 巨人逐层结算同格伤害，被压碎的下层只移除自身，由上层自己的判定决定是否保留。
+	-- 承托失效会移除依赖它的植物，浮空层有独立格位。递归清理后重新接好幸存层。
+	local top = plant.occupant
+	if top and reason ~= "steal" and not keep_occupant and (top.layer ~= "Fly" or plant.layer == "Fly") then
+		self:remove_plant(top, reason)
+	end
 	if plant.occupant then
-		local top = plant.occupant
+		top = plant.occupant
 		plant.occupant = nil
-		if reason == "steal" or keep_occupant then
-			-- 留下的壳或其他上层重新连接到下方承托层。
-			top.on = plant.on
-			if plant.on then
-				plant.on.occupant = top
-			end
-			plant.on = nil
-		else
-			self:remove_plant(top, reason)
+		top.on = plant.on
+		if plant.on then
+			plant.on.occupant = top
 		end
+		plant.on = nil
 	end
 	for i = #self.plants, 1, -1 do
 		if self.plants[i] == plant then
@@ -10881,7 +10898,8 @@ function World:tick(dt)
 		end
 	end
 	if self.glove_timer > 0 then
-		self.glove_timer = math.max(0, self.glove_timer - dt)
+		local left = self.glove_timer - dt
+		self.glove_timer = left > 1e-9 and left or 0
 	end
 	if self.fertilizer_due and self.time >= self.fertilizer_due - 1e-9 then
 		if self.level.fertilizer_on_field then
