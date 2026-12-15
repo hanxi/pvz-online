@@ -18,6 +18,7 @@
 
 - 默认 `pipe` 图形传输下，日志报 `EGL_BAD_CONFIG: no ES 3.2 support`，随后记录了 GLES 扩展和帧统计。用 `debuggerd -b` 取到的一个快照中，`UnityMain` 正在 `glGenTextures_enc → QemuPipeStream::commitBufferAndReadFully → qemu_pipe_read` 等待响应。宿主随后报告 `QEMU2 main loop` 超过 17 秒未响应，ADB 设备断开。线程栈只说明该次采样时的等待位置，黑屏根因仍待确认。
 - 把 `hw.gltransport` 改为 `asg`，通过 ADB 启动参数请求 `-force-vulkan`。宿主日志显示 Unity 创建后销毁 Vulkan 实例，客体随后仍记录了 GLES 初始化和帧统计。多次截图依旧全黑，未能操作主菜单。
+- 另用 API 34 Google APIs x86_64 临时实例测试 `swangle`，宿主报告 ANGLE 经 SwiftShader 提供 GLES 3.1。APK 安装成功，首次启动记录 `IL2CPP JNI_OnLoad` 后进程收到信号 9，回到桌面。以 `-force-gles30` 重启进入前台后，宿主两次报告 QEMU 主循环约 18–19 秒没有响应，之后模拟器因段错误退出。本次未取得对局数据，退出原因仍待确认。
 
 ### Windows MuMu 复查
 

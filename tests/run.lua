@@ -109,9 +109,12 @@ do
         -- 僵尸先啃上面那株，睡莲在载荷死掉前不挨打
         local zombie = world:spawn_zombie("NormalZombie", 3)
         zombie.x = top.x + 6
+        zombie.bite_speed = 1
         local pad_hp, top_hp = pad.hp, top.hp
-        tick_for(world, 0.2)
-        check("僵尸先啃载荷", top.hp < top_hp and pad.hp == pad_hp,
+        tick_for(world, 19 / 60, 1 / 60)
+        check("首口前载荷和睡莲保持满韧性", top.hp == top_hp and pad.hp == pad_hp)
+        world:tick(1 / 60)
+        check("僵尸先啃载荷", top.hp == top_hp - 50 and pad.hp == pad_hp,
                 ("%d/%d"):format(top.hp, pad.hp))
         world:remove_plant(top)
         check("铲掉载荷后睡莲还在", world:plant_at(1, 3) == pad and pad.occupant == nil)

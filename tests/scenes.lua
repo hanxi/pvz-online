@@ -4248,9 +4248,12 @@ do
 				garlic and garlic.kind == "Garlic" and garlic.on.kind == "Pot" and w.sun == 250)
 			local cone = w:spawn_zombie("ConeZombie", 1)
 			cone.x = garlic.x + 10
+			cone.bite_speed = 1
+			for _ = 1, 19 do battle.host:advance() end
+			check("第 40 关路障首口前大蒜满韧性", garlic.hp == 300 and not cone.garlic_wait)
 			battle.host:advance()
 			for _ = 1, 59 do battle.host:advance() end
-			check("第 40 关前一秒路障保持原行且大蒜只扣 15 韧性",
+			check("第 40 关咬大蒜后未满一秒时路障保持原行并只扣 15 韧性",
 				cone.row == 1 and garlic.hp == 285)
 			battle.host:advance()
 			check("第 40 关路障满一秒改到相邻行", cone.row == 2 and cone.garlic_shift)

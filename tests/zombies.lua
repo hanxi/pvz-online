@@ -43,7 +43,67 @@ local function world_for(opts)
 		redlineColumn = opts.redlineColumn,
 		hp_mult = opts.hp_mult,
 		speed_mult = opts.speed_mult,
+		seed = opts.seed,
 	})
+end
+
+for _, case in ipairs({
+	{ "NormalZombie", 1, 20, 66 }, { "ConeZombie", 1, 20, 66 }, { "BucketZombie", 1, 20, 66 },
+	{ "FlagZombie", 1, 20, 66 }, { "NormalZombie", 3, 20, 58 }, { "ConeZombie", 3, 20, 58 },
+	{ "BucketZombie", 3, 20, 58 }, { "IceZombie", 1, 20, 66 }, { "SnowBucketZombie", 1, 20, 66 },
+	{ "DrownZombie", 3, 59, 120 }, { "SnowDrownZombie", 3, 59, 120 },
+	{ "PeaShooterZombie", 1, 20, 66 }, { "IronPeaZombie", 1, 20, 66 },
+	{ "PolevaulterZombie", 1, 59, 120 },
+}) do
+	local kind, row, first, second = table.unpack(case)
+	local w = world_for({})
+	w.zombie_bite_rng = function() return 1 end
+	if row == 3 then w:place_preplant { id = "LilyPad", col = 4, row = row } end
+	local nut = w:place_preplant { id = "TallNut", col = 4, row = row }
+	local z = w:spawn_zombie(kind, row)
+	z.x, z.trident_delay, z.shoot_timer = nut.x + 16, nil, 900
+	z.vaulted = true
+	for _ = 1, first - 1 do w:update_zombies(1 / 60) end
+	check(z.kind .. " 首口前保持满韧性", z.state == "attack" and nut.hp == nut.max_hp)
+	w:update_zombies(1 / 60)
+	check(z.kind .. " 第 " .. first .. " 帧扣 50 韧性", nut.hp == nut.max_hp - 50)
+	for _ = first + 1, second - 1 do w:update_zombies(1 / 60) end
+	check(z.kind .. " 第二口前维持第一口后的韧性", nut.hp == nut.max_hp - 50)
+	w:update_zombies(1 / 60)
+	check(z.kind .. " 第 " .. second .. " 帧再扣 50 韧性", nut.hp == nut.max_hp - 100)
+end
+
+do
+	local w = world_for({ speed_mult = 0.5, seed = 42 })
+	w.zombie_bite_rng = function(n) return n end
+	local nut = w:place_preplant { id = "WallNut", col = 4, row = 1 }
+	local z = w:spawn_zombie("NormalZombie", 1)
+	z.x = nut.x + 16
+	for _ = 1, 28 do w:update_zombies(1 / 60) end
+	check("个体最高速率 1.4 乘关卡倍率 0.5，前 28 帧无伤", nut.hp == nut.max_hp)
+	w:update_zombies(1 / 60)
+	check("个体速率与关卡倍率乘积 0.7 时第 29 帧啃咬", nut.hp == nut.max_hp - 50)
+end
+
+do
+	local w = world_for({})
+	w.zombie_bite_rng = function() return 1 end
+	local nut = w:place_preplant { id = "WallNut", col = 4, row = 1 }
+	local shell = w:place_preplant { id = "Pumpkin", col = 4, row = 1, hp = 50 }
+	local z = w:spawn_zombie("NormalZombie", 1)
+	z.x, z.slow_timer = nut.x + 16, 5
+	for _ = 1, 20 do w:update_zombies(1 / 60) end
+	z.freeze_timer = 12 / 60
+	for _ = 1, 12 do w:update_zombies(1 / 60) end
+	for _ = 1, 19 do w:update_zombies(1 / 60) end
+	check("寒冷使啃咬减半，冻结暂停片段进度", shell.hp == 50 and nut.hp == nut.max_hp)
+	w:update_zombies(1 / 60)
+	check("解冻后咬碎南瓜，内株仍为满韧性", shell._removed and nut.hp == nut.max_hp)
+	z.slow_timer = 0
+	for _ = 1, 45 do w:update_zombies(1 / 60) end
+	check("南瓜退场后同格坚果接替，下一口前韧性保持", nut.hp == nut.max_hp)
+	w:update_zombies(1 / 60)
+	check("同格换靶保留攻击周期，第 66 片段帧命中内株", nut.hp == nut.max_hp - 50)
 end
 
 do
@@ -444,6 +504,9 @@ do
 	local nut = w:place_preplant { id = "PotatoNut", col = 1, row = 2 }
 	local eater = w:spawn_zombie("NormalZombie", nut.row)
 	nut.hp, eater.x = 1, nut.x + 28
+	eater.bite_speed = 1
+	for _ = 1, 19 do w:tick(1 / 60) end
+	check("首口前土豆坚果尚未引爆", not nut._removed and eater.state == "attack")
 	w:tick(1 / 60)
 	check("咬死土豆坚果的僵尸被亡语击败后保留死亡状态", nut._removed and eater.state == "die"
 		and w:alive_zombies() == 0 and w.state == "won")
@@ -629,13 +692,15 @@ do
 	local world = world_for({ mode = "iz", izZombies = { "NormalZombie" } })
 	local z = world:spawn_zombie("NormalZombie", 1)
 	z.x = world.board.left - 12
-	world:tick(1 / 60)
-	check("抵达时脑子仍为 300 HP", world.brain_hp[1] == 300 and world.brains == 0)
-	for bite = 1, 6 do
-		for _ = 1, 30 do
+	local frame = 0
+	for bite, event in ipairs({ 16, 51, 78, 114, 140, 176 }) do
+		for _ = frame + 1, event - 1 do
 			world:tick(1 / 60)
 		end
-		check("普僵啃咬第 " .. bite .. " 口后扣除对应血量", world.brain_hp[1] == 300 - 50 * bite)
+		check("IZ 固定速率 1.3 时第 " .. bite .. " 口前脑子韧性不变", world.brain_hp[1] == 350 - 50 * bite)
+		world:tick(1 / 60)
+		check("第 " .. event .. " 帧啃咬脑子扣 50 韧性", world.brain_hp[1] == 300 - 50 * bite)
+		frame = event
 	end
 	check("脑子只在最后一口计数", world.brains == 1 and world.brain_rows[1]
 		and not world.brain_rows[2] and #world.zombies == 0)
@@ -646,6 +711,8 @@ for _, count in ipairs({ 0, 3, 4 }) do
 		sun = 50, izPlants = { { id = "PeaShooter", col = 3, row = 1, hp = 1 } },
 	})
 	check("普通 IZ 植物掉落样本可投兵", world:place_zombie("NormalZombie", 1, 3))
+	for _ = 1, 15 do world:tick(1 / 60) end
+	check("普通 IZ 植物第一口前还在场", #world.plants == 1 and #world.suns == 0)
 	world:tick(1 / 60)
 	check("普通植物按配置掉落 " .. count .. " 枚", #world.suns == count and world.sun == 0
 		and #world.plants == 0)

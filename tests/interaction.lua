@@ -2138,7 +2138,10 @@ do
 	local garlic = H.plant(w, "Garlic", 5, 1)
 	local z = H.spawn(w, "NormalZombie", 1)
 	z.x = garlic.x + 10
+	z.bite_speed = 1
 	local x, y = z.x, z.y
+	for _ = 1, 19 do w:update_zombies(1 / 60) end
+	H.check("第一次啃咬前大蒜满韧性且未触发换行", garlic.hp == garlic.max_hp and not z.garlic_wait)
 	w:update_zombies(1 / 60)
 	H.check("第一次啃大蒜扣 15 韧性并停步", garlic.hp == garlic.max_hp - 15 and z.garlic_wait == 1)
 	for _ = 1, 59 do w:update_zombies(1 / 60) end
@@ -2161,8 +2164,9 @@ do
 	local garlic = assert(w:plant_at(5, 2))
 	local z = H.spawn(w, "ConeZombie", 2)
 	z.x = garlic.x + 10
+	z.bite_speed = 1
 	w.rng = function() error("同时有两条陆路时，大蒜盆直接引向中央") end
-	for _ = 1, 61 do w:update_zombies(1 / 60) end
+	for _ = 1, 80 do w:update_zombies(1 / 60) end
 	H.check("大蒜盆上只扣 10 韧性并优先改道向中央",
 		garlic.hp == garlic.max_hp - 10 and z.row == 3 and z.garlic_shift)
 end
@@ -2879,17 +2883,18 @@ do
 		#w.suns == 1 and w.suns[1].value == 25)
 	local zombie = H.spawn(w, "NormalZombie", 2)
 	zombie.x = nut.x + 10
+	zombie.bite_speed = 1
 	nut.hp = 2667
-	w:update_zombies(1 / 60)
+	for _ = 1, 20 do w:update_zombies(1 / 60) end
 	H.check("首次在三分之一破损处额外产 25 阳光", #w.suns == 2 and w.suns[2].value == 25)
 	nut.hp = 2667
-	w:update_zombies(1 / 60)
+	for _ = 1, 46 do w:update_zombies(1 / 60) end
 	H.eq("治疗后重复跨过同一破损点不会再产出", #w.suns, 2)
 	nut.hp = 1334
-	w:update_zombies(1 / 60)
+	for _ = 1, 35 do w:update_zombies(1 / 60) end
 	H.check("再次破损额外产 25 阳光", #w.suns == 3 and w.suns[3].value == 25)
 	nut.hp = 1
-	w:update_zombies(1 / 60)
+	for _ = 1, 46 do w:update_zombies(1 / 60) end
 	H.check("阳光坚果被吃掉时掉落两枚 25 阳光",
 		nut._removed and #w.suns == 5 and w.suns[4].value == 25 and w.suns[5].value == 25)
 end
@@ -3165,9 +3170,11 @@ do
 	w = H.world { scene = "Day" }
 	local enchanted = roller(w, "blue", 5, 2)
 	enchanted.charmed, enchanted.hp = true, 1
+	enchanted.butter_timer = 1
 	local enemy = w:spawn_zombie("NormalZombie", 2)
 	enemy.x = enchanted.x
-	w:update_zombies(1 / 60)
+	enemy.bite_speed = 1
+	for _ = 1, 20 do w:update_zombies(1 / 60) end
 	local friendly_imps = 0
 	for _, z in ipairs(w.zombies) do
 		if z.kind == "ImpZombie" and z.charmed then

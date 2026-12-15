@@ -200,6 +200,7 @@ function World.new(level)
 		mine_rng = make_rng((level.seed or 20261209) + 3),
 		zombie_shoot_rng = make_rng((level.seed or 20261209) + 4),
 		plant_shoot_rng = make_rng((level.seed or 20261209) + 5),
+		zombie_bite_rng = make_rng((level.seed or 20261209) + 6),
 		pea_lesson = level.pea_lesson and 1 or nil,
 		glove_lesson = level.glove_lesson and 1 or nil,
 		puff_lesson = level.puff_lesson and 1 or nil,
@@ -2828,7 +2829,11 @@ function World.bite_clip(before, advance, length, events)
 	return age % length, bites
 end
 
-function World.animated_bites(zombie, timing, dt)
+function World:animated_bites(zombie, timing, dt)
+	if zombie.bite_speed then
+		local kelp = (zombie.kelp_until or 0) > self.time and 0.5 or 1
+		dt = dt * zombie.bite_speed * (self.level.speed_mult or 1) * kelp
+	end
 	local time, bites = World.bite_clip(zombie.bite_clip_time or 0, dt * timing.rate, timing.length, timing.events)
 	zombie.bite_clip_time = time
 	return bites
@@ -3736,6 +3741,12 @@ function World:spawn_zombie(kind, row)
 		local sample = (self.rng(1000000) - 1) / 999999
 		mini_speed = mini.speed * (mini.speed_min + (mini.speed_max - mini.speed_min) * sample)
 	end
+	local bite_timing = Rules.zombie_bite_clips[kind]
+	local bite_speed
+	if bite_timing and bite_timing.origin_speed then
+		-- IZ 初始化固定个体速度。普通关用独立随机序列保持出波和卡带抽样。
+		bite_speed = self.iz and 1.3 or 1 + (self.zombie_bite_rng(401) - 1) / 1000
+	end
 	local zombie = {
 		id = self.next_id,
 		kind = kind,
@@ -3765,6 +3776,7 @@ function World:spawn_zombie(kind, row)
 		pogo_speed = POGO_ZOMBIES[kind] and (1.1 + (self.rng(301) - 1) / 1000) or nil,
 		pogo_clip_time = POGO_ZOMBIES[kind] and 0 or nil,
 		mini_speed = mini_speed,
+		bite_speed = bite_speed,
 		mini_passed = kind == "MiniSandMonster" and {} or nil,
 		flying = def.flying == true,
 		machine_type = kind == "MachineNutZombie" and
@@ -8235,6 +8247,10 @@ function World:attack_brain(z, damage, dt)
 		if World.scholar_bites(z, dt) == 0 then
 			return false
 		end
+	elseif z.bite_speed then
+		local bites = self:animated_bites(z, Rules.zombie_bite_clips[z.kind], dt)
+		if bites == 0 then return false end
+		damage = damage * bites
 	else
 		if not z.brain_bite_timer then
 			z.brain_bite_timer = BRAIN_BITE_INTERVAL
@@ -9691,7 +9707,7 @@ function World:update_zombies(dt)
 					if z.kind == "ElitePaperZombie" then
 						bites = World.scholar_bites(z, dt * cold)
 					elseif bite_timing then
-						bites = World.animated_bites(z, bite_timing, dt * cold * bite_rate)
+						bites = self:animated_bites(z, bite_timing, dt * cold * bite_rate)
 					end
 					if bites ~= 0 then
 						damage_zombie(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * bite_rage, "charmed")
@@ -9809,7 +9825,7 @@ function World:update_zombies(dt)
 					elseif z.kind == "ElitePaperZombie" and biting then
 						bites = World.scholar_bites(z, dt * cold)
 					elseif bite_timing and biting then
-						bites = World.animated_bites(z, bite_timing, dt * cold * bite_rate)
+						bites = self:animated_bites(z, bite_timing, dt * cold * bite_rate)
 					end
 					z.eat_target = target and target.kind == "Chomper" and target or nil
 					if ice then
@@ -9817,7 +9833,8 @@ function World:update_zombies(dt)
 						if bites ~= 0 then
 							self:damage_plant_ice(ice, (bites and def.dmg * bites or def.dps * cold * dt) * bite_rage, true)
 							if ice.hp <= 0 then
-								z.state, z.scholar_bite_left, z.bite_clip_time = "walk", nil, nil
+								z.state, z.scholar_bite_left = "walk", nil
+								if not z.bite_speed then z.bite_clip_time = nil end
 							end
 						end
 						goto continue
@@ -9826,6 +9843,9 @@ function World:update_zombies(dt)
 						z.state = "attack"
 						z.brain_bite_timer = nil
 						if bites == 0 then
+							if z.bite_speed and Rules.plants[target.kind].thorns then
+								damage_zombie(self, z, 20 * dt, "thorns")
+							end
 							goto continue
 						end
 						-- 寒冷同时降低啃咬速度（客户端 0 级寒冷攻击速度减半）。
@@ -9857,12 +9877,13 @@ function World:update_zombies(dt)
 							end
 							self:remove_plant(target, "zombie_damage")
 							z.scholar_bite_left = nil
-							z.bite_clip_time = nil
+							-- 保留攻击周期，下一帧仍可锁定同格内株。脱离攻击范围才重计。
+							if not z.bite_speed then z.bite_clip_time = nil end
 							if z.state ~= "die" then z.state = "walk" end
 						end
 						-- 土豆坚果等植物的破损或亡语会在这一口内击杀啃食者。
 						if z.state == "die" then goto continue end
-					elseif not z.brain_bite_timer then
+					elseif not z.brain_bite_timer and not (z.bite_speed and self.iz and z.x <= brain_x and not z.moving_right) then
 						z.bite_clip_time = nil
 						if not (self.iz and z.x <= brain_x and not z.moving_right) then
 							z.scholar_bite_left = nil
@@ -10132,6 +10153,7 @@ function World:hash()
 	mix(self.mine_rng())
 	mix(self.zombie_shoot_rng())
 	mix(self.plant_shoot_rng())
+	mix(self.zombie_bite_rng())
 	if next(self.plant_ice) then
 		for col = 1, self.board.cols do
 			for row = 1, self.board.rows do
@@ -10450,6 +10472,10 @@ function World:hash()
 		mix(q(z.body_max_hp))
 		mix(z.headless and 1 or 0)
 		mix(code_of(z.state))
+		if z.bite_speed then
+			mix(q(z.bite_speed))
+			mix(q(z.bite_clip_time))
+		end
 		if z.eat_target then mix(z.eat_target.id) end
 		if z.roof_shadow_y then
 			mix(q(z.roof_shadow_y))

@@ -554,6 +554,9 @@ do
 	local w = night()
 	local z = zombie_at(w, "NormalZombie", 1, 2)
 	put(w, "HypnoShroom", 2, 1)
+	z.bite_speed = 1
+	H.tick(w, 19 / 60)
+	H.check("首口前魅惑菇在场，接触者保持敌对", w:plant_at(2, 1) and not z.charmed)
 	w:tick(1 / 60)
 	H.check("魅惑菇被一口吃掉", w:plant_at(2, 1) == nil)
 	H.check("啃食者被魅惑", z.charmed == true)
@@ -590,6 +593,9 @@ do
 	H.check("距离拉开后恢复相向行走", ally.state == "walk" and opponent.state == "walk")
 	ally.hp = 1
 	opponent.x = ally.x + 12
+	opponent.bite_speed = 1
+	H.tick(w, 19 / 60)
+	H.check("重新接触后首口前魅惑友军仍在场", ally.state ~= "die")
 	w:tick(1 / 60)
 	H.check("魅惑友军阵亡不计入击杀数", ally.state == "die" and w.stats.killed == 0)
 end

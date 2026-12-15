@@ -274,8 +274,11 @@ do
 	H.tick(w, 1)
 	H.check("落地后每秒移动 0.08 格", math.abs(x - pole.x - w.board.cw * 0.08) < 1e-6)
 	pole.x = rear.x + 5
+	pole.bite_speed = 1
+	H.tick(w, 58 / 60)
+	H.check("第二株坚果在首口前保持满韧性", pole.state == "attack" and rear.hp == rear.max_hp)
 	w:tick(1 / 60)
-	H.check("第二株普通坚果会被啃咬", pole.state == "attack" and rear.hp < rear.max_hp)
+	H.check("第二株普通坚果第 59 帧被啃咬", pole.state == "attack" and rear.hp == rear.max_hp - 50)
 end
 do
 	local w = world("Day", { "GarlicNut" })
@@ -305,9 +308,10 @@ do
 	w:remove_plant(w:plant_at(6, 3), "shovel")
 	local rear = w:plant_at(4, 3)
 	pole.x = rear.x + 5
-	w:tick(1 / 60)
+	pole.bite_speed = 1
+	H.tick(w, 59 / 60)
 	H.check("被高坚果挡下后无法翻越下一株坚果", not pole.vaulted and pole.state == "attack"
-		and rear.hp < rear.max_hp)
+		and rear.hp == rear.max_hp - 50)
 end
 do
 	local w = world("Day", { "Caltrop", "TallNut" })

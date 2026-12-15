@@ -442,14 +442,24 @@ Rules.whale = {
 	-- 棋盘位移按起跳、落水和离开水花三段推进，骨架根节点仍由棋盘位置负责。
 	travel = { { 0, 0 }, { 44 / 60, 0.5 }, { 75 / 60, 0.9 }, { 95 / 60, 1 } },
 }
-Rules.zombie_bite_clips = {
-	BlackFootball = { events = { 61 / 60, 149 / 60 }, length = 175 / 60, rate = 2 },
-	MinerZombie = { events = { 55 / 60, 130 / 60 }, length = 162 / 60, rate = 1.8 },
-	SnowDolphinrider = { events = { 75 / 60, 175 / 60 }, length = 205 / 60, rate = 1.5 },
-	PaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },
-	CherryPaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },
-	CherryPaperZ95 = { events = { 65 / 60 }, length = 2, rate = 2 },
-}
+do
+	-- 同组控制器的 PlayEatSound 回调共用片段节奏，并按出生时的 Speed 缩放。
+	local land = { events = { 20 / 60, 66 / 60 }, length = 81 / 60, rate = 1, origin_speed = true }
+	local water = { events = { 20 / 60, 58 / 60 }, length = 81 / 60, rate = 1, origin_speed = true }
+	local pole = { events = { 59 / 60, 120 / 60 }, length = 135 / 60, rate = 1, origin_speed = true }
+	Rules.zombie_bite_clips = {
+		NormalZombie = land, FlagZombie = land, ConeZombie = land, BucketZombie = land,
+		IceZombie = land, SnowBucketZombie = land, PeaShooterZombie = land, IronPeaZombie = land,
+		ZombieDuck = water, ConeZombieDuck = water, BucketZombieDuck = water,
+		PolevaulterZombie = pole, DrownZombie = pole, SnowDrownZombie = pole,
+		BlackFootball = { events = { 61 / 60, 149 / 60 }, length = 175 / 60, rate = 2 },
+		MinerZombie = { events = { 55 / 60, 130 / 60 }, length = 162 / 60, rate = 1.8 },
+		SnowDolphinrider = { events = { 75 / 60, 175 / 60 }, length = 205 / 60, rate = 1.5 },
+		PaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },
+		CherryPaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },
+		CherryPaperZ95 = { events = { 65 / 60 }, length = 2, rate = 2 },
+	}
+end
 Rules.newspaper = { roar = 2, angry_speed = 2.5, angry_bite_rate = 1.5 }
 Rules.newspaper_zombies = { PaperZombie = true, CherryPaperZombie = true, CherryPaperZ95 = true }
 Rules.gatling_paper = {
