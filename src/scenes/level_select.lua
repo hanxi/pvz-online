@@ -1,10 +1,9 @@
 -- 每个页签只展示一组有明确练习目标的关卡。
-local quad = require "soluna.material.quad"
-local config = require "src.config"
 local text = require "src.ui.text"
 local Button = require "src.ui.button"
 local theme = require "src.ui.theme"
 local audio = require "src.audio.audio"
+local Catalog = require "src.data.catalog"
 local Challenges = require "src.data.challenges"
 local Scenes = require "src.core.scenes"
 local Save = require "src.save"
@@ -38,8 +37,8 @@ function M:enter(app, params)
 	self.backdrop = theme.backdrop()
 	self.header = theme.header()
 	self.logo = theme.logo(64, 44)
-	self.band = quad.quad(config.design.w, 88, c.lime)
-	self.band_edge = quad.quad(config.design.w, 3, c.ink)
+	self.band = theme.full_width_band(88, c.lime)
+	self.band_edge = theme.full_width_band(3, c.ink)
 	self.panels = {}
 	for i, list in ipairs(self.lists) do
 		local rows = math.max(1, math.ceil(#list / COLS))
@@ -79,6 +78,17 @@ function M:enter(app, params)
 		color = c.peach, hover = c.peach_hi,
 		on_click = function() app:switch "main_menu" end,
 	}
+	local last = Catalog.stage(Save.last_stage())
+	if last then
+		self.buttons[#self.buttons + 1] = Button.new {
+			x = 1464, y = 124, w = 392, h = 48, label = i18n.t "levels.replay", style = 8,
+			color = c.yellow, hover = c.yellow_hi,
+			on_click = function()
+				audio.play "click"
+				app:switch("battle", { stage_id = last.id })
+			end,
+		}
+	end
 	self.mx, self.my = -1, -1
 	audio.music "menu"
 end
@@ -147,8 +157,8 @@ function M:frame(app, t)
 	self.logo.draw(batch)
 	text.draw(batch, 5, i18n.t "levels.title", 152, 24, 800, 56, c.text_lime, "l")
 
-	batch:add(self.band, 0, 104)
-	batch:add(self.band_edge, 0, 189)
+	self.band(batch, 104)
+	self.band_edge(batch, 189)
 	local list = self.lists[self.tab]
 	local cleared = 0
 	for _, stage in ipairs(list) do

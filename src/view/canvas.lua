@@ -1,4 +1,4 @@
--- 设计坐标（1920×1080）与窗口像素的映射：等比缩放 + 居中 letterbox。
+-- 设计坐标（1920×1080）与窗口像素的映射：交互区等比居中，背景可画进留边。
 local config = require "src.config"
 local screen = require "src.core.screen"
 
@@ -18,6 +18,9 @@ function Canvas:resize(w, h)
 	self.scale = math.min(self.w / dw, self.h / dh)
 	self.ox = (self.w - dw * self.scale) / 2
 	self.oy = (self.h - dh * self.scale) / 2
+	-- 背景层使用同一个设计坐标原点，窗口边缘只是比交互区多出这段距离。
+	screen.margin_x = math.max(0, self.ox / self.scale)
+	screen.margin_y = math.max(0, self.oy / self.scale)
 	-- 自绘 UI 按设备像素建圆角几何（见 src/ui/theme.lua 的 round_rect）：缩放比例得让它
 	-- 知道，否则形状的横条边界会落在半像素上，非整数缩放下会漏出 1px 横线。
 	screen.set_scale(self.scale)

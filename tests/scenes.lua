@@ -5,6 +5,7 @@ package.path = "./?.lua;" .. package.path
 
 -- 场景冒烟会触发成就/商店/花园的存档读写；统一落到临时文件，不碰仓库里的 save.json。
 local Save = require "src.save"
+local i18n = require "src.ui.i18n"
 local World = require "src.battle.world"
 local Fertilizer = require "tests.lib.adventure_fertilizer"
 local TMP_SAVE = "tmp/agent-scenes-save.json"
@@ -140,12 +141,17 @@ do
 		end
 	end)
 	check("主菜单 enter+frame 不崩", ok, tostring(err))
-	check("主菜单八个常用入口和冒险入口", ok and #scene.buttons == 9,
+	check("主菜单共有八个入口", ok and #scene.buttons == 8,
 		ok and tostring(#scene.buttons) or "")
 	check("主菜单播 menu BGM", AUDIO.track == "menu", tostring(AUDIO.track))
 
 	-- ESC 不能再退出游戏（Web 上一个卡死的源头）
 	if ok then
+		check("新档显示开始冒险和白天预览", scene.adventure_btn.label == i18n.t "menu.adventure_start"
+			and scene.preview_name == "preview_Day")
+		local challenges = setmetatable({}, { __index = require "src.scenes.level_select" })
+		challenges:enter(app)
+		check("新档的精选挑战没有重玩入口", #challenges.buttons == 4)
 		QUIT = false
 		SWITCH = nil
 		scene:key(app, 256, 1)
@@ -167,17 +173,20 @@ do
 
 	-- 其余入口：图鉴/商店/花园/成就/联机/设置
 	if ok then
-		local expect = { "almanac", "shop", "garden", "achievements", "match", "settings" }
+		local expect = { "almanac", "match", "garden", "shop", "achievements" }
 		for i, name in ipairs(expect) do
-			local b = scene.buttons[i + 2]
+			local b = scene.buttons[i + 1]
 			SWITCH = nil
 			scene:mouse_move(app, b.x + 10, b.y + 10)
 			scene:mouse_button(app, 0, 1, b.x + 10, b.y + 10)
 			scene:mouse_button(app, 0, 0, b.x + 10, b.y + 10)
-			check(("入口 %d -> %s"):format(i + 2, name), SWITCH and SWITCH.name == name,
+			check(("入口 -> %s"):format(name), SWITCH and SWITCH.name == name,
 				SWITCH and SWITCH.name or "nil")
 		end
-		local adventure = scene.buttons[9]
+		scene:key(app, 258, 1)
+		check("主菜单 Tab 打开设置", SWITCH and SWITCH.name == "settings"
+			and SWITCH.params.return_to == "main_menu")
+		local adventure = scene.adventure_btn
 		scene:mouse_button(app, 0, 1, adventure.x + 10, adventure.y + 10)
 		scene:mouse_button(app, 0, 0, adventure.x + 10, adventure.y + 10)
 		check("冒险入口先进入战前选卡", SWITCH and SWITCH.name == "seed_select")
@@ -381,6 +390,13 @@ do
 	end)
 	check("选关 enter+frame 不崩", ok, tostring(err))
 	if ok then
+		local replay = scene.buttons[5]
+		check("精选挑战提供上次图鉴练习的重玩入口", replay and replay.label == i18n.t "levels.replay")
+		if replay then
+			click_button(scene, replay)
+			check("重玩入口直达未展示在挑战列表里的图鉴练习", SWITCH and SWITCH.name == "battle"
+				and SWITCH.params.stage_id == 104)
+		end
 		local list = scene.lists[scene.tab]
 		check("精选植物挑战一屏展示 8 关", #list == 8 and #scene:visible() == 8, tostring(#list))
 		local card = scene:visible()[1]
@@ -432,6 +448,23 @@ do
 			scene.board and tostring(scene.board.key) or "nil")
 		check("预置植物落地", #scene.world.plants > 0, tostring(#scene.world.plants))
 		check("有绘制调用", draws > 0, tostring(draws))
+
+		do
+			local Canvas = require "src.view.canvas"
+			local canvas = Canvas.new(3440, 1440)
+			local add = fake_batch.add
+			local submitted = {}
+			fake_batch.add = function(batch, prim, ...)
+				submitted[#submitted + 1] = prim
+				add(batch, prim, ...)
+			end
+			scene:frame(app, 0)
+			fake_batch.add = add
+			canvas:resize(1920, 1080)
+			local clipped = submitted[2]
+			check("超宽屏先画留边，战斗仍裁剪到设计画布",
+				submitted[1] == scene.bg and clipped and clipped.clip and clipped.w == 1920 and clipped.h == 1080)
+		end
 
 		-- 从真实战斗帧记录每一行提交的贴图与位置。
 		do
@@ -1943,6 +1976,11 @@ do
 	finish_adventure(night_battle)
 	check("第 10 关通关解锁大喷菇", first_reward(night_battle) == "FumeShroom"
 		and Save.adventure_cleared() == 10 and Adventure.cards(10)[21].kind == "FumeShroom")
+	local menu = setmetatable({}, { __index = require "src.scenes.main_menu" })
+	menu:enter(app)
+	check("读档后封面显示下一关的场景和进度", menu.preview_name == "preview_Night"
+		and menu.stats == i18n.t("menu.stats", 1, 11)
+		and menu.adventure_btn.label == i18n.t "menu.adventure_resume")
 
 	local function armor_defense(w)
 		for _, zombie in ipairs(w.zombies) do

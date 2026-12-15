@@ -25,6 +25,7 @@ local Hud = require "src.ui.hud"
 local assets = require "src.boot.assets"
 local sun_art = require "src.view.sun"
 local perf = require "src.core.perf"
+local screen = require "src.core.screen"
 local i18n = require "src.ui.i18n"
 local Tips = require "src.ui.tips"
 local Achievements = require "src.data.achievements"
@@ -452,6 +453,7 @@ function M:enter(app, params)
 		or os.getenv("PVZ_NO_INTRO"))
 
 	self.bg = quad.quad(config.design.w, config.design.h, config.colors.bg)
+	self.bg_name = "bg_" .. (self.level.sceneKey or "Day")
 	-- 场景美术缺失时的草地色兜底（只是底色，不是程序化棋盘格）
 	self.lawn_fill = quad.quad(board.cols * board.cw, board.rows * board.ch, 0xff4f8a3d)
 	self.hover = quad.quad(board.cw - 6, board.ch - 6, HOVER_OK)
@@ -806,9 +808,34 @@ function M:handle_events()
 	end
 end
 
+-- 留边使用压暗的场景美术，放在世界裁剪和入场相机之前。
+local function draw_surround(self, batch)
+	local mx, my = screen.margin_x, screen.margin_y
+	if mx <= 0 and my <= 0 then
+		return
+	end
+	local dw, dh = config.design.w, config.design.h
+	local w, h = dw + 2 * mx, dh + 2 * my
+	local art = sprites.get(self.bg_name)
+	local aw, ah = sprites.size(self.bg_name)
+	if art and aw > 0 and ah > 0 then
+		local scale = math.max(w / aw, h / ah)
+		batch:layer(scale, (dw - aw * scale) / 2, (dh - ah * scale) / 2)
+		batch:add(art, 0, 0)
+		batch:layer()
+	else
+		art = nil
+	end
+
+	local scale = math.max(w / dw, h / dh)
+	batch:layer(scale, (dw - dw * scale) / 2, (dh - dh * scale) / 2)
+	batch:add(art and self.overlay or self.bg, 0, 0)
+	batch:layer()
+end
+
 local function draw_background(self, batch)
 	batch:add(self.bg, 0, 0)
-	local name = "bg_" .. (self.level.sceneKey or "Day")
+	local name = self.bg_name
 	local bg = sprites.get(name)
 	local b = self.board
 	if not bg then
@@ -1915,6 +1942,7 @@ function M:frame(app, t)
 
 	local batch = app.batch
 	perf.begin "draw"
+	draw_surround(self, batch)
 	-- 背景贴片按网格锚点放大后会向上溢出设计画布（顶部露在顶栏上方），
 	-- 世界层统一裁到 1920×1080；HUD 在裁剪之外照常画满。
 	if has_clip then

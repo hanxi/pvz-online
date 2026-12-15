@@ -1,6 +1,7 @@
 -- 应用外壳：场景栈、每帧分发、输入坐标转换与路由。
 local Canvas = require "src.view.canvas"
 local Clock = require "src.core.clock"
+local config = require "src.config"
 local perf = require "src.core.perf"
 local assets = require "src.boot.assets"
 
@@ -150,7 +151,13 @@ function App:bind()
 		self:mouse_move(x, y)
 	end
 	self.cb.mouse_button = function(button, state)
-		top_call("mouse_button", button, state, self.mouse.dx, self.mouse.dy)
+		local x, y = self.mouse.dx, self.mouse.dy
+		local w, h = config.design.w, config.design.h
+		-- 装饰留边不接收按下，松开仍交给场景清理按住的控件。
+		if state == 1 and (x < 0 or x >= w or y < 0 or y >= h) then
+			return
+		end
+		top_call("mouse_button", button, state, x, y)
 	end
 	self.cb.mouse_scroll = function(y, x)
 		top_call("mouse_scroll", y, x)
@@ -177,6 +184,7 @@ function App:bind()
 	self.cb.window_resize = function(w, h)
 		-- Soluna 的窗口尺寸与输入坐标都已换算为逻辑像素。
 		self.canvas:resize(w, h)
+		self:mouse_move(self.mouse.x, self.mouse.y)
 		top_call("window_resize", w, h)
 	end
 end

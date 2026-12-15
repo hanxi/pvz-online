@@ -400,28 +400,45 @@ end
 -- 全屏背景：亮绿草坪 + 9×5 低对比棋盘（与参考图一样只做暗一档的方阵）。
 -- 每格向右/下各多 1px：相邻格的边界同样有 ≤1/256px 的亚像素缝（非整数缩放下
 -- 会露出清屏色，看起来是一道横线/竖线），多出来的 1px 被后画的隔壁格盖住。
--- 最后一列/行不多，否则会溢出设计区域、在 letterbox 里多出一条色边。
 function M.backdrop()
 	local w, h = config.design.w, config.design.h
 	local cols, rows = 9, 5
 	local cw = math.ceil(w / cols)
 	local ch = math.ceil(h / rows)
 	local tiles = {}
-	for row = 1, rows do
-		for col = 1, cols do
-			local color = ((row + col) % 2 == 0) and M.colors.grass_dark or M.colors.grass
-			local tw = cw + (col < cols and 1 or 0)
-			local th = ch + (row < rows and 1 or 0)
-			tiles[#tiles + 1] = { quad.quad(tw, th, color), (col - 1) * cw, (row - 1) * ch }
+	for dark, color in ipairs { M.colors.grass_dark, M.colors.grass } do
+		local shapes = {}
+		for i = 0, 3 do
+			shapes[i] = quad.quad(cw + (i & 1), ch + (i >> 1), color)
 		end
+		tiles[dark] = shapes
 	end
 	return {
 		draw = function(batch)
-			for _, tile in ipairs(tiles) do
-				batch:add(tile[1], tile[2], tile[3])
+			local first_col, last_col = 1 - math.ceil(screen.margin_x / cw), math.ceil((w + screen.margin_x) / cw)
+			local first_row, last_row = 1 - math.ceil(screen.margin_y / ch), math.ceil((h + screen.margin_y) / ch)
+			for row = first_row, last_row do
+				local height_overlap = row < last_row and 2 or 0
+				for col = first_col, last_col do
+					local variant = height_overlap + (col < last_col and 1 or 0)
+					batch:add(tiles[(row + col) % 2 + 1][variant], (col - 1) * cw, (row - 1) * ch)
+				end
 			end
 		end,
 	}
+end
+
+-- 横带在窗口宽度变化时重建。单个图元覆盖两边，避免拼接处露出底色。
+function M.full_width_band(h, color)
+	local band, padding
+	return function(batch, y)
+		local new_padding = screen.margin_x + 1
+		if padding ~= new_padding then
+			padding = new_padding
+			band = quad.quad(config.design.w + 2 * padding, h, color)
+		end
+		batch:add(band, -padding, y)
+	end
 end
 
 -- 纸面卡片：硬投影 + 3px 棕描边 + 圆角本体。
@@ -458,32 +475,31 @@ end
 -- 全宽导航带：棕色底 + 顶部一档浅棕（颜色档位，不是白线）+ 底部深色压边。
 function M.header(h)
 	h = h or M.HEADER_H
-	local w = config.design.w
-	local band = quad.quad(w, h, M.colors.header)
-	local glow = quad.quad(w, 10, M.colors.header_hi)
-	local edge = quad.quad(w, 4, M.colors.header_dark)
+	local band = M.full_width_band(h, M.colors.header)
+	local glow = M.full_width_band(10, M.colors.header_hi)
+	local edge = M.full_width_band(4, M.colors.header_dark)
 	return {
 		h = h,
 		draw = function(batch)
-			batch:add(band, 0, 0)
-			batch:add(glow, 0, 0)
-			batch:add(edge, 0, h - 4)
+			band(batch, 0)
+			glow(batch, 0)
+			edge(batch, h - 4)
 		end,
 	}
 end
 
 -- 页脚带：石板灰紫 + 顶部描边 + 左侧青柠短杠。
 function M.footer()
-	local w, h = config.design.w, M.FOOTER_H
+	local h = M.FOOTER_H
 	local y = config.design.h - h
-	local band = quad.quad(w, h, M.colors.slate)
-	local edge = quad.quad(w, 3, M.colors.ink_dark)
+	local band = M.full_width_band(h, M.colors.slate)
+	local edge = M.full_width_band(3, M.colors.ink_dark)
 	local dash = round_rect(40, 6, M.colors.lime, 3)
 	return {
 		y = y,
 		draw = function(batch)
-			batch:add(band, 0, y)
-			batch:add(edge, 0, y)
+			band(batch, y)
+			edge(batch, y)
 			dash:draw(batch, 36, y + 29)
 		end,
 	}

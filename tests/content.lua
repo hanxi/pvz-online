@@ -117,11 +117,18 @@ do
 			if not is_battle(info.bundle) then
 				bad = bad or name
 			end
+		elseif name:match("^preview_") then
+			if info.bundle ~= "menu" or info.w > 560 or info.h > 560 then
+				bad = bad or name
+			end
 		elseif info.bundle ~= "cards" and not is_battle(info.bundle) then
 			bad = bad or name
 		end
 	end
-	check("atlas 包名只有 cards/battle*", bad == nil, tostring(bad))
+	check("封面缩略图放在 menu，其余图集沿用 cards/battle*", bad == nil, tostring(bad))
+	check("冒险的五种场景都有封面缩略图", bundles.menu == 5
+		and atlas.preview_Day and atlas.preview_Night and atlas.preview_Pool
+		and atlas.preview_NightPool and atlas.preview_Roof)
 	check("atlas 含 cards/battle_00", bundles.battle_00 and bundles.cards,
 		("%s/%s"):format(tostring(bundles.battle_00), tostring(bundles.cards)))
 	check("atlas 有骨骼部件", parts > 0, tostring(parts))

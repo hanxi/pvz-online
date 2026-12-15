@@ -25,12 +25,12 @@ if not (ok_stream and type(stream) == "table") then
 	print("FAILED: 缺少 gen/data/stream.lua")
 	os.exit(1)
 end
-check("stream.order 以 cards 开头",
-	stream.order and stream.order[1] == "cards",
+check("stream.order 从封面包和卡面包开始",
+	stream.order and stream.order[1] == "menu" and stream.order[2] == "cards",
 	tostring(stream.order and stream.order[1]))
 check("stream.common 是第一个战斗包", stream.common == "battle_00", tostring(stream.common))
-check("stream.boot 为空（UI 已自绘，首屏不载图集）",
-	stream.boot and #stream.boot == 0, tostring(stream.boot and #stream.boot))
+check("首屏只装 menu 缩略图包",
+	stream.boot and #stream.boot == 1 and stream.boot[1] == "menu")
 check("stream.mode 合法", stream.mode == "stream" or stream.mode == "all", tostring(stream.mode))
 check("每个包带 initial 标记", (function()
 	for _, name in ipairs(stream.order or {}) do

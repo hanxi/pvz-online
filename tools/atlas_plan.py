@@ -68,6 +68,9 @@ TARGET_H = {"plants": 118, "zombies": 190}
 CARD_MAX = 160
 # 满屏场景背景按设计分辨率保留，放大到 1280 会糊
 BG_CAP = 1400
+# 冒险封面的缩略图随首屏交付，完整战斗背景仍随关卡加载。
+MENU_PREVIEW_CAP = 560
+MENU_SCENES = {"Day", "Night", "Pool", "NightPool", "Roof"}
 # 分辨率裁剪的上下限：太小会糊，1.0 表示不放大
 DPR_MIN, DPR_MAX = 0.25, 1.0
 # 裁剪前的安全余量（缩放动画、特写镜头）
@@ -87,7 +90,7 @@ ENTITY_BUNDLES = OUT / "entity_bundles.json"
 DEFER_FONTS = []
 _STAGE_REQUESTS = None
 
-# 自绘 UI 不再打包客户端 UI 切片；图集只剩 cards + battle_*
+# 自绘 UI 不打包客户端 UI 切片。
 # 投影用的僵尸名启发式（骨架 JSON 里没有 kind 字段）
 ZOMBIE_RE = re.compile(
     r"Zombie|Gargantuar|Imp|Football|Horse|Jackson|Kirov|Submarine|Dolphin|Boss"
@@ -262,6 +265,12 @@ def _bg_items():
             out.append({"name": "bg_" + src.stem, "src": src, "group": "battle",
                         "chapter": 0, "cap": BG_CAP})
     return out
+
+
+def _menu_items(backgrounds):
+    return [{**item, "name": "preview_" + item["src"].stem,
+             "group": "menu", "cap": MENU_PREVIEW_CAP}
+            for item in backgrounds if item["src"].stem in MENU_SCENES]
 
 
 def _fx_items():
@@ -528,6 +537,7 @@ def write_stream(groups, order, rig_of, rig_sids, mode="stream", initial_levels=
     """
     entities, scenes = stream_index(groups, order, rig_of, rig_sids)
     initial = initial_bundles(entities, scenes, initial_levels)
+    boot = ["menu"] if "menu" in groups else []
 
     meta = {}
     for group in order:
@@ -551,7 +561,7 @@ def write_stream(groups, order, rig_of, rig_sids, mode="stream", initial_levels=
         f.write("-- Web 边玩边下：包顺序 / 每包文件 / 实体 -> 包。见 docs/asset-streaming.md\n")
         f.write("return {\n")
         f.write("\tmode = %s,\n" % lua_str(mode))
-        f.write("\tboot = { },\n")
+        f.write("\tboot = { %s },\n" % ", ".join(lua_str(b) for b in boot))
         f.write("\tcommon = %s, -- 任何一关都要的包（背景/弹道/特效）\n" % lua_str(STREAM_COMMON))
         f.write("\torder = { %s },\n" % ", ".join(lua_str(b) for b in order))
         f.write("\tbundles = {\n")
@@ -584,6 +594,8 @@ def write_stream(groups, order, rig_of, rig_sids, mode="stream", initial_levels=
         "tiers": [],
     }
     for group in order:
+        if group in boot:
+            continue
         files = list(meta[group]["files"]) + sorted(rig_files.get(group) or [])
         if group == "cards":
             files += [f for f in DEFER_FONTS if (ROOT / f).exists()]
@@ -597,7 +609,7 @@ def write_stream(groups, order, rig_of, rig_sids, mode="stream", initial_levels=
         json.dumps({k: v for k, v in sorted(entities.items())},
                    ensure_ascii=False, indent=1), encoding="utf-8")
 
-    boot_bytes = 0
+    boot_bytes = sum(meta[group]["bytes"] for group in boot)
     tier_bytes = {g: meta[g]["bytes"] + bytes_of(rig_files.get(g) or []) + (
         bytes_of(DEFER_FONTS) if g == "cards" else 0) for g in order if g in meta}
     print("  stream: %d tiers, boot %.1fMB, cards %.1fMB, battle avg %.1fMB"
@@ -785,14 +797,17 @@ def main():
         print("projection: %d rigs from %s" % (len(entities), args.rig_src))
 
     dpr = plan_parts([e for e in entities], index, args.rig_src)
-    # 先按“归属”分类：cards 单包，战斗素材再按关卡首用分包
-    battle_items, card_list = [], []
-    for it in _bg_items() + _fx_items() + card_items():
+    # 先区分封面、卡面和战斗素材，战斗素材再按关卡首用分包。
+    backgrounds = _bg_items()
+    battle_items, card_list, menu_list = [], [], []
+    for it in _menu_items(backgrounds) + backgrounds + _fx_items() + card_items():
         if not Path(it["src"]).exists():
             continue
         it = apply_size(it)
         if it["group"] == "cards":
             card_list.append(it)
+        elif it["group"] == "menu":
+            menu_list.append(it)
         else:
             battle_items.append(it)
 
@@ -813,8 +828,8 @@ def main():
             order.append(name)
     else:
         # 投影：只按 index 元数据估算，不解码
-        groups = {"cards": card_list, "battle": []}
-        order = ["cards", "battle"]
+        groups["battle"] = []
+        order.append("battle")
         for sid, s in dpr.items():
             meta = index.get(sid)
             if not meta:
@@ -825,6 +840,9 @@ def main():
             it["h"] = max(1, int(round(meta["height"] * s)))
             groups["battle"].append(it)
 
+    if menu_list:
+        groups["menu"] = menu_list
+        order.insert(0, "menu")
     rows, total_pages = summarize(groups, order)
     print("")
     print("  %-8s %7s %10s %10s %6s %8s"

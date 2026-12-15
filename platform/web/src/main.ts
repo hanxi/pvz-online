@@ -20,9 +20,7 @@ import './style.css'
 // `high_dpi : true`，sokol 会把 framebuffer 扩到 CSS 尺寸的 N 倍，再由浏览器缩回 ——
 // 文字/精灵边缘都吃这一层。上限 3：DPR=3 的手机按原生分辨率画，不再往上抬。
 // `?pvz_ss=1` 强制 1×（排查低端机/做对照），`?pvz_ss=2..4` 强制指定倍数；
-// `=0` 不覆盖 dpr（屏幕本身 dpr≥2 时与默认无差别）。
-// 注意：覆盖条件必须写 `!==` 而不是 `> 1`，否则 dpr=2 的屏上 `=1` 会被当成「不覆盖」，
-// 根本回不到 1×，A/B 对照就失真了。
+// `=0` 采用原生 DPR。所有倍率仍受 WebGPU 默认设备的纹理尺寸限制。
 const native_dpr = window.devicePixelRatio || 1
 const supersample = ((): number => {
   const raw = new URLSearchParams(location.search).get('pvz_ss')
@@ -32,13 +30,6 @@ const supersample = ((): number => {
   const n = Number(raw)
   return Number.isFinite(n) && n > 0 ? Math.min(n, 4) : fallback
 })()
-if (supersample !== native_dpr) {
-  Object.defineProperty(window, 'devicePixelRatio', {
-    configurable: true,
-    get: () => supersample,
-  })
-}
-
 const canvas = document.querySelector<HTMLCanvasElement>('#canvas')
 const status = document.querySelector<HTMLDivElement>('#status')
 const hint = document.querySelector<HTMLDivElement>('#hint')
@@ -50,6 +41,17 @@ const loadingTip = document.querySelector<HTMLDivElement>('#ld-tip')
 if (!canvas || !status || !loading || !loadingFill || !loadingStage || !loadingCount || !loadingTip) {
   throw new Error('缺少 canvas / status / loading 节点')
 }
+
+// 8K UHD 长边低于 WebGPU 的 8192 像素默认限制，给浏览器合成留出余量。
+const maxFramebufferEdge = 7680
+Object.defineProperty(window, 'devicePixelRatio', {
+  configurable: true,
+  get: () => {
+    // Sokol 在启动和窗口缩放时读取 DPR，按当前 CSS 尺寸限制倍率。
+    const { width, height } = canvas.getBoundingClientRect()
+    return Math.min(supersample, maxFramebufferEdge / Math.max(1, width, height))
+  },
+})
 
 interface Tier {
   name: string

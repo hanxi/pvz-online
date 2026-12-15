@@ -326,6 +326,27 @@ do
 	package.loaded["src.audio.audio"] = nil
 end
 
+do
+	reset()
+	local app = new_app()
+	def.need = nil
+	assets.next_gate = nil
+	local scene = app:switch("__probe")
+	local hits = {}
+	function scene:mouse_button(_, _, state, x)
+		hits[#hits + 1] = { state = state, x = x }
+	end
+	app.cb.mouse_move(300, 200)
+	app.cb.window_resize(1720, 720)
+	app.cb.mouse_button(0, 1)
+	check("切换超宽屏后鼠标仍按居中的画布坐标命中",
+		hits[1] and math.abs(hits[1].x - 120) < 1e-6 and log_count("move") == 2)
+	app.cb.mouse_move(100, 200)
+	app.cb.mouse_button(0, 0)
+	app.cb.mouse_button(0, 1)
+	check("装饰留边只传递松开事件供控件清理", #hits == 2 and hits[2].state == 0 and hits[2].x < 0)
+end
+
 print("")
 if failures > 0 then
 	print(("FAILED: %d 项"):format(failures))

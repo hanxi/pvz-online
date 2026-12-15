@@ -24,15 +24,20 @@
 
 ## 2. 路线 A：放大后备缓冲（SSAA）
 
-页面侧抬 dpr（CSS 尺寸不变，后备缓冲 = CSS×dpr，浏览器合成时缩回）：
+页面端通过 DPR 扩大后备缓冲，浏览器将其缩回 CSS 尺寸。倍率默认在 2× 到 3× 之间。
+Sokol 在启动或调整窗口时读取 DPR。站点按画布当前尺寸把后备缓冲的长边限制在 7680 像素，给浏览器的合成阶段留出余量。
+例如，5120×1440 的窗口使用 1.5×。见 [WebGPU 默认设备限制](https://www.w3.org/TR/webgpu/#limits)。
 
 ```js
 const native = window.devicePixelRatio || 1
-const target = Math.min(Math.max(native, 2), 3)   // 桌面 1→2；dpr=3 的手机按原生
-// 必须用 !==：写成 >1 时 dpr=2 的屏上 ?pvz_ss=1 会被当成「不覆盖」，回不到 1×
-if (target !== native) {
-  Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => target })
-}
+const target = Math.min(Math.max(native, 2), 3)
+Object.defineProperty(window, 'devicePixelRatio', {
+  configurable: true,
+  get: () => {
+    const { width, height } = canvas.getBoundingClientRect()
+    return Math.min(target, 7680 / Math.max(1, width, height))
+  },
+})
 ```
 
 引擎侧是 soluna 原生设置，不用改 C：settings（`main.game`）里写 `high_dpi : true`。
@@ -54,13 +59,13 @@ if (target !== native) {
 - 若圆角走 SDF（第 3 节），几何不再量化，**上面这些都不需要**，坐标空间保持上游语义。
 
 代价：填充率 ×4（dpr 从 1 抬到 2）。dpr 本来就 ≥2 的手机/Retina 不增加像素。
-留一个 query 参数便于 A/B：`?pvz_ss=1` 回退 1×，`?pvz_ss=0` 不覆盖 dpr。
+用 `?pvz_ss=1` 请求 1×，用 `?pvz_ss=0` 请求原生 DPR。两种设置都受后备缓冲尺寸限制。
 
 确认生效：
 
 ```js
 const c = document.querySelector('canvas')
-c.width === c.clientWidth * devicePixelRatio   // 例如 1646 === 823 * 2
+c.width === Math.round(c.getBoundingClientRect().width * devicePixelRatio)
 ```
 
 再确认点击仍命中：绘制、尺寸、输入必须同一套像素。

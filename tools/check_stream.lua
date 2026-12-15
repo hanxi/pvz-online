@@ -204,13 +204,19 @@ do
 		check("plan 的包都在 stream.bundles 里且 initial 一致", #bad == 0,
 			table.concat(bad, ",", 1, math.min(#bad, 5)))
 
+		local boot = {}
+		for _, name in ipairs(stream.boot or {}) do
+			boot[name] = true
+		end
 		local absent, extra = {}, {}
 		for _, name in ipairs(stream.order or {}) do
 			local tier = tiers[name]
 			local bundle = stream.bundles and stream.bundles[name]
-			if not tier then
+			if tier and boot[name] then
+				extra[#extra + 1] = name .. " 首屏包被延迟"
+			elseif not (tier or boot[name]) then
 				absent[#absent + 1] = name
-			else
+			elseif tier then
 				local listed, own = {}, {}
 				for _, path in ipairs(tier.files or {}) do
 					listed[path] = true
@@ -233,7 +239,7 @@ do
 		end
 		table.sort(absent)
 		table.sort(extra)
-		check("每个包都有预取层", #absent == 0,
+		check("每个包都归入首屏或预取层", #absent == 0,
 			table.concat(absent, ",", 1, math.min(#absent, 5)))
 		check("预取层文件集与本包一致", #extra == 0,
 			table.concat(extra, ",", 1, math.min(#extra, 5)))

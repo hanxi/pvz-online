@@ -639,6 +639,11 @@ function M.resume(cleared)
 	return cleared % #stages + 1
 end
 
+function M.scene_key(stage)
+	local spec = stages[stage]
+	return spec and (spec.scene or "Day")
+end
+
 function M.next_stage(stage)
 	return stages[stage + 1] and stage + 1 or nil
 end
@@ -773,7 +778,7 @@ function M.plan(stage, cleared, picks, dave_enabled, difficulty)
 	level.waves, level.wave_interval = Build.classic_waves(level.wave_pool, Rules, level.seed, count, level.difficulty)
 	Build.add_final_reinforcements(level.waves, level.difficulty, M.round(cleared))
 	level.adventure = true
-	level.sceneKey = spec.scene or "Day"
+	level.sceneKey = M.scene_key(stage)
 	level.roof_rules = level.sceneKey == "Roof"
 	level.board = Board.of(level.sceneKey)
 	if spec.graves then

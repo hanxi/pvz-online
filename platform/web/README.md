@@ -80,10 +80,9 @@ tools/run_web.sh --dev           # 开发模式
 - **视口与手势**：`viewport-fit=cover`、`100dvh`、`env(safe-area-inset-*)`；
   `touch-action: none`、`overscroll-behavior: none`、拦 `gesturestart`；
   底色与 `main.game` 的 `0x0a1a0a` 一致。
-- **超采样**：`src/main.ts` 默认把 `devicePixelRatio` 抬到 ≥2（`?pvz_ss=1` 回退 1× 做对照，
-  `?pvz_ss=N` 指定倍数、封顶 3），配合 `main.game` 的 `high_dpi : true` 把
-  framebuffer 放大后由浏览器缩回，文字/精灵边缘受益。坐标空间保持上游语义
-  （设计 → 逻辑像素）；圆角的平滑由片元 SDF 负责，不依赖超采样。
+- **超采样**默认请求 2× 到 3×，可用 `?pvz_ss=1` 请求 1× 或用 `?pvz_ss=N` 指定倍率。
+  站点随窗口尺寸调整实际倍率，保证后备缓冲的长边最多为 7680 像素。浏览器按 CSS 尺寸合成画面，
+  游戏继续使用逻辑像素处理输入。
   原理见 [docs/issue-ui-antialias.md](../../docs/issue-ui-antialias.md)。
 
 排查：`?pvz_rotate=1` 在桌面强制显示横屏提示（看样式），`?pvz_rotate=0` 关掉提示。

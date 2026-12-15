@@ -344,6 +344,28 @@ do
 		end
 	end
 	check("背景格多压 1px 缝", #rects == 45 and overlapped, tostring(#rects))
+
+	local Canvas = require "src.view.canvas"
+	local canvas = Canvas.new(1920, 1080)
+	local band = theme.full_width_band(104, theme.colors.header)
+	for _, size in ipairs { {3440, 1440}, {5120, 1440}, {1280, 1024} } do
+		canvas:resize(size[1], size[2])
+		local left, top = canvas:to_design(0, 0)
+		local right, bottom = canvas:to_design(size[1], size[2])
+		rects = {}
+		shape.draw(batch)
+		local first, last = rects[1], rects[#rects]
+		check(("背景铺满 %d×%d 窗口"):format(size[1], size[2]),
+			first.x <= left and first.y <= top
+				and last.x + last.w >= right and last.y + last.h >= bottom)
+
+		rects = {}
+		band(batch, 0)
+		first = rects[1]
+		check(("横带铺满 %d×%d 窗口宽度"):format(size[1], size[2]),
+			#rects == 1 and first.x <= left and first.x + first.w >= right)
+	end
+	canvas:resize(1920, 1080)
 end
 
 -- 9) 描边容器（theme.frame / theme.bar 的 track 都走这条 rim 路径）：填充必须整整齐齐

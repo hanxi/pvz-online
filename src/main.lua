@@ -33,7 +33,7 @@ local function boot(...)
 
 	local loaded = fonts.load()
 	text.init(loaded.cobj, loaded.ids)
-	-- Web 和 Android 的首屏 boot 为空（UI 已自绘，无 ui 图集），战斗/卡面包由 App
+	-- Web 和 Android 的首屏只装封面缩略图，战斗和卡面包由 App
 	-- 的资源门控进场景前 ensure；桌面、PVZ_STREAM=0、以及缺 gen/data/stream.lua
 	-- 的构建都走全量（后者没有分包口径，只载 boot 会让实体永远隐形）。
 	if assets.enabled and assets.stream() then
