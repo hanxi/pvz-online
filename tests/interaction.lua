@@ -1076,6 +1076,37 @@ do
 		dying.jackbox_timer == 1 / 60 and dying.state == "walk")
 end
 
+do
+	local w = H.world({ scene = "Day" })
+	local above = H.plant(w, "WallNut", 4, 2)
+	local below = w:place_preplant { id = "WallNut", col = 4, row = 4 }
+	local spikes = H.plant(w, "Caltrop", 7, 3)
+	local plant = H.plant(w, "SunFlower", 6, 3)
+	local jack = H.spawn(w, "JackboxZombie", 3)
+	jack.x, jack.jackbox_timer, jack.bite_speed = above.x + 1.72 * w.board.cw, 1 / 60, 1
+	H.tick_once(w)
+	H.tick(w, 65 / 60)
+	H.check("玩偶匣的偏高爆心擦到上排坚果，保留下排等距坚果", above._removed and not below._removed)
+	H.check("普通地刺也免疫玩偶匣爆炸，旁边向日葵受伤", not spikes._removed and plant._removed)
+end
+
+do
+	local w = H.world({ scene = "Day", hp_mult = 10 })
+	local plant = H.plant(w, "WallNut", 5, 3)
+	local jack = H.spawn(w, "SuperJackboxZombie", 3)
+	local enemy = H.spawn(w, "NormalZombie", 3)
+	local ally = H.spawn(w, "NormalZombie", 3)
+	local distant_row = H.spawn(w, "NormalZombie", 1)
+	jack.x, jack.charmed = plant.x, true
+	enemy.x, ally.x = jack.x + w.board.cw * 1.66, jack.x
+	ally.charmed = true
+	distant_row.x, distant_row.y = jack.x, jack.y
+	w:zombie_explode(jack, "jackbox")
+	H.eq("小丑王可命中中心点在爆圈外的敌对碰撞框", enemy.hp, enemy.max_hp - 1800)
+	H.check("魅惑小丑王对己方僵尸和植物无伤，爆圈也排除相隔两行的对象",
+		ally.hp == ally.max_hp and plant.hp == plant.max_hp and distant_row.hp == distant_row.max_hp)
+end
+
 H.section("锤子")
 do
 	local host = require "src.battle.host"

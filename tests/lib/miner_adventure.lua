@@ -184,7 +184,7 @@ function M.defense(w, stage, replay)
 			end
 		end
 		local doom_slot = not w:affordable("DoomShroom") and doom_secondary or nil
-		if (replay or whales) and (exposed or w.time > (whales and 450 or 400))
+		if (replay or whales or stage == 33) and (exposed or w.time > (whales and 450 or 400))
 			and w:can_buy_plant("DoomShroom", false, doom_slot) then
 			local near
 			-- 二周目白鲸关的末段在前排解围，给缺割草机的后排留出缓冲。
@@ -331,7 +331,7 @@ function M.defense(w, stage, replay)
 				end
 			end
 		end
-		if not replay or (whale_replay or miner_replay) and w.time >= 35 then
+		if not replay or (whale_replay or miner_replay or stage == 35) and w.time >= 35 then
 			for col = 1, 3 do
 				for _, row in ipairs(lawn_rows) do
 					local p = w:plant_at(col, row)

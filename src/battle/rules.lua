@@ -428,7 +428,11 @@ Rules.trident_giant = {
 	count = 4, min_speed = 12, max_speed = 14, vy = -1,
 }
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }
-Rules.jackbox = { open = 65 / 60, anim_rate = 2 }
+Rules.jackbox = {
+	open = 65 / 60, anim_rate = 2,
+	blast_height = 0.7, blast_radius = 2, blast_row_gap = 1,
+	plant_damage = 1000000, zombie_damage = 1800,
+}
 Rules.balloon_fall = {
 	rate = 0.8,
 	duration = 75 / 60,

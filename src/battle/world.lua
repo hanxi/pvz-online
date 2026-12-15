@@ -3571,42 +3571,62 @@ function World:trigger_instant(plant, def)
 	self:remove_plant(plant)
 end
 
-function World:zombie_explode(zombie, reason)
-	emit(self, { type = "explode", x = zombie.x, y = zombie.y })
-	local jackbox = has_jackbox(zombie.kind) and reason == "jackbox"
-	local targets = {}
-	if not (jackbox and zombie.charmed) then
+function World:explode_jackbox(zombie)
+	local board, spec = self.board, Rules.jackbox
+	local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+	local x = zombie.x
+	local y = board:physics_y(x, board:zombie_shadow_y(zombie)) - spec.blast_height / uy
+	local radius_sq = spec.blast_radius ^ 2
+	local plants, zombies = {}, {}
+	-- 原版只查询一次爆圈，再判定阵营和行号。爆炸引发的亡语不加入这次查询。
+	if not zombie.charmed then
 		for i = #self.plants, 1, -1 do
 			local plant = self.plants[i]
-			if jackbox then
-				if plant.kind ~= "SpikeRock" and in_circle(self, plant, zombie, 200 / 135) then
-					-- 玩偶匣爆炸时，玩偶南瓜保护同格的所有种植层。
-					local shell = self:plant_at(plant.col, plant.row)
-					if not shell or shell.kind ~= "JackboxPumpkin" then
-						targets[#targets + 1] = plant
-					end
-				end
-			elseif math.abs(plant.x - zombie.x) <= self.board.cw * 1.5
-				and math.abs(plant.y - zombie.y) <= self.board.ch * 1.5 then
-				targets[#targets + 1] = plant
+			if math.abs(plant.row - zombie.row) <= spec.blast_row_gap and targetable(plant, true)
+				and not Rules.plants[plant.kind].caltrop
+				and circle_overlaps_box(x, y, ux, uy, radius_sq, self:plant_collision_box(plant)) then
+				local shell = self:plant_at(plant.col, plant.row)
+				while shell and shell.layer ~= "Pumpkin" do shell = shell.on end
+				if not shell or shell.kind ~= "JackboxPumpkin" then plants[#plants + 1] = plant end
 			end
+		end
+	end
+	for _, other in ipairs(self.zombies) do
+		if math.abs(other.row - zombie.row) <= spec.blast_row_gap and other.state ~= "die"
+			and other.charmed ~= zombie.charmed
+			and circle_overlaps_box(x, y, ux, uy, radius_sq, self:zombie_collision_box(other)) then
+			zombies[#zombies + 1] = other
+		end
+	end
+	for _, plant in ipairs(plants) do
+		if not plant._removed then
+			damage_plant(self, plant, spec.plant_damage, "jackbox")
+			if plant.hp <= 0 then self:remove_plant(plant, "jackbox") end
+		end
+	end
+	for _, other in ipairs(zombies) do
+		damage_zombie(self, other, spec.zombie_damage, "jackbox")
+	end
+end
+
+function World:zombie_explode(zombie, reason)
+	emit(self, { type = "explode", x = zombie.x, y = zombie.y })
+	if has_jackbox(zombie.kind) and reason == "jackbox" then
+		self:explode_jackbox(zombie)
+		return
+	end
+	local targets = {}
+	for i = #self.plants, 1, -1 do
+		local plant = self.plants[i]
+		if math.abs(plant.x - zombie.x) <= self.board.cw * 1.5
+			and math.abs(plant.y - zombie.y) <= self.board.ch * 1.5 then
+			targets[#targets + 1] = plant
 		end
 	end
 	for _, plant in ipairs(targets) do
 		if not plant._removed then
-			damage_plant(self, plant, jackbox and 1000000 or 1800, reason or "zombie_explode")
-			if plant.hp <= 0 then
-				self:remove_plant(plant, reason or "zombie_explode")
-			end
-		end
-	end
-	if jackbox then
-		for i = 1, #self.zombies do
-			local other = self.zombies[i]
-			if other.state ~= "die" and other.charmed ~= zombie.charmed
-				and in_circle(self, zombie, other, 200 / 135) then
-				damage_zombie(self, other, 1800, "jackbox")
-			end
+			damage_plant(self, plant, 1800, reason or "zombie_explode")
+			if plant.hp <= 0 then self:remove_plant(plant, reason or "zombie_explode") end
 		end
 	end
 end
