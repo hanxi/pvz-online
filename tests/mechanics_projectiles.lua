@@ -200,6 +200,149 @@ do
 		and not zombie.shoot_windup and zombie.shoot_blend_left == 0.25)
 end
 
+H.section("普通和寒冰机枪僵尸")
+for _, kind in ipairs({ "GatlingPeaZombie", "SnowGatlingPeaZombie" }) do
+	local w = world { "WallNut" }
+	local nut = H.plant(w, "WallNut", 3, 3)
+	local zombie = z(w, kind, 3, 8)
+	w.rng = function(limit) return limit or 1 end
+	H.check(kind .. " 首次起手等待 0.5 到 1.5 秒", zombie.shoot_timer >= 0.5 and zombie.shoot_timer <= 1.5)
+	zombie.bite_speed, zombie.shoot_timer = 1, 0
+	local start = zombie.x
+	w:update_zombies(1 / 60)
+	local previous = 0
+	for _, sample in ipairs({ { 19, 0 }, { 20, 1 }, { 30, 2 }, { 40, 3 }, { 50, 4 }, { 109, 4 }, { 110, 5 } }) do
+		local frame, count = sample[1], sample[2]
+		for _ = previous + 1, frame do w:update_zombies(1 / 60) end
+		H.eq(kind .. " 起手后第 " .. frame .. " 帧的发射数", #w.projectiles, count)
+		previous = frame
+	end
+	H.near(kind .. " 的平均步速", (start - zombie.x) / w.board.cw / (111 / 60), 0.152657006)
+	local shot = w.projectiles[1]
+	H.check(kind .. " 无须索敌并发射 20 点伤害的左行子弹",
+		shot and shot.dmg == 20 and shot.zombie_pea == kind and shot.dir == -1 and shot.owner == zombie)
+	w:update_projectiles(2)
+	H.eq(kind .. " 五发未触发冻结的子弹共扣 100 点", nut.hp, nut.max_hp - 100)
+
+	-- 只推进僵尸，分开核对啃咬和已飞出弹丸的伤害。
+	zombie.x = nut.x + 1
+	previous = 0
+	for _, sample in ipairs({ { 19, 0 }, { 20, 50 }, { 65, 50 }, { 66, 100 } }) do
+		local frame, damage = sample[1], sample[2]
+		for _ = previous + 1, frame do w:update_zombies(1 / 60) end
+		H.eq(kind .. " 接触后第 " .. frame .. " 帧的累计啃咬伤害", nut.max_hp - 100 - nut.hp, damage)
+		previous = frame
+	end
+end
+
+for _, case in ipairs({
+	{ speed = 0.4, burst = 4, last = 125, next = 230 },
+	{ speed = 0.2, burst = 3, last = 200, next = 370 },
+}) do
+	local w = world()
+	local zombie = z(w, "GatlingPeaZombie", 3, 8)
+	zombie.bite_speed, zombie.shoot_timer = case.speed, 0
+	w:update_zombies(1 / 60)
+	for _ = 1, case.last do w:update_zombies(1 / 60) end
+	H.eq("速率 " .. case.speed .. " 的当轮发射数", #w.projectiles, case.burst)
+	for _ = case.last + 1, case.next - 1 do w:update_zombies(1 / 60) end
+	H.eq("速率 " .. case.speed .. " 的重叠请求不会重播", #w.projectiles, case.burst)
+	w:update_zombies(1 / 60)
+	H.eq("速率 " .. case.speed .. " 到下一次离手", #w.projectiles, case.burst + 1)
+end
+
+do
+	local w = world()
+	local zombie = z(w, "GatlingPeaZombie", 3, 5)
+	zombie.bite_speed, zombie.shoot_timer = 1, 0
+	for _ = 1, 21 do w:update_zombies(1 / 60) end
+	zombie.freeze_timer = 0.25
+	for _ = 1, 15 do w:update_zombies(1 / 60) end
+	H.check("冻结暂停连发和下一轮计时", #w.projectiles == 1 and math.abs(zombie.shoot_timer - 7 / 6) < 1e-9)
+	zombie.charmed = true
+	for _ = 1, 10 do w:update_zombies(1 / 60) end
+	local shot = w.projectiles[2]
+	H.check("解冻继续连发并按离手时的阵营右射", shot and shot.dir == 1 and not shot.zombie_bullet)
+	w:damage_lob_target({ kind = "cabbage", dmg = 400 }, zombie)
+	for _ = 1, 60 do w:update_zombies(1 / 60) end
+	H.check("濒死取消余下离手，保留已经飞出的两发",
+		zombie.headless and #w.projectiles == 2 and w.projectiles[2] == shot)
+end
+
+do
+	local w = world()
+	local zombie = z(w, "GatlingPeaZombie", 3, 8)
+	zombie.bite_speed, zombie.shoot_timer = 1, 0
+	for _ = 1, 21 do w:update_zombies(1 / 60) end
+	zombie.garlic_wait = 0.25
+	for _ = 1, 15 do w:update_zombies(1 / 60) end
+	zombie.y = w.board:row_bottom(zombie.row)
+	for _ = 1, 15 do w:update_zombies(1 / 60) end
+	H.check("换行期间只跳过当时的离手事件，换行完成后继续连发",
+		#w.projectiles == 3 and w.projectiles[1].row == 3 and w.projectiles[2].row == zombie.row and zombie.row ~= 3)
+end
+
+do
+	local w = world { "WallNut" }
+	local nut = H.plant(w, "WallNut", 3, 3)
+	local neighbor = w:place_preplant { id = "WallNut", col = 4, row = 4 }
+	local zombie = z(w, "SnowGatlingPeaZombie", 3, 8)
+	local function hit()
+		w:fire_zombie_flat(zombie, Rules.zombies.SnowGatlingPeaZombie, "zpea")
+		w:update_projectiles(2)
+	end
+	local roll
+	w.rng = function(limit)
+		if limit == 10 then return roll end
+		return limit or 1
+	end
+	roll = 1
+	hit()
+	H.check("触发冻结的冰豆先扣 20，仅暂停被命中的坚果 5 秒",
+		nut.hp == nut.max_hp - 20 and nut.snow_frozen_left == 5 and not neighbor.snow_frozen_left)
+	roll = 2
+	hit()
+	H.eq("冻结中的坚果承受四倍冰豆伤害", nut.hp, nut.max_hp - 100)
+	w:update_plants(5)
+	hit()
+	H.check("解冻后冰豆恢复 20 点伤害，未通过随机判定时不冻结",
+		not nut.snow_frozen_left and nut.hp == nut.max_hp - 120)
+	w:place_preplant { id = "SuperFurnace", col = 3, row = 4 }
+	roll = 1
+	hit()
+	H.near("炉火覆盖时冰豆仅冻结 1.25 秒", nut.snow_frozen_left, 1.25)
+end
+
+do
+	local w = world()
+	local shooter = z(w, "SnowGatlingPeaZombie", 3, 3)
+	local target = z(w, "NormalZombie", 3, 6)
+	shooter.charmed, target.freeze_value = true, 80
+	local function hit()
+		w:fire_zombie_flat(shooter, Rules.zombies.SnowGatlingPeaZombie, "zpea")
+		w:update_projectiles(2)
+	end
+	hit()
+	H.check("魅惑冰豆对僵尸积累 10 冻结值，只扣基础伤害",
+		target.freeze_value == 90 and hp_lost(target) == 20 and target.freeze_timer == 0 and target.slow_timer == 10)
+	hit()
+	H.check("魅惑冰豆先触发冻结再结算四倍伤害",
+		target.freeze_cap == 200 and target.freeze_timer == 4 and hp_lost(target) == 100)
+
+	local shield = z(w, "DoorZombie", 3, 5)
+	hit()
+	H.check("铁门挡下寒冷，但僵尸仍积累 10 冻结值",
+		hp_lost(shield) == 20 and shield.freeze_value == 10 and shield.slow_timer == 0)
+
+	shooter.row = 2
+	shooter.y = w.board:row_bottom(2)
+	local ice = z(w, "SnowGatlingPeaZombie", 2, 6)
+	ice.freeze_value = 90
+	hit()
+	H.check("寒冰机枪抵抗等级零的冰豆寒冷和冻结",
+		hp_lost(ice) == 20 and ice.freeze_cap == 200 and ice.freeze_timer == 0 and ice.slow_timer == 0)
+end
+
 H.section("直线射手索敌")
 do
 	local w = night({ "SmallPuff" })

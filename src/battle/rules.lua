@@ -240,8 +240,15 @@ Rules.zombie_shooting_needs_head = {
 do
 	-- 片段第 40 帧出弹。普通豌豆的播放速率为 2，樱桃读报为 3。
 	local pea = { release = 20 / 60, first_min = 0.5, first_max = 1.5 }
+	-- 两种机枪共用片段 5625。第四发可能在退出混合时离手。
+	local gatling = {
+		events = { 20 / 60, 30 / 60, 40 / 60, 50 / 60 },
+		first_min = 0.5, first_max = 1.5, exit_at = 0.75, blend = 0.25,
+		muzzle_x = 0.81518, muzzle_y = 1.28697, right_extra = 0.4,
+	}
 	Rules.zombie_shoot_timing = {
 		PeaShooterZombie = pea, IronPeaZombie = pea,
+		GatlingPeaZombie = gatling, SnowGatlingPeaZombie = gatling,
 		IronPeaDoorZombie = {
 			first_min = 0.5, release = 0.5, trigger_blend = 0.25,
 			muzzle_x = (1.21 + 1.57) * 0.31 + 0.4, muzzle_y = (8.67 - 4.38) * 0.31,
@@ -394,7 +401,7 @@ Rules.plant_ice = {
 	},
 }
 Rules.furnace = {
-	melt_interval = 3, melt_fraction = 0.25, sun_per_melt = 25,
+	melt_interval = 3, melt_fraction = 0.25, sun_per_melt = 25, disable_time_scale = 0.25,
 	melt_range = { PineFurnace = 0, SuperFurnace = 1 },
 	heal_interval = 15, heal_release = 17 / 60, heal_landing = 0.94, heal_amount = 50,
 }
@@ -410,11 +417,14 @@ Rules.snow_gun = {
 	search_x = -1.84625, muzzle_x = -1.4153054, muzzle_y = 1.973663,
 	aim_height = 0.5, ground_height = 0.5, gravity = 9.81, damage_fraction = 0.4,
 	box = { 0.59006286 * 1.1341388, 0.5450561 * 1.1341388, -0.02182585 * 1.1341388 },
-	plant_freeze = 5, furnace_duration = 0.25, cold_level = 1, cold_time = 10, freeze_value = 20,
+	plant_freeze = 5, cold_level = 1, cold_time = 10, freeze_value = 20,
 	-- 这些命中沿用普通的直击伤害，随后结束雪球的结算。
 	direct_only = { CherryJalapeno = true, PuffChomper = true },
 }
-Rules.deep_cold_zombies = { TallIceNutZombie = true, SnowDrownZombie = true, SnowGunZombie = true, MiniSnowMonster = true }
+Rules.deep_cold_zombies = {
+	TallIceNutZombie = true, SnowDrownZombie = true, SnowGunZombie = true,
+	MiniSnowMonster = true, SnowGatlingPeaZombie = true,
+}
 
 Rules.mini_roll = {
 	kinds = { MiniSnowMonster = true, MiniSandMonster = true },
@@ -477,6 +487,7 @@ do
 	Rules.zombie_bite_clips = {
 		NormalZombie = land, FlagZombie = land, ConeZombie = land, BucketZombie = land,
 		IceZombie = land, SnowBucketZombie = land, PeaShooterZombie = land, IronPeaZombie = land, IronPeaDoorZombie = land,
+		GatlingPeaZombie = land, SnowGatlingPeaZombie = land,
 		ZombieDuck = water, ConeZombieDuck = water, BucketZombieDuck = water,
 		PolevaulterZombie = pole, DancerPolZombie = pole, DancePolZombie2 = pole,
 		DrownZombie = pole, SnowDrownZombie = pole,
@@ -513,6 +524,7 @@ do
 		FlagZombie = { normal = 0.305314013 },
 		ZombieDuck = duck, ConeZombieDuck = duck, BucketZombieDuck = duck,
 		PeaShooterZombie = pea, IronPeaZombie = pea, IronPeaDoorZombie = pea,
+		GatlingPeaZombie = pea, SnowGatlingPeaZombie = pea,
 		SnowBucketZombie = { normal = common.normal },
 		PaperZombie = newspaper, BucketPaper = newspaper,
 		CherryPaperZombie = { normal = 0.125028250, angry = 0.312570620 },
@@ -637,6 +649,8 @@ if Units.rebuild() then
 		PeaShooterZombie = { shot_damage = 20, interval = 1.5 },
 		IronPeaZombie = { shot_damage = 80, interval = 1.5 },
 		IronPeaDoorZombie = { shot_damage = 80, interval = 1.5 },
+		GatlingPeaZombie = { shot_damage = 20, interval = 1.5 },
+		SnowGatlingPeaZombie = { shot_damage = 20, interval = 1.5 },
 		-- 读报的樱桃爆炸来自子弹，死亡时不执行樱桃坚果僵尸的爆炸。
 		CherryPaperZombie = { shot_damage = 300, interval = 0.75, elite = true, cherry_bomb = false },
 		CherryPaperZ95 = { shot_damage = 300, speedCells = Rules.gatling_paper.walk_cells, shooter = false, cherry_bomb = false },
@@ -778,8 +792,15 @@ Rules.iron_pea = {
 	offset_x = -0.0120871 * 0.4, offset_y = -0.840625 * 0.4,
 	knockback = 0.2,
 }
+Rules.zombie_snow_pea = {
+	width = 0.32 * 1.5062028, height = 0.430962 * 1.5062028, offset_y = -0.080481 * 1.5062028,
+	plant_freeze = 5, plant_freeze_roll = 10, freeze_value = 10, frozen_damage = 4,
+}
+local normal_zombie_pea = { width = 0.4, height = 0.4 }
 Rules.zombie_peas = {
-	PeaShooterZombie = { width = 0.4, height = 0.4 },
+	PeaShooterZombie = normal_zombie_pea,
+	GatlingPeaZombie = normal_zombie_pea,
+	SnowGatlingPeaZombie = Rules.zombie_snow_pea,
 	IronPeaZombie = Rules.iron_pea,
 	IronPeaDoorZombie = Rules.iron_pea,
 }
@@ -797,10 +818,11 @@ do
 	-- BoxCollider2D 的宽、高和轴点偏移乘根缩放。
 	local pea = { 0.4, 0.4, 0 }
 	local iron = Rules.iron_pea
+	local snow = Rules.zombie_snow_pea
 	Rules.flat_pea_boxes = {
 		pea = pea, firepea = pea, sun_pea = pea,
 		iron_pea = { iron.width, iron.height, iron.offset_y, iron.offset_x },
-		snow = { 0.32 * 1.5062028, 0.430962 * 1.5062028, -0.080481 * 1.5062028 },
+		snow = { snow.width, snow.height, snow.offset_y },
 		cherry = { 2.13 * 0.2, 1.931210 * 0.2, -0.025605 * 0.2 },
 		lotus_spruce = { 0.4316392, 0.405975, 0 },
 	}

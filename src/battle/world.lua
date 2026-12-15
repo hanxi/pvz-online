@@ -2468,6 +2468,9 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 			-- 掉头只触发一次。之后恢复本体韧性也保留濒死状态。
 			zombie.headless, zombie.butter_timer = true, nil
 			zombie.shoot_windup = nil
+			if zombie.shoot_burst_age then
+				zombie.shoot_burst_age, zombie.shoot_blend_left = nil, nil
+			end
 		end
 	end
 	if zombie.kind == "IronGargantuar" and zombie.hp * 3 < zombie.max_hp then
@@ -2557,7 +2560,8 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		amount = math.min(amount, Rules.armored_giant.max_execution_damage)
 	end
 	amount = World.zombie_damage_after_armor(zombie, amount)
-	if reason == "ice_spike" or reason == "winter_melon" then
+	if reason == "ice_spike" or reason == "winter_melon"
+		or impact and impact.zombie_pea == "SnowGatlingPeaZombie" and zombie.armor2_hp <= 0 then
 		apply_cold(zombie, COLD_TIME, true)
 	end
 	local ground_armor = BALLOON_GROUND_ARMOR[zombie.kind]
@@ -5978,6 +5982,12 @@ function World:hit_lotus_spruce(projectile, x)
 	end
 end
 
+function World:apply_plant_attack_freeze(plant, seconds)
+	if Rules.plants[plant.kind].attack_freeze_immune or Rules.plant_ice.snow_fusions[plant.kind] then return end
+	if self:furnace_covers(plant.col, plant.row) then seconds = seconds * Rules.furnace.disable_time_scale end
+	plant.snow_frozen_left = math.max(plant.snow_frozen_left or 0, seconds)
+end
+
 function World:hit_snowball_plant(projectile, target)
 	local spec = Rules.snow_gun
 	damage_plant(self, target, projectile.dmg, "zombie_damage")
@@ -5988,11 +5998,7 @@ function World:hit_snowball_plant(projectile, target)
 		if not plant._removed and plant.hp > 0 and not def.air
 			and math.abs(target.col - plant.col) <= 1 and math.abs(target.row - plant.row) <= 1 then
 			if plant.kind == "LotusSpruce" then self:charge_lotus_spruce(plant) end
-			if not (def.attack_freeze_immune or Rules.plant_ice.snow_fusions[plant.kind]) then
-				local seconds = spec.plant_freeze
-				if self:furnace_covers(plant.col, plant.row) then seconds = seconds * spec.furnace_duration end
-				plant.snow_frozen_left = math.max(plant.snow_frozen_left or 0, seconds)
-			end
+			self:apply_plant_attack_freeze(plant, spec.plant_freeze)
 		end
 	end
 end
@@ -8097,6 +8103,7 @@ function World:update_projectiles(dt)
 			local right = math.max(p.flat_speed and start_x or p.x, p.x)
 			local cherry = p.kind == "cherry"
 			local pea = p.zombie_pea and Rules.zombie_peas[p.zombie_pea]
+			local snow = pea == Rules.zombie_snow_pea and pea
 			local box = pea or p.super_cherry and Rules.cherry_impact.box
 			local hit, hit_edge
 			if p.zombie_bullet then
@@ -8164,6 +8171,10 @@ function World:update_projectiles(dt)
 					end
 					if pea.knockback then
 						self:hit_iron_pea(target, p)
+					elseif snow then
+						add_freeze_value(self, target, snow.freeze_value)
+						local damage = target.freeze_timer > 0 and p.dmg * snow.frozen_damage or p.dmg
+						damage_zombie(self, target, damage, "zombie_damage", false, p)
 					else
 						damage_zombie(self, target, p.dmg, "zombie_damage", false, p)
 					end
@@ -8194,7 +8205,11 @@ function World:update_projectiles(dt)
 					table.remove(self.projectiles, i)
 					goto next_projectile
 				end
-				damage_plant(self, hit, p.dmg, "zombie_damage")
+				local damage = snow and hit.snow_frozen_left and p.dmg * snow.frozen_damage or p.dmg
+				damage_plant(self, hit, damage, "zombie_damage")
+				if snow and self.rng(snow.plant_freeze_roll) == 1 and hit.hp > 0 then
+					self:apply_plant_attack_freeze(hit, snow.plant_freeze)
+				end
 				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 				if hit.hp <= 0 then
 					emit(self, { type = "plant_eaten", kind = hit.kind, x = hit.x, y = hit.y })
@@ -9472,6 +9487,41 @@ function World:update_zombie_flat_shot(zombie, def, dt, anim_dt, timing, cherry_
 	end
 end
 
+function World:update_zombie_pea_burst(zombie, def, dt, anim_dt, timing, changing_row)
+	if anim_dt <= 0 then return end
+	local age = zombie.shoot_burst_age
+	zombie.shoot_timer = zombie.shoot_timer - dt
+	if zombie.shoot_timer <= 1e-9 then
+		zombie.shoot_timer = def.interval
+		-- 同一射击状态尚未退出时，Play 不会从头播放，也不保留请求。
+		zombie.shoot_burst_age = age or 0
+	end
+	if not age then return end
+
+	local next_age = age + anim_dt
+	local blend = zombie.shoot_blend_left
+	if not blend and next_age >= timing.exit_at then
+		-- 本步越过退出点后，只有余下的游戏时间进入固定时长的混合。
+		blend = timing.blend + dt * (timing.exit_at - age) / anim_dt
+	end
+	if blend then
+		next_age = math.min(next_age, age + anim_dt * blend / dt)
+	end
+	if not changing_row then
+		for _, event in ipairs(timing.events) do
+			if age < event - 1e-9 and next_age >= event - 1e-9 then
+				self:fire_zombie_flat(zombie, def, "zpea")
+			end
+		end
+	end
+	if blend and blend <= dt + 1e-9 then
+		zombie.shoot_blend_left, zombie.shoot_burst_age = nil, nil
+	else
+		zombie.shoot_blend_left = blend and blend - dt
+		zombie.shoot_burst_age = next_age
+	end
+end
+
 function World:fire_zombie_flat(zombie, def, kind)
 	local board = self.board
 	local pea = Rules.zombie_peas[zombie.kind] and zombie.kind
@@ -9483,7 +9533,8 @@ function World:fire_zombie_flat(zombie, def, kind)
 	local timing = Rules.zombie_shoot_timing[zombie.kind]
 	local muzzle = timing and timing.muzzle_x and timing or zombie.kind == "CherryPaperZ95" and Rules.gatling_paper
 	if muzzle then
-		x = zombie.x + dir * muzzle.muzzle_x * board.cw / 1.35
+		local offset = dir * muzzle.muzzle_x + (dir == 1 and muzzle.right_extra or 0)
+		x = zombie.x + offset * board.cw / 1.35
 		local shadow_y = board:zombie_shadow_y(zombie) - muzzle.muzzle_y * board.ch / board:unity_row_height()
 		contact_y = board:physics_y(zombie.x, shadow_y)
 		y = contact_y - board:physics_y(x, 0)
@@ -9725,9 +9776,13 @@ function World:update_zombies(dt)
 			local cherry_paper = z.kind == "CherryPaperZombie"
 			local shot_timing = Rules.zombie_shoot_timing[z.kind]
 			if shot_timing and (not cherry_paper or z.paper_angry) and not z.headless
-				and (not garlic_wait or shot_timing.trigger_blend) then
+				and (not garlic_wait or shot_timing.trigger_blend or shot_timing.events) then
 				local anim_dt = (frozen or buttered) and 0 or dt * cold * self:zombie_animation_rate(z)
-				self:update_zombie_flat_shot(z, def, dt, anim_dt, shot_timing, cherry_paper)
+				if shot_timing.events then
+					self:update_zombie_pea_burst(z, def, dt, anim_dt, shot_timing, garlic_wait or z.garlic_shift)
+				else
+					self:update_zombie_flat_shot(z, def, dt, anim_dt, shot_timing, cherry_paper)
+				end
 			end
 			if garlic_wait or frozen or buttered then
 				goto continue
@@ -10814,9 +10869,15 @@ function World:hash()
 			mix(z.paper_angry and 1 or 0)
 		end
 		if z.bucket_paper_armor then mix(z.bucket_paper_armor) end
-		if Rules.zombie_shoot_timing[z.kind] then
+		local shot_timing = Rules.zombie_shoot_timing[z.kind]
+		if shot_timing then
 			mix(q(z.shoot_timer))
 			mix(q(z.shoot_windup))
+			if shot_timing.events then
+				mix(z.shoot_burst_age ~= nil and 1 or 0)
+				mix(q(z.shoot_burst_age))
+				mix(q(z.shoot_blend_left))
+			end
 		end
 		if z.kind == "IronPeaDoorZombie" then
 			mix(q(z.shoot_blend_left))
