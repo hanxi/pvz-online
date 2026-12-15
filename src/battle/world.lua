@@ -2063,7 +2063,8 @@ function World:alive_zombies(include_pending_deaths)
 	local n = 0
 	for _, z in ipairs(self.zombies) do
 		-- 魅惑僵尸不再算敌人：否则最后一只被魅惑会卡住胜负结算
-		if (z.state ~= "die" and not z.charmed) or (include_pending_deaths and z.catapult_puncture_at) then
+		if (z.state ~= "die" and not z.charmed)
+			or (include_pending_deaths and (z.catapult_puncture_at or z.driver_puncture_at)) then
 			n = n + 1
 		end
 	end
@@ -2338,11 +2339,12 @@ function World:protect_spike(plant, per_tire)
 end
 
 local function kill_zombie(self, zombie, reason, normal_death)
-	if zombie.state == "die" or zombie._death_done or zombie.kirov_crash_at then
+	if (zombie.state == "die" and not zombie.driver_puncture_at) or zombie._death_done or zombie.kirov_crash_at then
 		return
 	end
 	zombie._death_done = true
 	zombie.state = "die"
+	zombie.driver_puncture_at = nil
 	zombie.jackbox_open_left = nil
 	zombie.kirov_reload_left = nil
 	zombie.miner_phase, zombie.miner_clip_time, zombie.miner_phase_at = nil, nil, nil
@@ -3207,11 +3209,10 @@ local function zombies_in_rect(self, x, y, rx, ry)
 	return out
 end
 
-local function zombies_in_row(self, row, min_x, max_x)
+local function zombies_in_row(self, row, include_punctured_drivers)
 	local out = {}
 	for _, z in ipairs(self.zombies) do
-		if hostile(z) and z.row == row
-			and (not min_x or z.x >= min_x) and (not max_x or z.x <= max_x) then
+		if z.row == row and (hostile(z) or (include_punctured_drivers and z.driver_puncture_at and not z.charmed)) then
 			out[#out + 1] = z
 		end
 	end
@@ -3349,7 +3350,8 @@ end
 
 function World:jalapeno_fire(row, x, kind, damage)
 	apply_bowling_element(self, "fire", row)
-	for _, zombie in ipairs(zombies_in_row(self, row)) do
+	-- 火线按存活对象遍历，三种冰车的待爆阶段也会直接触发死亡。
+	for _, zombie in ipairs(zombies_in_row(self, row, true)) do
 		thaw_zombie(zombie)
 		if zombie.kind == "DriverZombie" or zombie.kind == "SuperDriver" or zombie.kind == "JacksonDriver" then
 			kill_zombie(self, zombie, "row")
@@ -3547,11 +3549,13 @@ end
 
 function World:summon_deathrattle(zombie, def)
 	if zombie.kind == "JacksonDriver" then
+		if zombie.charmed then return end
 		local origin = zombie.x
 		local ux = self.board.cw / 1.35
 		for _, item in ipairs(Rules.jackson_driver_summons) do
 			local child = self:spawn_zombie(item.kind, zombie.row)
-			child.x, child.summoned, child.wave = origin + item.offset * ux, true, self.next_wave - 1
+			-- 亡语生成的敌人参与清场，当波的刷怪血量由独立名单统计。
+			child.x, child.summoned = origin + item.offset * ux, true
 			emit(self, { type = "summon", kind = zombie.kind, row = child.row, x = child.x })
 		end
 		return
@@ -4287,7 +4291,9 @@ function World:update_waves(dt)
 		if clock.sample > 1 + 1e-9 then
 			clock.sample, clock.health = 0, 0
 			for _, z in ipairs(self.zombies) do
-				if z.wave == self.next_wave - 1 and hostile(z) then
+				-- 车辆扎胎后依然保有韧性，实际死亡才从当波采样中扣除。
+				if z.wave == self.next_wave - 1
+					and (hostile(z) or ((z.driver_puncture_at or z.catapult_puncture_at) and not z.charmed)) then
 					clock.health = clock.health + wave_health(z)
 				end
 			end
@@ -6187,11 +6193,17 @@ function World:start_spike_attack(plant)
 	end
 end
 
-function World:puncture_catapult(zombie)
+function World:puncture_vehicle(zombie)
 	-- 客户端先标记车辆退战，震动结束才执行死亡事件。
-	zombie.state, zombie.die_timer = "die", Rules.catapult.puncture_delay
-	zombie.catapult_puncture_at = self.time + Rules.catapult.puncture_delay
-	zombie.catapult_clip, zombie.catapult_time, zombie.catapult_target = nil, nil, nil
+	zombie.state = "die"
+	if zombie.basketballs then
+		zombie.die_timer = Rules.catapult.puncture_delay
+		zombie.catapult_puncture_at = self.time + zombie.die_timer
+		zombie.catapult_clip, zombie.catapult_time, zombie.catapult_target = nil, nil, nil
+	else
+		zombie.die_timer = Rules.driver_puncture_delay
+		zombie.driver_puncture_at = self.time + zombie.die_timer
+	end
 end
 
 function World:resolve_spike_attack(plant, def)
@@ -6204,10 +6216,8 @@ function World:resolve_spike_attack(plant, def)
 			and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
 			if Rules.half_health_puncture[zombie.kind] and zombie.hp > zombie.max_hp / 2 then
 				damage_zombie(self, zombie, zombie.max_hp // 2, "spike")
-			elseif zombie.basketballs then
-				self:puncture_catapult(zombie)
-			elseif vehicle.ice_rider then
-				kill_zombie(self, zombie, "spike")
+			elseif zombie.basketballs or vehicle.ice_rider then
+				self:puncture_vehicle(zombie)
 			end
 			if not self:protect_spike(plant, def.spike_rock) then
 				exposed_puncture = true
@@ -9008,7 +9018,7 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 					if half_health_puncture and zombie.hp > zombie.max_hp / 2 then
 						damage_zombie(self, zombie, zombie.max_hp // 2, "spike")
 					elseif driver then
-						kill_zombie(self, zombie, "spike")
+						self:puncture_vehicle(zombie)
 					end
 				elseif plant.kind == "Jalapeno" then
 					self:trigger_instant(plant, def)
@@ -9017,7 +9027,7 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 					end
 					goto next_plant
 				elseif def.uncrushable or catapult and (plant.kind == "CaltropNut" or plant.kind == "ObsidianWallNut") then
-					if catapult and not def.uncrushable then self:puncture_catapult(zombie) end
+					if catapult and not def.uncrushable then self:puncture_vehicle(zombie) end
 					damage = 500
 					zombie.x = zombie.x + self.board.cw / 1.35
 				end
@@ -9221,12 +9231,13 @@ function World:update_zombies(dt)
 			end
 		end
 		if z.state == "die" then
-			z.die_timer = z.catapult_puncture_at and z.catapult_puncture_at - self.time or z.die_timer - dt
+			local puncture_at = z.catapult_puncture_at or z.driver_puncture_at
+			z.die_timer = puncture_at and puncture_at - self.time or z.die_timer - dt
 			if z.die_timer <= 1e-9 then
 				if z.catapult_puncture_at then
 					z.catapult_puncture_at, z.state = nil, "walk"
-					kill_zombie(self, z, "spike")
 				end
+				if puncture_at then kill_zombie(self, z, "spike") end
 				table.remove(self.zombies, i)
 			end
 		elseif z.kirov_crash_at then
@@ -10375,6 +10386,7 @@ function World:hash()
 			mix(q(z.bungi_timer))
 			mix(z.bungi_col or 0)
 		end
+		if z.driver_puncture_at then mix(q(z.driver_puncture_at)) end
 		if z.basketballs then
 			mix(z.basketballs)
 			if z.catapult_puncture_at then

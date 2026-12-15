@@ -309,6 +309,7 @@ Rules.ice_road = {
 	sled_offset = (-3.092 + 0.85) * 0.25,
 }
 Rules.half_health_puncture = { SuperDriver = true, JacksonDriver = true }
+Rules.driver_puncture_delay = 2
 Rules.jackson_driver_summons = {
 	{ kind = "DriverZombie", offset = -1 },
 	{ kind = "SuperDriver", offset = 1 },

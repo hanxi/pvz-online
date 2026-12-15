@@ -619,6 +619,64 @@ do
 	H.check("最后一辆扎胎投篮车完成击杀后结算胜利", #w.zombies == 0 and w.stats.killed == 1 and w.state == "won")
 end
 
+H.section("雪橇车的扎胎死亡结算")
+do
+	for _, kind in ipairs({ "DriverZombie", "SuperDriver", "JacksonDriver" }) do
+		local w = H.world { scene = "Day", pre = { { id = "SpikeRock", col = 5, row = 2 } } }
+		local spike = w:plant_at(5, 2)
+		local car = H.spawn(w, kind, 2)
+		car.x, car.hp = spike.x + 5, car.max_hp / 2
+		w.next_wave = #w.level.waves + 1
+		H.tick_once(w)
+		H.tick(w, 17 / 60)
+		local x = car.x
+		H.check(kind .. " 致命扎胎时地刺王立即扣 50，车辆保留韧性并停止参战",
+			car.state == "die" and car.driver_puncture_at and car.hp == car.max_hp / 2
+			and spike.hp == spike.max_hp - 50 and w.stats.killed == 0 and w:alive_zombies() == 0)
+		H.tick(w, 119 / 60)
+		H.check(kind .. " 扎胎满两秒前车辆停在原地，末波仍在进行",
+			w.state == "playing" and w.zombies[1] == car and car.x == x and #w.zombies == 1)
+		H.tick_once(w)
+		if kind == "JacksonDriver" then
+			H.check("舞王冰车满两秒只结算一次死亡并召来三只敌人",
+				w.state == "playing" and #w.zombies == 3 and w.stats.killed == 1
+				and w.zombies[1].kind == "DriverZombie" and w.zombies[2].kind == "SuperDriver"
+				and w.zombies[3].kind == "JacksonZombie")
+		else
+			H.check(kind .. " 满两秒后清场并记录击杀",
+				w.state == "won" and #w.zombies == 0 and w.stats.killed == 1)
+		end
+	end
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local spike = H.plant(w, "Caltrop", 5, 2)
+	local car = H.spawn(w, "JacksonDriver", 2)
+	car.x, car.hp = spike.x, car.max_hp / 2
+	w:resolve_spike_attack(spike, Rules.plants.Caltrop)
+	H.check("火线可以引爆一辆仍在扎胎倒计时中的舞王冰车",
+		car.driver_puncture_at and w.stats.killed == 0 and #w.zombies == 1)
+	w:jalapeno_fire(2, car.x, "Jalapeno", 1800)
+	H.check("火线当帧提前执行亡语，三个新敌人避开这一轮火线",
+		not car.driver_puncture_at and w.stats.killed == 1 and #w.zombies == 4
+		and w.zombies[2].hp == w.zombies[2].max_hp and w.zombies[3].hp == w.zombies[3].max_hp
+		and w.zombies[4].hp == w.zombies[4].max_hp)
+	H.tick(w, 2)
+	H.check("提前引爆解除待执行的扎胎死亡，亡语只出现一次",
+		#w.zombies == 3 and w.stats.killed == 1)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local car = H.spawn(w, "JacksonDriver", 2)
+	w:apply_instant_extra({}, { extra = { "charm" } }, { car })
+	H.check("魅惑使舞王冰车换到友方阵营", car.charmed)
+	w:damage_lob_target({ kind = "cabbage", dmg = car.hp }, car)
+	H.check("魅惑舞王冰车死亡时没有敌方增援",
+		car.state == "die" and #w.zombies == 1 and w.stats.killed == 0)
+end
+
 do
 	local w = H.world({ scene = "Pool", pre = { { id = "Caltrop", col = 5, row = 3 } } })
 	local spike = w:plant_at(5, 3)

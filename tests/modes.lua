@@ -398,13 +398,22 @@ do
 	check("舞王冰车首次扎胎扣一半最大韧性，再计 20 点刺击",
 		driver.state ~= "die" and driver.hp == 5980)
 	w.next_wave = 51
+	driver.wave = 50
+	spike = w:place_preplant { id = "Caltrop", col = 5, row = 2 }
+	w:resolve_spike_attack(spike, Rules.plants.Caltrop)
+	w.wave_clock.sample = 1
+	w:update_waves(1 / 60)
+	check("舞王冰车待爆时仍以保留的韧性参与当前波采样",
+		driver.driver_puncture_at and w.wave_clock.health == 5980 and w:alive_zombies() == 0)
 	w:jalapeno_fire(2, driver.x, "Jalapeno", 1800)
 	local front, rear, dancer = w.zombies[2], w.zombies[3], w.zombies[4]
-	check("火线击毁舞王冰车，三个亡语单位按位置和顺序进入当波",
-		driver.state == "die" and #w.zombies == 4
-		and front.kind == "DriverZombie" and math.abs(front.x - (driver.x - ux)) < 1e-9 and front.wave == 50
-		and rear.kind == "SuperDriver" and math.abs(rear.x - (driver.x + ux)) < 1e-9 and rear.wave == 50
-		and dancer.kind == "JacksonZombie" and dancer.x == driver.x and dancer.wave == 50)
+	w.wave_clock.sample = 1
+	w:update_waves(1 / 60)
+	check("舞王冰车的三只亡语敌人按序生成，参与清场，独立于波次韧性名单",
+		driver.state == "die" and #w.zombies == 4 and w:alive_zombies() == 3 and w.wave_clock.health == 0
+		and front.kind == "DriverZombie" and math.abs(front.x - (driver.x - ux)) < 1e-9 and front.wave == nil
+		and rear.kind == "SuperDriver" and math.abs(rear.x - (driver.x + ux)) < 1e-9 and rear.wave == nil
+		and dancer.kind == "JacksonZombie" and dancer.x == driver.x and dancer.wave == nil)
 end
 
 do
