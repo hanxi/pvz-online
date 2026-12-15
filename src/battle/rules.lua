@@ -220,9 +220,10 @@ Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 
 do
 	-- 等到动画回调时才出弹。片段事件已按常速播放倍率换算为逻辑帧。
 	local single = { 20 }
+	local split = { 20, 30 }
 	Rules.pea_shot_frames = {
 		PeaShooter = single, SnowPea = single, SnowPeaShooter = single, PeaSunflower = single,
-		DoubleShooter = { 16, 32 }, SplitPea = { 20, 30 }, GatlingPea = { 20, 30, 40, 50 },
+		DoubleShooter = { 16, 32 }, SplitPea = split, CherrySplit = split, GatlingPea = { 20, 30, 40, 50 },
 	}
 end
 

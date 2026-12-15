@@ -3111,7 +3111,7 @@ function World:pea_has_target(plant, def)
 	end
 	for _, zombie in ipairs(self.zombies) do
 		if zombie.row == plant.row and zombie.x < max_x
-			and (plant.kind == "SplitPea" or zombie.x > plant.x)
+			and (def.projectile == "split" or zombie.x > plant.x)
 			and flat_target(self, zombie, def.air_target) then
 			return true
 		end
@@ -4876,7 +4876,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 	local mx, my = muzzle_at(self, plant, def)
 	local pea_shot_frames = Rules.pea_shot_frames[plant.kind]
 	local flat_muzzle = Rules.flat_pea_muzzles[plant.kind]
-	local flat_speed = (pea_shot_frames or plant.kind == "ThreePeater" or plant.kind == "CherrySplit")
+	local flat_speed = (pea_shot_frames or plant.kind == "ThreePeater")
 		and self.board.cw * Rules.flat_pea_speed_cells or nil
 	local kind = plant.kind == "Threekelp" and "kelp" or plant.kind == "CherrySplit" and "cherry"
 		or proj == "snow" and "snow" or plant.kind == "SeaShroom" and "spore"
@@ -4940,7 +4940,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 	local fired, shot_anim = false, "shoot"
 	if pea_shot_frames then
 		if phase == "pea_release" or self:pea_has_target(plant, def) then
-			if plant.kind == "SplitPea" then
+			if proj == "split" then
 				if pea_shot ~= 2 then add(plant.row) end
 				fired = add(plant.row, { x = plant.x, dir = -1, rebound = true }) ~= nil
 			else
@@ -5185,26 +5185,6 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			for r = 1, self.board.rows do
 				fired = add(r) ~= nil or fired
 			end
-		end
-	elseif proj == "split" then
-		local front = target_in_row(self, plant.row, plant.x, def)
-		local back = false
-		for _, z in ipairs(self.zombies) do
-			if z.row == plant.row and z.x < plant.x and flat_target(self, z, def.air_target) then
-				back = true
-				break
-			end
-		end
-		if front then
-			fired = add(plant.row, { dir = 1 }) ~= nil
-		end
-		if plant.kind == "CherrySplit" and (front or back) then
-			-- 两发向后的子弹可以越过棋盘的子弹左边界后折回。
-			add(plant.row, { x = plant.x, dir = -1, rebound = true })
-			add(plant.row, { x = plant.x + 18, dir = -1, rebound = true })
-			fired = true
-		elseif back then
-			fired = add(plant.row, { dir = -1 }) ~= nil or fired
 		end
 	elseif plant.kind == "CattailPlant" then
 		local target = cattail_target(self)

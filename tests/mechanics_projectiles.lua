@@ -451,12 +451,25 @@ H.section("樱桃裂荚射手")
 do
 	local w = world({ "CherrySplit" })
 	local plant = H.plant(w, "CherrySplit", 4, 3)
-	z(w, "NormalZombie", 3, 8)
-	H.check("樱桃裂荚射出一发正向和两发折返樱桃",
-		w:fire_projectile(plant, Rules.plants.CherrySplit) and #w.projectiles == 3
+	local rear = z(w, "NormalZombie", 3, 2)
+	local first = math.ceil(plant.timer * 60 - 1e-9)
+	for _ = 1, first + 19 do w:update_plants(1 / 60) end
+	H.check("樱桃裂荚由后方敌人触发起手，前 19 帧尚未出弹", plant.pea_shot_index == 1 and #w.projectiles == 0)
+	rear.charmed = true
+	w:update_plants(1 / 60)
+	H.check("樱桃裂荚第 20 帧前后各发一颗 40 伤害的樱桃", #w.projectiles == 2
 		and w.projectiles[1].kind == "cherry" and w.projectiles[1].dir == 1 and w.projectiles[1].dmg == 40
 		and w.projectiles[2].kind == "cherry" and w.projectiles[2].dir == -1 and w.projectiles[2].rebound
-		and w.projectiles[3].kind == "cherry" and w.projectiles[3].dir == -1 and w.projectiles[3].rebound)
+		and w.projectiles[2].dmg == 40)
+	for _ = 1, 9 do w:update_plants(1 / 60) end
+	H.eq("樱桃裂荚第 29 帧仍只有两颗樱桃", #w.projectiles, 2)
+	w:update_plants(1 / 60)
+	H.check("樱桃裂荚第 30 帧补发第二颗反向弹", #w.projectiles == 3
+		and w.projectiles[3].kind == "cherry" and w.projectiles[3].dir == -1 and w.projectiles[3].rebound
+		and w.projectiles[3].dmg == 40)
+	local target = z(w, "NormalZombie", 3, 8)
+	for _ = 1, 540 do w:update_projectiles(1 / 60) end
+	H.eq("樱桃裂荚一轮正向和折返弹共扣 120 韧性", hp_lost(target), 120)
 end
 
 H.section("潜水")
