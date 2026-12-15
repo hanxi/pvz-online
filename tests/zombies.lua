@@ -601,6 +601,47 @@ end
 do
 	local w = world_for({ board = Board.of("Day") })
 	local plant = assert(w:place_preplant { id = "Chomper", col = 4, row = 2 })
+	local elephant = assert(w:spawn_zombie("ElephantZombie", plant.row))
+	local boss = assert(w:spawn_zombie("ZombieBoss2", plant.row))
+	elephant.x = plant.x + w.board.cw * 0.5
+	boss.x = plant.x + w.board.cw * 0.25
+	check("大嘴花跳过处于首领状态的僵王，选中后方的大象僵尸", w:chomper_target(plant) == elephant)
+	boss.x = w.board.right
+	for _ = 1, 40 do w:update_plants(1 / 60) end
+	check("大象僵尸每次承受 40 点咬伤，大嘴花保持可重试的状态",
+		elephant.hp == elephant.max_hp - 40 and boss.hp == boss.max_hp and not plant.chew_cd)
+end
+
+do
+	local w = world_for({ board = Board.of("Day") })
+	local plant = assert(w:place_preplant { id = "Chomper", col = 4, row = 2 })
+	local miner = assert(w:spawn_zombie("MinerZombie", plant.row))
+	miner.x = plant.x + w.board.cw * 0.5
+	w:update_plants(1 / 60)
+	check("矿工掘地时不可被大嘴花选中", not plant.chomp_target)
+	w:start_miner_phase(miner, "rise")
+	w:update_plants(1 / 60)
+	check("矿工进入出土状态时进入索敌范围", plant.chomp_target == miner)
+	for _ = 1, 39 do w:update_plants(1 / 60) end
+	check("矿工出土过程中被吞掉", miner.state == "die" and plant.chew_cd == 30)
+end
+
+do
+	local w = world_for({ board = Board.of("Day") })
+	local plant = assert(w:place_preplant { id = "Chomper", col = 4, row = 2 })
+	local pole = assert(w:spawn_zombie("PolevaulterZombie", plant.row))
+	pole.x = plant.x + w.board.cw * 0.5
+	w:update_plants(1 / 60)
+	check("冲刺中的撑杆僵尸进入大嘴花索敌范围", plant.chomp_target == pole)
+	w:update_zombies(1 / 60)
+	check("撑杆起跳期间仍可由碰撞框选中", pole.pole_jump_time and w:chomper_target(plant) == pole)
+	for _ = 1, 39 do w:update_plants(1 / 60) end
+	check("已经锁定的撑杆僵尸在咬合帧仍在起跳时免于吞食", pole.hp == pole.max_hp and not plant.chew_cd)
+end
+
+do
+	local w = world_for({ board = Board.of("Day") })
+	local plant = assert(w:place_preplant { id = "Chomper", col = 4, row = 2 })
 	local zombie = assert(w:spawn_zombie("NormalZombie", plant.row))
 	local ux = w.board.cw / 1.35
 	zombie.x = plant.x + 2.6 * ux

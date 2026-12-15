@@ -4708,9 +4708,11 @@ function World:chomper_target(plant)
 	local cy = board:physics_y(plant.x, plant.y) - timing.center_height * uy
 	local target
 	for _, zombie in ipairs(self.zombies) do
-		if hostile(zombie) and not zombie.headless and not zombie.flying and not zombie.underground
+		if hostile(zombie) and not zombie.headless and not zombie.flying
+			and (not zombie.underground or zombie.miner_phase)
 			and not zombie.bungi_timer and not zombie.big_jump_vy and not zombie.squash_launch_vy
-			and zombie.state ~= "thrown" and not submerged(self, zombie) then
+			and zombie.state ~= "thrown" and not submerged(self, zombie)
+			and zombie.kind ~= "ZombieBoss" and zombie.kind ~= "ZombieBoss2" then
 			if zombie.state == "attack" and zombie.eat_target == plant then
 				return zombie
 			end
@@ -4757,19 +4759,15 @@ function World:update_chomper(plant, def, dt)
 	local target = plant.chomp_target
 	plant.chomp_target, plant.chomp_left = nil, nil
 	if not target then return end
-	if not hostile(target) then
-		plant.chomp_left = timing.bite_end - timing.bite_at
-		return
-	end
-	local zombie_def = Rules.zombies[target.kind]
-	local giant = zombie_def.swallow_immune or zombie_def.leader
-	if not giant and (target.headless or target.pole_jump_time or Rules.pole_vault.kinds[target.kind]
-		and not target.vaulted and not target.vault_blocked) then
+	local resistant = Rules.zombies[target.kind].chomper_resistant
+	if target.state == "die" or target.kirov_crash_at
+		or not resistant and (target.charmed or target.headless or target.pole_jump_time
+			or Rules.pole_vault.kinds[target.kind] and not target.vaulted and not target.vault_blocked) then
 		plant.chomp_left = timing.bite_end - timing.bite_at
 		return
 	end
 	emit(self, { type = "chew", kind = plant.kind, row = plant.row, x = target.x, y = target.y })
-	if giant then
+	if resistant then
 		plant.chomp_left = timing.bite_end - timing.bite_at
 		damage_zombie(self, target, timing.damage, "chew", true)
 	else

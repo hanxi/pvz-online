@@ -409,7 +409,7 @@ local function project_zombie(id, z)
 		summon_level = num(z.summonLevel, 1),
 		-- 飞行（气球僵尸）：普通子弹打不到，防空/抛物线/猫尾草可以。
 		flying = id == "KirovZombie" or contains_id(id, "balloon") or contains_id(z.name, "气球"),
-		swallow_immune = size == "巨人" or size == "BOSS",
+		chomper_resistant = has_tag(z.categories, "IsGargantuar") or has_tag(z.categories, "BossZombies"),
 		leader = has_tag(z.kinds, "领袖僵尸") or id == "ZombieBoss2",
 		-- 冰车类别供冰面移动与火焰溅射判定使用。
 		ice_rider = Traits.ice_rider(id),
