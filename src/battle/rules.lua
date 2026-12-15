@@ -120,6 +120,7 @@ do
 		DoorZombie = normal,
 		DriverZombie = driver,
 		DrownZombie = polevaulter,
+		SnowDrownZombie = polevaulter,
 		ElitePaperZombie = paper,
 		FlagZombie = normal,
 		FootballZombie = football,
@@ -320,6 +321,19 @@ Rules.trident = {
 	-- 第 41 帧 Shoot 相对 Shadow 的坐标，以及乘根节点缩放后的弹体碰撞框。
 	muzzle_x = -1.41559, muzzle_y = 2.84309,
 	box_x = 0.84519, box_y = 0.10191, half_width = 1.61825 / 2, half_height = 1.02215 / 2,
+}
+Rules.trident_zombies = { DrownZombie = true, SnowDrownZombie = true }
+Rules.snow_trident = {
+	-- 第 41 帧的雪叉挂点在另一根骨骼上，弹体也有自己的碰撞框。
+	muzzle_x = -1.54905, muzzle_y = 2.90008,
+	box_x = 0.32173, box_y = 0.02555, half_width = 0.58334 / 2, half_height = 0.40965 / 2,
+}
+Rules.plant_ice = {
+	hp = 2000, box = { 0.00063, 0.51460, 1.05363, 1.23205 },
+	-- SnowSources 融合树在当前配表中的后代单独标记，普通冰系并不进入该集合。
+	snow_fusions = {
+		LotusSpruce = true, SuperFurnace = true, SuperSpruce = true, WaterBallista = true, WaterSpruce = true,
+	},
 }
 Rules.trident_giant = {
 	-- 控制器 6942 的投掷以 1.2 倍速播放，砸击以 0.9 倍速播放。

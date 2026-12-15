@@ -160,6 +160,7 @@ function World.new(level)
 		gold_lesson = level.gold_lesson and "intro" or nil,
 		gold_lesson_at = level.gold_lesson and 5 or nil,
 		plants = {},
+		plant_ice = {},
 		_plant_updates = {},
 		zombies = {},
 		projectiles = {},
@@ -821,6 +822,9 @@ function World:can_plant(col, row, kind, free, slot)
 	local key = col * 100 + row
 	local existing = self.grid[key]
 	local layer = def.layer or "Default"
+	if self.plant_ice[key] and layer ~= "Fly" and layer ~= "Pumpkin" then
+		return false, "这里有植物了"
+	end
 	local fusion_target, upgrade = self:plant_fusion(existing, kind)
 	local planting_def = upgrade and Rules.plants[upgrade] or def
 	local partner
@@ -1744,7 +1748,7 @@ function World:remove_plant(plant, reason, keep_occupant)
 		return
 	end
 	plant._removed = true
-	if plant.magnet_item then
+	if plant.magnet_item and reason ~= "freeze" then
 		drop_magnet_item(self, plant)
 	end
 	if plant.kind == MACHINE_NUT then
@@ -1773,7 +1777,7 @@ function World:remove_plant(plant, reason, keep_occupant)
 	end
 	-- 铲除仍会触发豌豆雷散射和火红莲掉肥料。
 	if not plant._rattle_done and (reason ~= "shovel" or plant.kind == "PeaMine" or plant.kind == "EndoFlame") and reason ~= "upgrade"
-		and reason ~= "graveyard" then
+		and reason ~= "graveyard" and reason ~= "freeze" then
 		local def = Rules.plants[plant.kind]
 		if def and def.deathrattle then
 			plant._rattle_done = true
@@ -1816,6 +1820,49 @@ function World:remove_plant(plant, reason, keep_occupant)
 	elseif self.grid[key] == plant then
 		self.grid[key] = nil
 	end
+end
+
+function World:freeze_plant(plant)
+	local def = Rules.plants[plant.kind]
+	local key = plant.col * 100 + plant.row
+	if plant._removed or plant.hp <= 0 or self.plant_ice[key] or plant.span_cells or def.double_box
+		or def.air or def.water or def.snow_plant or Rules.plant_ice.snow_fusions[plant.kind]
+		or plant.layer == "Pot" or plant.layer == "Pumpkin"
+		or plant.kind == "PickaxeStar" or plant.lily_crop == "DoomShroom" then
+		return false
+	end
+	self.plant_ice[key] = {
+		key = key, col = plant.col, row = plant.row, x = plant.x, y = plant.y, hp = Rules.plant_ice.hp,
+		kind = plant.kind, plant_hp = plant.hp, plant_max_hp = plant.max_hp, cover = plant.occupant,
+		sun_shroom_mature = plant.sun_shroom_mature, sun_sea_stage = plant.sun_sea_stage,
+	}
+	self:remove_plant(plant, "freeze", true)
+	return true
+end
+
+function World:damage_plant_ice(ice, damage)
+	if self.plant_ice[ice.key] ~= ice then return end
+	ice.hp = ice.hp - damage
+	if ice.hp > 0 then return end
+	self.plant_ice[ice.key] = nil
+	local top = self.grid[ice.key]
+	local cover = ice.cover
+	if not cover or cover._removed or cover.col ~= ice.col or cover.row ~= ice.row then
+		cover = top
+		while cover and cover.on and (cover.on.layer == "Fly" or cover.on.layer == "Pumpkin") do
+			cover = cover.on
+		end
+		if cover and cover.layer ~= "Fly" and cover.layer ~= "Pumpkin" then cover = nil end
+	end
+	local at_bottom = cover and not cover.on
+	if at_bottom then self.grid[ice.key] = nil end
+	local p = self:place_preplant({ id = ice.kind, col = ice.col, row = ice.row, hp = ice.plant_hp }, cover and cover.on)
+	if at_bottom then
+		p.occupant, cover.on = cover, p
+		self.grid[ice.key] = top
+	end
+	p.max_hp = ice.plant_max_hp
+	p.sun_shroom_mature, p.sun_sea_stage = ice.sun_shroom_mature, ice.sun_sea_stage
 end
 
 local function remove_crushed_plant(self, plant, damage_only, keep_occupant)
@@ -2379,7 +2426,7 @@ end
 local function apply_cold(zombie, seconds, projectile_hit)
 	if zombie.state == "die" or zombie.underground and not zombie.miner_phase
 		or zombie.scholar_roar_left or Rules.zombies[zombie.kind].ice_rider
-		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie"
+		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie" or zombie.kind == "SnowDrownZombie"
 		or projectile_hit and World.scholar_protected(zombie) then
 		return
 	end
@@ -2612,7 +2659,7 @@ local function freeze_zombie(self, zombie, seconds)
 	end
 	if zombie.state == "die" or zombie.underground and not zombie.miner_phase or zombie.scholar_roar_left
 		or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "KirovZombie"
-		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie"
+		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie" or zombie.kind == "SnowDrownZombie"
 		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
 	end
@@ -3580,7 +3627,7 @@ function World:spawn_zombie(kind, row)
 			MACHINE_TYPES[self.rng(self.iz and 2 or 3)] or nil,
 		bungi_timer = kind == "BungiZombie" and (599 + self.rng(201)) / 100 or nil,
 		basketballs = (kind == "CatapultZombie" or kind == "CherryCatapultZombie") and 25 or nil,
-		trident_delay = kind == "DrownZombie" and self.rng(5) + 4 or nil,
+		trident_delay = Rules.trident_zombies[kind] and self.rng(5) + 4 or nil,
 		underground = kind == "MinerZombie",
 		summon_timer = 12,
 		jackbox_timer = jackbox_timer,
@@ -4500,7 +4547,7 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		speed = 0.1
 	elseif zombie.kind == "MinerZombie" and not zombie.underground then
 		speed = 0.13
-	elseif zombie.kind == "DrownZombie" and zombie.trident_spent then
+	elseif Rules.trident_zombies[zombie.kind] and zombie.trident_spent then
 		speed = 0.08
 	elseif zombie.scholar_angry then
 		speed = speed * 10
@@ -6403,6 +6450,37 @@ function World:plant_collision_box(plant, x, box)
 end
 
 do
+	local function collision_interval(from, delta, center, half)
+		local low, high = center - half - from, center + half - from
+		if delta == 0 then
+			if low <= 0 and high >= 0 then return 0, 1 end
+			return 1, 0
+		end
+		if delta < 0 then return high / delta, low / delta end
+		return low / delta, high / delta
+	end
+
+	function World:plant_ice_contact(row, x, y, to_x, to_y, half_w, half_h)
+		if not next(self.plant_ice) then return end
+		local dx, dy = to_x - x, to_y - y
+		local hit, first
+		for r = row or 1, row or self.board.rows do
+			for col = 1, self.board.cols do
+				local ice = self.plant_ice[col * 100 + r]
+				if ice then
+					local cx, cy, hw, hh = self:plant_collision_box(ice, nil, Rules.plant_ice.box)
+					local x0, x1 = collision_interval(x, dx, cx, hw + half_w)
+					local y0, y1 = collision_interval(y, dy, cy, hh + half_h)
+					local at = math.max(0, x0, y0)
+					if at <= math.min(1, x1, y1) and (not first or at < first) then hit, first = ice, at end
+				end
+			end
+		end
+		return hit, first
+	end
+end
+
+do
 	local spec = Rules.cherry_impact
 	local cherry_healing = {
 		CherryNut = true, CherryPumpkin = true, CherryUltimatePumpkin = true, BigPumpkin = true,
@@ -6587,19 +6665,20 @@ do
 		damage_plant(self, target, damage, "zombie_damage")
 		if target.hp <= 0 then
 			self:remove_plant(target, "zombie_damage")
-		else
+		elseif not p.trident_cold or not self:freeze_plant(target) then
 			target.wet_until = self.time + 5
 		end
 		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 	end
 
 	local function trident_contact(self, p, row, y, ux, uy)
+		local box = p.trident_cold and Rules.snow_trident or rules
 		local speed = math.sqrt(p.vx * p.vx + p.vy * p.vy)
 		-- 刚体朝向取速度角加 180 度。把碰撞框转到 y 向下的物理坐标，再做分离轴查询。
 		local c, s = -p.vx / speed, p.vy / speed
 		local ac, as = math.abs(c), math.abs(s)
-		local x = p.x / ux + rules.box_x * c + rules.box_y * s
-		y = y / uy + rules.box_x * s - rules.box_y * c
+		local x = p.x / ux + box.box_x * c + box.box_y * s
+		y = y / uy + box.box_x * s - box.box_y * c
 		local target = p.trident_target
 		local locked = target and not target._removed
 		for i = 1, row and row.n or 0 do
@@ -6608,10 +6687,10 @@ do
 				local cx, cy, hw, hh = self:plant_collision_box(plant)
 				local dx, dy = cx / ux - x, cy / uy - y
 				hw, hh = hw / ux, hh / uy
-				if math.abs(dx) <= hw + rules.half_width * ac + rules.half_height * as
-					and math.abs(dy) <= hh + rules.half_width * as + rules.half_height * ac
-					and math.abs(dx * c + dy * s) <= rules.half_width + hw * ac + hh * as
-					and math.abs(dx * s - dy * c) <= rules.half_height + hw * as + hh * ac then
+				if math.abs(dx) <= hw + box.half_width * ac + box.half_height * as
+					and math.abs(dy) <= hh + box.half_width * as + box.half_height * ac
+					and math.abs(dx * c + dy * s) <= box.half_width + hw * ac + hh * as
+					and math.abs(dx * s - dy * c) <= box.half_height + hw * as + hh * ac then
 					return plant
 				end
 			end
@@ -6654,6 +6733,7 @@ do
 		local p = {
 			id = self.next_id, kind = "trident", row = zombie.row, x = x, y = y - board:physics_y(x, 0),
 			trident_target = target, trident_age = 0,
+			trident_cold = zombie.kind == "SnowDrownZombie",
 			vx = horizontal_vx or rules.free_vx,
 			vy = horizontal_vx and Rules.trident_giant.vy or rules.free_vy, gravity = rules.free_gravity,
 		}
@@ -6683,8 +6763,9 @@ do
 			end
 		end
 		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
-		local x = zombie.x + rules.muzzle_x * ux
-		local y = board:physics_y(zombie.x, board:zombie_shadow_y(zombie)) - rules.muzzle_y * uy
+		local muzzle = zombie.kind == "SnowDrownZombie" and Rules.snow_trident or rules
+		local x = zombie.x + muzzle.muzzle_x * ux
+		local y = board:physics_y(zombie.x, board:zombie_shadow_y(zombie)) - muzzle.muzzle_y * uy
 		spawn_trident(self, zombie, x, y, target)
 		emit(self, { type = "zombie_shoot", kind = zombie.kind, x = zombie.x, y = zombie.y })
 	end
@@ -7262,9 +7343,18 @@ function World:update_projectiles(dt)
 			local hit, at = star_target(self, p.x, p.y, p.vx, p.vy, step)
 			local travel = at or step
 			local x, y = p.x + p.vx * travel, p.y + p.vy * travel
+			local board = self.board
+			local ice, entry = self:plant_ice_contact(nil, p.x, board:physics_y(p.x, p.y),
+				x, board:physics_y(x, y), 0, 0)
+			if ice then
+				x, y = p.x + entry * (x - p.x), p.y + entry * (y - p.y)
+			end
 			local blocked = hit_rolling_ball(self, p, p.x, p.y, x, y)
 			p.x, p.y = x, y
 			if blocked then
+				table.remove(self.projectiles, i)
+			elseif ice then
+				self:damage_plant_ice(ice, p.dmg)
 				table.remove(self.projectiles, i)
 			elseif hit then
 				if p.star_weapon == "jackbox" then
@@ -7460,11 +7550,24 @@ function World:update_projectiles(dt)
 			if hit then
 				end_x = math.max(math.min(start_x, p.x), math.min(math.max(start_x, p.x), hit_x))
 			end
+			local ice
+			if in_lane and not p.air_only then
+				local y = center_y or self.board:physics_y(p.x, p.y)
+				local entry
+				ice, entry = self:plant_ice_contact(p.row, start_x, y, end_x, y, half_w or 0, half_h or 0)
+				if ice then end_x = start_x + entry * (end_x - start_x) end
+			end
 			if in_lane and hit_rolling_ball(self, p, start_x, start_y, end_x, p.y) then
 				table.remove(self.projectiles, i)
 				goto next_projectile
 			end
 			if in_lane and self:pass_torchwood(p, plant_rows[p.row], start_x, end_x, dir) then
+				table.remove(self.projectiles, i)
+				goto next_projectile
+			end
+			if ice then
+				self:damage_plant_ice(ice, p.dmg)
+				emit(self, { type = "hit", kind = p.kind, x = end_x, y = p.y })
 				table.remove(self.projectiles, i)
 				goto next_projectile
 			end
@@ -8766,7 +8869,7 @@ function World:update_zombies(dt)
 				goto continue
 			end
 			if z.state == "throw" then
-				if z.kind == "DrownZombie" then
+				if Rules.trident_zombies[z.kind] then
 					z.trident_windup = z.trident_windup - dt * cold
 					if z.trident_windup <= 1e-9 then
 						if not z.headless then
@@ -9282,6 +9385,23 @@ function World:hash()
 	mix(self.mine_rng())
 	mix(self.zombie_shoot_rng())
 	mix(self.plant_shoot_rng())
+	if next(self.plant_ice) then
+		for col = 1, self.board.cols do
+			for row = 1, self.board.rows do
+				local ice = self.plant_ice[col * 100 + row]
+				if ice then
+					mix(ice.key)
+					mix(q(ice.hp))
+					mix(code_of(ice.kind))
+					mix(q(ice.plant_hp))
+					mix(q(ice.plant_max_hp))
+					mix(ice.cover and not ice.cover._removed and ice.cover.id or 0)
+					mix(ice.sun_shroom_mature and 1 or 0)
+					mix(ice.sun_sea_stage or 0)
+				end
+			end
+		end
+	end
 	if self.money then
 		mix(self.money)
 		mix(self.gold_tool and 1 or 0)
@@ -9672,7 +9792,7 @@ function World:hash()
 			mix(z.catapult_walk_tail and 1 or 0)
 			mix(z.catapult_target and z.catapult_target.id or 0)
 		end
-		if z.kind == "DrownZombie" then
+		if Rules.trident_zombies[z.kind] then
 			mix(q(z.trident_delay or -1))
 			mix(q(z.trident_windup))
 			mix(z.trident_spent and 1 or 0)
@@ -9833,6 +9953,7 @@ function World:hash()
 		end
 		if p.kind == "trident" then
 			mix(q(p.trident_age))
+			mix(p.trident_cold and 1 or 0)
 			mix(q(p.y))
 			mix(q(p.vx))
 			mix(q(p.vy))

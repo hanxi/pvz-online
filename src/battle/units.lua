@@ -220,6 +220,7 @@ local function project_plant(id, p)
 	def.caltrop = has_tag(p.categories, "CaltropPlants") or def.spike_rock or id == "JalaSpike"
 	def.pickaxe_star = has_tag(p.categories, "PickaxeStars")
 	def.double_box = has_tag(p.categories, "DoubleBoxPlants")
+	def.snow_plant = has_tag(p.categories, "SnowSources") or has_tag(p.categories, "SnowExtras")
 	-- 客户端先判小路灯和火炬类，再判可照亮大片迷雾的路灯类。
 	if has_tag(p.categories, "TorchPlants") or has_tag(p.categories, "SmallPlanternPlants") then
 		def.fog_light = "cross"
@@ -384,6 +385,7 @@ local function project_zombie(id, z)
 		vehicle = id == "SubmarineZombie" or has_tag(z.categories, "IsDriverZombie") or (not z.categories and size == "载具"),
 		vault = id == "SuperPogoZombie"
 			or (not crushes and id ~= "LadderZombie" and id ~= "JacksonZombie" and id ~= "DrownZombie"
+				and id ~= "SnowDrownZombie"
 				and has_tag(tags, "冲刺")),
 		vault_minion = id == "DancerPolZombie" and "DancePolZombie2" or nil,
 		dance_minion = id == "JacksonZombie" and "DancerPolZombie" or nil,

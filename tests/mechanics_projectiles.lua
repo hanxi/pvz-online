@@ -2054,6 +2054,92 @@ end
 
 H.section("三叉戟投掷")
 do
+	local w = H.world { scene = "Night_6", pre = { { id = "WallNut", col = 5, row = 2 } } }
+	local nut = w:plant_at(5, 2)
+	local zombie = z(w, "SnowDrownZombie", 2, 9)
+	H.check("雪叉僵尸生成时具有首投倒计时", zombie.trident_delay and zombie.trident_delay >= 5 and zombie.trident_delay <= 9)
+	if zombie.trident_delay then zombie.trident_delay = 0 end
+	for _ = 1, 41 do w:update_zombies(1 / 60) end
+	H.eq("雪叉到离手帧之前保持蓄力", #w.projectiles, 0)
+	w:update_zombies(1 / 60)
+	local shot = w.projectiles[1]
+	H.check("雪叉按原定时点发射并锁定坚果", shot and shot.trident_cold and shot.trident_target == nut)
+	if shot then w:update_projectiles(1.5) end
+	local ice = w.plant_ice and w.plant_ice[502]
+	H.check("雪叉先按当前韧性扣血再生成冰封格位", nut.hp == 3200 and nut._removed and ice and ice.hp == 2000)
+	H.check("冰封期间原植物离场、格位仍占用", not w:plant_at(5, 2) and not w:can_plant(5, 2, "WallNut", true))
+	if ice then
+		w.time = w.time + 10
+		w:update_plants(10)
+		H.eq("冰封本身没有按秒自动解除的计时", w.plant_ice[502], ice)
+		local function fire(damage)
+			w.projectiles[1] = { kind = "pea", row = 2, x = nut.x - 25, y = nut.y - 35, dmg = damage }
+			w:update_projectiles(1 / 60)
+		end
+		fire(20)
+		H.check("同排豌豆消耗在冰封格位，冰的韧性单独结算", #w.projectiles == 0 and ice.hp == 1980)
+		fire(1980)
+		local restored = w:plant_at(5, 2)
+		H.check("破冰创建原类植物并恢复冻结时的韧性",
+			restored and restored ~= nut and restored.kind == "WallNut" and restored.hp == 3200 and restored.max_hp == 4000
+			and not w.plant_ice[502] and not restored.wet_until)
+	end
+end
+
+do
+	local w = H.world { scene = "Night_6", pre = { { id = "LotusSpruce", col = 5, row = 2 } } }
+	local plant = w:plant_at(5, 2)
+	local zombie = z(w, "SnowDrownZombie", 2, 9)
+	if zombie.trident_delay then zombie.trident_delay = 0 end
+	for _ = 1, 42 do w:update_zombies(1 / 60) end
+	if w.projectiles[1] then w:update_projectiles(1.5) end
+	H.check("雪叉命中雪原融合植物时按普通伤害结算并施加潮湿",
+		w:plant_at(5, 2) == plant and hp_lost(plant) == math.max(60, plant.max_hp // 5) and plant.wet_until == w.time + 5)
+	local ice_shroom = w:place_preplant { id = "IceShroom", col = 6, row = 2 }
+	H.check("普通寒冰菇可冰封", w.freeze_plant and w:freeze_plant(ice_shroom))
+end
+
+do
+	local w = H.world { scene = "Day", pre = {
+		{ id = "Pot", col = 5, row = 2 }, { id = "PeaShooter", col = 5, row = 2 },
+		{ id = "Pumpkin", col = 5, row = 2 }, { id = "Cabbagepult", col = 5, row = 4 },
+	} }
+	local cover = w:plant_at(5, 2)
+	local plant, pot = cover.on, cover.on.on
+	plant.hp = 240
+	H.check("冰封内株保留同格花盆和南瓜", w:freeze_plant(plant) and cover.on == pot and pot.occupant == cover)
+	local ice = w.plant_ice[502]
+	local before = w:hash()
+	w:damage_plant_ice(ice, 1)
+	H.check("冰块韧性写入帧同步哈希", w:hash() ~= before)
+	w:damage_plant_ice(ice, 1999)
+	H.check("内株还原到原承托层与罩壳之间",
+		cover.on and cover.on.kind == "PeaShooter" and cover.on.hp == 240 and cover.on.on == pot
+		and pot.occupant == cover.on and w:plant_at(5, 2) == cover)
+	w:freeze_plant(cover.on)
+	H.check("同格南瓜移走后破冰仍在原格还原", w:move_plant(5, 2, 7, 2))
+	w:damage_plant_ice(w.plant_ice[502], 2000)
+	H.check("破冰不会挂到移走的南瓜上", w:plant_at(5, 2).on == pot and w:plant_at(7, 2) == cover and not cover.on)
+	local cabbage = w:plant_at(5, 4)
+	cabbage.hp = 60
+	local zombie = z(w, "SnowDrownZombie", 4, 9)
+	if zombie.trident_delay then zombie.trident_delay = 0 end
+	for _ = 1, 42 do w:update_zombies(1 / 60) end
+	w:update_projectiles(1.5)
+	H.check("雪叉打掉最后 60 韧性时没有可还原植物", cabbage._removed and not w.plant_ice[504])
+end
+
+do
+	local w = H.world { scene = "Day", pre = { { id = "PeaShooter", col = 5, row = 3 } } }
+	local plant = w:plant_at(5, 3)
+	local encased = w.freeze_plant and w:freeze_plant(plant)
+	local ice = encased and w.plant_ice[503]
+	w.projectiles[1] = { kind = "star", row = 2, x = plant.x, y = plant.y - w.board.ch, vx = 0, vy = 1, dmg = 20 }
+	w:update_projectiles(0.5)
+	H.check("跨行自由弹道在进入冰块碰撞框时结算伤害", ice and ice.hp == 1980 and #w.projectiles == 0)
+end
+
+do
 	local w = H.world { scene = "Pool" }
 	local first = z(w, "DrownZombie", 2, 9)
 	local second = z(w, "DrownZombie", 5, 9)

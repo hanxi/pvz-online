@@ -453,7 +453,10 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 ### 雪叉命中的冰封
 
 - 挑战关 `1346`「黄油黏黏菇」的敌人表含 `SnowDrownZombie`。APK 配表条目 196361 给出 720 本体韧性、50 攻击和 200 阳光花费。`SnowDrown.SetCold`（`0x2292cf0`）与 `SetFreeze`（`0x2292d08`）要求来源寒冷等级至少为 1，符合条件时才调用基类方法。
-- `SnowDrown.GetDrownWeapon`（`0x2292b08`）生成雪叉并设置 `cold`（`0x2292c48`），仍由继承的 `DrownZombie.Shoot` 选择目标。`DrownProjectile.OnTriggerEnter2D` 在普通叉扣血与潮湿之后，额外调用 `FreezedPlant.FreezePlant`（`0x201f51c–0x201f530`）。`FreezedPlant.CanFreeze`（`0x20c1d9c`）排除浮空、花盆类、南瓜、双格、水生和雪原植物。冰封通过格位实体 `FreezedPlant` 保存原植株数据（`0x20c1f6c–0x20c200c`），构造器写入 2000 当前与最大韧性（`0x20c21c8–0x20c21d4`），破坏后走 `DieEvent` 和 `SetEntity`。挑战关冰封实体的受击与还原流程仍待 Lua 接入。 [雪叉僵尸](https://wiki.biligame.com/pvzrh/雪叉僵尸)
+- 雪叉继承普通三叉戟的 5–9 秒首投计时和四列外索敌。控制器 7046 以速率 1 播放 `throw`（5876），第 41 帧触发 `AnimThrow`。这一帧 `Shoot` 106873 相对于 `Shadow` 93868 的世界偏移为 (−1.54905, 2.90008) Unity 单位。雪叉 `weapon` 46846 的碰撞框相对弹体轴点偏移为 (0.32173, 0.02555)，宽高为 0.58334 × 0.40965 Unity 单位。 `SnowDrown.GetDrownWeapon`（`0x2292b08`）设置 `cold`（`0x2292c48`）。
+- `DrownProjectile.OnTriggerEnter2D` 在扣血与潮湿之后调用 `FreezedPlant.FreezePlant`（`0x201f51c–0x201f530`）。`CanFreeze`（`0x20c1d9c`）排除浮空、花盆类、南瓜、双格、水生和雪原植物。`GetSnowPlants`（`0x22f88b4`）由 `SnowSources` 的融合后代和 `SnowExtras` 组成。莲花云杉免疫冰封并保留 5 秒潮湿，普通寒冰菇可以被冰封。格位实体 `FreezedPlant` 保存受击后的植株数据，初始韧性 2000（`0x20c1f6c–0x20c200c`、`0x20c21c8–0x20c21d4`）。普通冰封没有解冻倒计时。`FreezedPlant.HitBullet`（`0x20c1bd4`）按子弹伤害扣冰块韧性，玩家阵营击破后通过 `DieEvent` 和 `SetEntity` 创建原植物并回写保存数据。Lua 已在雪叉命中、玩家平射及跨行自由弹道中接入这条链路。 [雪叉僵尸](https://wiki.biligame.com/pvzrh/雪叉僵尸) · [弹道回归](../tests/mechanics_projectiles.lua)
+- 冰块预制体 80625 的碰撞框 126920 按根节点 0.3 缩放后，中心偏移为 (0.00063, 0.51460)，宽高为 1.05363 × 1.23205 Unity 单位。`SetEntity` 对敌方击破另有召唤分支，`GetZombieType`（`0x20c0844`）在常规场景抽取冰块僵尸或冰块铁桶僵尸。这条敌方分支、玩家特殊弹种、冰封保护与特殊保存字段仍待接入或逐项核对。
+- 用第 1346 关的实际配表与预植阵形构建两个 Lua 世界，延后预植攻击并固定雪叉的起手位置。两个世界逐步哈希一致，雪叉第 42 个逻辑步离手，第 130 步冰封铁桶豌豆射手，玩家弹道击破冰块后恢复 1600 韧性。默认种子的十波没有抽到雪叉。用 `Build.plan(1346, 1)` 从开局自然推进，第 6 波在第 4256 个逻辑步刷出首只雪叉僵尸。
 
 ### 第 26 关地刺王提示与敌人池
 
