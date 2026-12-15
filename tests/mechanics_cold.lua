@@ -403,4 +403,98 @@ do
 		lotus.lotus_charge == 1 and lotus.lotus_charge_left == 10 and not lotus.lotus_awake)
 end
 
+H.section("雪枪僵尸的白雪球")
+do
+	local w = world()
+	local front = w:place_preplant { id = "PeaShooter", col = 5, row = 3 }
+	local rear = w:place_preplant { id = "WallNut", col = 2, row = 3 }
+	local neighbour = w:place_preplant { id = "SunFlower", col = 4, row = 2 }
+	local lotus = w:place_preplant { id = "LotusSpruce", col = 5, row = 2 }
+	local outside = w:place_preplant { id = "PeaShooter", col = 5, row = 5 }
+	local gun = H.spawn(w, "SnowGunZombie", 3)
+	gun.x = w.board:col_center(8)
+	for _ = 1, 39 do w:update_zombies(1 / 60) end
+	H.eq("雪枪首轮先等半秒，再等十帧出弹", #w.projectiles, 0)
+	w:update_zombies(1 / 60)
+	local shot = w.projectiles[1]
+	H.check("射出 20 伤害白雪球，初始纵向速度为零并向枪口前方飞行",
+		shot and shot.kind == "snowball" and shot.dmg == 20 and shot.vy == 0 and shot.vx < 0)
+	w:update_projectiles(1)
+	H.check("先命中枪口前最近的植物，直击扣 20，范围内其余植物不掉血",
+		front.hp == front.max_hp - 20 and rear.hp == rear.max_hp
+		and neighbour.hp == neighbour.max_hp and lotus.hp == lotus.max_hp)
+	H.check("攻击冻结覆盖斜邻格，莲花云杉充能，隔两行的植物不受影响",
+		front.snow_frozen_left == 5 and neighbour.snow_frozen_left == 5
+		and lotus.lotus_charge == 1 and not lotus.snow_frozen_left and not outside.snow_frozen_left)
+	local wait = front.timer
+	w:update_plants(1 / 60)
+	H.check("攻击冻结暂停植物的主动攻击计时", front.timer == wait)
+	w:update_plants(299 / 60)
+	H.check("五秒到期才恢复攻击更新", front.timer == wait and not front.snow_frozen_left)
+	w:update_plants(1 / 60)
+	H.check("解冻后从保留的攻击计时继续", front.timer < wait)
+end
+
+do
+	local w = world()
+	local target = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	w:place_preplant { id = "SuperFurnace", col = 4, row = 2 }
+	local torch = w:place_preplant { id = "TorchWood", col = 6, row = 3 }
+	w:hit_snowball_plant({ dmg = 20 }, target)
+	H.check("松炉覆盖将攻击冻结压到四分之一，火炬树桩保持免疫",
+		target.snow_frozen_left == 1.25 and not torch.snow_frozen_left)
+	local ally = H.spawn(w, "SnowDrownZombie", 2)
+	ally.charmed, ally.freeze_value = true, 80
+	w:hit_snowball_zombie({ dmg = 20 }, ally)
+	H.check("雪球对魅惑雪叉僵尸扣 20，等级 1 的 20 冻结值可触发四秒冻结",
+		ally.hp == ally.max_hp - 20 and ally.freeze_timer == 4 and ally.freeze_value == 0 and ally.freeze_cap == 200)
+end
+
+do
+	local w = world()
+	local target = w:place_preplant { id = "PuffChomper", col = 5, row = 3 }
+	local neighbour = w:place_preplant { id = "SunFlower", col = 5, row = 2 }
+	w:hit_snowball_plant({ dmg = 20 }, target)
+	H.check("直接打到小嘴菇只扣它的韧性，省去整次范围攻击冻结",
+		target.hp == target.max_hp - 20 and not target.snow_frozen_left and not neighbour.snow_frozen_left)
+end
+
+do
+	local w = world()
+	local gun = H.spawn(w, "SnowGunZombie", 2)
+	for frame = 1, 339 do
+		gun.x = w.board:col_center(8)
+		w:update_zombies(1 / 60)
+		if frame == 30 then w:place_preplant { id = "WallNut", col = 5, row = 2 } end
+	end
+	H.eq("首轮找不到目标也会重设五秒倒计时", #w.projectiles, 0)
+	gun.x = w.board:col_center(8)
+	w:update_zombies(1 / 60)
+	H.check("次轮起手仍等待十帧出弹", w.projectiles[1] and w.projectiles[1].kind == "snowball")
+end
+
+do
+	local w = world()
+	local old = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	local next_target = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local gun = H.spawn(w, "SnowGunZombie", 3)
+	gun.x = w.board:col_center(8)
+	for _ = 1, 35 do w:update_zombies(1 / 60) end
+	w:remove_plant(old, "shovel")
+	for _ = 1, 5 do w:update_zombies(1 / 60) end
+	w:update_projectiles(1)
+	H.check("起手期间移除瞄点后改射仍在场的较远植物", next_target.hp == next_target.max_hp - 20)
+end
+
+do
+	local w = world()
+	local front = w:place_preplant { id = "PeaShooter", col = 5, row = 3 }
+	local gun = H.spawn(w, "SnowGunZombie", 3)
+	gun.x = front.x
+	w:update_zombies(1 / 60)
+	H.check("雪枪走过已经在枪口后方的植物，不转为啃咬", gun.x < front.x and front.hp == front.max_hp)
+	snow_hit(w, gun)
+	H.check("雪枪僵尸抵抗普通冰豆的等级 0 寒冷", gun.slow_timer == 0)
+end
+
 H.finish()

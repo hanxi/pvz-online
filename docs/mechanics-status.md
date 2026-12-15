@@ -40,6 +40,7 @@
 | 套娃第一层护甲剥落后换形，换形保留位置与所属波次 | `world` 的伤害结算 / `Actors:zombie_actor` / `assets.level_need` | `tests/mechanics_projectiles.lua` / `tests/stream.lua` |
 | 一次性植物效果族（77 株，包括整行、全场、冻结、吞噬、跳砸和地雷） | `traits.lua` + `world.trigger_instant` / `update_effect_plant` | `tests/mechanics_instant.lua` / `make audit-mechanics` |
 | 莲花云杉留场蓄能，达到 5 层发射等级 1 冰弹，消耗蓄能治疗；超级小松炉按 3 秒周期提供充能 | `world.update_lotus_spruce` / `world.update_furnace` | `tests/mechanics_cold.lua` |
+| 雪枪僵尸的白雪球射击、直击伤害、攻击冻结、松炉减时与莲花云杉蓄能 | `world.update_snow_gun` / `world.update_snowball` | `tests/mechanics_cold.lua` |
 | 弹道族（pea/snow/lob/fume/star/multi/split/homing/spike/cannon） | `traits.lua` + `world.fire_projectile` / `update_projectiles` | `tests/mechanics_projectiles.lua` |
 | 植物 tag：磁力/魅惑/召唤/反伤/治疗/亡语/战吼/大招/防空/控制 | `traits.lua` + `units.lua` + `world` | `tests/mechanics_tags.lua` |
 | 僵尸 tag：铁器/召唤/亡语/玩偶匣/樱桃爆炸/暴怒/沉默 | `traits.lua` + `units.lua` + `world` | `tests/mechanics_tags.lua` |

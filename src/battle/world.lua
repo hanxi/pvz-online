@@ -1851,10 +1851,11 @@ function World:freeze_plant(plant)
 	return true
 end
 
-function World:super_furnace_covers(col, row)
+function World:furnace_covers(col, row, super_only)
 	for _, plant in ipairs(self.plants) do
-		if plant.kind == "SuperFurnace" and not plant._removed and plant.hp > 0
-			and math.abs(plant.col - col) <= 1 and math.abs(plant.row - row) <= 1 then
+		local range = Rules.furnace.melt_range[plant.kind]
+		if range and (not super_only or plant.kind == "SuperFurnace") and not plant._removed and plant.hp > 0
+			and math.abs(plant.col - col) <= range and math.abs(plant.row - row) <= range then
 			return true
 		end
 	end
@@ -1866,7 +1867,7 @@ function World:damage_plant_ice(ice, damage, enemy)
 	ice.hp = ice.hp - damage
 	if ice.hp > 0 then return end
 	self.plant_ice[ice.key] = nil
-	if enemy and not self:super_furnace_covers(ice.col, ice.row) then
+	if enemy and not self:furnace_covers(ice.col, ice.row, true) then
 		local pool = Rules.plant_ice.hostile_break
 		local zombie = self:spawn_zombie(pool[self.rng(#pool)], ice.row)
 		zombie.x = ice.x
@@ -2465,7 +2466,7 @@ local function apply_cold(zombie, seconds, projectile_hit, level)
 	if zombie.state == "die" or zombie.underground and not zombie.miner_phase
 		or zombie.scholar_roar_left or Rules.zombies[zombie.kind].ice_rider
 		or zombie.kind == "IronGargantuar"
-		or (level or 0) < 1 and (zombie.kind == "TallIceNutZombie" or zombie.kind == "SnowDrownZombie")
+		or (level or 0) < 1 and Rules.deep_cold_zombies[zombie.kind]
 		or projectile_hit and World.scholar_protected(zombie) then
 		return
 	end
@@ -2538,7 +2539,8 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if World.scholar_protected(zombie) then
 		bypass_second = false
 	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom"
-		or reason == "melon" or reason == "melon_splash" or reason == "super_cherry" or reason == "lotus_spruce" then
+		or reason == "melon" or reason == "melon_splash" or reason == "super_cherry"
+		or reason == "lotus_spruce" or reason == "snowball" then
 		-- 二类护甲和后方的本体路径分别接收完整伤害。
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
 		bypass_second = bypass_second or reason == "mine"
@@ -2699,7 +2701,7 @@ local function freeze_zombie(self, zombie, seconds, level)
 	if zombie.state == "die" or zombie.underground and not zombie.miner_phase or zombie.scholar_roar_left
 		or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "KirovZombie"
 		or zombie.kind == "IronGargantuar"
-		or (level or 0) < 1 and (zombie.kind == "TallIceNutZombie" or zombie.kind == "SnowDrownZombie")
+		or (level or 0) < 1 and Rules.deep_cold_zombies[zombie.kind]
 		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
 	end
@@ -2715,7 +2717,7 @@ end
 
 -- 冻结值：每次达到上限触发 4s 冻结，随后上限 +100（最高 1000）。
 -- 已冻结时仍累计，解冻时清零，期间不会再次触发。
-local function add_freeze_value(self, zombie, amount)
+local function add_freeze_value(self, zombie, amount, level)
 	if not zombie or zombie.state == "die" or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "IronGargantuar" then
 		return
 	end
@@ -2728,7 +2730,7 @@ local function add_freeze_value(self, zombie, amount)
 	if zombie.freeze_value >= zombie.freeze_cap and (zombie.freeze_timer or 0) == 0 then
 		zombie.freeze_value = 0
 		zombie.freeze_cap = math.min(FREEZE_CAP_MAX, zombie.freeze_cap + FREEZE_CAP_STEP)
-		freeze_zombie(self, zombie, FREEZE_TIME)
+		freeze_zombie(self, zombie, FREEZE_TIME, level)
 	end
 end
 
@@ -5793,6 +5795,32 @@ function World:hit_lotus_spruce(projectile, x)
 	end
 end
 
+function World:hit_snowball_plant(projectile, target)
+	local spec = Rules.snow_gun
+	damage_plant(self, target, projectile.dmg, "zombie_damage")
+	if target.hp <= 0 then self:remove_plant(target, "zombie_damage") end
+	if spec.direct_only[target.kind] then return end
+	for _, plant in ipairs(self.plants) do
+		local def = Rules.plants[plant.kind]
+		if not plant._removed and plant.hp > 0 and not def.air
+			and math.abs(target.col - plant.col) <= 1 and math.abs(target.row - plant.row) <= 1 then
+			if plant.kind == "LotusSpruce" then self:charge_lotus_spruce(plant) end
+			if not (def.attack_freeze_immune or Rules.plant_ice.snow_fusions[plant.kind]) then
+				local seconds = spec.plant_freeze
+				if self:furnace_covers(plant.col, plant.row) then seconds = seconds * spec.furnace_duration end
+				plant.snow_frozen_left = math.max(plant.snow_frozen_left or 0, seconds)
+			end
+		end
+	end
+end
+
+function World:hit_snowball_zombie(projectile, target)
+	local spec = Rules.snow_gun
+	damage_zombie(self, target, projectile.dmg, "snowball", true)
+	add_freeze_value(self, target, spec.freeze_value, spec.cold_level)
+	apply_cold(target, spec.cold_time, nil, spec.cold_level)
+end
+
 function World:trigger_battlecry(plant, def)
 	if not def.battlecry or plant.asleep then
 		return
@@ -6276,6 +6304,23 @@ function World:update_pea_shoot(plant, def, dt, frames)
 	end
 end
 
+do
+	local frozen_attack_timers = {
+		"threepeater_shot_at", "threepeater_extra_at", "lob_shot_at", "lantern_shot_at", "lantern_second_at",
+		"gold_cast_at", "doom_fume_hit_at", "spike_at",
+	}
+	function World.snow_attack_dt(plant, dt)
+		local paused = math.min(dt, plant.snow_frozen_left)
+		local left = plant.snow_frozen_left - paused
+		plant.snow_frozen_left = left > 1e-9 and left or nil
+		-- 已经开始的攻击在解冻后继续剩余的起手时间。
+		for _, name in ipairs(frozen_attack_timers) do
+			if plant[name] then plant[name] = plant[name] + paused end
+		end
+		return dt - paused
+	end
+end
+
 function World:update_plants(dt)
 	-- 连锁爆炸可能在一株植物更新时移除多株，保留本帧的遍历顺序。
 	local updates, count = self._plant_updates, #self.plants
@@ -6288,6 +6333,10 @@ function World:update_plants(dt)
 			goto continue
 		end
 		local dt = dt
+		if plant.snow_frozen_left then
+			dt = World.snow_attack_dt(plant, dt)
+			if dt <= 1e-9 then goto continue end
+		end
 		if plant.wet_until then
 			local slowed = math.max(0, math.min(dt, plant.wet_until - (self.time - dt))) * 0.25
 			dt = dt - slowed
@@ -7150,6 +7199,56 @@ do
 		if enter <= math.min(1, x_leave, y_leave) then return enter end
 	end
 
+	function World:update_snowball(projectile, row, dt, phase)
+		local p, board, spec = projectile, self.board, Rules.snow_gun
+		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+		local half_width, half_height = spec.box[1] * ux / 2, spec.box[2] * uy / 2
+		local offset_y, gravity = spec.box[3] * uy, spec.gravity * uy
+		local ground = board:row_bottom(p.row) - spec.ground_height * uy
+		local step = Rules.zombie_physics_step
+		for _ = 1, (phase + dt + 1e-9) // step do
+			local x, y = p.x, board:physics_y(p.x, p.y)
+			local to_x = x + p.vx * step
+			local to_y = y + (p.vy + gravity * step / 2) * step
+			local from_gap = p.y - ground
+			local to_gap = to_y - board:physics_y(to_x, ground)
+			local fraction, landed, hit, hit_zombie = 1
+			if to_gap > 0 and p.vy + gravity * step > 0 then
+				fraction, landed = from_gap >= 0 and 0 or -from_gap / (to_gap - from_gap), true
+			end
+			for i = 1, row and row.n or 0 do
+				local plant = row[i]
+				if targetable(plant) and plant.hp > 0 and not Rules.plants[plant.kind].air then
+					local cx, cy, hw, hh = self:plant_collision_box(plant)
+					local contact = contact_fraction(x, y - offset_y, to_x, to_y - offset_y,
+						cx, cy, hw + half_width, hh + half_height)
+					if contact and contact <= fraction then
+						fraction, landed, hit = contact, false, plant
+					end
+				end
+			end
+			for _, zombie in ipairs(self.zombies) do
+				if zombie.row == p.row and flat_target(self, zombie, false, true) then
+					local cx, cy, hw, hh = self:zombie_collision_box(zombie)
+					local contact = contact_fraction(x, y - offset_y, to_x, to_y - offset_y,
+						cx, cy, hw + half_width, hh + half_height)
+					if contact and contact < fraction then
+						fraction, landed, hit, hit_zombie = contact, false, nil, zombie
+					end
+				end
+			end
+			p.x = x + (to_x - x) * fraction
+			p.y = y + (to_y - y) * fraction - board:physics_y(p.x, 0)
+			p.vy = p.vy + gravity * step * fraction
+			if hit then self:hit_snowball_plant(p, hit) end
+			if hit_zombie then self:hit_snowball_zombie(p, hit_zombie) end
+			if landed or hit or hit_zombie then
+				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+				return true
+			end
+		end
+	end
+
 	function World:update_catapult_flight(p, row, dt)
 		local board, rules = self.board, Rules.basketball
 		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
@@ -7418,6 +7517,10 @@ function World:update_projectiles(dt)
 
 		if p.reflect_wait then
 			if self:update_reflected_basketball(p, dt) then
+				table.remove(self.projectiles, i)
+			end
+		elseif p.kind == "snowball" then
+			if self:update_snowball(p, plant_rows[p.row], dt, physics_phase) then
 				table.remove(self.projectiles, i)
 			end
 		elseif Rules.basketball.boxes[p.kind] then
@@ -8862,6 +8965,49 @@ function World:fire_zombie_flat(zombie, def, kind)
 	emit(self, { type = "zombie_shoot", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
 end
 
+function World:update_snow_gun(zombie, row, dt, attack_dt)
+	local spec, board = Rules.snow_gun, self.board
+	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+	local can_shoot = not (zombie.charmed or zombie.headless or zombie.moving_right)
+		and zombie.x < board:col_center(board.cols) + spec.entry_margin * ux
+	if zombie.snow_gun_windup then
+		zombie.snow_gun_windup = can_shoot and zombie.snow_gun_windup - attack_dt or nil
+		if zombie.snow_gun_windup and zombie.snow_gun_windup <= 1e-9 then
+			zombie.snow_gun_windup = nil
+			local x = zombie.x + spec.muzzle_x * ux
+			local y = board:zombie_shadow_y(zombie) - spec.muzzle_y * uy
+			local drop = math.abs(board:physics_y(x, y) - zombie.snow_gun_aim_y)
+			local flight = math.max(Rules.zombie_physics_step, math.sqrt(2 * drop / (spec.gravity * uy)))
+			self.projectiles[#self.projectiles + 1] = {
+				id = self.next_id, kind = "snowball", zombie_bullet = true, row = zombie.row, x = x, y = y,
+				vx = (zombie.snow_gun_aim_x - x) / flight, vy = 0,
+				dmg = math.floor(Rules.zombies[zombie.kind].dmg * spec.damage_fraction),
+			}
+			self.next_id = self.next_id + 1
+		end
+	end
+	zombie.snow_gun_left = (zombie.snow_gun_left or spec.first) - dt
+	local ready = zombie.snow_gun_left <= 1e-9
+	if ready then
+		zombie.snow_gun_left = spec.interval
+	end
+	if not can_shoot or not (ready or zombie.snow_gun_windup) then return end
+	local target, ahead = nil, zombie.x + spec.search_x * ux
+	for i = 1, row and row.n or 0 do
+		local plant = row[i]
+		local def = Rules.plants[plant.kind]
+		if plant.x < ahead and plant.hp > 0 and targetable(plant, true) and not (def.air or def.pickaxe_star)
+			and (not target or higher(plant, target)) then
+			target = plant
+		end
+	end
+	if target then
+		zombie.snow_gun_aim_x = target.x
+		zombie.snow_gun_aim_y = board:physics_y(target.x, target.y) - spec.aim_height * uy
+		if ready then zombie.snow_gun_windup = spec.release end
+	end
+end
+
 function World:update_zombies(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	local duel_rows
@@ -9157,13 +9303,16 @@ function World:update_zombies(dt)
 					self:try_kirov_drop(z, rows[z.row], dt * cold * (self.level.speed_mult or 1))
 				end
 				-- 平射动画和近战动作独立。发射时读取阵营和朝向。
-				if (Rules.zombie_peas[z.kind] or cherry_paper and z.paper_angry) and not z.headless then
+				local snow_gun = z.kind == "SnowGunZombie"
+				if snow_gun then
+					self:update_snow_gun(z, plant_rows[z.row], dt, dt * cold)
+				elseif (Rules.zombie_peas[z.kind] or cherry_paper and z.paper_angry) and not z.headless then
 					local shot_dt = dt * cold
 					if self:zombie_shot_ready(z, def, shot_dt, cherry_paper and dt or shot_dt) then
 						self:fire_zombie_flat(z, def, cherry_paper and "cherry" or "zpea")
 					end
 				end
-				local target = not throwing_giant and z.kind ~= "KirovZombie"
+				local target = not snow_gun and not throwing_giant and z.kind ~= "KirovZombie"
 					and not contact_crusher and not z.basketballs and not whale_riding and not (z.charmed and pogo_bouncing)
 					and find_duel_target(z, duel_rows)
 				if target then
@@ -9233,7 +9382,7 @@ function World:update_zombies(dt)
 						if z.state == "die" then
 							goto continue
 						end
-					elseif not z.basketballs and not throwing_giant and not whale_riding and not pogo_bouncing
+					elseif not snow_gun and not z.basketballs and not throwing_giant and not whale_riding and not pogo_bouncing
 						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target, ice = find_target(self, z, plant_rows, def)
 					end
@@ -9834,6 +9983,7 @@ function World:hash()
 			mix(q(p.lotus_shot_at))
 			mix(p.lotus_awake and 1 or 0)
 		end
+		if p.snow_frozen_left then mix(q(p.snow_frozen_left)) end
 		if self.sun_rng and p.production_timer then
 			mix(q(p.production_timer))
 			mix(q(p.sun_release_left))
@@ -10058,6 +10208,14 @@ function World:hash()
 			mix(q(z.shoot_timer))
 			mix(q(z.shoot_windup))
 		end
+		if z.kind == "SnowGunZombie" then
+			mix(q(z.snow_gun_left))
+			mix(q(z.snow_gun_windup))
+			if z.snow_gun_windup then
+				mix(q(z.snow_gun_aim_x))
+				mix(q(z.snow_gun_aim_y))
+			end
+		end
 		if z.ladder_target then
 			mix(z.ladder_target.id)
 			mix(q(z.ladder_left))
@@ -10208,6 +10366,10 @@ function World:hash()
 			mix(q(p.gravity))
 			mix(p.trident_target and not p.trident_target._removed and p.trident_target.id or 0)
 			mix(p.trident_landed and 1 or 0)
+		elseif p.kind == "snowball" then
+			mix(q(p.y))
+			mix(q(p.vx))
+			mix(q(p.vy))
 		end
 		if p.cattail_target then
 			mix(p.cattail_target.id)

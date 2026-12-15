@@ -354,6 +354,17 @@ Rules.lotus_spruce = {
 	release = 1.5, muzzle_x = 0.6516825, muzzle_y = 0.6856782, speed = 12,
 	splash_radius = 2, cold_level = 1, cold_time = 15, freeze_time = 4,
 }
+Rules.snow_gun = {
+	first = 0.5, interval = 5, release = 10 / 60, entry_margin = 1.75,
+	-- 预制体 60929 的 Shoot 相对 Shadow，出弹时使用 shoot 第十帧的武器位置。
+	search_x = -1.84625, muzzle_x = -1.4153054, muzzle_y = 1.973663,
+	aim_height = 0.5, ground_height = 0.5, gravity = 9.81, damage_fraction = 0.4,
+	box = { 0.59006286 * 1.1341388, 0.5450561 * 1.1341388, -0.02182585 * 1.1341388 },
+	plant_freeze = 5, furnace_duration = 0.25, cold_level = 1, cold_time = 10, freeze_value = 20,
+	-- 这些命中沿用普通的直击伤害，随后结束雪球的结算。
+	direct_only = { CherryJalapeno = true, PuffChomper = true },
+}
+Rules.deep_cold_zombies = { TallIceNutZombie = true, SnowDrownZombie = true, SnowGunZombie = true }
 Rules.trident_giant = {
 	-- 控制器 6942 的投掷以 1.2 倍速播放，砸击以 0.9 倍速播放。
 	release = 125 / 60 / 1.2, exit = 172 / 60 * 0.91176468 / 1.2,
