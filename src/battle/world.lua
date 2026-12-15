@@ -165,6 +165,7 @@ function World.new(level)
 		_plant_updates = {},
 		zombies = {},
 		projectiles = {},
+		portal_holes = {},
 		kirov_bombs = {},
 		suns = {},
 		mowers = {},
@@ -335,7 +336,7 @@ function World:init_sun_production(plant)
 end
 
 function World:initial_plant_attack_timer(kind, def)
-	if Rules.pea_shot_frames[kind] or kind == "ThreePeater" or kind == "PortalMelon" then
+	if Rules.pea_shot_frames[kind] or kind == "ThreePeater" or kind == "PortalMelon" or kind == "PortalCorn" then
 		return def.interval * (0.2 + (self.plant_shoot_rng(601) - 1) / 1000)
 	end
 	return def.first or def.interval or 0
@@ -4894,7 +4895,7 @@ local function aim_lob(self, shot, target, duration)
 		and not target.roll_stopped and not target.brain_bite_timer and not target.balloon_fall_left and not target.portal_left
 		and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
 		local def = Rules.zombies[target.kind]
-		local cold = target.slow_timer > 0 and COLD_SPEED or 1
+		local cold = (target.slow_timer > 0 and COLD_SPEED or 1) * (target.portal_hole_speed or 1)
 		local speed = zombie_walk_speed(self, target, def, cold, zombie_rage(target, def))
 		x = x + travel * speed * (target.moving_right and 1 or -1)
 	end
@@ -5376,12 +5377,13 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			end
 		end
 	elseif CAB_PULTS[plant.kind] or CORN_PULTS[plant.kind] or plant.kind == "Melonpult"
-		or plant.kind == "WinterMelon" or plant.kind == "PortalMelon" then
+		or plant.kind == "WinterMelon" or plant.kind == "PortalMelon" or plant.kind == "PortalCorn" then
 		local target
 		local winter = plant.kind == "WinterMelon"
 		local portal_melon = plant.kind == "PortalMelon"
 		local melon = plant.kind == "Melonpult" or winter or portal_melon
 		local ordinary_corn = plant.kind == "Cornpult"
+		local portal_corn = plant.kind == "PortalCorn" and Rules.portal_corn
 		local vision = self:thrower_vision_x()
 		for _, zombie in ipairs(self.zombies) do
 			if zombie.row == plant.row and lob_target(zombie, true)
@@ -5391,11 +5393,11 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 		end
 		local pending = phase == "lob_release" and plant.lob_kind
 		if target or pending then
-			local corn = CORN_PULTS[plant.kind]
+			local corn = portal_corn and def.dmg + portal_corn.butter_bonus or CORN_PULTS[plant.kind]
 			local kind = pending or "cabbage"
 			if not pending then
 				if corn then
-					local pot = (ordinary_corn or self.level.adventure) and plant.on and plant.on.kind
+					local pot = (ordinary_corn or portal_corn or self.level.adventure) and plant.on and plant.on.kind
 					local odds = (pot == "CornPot" or pot == "SuperCaltropPot") and 2 or 4
 					kind = self.rng(odds) == 1 and "butter" or "kernel"
 				elseif melon then
@@ -5406,29 +5408,37 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			end
 			shot_anim = kind == "butter" and "shoot2" or "shoot"
 			if phase == "windup" then
-				local timing = corn and Rules.corn or portal_melon and Rules.portal_melon or Rules.cabbage
+				local timing = portal_corn or corn and Rules.corn or portal_melon and Rules.portal_melon or Rules.cabbage
 				plant.lob_shot_at, plant.lob_kind = self.time + timing.release, kind
 				plant.anim, plant.anim_timer = shot_anim, timing.shoot_exit
 				return true
 			end
-			local shot = add(plant.row, { kind = kind, dmg = kind == "butter" and corn or def.dmg })
+			local opts = { kind = kind, dmg = kind == "butter" and corn or def.dmg }
+			if portal_corn then
+				local board = self.board
+				opts.x = plant.x + portal_corn.muzzle_x * board.cw / 1.35
+				opts.y = plant.y - portal_corn.muzzle_y * board.ch / board:unity_row_height()
+			end
+			local shot = add(plant.row, opts)
 			shot.lob_flight = true
 			shot.lob_large_corn = ordinary_corn or nil
+			shot.portal_corn = portal_corn and true or nil
 			shot.winter_melon = winter or nil
 			shot.portal_melon = portal_melon or nil
-			if kind == "butter" and self.money and (self.level.adventure or plant.kind == "GoldCorn") then
+			if kind == "butter" and not portal_corn and self.money and (self.level.adventure or plant.kind == "GoldCorn") then
 				shot.coin_value = Rules.adventure_coin.butter_values[plant.kind]
 			end
 			shot.melon_pot = melon and plant.on and plant.on.kind == "MelonPot" or nil
 			local umbrella = self:lob_umbrella_for(plant.row, shot.x)
+			local flight = portal_corn and portal_corn.flight or 1.5
 			if umbrella then
 				shot.lob_umbrella = umbrella
-				aim_arc(shot, { id = umbrella.id, x = umbrella.x, y = umbrella.y, row = umbrella.row }, 1.5)
+				aim_arc(shot, { id = umbrella.id, x = umbrella.x, y = umbrella.y, row = umbrella.row }, flight)
 			elseif not target then
 				local x = self.board:col_center(self.board.cols)
-				aim_arc(shot, { id = 0, x = x, y = plant.y, row = plant.row }, 1.5)
+				aim_arc(shot, { id = 0, x = x, y = plant.y, row = plant.row }, flight)
 			else
-				aim_lob(self, shot, target)
+				aim_lob(self, shot, target, flight)
 			end
 			fired = true
 		end
@@ -6756,13 +6766,14 @@ function World:update_plants(dt)
 			plant.anim = "scaredidle"
 			plant.anim_timer = 0
 		elseif plant.kind == "Cabbagepult" or plant.kind == "Cornpult" or plant.kind == "PortalMelon"
+			or plant.kind == "PortalCorn"
 			or self.level.adventure and CORN_PULTS[plant.kind] then
 			if plant.lob_shot_at and self.time + 1e-9 >= plant.lob_shot_at then
 				self:fire_projectile(plant, def, "lob_release")
 				plant.lob_shot_at, plant.lob_kind = nil, nil
 			end
 			plant.timer = plant.timer - dt
-			if CORN_PULTS[plant.kind] or plant.kind == "PortalMelon" then
+			if CORN_PULTS[plant.kind] or plant.kind == "PortalMelon" or plant.kind == "PortalCorn" then
 				-- 空行也重抽下一次检查时间，特种弹只在允许出手时抽取。
 				if plant.timer < -1e-9 then
 					plant.timer = def.interval * (0.95 + (self.rng(1001) - 1) / 10000)
@@ -7464,7 +7475,70 @@ function World:hit_lob_landing(p, landing)
 	return direct
 end
 
+function World:spawn_portal_hole(p, target)
+	local board, spec = self.board, Rules.portal_corn
+	local row = target and target.row or p.row
+	local x = target and target.x or p.x
+	local y = target and board:row_bottom(row) - spec.hit_height * board.ch / board:unity_row_height() or p.y
+	self.portal_holes[#self.portal_holes + 1] = {
+		x = x, y = y, row = row, damage = p.dmg, blast_at = self.time + spec.blast_at, contacts = {},
+	}
+end
+
+function World:update_portal_hole_speed(zombie)
+	local eligible = hostile(zombie) and not (zombie.flying or zombie.underground or submerged(self, zombie)
+		or zombie.bungi_timer or zombie.state == "thrown" or zombie.big_jump_vy
+		or zombie.whale_jump or Rules.zombies[zombie.kind].leader)
+	local board, spec = self.board, Rules.portal_corn
+	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+	local cx, cy, hw, hh = self:zombie_collision_box(zombie)
+	local speed, exited = 1, false
+	for _, hole in ipairs(self.portal_holes) do
+		if boxes_overlap(cx, cy, hw, hh,
+			hole.x, board:physics_y(hole.x, hole.y), spec.slow_half_width * ux, spec.slow_half_height * uy) then
+			hole.contacts[zombie] = true
+			if eligible and hole.row == zombie.row then
+				local distance = math.abs(zombie.x - hole.x) / (spec.slow_half_width * ux)
+				speed = math.min(speed, spec.min_speed + (1 - spec.min_speed) * math.min(distance, 1))
+			end
+		elseif hole.contacts[zombie] then
+			exited = true
+			hole.contacts[zombie] = nil
+		end
+	end
+	-- 原版持续接触时保留最低乘数，退出触发框才重置。
+	if not exited then speed = math.min(speed, zombie.portal_hole_speed or 1) end
+	zombie.portal_hole_speed = speed < 1 and speed or nil
+end
+
+function World:update_portal_holes()
+	local board, spec = self.board, Rules.portal_corn
+	local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+	for i = #self.portal_holes, 1, -1 do
+		local hole = self.portal_holes[i]
+		if self.time + 1e-9 >= hole.blast_at then
+			table.remove(self.portal_holes, i)
+			for zombie in pairs(hole.contacts) do zombie.portal_hole_speed = nil end
+			local y = board:physics_y(hole.x, hole.y)
+			emit(self, { type = "explode", x = hole.x, y = hole.y })
+			for j = 1, #self.zombies do
+				local zombie = self.zombies[j]
+				if hostile(zombie) and not zombie.underground
+					and circle_overlaps_box(hole.x, y, ux, uy, spec.blast_radius ^ 2, self:zombie_collision_box(zombie)) then
+					local killed = damage_zombie(self, zombie, hole.damage, "melon_splash", true)
+					if not killed and zombie.portal_left then
+						zombie.portal_elapsed = zombie.portal_elapsed + spec.portal_elapsed
+					end
+				end
+			end
+		end
+	end
+end
+
 function World:damage_lob_target(p, zombie)
+	if p.portal_corn and p.kind == "butter" then
+		self:spawn_portal_hole(p, zombie)
+	end
 	if p.coin_value and self.level.adventure then
 		-- CoinMoney 先在黄油触碰处创建，再结算伤害和定身。
 		self:spawn_adventure_coin(p.x, p.y, p.coin_value, true)
@@ -7481,7 +7555,7 @@ function World:damage_lob_target(p, zombie)
 			or executes and zombie.kind == "SuperGargantuar" and "max_damage" or "lob"
 		killed = damage_zombie(self, zombie, damage, reason, true, p)
 	end
-	if not killed and p.kind == "butter" and can_butter(zombie) then
+	if not killed and p.kind == "butter" and not p.portal_corn and can_butter(zombie) then
 		zombie.butter_timer = zombie.armored_speed and math.max(zombie.butter_timer or 0, 2) or 4
 	end
 	if p.coin_value and not self.level.adventure then
@@ -7729,7 +7803,7 @@ do
 		local gold_bomb = p.kind == "gold_bomb"
 		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
 		local gravity = rules.gravity / uy
-		local box = p.lob_large_corn and rules.corn or rules[p.kind] or rules.cabbage
+		local box = p.portal_corn and rules.portal_corn or p.lob_large_corn and rules.corn or rules[p.kind] or rules.cabbage
 		local half_width, half_height = box[3] / (2 * ux), box[4] / (2 * uy)
 		local ox, oy = box[1] / ux, box[2] / uy
 		local ground = board:row_bottom(p.row) - rules.ground_height / uy
@@ -7804,6 +7878,7 @@ do
 					melon_impact(self, p)
 				else
 					self:hit_lob_ground(p)
+					if p.portal_corn and p.kind == "butter" then self:spawn_portal_hole(p) end
 				end
 				return true
 			end
@@ -9774,6 +9849,7 @@ function World:update_zombies(dt)
 	local elapsed = self.zombie_physics_time + dt
 	local physics_steps = (elapsed + 1e-9) // step
 	self.zombie_physics_time = math.max(0, elapsed - physics_steps * step)
+	local active_holes = #self.portal_holes > 0
 	local board = self.board
 	local roof = board.key == "Roof"
 	local brain_x = board.left - 12
@@ -9804,6 +9880,9 @@ function World:update_zombies(dt)
 		elseif z.kirov_crash_at then
 			self:update_kirov_crash(z)
 		elseif def then
+			if physics_steps > 0 and (active_holes or z.portal_hole_speed) then
+				self:update_portal_hole_speed(z)
+			end
 			if z.headless and physics_steps > 0 then
 				local loss = math.max(1, z.body_max_hp // Rules.headless_damage_divisor)
 				z.hp = z.hp - loss * physics_steps
@@ -9916,7 +9995,7 @@ function World:update_zombies(dt)
 					z.y = z.y + gap * dt
 				end
 			end
-			local cold = z.slow_timer > 0 and COLD_SPEED or 1
+			local cold = (z.slow_timer > 0 and COLD_SPEED or 1) * (z.portal_hole_speed or 1)
 			local gatling_rate = z.gatling_speed and self:zombie_animation_rate(z)
 			if gatling_rate and z.paper_angry and not z.headless and not garlic_wait then
 				self:update_gatling_paper(z, def, dt, (frozen or buttered) and 0 or dt * cold * gatling_rate)
@@ -10735,7 +10814,7 @@ function World:hash()
 			mix(q(p.lantern_shot_at))
 			mix(q(p.lantern_second_at))
 			mix(p.lantern_air and 1 or 0)
-		elseif p.kind == "Cornpult" or self.level.adventure and CORN_PULTS[p.kind] then
+		elseif p.kind == "Cornpult" or p.kind == "PortalCorn" or self.level.adventure and CORN_PULTS[p.kind] then
 			mix(q(p.timer))
 			mix(q(p.lob_shot_at))
 			mix(p.lob_kind and code_of(p.lob_kind) or 0)
@@ -11058,6 +11137,7 @@ function World:hash()
 			mix(q(z.portal_left))
 			mix(q(z.portal_elapsed))
 		end
+		if z.portal_hole_speed then mix(q(z.portal_hole_speed)) end
 		if z.gatling_bursts then
 			mix(q(z.gatling_speed))
 			mix(q(z.bite_clip_time))
@@ -11180,6 +11260,20 @@ function World:hash()
 			end
 		end
 	end
+	if #self.portal_holes > 0 then
+		mix(#self.portal_holes)
+		for _, hole in ipairs(self.portal_holes) do
+			mix(hole.row)
+			mix(q(hole.x))
+			mix(q(hole.y))
+			mix(q(hole.damage))
+			mix(q(hole.blast_at))
+			for _, zombie in ipairs(self.zombies) do
+				if hole.contacts[zombie] then mix(zombie.id) end
+			end
+			mix(0)
+		end
+	end
 	mix(#self.projectiles)
 	for _, p in ipairs(self.projectiles) do
 		mix(code_of(p.kind))
@@ -11221,6 +11315,7 @@ function World:hash()
 			mix(q(p.lob_vy))
 			mix(p.lob_hit_count or 0)
 			if p.portal_melon then mix(p.melon_pot and 2 or 1) end
+			if p.portal_corn then mix(q(p.dmg)) end
 			if p.lob_hits then
 				for _, zombie in ipairs(self.zombies) do
 					if p.lob_hits[zombie.id] then mix(zombie.id) end
@@ -11434,6 +11529,7 @@ function World:tick(dt)
 	end
 	self:update_plants(dt)
 	self:update_projectiles(dt)
+	if self.portal_holes[1] then self:update_portal_holes() end
 	self:update_furnace_heals()
 	self:update_kirov_bombs(dt)
 	self:update_zombies(dt)

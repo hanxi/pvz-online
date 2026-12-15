@@ -566,6 +566,99 @@ for _, spec in ipairs({
 	if spec.seeded then H.eq("传播保留原传送目标的累计时间", targets[1].portal_elapsed, 0.6) end
 end
 
+H.section("超时空玉米投手")
+for _, spec in ipairs({
+	{ odds = 4, roll = 4 },
+	{ odds = 4, roll = 1 },
+	{ odds = 2, roll = 1, pot = "CornPot" },
+}) do
+	local w = world()
+	if spec.pot then w:place_preplant { id = spec.pot, col = 2, row = 3 } end
+	local corn = w:place_preplant { id = "PortalCorn", col = 2, row = 3 }
+	local target = z(w, "NormalZombie", 3, 6)
+	local original_rng, odds = w.rng
+	w.rng = function(n)
+		if n == 2 or n == 4 then
+			odds = n
+			return spec.roll
+		end
+		return original_rng(n)
+	end
+	corn.timer = 0
+	local dt = 1 / 60
+	w:update_plants(dt)
+	H.check("起手抽取玉米弹种，花盆改变概率，出弹等待 24 帧",
+		odds == spec.odds and corn.lob_shot_at == 24 / 60 and #w.projectiles == 0)
+	w.time = 24 / 60
+	w:update_plants(dt)
+	local butter = spec.roll == 1
+	local shot = w.projectiles[1]
+	H.check("出弹时使用相应弹种和基础伤害",
+		shot and shot.portal_corn and shot.kind == (butter and "butter" or "kernel")
+		and shot.dmg == (butter and 100 or 80) and shot.travel == 1)
+	for _ = 1, 120 do w:update_projectiles(dt) end
+	H.check("直击只扣一发伤害，特种弹留下黑洞且无黄油定身",
+		hp_lost(target) == (butter and 100 or 80) and #w.portal_holes == (butter and 1 or 0)
+		and not target.butter_timer)
+end
+
+do
+	local w = world()
+	local target = z(w, "BucketZombie", 3, 6)
+	local adjacent = z(w, "BucketZombie", 2, 6)
+	local air = z(w, "KirovZombie", 3, 6)
+	local distant = z(w, "NormalZombie", 3, 9)
+	adjacent.portal_left, adjacent.portal_elapsed = 1.2, 1.5
+	w:spawn_portal_hole({ row = 3, x = target.x, y = target.y, dmg = 100 })
+	w:spawn_portal_hole({ row = 3, x = target.x + w.board.cw * 0.5, y = target.y, dmg = 100 })
+	local before, speed = target.x, target.bite_speed
+	target.slow_timer = 5
+	w:update_zombies(0.02)
+	H.check("同行黑洞取更低的速度，与寒冷相乘且排除相邻行与高空减速",
+		target.portal_hole_speed == 0.33 and not adjacent.portal_hole_speed
+		and not air.portal_hole_speed and target.x < before)
+	local charmed = z(w, "NormalZombie", 3, 6)
+	charmed.charmed = true
+	w:update_portal_hole_speed(charmed)
+	H.check("魅惑目标免疫黑洞减速", not charmed.portal_hole_speed)
+	local clear = world()
+	local control = z(clear, "BucketZombie", 3, 6)
+	control.bite_speed = speed
+	clear:update_zombies(0.02)
+	H.near("黑洞和寒冷的行走位移是未受控时的 16.5%",
+		before - target.x, (before - control.x) * 0.165)
+	local after = target.x
+	target.x = before + w.board.cw * 0.8
+	w:update_portal_hole_speed(target)
+	H.eq("仍与黑洞接触时，远离中心保持最低速度", target.portal_hole_speed, 0.33)
+	target.x = before + w.board.cw * 3
+	w:update_portal_hole_speed(target)
+	H.check("离开两个触发框后重置黑洞乘数", not target.portal_hole_speed)
+	target.x = after
+	w:update_portal_hole_speed(target)
+	local portal_before = adjacent.portal_elapsed
+	w.time = 2.499
+	w:update_portal_holes()
+	H.check("坍缩动画回调前保持爆炸伤害未结算", #w.portal_holes == 2 and hp_lost(target) == 0)
+	w.time = 2.5
+	w:update_portal_holes()
+	H.check("两枚黑洞各扣 100，爆炸可波及相邻行及空中",
+		#w.portal_holes == 0 and hp_lost(target) == 200 and hp_lost(adjacent) == 200
+		and hp_lost(air) == 200
+		and hp_lost(charmed) == 0 and hp_lost(distant) == 0)
+	H.near("两次爆炸把已有传送累计增加 60 秒", adjacent.portal_elapsed, portal_before + 60)
+	w:update_zombies(0.02)
+	H.check("黑洞消失后移除其减速，寒冷继续计时", not target.portal_hole_speed and target.slow_timer > 0)
+end
+
+do
+	local w = world()
+	local p = { kind = "butter", portal_corn = true, row = 3, x = w.board:col_center(5),
+		y = w.board:row_bottom(3), lob_vx = 0, lob_vy = 1, dmg = 100 }
+	H.check("特种弹落空时也在触地点生成黑洞", w:update_lob_flight(p, 1 / 60)
+		and #w.portal_holes == 1 and w.portal_holes[1].x == p.x and w.portal_holes[1].y == p.y)
+end
+
 H.section("超时空坚果")
 do
 	local w = world()

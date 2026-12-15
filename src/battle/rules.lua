@@ -91,6 +91,7 @@ Rules.throw_lob = {
 	melon = { -0.003484 * 0.4, -0.075479 * 0.4, 2.223972 * 0.4, 1.700608 * 0.4 },
 	corn = { -0.012087 * 0.4, -0.022979 * 0.4, 1.690100 * 0.4, 1.121360 * 0.4 },
 	kernel = { -0.012087 * 0.4, -0.022979 * 0.4, 1.258660 * 0.4, 0.512324 * 0.4 },
+	portal_corn = { -0.0120871 * 0.4, -0.0229789 * 0.4, 1.078799 * 0.4, 1.121360 * 0.4 },
 }
 
 do
@@ -273,6 +274,12 @@ Rules.portal_doom = {
 	ash_limit = { [4] = 0.7, [5] = 0.4 },
 }
 Rules.portal_melon = { release = 20 / 60, shoot_exit = 62 / 60, transfers = 4, pot_transfers = 7 }
+Rules.portal_corn = {
+	release = 24 / 60, shoot_exit = 62 / 60, flight = 1, butter_bonus = 20,
+	muzzle_x = 1.408033, muzzle_y = 1.340222,
+	blast_at = 2.5, blast_radius = 2, hit_height = 0.3, portal_elapsed = 30,
+	slow_half_width = 1.5, slow_half_height = 1, min_speed = 0.33,
+}
 Rules.portal_nut = { sample = 0.1, history = 3, invincible = 3 }
 Rules.chomper = {
 	width = 2, height = 2, center_height = 1,
