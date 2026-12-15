@@ -437,9 +437,10 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 - `DrownZombie.Start`（`0x22637b4`）从整数区间 `[5, 10)` 抽取首投等待秒数。`Update`（`0x22637e4`）只在持戟、未进入濒死状态且未被魅惑时推进计时。`OnTriggerStay2D`（`0x2264230`）允许碰撞框接触同行非地刺植物时提前投掷。僵尸预制体 79520 的碰撞组件 127363 按根节点缩放 1.25 并扣除 `Shadow` 偏移后，相对轴点的中心为 (−0.12332, 0.90741)，宽高为 0.64643 × 1.93223 Unity 单位。Lua 用该框与植物碰撞框求交。
 - 动画控制器 7045 以速率 1 播放 `throw`（片段 5883），在 0.683333 秒触发 `AnimThrow`，相当于 60 Hz 的第 41 帧。`GetDrownWeapon` 和 `Shoot` 读取当前 `Shoot` 挂点。将挂点局部位置变换到片段该时点的 `Zombie_polevaulter_pole2`，再换算到 `Shadow`，离手偏移为 (−1.41559, 2.84309) Unity 单位。Lua 以这组坐标出手，离手后继续以每秒约 0.08 格前进。动画混合造成的挂点变动仍待实机采样。
 - `Shoot`（`0x2263b70`）从自身列号减四向左扫描同排。超级伞和绿宝石伞优先，其余候选按扫描顺序。无敌植物、浮空植物、花盆与南瓜外壳不参与锁定，南瓜内的植株可被锁定。`DrownProjectile.SetTarget`（`0x201ebe0–0x201ec50`）以离手时目标轴点上方 0.5 Unity 单位为瞄点，按 1.5 秒和 `Physics2D.gravity × 1.5` 解算初速，`Physics2DSettings` 15 的竖向重力为 −9.81。无目标时初速为 (−10, 5)，竖向加速度为 −10 Unity 单位每平方秒（`0x201edc8–0x201edd4`、`0x201ea3c–0x201ea40`）。目标留场时，移栽不会改变飞行方向或解除锁定。目标离场后才允许命中沿途的其他合格植物。
-- 三叉戟预制体 `weapon`（52531）的 `DrownProjectile` 组件是 199327。`BoxCollider2D` 126369 的中心偏移约为 (0.84519, 0.10191)，宽高为 1.61825 × 1.02215 Unity 单位，已乘根节点缩放 1.2。刚体 125238 使用 Kinematic。`PositionUpdate`（`0x201eab4–0x201eb74`）每个 0.02 秒物理步更新纵速，并使用速度角加 180° 旋转弹体。Lua 以旋转矩形与植物碰撞框求交，物理步目前从离手起算。回归覆盖原靶移栽、撤除、叉身在轴点偏离一单位时接触高坚果，以及屋顶物理坐标下的高度换算。 [Unity 的 Kinematic 刚体说明](https://docs.unity3d.com/2022.3/Documentation/Manual/Rigidbody2D-Kinematic.html) · [弹道回归](../tests/mechanics_projectiles.lua)
+- 三叉戟预制体 `weapon`（52531）的 `DrownProjectile` 组件是 199327。`BoxCollider2D` 126369 的中心偏移约为 (0.84519, 0.10191)，宽高为 1.61825 × 1.02215 Unity 单位，已乘根节点缩放 1.2。刚体 125238 使用 Kinematic。`OnFixedUpdate`（`0x201ea5c`）每个 0.02 秒物理步调用 `PositionUpdate` 更新纵速，并使用速度角加 180° 旋转弹体。Lua 以旋转矩形与植物碰撞框求交，从战斗开始累计物理步相位，离手时沿用当前相位。回归覆盖不同帧离手的弹体共用物理步、原靶移栽或撤除、叉身接触高坚果和屋顶物理坐标。 [Unity 固定步机制](https://docs.unity3d.com/2022.3/Documentation/Manual/TimeFrameManagement.html#FixedTimestep) · [弹道回归](../tests/mechanics_projectiles.lua)
 - `DrownProjectile.Update`（`0x201eff0–0x201f01c`、`0x201f06c–0x201f0d4`）在普通弹超过 3 秒时回收，也在低于 `Mouse.GetLandY` 时停止刚体并标记已落地。`0x201f200–0x201f234` 立即移除落入水路的弹。Lua 的干地落点保留到寿命结束，之后无伤害。
-- `DrownProjectile.OnTriggerEnter2D`（`0x201f254`）在普通投掷中按受击植物当时的韧性计算伤害，取 20% 向下取整和 60 中的较大值。普通保护伞无法拦截三叉戟。绿宝石伞与红宝石伞先将此值除以四（`0x201f4a4–0x201f4d0`），红宝石伞再乘自身 0.1 的承伤系数，满韧性 4000 时实扣 20。存活的受击植物获得 5 秒潮湿，行动速度乘 0.75，再次命中刷新时长。高难度末旗增援、特殊大三叉戟和 Unity 全局物理步的相位仍待核对。 [三叉戟僵尸](https://wiki.biligame.com/pvzrh/三叉戟僵尸) · [Lua 三叉戟弹道](../src/battle/world.lua)
+- `DrownProjectile.OnTriggerEnter2D`（`0x201f254`）要求同行，检查锁定目标后跳过浮空植物。南瓜和花盆可被自由投掷或巨人的横投打中，在场的锁定目标仍独自承伤。普通叉按受击植物当时的韧性计算伤害，取 20% 向下取整和 60 中的较大值。普通保护伞无法拦截三叉戟。绿宝石伞与红宝石伞先将此值除以四（`0x201f4a4–0x201f4d0`），红宝石伞再乘自身 0.1 的承伤系数，满韧性 4000 时实扣 20。存活的受击植物获得 5 秒潮湿，行动速度乘 0.75，再次命中刷新时长。Unity 开场时实际处于哪个物理步相位仍待 MuMu 逐帧取样。 [三叉戟僵尸](https://wiki.biligame.com/pvzrh/三叉戟僵尸) · [Lua 三叉戟弹道](../src/battle/world.lua)
+- 第 25 关的 Lua 对照使用第二、五行第 5 列的 4000 韧性坚果和第 9 列的三叉戟僵尸。把首次起手错开一逻辑步，两枚叉分别在第 42、43 步离手，在第 129 步同时命中，两株坚果各剩 3200 韧性。同一配置重复两次得到相同的逐步状态哈希。
 
 ### 三叉戟巨人的半血投掷
 
@@ -448,6 +449,11 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 - `AnimThrow`（`0x2262bbc–0x2262c24`）取 `Shoot`（Transform 91249）坐标。片段第 125 帧的挂点相对 `Shadow` 偏移为 (0.35720, 0.71326) Unity 单位。每枚叉单独抽取横向 ±0.5、纵向 ±0.3 的偏移，共四枚。`SetWeapon`（`0x2262d58–0x2262e3c`）从 `Zombies/Zombie_drown/weapon` 生成同款弹体，指定巨人所在行并设置 `horizontal`。`DrownProjectile.Start`（`0x201ed3c–0x201ed68`）将初速度设为向左 12–14、向下 1，加速度为向下 10。每枚叉独立结算首个同排碰撞，读取受击时剩余韧性，应用普通叉的最低伤害、护伞减伤与潮湿时长。 [Lua 弹道回归](../tests/mechanics_projectiles.lua)
 - 水草坚果的 `Crashed`（`0x2141044`）在三叉戟巨人这类水栖目标砸中时，给僵尸追加一层水草和 1 秒水草持续时间，再扣自身 50 韧性。Lua 已覆盖这个单次砸击回调。动画混合、逐帧碰撞和其他砸击特殊植物的保护与溺亡分支仍缺 MuMu 对照样本。
 - 究极渊海三叉戟的 `UltimateFootballDrownZombie.GetDrownWeapon`（`0x22b2208–0x22b2210`）同时设置 `big` 和 `horizontal`。`DrownProjectile.Start`（`0x201ed68–0x201ed8c`）把这一分支的纵向初速设为向下 2。碰撞时使用 100 万伤害且可以继续命中后面的植物（`0x201f37c–0x201f3ac`）。这一分支仍待 Lua 接入。 [究极渊海三叉戟](https://wiki.biligame.com/pvzrh/究极渊海三叉戟)
+
+### 雪叉命中的冰封
+
+- 挑战关 `1346`「黄油黏黏菇」的敌人表含 `SnowDrownZombie`。APK 配表条目 196361 给出 720 本体韧性、50 攻击和 200 阳光花费。`SnowDrown.SetCold`（`0x2292cf0`）与 `SetFreeze`（`0x2292d08`）要求来源寒冷等级至少为 1，符合条件时才调用基类方法。
+- `SnowDrown.GetDrownWeapon`（`0x2292b08`）生成雪叉并设置 `cold`（`0x2292c48`），仍由继承的 `DrownZombie.Shoot` 选择目标。`DrownProjectile.OnTriggerEnter2D` 在普通叉扣血与潮湿之后，额外调用 `FreezedPlant.FreezePlant`（`0x201f51c–0x201f530`）。`FreezedPlant.CanFreeze`（`0x20c1d9c`）排除浮空、花盆类、南瓜、双格、水生和雪原植物。冰封通过格位实体 `FreezedPlant` 保存原植株数据（`0x20c1f6c–0x20c200c`），构造器写入 2000 当前与最大韧性（`0x20c21c8–0x20c21d4`），破坏后走 `DieEvent` 和 `SetEntity`。挑战关冰封实体的受击与还原流程仍待 Lua 接入。 [雪叉僵尸](https://wiki.biligame.com/pvzrh/雪叉僵尸)
 
 ### 第 26 关地刺王提示与敌人池
 

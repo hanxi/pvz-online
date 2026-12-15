@@ -2055,6 +2055,46 @@ end
 H.section("三叉戟投掷")
 do
 	local w = H.world { scene = "Pool" }
+	local first = z(w, "DrownZombie", 2, 9)
+	local second = z(w, "DrownZombie", 5, 9)
+	w:launch_trident(first)
+	w:update_projectiles(1 / 60)
+	w:launch_trident(second)
+	local a, b = w.projectiles[1], w.projectiles[2]
+	local x = a.x
+	w:update_projectiles(1 / 60)
+	H.check("不同帧出手的叉在同一个物理步推进", a.x < x and a.x == b.x and a.vy == b.vy)
+end
+
+do
+	local w = H.world { scene = "Pool" }
+	w:update_projectiles(1 / 60)
+	local zombie = z(w, "DrownZombie", 2, 9)
+	w:launch_trident(zombie)
+	local shot = w.projectiles[1]
+	local x = shot.x
+	w:update_projectiles(1 / 60)
+	H.check("空中无叉时物理步仍推进，新叉等待下一次物理步", shot.x < x)
+end
+
+for _, kind in ipairs { "Pumpkin", "Pot" } do
+	local w = H.world { scene = "Day", pre = { { id = kind, col = 5, row = 3 } } }
+	local plant = w:plant_at(5, 3)
+	local zombie = z(w, "DrownZombie", 3, 9)
+	zombie.trident_delay = 0
+	for _ = 1, 42 do w:update_zombies(1 / 60) end
+	local shot = assert(w.projectiles[1])
+	H.check("普通叉索敌跳过 " .. kind, not shot.trident_target)
+	local ux, uy = w.board.cw / 1.35, w.board.ch / w.board:unity_row_height()
+	local x, y = w:plant_collision_box(plant)
+	shot.x, shot.y, shot.vx, shot.vy = x - 0.6 * ux, y + 0.1 * uy, -12, 0
+	w:update_projectiles(0.02)
+	H.eq("未锁定的叉可以撞中 " .. kind, hp_lost(plant), math.max(60, plant.max_hp // 5))
+	H.eq("撞中后消耗弹体 " .. kind, #w.projectiles, 0)
+end
+
+do
+	local w = H.world { scene = "Pool" }
 	local giant = z(w, "DrownGargantuar", 3, 5)
 	local half = giant.body_max_hp // 2
 	w:damage_lob_target({ kind = "cabbage", dmg = half }, giant)

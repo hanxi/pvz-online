@@ -153,6 +153,7 @@ function World.new(level)
 		board = board,
 		time = 0,
 		zombie_physics_time = 0,
+		trident_physics_time = 0,
 		sun = level.sun or 500,
 		money = level.money,
 		gold_tool = false,
@@ -6556,10 +6557,13 @@ end
 do
 	local rules = Rules.trident
 
+	local function trident_hittable(plant)
+		return plant.hp > 0 and targetable(plant, true) and not Rules.plants[plant.kind].air
+	end
+
 	local function trident_targetable(plant)
-		local def = Rules.plants[plant.kind]
-		return plant.hp > 0 and targetable(plant, true) and not def.air and plant.layer ~= "Pumpkin"
-			and plant.layer ~= "Pot"
+		-- 花盆和南瓜不参与瞄准，没有锁定目标的叉仍会与它们碰撞。
+		return trident_hittable(plant) and plant.layer ~= "Pumpkin" and plant.layer ~= "Pot"
 	end
 
 	function World:touches_trident_plant(zombie, row)
@@ -6600,7 +6604,7 @@ do
 		local locked = target and not target._removed
 		for i = 1, row and row.n or 0 do
 			local plant = row[i]
-			if (not locked or plant == target) and plant.row == p.row and trident_targetable(plant) then
+			if (not locked or plant == target) and plant.row == p.row and trident_hittable(plant) then
 				local cx, cy, hw, hh = self:plant_collision_box(plant)
 				local dx, dy = cx / ux - x, cy / uy - y
 				hw, hh = hw / ux, hh / uy
@@ -6614,16 +6618,15 @@ do
 		end
 	end
 
-	function World:update_trident(p, row, dt)
+	function World:update_trident(p, row, dt, physics_phase)
 		local age = p.trident_age
 		p.trident_age = age + dt
 		if not p.trident_landed then
 			local board = self.board
 			local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
 			local step = Rules.zombie_physics_step
-			local elapsed = p.trident_time + math.min(dt, math.max(0, rules.lifetime - age))
+			local elapsed = physics_phase + math.min(dt, math.max(0, rules.lifetime - age))
 			local steps = (elapsed + 1e-9) // step
-			p.trident_time = math.max(0, elapsed - steps * step)
 			local y = board:physics_y(p.x, p.y)
 			for _ = 1, steps do
 				p.vy = p.vy - p.gravity * step
@@ -6650,7 +6653,7 @@ do
 		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
 		local p = {
 			id = self.next_id, kind = "trident", row = zombie.row, x = x, y = y - board:physics_y(x, 0),
-			trident_target = target, trident_age = 0, trident_time = 0,
+			trident_target = target, trident_age = 0,
 			vx = horizontal_vx or rules.free_vx,
 			vy = horizontal_vx and Rules.trident_giant.vy or rules.free_vy, gravity = rules.free_gravity,
 		}
@@ -7128,6 +7131,11 @@ end
 
 function World:update_projectiles(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
+	-- 本帧的叉共用战斗物理步，离手时不重置相位。
+	local physics_phase = self.trident_physics_time
+	local elapsed = physics_phase + dt
+	local step = Rules.zombie_physics_step
+	self.trident_physics_time = math.max(0, elapsed - ((elapsed + 1e-9) // step) * step)
 	for i = #self.projectiles, 1, -1 do
 		local p = self.projectiles[i]
 		local dir = p.dir or 1
@@ -7145,7 +7153,7 @@ function World:update_projectiles(dt)
 				table.remove(self.projectiles, i)
 			end
 		elseif p.kind == "trident" then
-			if self:update_trident(p, plant_rows[p.row], dt) then
+			if self:update_trident(p, plant_rows[p.row], dt, physics_phase) then
 				table.remove(self.projectiles, i)
 			end
 		elseif p.arc_target then
@@ -9267,6 +9275,7 @@ function World:hash()
 	end
 	mix(q(self.time))
 	mix(q(self.zombie_physics_time))
+	mix(q(self.trident_physics_time))
 	mix(q(self.sun))
 	mix(self.spike_rng())
 	if self.sun_rng then mix(self.sun_rng()) end
@@ -9824,7 +9833,6 @@ function World:hash()
 		end
 		if p.kind == "trident" then
 			mix(q(p.trident_age))
-			mix(q(p.trident_time))
 			mix(q(p.y))
 			mix(q(p.vx))
 			mix(q(p.vy))
