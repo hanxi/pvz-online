@@ -113,12 +113,12 @@ do
 	end
 end
 
-for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie", "CherryPaperZombie" }) do
+for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie", "IronPeaDoorZombie", "CherryPaperZombie" }) do
 	local w = world({ "WallNut" })
 	local wall = H.plant(w, "WallNut", 2, 3)
 	local shooter = z(w, kind, 3, 6)
 	if kind == "CherryPaperZombie" then shooter.paper_angry = true end
-	local release_frames = kind == "CherryPaperZombie" and 14 or 20
+	local release_frames = ({ IronPeaDoorZombie = 30, CherryPaperZombie = 14 })[kind] or 20
 	local body = (shooter.body_max_hp + 2) // 3
 	w:damage_lob_target({ kind = "cabbage", dmg = shooter.hp - shooter.armor2_hp - body }, shooter)
 	shooter.shoot_timer = 0
@@ -135,6 +135,69 @@ for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie", "CherryPaperZombie"
 	local plant_damage = kind == "CherryPaperZombie" and 1000 or shot and shot.dmg
 	H.check(kind .. " 掉头前发出的子弹仍能击中植物", #w.projectiles == 0 and shot
 		and wall.hp == wall.max_hp - plant_damage)
+end
+
+H.section("武装铁桶豌豆僵尸")
+do
+	local w = night { "WallNut", "Magnetshroom" }
+	local nut = H.plant(w, "WallNut", 2, 3)
+	local zombie = z(w, "IronPeaDoorZombie", 3, 8)
+	zombie.bite_speed = 1
+	local unit = w.board.cw / 1.35
+	local start = zombie.x
+	H.near("武装射手入场首次起手计时固定为半秒", zombie.shoot_timer, 0.5)
+	for _ = 1, 30 do w:update_zombies(1 / 60) end
+	H.check("首次计时结束后起手，当前帧仍无弹丸",
+		zombie.shoot_windup == 0.5 and #w.projectiles == 0)
+	H.near("持门步态每秒按走路片段移动", (start - zombie.x) / w.board.cw, 0.152657006 / 2)
+	for _ = 1, 29 do w:update_zombies(1 / 60) end
+	H.eq("起手后的第 29 步尚未发射", #w.projectiles, 0)
+	local origin = zombie.x
+	w:update_zombies(1 / 60)
+	local shot = w.projectiles[1]
+	H.check("第 30 步向左发射 80 伤害铁豆", shot and shot.owner == zombie and shot.dir == -1
+		and shot.zombie_pea == zombie.kind and shot.dmg == 80 and shot.zombie_bullet)
+	H.near("铁豆从独立挂点发射", shot and (shot.x - origin) / unit, -1.2618)
+	H.near("铁豆平射速度为每秒 6 Unity 单位", shot and shot.flat_speed and shot.flat_speed / unit, 6)
+	w:update_projectiles(2)
+	H.eq("武装射手的铁豆打中坚果扣 80", nut.hp, nut.max_hp - 80)
+
+	local magnet = H.plant(w, "Magnetshroom", 6, 3)
+	w:update_plants(1 / 60)
+	H.check("失去铁桶时保留二类铁门防具", zombie.armor_hp == 1100 and zombie.armor2_hp == 1100)
+	magnet.magnet_timer = 0
+	w:update_plants(1 / 60)
+	H.check("再次磁吸后保留本体和已运行的射击倒计时",
+		zombie.hp == 1350 and zombie.armor_hp == 0 and math.abs(zombie.shoot_timer - 1) < 1e-9)
+	for _ = 1, 45 do w:update_zombies(1 / 60) end
+	zombie.charmed = true
+	for _ = 1, 45 do w:update_zombies(1 / 60) end
+	local right = w.projectiles[1]
+	H.check("双层防具拆除后下一发继续，并按离手时阵营向右发射",
+		right and right.dir == 1 and not right.zombie_bullet and right.dmg == 80)
+end
+
+do
+	local w = world()
+	local zombie = z(w, "IronPeaDoorZombie", 3, 8)
+	zombie.bite_speed = 0.2
+	for _ = 1, 179 do w:update_zombies(1 / 60) end
+	H.check("低速下后一轮计时登记触发，先保留正在播放的起手", zombie.shoot_trigger and #w.projectiles == 0)
+	w:update_zombies(1 / 60)
+	H.check("低速起手按原进度离手", #w.projectiles == 1 and zombie.shoot_blend_left == 0.25)
+	for _ = 1, 14 do w:update_zombies(1 / 60) end
+	H.check("退出混合未满 0.25 秒时保留下一轮触发", not zombie.shoot_windup and zombie.shoot_trigger)
+	w:update_zombies(1 / 60)
+	H.check("退出混合完成时消费下一轮触发", zombie.shoot_windup == 0.5 and not zombie.shoot_trigger)
+end
+
+do
+	local w = world()
+	local zombie = z(w, "IronPeaDoorZombie", 3, 8)
+	zombie.bite_speed, zombie.garlic_wait = 1, 2
+	for _ = 1, 60 do w:update_zombies(1 / 60) end
+	H.check("大蒜换行期间到达离手时点时跳过该发", #w.projectiles == 0
+		and not zombie.shoot_windup and zombie.shoot_blend_left == 0.25)
 end
 
 H.section("直线射手索敌")

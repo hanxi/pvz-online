@@ -242,6 +242,10 @@ do
 	local pea = { release = 20 / 60, first_min = 0.5, first_max = 1.5 }
 	Rules.zombie_shoot_timing = {
 		PeaShooterZombie = pea, IronPeaZombie = pea,
+		IronPeaDoorZombie = {
+			first_min = 0.5, release = 0.5, trigger_blend = 0.25,
+			muzzle_x = (1.21 + 1.57) * 0.31 + 0.4, muzzle_y = (8.67 - 4.38) * 0.31,
+		},
 		CherryPaperZombie = { release = 40 / (60 * 3) },
 	}
 end
@@ -472,7 +476,7 @@ do
 	local balloon = { events = { 29 / 60, 69 / 60 }, length = 81 / 60, rate = 1, origin_speed = true }
 	Rules.zombie_bite_clips = {
 		NormalZombie = land, FlagZombie = land, ConeZombie = land, BucketZombie = land,
-		IceZombie = land, SnowBucketZombie = land, PeaShooterZombie = land, IronPeaZombie = land,
+		IceZombie = land, SnowBucketZombie = land, PeaShooterZombie = land, IronPeaZombie = land, IronPeaDoorZombie = land,
 		ZombieDuck = water, ConeZombieDuck = water, BucketZombieDuck = water,
 		PolevaulterZombie = pole, DancerPolZombie = pole, DancePolZombie2 = pole,
 		DrownZombie = pole, SnowDrownZombie = pole,
@@ -508,7 +512,7 @@ do
 		BucketZombie = { normal = 0.121507247, fast = 0.147732592 },
 		FlagZombie = { normal = 0.305314013 },
 		ZombieDuck = duck, ConeZombieDuck = duck, BucketZombieDuck = duck,
-		PeaShooterZombie = pea, IronPeaZombie = pea,
+		PeaShooterZombie = pea, IronPeaZombie = pea, IronPeaDoorZombie = pea,
 		SnowBucketZombie = { normal = common.normal },
 		PaperZombie = newspaper, BucketPaper = newspaper,
 		CherryPaperZombie = { normal = 0.125028250, angry = 0.312570620 },
@@ -632,6 +636,7 @@ if Units.rebuild() then
 	Units.override(TUNED_PLANTS, {
 		PeaShooterZombie = { shot_damage = 20, interval = 1.5 },
 		IronPeaZombie = { shot_damage = 80, interval = 1.5 },
+		IronPeaDoorZombie = { shot_damage = 80, interval = 1.5 },
 		-- 读报的樱桃爆炸来自子弹，死亡时不执行樱桃坚果僵尸的爆炸。
 		CherryPaperZombie = { shot_damage = 300, interval = 0.75, elite = true, cherry_bomb = false },
 		CherryPaperZ95 = { shot_damage = 300, speedCells = Rules.gatling_paper.walk_cells, shooter = false, cherry_bomb = false },
@@ -776,6 +781,7 @@ Rules.iron_pea = {
 Rules.zombie_peas = {
 	PeaShooterZombie = { width = 0.4, height = 0.4 },
 	IronPeaZombie = Rules.iron_pea,
+	IronPeaDoorZombie = Rules.iron_pea,
 }
 do
 	-- 读取出弹事件时的 Shoot 和 Shoot2，坐标按预制体缩放并相对 Shadow。

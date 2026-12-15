@@ -3799,7 +3799,7 @@ function World:spawn_zombie(kind, row)
 	end
 	local shooting = Rules.zombie_shoot_timing[kind]
 	local first_shot = shooting and shooting.first_min
-	if first_shot then
+	if shooting and shooting.first_max then
 		first_shot = first_shot + (shooting.first_max - first_shot) * (self.zombie_shoot_rng(1001) - 1) / 1000
 	end
 	local mini = Rules.mini_roll
@@ -9439,22 +9439,36 @@ function World:crush_duel_targets(zombie, row, dt, ticks)
 	end
 end
 
-function World:update_zombie_flat_shot(zombie, def, dt, anim_dt, cherry_paper)
+function World:update_zombie_flat_shot(zombie, def, dt, anim_dt, timing, cherry_paper)
 	local windup = zombie.shoot_windup
 	-- 豌豆在速率为零时暂停起手计时。读报的独立计时器在愤怒期间继续走。
 	if anim_dt > 0 or cherry_paper then
 		zombie.shoot_timer = zombie.shoot_timer - dt
 		if zombie.shoot_timer <= 1e-9 then
 			zombie.shoot_timer = def.interval
-			zombie.shoot_windup = windup or Rules.zombie_shoot_timing[zombie.kind].release
+			if timing.trigger_blend then
+				zombie.shoot_trigger = true
+			else
+				zombie.shoot_windup = windup or timing.release
+			end
 		end
 	end
 	if windup and anim_dt > 0 then
 		zombie.shoot_windup = windup - anim_dt
 		if zombie.shoot_windup <= 1e-9 then
 			zombie.shoot_windup = nil
-			self:fire_zombie_flat(zombie, def, cherry_paper and "cherry" or "zpea")
+			zombie.shoot_blend_left = timing.trigger_blend
+			if not timing.trigger_blend or not (zombie.garlic_wait or zombie.garlic_shift) then
+				self:fire_zombie_flat(zombie, def, cherry_paper and "cherry" or "zpea")
+			end
 		end
+	elseif zombie.shoot_blend_left then
+		local left = zombie.shoot_blend_left - dt
+		zombie.shoot_blend_left = left > 1e-9 and left or nil
+	end
+	-- 射击触发在上一段退出混合后消费。等待中的多次触发只保留一次。
+	if zombie.shoot_trigger and not (zombie.shoot_windup or zombie.shoot_blend_left) and anim_dt > 0 then
+		zombie.shoot_windup, zombie.shoot_trigger = timing.release, nil
 	end
 end
 
@@ -9466,8 +9480,9 @@ function World:fire_zombie_flat(zombie, def, kind)
 	local x = zombie.x + 18 * dir + (cherry and 0.1 or dir == 1 and 0.4 or 0) * board.cw / 1.35
 	local y = zombie.y - 60 + (cherry and 0.1 * board.ch / board:unity_row_height() or 0)
 	local contact_y
-	if zombie.kind == "CherryPaperZ95" then
-		local muzzle = Rules.gatling_paper
+	local timing = Rules.zombie_shoot_timing[zombie.kind]
+	local muzzle = timing and timing.muzzle_x and timing or zombie.kind == "CherryPaperZ95" and Rules.gatling_paper
+	if muzzle then
 		x = zombie.x + dir * muzzle.muzzle_x * board.cw / 1.35
 		local shadow_y = board:zombie_shadow_y(zombie) - muzzle.muzzle_y * board.ch / board:unity_row_height()
 		contact_y = board:physics_y(zombie.x, shadow_y)
@@ -9481,7 +9496,7 @@ function World:fire_zombie_flat(zombie, def, kind)
 		y = y,
 		dmg = def.shot_damage or def.dmg,
 		dir = dir,
-		flat_speed = (contact_y or Rules.zombie_shoot_timing[zombie.kind]) and board.cw * Rules.flat_pea_speed_cells or nil,
+		flat_speed = (contact_y or timing) and board.cw * Rules.flat_pea_speed_cells or nil,
 		zombie_pea = pea,
 		super_cherry = cherry or nil,
 		contact_y = contact_y or (pea or cherry) and board:physics_y(x, y) or nil,
@@ -9679,7 +9694,8 @@ function World:update_zombies(dt)
 				self:update_miner_phase(z, dt, (frozen or buttered) and 0 or speed * (self.level.speed_mult or 1))
 				goto continue
 			end
-			if z.garlic_wait then
+			local garlic_wait = z.garlic_wait
+			if garlic_wait then
 				z.garlic_wait = z.garlic_wait - dt
 				if z.garlic_wait <= 1e-9 then
 					local board = self.board
@@ -9691,9 +9707,7 @@ function World:update_zombies(dt)
 					end
 					z.garlic_wait, z.garlic_pot = nil, nil
 				end
-				goto continue
-			end
-			if z.garlic_shift then
+			elseif z.garlic_shift then
 				-- 逻辑行即时更新，纵坐标按距离逐帧靠近行底。
 				local y = self.board:row_bottom(z.row)
 				local gap = y - z.y
@@ -9705,15 +9719,17 @@ function World:update_zombies(dt)
 			end
 			local cold = z.slow_timer > 0 and COLD_SPEED or 1
 			local gatling_rate = z.gatling_speed and self:zombie_animation_rate(z)
-			if gatling_rate and z.paper_angry and not z.headless then
+			if gatling_rate and z.paper_angry and not z.headless and not garlic_wait then
 				self:update_gatling_paper(z, def, dt, (frozen or buttered) and 0 or dt * cold * gatling_rate)
 			end
 			local cherry_paper = z.kind == "CherryPaperZombie"
-			if (Rules.zombie_peas[z.kind] or cherry_paper and z.paper_angry) and not z.headless then
+			local shot_timing = Rules.zombie_shoot_timing[z.kind]
+			if shot_timing and (not cherry_paper or z.paper_angry) and not z.headless
+				and (not garlic_wait or shot_timing.trigger_blend) then
 				local anim_dt = (frozen or buttered) and 0 or dt * cold * self:zombie_animation_rate(z)
-				self:update_zombie_flat_shot(z, def, dt, anim_dt, cherry_paper)
+				self:update_zombie_flat_shot(z, def, dt, anim_dt, shot_timing, cherry_paper)
 			end
-			if frozen or buttered then
+			if garlic_wait or frozen or buttered then
 				goto continue
 			end
 			if z.reroute_row then
@@ -10801,6 +10817,10 @@ function World:hash()
 		if Rules.zombie_shoot_timing[z.kind] then
 			mix(q(z.shoot_timer))
 			mix(q(z.shoot_windup))
+		end
+		if z.kind == "IronPeaDoorZombie" then
+			mix(q(z.shoot_blend_left))
+			mix(z.shoot_trigger and 1 or 0)
 		end
 		if z.gatling_bursts then
 			mix(q(z.gatling_speed))
