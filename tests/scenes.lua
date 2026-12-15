@@ -1657,7 +1657,8 @@ do
 			if foe.x < lesson.board:col_center(8.5) then break end
 			lesson:tick(1 / 60)
 		end
-		assert(lesson:plant(8, foe.row, "Chomper"))
+		-- 从读报僵尸后方引爆，避开它已经发向前方的樱桃。
+		assert(lesson:plant(9, foe.row, "CherryBomb"))
 		local spent = 0
 		for frame = 1, 180 do
 			lesson:tick(1 / 60)

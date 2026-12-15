@@ -48,12 +48,16 @@ end
 
 do
 	local w = world_for({ board = Board.of("Day") })
-	local target = w:place_preplant { id = "WallNut", col = 2, row = 3 }
 	local shooter = w:spawn_zombie("PeaShooterZombie", 3)
 	shooter.x = w.board:col_center(9)
+	local initial = shooter.shoot_timer
+	check("普通豌豆僵尸从 0.5 到 1.5 秒抽取首次射击倒计时", initial >= 0.5 and initial <= 1.5)
+	for _ = 1, math.ceil(initial * 60 - 1e-9) + 19 do w:tick(1 / 60) end
+	check("同行没有植物时同样起手，未到第 20 帧不出弹", shooter.shoot_windup and #w.projectiles == 0)
 	w:tick(1 / 60)
 	check("豌豆射手僵尸子弹为 20 伤害，啃咬数值仍为 50",
 		w.projectiles[1] and w.projectiles[1].dmg == 20 and Rules.zombies.PeaShooterZombie.dmg == 50)
+	local target = w:place_preplant { id = "WallNut", col = 2, row = 3 }
 	local first = w.projectiles[1]
 	for _ = 1, 89 do w:tick(1 / 60) end
 	check("豌豆射手僵尸未满 1.5 秒只发一颗豌豆", #w.projectiles == 1 and w.projectiles[1] == first)
@@ -82,8 +86,11 @@ do
 	check("怒吼期间不移动也不开火", reader.x == still and #w.projectiles == 0 and not reader.paper_angry)
 	for _ = 1, 3 do
 		w:tick(1 / 60)
-		if #w.projectiles > 0 then break end
+		if reader.paper_angry then break end
 	end
+	for _ = 1, 14 do w:tick(1 / 60) end
+	check("樱桃读报怒吼后起手，13 个推进帧内还未出弹", reader.paper_angry and #w.projectiles == 0)
+	w:tick(1 / 60)
 	check("樱桃读报怒吼后发射 1000 伤害的爆炸樱桃", reader.paper_angry and w.projectiles[1]
 		and w.projectiles[1].kind == "cherry" and w.projectiles[1].dmg == 1000)
 	local first = reader.shoot_timer
@@ -143,6 +150,8 @@ do
 	local plant = w:place_preplant { id = "Chomper", col = 4, row = 2 }
 	local doll = w:spawn_zombie("DollDiamond", plant.row)
 	doll.x = plant.x + w.board.cw * 0.5
+	for _ = 1, 39 do w:update_plants(1 / 60) end
+	check("大嘴花起手后前 38 帧保留钻石套娃和完整防具", doll.hp == doll.max_hp and doll.state ~= "die")
 	w:update_plants(1 / 60)
 	check("大嘴花整只吞下标准体型钻石套娃，不触发换甲", doll.state == "die" and #w.zombies == 1
 		and doll.kind == "DollDiamond" and plant.chew_cd == 40)
@@ -150,8 +159,9 @@ do
 	local giant = w:spawn_zombie("Gargantuar", other.row)
 	giant.x = other.x + w.board.cw * 0.5
 	local hp = giant.hp
-	w:update_plants(1 / 60)
-	check("大嘴花咬巨人只造成 40 伤害并进入一秒重试", giant.hp == hp - 40 and other.chew_cd == 1)
+	for _ = 1, 40 do w:update_plants(1 / 60) end
+	check("大嘴花在咬合事件只扣巨人 40 韧性，等待咬合片段结束",
+		giant.hp == hp - 40 and not other.chew_cd and math.abs(other.chomp_left - 21 / 60) < 1e-9)
 end
 
 do

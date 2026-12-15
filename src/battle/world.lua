@@ -196,6 +196,7 @@ function World.new(level)
 		spike_rng = make_rng(level.seed and level.seed + 1 or 20261210),
 		sun_rng = level.adventure and level.mode ~= "iz" and make_rng((level.seed or 20261209) + 2),
 		mine_rng = make_rng((level.seed or 20261209) + 3),
+		zombie_shoot_rng = make_rng((level.seed or 20261209) + 4),
 		pea_lesson = level.pea_lesson and 1 or nil,
 		glove_lesson = level.glove_lesson and 1 or nil,
 		puff_lesson = level.puff_lesson and 1 or nil,
@@ -2320,6 +2321,7 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 		if body > 0 and 3 * body < zombie.body_max_hp then
 			-- 掉头只触发一次。之后恢复本体韧性也保留濒死状态。
 			zombie.headless, zombie.butter_timer = true, nil
+			zombie.shoot_windup = nil
 		end
 	end
 	if zombie.kind == "IronGargantuar" and zombie.hp * 3 < zombie.max_hp then
@@ -2643,6 +2645,7 @@ local function charm_zombie(self, zombie)
 	zombie.catapult_target, zombie.catapult_clip, zombie.catapult_time = nil, nil, nil
 	zombie.catapult_walk_tail = nil
 	zombie.trident_delay, zombie.trident_windup = nil, nil
+	zombie.shoot_windup = nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
 	-- 魅惑移除红温，寒冷与冻结仍按原计时结束。
@@ -3497,6 +3500,11 @@ function World:spawn_zombie(kind, row)
 			jackbox_timer = (1321 + self.rng(947)) / 100
 		end
 	end
+	local shooting = Rules.zombie_shoot_timing[kind]
+	local first_shot = shooting and shooting.first_min
+	if first_shot then
+		first_shot = first_shot + (shooting.first_max - first_shot) * (self.zombie_shoot_rng(1001) - 1) / 1000
+	end
 	local zombie = {
 		id = self.next_id,
 		kind = kind,
@@ -3535,7 +3543,7 @@ function World:spawn_zombie(kind, row)
 		summon_timer = 12,
 		jackbox_timer = jackbox_timer,
 		jackbox_duration = kind == "SuperJackboxZombie" and jackbox_timer or nil,
-		shoot_timer = 0,
+		shoot_timer = first_shot or 0,
 		vaulted = false,
 		driver_spawn_time = kind == "DriverZombie" and self.time or nil,
 	}
@@ -4191,6 +4199,41 @@ local function row_has_zombie(self, row, min_x, rows)
 	return false
 end
 
+function World:update_chomper(plant, def, dt)
+	local timing = Rules.chomper
+	if not plant.chomp_left then
+		local target = nearest_in_row(self, plant.row, plant.x - self.board.cw * 0.2,
+			plant.x + self.board.cw * 1.2, true)
+		if target then
+			plant.chomp_target, plant.chomp_left = target, timing.bite_at
+			plant.anim, plant.anim_timer = "shoot", 0.5
+		end
+		return
+	end
+	local remaining = plant.chomp_left - dt
+	if remaining > 1e-9 then
+		plant.chomp_left = remaining
+		return
+	end
+	local target = plant.chomp_target
+	plant.chomp_target, plant.chomp_left = nil, nil
+	if not target then return end
+	if not hostile(target) or target.headless then
+		plant.chomp_left = timing.bite_end - timing.bite_at
+		return
+	end
+	emit(self, { type = "chew", kind = plant.kind, row = plant.row, x = target.x, y = target.y })
+	local zombie_def = Rules.zombies[target.kind]
+	if target.flying or target.underground or zombie_def.swallow_immune or zombie_def.leader then
+		plant.chomp_left = timing.bite_end - timing.bite_at
+		damage_zombie(self, target, timing.damage, "chew", true)
+	else
+		plant.chew_cd = timing.digest
+		kill_zombie(self, target, "swallowed")
+	end
+	self:apply_instant_extra(plant, def, { target })
+end
+
 function World:update_effect_plant(plant, def, dt)
 	local effect = def.effect
 	if effect == "chew" then
@@ -4199,24 +4242,19 @@ function World:update_effect_plant(plant, def, dt)
 			if plant.chew_cd <= 1e-9 then plant.chew_cd = 0 end
 			return
 		end
+		if plant.kind == "Chomper" then
+			self:update_chomper(plant, def, dt)
+			return
+		end
 		local z = nearest_in_row(self, plant.row, plant.x - self.board.cw * 0.2,
-			plant.x + self.board.cw * 1.2, plant.kind == "Chomper")
+			plant.x + self.board.cw * 1.2)
 		if z then
 			plant.anim = "shoot"
 			plant.anim_timer = 0.5
 			plant.chew_cd = 20
 			emit(self, { type = "chew", kind = plant.kind, row = plant.row, x = z.x, y = z.y })
 			local targets = { z }
-			if plant.kind == "Chomper" then
-				local target = Rules.zombies[z.kind]
-				if z.flying or z.underground or target.swallow_immune or target.leader then
-					plant.chew_cd = 1
-					damage_zombie(self, z, 40, "chew")
-				else
-					plant.chew_cd = 40
-					kill_zombie(self, z, "swallowed")
-				end
-			elseif z.max_hp < 3000 then
+			if z.max_hp < 3000 then
 				kill_zombie(self, z, "chew")
 			else
 				damage_zombie(self, z, def.explode or 1800, "chew")
@@ -8438,9 +8476,26 @@ function World:update_zombies(dt)
 					-- 植物僵尸：边走边朝左开火（与行走/啃咬独立，所以被坚果墙挡住时也能隔墙打）
 					if def.shooter and (not cherry_paper or z.paper_angry)
 						and not (z.headless and Rules.zombie_shooting_needs_head[z.kind]) then
-						z.shoot_timer = z.shoot_timer - dt
-						if z.shoot_timer <= 1e-9 and find_shoot_target(self, z, plant_rows) then
-							z.shoot_timer = (def.interval or 1.4) / (cherry_paper and 1 or cold)
+						local timing = Rules.zombie_shoot_timing[z.kind]
+						local fire
+						if timing then
+							if z.shoot_windup then
+								z.shoot_windup = z.shoot_windup - dt * cold
+								if z.shoot_windup <= 1e-9 then
+									fire, z.shoot_windup = true, nil
+								end
+							end
+							z.shoot_timer = z.shoot_timer - dt * (cherry_paper and 1 or cold)
+							if z.shoot_timer <= 1e-9 then
+								z.shoot_timer, z.shoot_windup = def.interval, timing.release
+							end
+						else
+							z.shoot_timer = z.shoot_timer - dt
+							if z.shoot_timer <= 1e-9 and find_shoot_target(self, z, plant_rows) then
+								fire, z.shoot_timer = true, (def.interval or 1.4) / cold
+							end
+						end
+						if fire then
 							self.projectiles[#self.projectiles + 1] = {
 								id = self.next_id,
 								kind = cherry_paper and "cherry" or "zpea",
@@ -8771,6 +8826,7 @@ function World:hash()
 	mix(self.spike_rng())
 	if self.sun_rng then mix(self.sun_rng()) end
 	mix(self.mine_rng())
+	mix(self.zombie_shoot_rng())
 	if self.money then
 		mix(self.money)
 		mix(self.gold_tool and 1 or 0)
@@ -8855,6 +8911,10 @@ function World:hash()
 		end
 		if p.kind == "ThreeTorch" then mix(p.torch_phase or 0) end
 		mix(q(p.chew_cd))
+		if p.kind == "Chomper" then
+			mix(q(p.chomp_left))
+			mix(p.chomp_target and p.chomp_target.id or 0)
+		end
 		if p.magnet_timer then
 			mix(q(p.magnet_timer))
 			mix(p.magnet_digested or 0)
@@ -9162,8 +9222,9 @@ function World:hash()
 			mix(q(z.paper_roar_left))
 			mix(z.paper_angry and 1 or 0)
 		end
-		if z.kind == "CherryPaperZombie" then
+		if Rules.zombie_shoot_timing[z.kind] then
 			mix(q(z.shoot_timer))
+			mix(q(z.shoot_windup))
 		end
 		if z.ladder_target then
 			mix(z.ladder_target.id)

@@ -193,6 +193,15 @@ Rules.zombie_shooting_needs_head = {
 	IronPeaDoorZombie = true, IronPeaZombie = true, PeaShooterZombie = true,
 	ProtalZombie = true, SnowGatlingPeaZombie = true,
 }
+do
+	-- 片段第 40 帧出弹。普通豌豆的播放速率为 2，樱桃读报为 3。
+	local pea = { release = 20 / 60, first_min = 0.5, first_max = 1.5 }
+	Rules.zombie_shoot_timing = {
+		PeaShooterZombie = pea, IronPeaZombie = pea,
+		CherryPaperZombie = { release = 40 / (60 * 3) },
+	}
+end
+Rules.chomper = { bite_at = 39 / 60, bite_end = 1, damage = 40, digest = 40 }
 Rules.catapult = {
 	puncture_delay = 2,
 	puncture_rate = { CatapultZombie = 1.5, CherryCatapultZombie = 1 },
@@ -371,6 +380,7 @@ if Units.rebuild() then
 	-- 客户端 attackDamage 是啃咬伤害，豌豆另用图鉴记录的射击数值。
 	Units.override(TUNED_PLANTS, {
 		PeaShooterZombie = { shot_damage = 20, interval = 1.5 },
+		IronPeaZombie = { shot_damage = 20, interval = 1.5 },
 		-- 读报的樱桃爆炸来自子弹，死亡时不执行樱桃坚果僵尸的爆炸。
 		CherryPaperZombie = { shot_damage = 1000, interval = 0.75, elite = true, cherry_bomb = false },
 	})

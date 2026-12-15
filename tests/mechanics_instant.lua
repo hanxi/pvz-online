@@ -201,7 +201,7 @@ do
 	local w = world()
 	local z1 = zombie_at(w, "NormalZombie", 1, 3)
 	put(w, "Chomper", 2, 1)
-	H.tick(w, 0.2)
+	H.tick(w, 40 / 60)
 	H.check("吞噬第一只", z1.state == "die")
 	local z2 = zombie_at(w, "NormalZombie", 1, 3)
 	z2.x = w.board.right - 10
@@ -212,13 +212,13 @@ do
 		plant and tostring(plant.chew_cd))
 	plant.chew_cd = 0.05
 	z2.x = w.board:col_center(3)
-	H.tick(w, 0.2)
+	H.tick(w, 43 / 60)
 	H.check("冷却结束再吞", z2.state == "die")
 
 	local w2 = world()
 	local big = zombie_at(w2, "Gargantuar", 1, 3)
 	put(w2, "Chomper", 2, 1)
-	H.tick(w2, 0.2)
+	H.tick(w2, 40 / 60)
 	H.check("大体型只掉血不被吞", big.state ~= "die" and big.hp < big.max_hp)
 end
 do
@@ -231,9 +231,22 @@ do
 	H.check("只有濒死目标时大嘴花不消耗吞食冷却", dying.headless and dying.state ~= "die"
 		and not H.has_event(w, "chew") and (plant.chew_cd or 0) == 0)
 	local living = zombie_at(w, "NormalZombie", 1, 3)
-	H.tick_once(w)
+	H.tick(w, 40 / 60)
 	H.check("大嘴花跨过较近的濒死僵尸吞食有效目标", dying.state ~= "die" and living.state == "die"
 		and plant.chew_cd == 40)
+end
+do
+	local w = world()
+	local plant = put(w, "Chomper", 2, 1)
+	local target = zombie_at(w, "NormalZombie", 1, 3)
+	H.tick_once(w)
+	w:damage_lob_target({ kind = "cabbage", dmg = 181 }, target)
+	local behind = zombie_at(w, "NormalZombie", 1, 3)
+	H.tick(w, 39 / 60)
+	H.check("已锁定的目标在咬合前变为濒死时取消吞食",
+		target.state ~= "die" and behind.state ~= "die" and not H.has_event(w, "chew") and not plant.chew_cd)
+	H.tick(w, 61 / 60)
+	H.check("咬空后待片段结束再重新起手", behind.state == "die" and plant.chew_cd == 40)
 end
 
 -- 8) squash：有目标才跳，无目标待机
@@ -494,7 +507,8 @@ do
 	local shooter = zombie_at(w, "PeaShooterZombie", 1, 9)
 	local mushroom = put(w, "HypnoShroom", 2, 1)
 	mushroom.hp = 1
-	H.tick(w, 4.0)
+	-- 首发倒计时与出弹前摇都计入子弹抵达所需的时间。
+	H.tick(w, 6.0)
 	H.check("射死清醒的魅惑菇时保持敌对", w:plant_at(2, 1) == nil and not shooter.charmed)
 end
 do

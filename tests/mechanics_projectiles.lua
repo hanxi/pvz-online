@@ -102,9 +102,14 @@ do
 	for _, kind in ipairs({ "BucketNutZombie", "CherryNutZombie", "IronPeaZombie" }) do
 		local w = world({ "SunFlower" })
 		H.plant(w, "SunFlower", 2, 3)
-		z(w, kind, 3, 6)
-		w:update_zombies(1 / 60)
-		H.eq(kind .. " 的开火行为", H.has_event(w, "zombie_shoot"), kind == "IronPeaZombie")
+		local zombie = z(w, kind, 3, 9)
+		H.tick(w, 2)
+		local shot = w.projectiles[1]
+		H.eq(kind .. " 的开火行为", shot ~= nil, kind == "IronPeaZombie")
+		if kind == "IronPeaZombie" then
+			H.check("铁桶豌豆发射 20 伤害并以 1.5 秒重新起手", shot and shot.owner == zombie
+				and shot.dmg == 20 and Rules.zombies.IronPeaZombie.interval == 1.5)
+		end
 	end
 end
 
@@ -113,14 +118,17 @@ for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie", "CherryPaperZombie"
 	local wall = H.plant(w, "WallNut", 2, 3)
 	local shooter = z(w, kind, 3, 6)
 	if kind == "CherryPaperZombie" then shooter.paper_angry = true end
+	local release_frames = kind == "CherryPaperZombie" and 14 or 20
 	local body = (shooter.body_max_hp + 2) // 3
 	w:damage_lob_target({ kind = "cabbage", dmg = shooter.hp - shooter.armor2_hp - body }, shooter)
-	H.tick_once(w)
+	shooter.shoot_timer = 0
+	H.tick(w, (release_frames + 1) / 60)
 	local shot = w.projectiles[1]
 	H.check(kind .. " 在本体不低于阈值时仍可发射", not shooter.headless and shot and shot.owner == shooter)
-	w:damage_lob_target({ kind = "cabbage", dmg = 1 }, shooter)
 	shooter.shoot_timer = 0
 	H.tick_once(w)
+	w:damage_lob_target({ kind = "cabbage", dmg = 1 }, shooter)
+	H.tick(w, release_frames / 60)
 	H.check(kind .. " 进入濒死后的出弹时点不生成第二发", shooter.headless and shooter.state ~= "die"
 		and #w.projectiles == 1 and w.projectiles[1] == shot and not H.has_event(w, "zombie_shoot"))
 	for _ = 1, 180 do w:update_projectiles(1 / 60) end
