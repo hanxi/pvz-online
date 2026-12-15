@@ -60,6 +60,7 @@
 | 铲子 UI 与命令 | `hud.lua` / `battle.lua` / `host.apply_cmd`，图标用 APK 的 `Shovel.png`（`assets/fx/shovel`） | `tests/interaction.lua` / `tests/scenes.lua` / `tests/host.lua` |
 | 手套移动（两次点击选源和目标，保留韧性与叠层），移动浮空植物、花盆或睡莲按基础冷却的 1/3 等待，未填 `gloveCD` 默认 10 秒，IZ 隐藏 | `world.can_move_plant` / `move_plant` + `battle.lua`，图标用 APK 的 `glove.png`（`assets/fx/glove`） | `tests/interaction.lua` / `tests/scenes.lua` |
 | 格子特性：永久墓碑（吞噬者、冒险末旗出怪）、弹坑、冰道 | `build.plan_graves` / `world.feature_*` / `world.spawn_wave` | `tests/interaction.lua` / `tests/scenes.lua` / `make verify-levels` |
+| 熔岩海滩：十格随机布局、每秒伤害、花盆保护、火系和浮空免伤 | `build.plan` / `world.update_lava` | `tests/interaction.lua` / `make verify-levels` |
 | 升级叠种（`gen/data/evolve.lua`，保留底座链） | `gen_data.gen_evolve` + `world.can_plant` / `plant` | `tests/interaction.lua` |
 | 两格加农炮（占位与铲除同步，冒险中融合两株玉米投手并手动瞄准） | `traits.span` + `world.span_cells` | `tests/interaction.lua` |
 | 关卡 tips 富文本分页与 `levelType=11` 教程 | `src/ui/tips.lua` + `battle.lua` | `tests/ui.lua` / `tests/scenes.lua` |

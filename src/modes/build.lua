@@ -111,6 +111,20 @@ function M.classic_graves(board, seed)
 	return graves
 end
 
+local function plan_lava_cells(board, seed, count)
+	local sample = seeded_pick(seed)
+	local available, lava = {}, {}
+	for col = 1, board.cols do
+		for row = 1, board.rows do
+			available[#available + 1] = { col = col, row = row }
+		end
+	end
+	for _ = 1, math.min(count, #available) do
+		lava[#lava + 1] = table.remove(available, sample(#available))
+	end
+	return lava
+end
+
 function M.difficulty(value)
 	local difficulty = math.tointeger(value)
 	return difficulty and difficulty >= 0 and difficulty <= 6 and difficulty or 2
@@ -344,6 +358,9 @@ function M.plan(stage_id, seed_override, options)
 		speed_mult = speed_mult ~= 0 and speed_mult or 1,
 	}
 	level.features = plan_graves(level, board, seed)
+	if board.key == "LavaBeach" then
+		level.lava_cells = plan_lava_cells(board, seed, rules.lava_beach.count)
+	end
 
 	if detail.convay then
 		local pool = {}

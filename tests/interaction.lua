@@ -6,6 +6,7 @@ local Rules = require "src.battle.rules"
 local Host = require "src.battle.host"
 local Build = require "src.modes.build"
 local Catalog = require "src.data.catalog"
+local World = require "src.battle.world"
 
 H.section("手套入口缺省")
 do
@@ -4263,6 +4264,90 @@ do
 	target.x = board:col_center(1) - 2.2 * board.cw / 1.35
 	w:update_mowers()
 	H.eq("碰撞体进入失守区才判负", w.state, "lost")
+end
+
+H.section("熔岩海滩")
+do
+	local level = assert(Build.plan(1311, 42))
+	local replay = assert(Build.plan(1311, 42))
+	local cells = level.lava_cells or {}
+	local seen, valid = {}, true
+	for i, cell in ipairs(cells) do
+		local key = 100 * cell.col + cell.row
+		local other = replay.lava_cells and replay.lava_cells[i]
+		valid = valid and not seen[key] and cell.col >= 1 and cell.col <= level.board.cols
+			and cell.row >= 1 and cell.row <= level.board.rows and other and cell.col == other.col and cell.row == other.row
+		seen[key] = true
+	end
+	H.check("第 1311 关从全场抽十个不同格子且同种子重放一致", valid and #cells == 10)
+	local world = World.new(level)
+	H.eq("实际关卡在首秒结算熔岩", world.lava_due, 1)
+	H.eq("相同关卡种子的熔岩布局哈希一致", world:hash(), World.new(replay):hash())
+	if cells[1] then
+		-- 只交换处理顺序，保留种子、初始阵容以及其他关卡数据。
+		replay.lava_cells[1], replay.lava_cells[2] = replay.lava_cells[2], replay.lava_cells[1]
+		H.check("熔岩格处理顺序参与锁步哈希", world:hash() ~= World.new(replay):hash())
+	end
+end
+
+do
+	local level = H.level { scene = "LavaBeach", speed_mult = 0 }
+	level.lava_cells = {
+		{ col = 3, row = 1 }, { col = 5, row = 1 }, { col = 7, row = 1 }, { col = 9, row = 1 },
+		{ col = 3, row = 2 }, { col = 5, row = 3 },
+	}
+	local w = World.new(level)
+	local pot = w:place_preplant { id = "Pot", col = 3, row = 1 }
+	local protected = w:place_preplant { id = "SunFlower", col = 3, row = 1 }
+	local nut_pot = w:place_preplant { id = "NutPot", col = 5, row = 1 }
+	local on_nut_pot = w:place_preplant { id = "SunFlower", col = 5, row = 1 }
+	local bare = w:place_preplant { id = "SunFlower", col = 7, row = 1 }
+	local pumpkin = w:place_preplant { id = "Pumpkin", col = 7, row = 1 }
+	local fire_nut = w:place_preplant { id = "FireNut", col = 9, row = 1 }
+	local air = w:place_preplant { id = "BloverUmbrella", col = 3, row = 2 }
+	local underneath = w:place_preplant { id = "SunFlower", col = 3, row = 2 }
+	local outside = w:place_preplant { id = "SunFlower", col = 3, row = 4 }
+	local x, ux = w.board:col_center(5), w.board.cw / 1.35
+	local armored = H.set_zombie_x(H.spawn(w, "DoorZombie", 3), x)
+	local crossing = H.set_zombie_x(H.spawn(w, "NormalZombie", 3), x + 1.35 * ux)
+	local far = H.set_zombie_x(H.spawn(w, "NormalZombie", 3), x + 1.9 * ux)
+	local adjacent = H.set_zombie_x(H.spawn(w, "NormalZombie", 4), x)
+	local airborne = H.set_zombie_x(H.spawn(w, "BalloonZombie", 3), x)
+	local ally = H.set_zombie_x(H.spawn(w, "NormalZombie", 3), x)
+	ally.charmed = true
+	H.tick(w, 59 / 60)
+	H.check("熔岩首秒前不扣韧性", pot.hp == pot.max_hp and bare.hp == bare.max_hp and armored.hp == armored.max_hp)
+	H.tick_once(w)
+	H.check("花盆先承受十点并保护上层", pot.hp == pot.max_hp - 10 and protected.hp == protected.max_hp)
+	H.check("坚果花盆免伤并保护上层", nut_pot.hp == nut_pot.max_hp and on_nut_pot.hp == on_nut_pot.max_hp)
+	H.check("没有花盆时同格地面植物各扣五十点", bare.hp == bare.max_hp - 50 and pumpkin.hp == pumpkin.max_hp - 50)
+	H.check("火系和浮空植物免伤，浮空层下的普通植物仍扣血", fire_nut.hp == fire_nut.max_hp
+		and air.hp == air.max_hp and underneath.hp == underneath.max_hp - 50 and outside.hp == outside.max_hp)
+	H.check("五十点熔岩伤害绕过铁门的二类防具", armored.hp == armored.max_hp - 50
+		and armored.armor2_hp == Rules.zombies.DoorZombie.armor2)
+	H.check("撞圈命中相邻格边缘和魅惑僵尸，排除远端、邻行和气球", crossing.hp == crossing.max_hp - 50
+		and ally.hp == ally.max_hp - 50 and far.hp == far.max_hp and adjacent.hp == adjacent.max_hp
+		and airborne.hp == airborne.max_hp)
+	H.tick(w, 1)
+	H.eq("第二秒再次扣除花盆十点", pot.hp, pot.max_hp - 20)
+	pot.hp = 10
+	H.tick(w, 1)
+	H.check("花盆烧毁后向日葵保留且本次不扣血", pot._removed and w:plant_at(3, 1) == protected
+		and not protected.on and protected.hp == protected.max_hp)
+	H.tick(w, 1)
+	H.eq("后续结算开始灼伤落地的向日葵", protected.hp, protected.max_hp - 50)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local nut_pot = w:place_preplant { id = "NutPot", col = 5, row = 2 }
+	local occupant = w:place_preplant { id = "SunFlower", col = 5, row = 2 }
+	local outsider = w:place_preplant { id = "SunFlower", col = 7, row = 2 }
+	for _, plant in ipairs({ nut_pot, occupant, outsider }) do
+		w:hit_snowball_plant({ dmg = 51 }, plant)
+	end
+	H.check("坚果花盆和同格植物承伤乘 0.8 后向下取整", nut_pot.hp == nut_pot.max_hp - 40
+		and occupant.hp == occupant.max_hp - 40 and outsider.hp == outsider.max_hp - 51)
 end
 
 H.finish()

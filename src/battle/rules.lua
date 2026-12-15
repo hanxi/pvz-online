@@ -609,6 +609,11 @@ Rules.hammer = {
 	cooldown = 60,
 	radius = 0.5,
 }
+Rules.lava_beach = {
+	count = 10, interval = 1, radius = 1, center_height = 0.5,
+	pot_damage = 10, plant_damage = 50, zombie_damage = 50,
+}
+Rules.nut_pot_damage_scale = 0.8
 -- 4.1 预制体 BoxCollider2D 乘根节点缩放。依次为中心 X、中心 Y、宽、高、骨架脚底 Y 和高度。
 Rules.zombie_body_boxes = {
 	NormalZombie = { 0.38698, 2.22314, 0.80793, 1.97354, 1.1401, 2.0021 },

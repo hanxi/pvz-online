@@ -223,8 +223,9 @@ local function project_plant(id, p)
 	def.pickaxe_star = has_tag(p.categories, "PickaxeStars")
 	def.double_box = has_tag(p.categories, "DoubleBoxPlants")
 	def.snow_plant = has_tag(p.categories, "SnowSources") or has_tag(p.categories, "SnowExtras")
+	def.fire_plant = has_tag(p.categories, "FirePlants")
 	def.attack_freeze_immune = def.snow_plant or has_tag(p.categories, "IcePlants")
-		or has_tag(p.categories, "FirePlants") or has_tag(p.categories, "TorchPlants")
+		or def.fire_plant or has_tag(p.categories, "TorchPlants")
 	-- 客户端先判小路灯和火炬类，再判可照亮大片迷雾的路灯类。
 	if has_tag(p.categories, "TorchPlants") or has_tag(p.categories, "SmallPlanternPlants") then
 		def.fog_light = "cross"

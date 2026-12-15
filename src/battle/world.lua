@@ -238,6 +238,9 @@ function World.new(level)
 	for _, feature in ipairs(level.features or {}) do
 		self:set_feature(feature.col, feature.row, feature.kind, feature.timer)
 	end
+	if level.lava_cells and level.lava_cells[1] then
+		self.lava_due = Rules.lava_beach.interval
+	end
 	if board.fog then
 		self.fog = Fog.new(board)
 		Fog.update(self.fog, self.plants, self.time, 0)
@@ -2304,6 +2307,12 @@ local function damage_plant(self, plant, damage, reason)
 	if plant.kind == "RedEmeraldUmbrella" and damage >= 1 then
 		damage = math.floor(damage * 0.1)
 	end
+	local carrier = plant
+	while carrier and carrier.kind ~= "NutPot" do carrier = carrier.on end
+	if carrier and damage > 0 then
+		local reduced = damage * Rules.nut_pot_damage_scale
+		damage = math.tointeger(damage) and math.max(1, math.floor(reduced)) or reduced
+	end
 	local guard
 	if plant.kind ~= MACHINE_NUT and self.machine_nut_count > 0 then
 		for _, candidate in ipairs(self.plants) do
@@ -3270,6 +3279,64 @@ function World:zombie_collision_box(zombie)
 	-- 接触查询采用物理高度，范围用半宽和半高表示。
 	local x, y, width, height = self:lob_body_box(zombie)
 	return x, self.board:physics_y(zombie.x, y), width / 2, height / 2
+end
+
+do
+	local function lava_damage_plant(self, plant, damage)
+		damage_plant(self, plant, damage, "lava")
+		if plant.hp <= 0 then
+			-- 沙滩上的植株失去花盆后可以留在地面，下次结算才开始承伤。
+			self:remove_plant(plant, "lava", plant.layer == "Pot")
+		end
+	end
+
+	local function lava_affects_plant(plant)
+		local def = Rules.plants[plant.kind]
+		return not plant._removed and plant.layer ~= "Fly" and not def.fire_plant
+	end
+
+	local function lava_damage_stack(self, top, spec)
+		local plant = top
+		while plant do
+			if plant.layer == "Pot" and lava_affects_plant(plant) then
+				if plant.kind ~= "NutPot" then lava_damage_plant(self, plant, spec.pot_damage) end
+				return
+			end
+			plant = plant.on
+		end
+		while top do
+			local below = top.on
+			if lava_affects_plant(top) then lava_damage_plant(self, top, spec.plant_damage) end
+			top = below
+		end
+	end
+
+	local function lava_ground_target(self, zombie)
+		return zombie.state ~= "die" and not zombie.flying and not zombie.underground
+			and zombie.state ~= "thrown" and not zombie.big_jump_vy and not zombie.pole_jump_time
+			and not zombie.whale_jump and not zombie.bungi_timer and not zombie.squash_launch_vy
+			and not submerged(self, zombie) and zombie.miner_phase ~= "rise"
+			and zombie.kind ~= "ZombieBoss" and zombie.kind ~= "ZombieBoss2"
+	end
+
+	function World:update_lava()
+		local board, spec = self.board, Rules.lava_beach
+		self.lava_due = self.time + spec.interval
+		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+		for _, cell in ipairs(self.level.lava_cells) do
+			lava_damage_stack(self, self:plant_at(cell.col, cell.row), spec)
+			local x = board:col_center(cell.col)
+			local y = board:physics_y(x, board:row_bottom(cell.row)) - spec.center_height / uy
+			-- 熔岩的圆形查询同时命中原阵营和魅惑僵尸，再按行和落地状态判定。
+			for i = 1, #self.zombies do
+				local zombie = self.zombies[i]
+				if zombie.row == cell.row and lava_ground_target(self, zombie)
+					and circle_overlaps_box(x, y, ux, uy, spec.radius ^ 2, self:zombie_collision_box(zombie)) then
+					damage_zombie(self, zombie, spec.zombie_damage, "lava", true)
+				end
+			end
+		end
+	end
 end
 
 function World:hammer_overlaps(strike, zombie)
@@ -10693,6 +10760,11 @@ function World:hash()
 	mix(self.zombie_shoot_rng())
 	mix(self.plant_shoot_rng())
 	mix(self.zombie_bite_rng())
+	if self.lava_due then
+		mix(q(self.lava_due))
+		mix(#self.level.lava_cells)
+		for _, cell in ipairs(self.level.lava_cells) do mix(cell.col * 100 + cell.row) end
+	end
 	if self.bucket_paper_starts then
 		mix(#self.bucket_paper_starts)
 		for _, source in ipairs(self.bucket_paper_starts) do mix(source.id) end
@@ -11579,6 +11651,7 @@ function World:tick(dt)
 	self:update_furnace_heals()
 	self:update_kirov_bombs(dt)
 	local physics_steps = self:update_zombies(dt)
+	if self.lava_due and self.time >= self.lava_due - 1e-9 then self:update_lava() end
 	self:update_bowling(dt)
 	if self.hammer_strike and self.state == "playing" and self.time + 1e-9 >= self.hammer_strike.at then
 		self:resolve_hammer()
