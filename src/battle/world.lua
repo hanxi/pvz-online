@@ -6185,7 +6185,9 @@ function World:update_magnet_pumpkin(plant, dt)
 end
 
 function World:start_spike_attack(plant)
-	if plant.spike_attack_age then
+	if plant.three_spike_shot_age then
+		plant.spike_attack_queued = true
+	elseif plant.spike_attack_age then
 		-- 同一逻辑帧的多个进入事件共用一次动画触发。
 		if plant.spike_attack_age > 0 then plant.spike_attack_queued = true end
 	else
@@ -6293,6 +6295,66 @@ function World:update_spike_attack(plant, def, clip, dt)
 				break
 			end
 		end
+	end
+end
+
+function World:fire_three_spike(plant, def, row, offset)
+	local board, spec = self.board, Rules.three_spike
+	local x = plant.x + (spec.muzzle[1] + offset) * board.cw / 1.35
+	local y = plant.y - spec.muzzle[2] * board.ch / board:unity_row_height()
+	self.projectiles[#self.projectiles + 1] = {
+		id = self.next_id, kind = "three_spike", row = row, x = x, y = y, dmg = def.dmg, hits = {},
+		flat_speed = board.cw * Rules.flat_pea_speed_cells,
+		roof_height = board.key == "Roof" and Rules.roof_pea.height or nil,
+		threepeater_y = row ~= plant.row and board:row_bottom(row) - board.ch / board:unity_row_height() or nil,
+	}
+	self.next_id = self.next_id + 1
+end
+
+function World:update_three_spike_shot(plant, def, dt)
+	local spec = Rules.three_spike
+	if plant.threepeater_extra_at and self.time + 1e-9 >= plant.threepeater_extra_at then
+		plant.threepeater_extra_at = nil
+		self:fire_three_spike(plant, def, plant.row, 0)
+	end
+	local before = plant.three_spike_shot_age
+	if before then
+		local after = before + dt
+		if before < spec.release - 1e-9 and after >= spec.release - 1e-9 then
+			self:fire_three_spike(plant, def, plant.row, 0.1)
+			for row = plant.row - 1, plant.row + 1, 2 do
+				if row < 1 or row > self.board.rows then
+					plant.threepeater_extra_at = self.time + spec.edge_delay
+				elseif not self.board:is_water(row, plant.col) then
+					self:fire_three_spike(plant, def, row, 0.1)
+				end
+			end
+			emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+		end
+		plant.three_spike_shot_age = after < spec.duration - 1e-9 and after or nil
+		if not plant.three_spike_shot_age then
+			plant.anim = "idle"
+			if plant.spike_attack_queued then
+				plant.spike_attack_queued = nil
+				self:start_spike_attack(plant)
+			end
+		end
+	end
+	plant.three_spike_timer = (plant.three_spike_timer or 0) - dt
+	if plant.three_spike_timer < -1e-9 then
+		plant.three_spike_timer = def.interval + spec.interval_variance * (self.spike_rng(201) - 101) / 100
+		local limit = self:thrower_vision_x()
+		for _, zombie in ipairs(self.zombies) do
+			if math.abs(zombie.row - plant.row) <= 1 and zombie.x > plant.x and zombie.x < limit
+				and not zombie.big_jump_vy and not zombie.bungi_timer and flat_target(self, zombie, false) then
+				plant.three_spike_shot_queued = true
+				break
+			end
+		end
+	end
+	if plant.three_spike_shot_queued and not (plant.spike_attack_age or plant.three_spike_shot_age) then
+		plant.three_spike_shot_queued = nil
+		plant.three_spike_shot_age, plant.anim = 0, "shoot"
 	end
 end
 
@@ -6478,6 +6540,9 @@ function World:update_plants(dt)
 			end
 		elseif Rules.spike_attacks[plant.kind] then
 			self:update_spike_attack(plant, def, Rules.spike_attacks[plant.kind], dt)
+			if plant.kind == "ThreeSpike" and not plant._removed then
+				self:update_three_spike_shot(plant, def, dt)
+			end
 		elseif def.spike then
 			plant.timer = plant.timer - dt
 			if plant.timer <= 0 then
@@ -6767,6 +6832,12 @@ do
 		if delta < 0 then return high / delta, low / delta end
 		return low / delta, high / delta
 	end
+	local function box_entry(x, y, dx, dy, hw, hh, cx, cy, zw, zh)
+		local x0, x1 = collision_interval(x, dx, cx, hw + zw)
+		local y0, y1 = collision_interval(y, dy, cy, hh + zh)
+		local at = math.max(0, x0, y0)
+		if at <= math.min(1, x1, y1) then return at end
+	end
 
 	function World:plant_ice_contact(row, x, y, to_x, to_y, half_w, half_h)
 		if not next(self.plant_ice) then return end
@@ -6776,15 +6847,51 @@ do
 			for col = 1, self.board.cols do
 				local ice = self.plant_ice[col * 100 + r]
 				if ice then
-					local cx, cy, hw, hh = self:plant_collision_box(ice, nil, Rules.plant_ice.box)
-					local x0, x1 = collision_interval(x, dx, cx, hw + half_w)
-					local y0, y1 = collision_interval(y, dy, cy, hh + half_h)
-					local at = math.max(0, x0, y0)
-					if at <= math.min(1, x1, y1) and (not first or at < first) then hit, first = ice, at end
+					local at = box_entry(x, y, dx, dy, half_w, half_h,
+						self:plant_collision_box(ice, nil, Rules.plant_ice.box))
+					if at and (not first or at < first) then hit, first = ice, at end
 				end
 			end
 		end
 		return hit, first
+	end
+
+	function World:three_spike_contact(shot, from_x, from_y)
+		local spec, board = Rules.three_spike, self.board
+		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+		local half_w, half_h = spec.box[3] * ux / 2, spec.box[4] * uy / 2
+		local x = from_x + spec.box[1] * ux
+		local y = board:physics_y(from_x, from_y) - spec.box[2] * uy
+		local dx, dy = shot.x - from_x, board:physics_y(shot.x, shot.y) - spec.box[2] * uy - y
+		local ice, stop = self:plant_ice_contact(shot.row, x, y, x + dx, y + dy, half_w, half_h)
+		local contacts = {}
+		for _, zombie in ipairs(self.zombies) do
+			if zombie.row == shot.row and not shot.hits[zombie.id] and not zombie.big_jump_vy
+				and not zombie.bungi_timer and flat_target(self, zombie, false) then
+				local at = box_entry(x, y, dx, dy, half_w, half_h, self:zombie_collision_box(zombie))
+				if at and (not stop or at < stop) then
+					contacts[#contacts + 1] = { zombie = zombie, at = at }
+				end
+			end
+		end
+		table.sort(contacts, function(a, b)
+			return a.at < b.at or a.at == b.at and a.zombie.id < b.zombie.id
+		end)
+		for _, contact in ipairs(contacts) do
+			local target = contact.zombie
+			if flat_target(self, target, false) then
+				shot.hits[target.id] = true
+				damage_zombie(self, target, shot.dmg, "spike", true)
+				if spec.vehicles[target.kind] then
+					damage_zombie(self, target, target.body_max_hp * spec.vehicle_percent // 100, "spike", true, shot)
+					return true
+				end
+			end
+		end
+		if ice then
+			self:damage_plant_ice(ice, shot.dmg)
+			return true
+		end
 	end
 end
 
@@ -7545,6 +7652,24 @@ local function advance_roof_pea(board, shot, direction, dt)
 	return x, false
 end
 
+function World:update_three_spike_projectile(shot, dt)
+	local board = self.board
+	local x, y = shot.x, shot.y
+	local landed
+	if shot.roof_height then
+		shot.x, landed = advance_roof_pea(board, shot, 1, dt)
+		if shot.x == x then return landed end
+		shot.y = y + board:slope_offset(x) - board:slope_offset(shot.x)
+	else
+		shot.x = x + shot.flat_speed * dt
+	end
+	if shot.threepeater_y then
+		local progress = (shot.x - x) * 1.35 / board.cw
+		shot.y = shot.y + (shot.threepeater_y - shot.y) * math.min(1, progress)
+	end
+	return self:three_spike_contact(shot, x, y) or landed or shot.x > board.right + 80
+end
+
 function World:rebound_flat_shot(p, plant)
 	local spec = Rules.umbrella_rebound
 	local board = self.board
@@ -7597,6 +7722,10 @@ function World:update_projectiles(dt)
 
 		if p.reflect_wait then
 			if self:update_reflected_basketball(p, dt) then
+				table.remove(self.projectiles, i)
+			end
+		elseif p.kind == "three_spike" then
+			if self:update_three_spike_projectile(p, dt) then
 				table.remove(self.projectiles, i)
 			end
 		elseif p.kind == "armored_ball" then
@@ -10104,6 +10233,12 @@ function World:hash()
 			mix(q(p.timer))
 			mix(p.pea_shot_index or 0)
 			mix(q(p.pea_shot_age))
+		elseif p.kind == "ThreeSpike" then
+			mix(q(p.three_spike_timer))
+			mix(p.three_spike_shot_age and 1 or 0)
+			mix(q(p.three_spike_shot_age))
+			mix(p.three_spike_shot_queued and 1 or 0)
+			mix(q(p.threepeater_extra_at))
 		elseif p.kind == "ThreePeater" then
 			mix(q(p.timer))
 			mix(q(p.threepeater_shot_at))
@@ -10631,6 +10766,12 @@ function World:hash()
 		end
 		if p.kind == "firepea" then
 			mix(q(p.dmg))
+		end
+		if p.kind == "three_spike" then
+			mix(q(p.y))
+			for _, zombie in ipairs(self.zombies) do
+				if p.hits[zombie.id] then mix(zombie.id) end
+			end
 		end
 		if p.kind == "cactus" then
 			mix(q(p.dmg))

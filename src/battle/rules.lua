@@ -330,8 +330,23 @@ do
 	Rules.spike_attacks = {
 		Caltrop = caltrop, IceCaltrop = caltrop, JalaSpike = caltrop,
 		SpikeRock = rock, FireSpikeRock = rock, IceSpikeRock = rock,
+		ThreeSpike = {
+			trigger = { (-0.657309 + 0.25) * 0.4, (0.671003 - 0.66) * 0.4, 2.314618 * 0.4, 1.301267 * 0.4 },
+			rate = 1, duration = 1, hits = { 0.5 },
+		},
 	}
 end
+Rules.three_spike = {
+	interval_variance = 0.1, release = 0.5, duration = 1, edge_delay = 0.2,
+	-- Shoot 相对 Shadow 的坐标，另计常规出弹时向前加 0.1。
+	muzzle = { (1.436 + 0.25) * 0.4, (0.814 - 0.66) * 0.4 },
+	box = { 0.712857 * 0.3, 1.64952 * 0.3, 2.094153 * 0.3, 1.182359 * 0.3 },
+	vehicle_percent = 30,
+	vehicles = {
+		DriverZombie = true, SuperDriver = true, JacksonDriver = true,
+		CatapultZombie = true, CherryCatapultZombie = true,
+	},
+}
 Rules.spike_shell_damage = 500
 -- 冒险数值来自配表，美术缺失时沿用当前项目中已装载的同类骨架。
 Rules.plant_art_fallback = { CaltropPumpkin = "Pumpkin", IceSpikeRock = "SpikeRock" }

@@ -3103,4 +3103,92 @@ do
 		umbrella.anim == "block" and umbrella.hp == umbrella.max_hp and shell.hp == shell.max_hp - 1000)
 end
 
+H.section("三线地刺射手的棘轮")
+do
+	local w = world()
+	local spike = w:place_preplant { id = "ThreeSpike", col = 2, row = 3 }
+	local shield = z(w, "DoorZombie", 3, 4)
+	local foot = z(w, "NormalZombie", 3, 5)
+	local truck = z(w, "DriverZombie", 3, 7)
+	local behind = z(w, "NormalZombie", 3, 9)
+	truck.hp = truck.max_hp - 200
+	local armor2 = shield.armor2_hp
+	w:update_plants(1 / 60)
+	for _ = 1, 29 do w:update_plants(1 / 60) end
+	H.eq("棘轮须等旋转片段的 0.5 秒事件", #w.projectiles, 0)
+	w:update_plants(1 / 60)
+	H.check("起手后的第 30 帧同时向三路出弹", #w.projectiles == 3
+		and w.projectiles[1].row == spike.row and w.projectiles[2].row == 2 and w.projectiles[3].row == 4)
+	for _ = 1, 120 do w:update_projectiles(1 / 60) end
+	H.check("同行棘轮穿过铁门和普僵，各命中一次并绕开二类防具",
+		shield.armor2_hp == armor2 and hp_lost(shield) == 5 and hp_lost(foot) == 5)
+	H.eq("棘轮命中车辆先扣 5，再按本体上限扣 30%", hp_lost(truck), 200 + 5 + 405)
+	H.eq("棘轮遇指定车辆销毁，车后的僵尸无伤", hp_lost(behind), 0)
+end
+
+do
+	local w = world()
+	w:place_preplant { id = "ThreeSpike", col = 2, row = 1 }
+	z(w, "NormalZombie", 2, 5)
+	local dt = 1 / 60
+	H.tick(w, 31 * dt)
+	H.eq("边缘发射时保留同行和唯一相邻行两发", #w.projectiles, 2)
+	H.tick(w, 11 * dt)
+	H.eq("边缘补弹等待 0.2 秒", #w.projectiles, 2)
+	H.tick(w, dt)
+	H.eq("边缘在本行补发第三枚棘轮", #w.projectiles, 3)
+end
+
+do
+	local w = H.world { scene = "Pool" }
+	w:place_preplant { id = "ThreeSpike", col = 2, row = 2 }
+	z(w, "NormalZombie", 2, 5)
+	H.tick(w, 43 / 60)
+	H.check("邻格是水面时跳过该侧，不触发边缘补弹", #w.projectiles == 2
+		and w.projectiles[1].row == 2 and w.projectiles[2].row == 1)
+end
+
+do
+	local w = world()
+	local spike = w:place_preplant { id = "ThreeSpike", col = 2, row = 3 }
+	local vehicle = z(w, "CatapultZombie", 3, 2)
+	w:start_spike_attack(spike)
+	for _ = 1, 29 do w:update_plants(1 / 60) end
+	H.check("近身扎胎在刺击片段的第 30 帧前不生效", not vehicle.catapult_puncture_at)
+	w:update_plants(1 / 60)
+	H.check("三线地刺继承近身扎胎，投篮车退战并延时 2 秒爆炸",
+		vehicle.catapult_puncture_at == w.time + 2 and spike._removed)
+end
+
+do
+	local w = world()
+	local spike = w:place_preplant { id = "ThreeSpike", col = 2, row = 3 }
+	local near = z(w, "NormalZombie", 3, 4)
+	local truck = z(w, "CherryCatapultZombie", 3, 6)
+	local far = z(w, "NormalZombie", 3, 8)
+	w:fire_three_spike(spike, Rules.plants.ThreeSpike, 3, 0.1)
+	w:update_projectiles(2)
+	H.check("跨多个目标的一次推进依次穿过前排、命中投篮车并停弹",
+		hp_lost(near) == 5 and hp_lost(truck) == 410 and hp_lost(far) == 0 and #w.projectiles == 0)
+end
+
+do
+	local level = assert(require("src.modes.build").plan(1337, 42))
+	local w = require("src.battle.world").new(level)
+	local replay = require("src.battle.world").new(level)
+	local fired, got_hit = false, false
+	for _ = 1, 1800 do
+		w:tick(1 / 60)
+		replay:tick(1 / 60)
+		for _, shot in ipairs(w.projectiles) do
+			if shot.kind == "three_spike" then
+				fired = true
+				got_hit = got_hit or next(shot.hits) ~= nil
+			end
+		end
+	end
+	H.check("挑战 1337 的预置地刺沿原波次发射并命中", fired and got_hit)
+	H.eq("棘轮的攻击和命中状态可同种子复现", w:hash(), replay:hash())
+end
+
 H.finish()

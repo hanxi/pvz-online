@@ -470,8 +470,15 @@ Lua 用 `Shoot` 和 `Shadow` 的预制体位置差初始化抛体，即前方 3.
 - 扎胎查询调用 `TypeMgr.IsDriverZombie`（`0x249dfa4`）。4.1 配表也给普通和爆破投篮车、机械海豚登记了该分类。两种投篮车共用 `CatapultZombie.KillByCaltrop`（`0x225aa0c`）。车辆进入 `shake`，`get_Alive` 立即返回假，2 秒后调用 `DieAndExplde`（`0x225aef4`）再走死亡入口。动画控制器 6928 与 6929 分别以 1.5 和 1 倍速循环播放 `shake`。Lua 同步动画、红温亡语和关卡结算，已离手的篮球或樱桃继续飞行。机械海豚继承的默认扎胎虚方法（`0x22e7108`）直接返回，其后仍结算普通刺击和地刺损耗。 [投篮车僵尸](https://wiki.biligame.com/pvzrh/投篮车僵尸)
 - 雪橇车的 `0x2260dc0–0x2260dd8`、雪橇冰车的 `0x229ae88–0x229aea8` 和舞王冰车的 `0x2277e74–0x2277e94` 在致命扎胎时写入 `beforeDying`，通过 `MonoBehaviour.Invoke` 延时 2 秒调用 `DieAndExplode`（`0x22606fc`）。`Zombie.get_Alive`（`0x22dab14–0x22dab40`）立即排除待爆车辆。末波胜利检查 `Board.enermyCount`（`DefaultVictory.Check` 的 `0x2532c8c–0x2532ca4`），该计数等到 `Zombie.Die`（`0x22c90f8–0x22c9118`）才扣减。Lua 保留待爆车辆的韧性和位置，延后结算击杀、亡语与末波清场。
 - `Board.UpdateZombieHealth` 在 `0x208a2b0–0x208a2f0` 通过对象仍存在及阵营来筛选当波名单，直接读取 `CurrentFirstHealth` 与二类防具。因此，已登记到当波的冰车和投篮车在待爆期间仍以剩余韧性参与提前出波的采样。火线击中待爆冰车时直接调用死亡分支，清除待爆计时，亡语只结算一次。
-- 三线地刺射手另有独立的棘轮判定。12 号弹先对命中目标造成 5 点 `Shieldless` 伤害。命中雪橇车类、投篮车类或 `Driver_a` 类车辆时，再按目标最大本体韧性的 30% 扣血并销毁棘轮。进度条件 `AdvantureData.GetResult(Pool6, Second)` 成立时，比例提升至 60%。车辆分支跳过究极舞王冰车（222）。这些数值来自 `Bullet_threeSpike.HitZombie` 的 `0x2045e0c–0x2045f68`，Lua 的三线地刺射手仍待接入这套棘轮弹。
+- 三线地刺射手独立结算近身刺击和棘轮发射。载具扎胎及其退战时机见本节，棘轮按类型追加比例伤害。 [三线地刺射手的棘轮](#三线地刺射手的棘轮)
 - `Jalapeno.AnimExplode`（`0x20e7e74`）经 `BoardAction.CreateFireLine` 把同行冰道左缘重置。 `Jalapeno.OnCrash`（`0x20e7ed8`）直接调用爆炸动画事件。 `BoardAction.<FireLineDamage>d__6.MoveNext`（`0x209d198`）对三类冰车直接调用死亡分支，普通目标先解冻，再经 `Zombie.Charred` 结算灰烬伤害。自绘冰面的边缘、植物碰撞体和动画时间仍待 MuMu 实机复核。 [火爆辣椒](https://wiki.biligame.com/pvzrh/火爆辣椒)
+
+### 三线地刺射手的棘轮
+
+- `ThreeSpike.Update`（`0x21845fc`）先调用 `Caltrop.Update`，再执行独立的远射检查。`ThreeSpike..ctor`（`0x2184fb8`）将远射间隔设为 1.5 秒。远射倒计时低于零后重设到 1.4–1.6 秒，搜索前方本行及相邻行；普通右边界为末列中心再加 2.35 Unity 单位。控制器 `6459` 的 `attack` 和 `summon` 片段都长 1 秒，各在 0.5 秒触发 `AnimAttack`、`AnimShoot`。Lua 复用地刺的近身刺击与扎胎，两个动作先后执行，常速第 30 帧分别结算。
+- `ThreeSpike.AnimShoot`（`0x21847c8`）从 `Shoot` 前方 0.1 Unity 单位发射 12 号棘轮。侧弹转入相邻行，发射列对应的邻格是水面时跳过该侧。上下边缘缺一行时，调用 `Invoke("ExtraBullet", 0.2)` 在本行补发一枚，补弹从 `Shoot` 原位发射。`MoveWay_right2.PositionUpdate`（`0x204f41c`）以每秒 6 Unity 单位横移，纵向速度等于纵向目标差乘 6，目标为相应行地面加 1 Unity 单位。Lua 用预制体 `76097` 的碰撞体计算扫掠命中，普通屋顶复用平射落地判定。
+- `Bullet_threeSpike.SetPenetrationTime`（`0x2045da8`）将穿透次数设为 `int.MaxValue`。`HitZombie`（`0x2045db4`）先造成 5 点 `Shieldless`，由一类防具和本体承受。命中雪橇车、雪橇冰车、舞王冰车或投篮车类时，再单独造成目标最大本体韧性 30% 的绕盾伤害，向下取整并销毁棘轮。APK 还对 `Driver_a` 类套用比例伤害，跳过究极舞王冰车（222）。机械海豚不在追加伤害分类内。Lua 按当前可出场单位与最大本体韧性结算，例如满上限为 1350 的普通雪橇车承受 5 和 405 两次伤害。
+- Lua 回归覆盖触发帧、三路与边缘补弹、跳过水面、绕盾穿透、车辆挡弹、近身扎胎以及挑战 `1337` 的原预置和原波次。原版 `AdvantureData.GetResult(Pool6, Second)` 进度奖励会把比例提升到 60%。启用 `Lawnf.EveBalaced` 分支时，三枚棘轮改为本行发射。Lua 当前的关卡没有接入这两项开关。动态碰撞体与逐帧命中顺序仍需 MuMu 对照。 [植物数值表](../data/client/plant-stats.json) · [三线地刺射手](https://wiki.biligame.com/pvzrh/三线地刺射手) · [弹道回归](../tests/mechanics_projectiles.lua)
 
 ### 第 24 关红温教学与雪橇冰车
 
