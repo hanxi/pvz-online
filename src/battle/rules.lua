@@ -343,6 +343,11 @@ Rules.plant_ice = {
 		LotusSpruce = true, SuperFurnace = true, SuperSpruce = true, WaterBallista = true, WaterSpruce = true,
 	},
 }
+Rules.furnace = {
+	melt_interval = 3, melt_fraction = 0.25, sun_per_melt = 25,
+	melt_range = { PineFurnace = 0, SuperFurnace = 1 },
+	heal_interval = 15, heal_release = 17 / 60, heal_landing = 0.94, heal_amount = 50,
+}
 Rules.trident_giant = {
 	-- 控制器 6942 的投掷以 1.2 倍速播放，砸击以 0.9 倍速播放。
 	release = 125 / 60 / 1.2, exit = 172 / 60 * 0.91176468 / 1.2,

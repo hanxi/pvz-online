@@ -161,6 +161,7 @@ function World.new(level)
 		gold_lesson_at = level.gold_lesson and 5 or nil,
 		plants = {},
 		plant_ice = {},
+		furnace_heals = {},
 		_plant_updates = {},
 		zombies = {},
 		projectiles = {},
@@ -1589,6 +1590,8 @@ function World:fertilizer_candidate(col, row)
 			or Rules.magnet_pumpkin.kinds[plant.kind]
 			or (plant.cannon_ready_at and plant.cannon_ready_at > self.time + CANNON_PUSH_READY + 1e-9)
 			or (plant.doom_fume_ready_at or 0) > self.time + 1e-9
+			or (Rules.furnace.melt_range[plant.kind]
+				and (plant.furnace_melt_left or Rules.furnace.melt_interval) > 0.5 + 1e-9)
 			or (plant.kind == "SunSeaShroom" and (plant.sun_sea_stage or 1) < 3)
 			or (plant.kind == "SunShroom" and not plant.sun_shroom_mature)
 			or can_fertilize_cattail(self, plant)
@@ -1628,6 +1631,9 @@ function World:apply_fertilizer(top)
 		end
 		if plant.doom_fume_ready_at then
 			plant.doom_fume_ready_at = math.min(plant.doom_fume_ready_at, self.time + max_delay)
+		end
+		if Rules.furnace.melt_range[plant.kind] then
+			plant.furnace_melt_left = math.min(plant.furnace_melt_left or Rules.furnace.melt_interval, max_delay)
 		end
 		if plant.kind == "SunSeaShroom" and (plant.sun_sea_stage or 1) < 3 then
 			plant.sun_sea_growth_left = math.min(plant.sun_sea_growth_left or Rules.sun_sea_shroom.growth[1], max_delay)
@@ -1840,12 +1846,22 @@ function World:freeze_plant(plant)
 	return true
 end
 
+function World:super_furnace_covers(col, row)
+	for _, plant in ipairs(self.plants) do
+		if plant.kind == "SuperFurnace" and not plant._removed and plant.hp > 0
+			and math.abs(plant.col - col) <= 1 and math.abs(plant.row - row) <= 1 then
+			return true
+		end
+	end
+	return false
+end
+
 function World:damage_plant_ice(ice, damage, enemy)
 	if self.plant_ice[ice.key] ~= ice then return end
 	ice.hp = ice.hp - damage
 	if ice.hp > 0 then return end
 	self.plant_ice[ice.key] = nil
-	if enemy then
+	if enemy and not self:super_furnace_covers(ice.col, ice.row) then
 		local pool = Rules.plant_ice.hostile_break
 		local zombie = self:spawn_zombie(pool[self.rng(#pool)], ice.row)
 		zombie.x = ice.x
@@ -5612,7 +5628,9 @@ function World:update_plant_tags(plant, def, dt)
 			self:summon_ally(plant, def)
 		end
 	end
-	if def.heal then
+	if Rules.furnace.melt_range[plant.kind] then
+		self:update_furnace(plant, dt)
+	elseif def.heal then
 		plant.heal_timer = (plant.heal_timer or 3) - dt
 		if plant.heal_timer <= 0 then
 			plant.heal_timer = 3
@@ -5642,6 +5660,59 @@ function World:update_plant_tags(plant, def, dt)
 				damage_zombie(self, z, 1800, "ultimate")
 			end
 			emit(self, { type = "ultimate", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+		end
+	end
+end
+
+function World:update_furnace(plant, dt)
+	local furnace = Rules.furnace
+	local range = furnace.melt_range[plant.kind]
+	plant.furnace_melt_left = (plant.furnace_melt_left or furnace.melt_interval) - dt
+	if plant.furnace_melt_left <= 1e-9 then
+		plant.furnace_melt_left = furnace.melt_interval
+		local board = self.board
+		local damage = math.floor(Rules.plant_ice.hp * furnace.melt_fraction) + 1
+		for row = math.max(1, plant.row - range), math.min(board.rows, plant.row + range) do
+			for col = math.max(1, plant.col - range), math.min(board.cols, plant.col + range) do
+				local ice = self.plant_ice[col * 100 + row]
+				if ice then
+					self:damage_plant_ice(ice, damage)
+					if plant.kind == "PineFurnace" then
+						self:spawn_plant_sun(ice, furnace.sun_per_melt)
+					end
+				end
+			end
+		end
+	end
+	if plant.kind ~= "SuperFurnace" then return end
+	if plant.furnace_shot_left then
+		plant.furnace_shot_left = plant.furnace_shot_left - dt
+		if plant.furnace_shot_left <= 1e-9 then
+			plant.furnace_shot_left = nil
+			-- 精华离手后固定落点，松炉移走或被毁仍可完成治疗。
+			self.furnace_heals[#self.furnace_heals + 1] = {
+				col = plant.col, row = plant.row, at = self.time + furnace.heal_landing,
+			}
+		end
+	end
+	plant.furnace_heal_left = (plant.furnace_heal_left or 0) - dt
+	if plant.furnace_heal_left <= 1e-9 then
+		plant.furnace_heal_left, plant.furnace_shot_left = furnace.heal_interval, furnace.heal_release
+	end
+end
+
+function World:update_furnace_heals()
+	for i = #self.furnace_heals, 1, -1 do
+		local heal = self.furnace_heals[i]
+		if self.time + 1e-9 >= heal.at then
+			table.remove(self.furnace_heals, i)
+			for _, plant in ipairs(self.plants) do
+				if not plant._removed and plant.hp > 0 and plant.hp < plant.max_hp
+					and math.abs(plant.col - heal.col) <= 1 and math.abs(plant.row - heal.row) <= 1 then
+					plant.hp = math.min(plant.max_hp, plant.hp + Rules.furnace.heal_amount)
+					emit(self, { type = "heal", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+				end
+			end
 		end
 	end
 end
@@ -9480,6 +9551,14 @@ function World:hash()
 			end
 		end
 	end
+	if self.furnace_heals[1] then
+		mix(#self.furnace_heals)
+		for _, heal in ipairs(self.furnace_heals) do
+			mix(heal.col)
+			mix(heal.row)
+			mix(q(heal.at))
+		end
+	end
 	if self.money then
 		mix(self.money)
 		mix(self.gold_tool and 1 or 0)
@@ -9663,6 +9742,11 @@ function World:hash()
 		end
 		if p.umbrella_energy then
 			mix(p.umbrella_energy)
+		end
+		if Rules.furnace.melt_range[p.kind] then
+			mix(q(p.furnace_melt_left))
+			mix(q(p.furnace_heal_left))
+			mix(p.furnace_shot_left and q(p.furnace_shot_left) + 1 or 0)
 		end
 		if self.sun_rng and p.production_timer then
 			mix(q(p.production_timer))
@@ -10203,6 +10287,7 @@ function World:tick(dt)
 	end
 	self:update_plants(dt)
 	self:update_projectiles(dt)
+	self:update_furnace_heals()
 	self:update_kirov_bombs(dt)
 	self:update_zombies(dt)
 	self:update_bowling(dt)

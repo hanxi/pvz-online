@@ -284,4 +284,66 @@ do
 	H.check("维持缩头期间不反复冰冻或伤害", near.hp == near.max_hp - 20 and near.freeze_timer < 3.6)
 end
 
+H.section("松炉融冰")
+do
+	local w = world({ "SuperFurnace" })
+	local inner = w:place_preplant { id = "PeaShooter", col = 4, row = 3 }
+	inner.hp = 170
+	w:freeze_plant(inner)
+	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 5, row = 4 })
+	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 6, row = 3 })
+	local furnace = H.plant(w, "SuperFurnace", 4, 3)
+	H.tick(w, 179 / 60)
+	H.eq("超级小松炉的首轮融冰在满三秒时发生", w.plant_ice[403].hp, 2000)
+	H.tick(w, 1 / 60)
+	H.eq("超级小松炉首轮扣除冰块最大韧性的四分之一加一", w.plant_ice[403].hp, 1499)
+	H.eq("范围包含相邻行列的斜角冰块", w.plant_ice[504].hp, 1499)
+	H.eq("三乘三外的冰块不受融冰", w.plant_ice[603].hp, 2000)
+	w:damage_plant_ice(w.plant_ice[504], 1600, true)
+	H.check("敌方击碎受保护冰块时还原植物",
+		not w.plant_ice[504] and w:plant_at(5, 4) and #w.zombies == 0)
+	H.tick(w, 9)
+	H.check("第四轮融冰在原空中层下面还原韧性",
+		not w.plant_ice[403] and w:plant_at(4, 3) == furnace and furnace.on
+		and furnace.on.kind == "PeaShooter" and furnace.on.hp == 170 and furnace.on.occupant == furnace)
+	w:damage_plant_ice(w.plant_ice[603], 2000, true)
+	H.check("范围外敌方击碎冰块仍会召唤僵尸", #w.zombies == 1 and not w:plant_at(6, 3))
+end
+
+do
+	local w = H.world { scene = "Night", deck = { "PineFurnace" } }
+	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 4, row = 3 })
+	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 5, row = 3 })
+	H.plant(w, "PineFurnace", 4, 3)
+	H.tick(w, 3)
+	H.check("普通小松炉只融同格冰并在该格掉落 25 阳光",
+		w.plant_ice[403].hp == 1499 and w.plant_ice[503].hp == 2000
+		and #w.suns == 1 and w.suns[1].value == 25
+		and math.abs(w.suns[1].x - w.board:col_center(4)) < w.board.cw / 2)
+	w.fertilizer_stock = 1
+	H.check("施肥把正在等待的松炉融冰周期缩到半秒", w:fertilize(4, 3) and w.fertilizer_stock == 0)
+	H.tick(w, 29 / 60)
+	H.eq("半秒前没有额外融冰", w.plant_ice[403].hp, 1499)
+	H.tick(w, 1 / 60)
+	H.eq("施肥后的融冰仍从最大韧性计算", w.plant_ice[403].hp, 998)
+end
+
+H.section("超级小松炉治疗")
+do
+	local w = world({ "SuperFurnace" })
+	local a = w:place_preplant { id = "PeaShooter", col = 3, row = 2 }
+	local b = w:place_preplant { id = "PeaShooter", col = 4, row = 4 }
+	local outside = w:place_preplant { id = "PeaShooter", col = 6, row = 3 }
+	a.hp, b.hp, outside.hp = 100, 140, 120
+	H.plant(w, "SuperFurnace", 4, 3)
+	H.tick(w, 74 / 60)
+	H.check("雪莲精华落地前仍不治疗", a.hp == 100 and b.hp == 140 and outside.hp == 120)
+	H.tick(w, 1 / 60)
+	H.check("一次治疗给范围内各株恢复 50 韧性", a.hp == 150 and b.hp == 190 and outside.hp == 120)
+	H.tick(w, 899 / 60)
+	H.check("融冰循环不会提前触发下一次治疗", a.hp == 150 and b.hp == 190)
+	H.tick(w, 1 / 60)
+	H.check("相邻两次治疗间隔 15 秒", a.hp == 200 and b.hp == 240)
+end
+
 H.finish()
