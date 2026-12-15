@@ -54,8 +54,18 @@ for _, case in ipairs({
 	{ "DrownZombie", 3, 59, 120 }, { "SnowDrownZombie", 3, 59, 120 },
 	{ "PeaShooterZombie", 1, 20, 66 }, { "IronPeaZombie", 1, 20, 66 },
 	{ "PolevaulterZombie", 1, 59, 120 },
+	{ "DoorZombie", 1, 20, 66 }, { "BucketNutZombie", 1, 20, 66 }, { "CherryNutZombie", 1, 20, 66 },
+	{ "DollGold", 1, 20, 66 }, { "DollSilver", 1, 20, 66 }, { "DollDiamond", 1, 20, 66 },
+	{ "PaperZombie", 1, 33, 93 }, { "CherryPaperZombie", 1, 33, 93 },
+	{ "FootballZombie", 1, 31, 75 }, { "TallNutFootballZombie", 1, 31, 75 },
+	{ "FlagFootball", 1, 31, 75 }, { "BlackFootball", 1, 31, 75, 100 },
+	{ "JackboxZombie", 1, 28, 72 }, { "SuperJackboxZombie", 1, 28, 72 },
+	{ "PogoZombie", 1, 25, 66 }, { "SuperPogoZombie", 1, 25, 66 },
+	{ "LadderZombie", 1, 33, 83 }, { "SuperLadderZombie", 1, 33, 83 },
+	{ "BalloonZombie", 1, 29, 69 }, { "IronBalloonZombie", 1, 29, 69 },
 }) do
-	local kind, row, first, second = table.unpack(case)
+	local kind, row, first, second, damage = table.unpack(case)
+	damage = damage or 50
 	local w = world_for({})
 	w.zombie_bite_rng = function() return 1 end
 	if row == 3 then w:place_preplant { id = "LilyPad", col = 4, row = row } end
@@ -63,14 +73,18 @@ for _, case in ipairs({
 	local z = w:spawn_zombie(kind, row)
 	z.x, z.trident_delay, z.shoot_timer = nut.x + 16, nil, 900
 	z.vaulted = true
+	if kind == "PogoZombie" or kind == "SuperPogoZombie" then z.metal = false end
+	if kind == "LadderZombie" or kind == "SuperLadderZombie" then z.armor2_hp = 0 end
+	if z.jackbox_timer then z.jackbox_timer = 900 end
+	z.flying = false
 	for _ = 1, first - 1 do w:update_zombies(1 / 60) end
 	check(z.kind .. " 首口前保持满韧性", z.state == "attack" and nut.hp == nut.max_hp)
 	w:update_zombies(1 / 60)
-	check(z.kind .. " 第 " .. first .. " 帧扣 50 韧性", nut.hp == nut.max_hp - 50)
+	check(("%s 第 %d 帧扣 %d 韧性"):format(kind, first, damage), nut.hp == nut.max_hp - damage)
 	for _ = first + 1, second - 1 do w:update_zombies(1 / 60) end
-	check(z.kind .. " 第二口前维持第一口后的韧性", nut.hp == nut.max_hp - 50)
+	check(z.kind .. " 第二口前维持第一口后的韧性", nut.hp == nut.max_hp - damage)
 	w:update_zombies(1 / 60)
-	check(z.kind .. " 第 " .. second .. " 帧再扣 50 韧性", nut.hp == nut.max_hp - 100)
+	check(("%s 第 %d 帧再扣 %d 韧性"):format(kind, second, damage), nut.hp == nut.max_hp - 2 * damage)
 end
 
 do
@@ -299,19 +313,18 @@ do
 	local nut = w:place_preplant { id = "CherryNut", col = 3, row = 3 }
 	local neighbor = w:place_preplant { id = "SunFlower", col = 3, row = 2 }
 	local reader = w:spawn_zombie("CherryPaperZombie", 3)
+	reader.bite_speed = 1
 	reader.x = w.board:col_center(8)
 	for _ = 1, 60 do w:tick(1 / 60) end
 	check("樱桃读报报纸完整时不开火", #w.projectiles == 0)
 	w.projectiles = { { kind = "pea", row = 3, x = reader.x - 12, y = reader.y - 45, dmg = 200 } }
-	w:tick(1 / 60)
+	w:update_projectiles(1 / 60)
 	check("报纸打破时开始原地怒吼", reader.state == "losePaper" and reader.armor2_hp == 0)
 	local still = reader.x
-	for _ = 1, 118 do w:tick(1 / 60) end
+	for _ = 1, 114 do w:tick(1 / 60) end
 	check("怒吼期间不移动也不开火", reader.x == still and #w.projectiles == 0 and not reader.paper_angry)
-	for _ = 1, 3 do
-		w:tick(1 / 60)
-		if reader.paper_angry then break end
-	end
+	w:tick(1 / 60)
+	check("樱桃读报第 115 帧结束怒吼", reader.paper_angry and reader.x == still)
 	for _ = 1, 14 do w:tick(1 / 60) end
 	check("樱桃读报怒吼后起手，13 个推进帧内还未出弹", reader.paper_angry and #w.projectiles == 0)
 	w:tick(1 / 60)
@@ -397,6 +410,7 @@ end
 do
 	local w = world_for({ board = Board.of("Night") })
 	local reader = w:spawn_zombie("PaperZombie", 3)
+	reader.bite_speed = 1
 	reader.x = w.board:col_center(8)
 	local start = reader.x
 	w:tick(1 / 60)
@@ -409,19 +423,24 @@ do
 	check("普通读报剩一韧性报纸时仍正常行走", reader.armor2_hp == 1 and not reader.paper_roar_left)
 	hit(1)
 	local still = reader.x
-	for _ = 1, 119 do w:tick(1 / 60) end
-	check("普通读报掉报纸后本体剩 270 韧性，原地停满两秒",
+	for _ = 1, 114 do w:tick(1 / 60) end
+	check("普通读报掉报纸后本体剩 270 韧性，第 114 帧仍在原地怒吼",
 		reader.hp == 270 and reader.state == "losePaper" and reader.x == still and not reader.paper_angry)
 	w:tick(1 / 60)
+	check("第 115 帧怒吼事件结束，下一帧恢复移动", reader.paper_angry and reader.x == still)
 	w:tick(1 / 60)
 	check("普通读报暴怒后移速达到原来的 2.5 倍", reader.paper_angry
 		and math.abs(still - reader.x - calm_step * 2.5) < 1e-6)
 	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
 	reader.x = nut.x + 25
-	for _ = 1, 19 do w:tick(1 / 60) end
-	check("暴怒读报啃咬不足三分之一秒时不扣韧性", nut.hp == nut.max_hp)
+	for _ = 1, 21 do w:tick(1 / 60) end
+	check("暴怒读报进入攻击后前 21 帧不扣韧性", nut.hp == nut.max_hp)
 	w:tick(1 / 60)
-	check("暴怒读报每三分之一秒啃咬 50 韧性", nut.hp == nut.max_hp - 50)
+	check("暴怒读报进入攻击后第 22 帧扣 50 韧性", nut.hp == nut.max_hp - 50)
+	for _ = 1, 39 do w:tick(1 / 60) end
+	check("暴怒读报首口后第 39 帧仍未触发第二口", nut.hp == nut.max_hp - 50)
+	w:tick(1 / 60)
+	check("暴怒读报首口后第 40 帧再扣 50 韧性", nut.hp == nut.max_hp - 100)
 end
 
 do

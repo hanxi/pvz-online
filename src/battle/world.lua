@@ -2829,12 +2829,19 @@ function World.bite_clip(before, advance, length, events)
 	return age % length, bites
 end
 
+function World:zombie_animation_rate(zombie)
+	local origin = zombie.bite_speed or zombie.gatling_speed or 1
+	local kelp = (zombie.kelp_until or 0) > self.time and 0.5 or 1
+	return origin * (self.level.speed_mult or 1) * kelp
+end
+
 function World:animated_bites(zombie, timing, dt)
-	if zombie.bite_speed then
-		local kelp = (zombie.kelp_until or 0) > self.time and 0.5 or 1
-		dt = dt * zombie.bite_speed * (self.level.speed_mult or 1) * kelp
+	local rate = zombie.paper_angry and timing.angry_rate or timing.rate
+	if zombie.bite_speed or zombie.gatling_speed then
+		rate = rate * self:zombie_animation_rate(zombie)
 	end
-	local time, bites = World.bite_clip(zombie.bite_clip_time or 0, dt * timing.rate, timing.length, timing.events)
+	if zombie.jackbox_rage then rate = rate * 2 end
+	local time, bites = World.bite_clip(zombie.bite_clip_time or 0, dt * rate, timing.length, timing.events)
 	zombie.bite_clip_time = time
 	return bites
 end
@@ -8247,7 +8254,7 @@ function World:attack_brain(z, damage, dt)
 		if World.scholar_bites(z, dt) == 0 then
 			return false
 		end
-	elseif z.bite_speed then
+	elseif z.bite_speed or z.gatling_speed then
 		local bites = self:animated_bites(z, Rules.zombie_bite_clips[z.kind], dt)
 		if bites == 0 then return false end
 		damage = damage * bites
@@ -9522,8 +9529,7 @@ function World:update_zombies(dt)
 				end
 			end
 			local cold = z.slow_timer > 0 and COLD_SPEED or 1
-			local gatling_rate = z.gatling_speed and z.gatling_speed * (self.level.speed_mult or 1)
-			if gatling_rate and (z.kelp_until or 0) > self.time then gatling_rate = gatling_rate * 0.5 end
+			local gatling_rate = z.gatling_speed and self:zombie_animation_rate(z)
 			if gatling_rate and z.paper_angry and not z.headless then
 				self:update_gatling_paper(z, def, dt, (frozen or buttered) and 0 or dt * cold * gatling_rate)
 			end
@@ -9555,7 +9561,7 @@ function World:update_zombies(dt)
 				goto continue
 			end
 			if z.jackbox_open_left then
-				z.jackbox_open_left = z.jackbox_open_left - dt * cold
+				z.jackbox_open_left = z.jackbox_open_left - dt * cold * self:zombie_animation_rate(z)
 				if z.jackbox_open_left <= 1e-9 then
 					z.jackbox_open_left = nil
 					if z.kind == "JackboxZombie" then
@@ -9575,7 +9581,7 @@ function World:update_zombies(dt)
 				goto continue
 			end
 			if z.paper_roar_left then
-				z.paper_roar_left = z.paper_roar_left - dt * cold * (gatling_rate or self.level.speed_mult or 1)
+				z.paper_roar_left = z.paper_roar_left - dt * cold * self:zombie_animation_rate(z)
 				if z.paper_roar_left <= 1e-9 then
 					z.paper_roar_left, z.paper_angry, z.state = nil, true, "walk"
 				end
@@ -9583,9 +9589,7 @@ function World:update_zombies(dt)
 			end
 			local cherry_paper = z.kind == "CherryPaperZombie"
 			local rage = zombie_rage(z, def)
-			local bite_rage = Rules.newspaper_zombies[z.kind] and 1 or rage
-			local paper_timing = gatling_rate and Rules.gatling_paper or Rules.newspaper
-			local bite_rate = (z.paper_angry and paper_timing.angry_bite_rate or 1) * (gatling_rate or 1)
+			local bite_rage = (Rules.newspaper_zombies[z.kind] or z.jackbox_rage) and 1 or rage
 			local ladder_target = z.ladder_target
 			if ladder_target then
 				if z.charmed or z.armor2_hp <= 0 or ladder_target._removed
@@ -9655,7 +9659,7 @@ function World:update_zombies(dt)
 			if has_jackbox(z.kind) and z.metal and not z.headless then
 				z.jackbox_timer = z.jackbox_timer - dt
 				if z.jackbox_timer <= 1e-9 then
-					z.jackbox_open_left, z.state = Rules.jackbox.open, "pop"
+					z.jackbox_open_left, z.state, z.bite_clip_time = Rules.jackbox.open, "pop", nil
 					goto continue
 				end
 			end
@@ -9707,7 +9711,7 @@ function World:update_zombies(dt)
 					if z.kind == "ElitePaperZombie" then
 						bites = World.scholar_bites(z, dt * cold)
 					elseif bite_timing then
-						bites = self:animated_bites(z, bite_timing, dt * cold * bite_rate)
+						bites = self:animated_bites(z, bite_timing, dt * cold)
 					end
 					if bites ~= 0 then
 						damage_zombie(self, target, (bites and def.dmg * bites or def.dps * cold * dt) * bite_rage, "charmed")
@@ -9825,7 +9829,7 @@ function World:update_zombies(dt)
 					elseif z.kind == "ElitePaperZombie" and biting then
 						bites = World.scholar_bites(z, dt * cold)
 					elseif bite_timing and biting then
-						bites = self:animated_bites(z, bite_timing, dt * cold * bite_rate)
+						bites = self:animated_bites(z, bite_timing, dt * cold)
 					end
 					z.eat_target = target and target.kind == "Chomper" and target or nil
 					if ice then
@@ -9834,7 +9838,7 @@ function World:update_zombies(dt)
 							self:damage_plant_ice(ice, (bites and def.dmg * bites or def.dps * cold * dt) * bite_rage, true)
 							if ice.hp <= 0 then
 								z.state, z.scholar_bite_left = "walk", nil
-								if not z.bite_speed then z.bite_clip_time = nil end
+								if not (z.bite_speed or z.gatling_speed) then z.bite_clip_time = nil end
 							end
 						end
 						goto continue
@@ -9843,7 +9847,7 @@ function World:update_zombies(dt)
 						z.state = "attack"
 						z.brain_bite_timer = nil
 						if bites == 0 then
-							if z.bite_speed and Rules.plants[target.kind].thorns then
+							if (z.bite_speed or z.gatling_speed) and Rules.plants[target.kind].thorns then
 								damage_zombie(self, z, 20 * dt, "thorns")
 							end
 							goto continue
@@ -9878,12 +9882,13 @@ function World:update_zombies(dt)
 							self:remove_plant(target, "zombie_damage")
 							z.scholar_bite_left = nil
 							-- 保留攻击周期，下一帧仍可锁定同格内株。脱离攻击范围才重计。
-							if not z.bite_speed then z.bite_clip_time = nil end
+							if not (z.bite_speed or z.gatling_speed) then z.bite_clip_time = nil end
 							if z.state ~= "die" then z.state = "walk" end
 						end
 						-- 土豆坚果等植物的破损或亡语会在这一口内击杀啃食者。
 						if z.state == "die" then goto continue end
-					elseif not z.brain_bite_timer and not (z.bite_speed and self.iz and z.x <= brain_x and not z.moving_right) then
+					elseif not z.brain_bite_timer and not ((z.bite_speed or z.gatling_speed)
+						and self.iz and z.x <= brain_x and not z.moving_right) then
 						z.bite_clip_time = nil
 						if not (self.iz and z.x <= brain_x and not z.moving_right) then
 							z.scholar_bite_left = nil
@@ -9900,7 +9905,7 @@ function World:update_zombies(dt)
 					elseif self.iz then
 						if not target and z.x <= brain_x then
 							z.x = brain_x
-							if self:attack_brain(z, def.dmg * rage, dt * cold) then
+							if self:attack_brain(z, def.dmg * bite_rage, dt * cold) then
 								table.remove(self.zombies, i)
 							end
 						end
@@ -10613,6 +10618,7 @@ function World:hash()
 		end
 		if z.gatling_bursts then
 			mix(q(z.gatling_speed))
+			mix(q(z.bite_clip_time))
 			mix(q(z.shoot_timer))
 			mix(#z.gatling_bursts)
 			for _, age in ipairs(z.gatling_bursts) do mix(q(age)) end

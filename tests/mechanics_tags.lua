@@ -359,6 +359,7 @@ do
 	local plant = H.plant(w, "WallNut", 4, 2)
 	local box = z(w, "JackboxZombie", 2, 4)
 	box.x = plant.x + 12
+	box.bite_speed = 1
 	-- 开箱时刻由本局种子抽取，坚果让僵尸停在可观测范围内。
 	H.tick(w, (math.ceil(box.jackbox_timer * 60) - 1) / 60)
 	H.check("抽出的开箱时刻前保留玩偶匣和坚果", box.state == "attack" and w:plant_at(4, 2) == plant)

@@ -2146,16 +2146,19 @@ do
 	local ice = w.plant_ice[502]
 	local biter = z(w, "PaperZombie", 2, 5)
 	biter.x = biter.x + 10
+	biter.bite_speed = 1
 	ice.hp = 100
-	w:update_zombies(0.25)
+	w:update_zombies(32 / 60)
 	H.check("普咬动作进行中，首口前冰块尚无损伤", biter.state == "attack" and ice.hp == 100)
-	w:update_zombies(0.25)
+	w:update_zombies(1 / 60)
 	H.eq("敌方啃咬按单次伤害扣冰块韧性", ice.hp, 50)
 	w.rng = function(n)
 		assert(n == 4)
 		return 2
 	end
-	w:update_zombies(0.5)
+	w:update_zombies(59 / 60)
+	H.eq("下一次回调前冰块仍保留 50 韧性", ice.hp, 50)
+	w:update_zombies(1 / 60)
 	local spawned = w.zombies[2]
 	H.check("僵尸啃碎冰块后在原格生成冰块僵尸",
 		not w.plant_ice[502] and not w:plant_at(5, 2) and spawned

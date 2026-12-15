@@ -447,23 +447,34 @@ do
 	local land = { events = { 20 / 60, 66 / 60 }, length = 81 / 60, rate = 1, origin_speed = true }
 	local water = { events = { 20 / 60, 58 / 60 }, length = 81 / 60, rate = 1, origin_speed = true }
 	local pole = { events = { 59 / 60, 120 / 60 }, length = 135 / 60, rate = 1, origin_speed = true }
+	local paper = { events = { 65 / 60 }, length = 2, rate = 2, angry_rate = 3, origin_speed = true }
+	local football = { events = { 61 / 60, 149 / 60 }, length = 175 / 60, rate = 2, origin_speed = true }
+	local jackbox = { events = { 44 / 60 }, length = 70 / 60, rate = 1.6, origin_speed = true }
+	local pogo = { events = { 35 / 60, 92 / 60 }, length = 121 / 60, rate = 1.4, origin_speed = true }
+	local ladder = { events = { 39 / 60 }, length = 1, rate = 1.2, origin_speed = true }
+	local balloon = { events = { 29 / 60, 69 / 60 }, length = 81 / 60, rate = 1, origin_speed = true }
 	Rules.zombie_bite_clips = {
 		NormalZombie = land, FlagZombie = land, ConeZombie = land, BucketZombie = land,
 		IceZombie = land, SnowBucketZombie = land, PeaShooterZombie = land, IronPeaZombie = land,
 		ZombieDuck = water, ConeZombieDuck = water, BucketZombieDuck = water,
 		PolevaulterZombie = pole, DrownZombie = pole, SnowDrownZombie = pole,
-		BlackFootball = { events = { 61 / 60, 149 / 60 }, length = 175 / 60, rate = 2 },
+		DoorZombie = land, BucketNutZombie = land, CherryNutZombie = land,
+		DollGold = land, DollSilver = land, DollDiamond = land,
+		FootballZombie = football, TallNutFootballZombie = football, FlagFootball = football, BlackFootball = football,
+		JackboxZombie = jackbox, SuperJackboxZombie = jackbox,
+		PogoZombie = pogo, SuperPogoZombie = pogo,
+		LadderZombie = ladder, SuperLadderZombie = ladder,
+		BalloonZombie = balloon, IronBalloonZombie = balloon,
 		MinerZombie = { events = { 55 / 60, 130 / 60 }, length = 162 / 60, rate = 1.8 },
 		SnowDolphinrider = { events = { 75 / 60, 175 / 60 }, length = 205 / 60, rate = 1.5 },
-		PaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },
-		CherryPaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },
-		CherryPaperZ95 = { events = { 65 / 60 }, length = 2, rate = 2 },
+		PaperZombie = paper, CherryPaperZombie = paper,
+		CherryPaperZ95 = { events = { 65 / 60 }, length = 2, rate = 2, angry_rate = 6 },
 	}
 end
-Rules.newspaper = { roar = 2, angry_speed = 2.5, angry_bite_rate = 1.5 }
+Rules.newspaper = { roar = 115 / 60, angry_speed = 2.5 }
 Rules.newspaper_zombies = { PaperZombie = true, CherryPaperZombie = true, CherryPaperZ95 = true }
 Rules.gatling_paper = {
-	roar = 115 / 60, angry_speed = 10, angry_bite_rate = 3,
+	roar = 115 / 60, angry_speed = 10,
 	-- 走路片段的横向根位移乘预制体缩放与播放速率，再按 2 秒片段和格宽换算。
 	walk_cells = (1.12 + 2.12592578) * 0.26 * 0.4 / (2 * 1.35),
 	-- 预制体的起手周期独立计时。射击层按片段时间触发四次，其中第四次落在淡出段。

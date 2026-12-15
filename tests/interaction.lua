@@ -1048,6 +1048,7 @@ do
 	local diagonal, outside = w:plant_at(6, 3), w:plant_at(7, 2)
 	local jack = H.spawn(w, "JackboxZombie", 2)
 	jack.x, jack.jackbox_timer, jack.freeze_timer = nut.x, 1 / 60, 1 / 60
+	jack.bite_speed = 1
 	H.tick_once(w)
 	H.check("冻结期间不消耗玩偶匣计时", jack.jackbox_timer == 1 / 60 and w:plant_at(5, 2) == nut)
 	H.tick_once(w)
@@ -1891,15 +1892,22 @@ do
 	local nut = H.plant(w, "WallNut", 5, 2)
 	local clown = H.spawn(w, "SuperJackboxZombie", 2)
 	clown.x, clown.jackbox_timer = nut.x + w.board.cw, 1 / 60
+	clown.bite_speed = 1.3
 	H.tick_once(w)
-	H.tick(w, 64 / 60)
-	H.check("小丑王同样在开箱第 65 帧才自爆", clown.state == "pop" and not nut._removed)
+	H.tick(w, 49 / 60)
+	H.check("速率 1.3 的小丑王开箱第 49 帧仍未自爆", clown.state == "pop" and not nut._removed)
 	H.tick_once(w)
 	H.check("小丑王的自然爆炸摧毁植物，自身存活并进入狂暴",
 		not w:plant_at(5, 2) and not clown.metal and clown.jackbox_rage and clown.state ~= "die")
 	local x = clown.x
 	H.tick_once(w)
 	H.near("自然爆炸后移速翻倍", (x - clown.x) / w.board.cw * 60, 0.6, 1e-6)
+	local next_nut = w:place_preplant { id = "WallNut", col = 5, row = 2 }
+	clown.x = next_nut.x + 16
+	H.tick(w, 10 / 60)
+	H.check("狂暴小丑王啃咬时前 10 帧不扣韧性", next_nut.hp == next_nut.max_hp)
+	H.tick_once(w)
+	H.check("狂暴小丑王第 11 帧啃咬，单口仍为 50", next_nut.hp == next_nut.max_hp - 50)
 	local late = H.spawn(w, "SuperJackboxZombie", 1)
 	late.jackbox_timer = 1
 	w.rng = function(n) return n end

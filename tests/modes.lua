@@ -369,15 +369,19 @@ do
 
 	local w = World.new(assert(Adventure.plan(19, 18, { 1 }, false, 5)))
 	local nut = w:place_preplant { id = "WallNut", col = 4, row = 2 }
+	w.zombie_bite_rng = function(n) return n end
 	local black = w:spawn_zombie("BlackFootball", 2)
 	black.x = nut.x + 20
-	for _ = 1, 30 do w:update_zombies(1 / 60) end
+	for _ = 1, 21 do w:update_zombies(1 / 60) end
 	local before = nut.hp
 	w:update_zombies(1 / 60)
 	local first_bite = nut.hp
-	for _ = 1, 44 do w:update_zombies(1 / 60) end
-	check("黑橄榄按片段在第 31 与第 75 步各咬 100，期间不平射",
-		before == nut.max_hp and first_bite == before - 100 and nut.hp == before - 200 and #w.projectiles == 0)
+	for _ = 1, 31 do w:update_zombies(1 / 60) end
+	local before_second = nut.hp
+	w:update_zombies(1 / 60)
+	check("速率 1.4 的黑橄榄在第 22 与第 54 步各咬 100，期间不平射",
+		black.bite_speed == 1.4 and before == nut.max_hp and first_bite == before - 100
+		and first_bite == before_second and nut.hp == before - 200 and #w.projectiles == 0)
 
 	w = World.new(assert(Adventure.plan(25, 69, { 1 }, false, 5)))
 	w.level.speed_mult = 1.4
