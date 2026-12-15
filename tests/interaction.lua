@@ -4197,4 +4197,72 @@ do
 	H.eq("离膛前铲掉玉米炮取消发射", #w.projectiles, 0)
 end
 
+H.section("清理车与失守碰撞")
+do
+	local w = H.world { scene = "Day" }
+	local board = w.board
+	local ux = board.cw / 1.35
+	local function x(unity_x) return board:col_center(1) + (unity_x + 4.8) * ux end
+	local mower = w.mowers[2]
+	H.near("开战后清理车根停在 x=-6", mower.x, x(-6))
+	local target = H.spawn(w, "NormalZombie", 2)
+	target.x = x(-5.24)
+	w:update_mowers()
+	H.check("普僵碰撞框还没接触草地清理车", not mower.used and target.state ~= "die")
+
+	local charmed = H.spawn(w, "NormalZombie", 2)
+	charmed.x, charmed.charmed = x(-6), true
+	local bungee = H.spawn(w, "BungiZombie", 2)
+	bungee.x, bungee.y = x(-6), board:row_bottom(2)
+	local headless = H.spawn(w, "NormalZombie", 2)
+	headless.x, headless.headless = x(-6), true
+	w:update_mowers()
+	H.check("魅惑、蹦极、濒死均不启动停放的清理车", not mower.used)
+
+	target.x = x(-5.29)
+	w:tick(1 / 60)
+	H.check("未到物理步时即使相交也不启动", not mower.used)
+	w:tick(1 / 60)
+	H.check("碰撞当步启动并击杀来敌", mower.used and mower.active and target.state == "die")
+	bungee = H.spawn(w, "BungiZombie", 2)
+	bungee.x, bungee.y = x(-6), board:row_bottom(2)
+	w:update_mowers()
+	H.near("已启动的清理车每个物理步向右行驶 0.1 单位", mower.x, x(-5.9))
+	H.check("行驶后可击杀接触的蹦极和濒死僵尸，魅惑仍被跳过",
+		bungee.state == "die" and headless.state == "die" and charmed.state ~= "die")
+	local boss = H.spawn(w, "ZombieBoss2", 2)
+	boss.x = mower.x
+	w:update_mowers()
+	H.check("免疫清理车的头目仍存活", boss.state ~= "die" and boss.hp == boss.max_hp)
+	mower.x = board:col_center(board.cols) + (4.35 - 0.162 - 0.11) * ux
+	w:update_mowers()
+	H.check("车轴未超过末列外 4.35 单位时仍在行驶", mower.active)
+	w:update_mowers()
+	H.check("越过回收边界后保持已使用", mower.used and not mower.active)
+end
+
+do
+	local w = H.world { scene = "NightPool" }
+	local board = w.board
+	local water = H.spawn(w, "ZombieDuck", 3)
+	local dry = H.spawn(w, "NormalZombie", 2)
+	water.x = board:col_center(1) - 0.44 * board.cw / 1.35
+	dry.x = water.x
+	w:update_mowers()
+	H.check("水路清理车使用自己的触发框", w.mowers[3].used and not w.mowers[2].used)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local board = w.board
+	w.mowers[2].used = true
+	local target = H.spawn(w, "NormalZombie", 2)
+	target.x = board:col_center(1) - 2.1 * board.cw / 1.35
+	w:update_mowers()
+	H.eq("车位后方、碰撞体还未进入失守线时继续作战", w.state, "playing")
+	target.x = board:col_center(1) - 2.2 * board.cw / 1.35
+	w:update_mowers()
+	H.eq("碰撞体进入失守区才判负", w.state, "lost")
+end
+
 H.finish()

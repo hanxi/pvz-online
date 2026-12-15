@@ -218,8 +218,9 @@ function World.new(level)
 		stats = { planted = 0, killed = 0, sun = 0 },
 	}, World)
 
+	local mower_x = board:col_center(1) + (Rules.mower.parked_x + 4.8) * board.cw / 1.35
 	for row = 1, board.rows do
-		self.mowers[row] = { row = row, x = board.left - 46, used = false, active = false }
+		self.mowers[row] = { row = row, x = mower_x, used = false, active = false }
 	end
 	for index, entry in ipairs(level.card_slots or level.deck) do
 		local key = level.card_slots and index or entry
@@ -9026,25 +9027,6 @@ local function roll_collision(self, zombie, target)
 	end
 end
 
-local function check_lawn_edge(self, zombie)
-	if zombie.x > self.board.left + 8 then
-		return
-	end
-	local mower = self.mowers[zombie.row]
-	if mower and not mower.used then
-		mower.used = true
-		mower.active = true
-		if self.level.wave_pool then
-			mower.started_wave = self.next_wave - 1
-		end
-		emit(self, { type = "mower", row = zombie.row })
-	elseif zombie.x <= self.board.left - 30 then
-		self.state = "lost"
-		emit(self, { type = "lose" })
-		return true
-	end
-end
-
 do
 	local timing = Rules.pole_vault
 	local partner_offsets = { { 1, 0 }, { -1, 0 }, { 0, -1 }, { 0, 1 } }
@@ -9920,10 +9902,6 @@ function World:update_zombies(dt)
 			if z.trident_delay and not z.headless then
 				z.trident_delay = math.max(0, z.trident_delay - dt)
 			end
-			if climbing and (frozen or buttered) and not (self.iz or z.charmed or z.moving_right)
-				and check_lawn_edge(self, z) then
-				return
-			end
 			if frozen then
 				local remaining = z.freeze_timer - dt
 				z.freeze_timer = remaining > 1e-9 and remaining or 0
@@ -10030,9 +10008,6 @@ function World:update_zombies(dt)
 			end
 			if z.pole_jump_time then
 				self:update_pole_jump(z, plant_rows[z.row], def, dt)
-				if not z.pole_jump_time and not (self.iz or z.charmed or z.moving_right) and check_lawn_edge(self, z) then
-					return
-				end
 				goto continue
 			end
 			if z.balloon_fall_left then
@@ -10376,7 +10351,7 @@ function World:update_zombies(dt)
 						local speed = zombie_walk_speed(self, z, def, cold, rage, dancing_speed)
 						z.x = z.x + speed * dt * (z.moving_right and 1 or -1)
 					end
-					-- 到家门口：IZ 是吃脑子（玩家的目标），普通关是割草机/失败
+					-- IZ 到家门口后留在原路啃脑子。普通关的碰撞区由清理车更新统一结算。
 					if z.moving_right then
 						if z.x > self.board.right + 40 then
 							table.remove(self.zombies, i)
@@ -10388,13 +10363,12 @@ function World:update_zombies(dt)
 								table.remove(self.zombies, i)
 							end
 						end
-					elseif not z.charmed and check_lawn_edge(self, z) then
-						return
 					end
 				end
 		end
 		::continue::
 	end
+	return physics_steps
 end
 
 function World:advance_adventure_pop(item, y, unit_y, gravity, dt)
@@ -10589,18 +10563,49 @@ function World:update_bowling(dt)
 	end
 end
 
-function World:update_mowers(dt)
+function World:update_mowers()
+	if self.iz then return end
+	local board, rules = self.board, Rules.mower
+	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+	local travel = rules.speed * ux * Rules.zombie_physics_step
+	local exit_x = board:col_center(board.cols) + rules.exit_after_last_col * ux
+	local breach = board.key == "MidMap" and rules.midmap_breach_x or rules.breach_x
+	local breach_x = board:col_center(1) + (breach + 4.8) * ux
+	local roof = board.key == "Roof"
 	for row = 1, self.board.rows do
 		local mower = self.mowers[row]
-		if mower and mower.active then
-			mower.x = mower.x + Rules.mower_speed * dt
-			for _, z in ipairs(self.zombies) do
-				if z.row == row and z.state ~= "die" and math.abs(z.x - mower.x) < 70 then
-					kill_zombie(self, z, "mower")
+		if mower and (mower.active or not mower.used) then
+			if mower.active then mower.x = mower.x + travel end
+			local box = board:row_is_water(row) and rules.pool or rules.lawn
+			local x = mower.x + box[1] * ux
+			local axis_x = mower.x + box[5] * ux
+			local y = board:physics_y(axis_x, board:row_bottom(row)) - (box[2] + (roof and 0.3 or 0.1)) * uy
+			local hw, hh = box[3] * ux / 2, box[4] * uy / 2
+			for index = 1, #self.zombies do
+				local z = self.zombies[index]
+				if z.row == row and hostile(z) and not z.underground and not rules.immune[z.kind]
+					and (mower.active or not (z.headless or rules.never_starts[z.kind])) then
+					local zx, zy, zw, zh = self:zombie_collision_box(z)
+					if boxes_overlap(x, y, hw, hh, zx, zy, zw, zh) then
+						if not mower.active then
+							mower.used, mower.active = true, true
+							if self.level.wave_pool then mower.started_wave = self.next_wave - 1 end
+							emit(self, { type = "mower", row = row })
+						end
+						kill_zombie(self, z, "mower")
+					end
 				end
 			end
-			if mower.x > self.board.right + 60 then
-				mower.active = false
+			if mower.active and axis_x > exit_x then mower.active = false end
+		end
+	end
+	for _, z in ipairs(self.zombies) do
+		if hostile(z) and not (z.headless or z.underground or rules.never_starts[z.kind] or rules.breach_immune[z.kind]) then
+			local x, _, hw = self:zombie_collision_box(z)
+			if x - hw <= breach_x then
+				self.state = "lost"
+				emit(self, { type = "lose" })
+				return
 			end
 		end
 	end
@@ -11444,7 +11449,7 @@ function World:hash()
 	mix(#self.mowers)
 	for _, m in ipairs(self.mowers) do
 		mix(q(m.x))
-		mix(m.used and 1 or 0)
+		mix(m.active and 2 or m.used and 1 or 0)
 		if m.started_wave ~= nil then
 			mix(m.started_wave)
 		end
@@ -11532,7 +11537,7 @@ function World:tick(dt)
 	if self.portal_holes[1] then self:update_portal_holes() end
 	self:update_furnace_heals()
 	self:update_kirov_bombs(dt)
-	self:update_zombies(dt)
+	local physics_steps = self:update_zombies(dt)
 	self:update_bowling(dt)
 	if self.hammer_strike and self.state == "playing" and self.time + 1e-9 >= self.hammer_strike.at then
 		self:resolve_hammer()
@@ -11541,7 +11546,10 @@ function World:tick(dt)
 		Fog.update(self.fog, self.plants, self.time, dt)
 	end
 	self:update_suns(dt)
-	self:update_mowers(dt)
+	for _ = 1, physics_steps do
+		self:update_mowers()
+		if self.state == "lost" then break end
+	end
 
 	-- 自动拾取：每帧收走场上当前阳光。倒序删除，collect 自己会从表里移除。
 	if self.auto_sun then

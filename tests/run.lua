@@ -181,7 +181,7 @@ do
         end
         local zombie = world:spawn_zombie("NormalZombie", 1)
         zombie.x = Grid.left + 4
-        tick_for(world, 2)
+        tick_for(world, 8)
         check("无割草机时到家判负", world.state == "lost", world.state)
 end
 

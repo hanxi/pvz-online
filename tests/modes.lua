@@ -779,6 +779,7 @@ do
 	local enemy = mower_test:spawn_zombie("NormalZombie", 3)
 	enemy.x = mower_test.board.left
 	mower_test:tick(1 / 60)
+	mower_test:tick(1 / 60)
 	local function spawn_sample()
 		local wave = { list = {} }
 		for i = 1, 10 do wave.list[i] = "NormalZombie" end

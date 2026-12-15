@@ -2254,7 +2254,9 @@ do
 			for _, row in ipairs(rows) do
 				local z = nearest[row]
 				if z and w.mowers[row].used and z.x < board:col_center(4) then
-					if w:hammer(math.floor(z.x), math.floor(z.y - board.ch * 0.45)) then return end
+					-- 伴舞可能直接落到草坪左侧，靠最左格的锤击范围仍能拦截。
+					local strike_x = math.max(math.ceil(board.left), math.floor(z.x))
+					if w:hammer(strike_x, math.floor(z.y - board.ch * 0.45)) then return end
 					local col = math.max(1, math.floor((z.x - board.left) / board.cw) + 1)
 					for _, r in ipairs({ row, row - 1, row + 1 }) do
 						if plant_in("CherryBomb", col, r) or plant_in("DoomShroom", col, r) then return end

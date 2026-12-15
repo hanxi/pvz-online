@@ -860,7 +860,26 @@ do
 end
 -- Board.SetBoundaries：左界 -10、首列中心 -4.8、列距 1.35 Unity 单位。
 Rules.pea_rebound_left_cells = (10 - 4.8) / 1.35
-Rules.mower_speed = 620
+Rules.mower = {
+	parked_x = -6,
+	speed = 5,
+	exit_after_last_col = 2.35 + 2,
+	breach_x = -10 + (0.5 + 1) * 1.7,
+	midmap_breach_x = -4.6 - 3.56 + (0.5 + 1) * 1.7,
+	-- 触发框 X 相对车根，Y 相对车轴，末项为车轴相对车根的 X。
+	lawn = { -0.294070, 1.226699, 1.031855, 2.840652, 0.162 },
+	pool = { 0.010753, 1.354864, 0.623615, 3.187029, 0.0215 },
+	immune = {
+		ZombieBoss = true, ZombieBoss2 = true, UltimateSnowZombie = true,
+		HorseBoss = true, SummonedHorse = true, FootballBoss = true,
+		JacksonDriverBoss = true, UltimateFootballDrownBoss = true,
+	},
+	never_starts = { BungiZombie = true, GoldBungiZombie = true },
+	breach_immune = {
+		HorseBoss = true, SummonedHorse = true, VoodooDollZombie = true,
+		FootballBoss = true, UltimateFootballDrownBoss = true,
+	},
+}
 Rules.zombie_attack_range = 26
 Rules.doll_next = { DollDiamond = "DollGold", DollGold = "DollSilver", DollSilver = "ConeZombie" }
 Rules.magnet_fusions = {
