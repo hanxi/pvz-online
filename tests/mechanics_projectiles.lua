@@ -2814,6 +2814,71 @@ local function step_catapult(w, frames)
 	for _ = 1, frames do w:update_zombies(1 / 60) end
 end
 
+do
+	local w = H.world { scene = "Roof" }
+	local target = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	z(w, "CatapultZombie", 3, 9)
+	w:update_projectiles(0.01)
+	step_catapult(w, 64)
+	local shot = assert(w.projectiles[1])
+	local x = shot.x
+	w:remove_plant(target)
+	w:update_projectiles(0.005)
+	H.eq("新篮球沿用场上物理步相位，不立即移动", shot.x, x)
+	w:update_projectiles(0.005)
+	H.near("篮球等到全局 0.02 秒物理步再按完整步长前进", shot.x, x + shot.vx * 0.02)
+	w:update_projectiles(1.98)
+	local uy = w.board:unity_row_height() / w.board.ch
+	H.near("两秒抛物线先加重力再前进，空瞄点上方余 1.4557 单位", (target.y - shot.y) * uy, 1.4557)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local board = w.board
+	local uy = board:unity_row_height() / board.ch
+	local ground = board:row_bottom(3) - 0.5 / uy
+	local shot = { kind = "basketball", row = 3, dmg = 60,
+		x = board:col_center(7), y = ground - 0.02 / uy, vx = 0, vy = 2 / uy }
+	w.projectiles[1] = shot
+	w:update_projectiles(0.02)
+	H.check("篮球首次越过地面判定线时保留该物理步的实际位置", w.projectiles[1] == shot and shot.y > ground)
+	w:update_projectiles(0.02)
+	H.eq("下一物理步开始时结算已下落过线的篮球", #w.projectiles, 0)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	z(w, "CatapultZombie", 3, 9)
+	step_catapult(w, 64)
+	local ally = z(w, "DoorZombie", 3, 3)
+	ally.x, ally.charmed = ally.x + w.board.cw * 0.12, true
+	local armor2 = ally.armor2_hp
+	w:update_projectiles(2.3)
+	H.check("普通篮球先打到同排魅惑铁门僵尸，按 60 点普通伤害结算",
+		hp_lost(ally) == 60 and ally.armor2_hp == armor2 - 60 and #w.projectiles == 0 and nut.hp == nut.max_hp)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local left = w:place_preplant { id = "MelonUmbrella", col = 2, row = 4 }
+	local upper = w:place_preplant { id = "Umbrellaleaf", col = 4, row = 2 }
+	z(w, "CatapultZombie", 3, 9)
+	step_catapult(w, 64)
+	local ball = assert(w.projectiles[1])
+	w:update_projectiles(2.15)
+	H.check("两把伞都能拦截时，左列的西瓜保护伞先接弹并储能",
+		ball.kind == "melon" and ball.dmg == 80 and left.umbrella_energy == 60
+		and upper.anim == "idle" and nut.hp == nut.max_hp)
+	left.anim, upper.anim = "idle", "idle"
+	local bungi = z(w, "BungiZombie", 3, 3)
+	bungi.bungi_col, bungi.bungi_timer = 3, 0.8
+	w:update_zombies(1 / 60)
+	H.check("两把伞覆盖蹦极落点时同样先用左列的伞",
+		left.anim == "block" and upper.anim == "idle" and not nut._removed)
+end
+
 for _, cherry in ipairs({ false, true }) do
 	local w = H.world { scene = "Roof", hp_mult = 4 }
 	if cherry then w:place_preplant { id = "UmbrellaPot", col = 4, row = 2 } end
@@ -2859,7 +2924,7 @@ do
 	H.near("篮球出生在炮口上方一单位", (board:physics_y(truck.x, board:zombie_shadow_y(truck))
 		- board:physics_y(ball.x, ball.y)) * uy, 2.8612)
 	w:update_projectiles(2)
-	H.near("飞行两秒经过瞄准格时仍在植物锚点上方 1.75 单位", (nut.y - ball.y) * uy, 1.75)
+	H.near("飞行两秒经过瞄准格时仍在植物锚点上方 1.4557 单位", (nut.y - ball.y) * uy, 1.4557)
 	H.check("篮球仍在碰撞框上方，保护伞尚未撑开", w.projectiles[1] == ball and not ball.reflect_wait
 		and umbrella.anim == "idle")
 	w:update_projectiles(3 * dt)
@@ -3000,8 +3065,11 @@ do
 	local cherry = assert(w.projectiles[1])
 	w:update_projectiles(2)
 	H.check("爆炸樱桃飞过空的瞄准格时继续下落", w.projectiles[1] == cherry and nearby.hp == nearby.max_hp)
-	w:update_projectiles(5 / 60)
-	H.near("越过瞄准格后在左侧的实际地面上方落地", (w.board:col_center(3) - cherry.x) / w.board.cw, 0.2895, 0.001)
+	w:update_projectiles(0.08)
+	H.check("第四个物理步越过空地判定线，爆炸留到下一个物理步", w.projectiles[1] == cherry
+		and cherry.y > w.board:row_bottom(3) - 0.5 * w.board.ch / w.board:unity_row_height())
+	w:update_projectiles(0.02)
+	H.near("空地爆点保留第四步越线位置", cherry.x, w.board:col_center(3) + cherry.vx * 0.08)
 	H.check("空地爆炸按落点半径结算，侧邻和靠近爆心的左斜角受伤",
 		nearby.hp == nearby.max_hp - 1000 and diagonal.hp == diagonal.max_hp - 1000 and far.hp == far.max_hp)
 end

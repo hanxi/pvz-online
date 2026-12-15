@@ -153,7 +153,7 @@ function World.new(level)
 		board = board,
 		time = 0,
 		zombie_physics_time = 0,
-		trident_physics_time = 0,
+		projectile_physics_time = 0,
 		sun = level.sun or 500,
 		money = level.money,
 		gold_tool = false,
@@ -2200,8 +2200,9 @@ local function blocks_vault(plant)
 end
 
 local function umbrella_for(self, col, row)
-	for r = math.max(1, row - 1), math.min(self.board.rows, row + 1) do
-		for c = math.max(1, col - 1), math.min(self.board.cols, col + 1) do
+	-- 投掷物和蹦极共用原版三乘三查询，先遍历列，再遍历每列的行。
+	for c = math.max(1, col - 1), math.min(self.board.cols, col + 1) do
+		for r = math.max(1, row - 1), math.min(self.board.rows, row + 1) do
 			local plant = self:plant_at(c, r)
 			while plant do
 				if Rules.plants[plant.kind].umbrella and plant.hp > 0 and not plant.asleep then
@@ -7422,7 +7423,7 @@ do
 		end
 	end
 
-	function World:update_catapult_flight(p, row, dt)
+	function World:update_catapult_flight(p, row, dt, phase)
 		local board, rules = self.board, Rules.basketball
 		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
 		local gravity = rules.gravity / uy
@@ -7430,17 +7431,19 @@ do
 		local offset_x, offset_y = (box.offset_x or 0) / ux, -box.offset_y / uy
 		local half_width, half_height = box.width / (2 * ux), box.height / (2 * uy)
 		local ground = board:row_bottom(p.row) - rules.ground_height / uy
-		while dt > 1e-9 do
-			local step = math.min(dt, 1 / 60)
-			local x, y = p.x, board:physics_y(p.x, p.y)
-			local to_x = x + p.vx * step
-			local to_y = y + (p.vy + gravity * step / 2) * step
-			local to_gap = to_y - board:physics_y(to_x, ground)
-			local fraction, landed, hit = 1
-			if to_gap > 0 and p.vy + gravity * step > 0 then
-				local from_gap = p.y - ground
-				fraction, landed = from_gap >= 0 and 0 or -from_gap / (to_gap - from_gap), true
+		local step = Rules.zombie_physics_step
+		local elapsed = phase + dt
+		for i = 1, (elapsed + 1e-9) // step do
+			-- MoveWay_throw 先检查当前高度，再由 Bullet.FixedUpdate 写入本步速度。
+			if p.y > ground and p.vy > 0 then
+				basketball_impact(self, p)
+				return true
 			end
+			local x, y = p.x, board:physics_y(p.x, p.y)
+			p.vy = p.vy + gravity * step
+			local to_x = x + p.vx * step
+			local to_y = y + p.vy * step
+			local fraction, hit, hit_zombie = 1
 			-- 瞄点只参与初速解算。真实触发由当前同行的植物碰撞框决定。
 			for i = 1, row and row.n or 0 do
 				local plant = row[i]
@@ -7450,40 +7453,39 @@ do
 					local contact = contact_fraction(x + offset_x, y + offset_y, to_x + offset_x, to_y + offset_y,
 						cx, cy, hw + half_width, hh + half_height)
 					if contact and (contact < fraction or contact == fraction and not hit) then
-						fraction, landed, hit = contact, false, plant
+						fraction, hit = contact, plant
 					end
 				end
 			end
-			local hit_zombie
-			if p.super_cherry then
-				for _, zombie in ipairs(self.zombies) do
-					if zombie.row == p.row and zombie.hp > 0 and flat_target(self, zombie, false, true)
-						and not zombie.big_jump_vy and not zombie.bungi_timer then
-						local cx, cy, hw, hh = self:zombie_collision_box(zombie)
-						local contact = contact_fraction(x + offset_x, y + offset_y, to_x + offset_x, to_y + offset_y,
-							cx, cy, hw + half_width, hh + half_height)
-						if contact and (contact < fraction or contact == fraction and not hit and not hit_zombie) then
-							fraction, landed, hit, hit_zombie = contact, false, nil, zombie
-						end
+			for _, zombie in ipairs(self.zombies) do
+				if zombie.row == p.row and zombie.hp > 0 and flat_target(self, zombie, false, true)
+					and not zombie.big_jump_vy and not zombie.bungi_timer then
+					local cx, cy, hw, hh = self:zombie_collision_box(zombie)
+					local contact = contact_fraction(x + offset_x, y + offset_y, to_x + offset_x, to_y + offset_y,
+						cx, cy, hw + half_width, hh + half_height)
+					if contact and (contact < fraction or contact == fraction and not hit and not hit_zombie) then
+						fraction, hit, hit_zombie = contact, nil, zombie
 					end
 				end
 			end
-			local elapsed = step * fraction
 			p.x = x + (to_x - x) * fraction
 			p.y = y + (to_y - y) * fraction - board:physics_y(p.x, 0)
-			p.vy = p.vy + gravity * elapsed
 			if hit_zombie then
-				self:explode_super_cherry(p, nil, hit_zombie.row)
-				return true
-			end
-			if landed or hit then
-				if basketball_impact(self, p, hit) then
-					if p.lob_flight then return self:update_lob_flight(p, dt - elapsed) end
-					return self:update_reflected_basketball(p, dt - elapsed)
+				if p.super_cherry then
+					self:explode_super_cherry(p, nil, hit_zombie.row)
+				else
+					damage_zombie(self, hit_zombie, p.dmg, p.kind)
 				end
 				return true
 			end
-			dt = dt - step
+			if hit then
+				if basketball_impact(self, p, hit) then
+					local remaining = math.max(0, elapsed - i * step)
+					if p.lob_flight then return self:update_lob_flight(p, remaining) end
+					return self:update_reflected_basketball(p, remaining)
+				end
+				return true
+			end
 		end
 	end
 
@@ -7711,11 +7713,11 @@ end
 
 function World:update_projectiles(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
-	-- 本帧的叉共用战斗物理步，离手时不重置相位。
-	local physics_phase = self.trident_physics_time
+	-- 固定物理步在战斗中连续推进，投掷物离手时沿用当前相位。
+	local physics_phase = self.projectile_physics_time
 	local elapsed = physics_phase + dt
 	local step = Rules.zombie_physics_step
-	self.trident_physics_time = math.max(0, elapsed - ((elapsed + 1e-9) // step) * step)
+	self.projectile_physics_time = math.max(0, elapsed - ((elapsed + 1e-9) // step) * step)
 	for i = #self.projectiles, 1, -1 do
 		local p = self.projectiles[i]
 		local dir = p.dir or 1
@@ -7737,7 +7739,7 @@ function World:update_projectiles(dt)
 				table.remove(self.projectiles, i)
 			end
 		elseif Rules.basketball.boxes[p.kind] then
-			if self:update_catapult_flight(p, plant_rows[p.row], dt) then
+			if self:update_catapult_flight(p, plant_rows[p.row], dt, physics_phase) then
 				table.remove(self.projectiles, i)
 			end
 		elseif p.lob_flight then
@@ -10091,7 +10093,7 @@ function World:hash()
 	end
 	mix(q(self.time))
 	mix(q(self.zombie_physics_time))
-	mix(q(self.trident_physics_time))
+	mix(q(self.projectile_physics_time))
 	mix(q(self.sun))
 	mix(self.spike_rng())
 	if self.sun_rng then mix(self.sun_rng()) end
