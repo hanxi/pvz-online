@@ -180,6 +180,27 @@ check("assets 读到构建期 mode", assets.mode == stream.mode, tostring(assets
 assets.enabled = true   -- 下面的用例只测状态机，与构建模式无关
 
 do
+	-- 单独分包时也要预载每个召唤物，避免共享图集掩盖遗漏。
+	local kinds = { "NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie" }
+	local original = {}
+	for _, kind in ipairs(kinds) do
+		original[kind] = stream.entities[kind]
+		stream.entities[kind] = { bundles = { "test_" .. kind } }
+	end
+	local need = assets.level_need(nil, {
+		kind = "level", sceneKey = "Day", usePlant = { "PeaShooter" }, zombiesToAppear = { "ProtalZombie" },
+	})
+	local loaded = {}
+	for _, name in ipairs(need.bundles) do loaded[name] = true end
+	local all_summons = true
+	for _, kind in ipairs(kinds) do
+		all_summons = all_summons and loaded["test_" .. kind]
+		stream.entities[kind] = original[kind]
+	end
+	check("超时空射手的四种召唤物按需装包", all_summons)
+end
+
+do
 	local soluna = package.loaded["soluna"]
 	local file = package.loaded["soluna.file"]
 	package.loaded["src.boot.assets"] = nil

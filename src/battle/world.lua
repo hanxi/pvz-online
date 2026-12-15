@@ -2391,6 +2391,9 @@ local function kill_zombie(self, zombie, reason, normal_death)
 	if zombie.red_heat and not zombie.charmed then
 		self:spread_red_heat(zombie)
 	end
+	if reason == "portal" then
+		return
+	end
 	local def = Rules.zombies[zombie.kind]
 	if def then
 		if def.cherry_bomb then
@@ -4838,7 +4841,7 @@ local function aim_lob(self, shot, target, duration)
 	local close = dx * dx + dy * dy < 1.5 ^ 2
 	local travel = shot.kind ~= "gold_bomb" and close and 0.1 or duration or 1.5
 	if target.state == "walk" and not target.reroute_row and not target.garlic_wait and not target.ladder_target
-		and not target.roll_stopped and not target.brain_bite_timer and not target.balloon_fall_left
+		and not target.roll_stopped and not target.brain_bite_timer and not target.balloon_fall_left and not target.portal_left
 		and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
 		local def = Rules.zombies[target.kind]
 		local cold = target.slow_timer > 0 and COLD_SPEED or 1
@@ -8104,6 +8107,7 @@ function World:update_projectiles(dt)
 			local cherry = p.kind == "cherry"
 			local pea = p.zombie_pea and Rules.zombie_peas[p.zombie_pea]
 			local snow = pea == Rules.zombie_snow_pea and pea
+			local chrono = p.zombie_pea == "ProtalZombie" and Rules.chrono_zombie
 			local box = pea or p.super_cherry and Rules.cherry_impact.box
 			local hit, hit_edge
 			if p.zombie_bullet then
@@ -8112,7 +8116,7 @@ function World:update_projectiles(dt)
 					local plant = row[j]
 					if plant.hp > 0 and targetable(plant) and not Rules.plants[plant.kind].low_profile then
 						local x, half_width, aligned = plant.x, 26, true
-						if box and (Rules.umbrella_rebound.kinds[plant.kind] or plant.kind == "BloverUmbrella") then
+						if box and (chrono or Rules.umbrella_rebound.kinds[plant.kind] or plant.kind == "BloverUmbrella") then
 							local cx, cy, hw, hh = self:plant_collision_box(plant)
 							local unit = self.board.cw / 1.35
 							local vertical = self.board.ch / self.board:unity_row_height()
@@ -8171,6 +8175,14 @@ function World:update_projectiles(dt)
 					end
 					if pea.knockback then
 						self:hit_iron_pea(target, p)
+					elseif chrono then
+						if Rules.zombies[target.kind].leader then
+							damage_zombie(self, target, chrono.leader_damage, "zombie_damage", false, p)
+						else
+							target.portal_left = math.max(target.portal_left or 0, chrono.portal_duration)
+							target.portal_elapsed = target.portal_elapsed or 0
+							emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+						end
 					elseif snow then
 						add_freeze_value(self, target, snow.freeze_value)
 						local damage = target.freeze_timer > 0 and p.dmg * snow.frozen_damage or p.dmg
@@ -9522,6 +9534,37 @@ function World:update_zombie_pea_burst(zombie, def, dt, anim_dt, timing, changin
 	end
 end
 
+function World:update_chrono_shot(zombie, def, dt, anim_dt, timing)
+	if anim_dt <= 0 then return end
+	zombie.shoot_timer = zombie.shoot_timer - dt
+	if zombie.shoot_timer <= 1e-9 then
+		local spec = Rules.chrono_zombie
+		zombie.shoot_timer = def.interval
+		zombie.shoot_windup = timing.release
+		if zombie.armor2_hp > 0 then
+			local count = (zombie.chrono_requests or 0) + 1
+			zombie.chrono_requests = count % spec.summon_every
+			-- 召唤在登记射击请求时结算。没有离手时也消耗这次计数。
+			if count == spec.summon_every then
+				local kind = spec.summons[self.rng(#spec.summons)]
+				local child = self:spawn_zombie(kind, zombie.row)
+				if child then
+					local dir = (zombie.charmed or zombie.moving_right) and 1 or -1
+					child.x = zombie.x + dir * timing.muzzle_x * self.board.cw / 1.35
+					child.charmed = zombie.charmed
+					emit(self, { type = "summon", kind = kind, row = child.row, x = child.x })
+				end
+			end
+		end
+	elseif zombie.shoot_windup then
+		local remaining = zombie.shoot_windup - anim_dt
+		zombie.shoot_windup = remaining > 1e-9 and remaining or nil
+		if not zombie.shoot_windup and not zombie.headless then
+			self:fire_zombie_flat(zombie, def, "zpea")
+		end
+	end
+end
+
 function World:fire_zombie_flat(zombie, def, kind)
 	local board = self.board
 	local pea = Rules.zombie_peas[zombie.kind] and zombie.kind
@@ -9726,6 +9769,20 @@ function World:update_zombies(dt)
 					z.cold = false
 				end
 			end
+			if z.portal_left then
+				local rate = Rules.chrono_zombie.damage_per_second
+				local age = z.portal_elapsed + math.min(dt, z.portal_left)
+				z.portal_left = z.portal_left - dt
+				z.portal_elapsed = age
+				if age > (z.hp // rate) + 1e-9 then
+					z.portal_left, z.portal_elapsed = nil, nil
+					kill_zombie(self, z, "portal")
+				elseif z.portal_left <= 1e-9 then
+					z.portal_left, z.portal_elapsed = nil, nil
+					damage_zombie(self, z, math.floor(rate * age + 1e-9), "portal_damage", true)
+				end
+				goto continue
+			end
 			if z.whale_jump then
 				self:update_whale_jump(z, dt)
 				goto continue
@@ -9775,10 +9832,13 @@ function World:update_zombies(dt)
 			end
 			local cherry_paper = z.kind == "CherryPaperZombie"
 			local shot_timing = Rules.zombie_shoot_timing[z.kind]
-			if shot_timing and (not cherry_paper or z.paper_angry) and not z.headless
-				and (not garlic_wait or shot_timing.trigger_blend or shot_timing.events) then
+			local chrono_shooter = z.kind == "ProtalZombie"
+			if shot_timing and (not cherry_paper or z.paper_angry) and (not z.headless or chrono_shooter)
+				and (not garlic_wait or shot_timing.trigger_blend or shot_timing.events or chrono_shooter) then
 				local anim_dt = (frozen or buttered) and 0 or dt * cold * self:zombie_animation_rate(z)
-				if shot_timing.events then
+				if chrono_shooter then
+					self:update_chrono_shot(z, def, dt, anim_dt, shot_timing)
+				elseif shot_timing.events then
 					self:update_zombie_pea_burst(z, def, dt, anim_dt, shot_timing, garlic_wait or z.garlic_shift)
 				else
 					self:update_zombie_flat_shot(z, def, dt, anim_dt, shot_timing, cherry_paper)
@@ -10882,6 +10942,11 @@ function World:hash()
 		if z.kind == "IronPeaDoorZombie" then
 			mix(q(z.shoot_blend_left))
 			mix(z.shoot_trigger and 1 or 0)
+		end
+		if z.kind == "ProtalZombie" then mix(z.chrono_requests or 0) end
+		if z.portal_left then
+			mix(q(z.portal_left))
+			mix(q(z.portal_elapsed))
 		end
 		if z.gatling_bursts then
 			mix(q(z.gatling_speed))

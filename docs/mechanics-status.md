@@ -41,6 +41,7 @@
 | 雪橇车致命扎胎延迟 2 秒结算，火线提前引爆，舞王冰车亡语按阵营判定 | `world.puncture_vehicle` / `world.jalapeno_fire` / `world.summon_deathrattle` | `tests/interaction.lua` / `tests/modes.lua` |
 | 樱桃机枪读报的二类防具、破报免伤、啃咬提速和四连发 | `world.paper_body_protected` / `world.update_gatling_paper` | `tests/mechanics_projectiles.lua` |
 | 普通及寒冰机枪僵尸的连发、低速退出、冰豆的攻击冻结与已冻结目标伤害 | `world.update_zombie_pea_burst` / `world.update_projectiles` | `tests/mechanics_projectiles.lua` |
+| 超时空豌豆僵尸的射击、四次起手召唤、反弹弹传送及领袖伤害 | `world.update_chrono_shot` / `world.update_projectiles` / `world.update_zombies` | `tests/mechanics_projectiles.lua` |
 | 扶梯放置和磁力移除、投篮和蹦极、保护伞拦截、机械保龄球三色亡语、滚动球拦弹与碎片融合、瓜跳蓄力 | `src/battle/world.lua` | `tests/interaction.lua` / `tests/scenes.lua` |
 | 套娃第一层护甲剥落后换形，换形保留位置与所属波次 | `world` 的伤害结算 / `Actors:zombie_actor` / `assets.level_need` | `tests/mechanics_projectiles.lua` / `tests/stream.lua` |
 | 一次性植物效果族（77 株，包括整行、全场、冻结、吞噬、跳砸和地雷） | `traits.lua` + `world.trigger_instant` / `update_effect_plant` | `tests/mechanics_instant.lua` / `make audit-mechanics` |

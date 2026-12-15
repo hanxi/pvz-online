@@ -343,6 +343,108 @@ do
 		hp_lost(ice) == 20 and ice.freeze_cap == 200 and ice.freeze_timer == 0 and ice.slow_timer == 0)
 end
 
+H.section("超时空豌豆射手僵尸")
+do
+	local w = night { "Magnetshroom" }
+	local zombie = z(w, "ProtalZombie", 3, 8)
+	local dt = 1 / 60
+	zombie.bite_speed = 1
+	H.check("超时空射手首次等待 0.5 到 1.5 秒", zombie.shoot_timer >= 0.5 and zombie.shoot_timer <= 1.5)
+	H.eq("超时空射手本体与二类防具韧性", zombie.hp, 470)
+	H.eq("超时空射手的传送门韧性", zombie.armor2_hp, 200)
+	w.rng = function() return 1 end
+	zombie.shoot_timer = 0
+	local unit, before
+	for frame = 0, 269 do w:update_zombies(dt) end
+	H.check("前 3 轮能空放，尚未召唤僵尸", #w.projectiles == 3 and #w.zombies == 1)
+	unit, before = w.board.cw / 1.35, zombie.x
+	w:update_zombies(dt)
+	local child = w.zombies[2]
+	H.check("第四次起手先在同行召唤，第四发仍未离手",
+		child and child.kind == "NormalZombie" and child.row == zombie.row and #w.projectiles == 3)
+	H.near("召唤落点在原版 Shoot 挂点", child and (before - child.x) / unit, 0.8432)
+	for _ = 1, 14 do w:update_zombies(dt) end
+	H.eq("第四次起手后的第 14 步尚未离手", #w.projectiles, 3)
+	w:update_zombies(dt)
+	local shot = w.projectiles[4]
+	H.check("超时空弹在起手后第 15 步离手，基础伤害 20",
+		shot and shot.owner == zombie and shot.zombie_pea == zombie.kind and shot.dmg == 20)
+	H.near("超时空平射弹速为每秒 6 Unity 单位", shot and shot.flat_speed and shot.flat_speed / unit, 6)
+
+	H.plant(w, "Magnetshroom", 7, 3)
+	w:update_plants(dt)
+	H.check("磁力菇不能剥离传送门", zombie.hp == 470 and zombie.armor2_hp == 200)
+	w:hit_iron_pea(zombie, { kind = "iron_pea", x = zombie.x, y = zombie.y, dmg = 80, dir = 1 })
+	H.check("正面铁豆可摧毁传送门", zombie.hp == 190 and zombie.armor2_hp == 0)
+	for _ = 1, 360 do w:update_zombies(dt) end
+	H.check("失去传送门后仍能射击，四次起手无新增召唤", #w.zombies == 2 and #w.projectiles == 8)
+end
+
+do
+	local w = world { "WallNut", "Caltrop" }
+	local nut = H.plant(w, "WallNut", 3, 3)
+	local spike = H.plant(w, "Caltrop", 5, 3)
+	local shooter = z(w, "ProtalZombie", 3, 8)
+	w:fire_zombie_flat(shooter, Rules.zombies.ProtalZombie, "zpea")
+	w:update_projectiles(2)
+	H.check("超时空弹越过低矮地刺，命中坚果只扣 20",
+		spike.hp == spike.max_hp and nut.hp == nut.max_hp - 20 and not nut.snow_frozen_left)
+end
+
+do
+	local w = world()
+	local umbrella = w:place_preplant { id = "MelonUmbrella", col = 5, row = 3 }
+	local shooter = z(w, "ProtalZombie", 3, 8)
+	w:fire_zombie_flat(shooter, Rules.zombies.ProtalZombie, "zpea")
+	w:update_projectiles(1)
+	local shot = w.projectiles[1]
+	H.check("西瓜保护伞反弹超时空弹并储存 20", shot and shot.dir == 1 and not shot.zombie_bullet
+		and shot.zombie_pea == shooter.kind and umbrella.umbrella_energy == 20)
+	w:update_projectiles(1)
+	H.check("反弹弹立即施加 1.5 秒传送，落点不直接扣血", shooter.portal_left == 1.5 and shooter.hp == 470)
+	local before, timer = shooter.x, shooter.shoot_timer
+	for _ = 1, 90 do w:update_zombies(1 / 60) end
+	H.check("传送暂停行动和射击，结束时绕过传送门扣 45",
+		not shooter.portal_left and shooter.x == before and shooter.shoot_timer == timer
+		and shooter.hp == 425 and shooter.armor2_hp == 200)
+end
+
+do
+	local w = world()
+	local shooter = z(w, "ProtalZombie", 3, 3)
+	local target = z(w, "RandomPlusZombie", 3, 6)
+	shooter.charmed, target.hp = true, 50
+	local function hit()
+		w:fire_zombie_flat(shooter, Rules.zombies.ProtalZombie, "zpea")
+		w:update_projectiles(2)
+	end
+	hit()
+	w:update_zombies(1)
+	H.check("魅惑超时空弹传送值刚达到截断阈值时仍存活",
+		target.state ~= "die" and target.portal_elapsed == 1 and target.hp == 50)
+	hit()
+	H.check("再次命中续至 1.5 秒并保留已累计的时间", target.portal_left == 1.5 and target.portal_elapsed == 1)
+	w:update_zombies(1 / 60)
+	H.check("传送累计值跨过剩余韧性阈值时放逐盲盒僵尸，不生成亡语僵尸",
+		H.has_event(w, "zombie_die") and target.state == "die" and #w.zombies == 2)
+
+	shooter.chrono_requests, shooter.shoot_timer = 3, 0
+	w:update_zombies(1 / 60)
+	local child = w.zombies[#w.zombies]
+	H.check("魅惑射手召唤同阵营僵尸，挂点随朝向镜像",
+		child ~= shooter and child.charmed and child.row == shooter.row and child.x > shooter.x)
+end
+
+do
+	local w = world()
+	local shooter = z(w, "ProtalZombie", 3, 3)
+	shooter.charmed = true
+	local boss = z(w, "ZombieBoss2", 3, 6)
+	w:fire_zombie_flat(shooter, Rules.zombies.ProtalZombie, "zpea")
+	w:update_projectiles(2)
+	H.check("领袖免疫传送控制，改为承受 100 点伤害", not boss.portal_left and hp_lost(boss) == 100)
+end
+
 H.section("直线射手索敌")
 do
 	local w = night({ "SmallPuff" })

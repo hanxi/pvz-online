@@ -262,6 +262,10 @@ function M.level_need(stage_id, authored, extra_zombies)
 				for _, kind in ipairs(Rules.zombie_gift.contents) do
 					add_entity(kind)
 				end
+			elseif id == "ProtalZombie" then
+				for _, kind in ipairs(Rules.chrono_zombie.summons) do
+					add_entity(kind)
+				end
 			end
 		end
 	end
