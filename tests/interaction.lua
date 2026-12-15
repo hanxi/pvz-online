@@ -2944,6 +2944,65 @@ do
 		not jumper.metal and not jumper.big_jump_vy and not jumper.big_jump_height and jumper.armor_hp == 1100)
 end
 
+H.section("保护伞的接触与击退范围")
+for _, kind in ipairs({ "NutUmbrella", "CornUmbrella", "CabbageUmbrella" }) do
+	for _, potted in ipairs({ false, true }) do
+		local w = H.world { scene = "Day" }
+		local unit = w.board.cw / 1.35
+		if potted then w:place_preplant { id = "UmbrellaPot", col = 3, row = 3 } end
+		local umbrella = w:place_preplant { id = kind, col = 3, row = 3 }
+		local door = H.spawn(w, "DoorZombie", 3)
+		local edge = H.spawn(w, "NormalZombie", 3)
+		local outside = H.spawn(w, "NormalZombie", 3)
+		local dying = H.spawn(w, "NormalZombie", 3)
+		local friend = H.spawn(w, "NormalZombie", 3)
+		local driver = H.spawn(w, "DriverZombie", 3)
+		local adjacent = H.spawn(w, "NormalZombie", 4)
+		door.x, edge.x, outside.x = umbrella.x + 1.3 * unit,
+			umbrella.x + 2.35 * unit, umbrella.x + 2.65 * unit
+		dying.x, dying.headless = umbrella.x, true
+		friend.x, friend.charmed = umbrella.x, true
+		driver.x, adjacent.x = umbrella.x, umbrella.x
+		local armor = door.armor2_hp
+		w:update_plants(1 / 60)
+		H.check(kind .. " 只有濒死、同阵营、载具和框外僵尸在附近时不会触发击退",
+			not umbrella.umbrella_ready_at and umbrella.hp == umbrella.max_hp)
+
+		door.x = umbrella.x + 0.95 * unit
+		local door_x, edge_x, outside_x = door.x, edge.x, outside.x
+		local damage = kind == "CabbageUmbrella" and 0 or 40
+		w:update_plants(1 / 60)
+		H.check(kind .. " 门板未减韧性，后方血池按伞种结算",
+			door.armor2_hp == armor and door.hp == door.max_hp - damage and umbrella.umbrella_ready_at == 1)
+		H.near(kind .. " 碰撞框重叠后击退 2 或 3 Unity 单位",
+			door.x, door_x + (potted and 3 or 2) * unit)
+		H.check(kind .. " 受击圆边缘按碰撞框算，濒死僵尸可被已触发的击退波命中",
+			edge.x > edge_x and edge.hp == edge.max_hp - damage and dying.x > umbrella.x
+			and outside.x == outside_x and friend.x == umbrella.x and driver.x == umbrella.x
+			and adjacent.x == umbrella.x and umbrella.hp == umbrella.max_hp - 150)
+		H.eq(kind .. " 只有黄油伞施加定身", door.butter_timer, kind == "CornUmbrella" and (potted and 4 or 2) or nil)
+	end
+end
+
+for _, count in ipairs({ 1, 4, 5 }) do
+	local w = H.world { scene = "Day" }
+	local umbrella = w:place_preplant { id = "NutUmbrella", col = 3, row = 3 }
+	for _ = 1, count do H.spawn(w, "NormalZombie", 3).x = umbrella.x end
+	w:update_plants(1 / 60)
+	H.eq("坚果伞击退 " .. count .. " 只的自伤档位",
+		umbrella.max_hp - umbrella.hp, count == 1 and 100 or count == 4 and 150 or 250)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local umbrella = w:place_preplant { id = "NutUmbrella", col = w.board.cols, row = 3 }
+	local zombie = H.spawn(w, "NormalZombie", 3)
+	local unit = w.board.cw / 1.35
+	zombie.x = umbrella.x + 0.8 * unit
+	w:update_plants(1 / 60)
+	H.near("击退在末列中心右侧 1.8 Unity 单位处截断", zombie.x, umbrella.x + 1.8 * unit)
+end
+
 H.section("机械保龄球亡语与碎片")
 do
 	local function roller(w, color, col, row)

@@ -5652,51 +5652,8 @@ local function umbrella_push_target(self, plant, zombie)
 end
 
 local function update_push_umbrella(self, plant)
-	if self.time + 1e-9 < (plant.umbrella_ready_at or 0) then
-		return
-	end
-	local cell_width = self.board.cw
-	local triggered = false
-	for _, zombie in ipairs(self.zombies) do
-		if umbrella_push_target(self, plant, zombie) and math.abs(zombie.x - plant.x) <= cell_width / 2 then
-			triggered = true
-			break
-		end
-	end
-	if not triggered then
-		return
-	end
-	plant.umbrella_ready_at = self.time + 1
-	umbrella_block(self, plant)
-	local pot = plant.on and plant.on.kind == "UmbrellaPot"
-	local pushed, limit = 0, self.board.right + 40
-	for index = 1, #self.zombies do
-		local zombie = self.zombies[index]
-		if umbrella_push_target(self, plant, zombie) and math.abs(zombie.x - plant.x) <= 2 / 1.35 * cell_width then
-			pushed = pushed + 1
-			if plant.kind == "CabbageUmbrella" or not damage_zombie(self, zombie, 40, "umbrella") then
-				if plant.kind == "CornUmbrella" and can_butter(zombie) then
-					zombie.butter_timer = math.max(zombie.butter_timer or 0, pot and 4 or 2)
-				end
-				if zombie.x < limit then
-					zombie.x = math.min(limit, zombie.x + (pot and 3 or 2) / 1.35 * cell_width)
-				end
-				if POGO_ZOMBIES[zombie.kind] then
-					lose_pogo_jumper(zombie)
-				elseif zombie.kind == "MachineNutZombie" then
-					zombie.roll_stopped = true
-				end
-			end
-		end
-	end
-	damage_plant(self, plant, pushed == 1 and 100 or pushed <= 4 and 150 or 250, "zombie_damage")
-	if plant.hp <= 0 then
-		self:remove_plant(plant, "zombie_damage")
-	end
-end
-
-function World:update_melon_umbrella(plant)
 	if self.time + 1e-9 < (plant.umbrella_ready_at or 0) then return end
+	-- 接触触发与随后的范围伤害使用不同的筛选，濒死僵尸只能被后者命中。
 	local triggered = false
 	local cx, cy, hw, hh = self:plant_collision_box(plant)
 	for _, zombie in ipairs(self.zombies) do
@@ -5707,11 +5664,14 @@ function World:update_melon_umbrella(plant)
 		end
 	end
 	if not triggered then return end
-	local board, spec = self.board, Rules.melon_umbrella
+	local board, spec = self.board, Rules.umbrella_push
+	local variant = spec.kinds[plant.kind]
 	local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
 	local y = board:physics_y(plant.x, plant.y) - spec.height / uy
-	local damage = Rules.plants[plant.kind].dmg + (plant.umbrella_energy or 0)
-	local push = plant.on and plant.on.kind == "UmbrellaPot" and spec.pot_push or spec.push
+	local damage = variant.damage or Rules.plants[plant.kind].dmg + (plant.umbrella_energy or 0)
+	local pot = plant.on and plant.on.kind == "UmbrellaPot"
+	local push = pot and spec.pot_push or spec.push
+	local butter = pot and variant.pot_butter or variant.butter
 	local limit = board:col_center(board.cols) + Rules.zombie_knockback_right_margin / ux
 	plant.umbrella_ready_at, plant.umbrella_energy = self.time + spec.cooldown, nil
 	umbrella_block(self, plant)
@@ -5721,7 +5681,10 @@ function World:update_melon_umbrella(plant)
 		if umbrella_push_target(self, plant, zombie)
 			and circle_overlaps_box(plant.x, y, ux, uy, spec.radius ^ 2, self:zombie_collision_box(zombie)) then
 			hit = hit + 1
-			if not damage_zombie(self, zombie, damage, "umbrella", true) then
+			if damage == 0 or not damage_zombie(self, zombie, damage, "umbrella", true) then
+				if butter and can_butter(zombie) then
+					zombie.butter_timer = math.max(zombie.butter_timer or 0, butter)
+				end
 				if zombie.x < limit then zombie.x = math.min(limit, zombie.x + push / ux) end
 				if POGO_ZOMBIES[zombie.kind] then
 					lose_pogo_jumper(zombie)
@@ -5732,8 +5695,9 @@ function World:update_melon_umbrella(plant)
 		end
 	end
 	if hit > 0 then
-		-- 与僵尸数对应的自伤档位来自 BlockZombies 的无符号比较。
-		local cost = hit == 1 and spec.self_cost.one or hit <= 5 and spec.self_cost.group or spec.self_cost.crowd
+		-- 西瓜伞有独立的 BlockZombies，自伤 250 的档位晚一只。
+		local group_limit = variant.group_limit or 4
+		local cost = hit == 1 and spec.self_cost.one or hit <= group_limit and spec.self_cost.group or spec.self_cost.crowd
 		damage_plant(self, plant, cost, "zombie_damage")
 		if plant.hp <= 0 then self:remove_plant(plant, "zombie_damage") end
 	end
@@ -6135,9 +6099,7 @@ function World:update_plants(dt)
 			self:update_squash(plant, def)
 		elseif plant.kind == "SquashNut" then
 			self:update_squash_nut(plant, def)
-		elseif plant.kind == "MelonUmbrella" then
-			self:update_melon_umbrella(plant)
-		elseif plant.kind == "CornUmbrella" or plant.kind == "NutUmbrella" or plant.kind == "CabbageUmbrella" then
+		elseif Rules.umbrella_push.kinds[plant.kind] then
 			update_push_umbrella(self, plant)
 		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
 			or def.effect == "pull" and plant.kind ~= "Threekelp" then

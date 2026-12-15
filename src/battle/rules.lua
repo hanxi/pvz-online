@@ -43,10 +43,16 @@ Rules.umbrella_rebound = {
 	kinds = { MelonUmbrella = true, RedEmeraldUmbrella = true },
 	cherry_damage = 1000, cherry_cost = 200, lob_cherry_cost = 100,
 }
-Rules.melon_umbrella = {
+Rules.umbrella_push = {
 	cooldown = 1, radius = 2, height = 0.5,
 	push = 2, pot_push = 3,
 	self_cost = { one = 100, group = 150, crowd = 250 },
+	kinds = {
+		NutUmbrella = { damage = 40 },
+		CornUmbrella = { damage = 40, butter = 2, pot_butter = 4 },
+		CabbageUmbrella = { damage = 0 },
+		MelonUmbrella = { group_limit = 5 },
+	},
 }
 Rules.pole_vault = {
 	kinds = { PolevaulterZombie = true, DancerPolZombie = true, DancePolZombie2 = true },
@@ -179,6 +185,7 @@ Rules.plant_shadow_boxes = {
 	SunFlower = { -0.08704, 0.42318, 1.02842, 1.07421 },
 	TwinFlower = { -0.03096, 0.47212, 1.12794, 1.21344 },
 	Umbrellaleaf = { 0.02365, 0.46954, 1.16855, 1.20908 },
+	NutUmbrella = { 0.00527, 0.49171, 1.29839, 1.34343 },
 	RedEmeraldUmbrella = { 0.02365, 0.675, 1.16855, 1.62 },
 	Cabbagepult = { -0.04946, 0.25978, 0.83168, 0.76230 },
 	Cornpult = { -0.03781, 0.41872, 0.95005, 1.09276 },
@@ -194,6 +201,7 @@ do
 	boxes.CherryPumpkin, boxes["MachineNut-3"] = boxes.Pumpkin, boxes.WallNut
 	boxes.Melonpult, boxes.WinterMelon = boxes.Cabbagepult, boxes.Cabbagepult
 	boxes.CabbageUmbrella = boxes.Umbrellaleaf
+	boxes.CornUmbrella = boxes.Umbrellaleaf
 	boxes.MelonUmbrella = boxes.Umbrellaleaf
 end
 Rules.zombie_physics_step = 0.02
