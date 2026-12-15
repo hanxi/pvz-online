@@ -71,7 +71,7 @@ MuMu 的第 9 关样本中，第四行撑杆僵尸从普通坚果右侧起跳，
 
 MuMu 的第 8 关预览包含四种配表敌人与普僵。实战发放的三张练习卡均为 1 阳光。第 9 关预览的八种敌人与 APK 登记一致，入场草坪为空。 [第 8 关](https://wiki.biligame.com/pvzrh/冒险模式_第8关) · [第 9 关](https://wiki.biligame.com/pvzrh/冒险模式_第9关)
 
-樱桃读报的 `PaperCherryZ..ctor`（`0x2288380`）写入 0.75 秒，`ZombieShootUpdate`（`0x2288120`）用该值重设射击计时。其类型未重载死亡事件，基础 `Zombie.DieEvent`（`0x22cf2b4`）直接返回。大嘴花的 `Chomper.BiteEvent`（`0x2122090`）在无法吞食的分支写入 40 点咬伤，`Chomper.Chomp`（`0x21221f0–0x21221fc`）把构造函数中写入的 40 秒传给消化动画计时。钻石套娃可整只吞食，吞食后跳过防具变形。 [樱桃读报僵尸](https://wiki.biligame.com/pvzrh/樱桃读报僵尸) · [大嘴花](https://wiki.biligame.com/pvzrh/大嘴花) · [钻石套娃僵尸](https://wiki.biligame.com/pvzrh/钻石套娃僵尸)
+樱桃读报的 `PaperCherryZ..ctor`（`0x2288380`）写入 0.75 秒，`ZombieShootUpdate`（`0x2288120`）用该值重设射击计时。其类型未重载死亡事件，基础 `Zombie.DieEvent`（`0x22cf2b4`）直接返回。大嘴花的 `Chomper.BiteEvent`（`0x2122090`）在无法吞食的分支写入 40 点咬伤。`Chomper.Chomp`（`0x21221f0–0x21221fc`）从实例字段读取消化计时，普通预制体设为 30 秒。钻石套娃可整只吞食，吞食后跳过防具变形。 [樱桃读报僵尸](https://wiki.biligame.com/pvzrh/樱桃读报僵尸) · [大嘴花](https://wiki.biligame.com/pvzrh/大嘴花) · [钻石套娃僵尸](https://wiki.biligame.com/pvzrh/钻石套娃僵尸)
 
 `PeaMine.SetInterval`（`0x21fd7c8–0x21fd808`）按前方目标的水平距离 `d` 计算间隔 `clamp(0.5 + (d − 1) / 5, 0.5, 1.5)`，单位为 Unity 世界坐标，1 格等于 1.35。`PeaMine.DieEvent`（`0x21fd940`）每转 10 度生成一弹，共 36 弹。`PotatoNut.ReplaceSprite`（`0x210ed4c`）以最大韧性的三分之一、三分之二取整分段，每个损伤区间首次进入时爆炸 500，`DieEvent`（`0x210f134`）爆炸 1800。两类地雷使用项目现有的弹道表现。 [豌豆土豆雷](https://wiki.biligame.com/pvzrh/豌豆土豆雷) · [土豆坚果](https://wiki.biligame.com/pvzrh/土豆坚果)
 
@@ -780,10 +780,11 @@ Lua 的投掷直击、溅射和骨架定位使用同一份实时 `Shadow` 高度
 
 普通和铁桶豌豆僵尸的控制器 7000 在 `shoot` 层以基础速率 2 播放片段 5643，樱桃读报的控制器 6997 以基础速率 3 播放片段 5631。两个片段在第 40 帧触发 `AnimShoot`，按基础速率分别相当于动作开始后约 0.333 秒和 0.222 秒。`PeaShooterZ.Awake`（`0x2289620–0x2289630`）从 0.5 至 1.5 秒抽取首轮起手时间，之后 `AttributeEvent`（`0x22896a8–0x22896d4`）每隔 1.5 秒起手，同行无植物也照常计时。`GetBulletDamage`（`0x22898a8–0x22898d0`）将攻击值乘 `0xc901c8` 的系数 0.4 后截断，普通和铁桶豌豆的每发基础伤害均为 20。Lua 在固定步中实现首发抽样、两段出弹和掉头取消，常速樱桃读报在起手后的第 14 个逻辑步出弹。
 
-大嘴花控制器 6475 的 `bite` 基础速率为 1，片段 4156 在第 39 帧执行 `BiteEvent`，第 51 帧执行 `ToChew`。`BiteEvent` 读取起手时保留的引用，普通敌人若已退场、魅惑或濒死则回到重试。咬不动的目标以类型 4 结算 40 点伤害（`0x212210c–0x2122130`）。`bite -> idle` 的归一化退出时间为 1。Lua 在第 39 帧检查原目标，吞食成功时开始 40 秒消化，咬空或只造成咬伤时在第 60 帧结束本次尝试。起手搜索沿用项目的行内判定。
+大嘴花控制器 6475 的 `bite` 基础速率为 1，片段 4156 在第 39 帧执行 `BiteEvent`，第 51 帧执行 `ToChew`。`BiteEvent` 读取起手时保留的引用，普通敌人若已退场、魅惑、濒死或正在撑杆冲刺和跳跃则回到重试。咬不动的巨人以类型 4 结算 40 点伤害（`0x212210c–0x2122130`）。`bite -> idle` 的归一化退出时间为 1。Lua 在第 39 帧检查原目标，吞食成功即计消化时间，咬空或只造成咬伤时在第 60 帧结束本次尝试。
 
-- `Chomper.ChomperSearchZombie`（`0x2121bf4–0x2121c88`）优先检查目标引用指向本株且通过 `CheckZombie` 的僵尸。常规路径（`0x2121ca8–0x2121d8c`）以植物轴点上方 1 Unity 单位为起点，沿查询方向移动半个宽度作为矩形中心，调用 `Physics2D.OverlapBoxAll`。基础宽高均为 2 Unity 单位，宽度从 `ChompRange` 读取。常规候选须同行且通过 `CheckZombie`，按轴点横坐标最小值选取（`0x2121dd8–0x2121e3c`）。 [Lua 起手入口](../src/battle/world.lua)
-- `Chomper.UpgradeEvent`（`0x2121a14–0x2121a34`）把消化基准设为 `max(5, 40 - 10 × 等级参数)` 秒。基础消化结束后的 `ChompBack`（`0x2122254–0x21222e8`）清空原目标并触发动画。控制器进入 `swallow` 的退出时间字段为 0.75，过渡长度字段为 0.25。`swallow` 片段 4159 长 125 帧，基础播放倍率为 0.8，完整播放约 2.604 秒。原版何时重新接受一次起手仍待用游戏状态和事件同时观测。 [Lua 咬合回归](../tests/zombies.lua)
+- `Chomper.ChomperSearchZombie`（`0x2121bf4–0x2121c88`）优先检查目标引用指向本株且通过 `CheckZombie` 的僵尸。常规路径（`0x2121ca8–0x2121d8c`）以植物轴点上方 1 Unity 单位为起点，沿查询方向移动半个宽度作为矩形中心，调用 `Physics2D.OverlapBoxAll`。基础宽高均为 2 Unity 单位，宽度从 `ChompRange` 读取。常规候选须同行且通过 `CheckZombie`，按轴点横坐标最小值选取（`0x2121dd8–0x2121e3c`）。Lua 复用战斗碰撞框，并用僵尸实际选中的啃食目标决定优先级。 [Lua 起手入口](../src/battle/world.lua) · [索敌回归](../tests/zombies.lua)
+- `Chomper..ctor`（`0x2122354`）默认写入 40 秒。`ChomperPrefab`（35752）的 `Chomper` 组件（211682）将 `swallowMaxCountDown` 序列化为 30 秒，末尾四字节为 `00 00 f0 41`。`Chomper.UpgradeEvent`（`0x2121a14–0x2121a34`）另可把消化基准设为 `max(5, 40 - 10 × 等级参数)` 秒。Lua 普通冒险卡采用预制体值。 [大嘴花图鉴](https://wiki.biligame.com/pvzrh/大嘴花)
+- 消化归零后 `ChompBack`（`0x2122254–0x21222e8`）清空原目标并请求吞咽。`ToChew` 启动的 `chew` 片段 4157 每 70 帧循环一次，控制器在每轮 75% 的出口响应请求。过渡固定为 0.25 秒，目标片段从偏移 0 开始播放。`swallow` 片段 4159 长 125 帧，基础播放倍率为 0.8，约 2.604 秒后回到 `idle`。`DefaultStatus_enter.OnStateEnter`（`0x201c7d8`）此时清零植物状态，`Chomper.FixedUpdate`（`0x2122058–0x2122084`）才允许再次索敌。Lua 以 60 Hz 校准，常速无施肥时在咬合后第 1815 步开始吞咽，157 步后结束，下一步可以起手。普通肥料仅缩短消化倒计时。 [Unity 动画过渡](https://docs.unity3d.com/es/2021.1/Manual/class-Transition.html) · [消化时序回归](../tests/mechanics_instant.lua)
 
 ## 玉米加农炮的装填、发射与灰烬伤害
 

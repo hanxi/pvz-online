@@ -4223,11 +4223,50 @@ local function row_has_zombie(self, row, min_x, rows)
 	return false
 end
 
+function World:chomper_target(plant)
+	local timing = Rules.chomper
+	local board = self.board
+	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+	local half_width, half_height = timing.width * ux / 2, timing.height * uy / 2
+	local cx = plant.x + half_width
+	local cy = board:physics_y(plant.x, plant.y) - timing.center_height * uy
+	local target
+	for _, zombie in ipairs(self.zombies) do
+		if hostile(zombie) and not zombie.headless and not zombie.flying and not zombie.underground
+			and not zombie.bungi_timer and not zombie.big_jump_vy and not zombie.squash_launch_vy
+			and zombie.state ~= "thrown" and not submerged(self, zombie) then
+			if zombie.state == "attack" and zombie.eat_target == plant then
+				return zombie
+			end
+			if zombie.row == plant.row and (not target or zombie.x < target.x)
+				and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
+				target = zombie
+			end
+		end
+	end
+	return target
+end
+
 function World:update_chomper(plant, def, dt)
 	local timing = Rules.chomper
+	if plant.chomp_chew_age then
+		local before = plant.chomp_chew_age
+		local age = before + dt
+		plant.chomp_chew_age = age
+		plant.chew_cd = math.max(0, plant.chew_cd - dt)
+		if plant.chew_cd <= 1e-9 then
+			plant.chew_cd = 0
+			-- 消化归零时请求吞咽，需等到咀嚼循环的 75% 出口。
+			local exit = timing.chew_exit
+			if age >= exit - 1e-9 and (age - exit + 1e-9) // timing.chew_loop > (before - exit + 1e-9) // timing.chew_loop then
+				plant.chomp_chew_age = nil
+				plant.chomp_left = timing.swallow
+			end
+		end
+		return
+	end
 	if not plant.chomp_left then
-		local target = nearest_in_row(self, plant.row, plant.x - self.board.cw * 0.2,
-			plant.x + self.board.cw * 1.2, true)
+		local target = self:chomper_target(plant)
 		if target then
 			plant.chomp_target, plant.chomp_left = target, timing.bite_at
 			plant.anim, plant.anim_timer = "shoot", 0.5
@@ -4242,17 +4281,24 @@ function World:update_chomper(plant, def, dt)
 	local target = plant.chomp_target
 	plant.chomp_target, plant.chomp_left = nil, nil
 	if not target then return end
-	if not hostile(target) or target.headless then
+	if not hostile(target) then
+		plant.chomp_left = timing.bite_end - timing.bite_at
+		return
+	end
+	local zombie_def = Rules.zombies[target.kind]
+	local giant = zombie_def.swallow_immune or zombie_def.leader
+	if not giant and (target.headless or target.pole_jump_time or Rules.pole_vault.kinds[target.kind]
+		and not target.vaulted and not target.vault_blocked) then
 		plant.chomp_left = timing.bite_end - timing.bite_at
 		return
 	end
 	emit(self, { type = "chew", kind = plant.kind, row = plant.row, x = target.x, y = target.y })
-	local zombie_def = Rules.zombies[target.kind]
-	if target.flying or target.underground or zombie_def.swallow_immune or zombie_def.leader then
+	if giant then
 		plant.chomp_left = timing.bite_end - timing.bite_at
 		damage_zombie(self, target, timing.damage, "chew", true)
 	else
 		plant.chew_cd = timing.digest
+		plant.chomp_chew_age = timing.bite_at - timing.chew_at
 		kill_zombie(self, target, "swallowed")
 	end
 	self:apply_instant_extra(plant, def, { target })
@@ -4261,13 +4307,13 @@ end
 function World:update_effect_plant(plant, def, dt)
 	local effect = def.effect
 	if effect == "chew" then
+		if plant.kind == "Chomper" then
+			self:update_chomper(plant, def, dt)
+			return
+		end
 		if (plant.chew_cd or 0) > 0 then
 			plant.chew_cd = math.max(0, plant.chew_cd - dt)
 			if plant.chew_cd <= 1e-9 then plant.chew_cd = 0 end
-			return
-		end
-		if plant.kind == "Chomper" then
-			self:update_chomper(plant, def, dt)
 			return
 		end
 		local z = nearest_in_row(self, plant.row, plant.x - self.board.cw * 0.2,
@@ -8576,6 +8622,7 @@ function World:update_zombies(dt)
 					elseif bite_timing and target then
 						bites = World.animated_bites(z, bite_timing, dt * cold * bite_rate)
 					end
+					z.eat_target = target and target.kind == "Chomper" and target or nil
 					if target then
 						z.state = "attack"
 						z.brain_bite_timer = nil
@@ -8971,6 +9018,7 @@ function World:hash()
 		mix(q(p.chew_cd))
 		if p.kind == "Chomper" then
 			mix(q(p.chomp_left))
+			mix(q(p.chomp_chew_age))
 			mix(p.chomp_target and p.chomp_target.id or 0)
 		end
 		if p.magnet_timer then
@@ -9155,6 +9203,7 @@ function World:hash()
 		mix(q(z.body_max_hp))
 		mix(z.headless and 1 or 0)
 		mix(code_of(z.state))
+		if z.eat_target then mix(z.eat_target.id) end
 		if z.roof_shadow_y then
 			mix(q(z.roof_shadow_y))
 		end

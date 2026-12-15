@@ -251,12 +251,14 @@ do
 		mature_output = mature_output and w.suns[i].value == 25
 	end
 	check("成熟后的下轮产出各为 25 阳光", mature_output)
+	local chomper = w:place_preplant { id = "Chomper", col = 4, row = 2 }
+	local zombie = w:spawn_zombie("NormalZombie", chomper.row)
+	zombie.x = w.board:col_center(5)
+	step(40)
 	local young = w:place_preplant { id = "SunShroom", col = 3, row = 1 }
 	local nearly_grown = w:place_preplant { id = "SunShroom", col = 3, row = 2 }
 	nearly_grown.sun_shroom_growth_left = 0.25
 	local mine = w:place_preplant { id = "PotatoMine", col = 4, row = 1 }
-	local chomper = w:place_preplant { id = "Chomper", col = 4, row = 2 }
-	chomper.chew_cd = 40
 	w.fertilizer_stock = 4
 	check("施肥后植物继续等待各自的属性倒计时", w:fertilize(3, 1) and w:fertilize(3, 2)
 		and w:fertilize(4, 1) and w:fertilize(4, 2)

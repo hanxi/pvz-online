@@ -201,7 +201,11 @@ do
 		CherryPaperZombie = { release = 40 / (60 * 3) },
 	}
 end
-Rules.chomper = { bite_at = 39 / 60, bite_end = 1, damage = 40, digest = 40 }
+Rules.chomper = {
+	width = 2, height = 2, center_height = 1,
+	bite_at = 39 / 60, bite_end = 1, chew_at = 51 / 60, damage = 40, digest = 30,
+	chew_loop = 70 / 60, chew_exit = 0.75 * 70 / 60, swallow = 125 / (60 * 0.8),
+}
 Rules.catapult = {
 	puncture_delay = 2,
 	puncture_rate = { CatapultZombie = 1.5, CherryCatapultZombie = 1 },

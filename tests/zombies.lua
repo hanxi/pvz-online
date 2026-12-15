@@ -154,7 +154,7 @@ do
 	check("大嘴花起手后前 38 帧保留钻石套娃和完整防具", doll.hp == doll.max_hp and doll.state ~= "die")
 	w:update_plants(1 / 60)
 	check("大嘴花整只吞下标准体型钻石套娃，不触发换甲", doll.state == "die" and #w.zombies == 1
-		and doll.kind == "DollDiamond" and plant.chew_cd == 40)
+		and doll.kind == "DollDiamond" and plant.chew_cd == 30)
 	local other = w:place_preplant { id = "Chomper", col = 4, row = 4 }
 	local giant = w:spawn_zombie("Gargantuar", other.row)
 	giant.x = other.x + w.board.cw * 0.5
@@ -162,6 +162,31 @@ do
 	for _ = 1, 40 do w:update_plants(1 / 60) end
 	check("大嘴花在咬合事件只扣巨人 40 韧性，等待咬合片段结束",
 		giant.hp == hp - 40 and not other.chew_cd and math.abs(other.chomp_left - 21 / 60) < 1e-9)
+end
+
+do
+	local w = world_for({ board = Board.of("Day") })
+	local plant = assert(w:place_preplant { id = "Chomper", col = 4, row = 2 })
+	local zombie = assert(w:spawn_zombie("NormalZombie", plant.row))
+	local ux = w.board.cw / 1.35
+	zombie.x = plant.x + 2.6 * ux
+	w:update_plants(1 / 60)
+	check("僵尸碰撞框完全在大嘴花 2 单位查询框外时不触发", not plant.chomp_target)
+	zombie.x = plant.x + 2.25 * ux
+	w:update_plants(1 / 60)
+	check("轴点越出查询框的僵尸在碰撞框入内时也能触发", plant.chomp_target == zombie)
+end
+
+do
+	local w = world_for({ board = Board.of("Day") })
+	local plant = assert(w:place_preplant { id = "Chomper", col = 4, row = 2 })
+	local attacker = assert(w:spawn_zombie("NormalZombie", plant.row))
+	attacker.x = plant.x + 24
+	w:update_zombies(1 / 60)
+	local closer = assert(w:spawn_zombie("NormalZombie", plant.row))
+	closer.x = plant.x + 8
+	w:update_plants(1 / 60)
+	check("大嘴花优先锁定正在啃食本株的僵尸", plant.chomp_target == attacker and attacker.state == "attack")
 end
 
 do

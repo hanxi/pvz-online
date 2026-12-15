@@ -200,20 +200,23 @@ H.section("chew")
 do
 	local w = world()
 	local z1 = zombie_at(w, "NormalZombie", 1, 3)
-	put(w, "Chomper", 2, 1)
+	local plant = put(w, "Chomper", 2, 1)
 	H.tick(w, 40 / 60)
-	H.check("吞噬第一只", z1.state == "die")
+	H.check("吞噬第一只后按预制体消化 30 秒", z1.state == "die" and plant.chew_cd == 30)
 	local z2 = zombie_at(w, "NormalZombie", 1, 3)
-	z2.x = w.board.right - 10
-	H.tick(w, 1.0)
-	H.check("冷却期间不吞第二只", z2.state ~= "die")
-	local plant = w:plant_at(2, 1)
-	H.check("吞噬后进入冷却", plant and plant.chew_cd and plant.chew_cd > 18,
-		plant and tostring(plant.chew_cd))
-	plant.chew_cd = 0.05
-	z2.x = w.board:col_center(3)
-	H.tick(w, 43 / 60)
-	H.check("冷却结束再吞", z2.state == "die")
+	for _ = 1, 1799 do w:update_plants(1 / 60) end
+	H.check("消化结束前没有再次起手", plant.chew_cd > 0 and not plant.chomp_target)
+	w:update_plants(1 / 60)
+	H.check("消化归零后还在咀嚼循环", plant.chew_cd == 0 and plant.chomp_chew_age and not plant.chomp_target)
+	for _ = 1, 14 do w:update_plants(1 / 60) end
+	H.check("咀嚼未到循环出口前继续等待", plant.chomp_chew_age and not plant.chomp_left)
+	w:update_plants(1 / 60)
+	H.check("下一次咀嚼出口进入吞咽", not plant.chomp_chew_age and plant.chomp_left and not plant.chomp_target)
+	for _ = 1, 156 do w:update_plants(1 / 60) end
+	H.check("吞咽最后一帧前无法再次起手", plant.chomp_left and not plant.chomp_target)
+	w:update_plants(1 / 60)
+	for _ = 1, 40 do w:update_plants(1 / 60) end
+	H.check("吞咽结束后可再次吞食", z2.state == "die" and plant.chew_cd == 30)
 
 	local w2 = world()
 	local big = zombie_at(w2, "Gargantuar", 1, 3)
@@ -233,7 +236,7 @@ do
 	local living = zombie_at(w, "NormalZombie", 1, 3)
 	H.tick(w, 40 / 60)
 	H.check("大嘴花跨过较近的濒死僵尸吞食有效目标", dying.state ~= "die" and living.state == "die"
-		and plant.chew_cd == 40)
+		and plant.chew_cd == 30)
 end
 do
 	local w = world()
@@ -246,7 +249,21 @@ do
 	H.check("已锁定的目标在咬合前变为濒死时取消吞食",
 		target.state ~= "die" and behind.state ~= "die" and not H.has_event(w, "chew") and not plant.chew_cd)
 	H.tick(w, 61 / 60)
-	H.check("咬空后待片段结束再重新起手", behind.state == "die" and plant.chew_cd == 40)
+	H.check("咬空后待片段结束再重新起手", behind.state == "die" and plant.chew_cd == 30)
+end
+
+do
+	local w = world()
+	local plant = put(w, "Chomper", 2, 1)
+	local target = zombie_at(w, "NormalZombie", 1, 3)
+	for _ = 1, 64 do w:update_plants(1 / 60) end
+	w.fertilizer_stock = 1
+	H.check("施肥将已经开始的 30 秒消化缩短到 0.5 秒",
+		target.state == "die" and w:fertilize(plant.col, plant.row) and plant.chew_cd == 0.5)
+	for _ = 1, 30 do w:update_plants(1 / 60) end
+	H.check("施肥后的消化归零仍等待吞咽", plant.chew_cd == 0 and plant.chomp_chew_age and not plant.chomp_target)
+	for _ = 1, 11 do w:update_plants(1 / 60) end
+	H.check("施肥后的第一次咀嚼出口开始吞咽", not plant.chomp_chew_age and plant.chomp_left)
 end
 
 -- 8) squash：有目标才跳，无目标待机
