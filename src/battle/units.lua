@@ -118,6 +118,9 @@ end
 
 -- 单个植物的 archetype；输出顺序即优先级
 function M.archetype_of(p)
+	if p.id == "LotusSpruce" then
+		return "support"
+	end
 	if p.id == "CaltropPumpkin" then
 		return "wall"
 	end

@@ -346,4 +346,61 @@ do
 	H.check("相邻两次治疗间隔 15 秒", a.hp == 200 and b.hp == 240)
 end
 
+H.section("莲花云杉蓄能")
+do
+	local w = H.world { scene = "Night", deck = { "LotusSpruce", "SuperFurnace" } }
+	local lotus = H.plant(w, "LotusSpruce", 3, 3)
+	local outside = w:place_preplant { id = "LotusSpruce", col = 1, row = 3 }
+	local target = w:place_preplant { id = "PeaShooter", col = 2, row = 2 }
+	target.hp = 100
+	H.plant(w, "SuperFurnace", 4, 4)
+	H.tick(w, 3)
+	H.check("莲花云杉可种植并留场，相邻斜格的松炉按 3 秒提供 1 层",
+		w:plant_at(3, 3) == lotus and lotus.lotus_charge == 1)
+	H.check("第 1 层不会苏醒，松炉范围外没有获得蓄能",
+		not lotus.lotus_awake and not outside.lotus_charge and target.hp == 100)
+	H.tick(w, 9 - 1 / 60)
+	H.check("自身满 10 秒加 1 层，达到 5 层前不治疗", lotus.lotus_charge == 4 and target.hp == 100)
+	H.tick(w, 1 / 60)
+	H.check("第 5 层苏醒，立即消耗 1 层给范围内各株治疗 50",
+		lotus.lotus_awake and lotus.lotus_charge == 4 and target.hp == 150)
+	H.tick(w, 1.5 - 1 / 60)
+	H.check("苏醒后每秒治疗一次，出弹前无莲花弹", target.hp == 200 and #w.projectiles == 0)
+	H.tick(w, 1 / 60)
+	local shot = w.projectiles[1]
+	H.check("在第 90 帧释放 100 伤害并以每秒 12 Unity 单位飞行的莲花弹",
+		shot and shot.kind == "lotus_spruce" and shot.dmg == 100
+		and math.abs(shot.flat_speed / w.board.cw * 1.35 - 12) < 1e-9)
+	local normal = H.spawn(w, "NormalZombie", 3)
+	local deep_cold = H.spawn(w, "SnowDrownZombie", 4)
+	local door = H.spawn(w, "DoorZombie", 2)
+	local far = H.spawn(w, "NormalZombie", 5)
+	normal.x, deep_cold.x, far.x = w.board:col_center(5), w.board:col_center(5), w.board:col_center(5)
+	door.x = normal.x
+	local door_armor, door_body = door.armor2_hp, door.hp - door.armor_hp
+	w:update_projectiles(0.5)
+	H.check("莲花弹一次命中造成本排和相邻排相同伤害，并施加 15 秒寒冷和 4 秒冻结",
+		normal.hp == normal.max_hp - 100 and deep_cold.hp == deep_cold.max_hp - 100
+		and normal.slow_timer == 15 and deep_cold.slow_timer == 15
+		and normal.freeze_timer == 4 and deep_cold.freeze_timer == 4 and far.hp == far.max_hp)
+	H.check("莲花弹对二类防具和后方血池分别造成 100 伤害",
+		door.armor2_hp == door_armor - 100 and door.hp - door.armor_hp == door_body - 100)
+	H.tick(w, 3.5)
+	H.check("蓄能耗尽回到休眠，松炉的额外蓄能多维持一次治疗",
+		not lotus.lotus_awake and lotus.lotus_charge == 0 and target.hp == target.max_hp)
+end
+
+do
+	local w = world({ "LotusSpruce" })
+	local lotus = H.plant(w, "LotusSpruce", 3, 3)
+	w.fertilizer_stock = 1
+	H.check("满韧性莲花云杉也可以用肥料缩短自身蓄能倒计时",
+		w:fertilize(3, 3) and w.fertilizer_stock == 0)
+	H.tick(w, 29 / 60)
+	H.check("施肥后等待半秒才得到一层蓄能", not lotus.lotus_charge)
+	H.tick(w, 1 / 60)
+	H.check("完成施肥缩短的蓄能后恢复十秒周期",
+		lotus.lotus_charge == 1 and lotus.lotus_charge_left == 10 and not lotus.lotus_awake)
+end
+
 H.finish()

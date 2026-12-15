@@ -2,7 +2,7 @@
 --
 -- 为什么单独一层：
 --   * wiki 的 mechanics/damageArea/targetRange 是 prose，无法直接当数值；
---   * 一次性植物（78 株）和融合弹道必须能「分类覆盖」，否则 world 只能按名字特判；
+--   * 一次性植物和融合弹道必须能「分类覆盖」，否则 world 只能按名字特判；
 --   * 审计门禁（tools/audit_mechanics.lua）要求每株植物/每只僵尸都有明确归属，
 --     新增实体如果没进表会直接失败，而不是静默落回矩形爆炸。
 --
@@ -43,7 +43,7 @@ local EFFECT = {
 	JackboxDoom = "global", PortalDoom = "global", PotatoDoom = "global",
 	PuffDoom = "global", IceDoom = "global",
 	CherryBomb = "bomb", CherryPuff = "bomb", CabbageNut = "bomb",
-	MelonNut = "bomb", UltimatePortalNut = "bomb", LotusSpruce = "bomb",
+	MelonNut = "bomb", UltimatePortalNut = "bomb",
 	-- 冻结 / 魅惑 / 产阳光
 	IceShroom = "freeze", SmallIceShroom = "freeze",
 	StarHypno = "charm", HypnoShroom = "charm",

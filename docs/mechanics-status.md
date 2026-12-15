@@ -38,7 +38,8 @@
 | 冒险 45 关（主副卡、双奖励、肥料、锤子、升级、泳池、传送带、雾夜、防空、磁力连线、屋顶斜坡与花盆、金咖啡豆、读档接续、后续周目随机锁卡） | `src/modes/adventure.lua` / `src/scenes/seed_select.lua` / `src/save.lua` | `tests/scenes.lua` / `tests/stream.lua` |
 | 扶梯放置和磁力移除、投篮和蹦极、保护伞拦截、机械保龄球三色亡语、滚动球拦弹与碎片融合、瓜跳蓄力 | `src/battle/world.lua` | `tests/interaction.lua` / `tests/scenes.lua` |
 | 套娃第一层护甲剥落后换形，换形保留位置与所属波次 | `world` 的伤害结算 / `Actors:zombie_actor` / `assets.level_need` | `tests/mechanics_projectiles.lua` / `tests/stream.lua` |
-| 一次性植物效果族（78 株：bomb/row/global/freeze/chew/squash/mine/pull/charm/sun） | `traits.lua` + `world.trigger_instant` / `update_effect_plant` | `tests/mechanics_instant.lua` / `make audit-mechanics` |
+| 一次性植物效果族（77 株，包括整行、全场、冻结、吞噬、跳砸和地雷） | `traits.lua` + `world.trigger_instant` / `update_effect_plant` | `tests/mechanics_instant.lua` / `make audit-mechanics` |
+| 莲花云杉留场蓄能，达到 5 层发射等级 1 冰弹，消耗蓄能治疗；超级小松炉按 3 秒周期提供充能 | `world.update_lotus_spruce` / `world.update_furnace` | `tests/mechanics_cold.lua` |
 | 弹道族（pea/snow/lob/fume/star/multi/split/homing/spike/cannon） | `traits.lua` + `world.fire_projectile` / `update_projectiles` | `tests/mechanics_projectiles.lua` |
 | 植物 tag：磁力/魅惑/召唤/反伤/治疗/亡语/战吼/大招/防空/控制 | `traits.lua` + `units.lua` + `world` | `tests/mechanics_tags.lua` |
 | 僵尸 tag：铁器/召唤/亡语/玩偶匣/樱桃爆炸/暴怒/沉默 | `traits.lua` + `units.lua` + `world` | `tests/mechanics_tags.lua` |

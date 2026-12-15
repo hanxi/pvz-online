@@ -1592,6 +1592,8 @@ function World:fertilizer_candidate(col, row)
 			or (plant.doom_fume_ready_at or 0) > self.time + 1e-9
 			or (Rules.furnace.melt_range[plant.kind]
 				and (plant.furnace_melt_left or Rules.furnace.melt_interval) > 0.5 + 1e-9)
+			or (plant.kind == "LotusSpruce"
+				and (plant.lotus_charge_left or Rules.lotus_spruce.charge_interval) > 0.5 + 1e-9)
 			or (plant.kind == "SunSeaShroom" and (plant.sun_sea_stage or 1) < 3)
 			or (plant.kind == "SunShroom" and not plant.sun_shroom_mature)
 			or can_fertilize_cattail(self, plant)
@@ -1634,6 +1636,9 @@ function World:apply_fertilizer(top)
 		end
 		if Rules.furnace.melt_range[plant.kind] then
 			plant.furnace_melt_left = math.min(plant.furnace_melt_left or Rules.furnace.melt_interval, max_delay)
+		end
+		if plant.kind == "LotusSpruce" then
+			plant.lotus_charge_left = math.min(plant.lotus_charge_left or Rules.lotus_spruce.charge_interval, max_delay)
 		end
 		if plant.kind == "SunSeaShroom" and (plant.sun_sea_stage or 1) < 3 then
 			plant.sun_sea_growth_left = math.min(plant.sun_sea_growth_left or Rules.sun_sea_shroom.growth[1], max_delay)
@@ -2456,10 +2461,11 @@ local function submerged(self, zombie)
 	return zombie.kind == "SnorkleZombie" and not zombie.snorkel_exposed and snorkel_in_water(self, zombie)
 end
 
-local function apply_cold(zombie, seconds, projectile_hit)
+local function apply_cold(zombie, seconds, projectile_hit, level)
 	if zombie.state == "die" or zombie.underground and not zombie.miner_phase
 		or zombie.scholar_roar_left or Rules.zombies[zombie.kind].ice_rider
-		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie" or zombie.kind == "SnowDrownZombie"
+		or zombie.kind == "IronGargantuar"
+		or (level or 0) < 1 and (zombie.kind == "TallIceNutZombie" or zombie.kind == "SnowDrownZombie")
 		or projectile_hit and World.scholar_protected(zombie) then
 		return
 	end
@@ -2532,7 +2538,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if World.scholar_protected(zombie) then
 		bypass_second = false
 	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom"
-		or reason == "melon" or reason == "melon_splash" or reason == "super_cherry" then
+		or reason == "melon" or reason == "melon_splash" or reason == "super_cherry" or reason == "lotus_spruce" then
 		-- 二类护甲和后方的本体路径分别接收完整伤害。
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
 		bypass_second = bypass_second or reason == "mine"
@@ -2685,24 +2691,25 @@ local function thaw_zombie(zombie)
 	zombie.cold = false
 end
 
-local function freeze_zombie(self, zombie, seconds)
+local function freeze_zombie(self, zombie, seconds, level)
 	if zombie.kind == "PogoZombie" and (zombie.metal or zombie.pogo_headless) then
 		apply_cold(zombie, 15)
 		return
 	end
 	if zombie.state == "die" or zombie.underground and not zombie.miner_phase or zombie.scholar_roar_left
 		or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "KirovZombie"
-		or zombie.kind == "IronGargantuar" or zombie.kind == "TallIceNutZombie" or zombie.kind == "SnowDrownZombie"
+		or zombie.kind == "IronGargantuar"
+		or (level or 0) < 1 and (zombie.kind == "TallIceNutZombie" or zombie.kind == "SnowDrownZombie")
 		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
 	end
 	if zombie.state == "thrown" or zombie.pole_jump_time or zombie.whale_jump then
-		apply_cold(zombie, COLD_TIME)
+		apply_cold(zombie, COLD_TIME, nil, level)
 		return
 	end
 	local duration = seconds or FREEZE_TIME
 	zombie.freeze_timer = math.max(zombie.freeze_timer or 0, duration)
-	apply_cold(zombie, duration + COLD_TIME)
+	apply_cold(zombie, duration + COLD_TIME, nil, level)
 	emit(self, { type = "freeze", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
 end
 
@@ -5630,6 +5637,8 @@ function World:update_plant_tags(plant, def, dt)
 	end
 	if Rules.furnace.melt_range[plant.kind] then
 		self:update_furnace(plant, dt)
+	elseif plant.kind == "LotusSpruce" then
+		self:update_lotus_spruce(plant, def, dt)
 	elseif def.heal then
 		plant.heal_timer = (plant.heal_timer or 3) - dt
 		if plant.heal_timer <= 0 then
@@ -5683,6 +5692,14 @@ function World:update_furnace(plant, dt)
 				end
 			end
 		end
+		if plant.kind == "SuperFurnace" then
+			for _, nearby in ipairs(self.plants) do
+				if nearby.kind == "LotusSpruce" and not nearby._removed and nearby.hp > 0
+					and math.abs(nearby.col - plant.col) <= range and math.abs(nearby.row - plant.row) <= range then
+					self:charge_lotus_spruce(nearby)
+				end
+			end
+		end
 	end
 	if plant.kind ~= "SuperFurnace" then return end
 	if plant.furnace_shot_left then
@@ -5701,18 +5718,77 @@ function World:update_furnace(plant, dt)
 	end
 end
 
+function World:heal_nearby(col, row, amount)
+	for _, plant in ipairs(self.plants) do
+		if not plant._removed and plant.hp > 0 and plant.hp < plant.max_hp
+			and math.abs(plant.col - col) <= 1 and math.abs(plant.row - row) <= 1 then
+			plant.hp = math.min(plant.max_hp, plant.hp + amount)
+			emit(self, { type = "heal", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
+		end
+	end
+end
+
 function World:update_furnace_heals()
 	for i = #self.furnace_heals, 1, -1 do
 		local heal = self.furnace_heals[i]
 		if self.time + 1e-9 >= heal.at then
 			table.remove(self.furnace_heals, i)
-			for _, plant in ipairs(self.plants) do
-				if not plant._removed and plant.hp > 0 and plant.hp < plant.max_hp
-					and math.abs(plant.col - heal.col) <= 1 and math.abs(plant.row - heal.row) <= 1 then
-					plant.hp = math.min(plant.max_hp, plant.hp + Rules.furnace.heal_amount)
-					emit(self, { type = "heal", kind = plant.kind, row = plant.row, x = plant.x, y = plant.y })
-				end
-			end
+			self:heal_nearby(heal.col, heal.row, Rules.furnace.heal_amount)
+		end
+	end
+end
+
+function World:charge_lotus_spruce(plant)
+	local spec = Rules.lotus_spruce
+	plant.lotus_charge = (plant.lotus_charge or 0) + 1
+	if plant.lotus_charge >= spec.wake_charge and not plant.lotus_awake then
+		plant.lotus_awake = true
+		plant.lotus_shot_at = self.time + spec.release
+	end
+end
+
+function World:update_lotus_spruce(plant, def, dt)
+	local spec = Rules.lotus_spruce
+	plant.lotus_charge_left = (plant.lotus_charge_left or spec.charge_interval) - dt
+	if plant.lotus_charge_left <= 1e-9 then
+		plant.lotus_charge_left = spec.charge_interval
+		self:charge_lotus_spruce(plant)
+	end
+	if plant.lotus_shot_at and self.time + 1e-9 >= plant.lotus_shot_at then
+		plant.lotus_shot_at = nil
+		local board = self.board
+		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+		local x = plant.x + spec.muzzle_x * ux
+		local y = plant.y - spec.muzzle_y * uy + board:slope_offset(plant.x) - board:slope_offset(x)
+		self.projectiles[#self.projectiles + 1] = {
+			id = self.next_id, kind = "lotus_spruce", row = plant.row, x = x, y = y, dmg = def.dmg,
+			flat_speed = spec.speed * ux, contact_y = board:physics_y(plant.x, plant.y) - spec.muzzle_y * uy,
+			roof_height = board.key == "Roof" and spec.muzzle_y or nil,
+		}
+		self.next_id = self.next_id + 1
+	end
+	if plant.lotus_awake then
+		plant.lotus_heal_left = (plant.lotus_heal_left or 0) - dt
+		if plant.lotus_heal_left <= 1e-9 then
+			plant.lotus_heal_left = spec.heal_interval
+			self:heal_nearby(plant.col, plant.row, spec.heal_amount)
+			plant.lotus_charge = plant.lotus_charge - 1
+			if plant.lotus_charge == 0 then plant.lotus_awake = nil end
+		end
+	end
+end
+
+function World:hit_lotus_spruce(projectile, x)
+	local spec, board = Rules.lotus_spruce, self.board
+	local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+	for i = 1, #self.zombies do
+		local zombie = self.zombies[i]
+		if math.abs(zombie.row - projectile.row) <= 1 and flat_target(self, zombie)
+			and circle_overlaps_box(x, projectile.contact_y, ux, uy, spec.splash_radius ^ 2,
+				self:zombie_collision_box(zombie)) then
+			apply_cold(zombie, spec.cold_time, nil, spec.cold_level)
+			freeze_zombie(self, zombie, spec.freeze_time, spec.cold_level)
+			damage_zombie(self, zombie, projectile.dmg, projectile.kind, true)
 		end
 	end
 end
@@ -7718,6 +7794,8 @@ function World:update_projectiles(dt)
 				end
 				if p.kind == "firepea" then
 					hit_firepea(self, p, hit)
+				elseif p.kind == "lotus_spruce" then
+					self:hit_lotus_spruce(p, end_x)
 				elseif p.kind == "kelp" then
 					self:hit_kelp(p, hit)
 				elseif p.splash then
@@ -7766,6 +7844,7 @@ function World:update_projectiles(dt)
 				p.dir = 1
 			elseif landed or (p.end_x and p.x >= p.end_x) or p.x > self.board.right + 80
 				or (not p.rebound and p.x < self.board.left - 80) then
+				if landed and p.kind == "lotus_spruce" then self:hit_lotus_spruce(p, p.x) end
 				if p.sun_on_hit then
 					self:spawn_projectile_sun(p)
 				end
@@ -9747,6 +9826,13 @@ function World:hash()
 			mix(q(p.furnace_melt_left))
 			mix(q(p.furnace_heal_left))
 			mix(p.furnace_shot_left and q(p.furnace_shot_left) + 1 or 0)
+		end
+		if p.kind == "LotusSpruce" then
+			mix(p.lotus_charge or 0)
+			mix(q(p.lotus_charge_left))
+			mix(q(p.lotus_heal_left))
+			mix(q(p.lotus_shot_at))
+			mix(p.lotus_awake and 1 or 0)
 		end
 		if self.sun_rng and p.production_timer then
 			mix(q(p.production_timer))

@@ -348,6 +348,12 @@ Rules.furnace = {
 	melt_range = { PineFurnace = 0, SuperFurnace = 1 },
 	heal_interval = 15, heal_release = 17 / 60, heal_landing = 0.94, heal_amount = 50,
 }
+Rules.lotus_spruce = {
+	charge_interval = 10, wake_charge = 5, heal_interval = 1, heal_amount = 50,
+	-- 控制器 6707 的 recover 片段第 90 帧触发，枪口相对 Shadow。
+	release = 1.5, muzzle_x = 0.6516825, muzzle_y = 0.6856782, speed = 12,
+	splash_radius = 2, cold_level = 1, cold_time = 15, freeze_time = 4,
+}
 Rules.trident_giant = {
 	-- 控制器 6942 的投掷以 1.2 倍速播放，砸击以 0.9 倍速播放。
 	release = 125 / 60 / 1.2, exit = 172 / 60 * 0.91176468 / 1.2,
@@ -629,6 +635,7 @@ do
 		pea = pea, firepea = pea, sun_pea = pea,
 		snow = { 0.32 * 1.5062028, 0.430962 * 1.5062028, -0.080481 * 1.5062028 },
 		cherry = { 2.13 * 0.2, 1.931210 * 0.2, -0.025605 * 0.2 },
+		lotus_spruce = { 0.4316392, 0.405975, 0 },
 	}
 end
 -- Board.SetBoundaries：左界 -10、首列中心 -4.8、列距 1.35 Unity 单位。
