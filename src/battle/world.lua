@@ -2199,14 +2199,23 @@ local function blocks_vault(plant)
 	return false
 end
 
+function World.umbrella_active(plant)
+	return not plant.asleep and not plant.snow_frozen_left
+end
+
 local function umbrella_for(self, col, row)
 	-- 投掷物和蹦极共用原版三乘三查询，先遍历列，再遍历每列的行。
 	for c = math.max(1, col - 1), math.min(self.board.cols, col + 1) do
 		for r = math.max(1, row - 1), math.min(self.board.rows, row + 1) do
 			local plant = self:plant_at(c, r)
 			while plant do
-				if Rules.plants[plant.kind].umbrella and plant.hp > 0 and not plant.asleep then
-					return plant
+				if plant.hp > 0 then
+					if Rules.plants[plant.kind].umbrella and World.umbrella_active(plant) then
+						return plant
+					end
+					if plant.kind == "BloverUmbrella" and c == col and r == row then
+						return plant
+					end
 				end
 				plant = plant.on
 			end
@@ -7001,6 +7010,12 @@ local function basketball_impact(self, p, target)
 				self:remove_plant(umbrella, "zombie_damage")
 			end
 		end
+		if umbrella.kind == "BloverUmbrella" then
+			-- 浮空伞直接改速度，弹体从接触时刻起停止碰撞。
+			p.vx, p.vy = p.vx * 2, -p.vy
+			p.reflect_wait, p.arc_target = 0, nil
+			return true
+		end
 		if returns_melon then
 			-- 原版在接触点生成一个西瓜，反转两轴速度并保留抛投移动方式。
 			p.kind, p.dmg = "melon", Rules.plants[umbrella.kind].dmg * (pot and 2 or 1)
@@ -7913,7 +7928,7 @@ function World:update_projectiles(dt)
 					local plant = row[j]
 					if plant.hp > 0 and targetable(plant) and not Rules.plants[plant.kind].low_profile then
 						local x, half_width, aligned = plant.x, 26, true
-						if box and Rules.umbrella_rebound.kinds[plant.kind] then
+						if box and (Rules.umbrella_rebound.kinds[plant.kind] or plant.kind == "BloverUmbrella") then
 							local cx, cy, hw, hh = self:plant_collision_box(plant)
 							local unit = self.board.cw / 1.35
 							local vertical = self.board.ch / self.board:unity_row_height()
@@ -7996,7 +8011,7 @@ function World:update_projectiles(dt)
 				if shell and shell.hp > 0 and targetable(shell) and not Rules.plants[shell.kind].low_profile then
 					hit = shell
 				end
-				if Rules.umbrella_rebound.kinds[hit.kind] and not hit.asleep then
+				if Rules.umbrella_rebound.kinds[hit.kind] and World.umbrella_active(hit) then
 					p.x = dir * math.max(start_x * dir, hit_edge)
 					self:rebound_flat_shot(p, hit)
 					goto next_projectile

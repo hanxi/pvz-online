@@ -2879,6 +2879,155 @@ do
 		left.anim == "block" and upper.anim == "idle" and not nut._removed)
 end
 
+H.section("浮空保护伞与冻结拦截")
+do
+	local w = world()
+	local sunflower = w:place_preplant { id = "SunFlower", col = 3, row = 3 }
+	local floating = w:place_preplant { id = "BloverUmbrella", col = 3, row = 3 }
+	local shooter = z(w, "PeaShooterZombie", 3, 8)
+	w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
+	w:update_projectiles(1.3)
+	H.check("僵尸的平射豌豆从浮空伞下方通过并击中向日葵",
+		floating.hp == floating.max_hp and sunflower.hp == sunflower.max_hp - 20 and #w.projectiles == 0)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local floating = w:place_preplant { id = "BloverUmbrella", col = 3, row = 3 }
+	z(w, "CatapultZombie", 3, 9)
+	step_catapult(w, 64)
+	local shot = assert(w.projectiles[1])
+	local vx = shot.vx
+	for _ = 1, 145 do
+		w:update_projectiles(1 / 60)
+		if shot.reflect_wait or #w.projectiles == 0 then break end
+	end
+	H.check("浮空伞拦下同格篮球，接触即反向上抛且不扣韧性",
+		w.projectiles[1] == shot and shot.reflect_wait == 0 and shot.vx == 2 * vx and shot.vy < 0
+		and floating.hp == 300 and nut.hp == nut.max_hp)
+
+	local bungi = z(w, "BungiZombie", 3, 3)
+	bungi.bungi_col, bungi.bungi_timer = 3, 0.8
+	w:update_zombies(0.8)
+	H.check("浮空伞弹走同格蹦极并保留植物", not nut._removed and floating.hp == 300)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local across = w:place_preplant { id = "BloverUmbrella", col = 3, row = 2 }
+	local along = w:place_preplant { id = "BloverUmbrella", col = 4, row = 3 }
+	z(w, "CatapultZombie", 3, 9)
+	step_catapult(w, 64)
+	w:update_projectiles(2.3)
+	H.check("相邻行列的浮空伞均不替坚果挡球", nut.hp == nut.max_hp - 60
+		and across.anim == "idle" and along.anim == "idle" and #w.projectiles == 0)
+	local bungi = z(w, "BungiZombie", 3, 3)
+	bungi.bungi_col, bungi.bungi_timer = 3, 0.8
+	w:update_zombies(0.8)
+	H.check("蹦极仍能带走相邻浮空伞覆盖不到的坚果", nut._removed)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local floating = w:place_preplant { id = "BloverUmbrella", col = 3, row = 3 }
+	local neighbor = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+	local truck = z(w, "CherryCatapultZombie", 3, 9)
+	truck.basketballs = 20
+	for fire = 1, 3 do
+		step_catapult(w, fire == 1 and 64 or 121)
+		w:update_projectiles(3.4)
+		H.check("浮空伞挡第 " .. fire .. " 枚樱桃时自损 100，同格和邻格无伤",
+			floating.hp == 300 - 100 * fire and (floating._removed == true) == (fire == 3)
+			and nut.hp == nut.max_hp and neighbor.hp == neighbor.max_hp)
+	end
+	step_catapult(w, 121)
+	w:update_projectiles(3.4)
+	H.eq("浮空伞用尽韧性后，下一枚樱桃直击原本受保护的坚果", nut.hp, nut.max_hp - 1000)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local target = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local umbrella = w:place_preplant { id = "MelonUmbrella", col = 3, row = 2 }
+	z(w, "CatapultZombie", 3, 9)
+	w:hit_snowball_plant({ dmg = 20 }, umbrella)
+	step_catapult(w, 64)
+	w:update_projectiles(2.3)
+	H.check("白雪球冻结期间普通伞不拦投掷物", umbrella.snow_frozen_left and not umbrella.umbrella_energy
+		and target.hp == target.max_hp - 60 and #w.projectiles == 0)
+	local bungi = z(w, "BungiZombie", 3, 3)
+	bungi.bungi_col, bungi.bungi_timer = 3, 0.8
+	w:update_zombies(0.8)
+	H.check("冻结期间普通伞不拦蹦极", target._removed and umbrella.anim == "idle")
+	target = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	w:update_plants(5)
+	step_catapult(w, 211)
+	w:update_projectiles(2.3)
+	H.check("自然解冻后普通伞继续接弹和储能", not umbrella.snow_frozen_left
+		and umbrella.umbrella_energy == 60 and target.hp == target.max_hp)
+end
+
+do
+	local w = world()
+	local umbrella = w:place_preplant { id = "MelonUmbrella", col = 3, row = 3 }
+	local shooter = z(w, "PeaShooterZombie", 3, 8)
+	w:hit_snowball_plant({ dmg = 20 }, umbrella)
+	w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
+	w:update_projectiles(1.3)
+	H.check("冻结的西瓜伞直接承受平射 20 点且无储能", umbrella.hp == umbrella.max_hp - 40
+		and not umbrella.umbrella_energy and #w.projectiles == 0)
+	w:update_plants(5)
+	w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
+	w:update_projectiles(1.3)
+	H.check("解冻恢复平射反弹与储能", umbrella.hp == umbrella.max_hp - 40
+		and umbrella.umbrella_energy == 20 and w.projectiles[1] and w.projectiles[1].dir == 1)
+end
+
+for _, case in ipairs({
+	{ id = 1204, wave = 4, kind = "CatapultZombie", col = 1, from = 4 },
+	{ id = 1358, wave = 10, kind = "CatapultZombie", col = 1 },
+	{ id = 1438, wave = 7, kind = "CherryCatapultZombie", col = 2, from = 1 },
+}) do
+	local Build, World = require "src.modes.build", require "src.battle.world"
+	local level = assert(Build.plan(case.id, 42))
+	local w = World.new(level)
+	w:spawn_wave(assert(level.waves[case.wave]))
+	local vehicle
+	for _, zombie in ipairs(w.zombies) do
+		if zombie.kind == case.kind then
+			vehicle = zombie
+			break
+		end
+	end
+	local row = assert(vehicle, "配置波次缺少对应投篮车").row
+	if case.from then
+		H.check("挑战 " .. case.id .. " 正常落卡并用手套把浮空伞移到投篮车同行后排",
+			w:plant(case.col, row, "SunFlower") and w:move_plant(case.from, row, case.col, row))
+	end
+	local cherry = case.kind == "CherryCatapultZombie"
+	local shot_kind = cherry and "cherry_basketball" or "basketball"
+	local top = assert(w:plant_at(case.col, row))
+	local sun, floating = case.from and top.on or top, case.from and top or top.on
+	local reflection, before_hp, before_umbrella_hp
+	for _ = 1, cherry and 1500 or 480 do
+		before_hp, before_umbrella_hp = sun.hp, floating.hp
+		w:tick(1 / 60)
+		for _, shot in ipairs(w.projectiles) do
+			if shot.kind == shot_kind and shot.row == row and shot.reflect_wait == 0 then
+				reflection = shot
+				break
+			end
+		end
+		if reflection then break end
+	end
+	H.check("挑战 " .. case.id .. " 浮空伞从原波次接弹并保护同格阳光植物",
+		reflection and sun.hp == before_hp and floating.kind == "BloverUmbrella"
+		and floating.hp == before_umbrella_hp - (cherry and 100 or 0))
+end
+
 for _, cherry in ipairs({ false, true }) do
 	local w = H.world { scene = "Roof", hp_mult = 4 }
 	if cherry then w:place_preplant { id = "UmbrellaPot", col = 4, row = 2 } end

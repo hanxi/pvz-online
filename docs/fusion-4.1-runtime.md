@@ -756,7 +756,8 @@ Lua 按棋盘接触范围触发加速，以已有步态表现位移。标准体�
 首周目为五行十列白天屋顶，300 起始阳光和 3000 起始钱币，战前选卡，首通解锁金盏花。`WaveManager.InitAdvWave` 的表项为 30。`InitZombieList.AdvantureZombieTypeSpawn`（`0x2436e68–0x2436f10`，共享尾段 `0x2437284`）登记 0、2、45、31、40，即普僵、路障、蹦极、投篮车、机械保龄球。屋顶通用初始化放置 15 个花盆，`TutorManager.Update` 对 41 走默认返回。MuMu 首周目选卡显示 300 阳光，预览上述五种敌人，叶子保护伞可带入。实战开场 15 个花盆，首个普僵出现时进度条为三旗。Lua 每行预置三个花盆，首波等 15 秒，首周目和后续周目分别生成 30、40 波。 [第 41 关](https://wiki.biligame.com/pvzrh/冒险模式_第41关)
 
 - 普通叶子保护伞的配表为 100 阳光、7.5 秒冷却、1000 韧性。`Bullet.Blocked`（`0x26afbac–0x26afbc0`）以被击中的植物为中心调用 `Lawnf.Get3x3Plants`。三乘三查询在 `0x245e810–0x245e8fc` 先按列递增，再按行递增。`Bullet.Blocked` 与 `BungiZombie.FindUmbrella`（`0x2259f08`）都使用列表中第一把可拦截的保护伞。Lua 复用该顺序。拦截普通篮球消耗 0 韧性，蹦极在抓取前走 `BlockBungi`。 [叶子保护伞](https://wiki.biligame.com/pvzrh/叶子保护伞)
-- 浮空保护伞使用同格条件。`Bullet.Blocked`（`0x26afc50–0x26afc74`）与 `BungiZombie.FindUmbrella`（`0x2259fa0–0x2259fcc`）分别核对受击植物格和蹦极标靶格。`BloverUmbrella.Block`（`0x2118f44–0x2119004`）把弹体命中计数置为上限，立刻将水平速度乘二、垂直速度取反。普通篮球拦截无自损，爆炸樱桃消耗浮空伞 100 韧性。233 号黑盒弹先调用 `SetEffect(Curse, 1, 10)`，再走同一伤害入口。Lua 尚缺这个独立的同格拦截入口，挑战 `1204`、`1358`、`1438` 都预置浮空伞并派出投篮车。 [浮空保护伞](https://wiki.biligame.com/pvzrh/浮空保护伞)
+- 浮空保护伞使用同格条件。`Bullet.Blocked`（`0x26afc50–0x26afc74`）与 `BungiZombie.FindUmbrella`（`0x2259fa0–0x2259fcc`）分别核对受击植物格和蹦极标靶格。`BloverUmbrella.Block`（`0x2118f44–0x2119004`）把弹体命中计数置为上限，立刻将水平速度乘二、垂直速度取反。普通篮球拦截无自损，爆炸樱桃消耗浮空伞 100 韧性。满韧性 300 的浮空伞可挡三枚，拦下的樱桃在同格和邻格均不造成爆炸伤害。Lua 在挑战 `1204`、`1438` 通过正常落卡、手套移伞和原波次验证，在 `1358` 验证预置的同格阳光菇。APK 的 233 号黑盒弹另先调用 `SetEffect(Curse, 1, 10)`，Lua 当前的玩偶匣路径还未接入这种弹。 [浮空保护伞](https://wiki.biligame.com/pvzrh/浮空保护伞) · [弹道回归](../tests/mechanics_projectiles.lua)
+- 浮空伞预制体 `51088` 的 `BoxCollider2D`（`129200`）以 `Shadow` 为基准，中心约在横向 −0.067177、竖向 1.202434 Unity 单位处，宽 0.930542、高 0.602571。待机与挡弹片段中该碰撞框高度固定。Lua 的平射命中使用此框，普通僵尸豌豆从伞下飞过，可击中同格地面植物。
 - `Umbrellaleaf.Block`（`0x21a20f8–0x21a2150`）先禁用篮球碰撞器，再启动 `DelayBlock`。 `DelayBlock.MoveNext`（`0x21a2540`）等待 2.5 个固定物理帧。APK 的 `TimeManager` 给出每帧 0.02 秒，因此反弹的等待阈值为 0.05 秒。之后把篮球的水平速度翻倍、垂直速度反向（`0x21a25f0–0x21a2610`）。Lua 在约定落点拦截，按 60 Hz 推进反弹。球保持纯视觉运动，飞出棋盘边界或再次落地时清除。
 - 普通保护伞预制体 130063 使用控制器 6803，`block` 片段 5023 在第 0 帧触发 `BlockStart`，第 45 帧（0.75 秒）触发 `BlockOver` 和 `AllBlockOver`。后者清除 `blocking` 状态（`0x21a252c`）。收伞后恢复触发撑伞动作，持续拦截期间的篮球照常结算。Lua 骨架和拦截逻辑共用 0.75 秒撑伞进度。
 - 坚果保护伞在 4.1 配表中的韧性为 4000，基础费用为 150 阳光，带坚果和保护伞两个分类。APK 的 `NutUmbrellaPrefab`（pathId 41763）绑定 `NutUmbrella`（组件 pathId 208392），它沿用 `CornUmbrella` 的触发和范围。`MachineNutZombie.KnockBack`（`0x22847d0–0x22847ec`）收到保护伞传入的击退方向后，将横移速度清零。Lua 在撞到伞或被击退时均保留停滚状态。 [保护伞接触与击退](#保护伞接触与击退) · [坚果保护伞](https://wiki.biligame.com/pvzrh/坚果保护伞)
@@ -982,7 +983,7 @@ Lua 的投掷直击、溅射和骨架定位使用同一份实时 `Shadow` 高度
 
 Lua 复用西瓜投掷物的碰撞和溅射，回归从投篮车正常出手验证两个伤害档位均能命中原投篮车。平射仍用当前枪口坐标，接触与击退采用固定步长和现有僵尸碰撞框。敌方白雪球在 4.1 以 101 号弹、移动方式 8 出手（`0x2293a94–0x2293ab0`），`Bullet.Blocked`（`0x26afb90–0x26afba4`）直接排除它和 143 号冰剑。白雪球不会触发叶伞拦截或西瓜伞反投，继续按直接命中与范围冻结结算。旅行词条、其他特殊弹种和动态碰撞框仍待核对。 [弹道与反弹回归](../tests/mechanics_projectiles.lua)
 
-`<TryBeDisable>d__115.MoveNext`（`0x20e2db4–0x20e2dc4`）把受攻击冻结的植物动画速率设为零。`Bullet.Blocked`（`0x26afc38–0x26afc4c`）与 `BungiZombie.FindUmbrella`（`0x2259f88–0x2259f9c`）跳过速率为零的普通伞类，`Bullet.CheckPlant`（`0x26af974–0x26af988`）只对速率非零的伞检查平射反弹。Lua 的伞类冻结期间仍可能拦截，这条状态判定待接入。
+`<TryBeDisable>d__115.MoveNext`（`0x20e2db4–0x20e2dc4`）把受攻击冻结的植物动画速率设为零。`Bullet.Blocked`（`0x26afc38–0x26afc4c`）与 `BungiZombie.FindUmbrella`（`0x2259f88–0x2259f9c`）跳过速率为零的普通伞类，`Bullet.CheckPlant`（`0x26af974–0x26af988`）只对速率非零的伞检查平射反弹。Lua 通过白雪球命中触发冻结，冻结期间普通伞停止拦截敌方投掷弹、蹦极和平射弹，自然解冻后恢复接弹和储能。 [弹道回归](../tests/mechanics_projectiles.lua)
 
 ### 大嘴花的索敌与吞咽
 
