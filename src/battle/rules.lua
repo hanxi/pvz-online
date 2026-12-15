@@ -213,8 +213,14 @@ Rules.catapult = {
 	start_offset = 0.35 / 1.35,
 }
 Rules.threepeater = { release = 0.5 / 1.1, extra = 0.2, shoot_exit = 0.75 / 1.1 }
--- 两种基础豌豆的片段在第 40 帧出弹，常速播放倍率为 2。
-Rules.basic_pea_release = { PeaShooter = 20 / 60, SnowPea = 20 / 60, SnowPeaShooter = 20 / 60 }
+do
+	-- 等到动画回调时才出弹。片段事件已按常速播放倍率换算为逻辑帧。
+	local single = { 20 }
+	Rules.pea_shot_frames = {
+		PeaShooter = single, SnowPea = single, SnowPeaShooter = single, PeaSunflower = single,
+		DoubleShooter = { 16, 32 }, SplitPea = { 20, 30 }, GatlingPea = { 20, 30, 40, 50 },
+	}
+end
 
 do
 	local air_speed = 0.9

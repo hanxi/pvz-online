@@ -51,7 +51,6 @@ local TORCH_PEAS = {
 	PeaShooter = true, ThreePeater = true, DoubleShooter = true, GatlingPea = true,
 	SplitPea = true, SnowPea = true, PeaSunflower = true, DarkThreePeater = true,
 }
-local PEA_VOLLEY = { DoubleShooter = 2, GatlingPea = 4 }
 
 local function lower(s)
 	return type(s) == "string" and string.lower(s) or ""
@@ -332,7 +331,7 @@ function World:init_sun_production(plant)
 end
 
 function World:initial_plant_attack_timer(kind, def)
-	if Rules.basic_pea_release[kind] then
+	if Rules.pea_shot_frames[kind] then
 		return def.interval * (0.2 + (self.plant_shoot_rng(601) - 1) / 1000)
 	end
 	return def.first or def.interval or 0
@@ -3103,6 +3102,23 @@ local function target_in_row(self, row, x, def, min_x)
 	return false
 end
 
+function World:pea_has_target(plant, def)
+	-- 平射和投手的默认右边界来自同一块棋盘。
+	local max_x = self:thrower_vision_x()
+	local sight = flat_range(self, plant.x, def, def.sight_cells or def.range_cells, false)
+	if sight then
+		max_x = math.min(max_x, plant.x + self.board.cw * sight)
+	end
+	for _, zombie in ipairs(self.zombies) do
+		if zombie.row == plant.row and zombie.x < max_x
+			and (plant.kind == "SplitPea" or zombie.x > plant.x)
+			and flat_target(self, zombie, def.air_target) then
+			return true
+		end
+	end
+	return false
+end
+
 local function target_anywhere(self, def)
 	for _, z in ipairs(self.zombies) do
 		if flat_target(self, z, def.air_target) then
@@ -4809,7 +4825,7 @@ local function gloom_pulse(self, plant, def)
 end
 
 -- 射手开火：按 projectile 族生成子弹，或直接结算喷菇/地刺。
-function World:fire_projectile(plant, def, phase)
+function World:fire_projectile(plant, def, phase, pea_shot)
 	local proj = def.projectile or "pea"
 	local mx, my = muzzle_at(self, plant, def)
 	local kind = plant.kind == "Threekelp" and "kelp" or plant.kind == "CherrySplit" and "cherry"
@@ -4865,7 +4881,21 @@ function World:fire_projectile(plant, def, phase)
 	end
 
 	local fired, shot_anim = false, "shoot"
-	if plant.kind == "GloomShroom" then
+	if Rules.pea_shot_frames[plant.kind] then
+		if phase == "pea_release" or self:pea_has_target(plant, def) then
+			if plant.kind == "SplitPea" then
+				if pea_shot ~= 2 then add(plant.row) end
+				fired = add(plant.row, { x = plant.x, dir = -1, rebound = true }) ~= nil
+			else
+				local shot = add(plant.row)
+				if shot and plant.kind == "PeaSunflower" then
+					plant.sun_shots = ((plant.sun_shots or 0) + 1) % 3
+					shot.sun_on_hit = plant.sun_shots == 0
+				end
+				fired = shot ~= nil
+			end
+		end
+	elseif plant.kind == "GloomShroom" then
 		for _, zombie in ipairs(self.zombies) do
 			if gloom_target(self, plant, zombie) then
 				plant.gloom_left = 4
@@ -5111,7 +5141,7 @@ function World:fire_projectile(plant, def, phase)
 		if front then
 			fired = add(plant.row, { dir = 1 }) ~= nil
 		end
-		if (plant.kind == "SplitPea" or plant.kind == "CherrySplit") and (front or back) then
+		if plant.kind == "CherrySplit" and (front or back) then
 			-- 两发向后的豌豆可以在画面左侧折回，有机会再次经过正面。
 			add(plant.row, { x = plant.x, dir = -1, rebound = true })
 			add(plant.row, { x = plant.x + 18, dir = -1, rebound = true })
@@ -5133,20 +5163,13 @@ function World:fire_projectile(plant, def, phase)
 		end
 	else
 		-- 直线射手：本行前方必须有目标。
-		if phase == "pea_release" or target_in_row(self, plant.row, plant.x, def) then
-			for shot = 1, PEA_VOLLEY[plant.kind] or 1 do
-				local p = add(plant.row, { x_offset = -18 * (shot - 1) })
-				if p and plant.kind == "PeaSunflower" then
-					plant.sun_shots = ((plant.sun_shots or 0) + 1) % 3
-					p.sun_on_hit = plant.sun_shots == 0
-				end
-				fired = p ~= nil or fired
-			end
+		if target_in_row(self, plant.row, plant.x, def) then
+			fired = add(plant.row) ~= nil
 		end
 	end
 
 	if fired then
-		if phase ~= "lob_release" then
+		if phase ~= "lob_release" and (not pea_shot or pea_shot == 1) then
 			plant.anim = shot_anim
 			plant.anim_timer = plant.kind == "GloomShroom" and def.interval or 0.5
 		end
@@ -5926,20 +5949,23 @@ do
 	end
 end
 
-function World:update_basic_pea_shoot(plant, def, dt, release)
-	if plant.pea_release_left then
-		plant.pea_release_left = plant.pea_release_left - dt
-		if plant.pea_release_left <= 1e-9 then
-			plant.pea_release_left = nil
+function World:update_pea_shoot(plant, def, dt, frames)
+	local shot = plant.pea_shot_index
+	if shot then
+		local age = plant.pea_shot_age + dt * 60
+		while frames[shot] and age + 1e-9 >= frames[shot] do
 			-- 弹丸由出弹事件发射，这时起手时的目标可能已经退场。
-			self:fire_projectile(plant, def, "pea_release")
+			self:fire_projectile(plant, def, "pea_release", shot)
+			shot = shot + 1
 		end
+		plant.pea_shot_index = frames[shot] and shot or nil
+		plant.pea_shot_age = frames[shot] and age or nil
 	end
 	plant.timer = plant.timer - dt
 	if plant.timer <= 1e-9 then
 		plant.timer = def.interval * (0.95 + (self.plant_shoot_rng(1001) - 1) / 10000)
-		if target_in_row(self, plant.row, plant.x, def) then
-			plant.pea_release_left = release
+		if self:pea_has_target(plant, def) then
+			plant.pea_shot_index, plant.pea_shot_age = 1, 0
 		end
 	end
 end
@@ -5979,7 +6005,7 @@ function World:update_plants(dt)
 			end
 		end
 		local def = Rules.plants[plant.kind]
-		local pea_release = Rules.basic_pea_release[plant.kind]
+		local pea_shot_frames = Rules.pea_shot_frames[plant.kind]
 		local twin_marigold = plant.kind == "TwinMarigold"
 		local marigold = plant.kind == "Marigold" or twin_marigold
 		local produces_money = self.money and (marigold or plant.kind == "SilverPot" or plant.kind == "GoldPot")
@@ -6090,8 +6116,6 @@ function World:update_plants(dt)
 			if plant.timer <= 1e-9 and not plant.lantern_shot_at then
 				plant.timer = self:fire_projectile(plant, def, "windup") and def.interval or 0.2
 			end
-		elseif pea_release then
-			self:update_basic_pea_shoot(plant, def, dt, pea_release)
 		elseif def.projectile then
 			if plant.kind == "Threekelp" then
 				self:update_effect_plant(plant, def, dt)
@@ -6118,12 +6142,16 @@ function World:update_plants(dt)
 			if plant.anim == "scaredidle" then
 				plant.anim = "idle"
 			end
-			plant.timer = plant.timer - dt
-			if plant.timer <= 0 then
-				if self:fire_projectile(plant, def) then
-					plant.timer = def.interval
-				else
-					plant.timer = 0.2    -- 没目标时每 0.2s 再看一眼
+			if pea_shot_frames then
+				self:update_pea_shoot(plant, def, dt, pea_shot_frames)
+			else
+				plant.timer = plant.timer - dt
+				if plant.timer <= 0 then
+					if self:fire_projectile(plant, def) then
+						plant.timer = def.interval
+					else
+						plant.timer = 0.2    -- 没目标时每 0.2s 再看一眼
+					end
 				end
 			end
 		elseif def.sun and not self.iz and not produces_money and not plant.production_timer then
@@ -8962,9 +8990,10 @@ function World:hash()
 			mix(q(p.spike_attack_age))
 			mix(p.spike_attack_queued and 1 or 0)
 		end
-		if Rules.basic_pea_release[p.kind] then
+		if Rules.pea_shot_frames[p.kind] then
 			mix(q(p.timer))
-			mix(q(p.pea_release_left))
+			mix(p.pea_shot_index or 0)
+			mix(q(p.pea_shot_age))
 		elseif p.kind == "ThreePeater" then
 			mix(q(p.timer))
 			mix(q(p.threepeater_shot_at))

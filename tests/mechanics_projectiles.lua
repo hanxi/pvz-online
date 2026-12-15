@@ -203,11 +203,11 @@ for _, sample in ipairs({
 		and preplant.timer >= 0.3 - 1e-9 and preplant.timer <= 1.2 + 1e-9 and first ~= preplant.timer)
 	local start = math.ceil(first * 60 - 1e-9)
 	for _ = 1, start + 19 do H.tick_once(w) end
-	H.check(sample.plant .. " 起手后第 19 帧尚未出弹", plant.pea_release_left and #w.projectiles == 0)
+	H.check(sample.plant .. " 起手后第 19 帧尚未出弹", plant.pea_shot_index and #w.projectiles == 0)
 	target.charmed = true
 	H.tick_once(w)
 	H.check(sample.plant .. " 起手后的第 20 帧生成 20 伤害弹丸，目标退场也照常出弹",
-		not plant.pea_release_left and #w.projectiles == 1 and w.projectiles[1].kind == sample.shot
+		not plant.pea_shot_index and #w.projectiles == 1 and w.projectiles[1].kind == sample.shot
 		and w.projectiles[1].dmg == 20)
 end
 
@@ -218,17 +218,32 @@ do
 	for _ = 1, first do H.tick_once(w) end
 	local second = plant.timer
 	H.check("空行用 1.425–1.575 秒等待下一轮索敌", second >= 1.425 - 1e-9 and second <= 1.575 + 1e-9
-		and not plant.pea_release_left)
+		and not plant.pea_shot_index)
 	z(w, "NormalZombie", 3, 9)
 	local start = math.ceil(second * 60 - 1e-9)
 	for _ = 1, start - 1 do H.tick_once(w) end
-	H.check("上一轮空窗期间进入的目标要等本轮索敌", not plant.pea_release_left and #w.projectiles == 0)
+	H.check("上一轮空窗期间进入的目标要等本轮索敌", not plant.pea_shot_index and #w.projectiles == 0)
 	H.tick_once(w)
-	H.check("下一轮起手同时重抽攻击间隔", plant.pea_release_left
+	H.check("下一轮起手同时重抽攻击间隔", plant.pea_shot_index
 		and plant.timer >= 1.425 - 1e-9 and plant.timer <= 1.575 + 1e-9)
 	w:remove_plant(plant, "shovel")
 	H.tick(w, 20 / 60)
 	H.check("起手中的植株被铲除后不会再出弹", #w.projectiles == 0)
+end
+
+do
+	local w = world { "PeaShooter" }
+	local plant = H.plant(w, "PeaShooter", 2, 3)
+	local target = z(w, "NormalZombie", 3, 2)
+	w:update_plants(plant.timer)
+	H.check("普通豌豆拒绝轴点重合的僵尸", not plant.pea_shot_index)
+	local limit = w.board:col_center(w.board.cols + 2.35 / 1.35)
+	target.x = limit
+	w:update_plants(plant.timer)
+	H.check("普通豌豆拒绝正好位于末列中心右侧 2.35 单位的僵尸", not plant.pea_shot_index)
+	target.x = limit - 0.001
+	w:update_plants(plant.timer)
+	H.check("僵尸刚进入严格索敌上限内便能触发起手", plant.pea_shot_index == 1)
 end
 
 H.section("无目标不开火")
@@ -577,22 +592,40 @@ end
 
 H.section("入门豌豆融合的弹道")
 do
-	for _, spec in ipairs({ { "DoubleShooter", 2 }, { "GatlingPea", 4 } }) do
-		local w = world { spec[1] }
-		local plant = H.plant(w, spec[1], 3, 3)
+	for _, sample in ipairs({
+		{ kind = "DoubleShooter", frames = { 16, 32 } },
+		{ kind = "GatlingPea", frames = { 20, 30, 40, 50 } },
+	}) do
+		local w = world { sample.kind }
+		local plant = H.plant(w, sample.kind, 3, 3)
 		local zombie = z(w, "NormalZombie", 3, 7)
-		w:fire_projectile(plant, Rules.plants[spec[1]])
-		H.eq(spec[1] .. " 一轮连发数", #w.projectiles, spec[2])
+		local first = math.ceil(plant.timer * 60 - 1e-9)
+		for _ = 1, first do w:update_plants(1 / 60) end
+		local expected, exact = 0, #w.projectiles == 0
+		for frame = 1, sample.frames[#sample.frames] do
+			w:update_plants(1 / 60)
+			if frame == sample.frames[expected + 1] then expected = expected + 1 end
+			exact = exact and #w.projectiles == expected
+		end
+		H.check(sample.kind .. " 按回调帧逐发出弹", exact)
 		for _ = 1, 180 do w:update_projectiles(1 / 60) end
-		H.eq(spec[1] .. " 连发分别命中", hp_lost(zombie), 20 * spec[2])
+		H.eq(sample.kind .. " 连发分别命中", hp_lost(zombie), 20 * #sample.frames)
 	end
 	local w = world { "SplitPea" }
 	local plant = H.plant(w, "SplitPea", 3, 3)
+	local rear = z(w, "NormalZombie", 3, 2)
+	local first = math.ceil(plant.timer * 60 - 1e-9)
+	for _ = 1, first + 19 do w:update_plants(1 / 60) end
+	H.check("裂荚射手可由身后敌人触发起手", plant.pea_shot_index == 1 and #w.projectiles == 0)
+	rear.charmed = true
+	w:update_plants(1 / 60)
+	for _ = 1, 9 do w:update_plants(1 / 60) end
+	H.check("裂荚第 20 帧向前和向后各发一枚，第 29 帧仍是两枚",
+		#w.projectiles == 2 and w.projectiles[1].dir == 1 and w.projectiles[2].dir == -1 and w.projectiles[2].rebound)
+	w:update_plants(1 / 60)
+	H.check("裂荚第 30 帧再向后发射可回弹豌豆", #w.projectiles == 3
+		and w.projectiles[3].dir == -1 and w.projectiles[3].rebound)
 	local zombie = z(w, "NormalZombie", 3, 7)
-	w:fire_projectile(plant, Rules.plants.SplitPea)
-	H.check("裂荚射手见到前方目标时发 1 颗正向和 2 颗可回弹豌豆",
-		#w.projectiles == 3 and w.projectiles[1].dir == 1
-		and w.projectiles[2].rebound and w.projectiles[3].rebound)
 	for _ = 1, 540 do w:update_projectiles(1 / 60) end
 	H.eq("两发反向豌豆折回击中正面的目标", hp_lost(zombie), 60)
 
@@ -600,12 +633,18 @@ do
 	plant = H.plant(w, "PeaSunflower", 3, 3)
 	zombie = z(w, "NormalZombie", 3, 7)
 	w:update_plants(7.01)
-	H.check("豌豆向日葵有独立的 25 阳光生产和 30 伤害射击",
-		w.suns[1] and w.suns[1].value == 25 and #w.projectiles == 1 and w.projectiles[1].dmg == 30)
+	H.check("豌豆向日葵产 25 阳光，射击单独等待出弹帧",
+		w.suns[1] and w.suns[1].value == 25 and #w.projectiles == 0)
 	H.check("生产的下一轮按 25 秒上下浮动 2 秒", plant.production_timer >= 22.9 and plant.production_timer <= 27)
-	w:fire_projectile(plant, Rules.plants.PeaSunflower)
-	w:fire_projectile(plant, Rules.plants.PeaSunflower)
-	H.check("只给第三发阳光豌豆标记阳光收益", not w.projectiles[1].sun_on_hit
+	w:update_plants(19 / 60)
+	H.eq("豌豆向日葵起手后第 19 帧尚未出弹", #w.projectiles, 0)
+	w:update_plants(1 / 60)
+	H.check("豌豆向日葵第 20 帧发射 30 伤害的阳光豌豆", #w.projectiles == 1 and w.projectiles[1].dmg == 30)
+	for _ = 1, 2 do
+		w:update_plants(plant.timer)
+		w:update_plants(20 / 60)
+	end
+	H.check("只给第三发阳光豌豆标记阳光收益", #w.projectiles == 3 and not w.projectiles[1].sun_on_hit
 		and not w.projectiles[2].sun_on_hit and w.projectiles[3].sun_on_hit)
 	for _ = 1, 180 do w:update_projectiles(1 / 60) end
 	H.check("三发造成 90 伤害且只额外掉落一次 5 阳光",
