@@ -3083,7 +3083,8 @@ end
 -- 射手索敌：只认前方同一行的敌对目标（允许半个格的贴身容差）；
 -- 飞行僵尸只有带 air_target 的植物能打，否则豌豆会对着气球空放。
 local function flat_range(self, x, def, range, air)
-	if self.level.roof_rules and self.board:roof_land_height(x) < 0 then
+	if self.level.roof_rules and not Rules.pea_shot_frames[def.id] and def.id ~= "ThreePeater"
+		and self.board:roof_land_height(x) < 0 then
 		local cap = air and 1.5 or def.id == "SmallPuff" and 1 or 1.2
 		return math.min(range or math.huge, cap)
 	end
@@ -4906,6 +4907,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			dir = opts.dir or 1,
 			rebound = opts.rebound,
 			flat_speed = flat_speed,
+			roof_height = flat_speed and self.board.key == "Roof" and Rules.roof_pea.height or nil,
 			vx = opts.vx,
 			vy = opts.vy,
 			splash = opts.splash,
@@ -6312,6 +6314,9 @@ do
 			shot.threepeater_y = nil
 			shot.contact_y = nil
 			shot.hits = nil
+			if shot.roof_height then
+				shot.roof_height, shot.roof_time = Rules.roof_pea.height, nil
+			end
 			if row_index < 1 or row_index > self.board.rows then
 				shot.x = shot.x + 0.5 * unit
 			elseif row_index ~= torch.row then
@@ -6916,6 +6921,25 @@ function World:explode_jackbox_star(p, hit)
 	end
 end
 
+local function advance_roof_pea(board, shot, direction, dt)
+	local rules = Rules.roof_pea
+	local elapsed = (shot.roof_time or 0) + dt
+	local steps = (elapsed + 1e-9) // rules.physics_step
+	shot.roof_time = math.max(0, elapsed - steps * rules.physics_step)
+	local travel = direction * shot.flat_speed * rules.physics_step
+	local rise = travel * 1.35 / board.cw * rules.rise_per_unit
+	local x = shot.x
+	for _ = 1, steps do
+		-- 原版在刚体前进前查坡面。落地时仍在当前物理步的起点。
+		if board:roof_land_height(x) < 0 then
+			shot.roof_height = shot.roof_height - rise
+			if shot.roof_height < -1e-9 then return x, true end
+		end
+		x = x + travel
+	end
+	return x, false
+end
+
 function World:update_projectiles(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	for i = #self.projectiles, 1, -1 do
@@ -7112,19 +7136,26 @@ function World:update_projectiles(dt)
 		else
 			local start_x, start_y = p.x, p.y
 			local step = (p.flat_speed or Rules.pea_speed) * dt
-			p.x = p.x + step * dir
+			local landed
+			if p.roof_height then
+				p.x, landed = advance_roof_pea(self.board, p, dir, dt)
+				step = math.abs(p.x - start_x)
+				if step == 0 and not landed then goto next_projectile end
+			else
+				p.x = p.x + step * dir
+			end
 			if p.end_x then
 				p.x = math.min(p.x, p.end_x)
 			end
-			if self.level.roof_rules then
+			if self.level.roof_rules or p.roof_height then
 				-- 斜坡移动的是地面投影，平射弹在屏幕上保持出膛时的高度。
 				p.y = p.y + self.board:slope_offset(start_x) - self.board:slope_offset(p.x)
 			end
-			local in_lane = true
+			local in_lane = not landed or p.x ~= start_x
 			if p.threepeater_y then
 				local unit = self.board.cw / 1.35
 				p.y = p.y + (p.threepeater_y - p.y) * math.min(1, step / unit)
-				in_lane = math.abs(p.threepeater_y - p.y) <= self.board.ch / 2
+				in_lane = in_lane and math.abs(p.threepeater_y - p.y) <= self.board.ch / 2
 			end
 			-- 扫过本步行程，避免快速子弹跳过较窄的碰撞区间。
 			local left = math.min(p.flat_speed and start_x or p.x, p.x)
@@ -7223,7 +7254,7 @@ function World:update_projectiles(dt)
 			elseif p.rebound and dir < 0
 				and p.x < self.board:col_center(1) - Rules.pea_rebound_left_cells * self.board.cw then
 				p.dir = 1
-			elseif (p.end_x and p.x >= p.end_x) or p.x > self.board.right + 80
+			elseif landed or (p.end_x and p.x >= p.end_x) or p.x > self.board.right + 80
 				or (not p.rebound and p.x < self.board.left - 80) then
 				if p.sun_on_hit then
 					self:spawn_projectile_sun(p)
@@ -9448,6 +9479,10 @@ function World:hash()
 		mix(q(p.x))
 		if p.flat_speed then mix(q(p.flat_speed)) end
 		if p.contact_y then mix(q(p.contact_y)) end
+		if p.roof_height then
+			mix(q(p.roof_height))
+			mix(q(p.roof_time))
+		end
 		if p.lob_flight then
 			mix(p.lob_umbrella and p.lob_umbrella.id or 0)
 			mix(p.lob_large_corn and 1 or 0)

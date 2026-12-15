@@ -527,6 +527,8 @@ Rules.sun_pop_drop = 0.5
 Rules.pea_speed = 320
 -- Bullet.InitData 的 normalSpeed 为每秒 6 个 Unity 单位。
 Rules.flat_pea_speed_cells = 6 / 1.35
+-- Bullet.HitLandUpdate 在原版物理步内按坡面斜率增减剩余高度。
+Rules.roof_pea = { height = 0.3, rise_per_unit = 0.22, physics_step = 0.02 }
 do
 	-- 读取出弹事件时的 Shoot 和 Shoot2，坐标按预制体缩放并相对 Shadow。
 	local front = { 1.8 * 0.23, (3.41 - 0.8) * 0.23 }

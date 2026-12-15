@@ -1155,23 +1155,78 @@ do
 	local too_far = z(w, "NormalZombie", 3, 5)
 	local across = z(w, "NormalZombie", 4, 6)
 	across.freeze_timer = 2
-	z(w, "NormalZombie", 5, 10)
-	H.check("斜坡射手不瞄准 1.2 格外，投手与平面射手仍可索敌",
-		not w:fire_projectile(flat, Rules.plants.PeaShooter)
-		and w:fire_projectile(lob, Rules.plants.Cabbagepult)
-		and w:fire_projectile(plateau, Rules.plants.PeaShooter))
+	local far_in_flat = z(w, "NormalZombie", 5, 10)
+	H.check("斜坡豌豆仍用通用视野向远处僵尸起手", w:pea_has_target(flat, Rules.plants.PeaShooter))
+	assert(w:fire_projectile(flat, Rules.plants.PeaShooter, "pea_release"))
+	local pea = w.projectiles[1]
+	local start_x, screen_y = pea.x, w.board:screen_y(pea.x, pea.y)
+	local ux = w.board.cw / 1.35
+	for _ = 1, 14 do w:update_projectiles(1 / 60) end
+	H.check("斜坡豌豆第 11 次物理更新后仍在飞行", #w.projectiles == 1 and hp_lost(too_far) == 0)
+	H.near("仍在斜坡的弹体剩余高度为 0.0096 单位", pea.roof_height, 0.0096)
+	H.near("飞行 11 个物理步共前进 1.32 单位", pea.x, start_x + 1.32 * ux)
+	H.near("斜坡豌豆出膛后保持水平", w.board:screen_y(pea.x, pea.y), screen_y)
+	w:update_projectiles(1 / 60)
+	H.check("斜坡豌豆在第 12 个物理步开始时原地落地",
+		#w.projectiles == 0 and math.abs(pea.x - start_x - 1.32 * ux) < 1e-6 and hp_lost(too_far) == 0)
+
 	local close = z(w, "NormalZombie", 3, 3)
 	assert(w:fire_projectile(flat, Rules.plants.PeaShooter))
-	local pea = w.projectiles[#w.projectiles]
-	H.near("斜坡豌豆最多前进 1.2 格", pea.end_x, flat.x + w.board.cw * 1.2, 1e-6)
-	local screen_y = w.board:screen_y(pea.x, pea.y)
-	w:update_projectiles(1 / 60)
-	H.near("斜坡豌豆出膛后保持水平", w.board:screen_y(pea.x, pea.y), screen_y, 1e-6)
+	assert(w:fire_projectile(lob, Rules.plants.Cabbagepult))
+	assert(w:fire_projectile(plateau, Rules.plants.PeaShooter))
 	for _ = 1, 180 do
 		w:update_projectiles(1 / 60)
 	end
-	H.check("斜坡近处命中，远处豌豆未误伤且投掷越过斜坡", hp_lost(close) == 20
-		and hp_lost(too_far) == 0 and hp_lost(across) == 40)
+	H.check("斜坡近处、平顶和投掷照常命中", hp_lost(close) == 20 and hp_lost(too_far) == 0
+		and hp_lost(across) == 40 and hp_lost(far_in_flat) == 20)
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	local plant = w:place_preplant { id = "PeaShooter", col = 5, row = 3 }
+	local target = z(w, "NormalZombie", 3, 8)
+	assert(w:fire_projectile(plant, Rules.plants.PeaShooter))
+	local shot = w.projectiles[1]
+	for _ = 1, 20 do w:update_projectiles(1 / 60) end
+	H.check("靠近坡顶出膛的豌豆可以飞过旧的限距", #w.projectiles == 1
+		and shot.x > plant.x + 1.2 * w.board.cw and w.board:roof_land_height(shot.x) == 0)
+	H.near("进入平顶后的高度在最后一次坡上物理步之后保持不变", shot.roof_height, 0.168)
+	for _ = 1, 40 do w:update_projectiles(1 / 60) end
+	H.eq("飞过坡顶的豌豆能打中远处目标", hp_lost(target), 20)
+
+	assert(w:fire_projectile(plant, Rules.plants.PeaShooter))
+	shot = w.projectiles[1]
+	local before_crest = w.board:col_center(1) + w.board.cw * (6.3 / 1.35) - 5
+	shot.x, shot.roof_height = before_crest, 0.02
+	w:update_projectiles(0.02)
+	H.check("距坡顶不足一物理步也先扣完整的高度，再决定能否前进",
+		#w.projectiles == 0 and shot.x == before_crest)
+end
+
+do
+	local w = H.world({ scene = "Roof" })
+	local plant = w:place_preplant { id = "SplitPea", col = 3, row = 3 }
+	assert(w:fire_projectile(plant, Rules.plants.SplitPea, "pea_release", 2))
+	local shot = w.projectiles[1]
+	local start_x = w.board:col_center(1) - w.board.cw * (5.2 / 1.35) + 1
+	shot.x = start_x
+	w:update_projectiles(0.02)
+	H.check("反向坡弹下坡并越过左界后折返", shot.dir == 1 and shot.x < start_x)
+	H.near("下坡的物理步增加 0.0264 单位剩余高度", shot.roof_height, 0.3264)
+	w:update_projectiles(0.02)
+	H.near("折返上坡抵消下坡增加的高度", shot.roof_height, 0.3)
+end
+
+do
+	local level = H.level({ scene = "Roof" })
+	level.adventure = true
+	local w = require("src.battle.world").new(level)
+	local plant = w:place_preplant { id = "PeaSunflower", col = 2, row = 3 }
+	plant.sun_shots = 2
+	assert(w:fire_projectile(plant, Rules.plants.PeaSunflower, "pea_release"))
+	for _ = 1, 45 do w:update_projectiles(1 / 60) end
+	H.check("第三发阳光豌豆在屋顶落地时只抛一枚 5 阳光",
+		#w.projectiles == 0 and #w.suns == 1 and w.suns[1].value == 5)
 end
 
 H.section("玉米粒和黄油")
