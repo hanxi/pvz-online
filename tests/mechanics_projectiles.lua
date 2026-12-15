@@ -324,7 +324,7 @@ do
 			local muzzle_y = w.projectiles[1].y + unit * 0.1
 			local lane_y = w.board:row_bottom(side) - unit
 			H.near("侧线豌豆从本行枪口起飞并向相邻行偏转 " .. row, pea.y,
-				muzzle_y + (lane_y - muzzle_y) * Rules.pea_speed / (60 * unit))
+				muzzle_y + (lane_y - muzzle_y) * (6 / 60))
 		end
 		H.tick(w, 11 / 60)
 		H.check("补发前一帧只有两颗，侧线豌豆已偏向相邻行 " .. row,
@@ -668,6 +668,40 @@ do
 	H.check("裂荚反向弹越界后留在实际越界位置并掉头", turn_x < left and shot.dir == 1)
 	w:update_projectiles(1 / 60)
 	H.check("裂荚折返弹在画面外继续向右飞", #w.projectiles == 1 and shot.x > turn_x and shot.x < 0)
+end
+
+do
+	for _, sample in ipairs({
+		{ scene = "Day", kind = "PeaShooter", dir = 1 },
+		{ scene = "Pool", kind = "SnowPea", dir = 1 },
+		{ scene = "Day", kind = "SplitPea", dir = -1 },
+	}) do
+		local w = H.world({ scene = sample.scene, deck = { sample.kind } })
+		local plant = H.plant(w, sample.kind, 4, 2)
+		assert(w:fire_projectile(plant, Rules.plants[sample.kind], "pea_release", 2))
+		local shot = w.projectiles[1]
+		local start_x = shot.x
+		local step = w.board.cw * (6 / 1.35) / 60
+		local hit_edge = sample.dir == 1 and -14 or 34
+		local target = z(w, "NormalZombie", plant.row, 4)
+		target.x = start_x + sample.dir * step * 26.5 - hit_edge
+		for _ = 1, 26 do w:update_projectiles(1 / 60) end
+		H.near(sample.kind .. " 以每秒 6 Unity 单位平射", shot.x, start_x + sample.dir * step * 26)
+		H.eq(sample.kind .. " 到达碰撞区间前没有扣血", hp_lost(target), 0)
+		w:update_projectiles(1 / 60)
+		H.eq(sample.kind .. " 在首次进入碰撞区间时扣血", hp_lost(target), 20)
+	end
+end
+
+do
+	local w = world { "PeaShooter" }
+	local plant = H.plant(w, "PeaShooter", 1, 3)
+	local near = z(w, "NormalZombie", 3, 2)
+	local far = z(w, "NormalZombie", 3, 3)
+	assert(w:fire_projectile(plant, Rules.plants.PeaShooter, "pea_release"))
+	w:update_projectiles(1)
+	H.check("平射一步跨过两处碰撞区域时命中沿途第一个目标",
+		hp_lost(near) == 20 and hp_lost(far) == 0 and #w.projectiles == 0)
 end
 
 do

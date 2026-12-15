@@ -148,7 +148,11 @@ Lua 的经典冒险按固定 60 Hz 运行这段飞行，以项目阳光栏图标
 
 Lua 按表逐发结算，起手后目标离开仍完成本轮。分裂豌豆能由同一行的前后任一侧触发起手。阳光豌豆只在实际出弹时累加第三发掉落计数，并独立推进植物本身的产光倒计时。分裂豌豆和樱桃裂荚的反向弹按上述左界改变方向，保留越界位置。屋顶斜坡和折返弹的动态碰撞时点仍待实机抽样。 [Lua 弹道回归](../tests/mechanics_projectiles.lua)
 
-`Bullet.InitData`（`0x26ae9c0–0x26aea00`）从 `0xc8faf4` 给 `normalSpeed` 写入 6。`RightUpdate`（`0x26b1c38`）和 `LeftUpdate`（`0x26b1fa0`）分别取正负值作为水平速度，`FixedUpdate`（`0x26af280–0x26af290`）将速度写给 `Rigidbody2D.velocity`。普通平射弹基准为每秒 6 Unity 单位，约每秒 4.44 格。Lua 共用的 320 逻辑像素/秒在白天草坪上约为每秒 2.09 格。后续逐类校准弹速时，需要同时对照枪口、碰撞框和命中帧。 [豌豆子弹](https://wiki.biligame.com/pvzrh/豌豆子弹) · [Lua 弹速入口](../src/battle/rules.lua)
+`Bullet.InitData`（`0x26ae9c0–0x26aea00`）从 `0xc8faf4` 给 `normalSpeed` 写入 6。`RightUpdate`（`0x26b1c38`）和 `LeftUpdate`（`0x26b1fa0`）分别取正负值作为水平速度，`FixedUpdate`（`0x26af280–0x26af290`）将速度写给 `Rigidbody2D.velocity`。普通平射弹基准为每秒 6 Unity 单位，约每秒 4.44 格。小阳光弹的 `FixedUpdate`（`0x203e064–0x203e078`）先调用基类，再对追踪移动方式作额外处理。`PeaShooterZ.AnimShoot`（`0x22897f0–0x2289810`）和 `PaperCherryZ.AnimShoot`（`0x22882f0–0x2288308`）发射的常规敌方子弹使用左向移动方式 6。 [Unity 刚体速度单位](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Rigidbody2D-velocity.html)
+
+Lua 按棋盘格宽换算普通、寒冰、双发、分裂、机枪、阳光豌豆、普通三线和樱桃裂荚的平射速度。普通及铁桶豌豆僵尸和樱桃读报使用相同基准。分裂弹折返后沿用发射时的速度，火炬转化时也沿用该值。命中按本步扫过的横向区间计算，先选沿途的可命中目标。Lua 固定靶用例验证了白天草坪和泳池上的飞行距离及扣血帧。 [豌豆子弹](https://wiki.biligame.com/pvzrh/豌豆子弹) · [平射回归](../tests/mechanics_projectiles.lua) · [僵尸发射回归](../tests/zombies.lua)
+
+MuMu 4.1 实测首周目第 28 关，难度 2、速度 ×1.00、960 × 540，普通豌豆射手攻击第二行普僵。以首次看到枪口弹丸的截图时点为 0，墙钟 +0.204 秒与 +0.944 秒时弹丸中心约在画面横坐标 316 与 505，+1.967 秒时目标仍为 270 韧性，+2.119 秒时显示 250。时间取自 Android `screenrecord` 的画面叠加，截图间隔不均，样本用于核对飞行与伤害顺序。精确游戏时钟及活动碰撞框仍需同局对照。 [Android 录屏时间叠加](https://android.googlesource.com/platform/frameworks/av/%2B/master/cmds/screenrecord/screenrecord.cpp)
 
 ### 毁灭大喷菇的手动喷击
 
@@ -364,7 +368,7 @@ Lua 场景回归从新档打到二周目终关。二周目第 2–9 关由存档
 ### 三线射手与潜水僵尸
 
 - 三线射手的常规卡花费 275 阳光，冷却 7.5 秒，韧性 300，单发伤害 20。`ThreePeater.SearchZombie`（`0x2214ae8`）筛正前方、本行及相邻行。`Plant.PlantShootUpdate`（`0x20dd440–0x20dd4ac`）每轮将 1.5 秒的基础间隔乘以 0.95–1.05 的随机系数，并在有目标时触发射击。控制器 6758 的 `shoot2` 片段 4920 在 0.5 秒调用 `AnimShoot`，默认状态速率 1.1，因此从进入射击状态到出膛约 0.455 秒。 [三线射手](https://wiki.biligame.com/pvzrh/三线射手) · [第 21 关](https://wiki.biligame.com/pvzrh/冒险模式_第21关)
-- `ThreePeater.Shoot1`（`0x220f3b4`）同时产出本行和有效相邻行的弹丸。种在最上或最下行时，`0x220f534–0x220f550` 用 0.2 秒的延时调用 `ExtraBullet`，附加豌豆从本行出膛，横坐标比常规豌豆靠右 0.1 Unity 单位。侧弹从植株枪口起飞，使用 `MoveRight_threePeater`。`MoveWay_right2.PositionUpdate`（`0x204f41c`）将目标行地面上方 1 Unity 单位与当前高度的差乘以弹速作为纵向速度。Lua 以项目平射速度和行坐标换算轨迹，以进入目标行的高度判断碰撞资格。
+- `ThreePeater.Shoot1`（`0x220f3b4`）同时产出本行和有效相邻行的弹丸。种在最上或最下行时，`0x220f534–0x220f550` 用 0.2 秒的延时调用 `ExtraBullet`，附加豌豆从本行出膛，横坐标比常规豌豆靠右 0.1 Unity 单位。侧弹从植株枪口起飞，使用 `MoveRight_threePeater`。`MoveWay_right2.PositionUpdate`（`0x204f41c`）将目标行地面上方 1 Unity 单位与当前高度的差乘以弹速作为纵向速度。Lua 使用每秒 6 Unity 单位的基础弹速，以行坐标换算轨迹和判定何时进入目标行的碰撞高度。
 - 潜水僵尸控制器 7069 在 `swim` 进入时调用 `Snorkle_in`（`0x201dba0`），将状态写为 7。发现啃咬目标后先播片段 5993 的 `uptoeat`，原长 50/60 秒，默认速率 0.75。进入 `eat` 才调用 `Snorkle_out`（`0x201dc08`）恢复地面目标状态。目标移除后播放 `backtoswim`，以原长 51/60 秒、默认速率 0.75 播到 94.53938% 时切回 `swim` 并重新下潜。上浮过程中失去目标时，上浮片段播完直接转入下潜。 [潜水僵尸](https://wiki.biligame.com/pvzrh/潜水僵尸)
 - `eat` 片段 5989 长 2 秒，默认速率 1.5，片段时间 40/60 和 90/60 秒调用 `PlayEatSound`。该方法经僵尸的第 75 虚表槽对植物调用 `AttackPlant`（`0x22cb094–0x22cb0b0`）。每次啃咬 50，默认两次实际间隔约 0.556 秒，跨循环约 0.778 秒。Lua 以固定 60 Hz 推进阶段、伤害和可命中性。动作混合、弹丸碰撞边缘与双方首个接触帧仍待实机逐帧对照。
 

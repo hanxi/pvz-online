@@ -4874,6 +4874,9 @@ end
 function World:fire_projectile(plant, def, phase, pea_shot)
 	local proj = def.projectile or "pea"
 	local mx, my = muzzle_at(self, plant, def)
+	local pea_shot_frames = Rules.pea_shot_frames[plant.kind]
+	local flat_speed = (pea_shot_frames or plant.kind == "ThreePeater" or plant.kind == "CherrySplit")
+		and self.board.cw * Rules.flat_pea_speed_cells or nil
 	local kind = plant.kind == "Threekelp" and "kelp" or plant.kind == "CherrySplit" and "cherry"
 		or proj == "snow" and "snow" or plant.kind == "SeaShroom" and "spore"
 		or plant.kind == "PeaSunflower" and "sun_pea" or "pea"
@@ -4901,6 +4904,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			freeze_value = kind == "snow" and ICE_PEA_FREEZE_VALUE or nil,
 			dir = opts.dir or 1,
 			rebound = opts.rebound,
+			flat_speed = flat_speed,
 			vx = opts.vx,
 			vy = opts.vy,
 			splash = opts.splash,
@@ -4927,7 +4931,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 	end
 
 	local fired, shot_anim = false, "shoot"
-	if Rules.pea_shot_frames[plant.kind] then
+	if pea_shot_frames then
 		if phase == "pea_release" or self:pea_has_target(plant, def) then
 			if plant.kind == "SplitPea" then
 				if pea_shot ~= 2 then add(plant.row) end
@@ -7077,7 +7081,10 @@ function World:update_projectiles(dt)
 				table.remove(self.projectiles, i)
 			end
 		elseif p.zombie_bullet then
-			p.x = p.x + Rules.pea_speed * dir * dt
+			local start_x = p.x
+			p.x = p.x + (p.flat_speed or Rules.pea_speed) * dir * dt
+			local left = math.min(p.flat_speed and start_x or p.x, p.x)
+			local right = math.max(p.flat_speed and start_x or p.x, p.x)
 			local cherry = p.kind == "cherry"
 			-- 僵尸子弹（植物僵尸）：向左飞，打中该行最靠右的植物
 			local hit
@@ -7085,7 +7092,7 @@ function World:update_projectiles(dt)
 				local plant = plant_rows[p.row][j]
 				if plant.hp > 0 and targetable(plant)
 					and (not cherry or not Rules.plants[plant.kind].low_profile)
-					and p.x <= plant.x + 26 and p.x >= plant.x - 26 then
+					and left <= plant.x + 26 and right >= plant.x - 26 then
 					if not hit or higher(plant, hit) then
 						hit = plant
 					end
@@ -7116,7 +7123,8 @@ function World:update_projectiles(dt)
 			end
 		else
 			local start_x, start_y = p.x, p.y
-			p.x = p.x + Rules.pea_speed * dir * dt
+			local step = (p.flat_speed or Rules.pea_speed) * dt
+			p.x = p.x + step * dir
 			if p.end_x then
 				p.x = math.min(p.x, p.end_x)
 			end
@@ -7127,15 +7135,18 @@ function World:update_projectiles(dt)
 			local in_lane = true
 			if p.threepeater_y then
 				local unit = self.board.cw / 1.35
-				p.y = p.y + (p.threepeater_y - p.y) * math.min(1, dt * Rules.pea_speed / unit)
+				p.y = p.y + (p.threepeater_y - p.y) * math.min(1, step / unit)
 				in_lane = math.abs(p.threepeater_y - p.y) <= self.board.ch / 2
 			end
+			-- 扫过本步行程，避免快速子弹跳过较窄的碰撞区间。
+			local left = math.min(p.flat_speed and start_x or p.x, p.x)
+			local right = math.max(p.flat_speed and start_x or p.x, p.x)
 			local hit
 			for _, z in ipairs(self.zombies) do
 				if in_lane and z.row == p.row and (not p.air_only or z.flying)
 					and flat_target(self, z, p.air_target) and not (p.hits and p.hits[z.id])
 					and (not p.end_x or z.x <= p.end_x)
-					and p.x >= z.x - 14 and p.x <= z.x + 34 then
+					and right >= z.x - 14 and left <= z.x + 34 then
 					if not hit or (z.x - hit.x) * dir < 0 then
 						hit = z
 					end
@@ -8608,6 +8619,7 @@ function World:update_zombies(dt)
 								y = z.y - 60,
 								dmg = def.shot_damage or def.dmg,
 								dir = -1,          -- 向左飞，打植物
+								flat_speed = timing and self.board.cw * Rules.flat_pea_speed_cells or nil,
 								owner = z,         -- 魅惑陷阱被子弹打死时翻转开火者
 								zombie_bullet = true,
 							}
@@ -9430,6 +9442,7 @@ function World:hash()
 		mix(code_of(p.kind))
 		mix(p.row)
 		mix(q(p.x))
+		if p.flat_speed then mix(q(p.flat_speed)) end
 		if p.lob_flight then
 			mix(p.lob_umbrella and p.lob_umbrella.id or 0)
 			mix(p.lob_large_corn and 1 or 0)
