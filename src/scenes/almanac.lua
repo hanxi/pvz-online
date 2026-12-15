@@ -6,6 +6,7 @@ local i18n = require "src.ui.i18n"
 local Rules = require "src.battle.rules"
 local Save = require "src.save"
 local Adventure = require "src.modes.adventure"
+local Build = require "src.modes.build"
 local Actors = require "src.view.actors"
 local Catalog = require "src.data.catalog"
 local assets = require "src.boot.assets"
@@ -187,7 +188,12 @@ local function find_example(kind, id)
 			local detail = Catalog.stage_detail(stage.id) or {}
 			for _, item in ipairs(detail[field] or {}) do
 				if (type(item) == "table" and item.id or item) == id then
-					return stage, field
+					-- IZ 教程原始卡池可能超过 HUD 的槽位上限。
+					local level = field == "izZombies" and Build.plan(stage.id)
+					if field ~= "izZombies" or level and contains(level.izZombies, id) then
+						return stage, field
+					end
+					break
 				end
 			end
 		end
@@ -202,7 +208,7 @@ local function nav_button(x, y, w, label, click)
 	}
 end
 
-function M:enter(app)
+function M:enter(app, params)
 	Common.setup(self)
 	self.tab, self.page, self.filter = "plant", 1, 1
 	self.selected, self.rows_cache, self.filter_open = nil, nil, false
@@ -273,9 +279,23 @@ function M:enter(app)
 	self.play_btn = nav_button(1536, 854, 246, i18n.t "almanac.play", function()
 		if self.example then
 			Save.mark_play(self.example.id)
-			app:switch("battle", { stage_id = self.example.id })
+			app:switch("battle", {
+				stage_id = self.example.id,
+				almanac_return = { tab = self.tab, filter = self.filter, unit = self.selected },
+			})
 		end
 	end)
+	if params and params.unit and FILTERS[params.tab] then
+		self.tab = params.tab
+		self.filter = FILTERS[self.tab][params.filter] and params.filter or 1
+		for index, row in ipairs(self:rows()) do
+			if row.id == params.unit then
+				self.page = (index - 1) // PAGE_SIZE + 1
+				self:open_detail(row)
+				break
+			end
+		end
+	end
 end
 
 function M:switch_tab(kind)

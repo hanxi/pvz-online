@@ -312,9 +312,9 @@ do
 	local i18n = require "src.ui.i18n"
 	i18n.reset()
 	i18n.set_lang("zh", false)
-	check("中文文案", i18n.t "menu.start" == "开始游戏", i18n.t "menu.start")
+	check("中文文案", i18n.t "levels.title" == "精选挑战", i18n.t "levels.title")
 	i18n.set_lang("en", false)
-	check("英文文案", i18n.t "menu.start" == "Play", i18n.t "menu.start")
+	check("英文文案", i18n.t "levels.title" == "Featured Challenges", i18n.t "levels.title")
 	check("英文单位名", i18n.unit_name("PeaShooter", "豌豆射手") == "Peashooter",
 		i18n.unit_name("PeaShooter", "豌豆射手"))
 	check("英文场景名", i18n.scene_label("NightPool", "夜晚泳池") == "Pool (Night)",

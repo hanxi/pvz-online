@@ -7,7 +7,7 @@ local text = require "src.ui.text"
 local Button = require "src.ui.button"
 local theme = require "src.ui.theme"
 local audio = require "src.audio.audio"
-local data = require "src.data.index"
+local Adventure = require "src.modes.adventure"
 local Save = require "src.save"
 local i18n = require "src.ui.i18n"
 
@@ -30,7 +30,7 @@ function M:enter(app)
 
 	local bw, bh, gap_x, gap_y = (CARD_W - 80 - 14) // 2, 56, 14, 10
 	local bx = CARD_X + 40
-	-- 2×4 网格：开始/继续、图鉴/商店、花园/成就、联机/设置。
+	-- 2×4 网格：挑战/继续、图鉴/商店、花园/成就、联机/设置。
 	-- 卡片下半区从 note 下沿 652 到内边 948，四行按钮刚好落在 664..918。
 	local by = 664
 	local function menu_button(col, row, label, color, hover, action)
@@ -46,7 +46,7 @@ function M:enter(app)
 		}
 	end
 	self.buttons = {
-		menu_button(0, 0, i18n.t "menu.start", c.lime, c.lime_hi, function()
+		menu_button(0, 0, i18n.t "levels.title", c.mint, c.mint_hi, function()
 			audio.play "click"
 			app:switch "level_select"
 		end),
@@ -92,8 +92,8 @@ function M:enter(app)
 		},
 	}
 
-	self.stats = i18n.t("menu.stats",
-		data.stage_count(), Save.cleared_count(), data.plant_count(), data.zombie_count())
+	local progress = Save.adventure_cleared()
+	self.stats = i18n.t("menu.stats", Adventure.round(progress), Adventure.resume(progress))
 	self.toast = nil
 	audio.music "menu"
 end
@@ -119,7 +119,7 @@ function M:key(app, keycode, state)
 	-- ESC 不做事：以前直接 quit，Web 上表现为画面定格、只能刷新
 	if keycode == 257 or keycode == 32 then -- Enter / Space
 		audio.play "click"
-		app:switch "level_select"
+		app:switch "seed_select"
 	elseif keycode == 258 or keycode == 259 then -- Tab 直接进设置切语言
 		app:switch("settings", { return_to = "main_menu" })
 	end

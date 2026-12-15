@@ -52,7 +52,6 @@ function M:enter(app, params)
 	params = params or {}
 	self.return_to = params.return_to or "main_menu"
 	self.tab = params.tab
-	self.page = params.page
 
 	local c = theme.colors
 	self.mx, self.my = -1, -1
@@ -283,7 +282,7 @@ function M:back(app)
 	platform.set_cursor(nil)
 	local params
 	if self.return_to == "level_select" then
-		params = { tab = self.tab, page = self.page }
+		params = { tab = self.tab }
 	end
 	app:switch(self.return_to, params)
 end

@@ -153,14 +153,16 @@ do
 			("quit=%s switch=%s"):format(tostring(QUIT), tostring(SWITCH and SWITCH.name)))
 	end
 
-	-- 点「开始游戏」→ 选关
+	-- 「精选挑战」打开短列表，主菜单的快捷开始走冒险。
 	if ok then
 		local b = scene.buttons[1]
 		scene:mouse_move(app, b.x + 10, b.y + 10)
 		scene:mouse_button(app, 0, 1, b.x + 10, b.y + 10)
 		scene:mouse_button(app, 0, 0, b.x + 10, b.y + 10)
-		check("开始游戏 -> level_select", SWITCH and SWITCH.name == "level_select",
+		check("精选挑战 -> level_select", SWITCH and SWITCH.name == "level_select",
 			SWITCH and SWITCH.name or "nil")
+		scene:key(app, 257, 1)
+		check("主菜单回车开始冒险", SWITCH and SWITCH.name == "seed_select")
 	end
 
 	-- 其余入口：图鉴/商店/花园/成就/联机/设置
@@ -248,6 +250,9 @@ do
 		check("图鉴可从材料反查寒冰射手", found_snow)
 		click_button(scene, scene.detail_back)
 		click_button(scene, scene.tab_zombies)
+		open_unit("BucketNutZombie")
+		check("图鉴跳过原始卡池有该僵尸但游戏未发卡的关卡", scene.example_role == "izZombies"
+			and scene.example and scene.example.id == 108)
 		open_unit("BucketZombie")
 		check("僵尸图鉴区分本体与防具", scene.facts[1] == i18n.t("almanac.hp", "270")
 			and scene.facts[2] == i18n.t("almanac.armor", "1100", "0"))
@@ -256,6 +261,18 @@ do
 		click_button(scene, scene.play_btn)
 		check("图鉴从真实关卡入口进入战斗", SWITCH and SWITCH.name == "battle"
 			and SWITCH.params.stage_id == 104 and Save.last_stage() == 104)
+		local trial = setmetatable({}, { __index = require "src.scenes.battle" })
+		trial:enter(app, SWITCH.params)
+		trial:restart(app)
+		check("图鉴试用重试保留原条目", SWITCH.params.almanac_return.unit == "BucketZombie")
+		trial.world.state = "won"
+		local buttons = trial:ensure_result(app)
+		check("图鉴试用胜利后可返回图鉴", buttons[2].label == i18n.t "battle.back_almanac")
+		buttons[2].on_click()
+		check("图鉴试用结算返回入口", SWITCH.name == "almanac")
+		local restored = setmetatable({}, { __index = almanac })
+		restored:enter(app, SWITCH.params)
+		check("返回图鉴重新打开原条目", restored.tab == "zombie" and restored.selected == "BucketZombie")
 	end
 end
 
@@ -365,30 +382,30 @@ do
 	check("选关 enter+frame 不崩", ok, tostring(err))
 	if ok then
 		local list = scene.lists[scene.tab]
-		check("冒险关卡列表非空", #list > 0, tostring(#list))
-		check("分页数 > 1", scene:pages() > 1, tostring(scene:pages()))
-		scene:flip(1)
-		check("翻页生效", scene.page == 2, tostring(scene.page))
-		ok, err = pcall(function()
-			scene:frame(app)
-		end)
-		check("第二页 frame 不崩", ok, tostring(err))
-
-		scene.page = 1
+		check("精选植物挑战一屏展示 8 关", #list == 8 and #scene:visible() == 8, tostring(#list))
 		local card = scene:visible()[1]
 		check("第一张卡有坐标", card ~= nil)
-		check("第一张卡是小关 level1", card and card.stage.file == "level1.txt",
-		        card and tostring(card.stage.file) or "nil")
+		check("植物挑战从寒冰射手传送带开始", card and card.stage.id == 1034)
 		scene:mouse_move(app, card.x + 20, card.y + 20)
 		scene:mouse_button(app, 0, 1, card.x + 20, card.y + 20)
 		check("点卡 -> battle", SWITCH and SWITCH.name == "battle",
 			SWITCH and tostring(SWITCH.name) or "nil")
 		check("带上了 stage_id", SWITCH and SWITCH.params.stage_id == card.stage.id,
 			SWITCH and tostring(SWITCH.params.stage_id) or "nil")
+		local fight = setmetatable({}, { __index = require "src.scenes.battle" })
+		fight:enter(app, SWITCH.params)
+		fight.world.state = "won"
+		fight:ensure_result(app)[1].on_click()
+		check("下一关沿用精选挑战顺序", SWITCH and SWITCH.name == "battle" and SWITCH.params.stage_id == 1021)
+		local last = setmetatable({}, { __index = require "src.scenes.battle" })
+		last:enter(app, { stage_id = list[#list].id, skip_tips = true })
+		last.world.state = "won"
+		last:ensure_result(app)[1].on_click()
+		check("精选组最后一关可重玩且不跳到目录外", SWITCH.name == "battle" and SWITCH.params.stage_id == list[#list].id)
 
 		-- 切到 IZ 页签
 		scene.tab = 2
-		scene.page = 1
+		check("精选我是僵尸保留四种解谜", #scene:visible() == 4 and scene:visible()[1].stage.id == 101)
 		ok, err = pcall(function()
 			scene:frame(app)
 		end)

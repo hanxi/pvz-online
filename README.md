@@ -9,6 +9,7 @@
 - 文档入口：[AGENTS.md](AGENTS.md)（操作约定）、[docs/conventions.md](docs/conventions.md)（规范）、
   [docs/mechanics-status.md](docs/mechanics-status.md)（机制落地清单与缺口）、
   [图鉴数据](docs/almanac/README.md)（单位、配方、关卡索引和来源对照）、
+  [精选挑战](docs/featured-challenges.md)（练习关卡和图鉴跳转清单）、
   [融合版 4.1 玩法规则](docs/fusion-4.1-rules.md)（APK 取证、逐关排查和实体索引）、
   [融合版 4.1 数值](docs/fusion-4.1-numbers.md)（生效公式、模拟器记录和逐关标量）、
   [docs/engine-notes.md](docs/engine-notes.md)（引擎约束）、
@@ -27,7 +28,7 @@
 
 ```sh
 ./tools/setup_dev.sh   # 首次：submodule + Python 依赖 + 引擎 + 资源 + 网络模块
-./run.sh               # 主菜单 → 开始游戏 → 选关
+./run.sh               # 主菜单 → 冒险模式，或从精选挑战选择练习关
 ```
 
 初始化脚本兼容 Linux / macOS，幂等；Python 依赖（Pillow、numpy、fonttools）
@@ -143,7 +144,8 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
   三个传送带关在战斗开始时发出首张卡，带上最多保留 13 张。取走卡片后恢复发卡计时。
   胜利后点击「领取并继续」保存进度，终关领奖后接续下一周目的第 1 关。后续周目的普通关默认锁定戴夫按上一关地形抽出的七张基础植物主卡，可在设置中关闭。传送带关直接入场。
   [战前选卡与解锁规则](docs/fusion-4.1-rules.md#战前选卡与植物解锁)
-- **297 关**：植物挑战 205 关 + 自定义我是僵尸 92 关。关卡数据来自客户端 TextAsset，
+- **精选挑战**公开 8 个植物挑战和 4 个「我是僵尸」关，每关标明练习目标。图鉴仍可进入与条目对应的关卡，试用后回到原条目。 [精选挑战](docs/featured-challenges.md)
+- **297 关配表**：植物挑战 205 关 + 自定义我是僵尸 92 关。关卡数据来自客户端 TextAsset，
   `data/client/stages.json` 的 `maxWave / theSun / prePlant / usePlant / zombiesToAppear /
   izPlants / zombietTypes` 已与 APK 原文核对。这批关卡资源提供出怪候选池，
   普通配方关按难度 2 的预算生成出怪名单。 [融合版 4.1 波次与难度](docs/fusion-4.1-rules.md#3-波次难度与出怪)
@@ -158,8 +160,7 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
   `src/core/scenes.lua` + `src/core/board.lua` 提供网格与落点。
 - **数值层**：`src/battle/units.lua` 从 `gen/data/units.lua` 投影 484 植物 / 121 僵尸，包含配方关闭包与新增的冒险融合植物，
   按 archetype（producer / shooter / instant / wall / platform / support）分派。
-- **产品壳**：主菜单 2×4 入口（开始/继续/图鉴/商店/花园/成就/联机/设置）
-  → 选关（297 张卡、分页、通关标记）→ 战斗 → 结算（下一关 / 重试 / 返回）。
+- **产品壳**：主菜单的冒险入口负责战役接续，精选挑战可单独选关、重试和通关。
 - **元游戏**：金币（首次通关 +20、重复 +5、IZ 首次 +30，成就另有奖励）；
   图鉴可按植物/僵尸、类型和能力筛选，查看战斗数值、解锁、融合资料和试用关卡。商店用金币买肥料/除草剂/唱片，
   禅境花园浇水/施肥/除草/收获，8 条成就手动领取。状态全部落 `save.json`（v2，旧档自动升级）。

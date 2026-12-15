@@ -49,7 +49,7 @@ end
 -- 资源就绪后的「装包 + enter」一律留给帧任务做，不在输入回调里直接做：
 -- assets.install 里的 load_sprites 会给渲染服务发消息并让出；在输入回调里让出时，
 -- 主循环会继续跑「还没 enter 的场景帧」（world / lists 全是 nil）→ 每帧抛错，
--- Web 上表现为点「开始游戏」后整页卡死。这里只登记 gate / pending。
+-- Web 上表现为点选关入口后整页卡死。这里只登记 gate / pending。
 function App:activate(scene)
 	local need = scene.preload and scene:preload(scene.params)
 	local gate = assets.gate(need)

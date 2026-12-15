@@ -14,7 +14,7 @@ local World = require "src.battle.world"
 local Rules = require "src.battle.rules"
 local Build = require "src.modes.build"
 local Host = require "src.battle.host"
-local Catalog = require "src.data.catalog"
+local Challenges = require "src.data.challenges"
 local Save = require "src.save"
 local Button = require "src.ui.button"
 local theme = require "src.ui.theme"
@@ -230,7 +230,17 @@ function M:preload(params)
 end
 
 function M:restart(app)
-	app:switch("battle", self.adventure_params or { stage_id = self.stage_id })
+	app:switch("battle", self.adventure_params or { stage_id = self.stage_id, almanac_return = self.almanac_return })
+end
+
+function M:back_to_stages(app)
+	if self.almanac_return then
+		app:switch("almanac", self.almanac_return)
+	elseif self.stage_id then
+		app:switch("level_select", { tab = self.level.kind == "customIZ" and 2 or 1 })
+	else
+		app:switch "main_menu"
+	end
 end
 
 -- 暂停 / 结算共用同一张卡片：位置和尺寸只在这里算，别在几处各写一份。
@@ -243,7 +253,6 @@ local function panel_pos()
 end
 
 -- 暂停面板底部一行三个按钮。重开 / 退出都走 app:switch（与结算面板一致）；
--- 退出战斗回选关，没有 stage_id 的调试关回主菜单（与 ESC 同口径）。
 local function make_pause_buttons(self, app)
 	local px, py = panel_pos()
 	local c = theme.colors
@@ -287,15 +296,16 @@ local function make_pause_buttons(self, app)
 			press = c.peach_lo,
 			on_click = function()
 				audio.play "click"
-				app:switch(self.stage_id and "level_select" or "main_menu")
+				self:back_to_stages(app)
 			end,
 		},
 	}
 end
 
 function M:enter(app, params)
-	-- 关卡来源：调用方传 stage_id（选关页）或 PVZ_STAGE 环境变量（调试/验收）
+	-- 选关和图鉴传入 stage_id，调试和验收也可以用环境变量指定。
 	self.stage_id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
+	self.almanac_return = params and params.almanac_return
 	self.adventure_stage = params and params.adventure_stage
 	self.adventure_next, self.adventure_rewards, self.adventure_claim, self.adventure_save_failed = nil, nil, nil, nil
 	if self.adventure_stage then
@@ -1638,17 +1648,6 @@ local function draw_overlay(self, batch, t)
 	end
 end
 
--- 同类型里的下一关（选项页的顺序就是 stages.list 顺序）
-local function next_stage_id(id, kind)
-	local list = Catalog.stages(kind) or {}
-	for i, stage in ipairs(list) do
-		if stage.id == id then
-			return list[i + 1] and list[i + 1].id or nil
-		end
-	end
-	return nil
-end
-
 local function prepare_adventure_result(self)
 	local cleared = Save.adventure_cleared()
 	if cleared ~= self.adventure_progress or self.adventure_stage ~= Adventure.resume(cleared) then
@@ -1668,14 +1667,17 @@ function M:ensure_result(app)
 	local px, py = panel_pos()
 	local won = self.world.state == "won"
 	-- 联机局不提供「下一关」：两端同一局打完就回联机页，避免单端重开跑偏。
-	local nxt = won and not self.match and self.stage_id
-		and next_stage_id(self.stage_id, self.level.kind) or nil
+	local nxt = won and not self.match and not self.almanac_return and self.stage_id
+		and Challenges.next_stage(self.stage_id, self.level.kind) or nil
 	local next_adventure = won and self.adventure_stage and
 		(self.adventure_next or Adventure.next_stage(self.adventure_stage))
 	local first_label
 	local back_label = i18n.t "battle.back_select"
 	if self.match then
 		first_label = i18n.t "battle.match_back"
+	elseif self.almanac_return then
+		first_label = i18n.t "battle.retry"
+		back_label = i18n.t "battle.back_almanac"
 	elseif self.adventure_stage then
 		first_label = won and (next_adventure and i18n.t "battle.next" or i18n.t "adventure.back")
 			or i18n.t "battle.retry"
@@ -1689,8 +1691,7 @@ function M:ensure_result(app)
 		back_label = (next_adventure or self.world.conveyor)
 			and i18n.t "adventure.back" or i18n.t "adventure.reselect"
 	else
-		first_label = won and (nxt and i18n.t "battle.next" or i18n.t "battle.levels")
-			or i18n.t "battle.retry"
+		first_label = nxt and i18n.t "battle.next" or i18n.t "battle.retry"
 	end
 	self.result_buttons = {
 		Button.new {
@@ -1732,9 +1733,6 @@ function M:ensure_result(app)
 						app:switch("battle", { stage_id = nxt })
 						return
 					end
-				elseif won then
-					app:switch "level_select"
-					return
 				end
 				self:restart(app)
 			end,
@@ -1757,7 +1755,7 @@ function M:ensure_result(app)
 						app:switch("seed_select", { adventure_stage = self.adventure_stage })
 					end
 				else
-					app:switch "level_select"
+					self:back_to_stages(app)
 				end
 			end,
 		},
@@ -2412,10 +2410,8 @@ function M:key(app, keycode, state)
 			self.selected = nil
 		elseif self.world.state == "playing" then
 			self:toggle_pause()
-		elseif self.stage_id then
-			app:switch "level_select"
 		else
-			app:switch "main_menu"
+			self:back_to_stages(app)
 		end
 	elseif keycode == 82 then -- R
 		self:restart(app)
