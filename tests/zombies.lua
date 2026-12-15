@@ -95,7 +95,7 @@ do
 		w:update_zombies(1 / 60)
 		local shot = w.projectiles[1]
 		for _ = 1, 90 do w:update_projectiles(1 / 60) end
-		return shot and shot.dmg == 20 and #w.projectiles == 0
+		return shot and #w.projectiles == 0 and shot.dmg
 	end
 
 	for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie" }) do
@@ -104,9 +104,10 @@ do
 		local spike = w:place_preplant { id = "Caltrop", col = 5, row = 3 }
 		local mine = w:place_preplant { id = "PotatoMine", col = 4, row = 3 }
 		local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+		local damage = kind == "IronPeaZombie" and 80 or 20
 		check(kind .. "的豌豆越过土豆坚果、地刺和土豆雷，命中后方坚果",
-			fire_pea(w, kind) and low_nut.hp == low_nut.max_hp and spike.hp == spike.max_hp
-			and mine.hp == mine.max_hp and nut.hp == nut.max_hp - 20)
+			fire_pea(w, kind) == damage and low_nut.hp == low_nut.max_hp and spike.hp == spike.max_hp
+			and mine.hp == mine.max_hp and nut.hp == nut.max_hp - damage)
 	end
 
 	for _, shell_kind in ipairs({ "Pumpkin", "CaltropPumpkin" }) do
@@ -119,6 +120,117 @@ do
 		check(shell_kind .. "按外壳高度决定承伤，和同格植物生成顺序无关",
 			fire_pea(w, "PeaShooterZombie") and shell.on == nut and nut.id > shell.id
 			and damaged.hp == damaged.max_hp - 20 and protected.hp == protected.max_hp)
+	end
+
+	local function charmed(w, kind, col)
+		local mushroom = w:place_preplant { id = "HypnoShroom", col = col, row = 3 }
+		local zombie = w:spawn_zombie(kind, mushroom.row)
+		zombie.x = mushroom.x + 25
+		for _ = 1, 60 do
+			w:update_zombies(1 / 60)
+			if zombie.charmed then break end
+		end
+		assert(zombie.charmed and mushroom._removed)
+		return zombie
+	end
+
+	do
+		local w = world_for({ board = Board.of("Night") })
+		local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+		local ally = charmed(w, "NormalZombie", 5)
+		local enemy = w:spawn_zombie("NormalZombie", 3)
+		enemy.x = w.board:col_center(6)
+		ally.freeze_timer = 1
+		local start = ally.x
+		check("普通僵尸豌豆越过同阵营目标，对挡在坚果前的魅惑普僵造成 20 伤害",
+			fire_pea(w, "PeaShooterZombie") == 20 and ally.hp == ally.max_hp - 20
+			and ally.x == start and enemy.hp == enemy.max_hp and nut.hp == nut.max_hp)
+	end
+
+	do
+		local w = world_for({ board = Board.of("Night") })
+		local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+		local ally = charmed(w, "DoorZombie", 5)
+		ally.freeze_timer = 1
+		local start = ally.x
+		local armor = ally.armor2_hp
+		local damage = fire_pea(w, "IronPeaZombie")
+		check("铁豌豆打掉魅惑铁门僵尸的二类防具并扣本体 80 韧性",
+			damage == 80 and armor == 1100 and ally.armor2_hp == 0
+			and ally.hp == ally.max_hp - armor - 80 and nut.hp == nut.max_hp)
+		check("铁豌豆命中后向左击退 0.2 Unity 单位",
+			math.abs(ally.x - start + 0.2 / 1.35 * w.board.cw) < 1e-6,
+			tostring(ally.x - start))
+	end
+
+	do
+		local w = world_for({ board = Board.of("Night") })
+		local ally = charmed(w, "NormalZombie", 4)
+		local nut = w:place_preplant { id = "WallNut", col = 6, row = 3 }
+		check("坚果在魅惑僵尸前面时先承受铁豌豆的 80 伤害",
+			fire_pea(w, "IronPeaZombie") == 80 and nut.hp == nut.max_hp - 80 and ally.hp == ally.max_hp)
+		ally.y = ally.y - w.board.ch * 2
+		w:remove_plant(nut, "shovel")
+		nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+		check("敌方豌豆和魅惑僵尸的碰撞框在高处错开时仍可命中坚果",
+			fire_pea(w, "PeaShooterZombie") == 20 and nut.hp == nut.max_hp - 20 and ally.hp == ally.max_hp)
+	end
+
+	for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie" }) do
+		local w = world_for({ board = Board.of("Night") })
+		local ally = charmed(w, "NormalZombie", 5)
+		local board = w.board
+		local _, center_y, _, half_height = w:zombie_collision_box(ally)
+		local bullet_y = board:row_bottom(3) - 60
+		ally.y = ally.y + bullet_y - center_y - half_height - 0.17 * board.ch / board:unity_row_height()
+		ally.freeze_timer = 1
+		local damage = kind == "IronPeaZombie" and 80 or 20
+		check(kind .. "的弹体边缘擦中高于弹道中心 0.17 Unity 单位的魅惑僵尸",
+			fire_pea(w, kind) == damage and ally.hp == ally.max_hp - damage)
+	end
+
+	for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie" }) do
+		local w = world_for({ board = Board.of("Night") })
+		local shooter = charmed(w, kind, 2)
+		local ally = charmed(w, "NormalZombie", 5)
+		local enemy = w:spawn_zombie("NormalZombie", 3)
+		enemy.x, enemy.freeze_timer = w.board:col_center(7), 5
+		ally.freeze_timer = 5
+		local nut = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+		shooter.shoot_timer, shooter.shoot_windup = 0, nil
+		for _ = 1, 20 do w:update_zombies(1 / 60) end
+		check(kind .. "魅惑后起手 19 帧内仍在蓄势", #w.projectiles == 0 and shooter.shoot_windup ~= nil)
+		w:update_zombies(1 / 60)
+		local shot = w.projectiles[1]
+		check(kind .. "魅惑后向右发射己方弹丸", shot and shot.owner == shooter
+			and shot.dir == 1 and not shot.zombie_bullet and shot.x > shooter.x)
+		local start = enemy.x
+		for _ = 1, 100 do w:update_projectiles(1 / 60) end
+		local damage = kind == "IronPeaZombie" and 80 or 20
+		local push = kind == "IronPeaZombie" and 0.2 * w.board.cw / 1.35 or 0
+		check(kind .. "魅惑后的豌豆越过植物和友方僵尸，命中地面敌人",
+			#w.projectiles == 0 and enemy.hp == enemy.max_hp - damage and nut.hp == nut.max_hp
+			and ally.hp == ally.max_hp and math.abs(enemy.x - start - push) < 1e-6)
+	end
+
+	do
+		local w = world_for({ board = Board.of("Night") })
+		local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+		local shooter = w:spawn_zombie("PeaShooterZombie", 3)
+		shooter.x = w.board:col_center(8) + 25
+		shooter.shoot_timer, shooter.shoot_windup = 1, 1 / 60
+		w:update_zombies(1 / 60)
+		local shot = w.projectiles[1]
+		for _ = 1, 20 do w:update_projectiles(1 / 60) end
+		local mushroom = w:place_preplant { id = "HypnoShroom", col = 8, row = 3 }
+		for _ = 1, 60 do
+			w:update_zombies(1 / 60)
+			if shooter.charmed then break end
+		end
+		for _ = 1, 100 do w:update_projectiles(1 / 60) end
+		check("豌豆飞出后射手才被魅惑，旧弹仍向左命中植物",
+			shooter.charmed and mushroom._removed and shot and shot.dir == -1
+			and shot.zombie_bullet and nut.hp == nut.max_hp - 20)
 	end
 end
 

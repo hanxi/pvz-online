@@ -814,13 +814,19 @@ Lua 的投掷直击、溅射和骨架定位使用同一份实时 `Shadow` 高度
 
 `PeaShooterZ.AnimShoot`（`0x2289734–0x2289738`）和 `PaperCherryZ.AnimShoot`（`0x2288224–0x2288228`）在出弹前拒绝濒死状态。豌豆射手、铁桶豌豆、机枪射手、寒冰机枪射手和樱桃射手僵尸使用前一个入口，樱桃读报使用后一个。武装铁桶豌豆僵尸、豌豆红鲸骑士、铁桶豌豆气球僵尸和超时空豌豆射手僵尸的独立出弹入口也检查该状态（`0x2299dec`、`0x2289498`、`0x2273eec`、`0x228ec34`）。机枪橄榄球在 `AttributeEvent`（`0x226c404–0x226c408`）检查是否发起新一轮射击。已发出的子弹照常飞行并可命中植物。
 
-普通和铁桶豌豆僵尸的控制器 7000 在 `shoot` 层以基础速率 2 播放片段 5643，樱桃读报的控制器 6997 以基础速率 3 播放片段 5631。两个片段在第 40 帧触发 `AnimShoot`，按基础速率分别相当于动作开始后约 0.333 秒和 0.222 秒。`PeaShooterZ.Awake`（`0x2289620–0x2289630`）从 0.5 至 1.5 秒抽取首轮起手时间，之后 `AttributeEvent`（`0x22896a8–0x22896d4`）每隔 1.5 秒起手，同行无植物也照常计时。`GetBulletDamage`（`0x22898a8–0x22898d0`）将攻击值乘 `0xc901c8` 的系数 0.4 后截断，普通和铁桶豌豆的每发基础伤害均为 20。Lua 在固定步中实现首发抽样、两段出弹和掉头取消，常速樱桃读报在起手后的第 14 个逻辑步出弹。
+普通和铁桶豌豆僵尸的控制器 7000 在 `shoot` 层以基础速率 2 播放片段 5643，樱桃读报的控制器 6997 以基础速率 3 播放片段 5631。两个片段在第 40 帧触发 `AnimShoot`，按基础速率分别相当于动作开始后约 0.333 秒和 0.222 秒。`PeaShooterZ.Awake`（`0x2289620–0x2289630`）从 0.5 至 1.5 秒抽取首轮起手时间，之后 `AttributeEvent`（`0x22896a8–0x22896d4`）每隔 1.5 秒起手，同行无植物也照常计时。`AnimShoot`（`0x2289814–0x228983c`）经虚表取出弹伤害。普通的 `PeaShooterZ.GetBulletDamage`（`0x22898a8`）将基础攻击 50 乘 0.4 后截断得到 20，铁桶的 `IronPeaZ.GetBulletDamage`（`0x2274bb0–0x2274bc4`）再将这个整数乘 4 得到 80。Lua 在固定步中实现首发抽样和两段出弹，常速樱桃读报在起手后的第 14 个逻辑步出弹。 [铁桶豌豆僵尸](https://wiki.biligame.com/pvzrh/铁桶豌豆僵尸)
 
-`Bullet.CheckPlant`（`0x26af96c–0x26af970`）对普通平射检查 `Plant.isShort`。低矮植物跳过这次碰撞，弹丸继续飞行。有效命中调用 `Plant.get_Pumpkin`（`0x26af98c–0x26af9e0`）。同格有非低矮外壳时，伤害转给外壳（`0x26afab0–0x26afabc`）。Lua 的僵尸平射复用低矮标记和同格外壳链。普通、铁桶豌豆各以 20 点伤害命中后方的坚果，土豆坚果、地刺和土豆雷保持原韧性。普通南瓜替内层承伤，地刺南瓜允许平射弹击中内层。 [豌豆射手僵尸](https://wiki.biligame.com/pvzrh/豌豆射手僵尸) · [土豆坚果](https://wiki.biligame.com/pvzrh/土豆坚果) · [地刺南瓜](https://wiki.biligame.com/pvzrh/地刺南瓜) · [命中回归](../tests/zombies.lua)
+`Bullet.CheckPlant`（`0x26af96c–0x26af970`）对普通平射检查 `Plant.isShort`。低矮植物跳过这次碰撞，弹丸继续飞行。有效命中调用 `Plant.get_Pumpkin`（`0x26af98c–0x26af9e0`）。同格有非低矮外壳时，伤害转给外壳（`0x26afab0–0x26afabc`）。Lua 的僵尸平射复用低矮标记和同格外壳链。普通、铁桶豌豆分别以 20、80 点伤害命中后方的坚果，土豆坚果、地刺和土豆雷保持原韧性。普通南瓜替内层承伤，地刺南瓜允许平射弹击中内层。 [豌豆射手僵尸](https://wiki.biligame.com/pvzrh/豌豆射手僵尸) · [土豆坚果](https://wiki.biligame.com/pvzrh/土豆坚果) · [地刺南瓜](https://wiki.biligame.com/pvzrh/地刺南瓜) · [命中回归](../tests/zombies.lua)
 
 寒冰高坚果僵尸的 `TallIceNutZ` 继承 `WallNutZombie`，橄榄高坚果僵尸的 `TallNutFootballZ` 经 `BucketNutZ` 继承同一类型。两条继承链均使用直接返回的 `Zombie.AttributeEvent`（`0x22c5ef0`），攻击由接触后的啃咬处理。两类在配表中都有「植物僵尸」标签，Lua 将它们排除出平射行为，保留原有防具和啃咬逻辑。 [寒冰高坚果僵尸](https://wiki.biligame.com/pvzrh/寒冰高坚果僵尸) · [橄榄高坚果僵尸](https://wiki.biligame.com/pvzrh/橄榄高坚果僵尸)
 
-仍待对齐敌方平射对魅惑僵尸的直接命中。原版 `Bullet.OnTriggerEnter2D`（`0x26af7bc–0x26af7fc`）把僵尸交给 `CheckZombie`，`BulletMovement.CanHit`（`0x204df2c–0x204df44`）排除同阵营。测试中让魅惑普僵站在铁桶豌豆与坚果之间，Lua 当前的魅惑普僵保持 270 韧性，坚果扣 20。原版铁豌豆命中魅惑目标另有击退。 [铁桶豌豆射手僵尸](https://wiki.biligame.com/pvzrh/铁桶豌豆射手僵尸)
+普通和铁桶豌豆僵尸的弹丸可以直接命中魅惑僵尸。`Bullet.OnTriggerEnter2D`（`0x26af7bc–0x26af7fc`）把僵尸交给 `CheckZombie`，`BulletMovement.CanHit`（`0x204df2c–0x204df44`）排除同阵营。默认平射用行号和地面状态筛选目标。预制体 34823 和 34821 的 `BoxCollider2D`（128518、126864）从组件末尾的尺寸字段取值，并按根节点缩放。普通弹体框为 0.4 × 0.4，铁豌豆约为 0.4564 × 1.1410，中心偏移约为 (−0.0048, −0.3363)，单位为 Unity。Lua 用这组弹体框与对立僵尸的碰撞框求交，敌方弹丸还与先碰到的植物比较。当前枪口和植物侧的接触边界仍采用 Lua 近似坐标。
+
+`Bullet_ironPea.HitZombie`（`0x26c1214–0x26c126c`）把目标当前二类防具韧性加入弹伤，按正常防具顺序结算。随后在 `0x26c1270–0x26c129c` 对魅惑目标以 −0.2 Unity 单位调用 `KnockBack`，基础僵尸在横坐标不超过末列中心加 1.8 单位时应用该位移（`0x22e64d0–0x22e6598`、`Board.SetBoundaries` 的 `0x2082b0c–0x2082b38`）。Lua 回归覆盖普通弹命中魅惑普僵、铁豆打掉铁门后对本体扣 80、坚果在前时优先承伤以及纵向错开时的漏过。 [子弹图鉴](https://wiki.biligame.com/pvzrh/机制/子弹与特效) · [阵营与防具回归](../tests/zombies.lua)
+
+`Zombie.SetMindControl` 设朝向 `towards = 1`（`0x22ddc54`）与阵营 `Team = 0`（`0x22dde3c–0x22dde40`）。`PeaShooterZ.AnimShoot`（`0x22897bc–0x2289810`）据此向右生成移动方式 0 的弹丸，横向在镜像枪口外偏移 0.4 Unity 单位。普通和铁桶豌豆的射击层独立于啃咬。Lua 让被魅惑的两种射手继续按 1.5 秒起手，朝右发出的弹越过己方植物和魅惑僵尸。铁豌豆打到地面敌人时向右击退 0.2 单位，贴近右侧上限时截断位移。已经出手的弹丸保留发射时的方向和阵营。右向的屋顶平射共用坡面落地判定。动画混合对魅惑瞬间起手与枪口位置的影响待实测。 [射手魅惑回归](../tests/zombies.lua)
+
+樱桃读报需分别处理弹伤和植物爆炸伤害。`PaperCherryZ.AnimShoot`（`0x2288310–0x228831c`）在弹体写入 300，`BombCherry..ctor`（`0x206c8b0–0x206c8cc`）另将 `damageToZombie` 设为 300、`damageToPlant` 设为 1000。现有 Lua 的樱桃读报弹字段表示植物承伤。后续要核对 `Bullet_superCherry.HitZombie` 传入的爆点、目标行以及阵营分支，再接入这两套伤害。 [樱桃读报僵尸](https://wiki.biligame.com/pvzrh/樱桃读报僵尸)
 
 大嘴花控制器 6475 的 `bite` 基础速率为 1，片段 4156 在第 39 帧执行 `BiteEvent`，第 51 帧执行 `ToChew`。`BiteEvent` 读取起手时保留的引用，普通敌人若已退场、魅惑、濒死或正在撑杆冲刺和跳跃则回到重试。咬不动的巨人以类型 4 结算 40 点伤害（`0x212210c–0x2122130`）。`bite -> idle` 的归一化退出时间为 1。Lua 在第 39 帧检查原目标，吞食成功即计消化时间，咬空或只造成咬伤时在第 60 帧结束本次尝试。
 

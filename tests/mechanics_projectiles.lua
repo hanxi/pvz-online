@@ -107,8 +107,8 @@ do
 		local shot = w.projectiles[1]
 		H.eq(kind .. " 的开火行为", shot ~= nil, kind == "IronPeaZombie")
 		if kind == "IronPeaZombie" then
-			H.check("铁桶豌豆发射 20 伤害并以 1.5 秒重新起手", shot and shot.owner == zombie
-				and shot.dmg == 20 and Rules.zombies.IronPeaZombie.interval == 1.5)
+			H.check("铁桶豌豆发射 80 伤害并以 1.5 秒重新起手", shot and shot.owner == zombie
+				and shot.dmg == 80 and Rules.zombies.IronPeaZombie.interval == 1.5)
 		end
 	end
 end

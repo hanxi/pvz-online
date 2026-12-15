@@ -2724,8 +2724,10 @@ local function update_snorkel(self, zombie, attacking, dt)
 	return 0
 end
 
-local function flat_target(self, zombie, air_target)
-	return hostile(zombie) and zombie.state ~= "thrown" and not zombie.underground and not zombie.whale_jump
+local function flat_target(self, zombie, air_target, charmed)
+	return (zombie.charmed == true) == (charmed == true)
+		and zombie.state ~= "die" and not zombie.kirov_crash_at
+		and zombie.state ~= "thrown" and not zombie.underground and not zombie.whale_jump
 		and (air_target or not zombie.flying and not zombie.squash_launch_vy and not zombie.pole_jump_time)
 		and not submerged(self, zombie)
 end
@@ -7092,22 +7094,73 @@ function World:update_projectiles(dt)
 				or p.y < self.board.top - 80 or p.y > self.board.bottom + 80 then
 				table.remove(self.projectiles, i)
 			end
-		elseif p.zombie_bullet then
+		elseif p.zombie_bullet or p.zombie_pea then
 			local start_x = p.x
-			p.x = p.x + (p.flat_speed or Rules.pea_speed) * dir * dt
+			local landed
+			if p.roof_height then
+				p.x, landed = advance_roof_pea(self.board, p, dir, dt)
+				if p.x == start_x then
+					if landed then table.remove(self.projectiles, i) end
+					goto next_projectile
+				end
+			else
+				p.x = p.x + (p.flat_speed or Rules.pea_speed) * dir * dt
+			end
 			local left = math.min(p.flat_speed and start_x or p.x, p.x)
 			local right = math.max(p.flat_speed and start_x or p.x, p.x)
 			local cherry = p.kind == "cherry"
-			-- 平射弹越过低矮植物，命中同行第一个有效目标。
-			local hit
-			for j = 1, (plant_rows[p.row] and plant_rows[p.row].n or 0) do
-				local plant = plant_rows[p.row][j]
-				if plant.hp > 0 and targetable(plant)
-					and not Rules.plants[plant.kind].low_profile
-					and left <= plant.x + 26 and right >= plant.x - 26 then
-					if not hit or higher(plant, hit) then
-						hit = plant
+			local hit, hit_edge
+			if p.zombie_bullet then
+				local row = plant_rows[p.row]
+				for j = 1, row and row.n or 0 do
+					local plant = row[j]
+					local contact = plant.x * dir - 26
+					if plant.hp > 0 and targetable(plant)
+						and not Rules.plants[plant.kind].low_profile
+						and left <= plant.x + 26 and right >= plant.x - 26
+						and (not hit or contact < hit_edge or contact == hit_edge and plant.id > hit.id) then
+						hit, hit_edge = plant, contact
 					end
+				end
+			end
+			local pea = p.zombie_pea and Rules.zombie_peas[p.zombie_pea]
+			if pea then
+				local board = self.board
+				local unit = board.cw / 1.35
+				local vertical_unit = board.ch / board:unity_row_height()
+				local half_width = pea.width * unit / 2
+				local half_height = pea.height * vertical_unit / 2
+				local offset_x = (pea.offset_x or 0) * unit
+				local bullet_y = p.contact_y - (pea.offset_y or 0) * vertical_unit
+				local target, edge
+				local first_plant_edge = hit_edge or math.huge
+				for _, z in ipairs(self.zombies) do
+					if z.row == p.row and z.hp > 0 and flat_target(self, z, false, p.zombie_bullet)
+						and not z.big_jump_vy and not z.bungi_timer then
+						local x, y, zw, zh = self:zombie_collision_box(z)
+						x = x - offset_x
+						local contact = x * dir - zw - half_width
+						if contact < first_plant_edge and (not edge or contact < edge)
+							and left <= x + zw + half_width and right >= x - zw - half_width
+							and math.abs(bullet_y - y) <= zh + half_height then
+							target, edge = z, contact
+						end
+					end
+				end
+				if target then
+					p.x = dir * math.max(start_x * dir, edge)
+					-- 二类防具先结算。铁豌豆额外造成等于该防具剩余韧性的伤害。
+					local damage = p.dmg + (pea.knockback and target.armor2_hp or 0)
+					damage_zombie(self, target, damage, "zombie_damage", false, p)
+					if pea.knockback then
+						local limit = board:col_center(board.cols) + pea.knockback_right_limit * unit
+						if target.x <= limit then
+							local offset = target.charmed and -pea.knockback or pea.knockback
+							target.x = math.min(limit, target.x + offset * unit)
+						end
+					end
+					table.remove(self.projectiles, i)
+					goto next_projectile
 				end
 			end
 			if hit then
@@ -7135,7 +7188,7 @@ function World:update_projectiles(dt)
 					self:remove_plant(hit, "zombie_damage")
 				end
 				table.remove(self.projectiles, i)
-			elseif p.x < self.board.left - 80 then
+			elseif landed or p.x < self.board.left - 80 or p.x > self.board.right + 80 and dir > 0 then
 				table.remove(self.projectiles, i)
 			end
 		else
@@ -8227,6 +8280,47 @@ function World:crush_duel_targets(zombie, row, dt, ticks)
 	end
 end
 
+function World:zombie_shot_ready(zombie, def, dt, clock_dt)
+	local fire
+	if zombie.shoot_windup then
+		zombie.shoot_windup = zombie.shoot_windup - dt
+		if zombie.shoot_windup <= 1e-9 then
+			fire, zombie.shoot_windup = true, nil
+		end
+	end
+	zombie.shoot_timer = zombie.shoot_timer - clock_dt
+	if zombie.shoot_timer <= 1e-9 then
+		zombie.shoot_timer = def.interval
+		zombie.shoot_windup = Rules.zombie_shoot_timing[zombie.kind].release
+	end
+	return fire
+end
+
+function World:fire_zombie_flat(zombie, def, kind)
+	local board = self.board
+	local pea = Rules.zombie_peas[zombie.kind] and zombie.kind
+	local dir = pea and (zombie.charmed or zombie.moving_right) and 1 or -1
+	local x = zombie.x + 18 * dir + (dir == 1 and 0.4 * board.cw / 1.35 or 0)
+	local y = zombie.y - 60
+	self.projectiles[#self.projectiles + 1] = {
+		id = self.next_id,
+		kind = kind,
+		row = zombie.row,
+		x = x,
+		y = y,
+		dmg = def.shot_damage or def.dmg,
+		dir = dir,
+		flat_speed = Rules.zombie_shoot_timing[zombie.kind] and board.cw * Rules.flat_pea_speed_cells or nil,
+		zombie_pea = pea,
+		contact_y = pea and board:physics_y(x, y) or nil,
+		roof_height = pea and dir == 1 and board.key == "Roof" and Rules.roof_pea.height or nil,
+		owner = zombie,
+		zombie_bullet = not zombie.charmed,
+	}
+	self.next_id = self.next_id + 1
+	emit(self, { type = "zombie_shoot", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
+end
+
 function World:update_zombies(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	local duel_rows
@@ -8517,6 +8611,13 @@ function World:update_zombies(dt)
 					local rows = z.charmed and duel_rows or plant_rows
 					self:try_kirov_drop(z, rows[z.row], dt * cold * (self.level.speed_mult or 1))
 				end
+				-- 豌豆僵尸的射击层和近战动作独立。发射时读取阵营和朝向。
+				if Rules.zombie_peas[z.kind] and not z.headless then
+					local shot_dt = dt * cold
+					if self:zombie_shot_ready(z, def, shot_dt, shot_dt) then
+						self:fire_zombie_flat(z, def, "zpea")
+					end
+				end
 				local target = not throwing_giant and z.kind ~= "KirovZombie"
 					and not contact_crusher and not z.basketballs and not whale_riding and not (z.charmed and pogo_bouncing)
 					and find_duel_target(z, duel_rows)
@@ -8629,21 +8730,11 @@ function World:update_zombies(dt)
 						end
 					end
 					-- 植物僵尸：边走边朝左开火（与行走/啃咬独立，所以被坚果墙挡住时也能隔墙打）
-					if def.shooter and (not cherry_paper or z.paper_angry)
+					if def.shooter and not Rules.zombie_peas[z.kind] and (not cherry_paper or z.paper_angry)
 						and not (z.headless and Rules.zombie_shooting_needs_head[z.kind]) then
-						local timing = Rules.zombie_shoot_timing[z.kind]
 						local fire
-						if timing then
-							if z.shoot_windup then
-								z.shoot_windup = z.shoot_windup - dt * cold
-								if z.shoot_windup <= 1e-9 then
-									fire, z.shoot_windup = true, nil
-								end
-							end
-							z.shoot_timer = z.shoot_timer - dt * (cherry_paper and 1 or cold)
-							if z.shoot_timer <= 1e-9 then
-								z.shoot_timer, z.shoot_windup = def.interval, timing.release
-							end
+						if cherry_paper then
+							fire = self:zombie_shot_ready(z, def, dt * cold, dt)
 						else
 							z.shoot_timer = z.shoot_timer - dt
 							if z.shoot_timer <= 1e-9 and find_shoot_target(self, z, plant_rows) then
@@ -8651,20 +8742,7 @@ function World:update_zombies(dt)
 							end
 						end
 						if fire then
-							self.projectiles[#self.projectiles + 1] = {
-								id = self.next_id,
-								kind = cherry_paper and "cherry" or "zpea",
-								row = z.row,
-								x = z.x - 18,
-								y = z.y - 60,
-								dmg = def.shot_damage or def.dmg,
-								dir = -1,          -- 向左飞，打植物
-								flat_speed = timing and self.board.cw * Rules.flat_pea_speed_cells or nil,
-								owner = z,         -- 魅惑陷阱被子弹打死时翻转开火者
-								zombie_bullet = true,
-							}
-							self.next_id = self.next_id + 1
-							emit(self, { type = "zombie_shoot", kind = z.kind, row = z.row, x = z.x, y = z.y })
+							self:fire_zombie_flat(z, def, cherry_paper and "cherry" or "zpea")
 						end
 					end
 					local bites
@@ -9484,6 +9562,12 @@ function World:hash()
 		mix(q(p.x))
 		if p.flat_speed then mix(q(p.flat_speed)) end
 		if p.contact_y then mix(q(p.contact_y)) end
+		if p.zombie_pea then
+			mix(code_of(p.zombie_pea))
+			mix(p.zombie_bullet and 1 or 0)
+			mix(p.dir)
+			mix(q(p.dmg))
+		end
 		if p.roof_height then
 			mix(q(p.roof_height))
 			mix(q(p.roof_time))

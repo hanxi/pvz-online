@@ -394,7 +394,7 @@ if Units.rebuild() then
 	-- 客户端 attackDamage 是啃咬伤害，豌豆另用图鉴记录的射击数值。
 	Units.override(TUNED_PLANTS, {
 		PeaShooterZombie = { shot_damage = 20, interval = 1.5 },
-		IronPeaZombie = { shot_damage = 20, interval = 1.5 },
+		IronPeaZombie = { shot_damage = 80, interval = 1.5 },
 		-- 读报的樱桃爆炸来自子弹，死亡时不执行樱桃坚果僵尸的爆炸。
 		CherryPaperZombie = { shot_damage = 1000, interval = 0.75, elite = true, cherry_bomb = false },
 	})
@@ -529,6 +529,15 @@ Rules.pea_speed = 320
 Rules.flat_pea_speed_cells = 6 / 1.35
 -- Bullet.HitLandUpdate 在原版物理步内按坡面斜率增减剩余高度。
 Rules.roof_pea = { height = 0.3, rise_per_unit = 0.22, physics_step = 0.02 }
+-- 取预制体 34823、34821 的碰撞体尺寸和偏移，再乘根节点缩放。
+Rules.zombie_peas = {
+	PeaShooterZombie = { width = 0.4, height = 0.4 },
+	IronPeaZombie = {
+		width = 1.140995 * 0.4, height = 2.852381 * 0.4,
+		offset_x = -0.0120871 * 0.4, offset_y = -0.840625 * 0.4,
+		knockback = 0.2, knockback_right_limit = 1.8,
+	},
+}
 do
 	-- 读取出弹事件时的 Shoot 和 Shoot2，坐标按预制体缩放并相对 Shadow。
 	local front = { 1.8 * 0.23, (3.41 - 0.8) * 0.23 }
