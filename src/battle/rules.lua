@@ -98,6 +98,7 @@ do
 	local paper = { -0.216831, 0.808253, 0.907089, 1.827068 }
 	local polevaulter = { -0.123321, 0.907415, 0.646434, 1.932230 }
 	local driver = { 0.463032, 0.716994, 2.552187, 1.908928 }
+	local mini = { -0.003314, 0.444828, 0.858219, 1.182546 }
 	Rules.throw_lob.snorkel_box = { 0.028116, 0.196902, 0.714781, 0.631271 }
 	local football = { -0.008033, 0.976009, 1.088926, 2.088597 }
 	local gargantuar = { 0.170608, 0.909907, 1.418722, 2.069985 }
@@ -133,6 +134,8 @@ do
 		JacksonZombie = { -0.020921, 0.864827, 0.644207, 1.882553 },
 		LadderZombie = { -0.299927, 0.906748, 1.019234, 1.894902 },
 		MachineNutZombie = { 0.000000, 0.625000, 1.069570, 1.467382 },
+		MiniSandMonster = mini,
+		MiniSnowMonster = mini,
 		MinerZombie = { -0.008745, 0.878090, 0.599950, 2.000776 },
 		NormalZombie = normal,
 		PaperZombie = paper,
@@ -364,7 +367,18 @@ Rules.snow_gun = {
 	-- 这些命中沿用普通的直击伤害，随后结束雪球的结算。
 	direct_only = { CherryJalapeno = true, PuffChomper = true },
 }
-Rules.deep_cold_zombies = { TallIceNutZombie = true, SnowDrownZombie = true, SnowGunZombie = true }
+Rules.deep_cold_zombies = { TallIceNutZombie = true, SnowDrownZombie = true, SnowGunZombie = true, MiniSnowMonster = true }
+
+Rules.mini_roll = {
+	kinds = { MiniSnowMonster = true, MiniSandMonster = true },
+	-- 共用走路片段：一秒的根位移约 2.071 Unity 单位，初始动画速度按 BoardConfig 抽样。
+	speed = 7.07091 * 0.29289 / 1.35,
+	speed_min = 1,
+	speed_max = 1.4,
+	pass_limit = 3,
+	bamboo = { Bamboo = true, LotusBamboo = true, ShulkBamboo = true, ThornsBamboo = true,
+		UltimateBamboo = true, WaterBamboo = true },
+}
 Rules.trident_giant = {
 	-- 控制器 6942 的投掷以 1.2 倍速播放，砸击以 0.9 倍速播放。
 	release = 125 / 60 / 1.2, exit = 172 / 60 * 0.91176468 / 1.2,

@@ -497,4 +497,115 @@ do
 	H.check("雪枪僵尸抵抗普通冰豆的等级 0 寒冷", gun.slow_timer == 0)
 end
 
+H.section("小雪兽与小沙兽")
+do
+	local w = world()
+	w.rng = function() return 1 end
+	local snow = H.spawn(w, "MiniSnowMonster", 2)
+	snow.x = w.board:col_center(7)
+	local start_x = snow.x
+	w:update_zombies(1)
+	H.near("翻滚以预制体步幅和初始最低速度移动", (start_x - snow.x) / w.board.cw, 1.53407, 1e-5)
+	snow_hit(w, snow)
+	H.eq("受击抽到第一种结果时免伤", snow.hp, 300)
+	w.rng = function() return 2 end
+	snow_hit(w, snow, 250)
+	H.check("其他结果扣除本体韧性，低于三分之一仍继续翻滚并抵抗等级 0 寒冷",
+		snow.hp == 50 and not snow.headless and snow.slow_timer == 0)
+	local plant = w:place_preplant { id = "WallNut", col = 3, row = 2 }
+	snow.x = plant.x + 20
+	w:update_zombies(0.02)
+	H.check("翻滚撞上植物扣除当前剩余 50 韧性并立刻死亡",
+		plant.hp == plant.max_hp - 50 and snow.state == "die")
+end
+
+do
+	local w = H.world { scene = "Day", speed_mult = 1.25 }
+	w.rng = function(max) return max end
+	local sand = H.spawn(w, "MiniSandMonster", 2)
+	local start_x = sand.x
+	w:update_zombies(1)
+	H.near("原始速度上界继续乘关卡速度倍率", (start_x - sand.x) / w.board.cw, 1.53407 * 1.4 * 1.25, 1e-5)
+end
+
+do
+	local w = world()
+	local plant = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+	local bamboo = w:place_preplant { id = "Bamboo", col = 6, row = 3 }
+	local spike = w:place_preplant { id = "Caltrop", col = 5, row = 3 }
+	w.rng = function() return 1 end
+	local snow = H.spawn(w, "MiniSnowMonster", 3)
+	snow.x = bamboo.x
+	for _ = 1, 170 do w:update_zombies(1 / 60) end
+	H.check("翻滚越过竹子类和地刺，再撞击同排坚果",
+		bamboo.hp == bamboo.max_hp and spike.hp == spike.max_hp
+		and plant.hp == plant.max_hp - 300 and snow.state == "die")
+end
+
+do
+	local w = world()
+	w.rng = function() return 2 end
+	local snow = H.spawn(w, "MiniSnowMonster", 2)
+	local sand = H.spawn(w, "MiniSandMonster", 3)
+	for _, z in ipairs({ snow, sand }) do
+		z.charmed, z.freeze_value = true, 80
+		w:hit_snowball_zombie({ dmg = 20 }, z)
+	end
+	H.check("等级 1 白雪球可对小雪兽施加寒冷并扣血，但冻结免疫",
+		snow.hp == 280 and snow.slow_timer > 0 and snow.freeze_timer == 0)
+	H.check("小沙兽仍会承受同一枚白雪球的冻结",
+		sand.hp == 280 and sand.slow_timer > 0 and sand.freeze_timer == 4)
+	snow.x = w.board:col_center(5)
+	local plant = w:place_preplant { id = "WallNut", col = 5, row = 2 }
+	local enemy = H.spawn(w, "NormalZombie", 2)
+	enemy.x = snow.x + 28
+	local hit = enemy.hp
+	w:update_zombies(0.02)
+	H.check("魅惑后的小雪兽继续翻滚，跳过植物碰撞和近身啃咬",
+		enemy.hp == hit and snow.state == "walk" and snow.x > plant.x)
+end
+
+do
+	local w = world()
+	local rolls = 0
+	w.rng = function(max)
+		if max == 3 then rolls = rolls + 1 end
+		return max == 3 and 2 or 1
+	end
+	local plants = {}
+	for col = 3, 6 do
+		plants[col] = w:place_preplant { id = "WallNut", row = 3, col = col }
+	end
+	local sand = H.spawn(w, "MiniSandMonster", 3)
+	sand.x = w.board:col_center(7)
+	for _ = 1, 180 do w:update_zombies(1 / 60) end
+	H.check("小沙兽每株只判一次穿过，前三株满韧性",
+		plants[6].hp == plants[6].max_hp and plants[5].hp == plants[5].max_hp
+		and plants[4].hp == plants[4].max_hp)
+	H.check("第四次碰撞仍抽样，机会用尽后扣 300 并退场",
+		rolls == 4 and plants[3].hp == plants[3].max_hp - 300 and sand.state == "die")
+end
+
+do
+	local w = world()
+	w.rng = function() return 1 end
+	local plant = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+	local sand = H.spawn(w, "MiniSandMonster", 3)
+	sand.x = plant.x + 20
+	w:update_zombies(1 / 60)
+	H.check("物理步尚未到时，碰撞暂不结算", sand.state == "walk" and plant.hp == plant.max_hp)
+	w:update_zombies(1 / 60)
+	H.check("首次穿过判定失败会立即撞击，剩余机会无效",
+		sand.state == "die" and plant.hp == plant.max_hp - 300)
+end
+
+do
+	local w = world()
+	w.rng = function() return 1 end
+	local sand = H.spawn(w, "MiniSandMonster", 2)
+	sand.x = w.board:col_center(4)
+	w:jalapeno_fire(2, sand.x, "Jalapeno", 1800)
+	H.eq("足量火线触发直接灰烬死亡", sand.state, "die")
+end
+
 H.finish()

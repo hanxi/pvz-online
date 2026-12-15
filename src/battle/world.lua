@@ -2483,6 +2483,9 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		and not (reason == "ice_shroom" and zombie.miner_phase) then
 		return false
 	end
+	if Rules.mini_roll.kinds[zombie.kind] and self.rng(3) == 1 then
+		return false
+	end
 	if impact and impact.magnetic then
 		if zombie.kind == "IronBalloonZombie" and zombie.flying then
 			amount = math.max(500, amount * 10)
@@ -2700,7 +2703,7 @@ local function freeze_zombie(self, zombie, seconds, level)
 	end
 	if zombie.state == "die" or zombie.underground and not zombie.miner_phase or zombie.scholar_roar_left
 		or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "KirovZombie"
-		or zombie.kind == "IronGargantuar"
+		or zombie.kind == "IronGargantuar" or zombie.kind == "MiniSnowMonster"
 		or (level or 0) < 1 and Rules.deep_cold_zombies[zombie.kind]
 		or pogo_armed(zombie) or (BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and zombie.flying) then
 		return
@@ -3667,6 +3670,12 @@ function World:spawn_zombie(kind, row)
 	if first_shot then
 		first_shot = first_shot + (shooting.first_max - first_shot) * (self.zombie_shoot_rng(1001) - 1) / 1000
 	end
+	local mini = Rules.mini_roll
+	local mini_speed
+	if mini.kinds[kind] then
+		local sample = (self.rng(1000000) - 1) / 999999
+		mini_speed = mini.speed * (mini.speed_min + (mini.speed_max - mini.speed_min) * sample)
+	end
 	local zombie = {
 		id = self.next_id,
 		kind = kind,
@@ -3695,6 +3704,8 @@ function World:spawn_zombie(kind, row)
 		metal = def.metal == true or POGO_ZOMBIES[kind] == true,
 		pogo_speed = POGO_ZOMBIES[kind] and (1.1 + (self.rng(301) - 1) / 1000) or nil,
 		pogo_clip_time = POGO_ZOMBIES[kind] and 0 or nil,
+		mini_speed = mini_speed,
+		mini_passed = kind == "MiniSandMonster" and {} or nil,
 		flying = def.flying == true,
 		machine_type = kind == "MachineNutZombie" and
 			MACHINE_TYPES[self.rng(self.iz and 2 or 3)] or nil,
@@ -4607,7 +4618,7 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 	if POGO_ZOMBIES[zombie.kind] then
 		pole_lost = not pogo_armed(zombie)
 	end
-	local speed = dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
+	local speed = zombie.mini_speed or dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
 	if pogo_armed(zombie) then
 		if zombie.pogo_paused then
 			return 0
@@ -8787,6 +8798,50 @@ function World:remember_spike_contact(zombie, plant, contacts)
 	return contacts, true
 end
 
+function World:mini_roller_contact(zombie, row)
+	if not row or row.n == 0 then return end
+	local x, y, hw, hh = self:zombie_collision_box(zombie)
+	local passed = zombie.mini_passed
+	while true do
+		local target
+		for i = 1, row.n do
+			local plant = row[i]
+			local def = Rules.plants[plant.kind]
+			if plant.hp > 0 and targetable(plant, true) and not (def.air or def.caltrop
+				or Rules.mini_roll.bamboo[plant.kind]) then
+				if passed then
+					local ignored = false
+					for _, id in ipairs(passed) do
+						if id == plant.id then
+							ignored = true
+							break
+						end
+					end
+					if ignored then goto next_plant end
+				end
+				local touching = boxes_overlap(x, y, hw, hh, self:plant_collision_box(plant))
+				if not touching and plant.span_cells then
+					local other_x = self.board:col_center(plant.span_cells[2] // 100)
+					touching = boxes_overlap(x, y, hw, hh, self:plant_collision_box(plant, other_x))
+				end
+				if touching and (not target or higher(plant, target)) then target = plant end
+			end
+			::next_plant::
+		end
+		if not target then return end
+		if passed and self.rng(3) ~= 1 and #passed < Rules.mini_roll.pass_limit then
+			-- 原版忽略该株的碰撞体，重叠期间只扣一次穿过次数。
+			passed[#passed + 1] = target.id
+		else
+			local damage = math.min(0x7fffffff, math.floor(zombie.hp - zombie.armor_hp))
+			damage_plant(self, target, damage, "zombie_damage")
+			if target.hp <= 0 then self:remove_plant(target, "zombie_damage") end
+			kill_zombie(self, zombie, "mini_impact", true)
+			return
+		end
+	end
+end
+
 function World:crush_plants_in_contact(zombie, row, spikes_only)
 	local contacts
 	local shells
@@ -9059,6 +9114,11 @@ function World:update_zombies(dt)
 					goto continue
 				end
 			end
+			local mini_roll = z.mini_speed ~= nil
+			if mini_roll and not z.charmed and physics_steps > 0 then
+				self:mini_roller_contact(z, plant_rows[z.row])
+				if z.state == "die" then goto continue end
+			end
 			if z.basketballs then
 				if not z.charmed then
 					self:crush_plants_in_contact(z, plant_rows[z.row], physics_steps == 0)
@@ -9312,7 +9372,7 @@ function World:update_zombies(dt)
 						self:fire_zombie_flat(z, def, cherry_paper and "cherry" or "zpea")
 					end
 				end
-				local target = not snow_gun and not throwing_giant and z.kind ~= "KirovZombie"
+				local target = not mini_roll and not snow_gun and not throwing_giant and z.kind ~= "KirovZombie"
 					and not contact_crusher and not z.basketballs and not whale_riding and not (z.charmed and pogo_bouncing)
 					and find_duel_target(z, duel_rows)
 				if target then
@@ -9382,7 +9442,8 @@ function World:update_zombies(dt)
 						if z.state == "die" then
 							goto continue
 						end
-					elseif not snow_gun and not z.basketballs and not throwing_giant and not whale_riding and not pogo_bouncing
+					elseif not mini_roll and not snow_gun and not z.basketballs
+						and not throwing_giant and not whale_riding and not pogo_bouncing
 						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target, ice = find_target(self, z, plant_rows, def)
 					end
@@ -10244,6 +10305,13 @@ function World:hash()
 			mix(#z.spike_contacts)
 			for _, id in ipairs(z.spike_contacts) do
 				mix(id)
+			end
+		end
+		if z.mini_speed then
+			mix(q(z.mini_speed))
+			if z.mini_passed then
+				mix(#z.mini_passed)
+				for _, id in ipairs(z.mini_passed) do mix(id) end
 			end
 		end
 		if z.imp_height then
