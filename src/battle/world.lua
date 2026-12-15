@@ -2394,18 +2394,19 @@ local function zombie_health(self, def)
 	return math.floor(body * mult) + armor, armor, armor2
 end
 
-function World.scholar_protected(zombie)
+function World.paper_body_protected(zombie)
 	return zombie.kind == "ElitePaperZombie" and not zombie.scholar_angry
+		or zombie.kind == "CherryPaperZ95" and not zombie.paper_angry
 end
 
 -- 伤害结算统一入口：命中事件、死亡与后续亡语都从里走，避免各分支漏结算。
 local function reduce_zombie_hp(zombie, amount, bypass_second)
 	if zombie.jackbox_open_left or zombie.kirov_crash_at
-		or (zombie.kind == "CherryPaperZombie" and zombie.paper_roar_left) then
+		or zombie.paper_roar_left and (zombie.kind == "CherryPaperZombie" or zombie.kind == "CherryPaperZ95") then
 		return
 	end
 	local armor2 = zombie.armor2_hp
-	local reading = World.scholar_protected(zombie)
+	local reading = World.paper_body_protected(zombie)
 	if reading then
 		amount, bypass_second = math.min(armor2, amount), false
 	end
@@ -2424,12 +2425,13 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 	if zombie.kind == "IronGargantuar" and zombie.hp * 3 < zombie.max_hp then
 		zombie.metal = false
 	end
-	if reading and armor2 > 0 and zombie.armor2_hp == 0 then
+	if zombie.kind == "ElitePaperZombie" and reading and armor2 > 0 and zombie.armor2_hp == 0 then
 		zombie.state = "losePaper"
 		zombie.scholar_roar_left = Rules.scholar.roar
 		zombie.scholar_bite_left = nil
 	elseif Rules.newspaper_zombies[zombie.kind] and armor2 > 0 and zombie.armor2_hp == 0 and zombie.hp > 0 then
-		zombie.state, zombie.paper_roar_left, zombie.bite_clip_time = "losePaper", Rules.newspaper.roar, nil
+		local timing = zombie.kind == "CherryPaperZ95" and Rules.gatling_paper or Rules.newspaper
+		zombie.state, zombie.paper_roar_left, zombie.bite_clip_time = "losePaper", timing.roar, nil
 	end
 end
 
@@ -2467,7 +2469,7 @@ local function apply_cold(zombie, seconds, projectile_hit, level)
 		or zombie.scholar_roar_left or Rules.zombies[zombie.kind].ice_rider
 		or zombie.kind == "IronGargantuar"
 		or (level or 0) < 1 and Rules.deep_cold_zombies[zombie.kind]
-		or projectile_hit and World.scholar_protected(zombie) then
+		or projectile_hit and zombie.kind == "ElitePaperZombie" and not zombie.scholar_angry then
 		return
 	end
 	zombie.red_heat = nil
@@ -2539,7 +2541,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	local next_doll = Rules.doll_next[zombie.kind]
 	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
 	local was_headless = zombie.headless
-	if World.scholar_protected(zombie) then
+	if World.paper_body_protected(zombie) then
 		bypass_second = false
 	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom"
 		or reason == "melon" or reason == "melon_splash" or reason == "super_cherry"
@@ -2682,6 +2684,7 @@ end
 
 local function can_butter(zombie)
 	return not (zombie.headless or pogo_armed(zombie) or zombie.underground or zombie.bungi_timer or zombie.scholar_roar_left
+		or zombie.kind == "CherryPaperZ95" and zombie.paper_roar_left
 		or zombie.state == "thrown" or zombie.state == "land" or zombie.pole_jump_time
 		or zombie.kind == "MachineNutZombie" or zombie.kind == "IronGargantuar" or Rules.zombies[zombie.kind].ice_rider)
 end
@@ -2702,6 +2705,7 @@ local function freeze_zombie(self, zombie, seconds, level)
 		return
 	end
 	if zombie.state == "die" or zombie.underground and not zombie.miner_phase or zombie.scholar_roar_left
+		or zombie.kind == "CherryPaperZ95" and zombie.paper_roar_left
 		or Rules.zombies[zombie.kind].ice_rider or zombie.kind == "KirovZombie"
 		or zombie.kind == "IronGargantuar" or zombie.kind == "MiniSnowMonster"
 		or (level or 0) < 1 and Rules.deep_cold_zombies[zombie.kind]
@@ -2851,7 +2855,7 @@ do
 
 	local function squash_damage(self, zombie, amount)
 		-- 压扁阈值只计本体和一类护甲。达到阈值时按 NormalAll 分别结算两套血池。
-		if zombie.jackbox_open_left or World.scholar_protected(zombie) then
+		if zombie.jackbox_open_left or World.paper_body_protected(zombie) then
 			damage_zombie(self, zombie, amount, "squash")
 		elseif zombie.hp - zombie.armor2_hp < amount then
 			kill_zombie(self, zombie, "squash")
@@ -3339,7 +3343,7 @@ function World:jalapeno_fire(row, x, kind, damage)
 		elseif zombie.kind == "TallIceNutZombie" then
 			-- 火线按寒冰高坚果僵尸的最大本体与一类防具总和的三分之一结算。
 			damage_zombie(self, zombie, zombie.max_hp // 3, "row")
-		elseif zombie.hp - zombie.armor_hp <= damage and not World.scholar_protected(zombie) then
+		elseif zombie.hp - zombie.armor_hp <= damage and not World.paper_body_protected(zombie) then
 			kill_zombie(self, zombie, "ash")
 		else
 			damage_zombie(self, zombie, damage, "row")
@@ -3428,7 +3432,7 @@ function World:trigger_instant(plant, def)
 	for _, z in ipairs(targets) do
 		if ice then
 			self:hit_ice_shroom(z)
-		elseif doom and z.hp - z.armor_hp <= damage and not World.scholar_protected(z) then
+		elseif doom and z.hp - z.armor_hp <= damage and not World.paper_body_protected(z) then
 			kill_zombie(self, z, "ash")
 		elseif damage > 0 then
 			damage_zombie(self, z, damage, effect)
@@ -3727,6 +3731,8 @@ function World:spawn_zombie(kind, row)
 		jackbox_timer = jackbox_timer,
 		jackbox_duration = kind == "SuperJackboxZombie" and jackbox_timer or nil,
 		shoot_timer = first_shot or 0,
+		gatling_speed = kind == "CherryPaperZ95" and (1 + (self.rng(401) - 1) / 1000) or nil,
+		gatling_bursts = kind == "CherryPaperZ95" and {} or nil,
 		vaulted = false,
 		driver_spawn_time = kind == "DriverZombie" and self.time or nil,
 	}
@@ -4652,12 +4658,13 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		speed = speed * 10
 	end
 	local kelped = (zombie.kelp_until or 0) > self.time and 0.5 or 1
-	return speed * kelped * (self.level.speed_mult or 1)
+	return speed * kelped * (zombie.gatling_speed or 1) * (self.level.speed_mult or 1)
 end
 
 local function zombie_rage(zombie, def)
 	if Rules.newspaper_zombies[zombie.kind] then
-		return zombie.paper_angry and Rules.newspaper.angry_speed or 1
+		local timing = zombie.gatling_speed and Rules.gatling_paper or Rules.newspaper
+		return zombie.paper_angry and timing.angry_speed or 1
 	end
 	return zombie.jackbox_rage and 2 or (def.rage and zombie.hp < zombie.max_hp * 0.5 and 1.5 or 1)
 end
@@ -7588,7 +7595,7 @@ function World:update_projectiles(dt)
 						local zombie = self.zombies[index]
 						if hostile(zombie) and math.abs(zombie.row - target.row) <= 1
 							and in_circle(self, target, zombie, 200 / 135) then
-							if zombie.hp - zombie.armor_hp <= p.dmg and not World.scholar_protected(zombie) then
+							if zombie.hp - zombie.armor_hp <= p.dmg and not World.paper_body_protected(zombie) then
 								kill_zombie(self, zombie, "ash")
 							else
 								damage_zombie(self, zombie, p.dmg, "bomb")
@@ -9015,6 +9022,14 @@ function World:fire_zombie_flat(zombie, def, kind)
 	local dir = (pea or cherry) and (zombie.charmed or zombie.moving_right) and 1 or -1
 	local x = zombie.x + 18 * dir + (cherry and 0.1 or dir == 1 and 0.4 or 0) * board.cw / 1.35
 	local y = zombie.y - 60 + (cherry and 0.1 * board.ch / board:unity_row_height() or 0)
+	local contact_y
+	if zombie.kind == "CherryPaperZ95" then
+		local muzzle = Rules.gatling_paper
+		x = zombie.x + dir * muzzle.muzzle_x * board.cw / 1.35
+		local shadow_y = board:zombie_shadow_y(zombie) - muzzle.muzzle_y * board.ch / board:unity_row_height()
+		contact_y = board:physics_y(zombie.x, shadow_y)
+		y = contact_y - board:physics_y(x, 0)
+	end
 	self.projectiles[#self.projectiles + 1] = {
 		id = self.next_id,
 		kind = kind,
@@ -9023,16 +9038,40 @@ function World:fire_zombie_flat(zombie, def, kind)
 		y = y,
 		dmg = def.shot_damage or def.dmg,
 		dir = dir,
-		flat_speed = Rules.zombie_shoot_timing[zombie.kind] and board.cw * Rules.flat_pea_speed_cells or nil,
+		flat_speed = (contact_y or Rules.zombie_shoot_timing[zombie.kind]) and board.cw * Rules.flat_pea_speed_cells or nil,
 		zombie_pea = pea,
 		super_cherry = cherry or nil,
-		contact_y = (pea or cherry) and board:physics_y(x, y) or nil,
+		contact_y = contact_y or (pea or cherry) and board:physics_y(x, y) or nil,
 		roof_height = (pea or cherry) and dir == 1 and board.key == "Roof" and Rules.roof_pea.height or nil,
 		owner = zombie,
 		zombie_bullet = not zombie.charmed,
 	}
 	self.next_id = self.next_id + 1
 	emit(self, { type = "zombie_shoot", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
+end
+
+function World:update_gatling_paper(zombie, def, dt, clip_dt)
+	local spec = Rules.gatling_paper
+	local bursts = zombie.gatling_bursts
+	for i, before in ipairs(bursts) do
+		local age = before + clip_dt * spec.shoot_rate
+		for _, event in ipairs(spec.shots) do
+			if age + 1e-9 >= event and before + 1e-9 < event and not (zombie.garlic_shift or zombie.reroute_row) then
+				self:fire_zombie_flat(zombie, def, "cherry")
+			end
+		end
+		bursts[i] = age
+	end
+	local last = spec.shots[#spec.shots]
+	while bursts[1] and bursts[1] + 1e-9 >= last do table.remove(bursts, 1) end
+
+	zombie.shoot_timer = zombie.shoot_timer - dt
+	if zombie.shoot_timer <= 1e-9 then
+		zombie.shoot_timer = spec.reload
+		if (bursts[#bursts] or spec.shoot_exit) + 1e-9 >= spec.shoot_exit then
+			bursts[#bursts + 1] = 0
+		end
+	end
 end
 
 function World:update_snow_gun(zombie, row, dt, attack_dt)
@@ -9220,6 +9259,12 @@ function World:update_zombies(dt)
 					z.y = z.y + gap * dt
 				end
 			end
+			local cold = z.slow_timer > 0 and COLD_SPEED or 1
+			local gatling_rate = z.gatling_speed and z.gatling_speed * (self.level.speed_mult or 1)
+			if gatling_rate and (z.kelp_until or 0) > self.time then gatling_rate = gatling_rate * 0.5 end
+			if gatling_rate and z.paper_angry and not z.headless then
+				self:update_gatling_paper(z, def, dt, (frozen or buttered) and 0 or dt * cold * gatling_rate)
+			end
 			if frozen or buttered then
 				goto continue
 			end
@@ -9234,7 +9279,6 @@ function World:update_zombies(dt)
 				end
 				goto continue
 			end
-			local cold = z.slow_timer > 0 and COLD_SPEED or 1
 			if z.pole_jump_time then
 				self:update_pole_jump(z, plant_rows[z.row], def, dt)
 				if not z.pole_jump_time and not (self.iz or z.charmed or z.moving_right) and check_lawn_edge(self, z) then
@@ -9269,7 +9313,7 @@ function World:update_zombies(dt)
 				goto continue
 			end
 			if z.paper_roar_left then
-				z.paper_roar_left = z.paper_roar_left - dt * cold * (self.level.speed_mult or 1)
+				z.paper_roar_left = z.paper_roar_left - dt * cold * (gatling_rate or self.level.speed_mult or 1)
 				if z.paper_roar_left <= 1e-9 then
 					z.paper_roar_left, z.paper_angry, z.state = nil, true, "walk"
 				end
@@ -9278,7 +9322,8 @@ function World:update_zombies(dt)
 			local cherry_paper = z.kind == "CherryPaperZombie"
 			local rage = zombie_rage(z, def)
 			local bite_rage = Rules.newspaper_zombies[z.kind] and 1 or rage
-			local bite_rate = z.paper_angry and Rules.newspaper.angry_bite_rate or 1
+			local paper_timing = gatling_rate and Rules.gatling_paper or Rules.newspaper
+			local bite_rate = (z.paper_angry and paper_timing.angry_bite_rate or 1) * (gatling_rate or 1)
 			local ladder_target = z.ladder_target
 			if ladder_target then
 				if z.charmed or z.armor2_hp <= 0 or ladder_target._removed
@@ -10283,6 +10328,12 @@ function World:hash()
 		if Rules.zombie_shoot_timing[z.kind] then
 			mix(q(z.shoot_timer))
 			mix(q(z.shoot_windup))
+		end
+		if z.gatling_bursts then
+			mix(q(z.gatling_speed))
+			mix(q(z.shoot_timer))
+			mix(#z.gatling_bursts)
+			for _, age in ipairs(z.gatling_bursts) do mix(q(age)) end
 		end
 		if z.kind == "SnowGunZombie" then
 			mix(q(z.snow_gun_left))

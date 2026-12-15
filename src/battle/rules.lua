@@ -423,9 +423,19 @@ Rules.zombie_bite_clips = {
 	SnowDolphinrider = { events = { 75 / 60, 175 / 60 }, length = 205 / 60, rate = 1.5 },
 	PaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },
 	CherryPaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },
+	CherryPaperZ95 = { events = { 65 / 60 }, length = 2, rate = 2 },
 }
 Rules.newspaper = { roar = 2, angry_speed = 2.5, angry_bite_rate = 1.5 }
-Rules.newspaper_zombies = { PaperZombie = true, CherryPaperZombie = true }
+Rules.newspaper_zombies = { PaperZombie = true, CherryPaperZombie = true, CherryPaperZ95 = true }
+Rules.gatling_paper = {
+	roar = 115 / 60, angry_speed = 10, angry_bite_rate = 3,
+	-- 走路片段的横向根位移乘预制体缩放与播放速率，再按 2 秒片段和格宽换算。
+	walk_cells = (1.12 + 2.12592578) * 0.26 * 0.4 / (2 * 1.35),
+	-- 预制体的起手周期独立计时。射击层按片段时间触发四次，其中第四次落在淡出段。
+	reload = 0.5, shoot_rate = 3, shoot_exit = 110 / 60 * 0.75,
+	shots = { 40 / 60, 60 / 60, 80 / 60, 100 / 60 },
+	muzzle_x = 0.653405, muzzle_y = 1.163947,
+}
 Rules.kirov = {
 	reload = 110 / 60,
 	anim_rate = 0.5,
@@ -513,6 +523,7 @@ if Units.rebuild() then
 		IronPeaZombie = { shot_damage = 80, interval = 1.5 },
 		-- 读报的樱桃爆炸来自子弹，死亡时不执行樱桃坚果僵尸的爆炸。
 		CherryPaperZombie = { shot_damage = 300, interval = 0.75, elite = true, cherry_bomb = false },
+		CherryPaperZ95 = { shot_damage = 300, speedCells = Rules.gatling_paper.walk_cells, shooter = false, cherry_bomb = false },
 	})
 	Rules.plants = Units.plants
 	Rules.zombies = Units.zombies

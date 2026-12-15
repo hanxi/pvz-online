@@ -2594,6 +2594,112 @@ do
 	H.near("书本掉落前已有的冻结可延后怒吼", scholar.scholar_roar_left, Rules.scholar.roar)
 end
 
+H.section("樱桃机枪读报僵尸")
+do
+	local w = world({ "WallNut" })
+	w.rng = function() return 1 end
+	local reader = z(w, "CherryPaperZ95", 2, 7)
+	local nut = H.plant(w, "WallNut", 3, 2)
+	for _ = 1, 90 do w:update_zombies(1 / 60) end
+	H.check("读报期间前方有植物也不开火", #w.projectiles == 0 and nut.hp == nut.max_hp)
+	w:damage_lob_target({ kind = "butter", dmg = 100, x = reader.x, y = reader.y }, reader)
+	H.check("绕过二类防具的投掷物仍由报纸承伤，持报时可被黄油定身",
+		reader.hp == 2900 and reader.armor2_hp == 1400 and reader.butter_timer == 4)
+	w:jalapeno_fire(2, reader.x, "Jalapeno", 1800)
+	H.check("灰烬击碎报纸，溢出伤害不进入本体",
+		reader.hp == 1500 and reader.armor2_hp == 0 and reader.state == "losePaper")
+	local x = reader.x
+	w:damage_lob_target({ kind = "butter", dmg = 2000, x = x, y = reader.y }, reader)
+	w:update_zombies(1)
+	H.check("破报免伤且拒绝新的黄油，已有定身延后怒吼",
+		reader.hp == 1500 and reader.state == "losePaper" and reader.butter_timer == 3 and reader.x == x)
+	for _ = 1, 180 + 114 do w:update_zombies(1 / 60) end
+	H.check("控制解除后的前 114 帧仍不移动或开火",
+		reader.x == x and reader.state == "losePaper" and #w.projectiles == 0)
+	w:update_zombies(1 / 60)
+	H.check("破报动作第 115 帧结束并解除本体免伤", reader.paper_angry and reader.state == "walk")
+	w:update_zombies(1 / 60)
+	H.near("怒吼后行走速度提升为读报时的十倍", x - reader.x, w.board.cw * 1.25028252 / 60)
+	w:damage_lob_target({ kind = "lob", dmg = 100, x = reader.x, y = reader.y }, reader)
+	H.eq("怒吼后普通投掷伤害直接扣本体", reader.hp, 1400)
+end
+
+do
+	local w = world()
+	w.rng = function() return 1 end
+	local reader = z(w, "CherryPaperZ95", 2, 8)
+	w:jalapeno_fire(2, reader.x, "Jalapeno", 1800)
+	for _ = 1, 115 do w:update_zombies(1 / 60) end
+	local frames, valid = {}, true
+	for frame = 1, 65 do
+		local last = #w.projectiles
+		local x = reader.x
+		w:update_zombies(1 / 60)
+		for i = last + 1, #w.projectiles do
+			local p = w.projectiles[i]
+			frames[#frames + 1] = frame
+			valid = valid and p.dmg == 300 and p.kind == "cherry" and p.super_cherry
+				and p.zombie_bullet and p.dir == -1 and p.owner == reader
+				and p.flat_speed == w.board.cw * Rules.flat_pea_speed_cells
+				and math.abs(p.x - (x - 0.653405 * w.board.cw / 1.35)) < 1e-6
+		end
+	end
+	H.eq("怒吼后的两轮四连发保留所有出弹帧", table.concat(frames, ","), "15,21,28,35,45,51,58,65")
+	H.check("每发都是按阵营计算的爆炸樱桃，僵尸基础伤害为 300", valid and #frames == 8)
+	local target = w:place_preplant { id = "WallNut", col = 5, row = 2 }
+	local adjacent = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	w.level.difficulty = 5
+	local shot = w.projectiles[1]
+	w.projectiles = { shot }
+	w:update_projectiles(1)
+	H.check("难度 5 的直击和邻格樱桃溅射各扣植物 1000",
+		target.hp == target.max_hp - 1000 and adjacent.hp == adjacent.max_hp - 1000 and #w.projectiles == 0)
+end
+
+do
+	local w = world()
+	w.rng = function() return 1 end
+	local reader = z(w, "CherryPaperZ95", 2, 7)
+	reader.charmed = true
+	w:damage_lob_target({ kind = "lob", dmg = 1500, x = reader.x, y = reader.y }, reader)
+	for _ = 1, 115 do w:update_zombies(1 / 60) end
+	reader.slow_timer = 10
+	local frames = {}
+	for frame = 1, 68 do
+		local count = #w.projectiles
+		w:update_zombies(1 / 60)
+		if #w.projectiles > count then frames[#frames + 1] = frame end
+	end
+	H.eq("寒冷延长四次出弹的间隔，后续起手保留正在发射的一轮",
+		table.concat(frames, ","), "28,41,55,68")
+	local shot = w.projectiles[1]
+	H.check("魅惑后樱桃朝右并使用玩家阵营", shot and shot.dir == 1 and not shot.zombie_bullet)
+	w:damage_lob_target({ kind = "lob", dmg = 1100, x = reader.x, y = reader.y }, reader)
+	for _ = 1, 60 do w:update_zombies(1 / 60) end
+	H.check("濒死后停止出弹，已离膛的四发仍在场",
+		reader.headless and #w.projectiles == 4 and w.projectiles[1] == shot)
+	local nut = w:place_preplant { id = "WallNut", col = 8, row = 2 }
+	w:damage_lob_target({ kind = "lob", dmg = 2000, x = reader.x, y = reader.y }, reader)
+	H.check("死亡不触发额外的樱桃坚果爆炸", reader.state == "die" and nut.hp == nut.max_hp)
+end
+
+do
+	local w = world({ "WallNut" })
+	w.rng = function() return 1 end
+	local nut = H.plant(w, "WallNut", 4, 2)
+	local reader = z(w, "CherryPaperZ95", 2, 4)
+	reader.x = nut.x + 10
+	for _ = 1, 32 do w:update_zombies(1 / 60) end
+	H.eq("读报时首口事件前保留植物韧性", nut.hp, nut.max_hp)
+	w:update_zombies(1 / 60)
+	H.eq("普通啃咬在第 33 帧扣 400", nut.hp, nut.max_hp - 400)
+	w:damage_lob_target({ kind = "lob", dmg = 1500, x = reader.x, y = reader.y }, reader)
+	for _ = 1, 115 + 10 do w:update_zombies(1 / 60) end
+	H.eq("发怒后的前十帧还未落下首口", nut.hp, nut.max_hp - 400)
+	w:update_zombies(1 / 60)
+	H.eq("发怒后的首口提前到第 11 帧，单口仍扣 400", nut.hp, nut.max_hp - 800)
+end
+
 H.section("西瓜保护伞与红宝石伞反弹")
 do
 	local Adventure, World = require "src.modes.adventure", require "src.battle.world"
