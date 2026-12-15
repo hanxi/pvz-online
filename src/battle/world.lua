@@ -2375,6 +2375,7 @@ local function kill_zombie(self, zombie, reason, normal_death)
 	zombie.driver_puncture_at = nil
 	zombie.jackbox_open_left = nil
 	zombie.kirov_reload_left = nil
+	zombie.kirov_idle_until, zombie.kirov_throw_queued = nil, nil
 	zombie.miner_phase, zombie.miner_clip_time, zombie.miner_phase_at = nil, nil, nil
 	zombie.bite_clip_time = nil
 	zombie.whale_jump, zombie.whale_jump_x = nil, nil
@@ -2599,7 +2600,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		bypass_second = false
 	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom"
 		or reason == "melon" or reason == "melon_splash" or reason == "super_cherry"
-		or reason == "lotus_spruce" or reason == "snowball" then
+		or reason == "lotus_spruce" or reason == "snowball" or reason == "kirov" or reason == "crash" then
 		-- 二类护甲和后方的本体路径分别接收完整伤害。
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
 		bypass_second = bypass_second or reason == "mine"
@@ -3795,7 +3796,7 @@ function World:spawn_zombie(kind, row)
 	end
 	local bite_timing = Rules.zombie_bite_clips[kind]
 	local bite_speed
-	if bite_timing and bite_timing.origin_speed then
+	if kind == "KirovZombie" or (bite_timing and bite_timing.origin_speed) then
 		-- IZ 初始化固定个体速度。普通关用独立随机序列保持出波和卡带抽样。
 		bite_speed = self.iz and 1.3 or 1 + (self.zombie_bite_rng(401) - 1) / 1000
 	end
@@ -3847,6 +3848,7 @@ function World:spawn_zombie(kind, row)
 		summon_timer = 12,
 		jackbox_timer = jackbox_timer,
 		jackbox_duration = kind == "SuperJackboxZombie" and jackbox_timer or nil,
+		kirov_idle_until = kind == "KirovZombie" and self.time + Rules.kirov.idle or nil,
 		shoot_timer = first_shot or 0,
 		gatling_speed = kind == "CherryPaperZ95" and (1 + (self.rng(401) - 1) / 1000) or nil,
 		gatling_bursts = kind == "CherryPaperZ95" and {} or nil,
@@ -8370,61 +8372,87 @@ local function kirov_ground_target(zombie)
 		and not zombie.big_jump_left and zombie.kind ~= "ZombieBoss2"
 end
 
-function World:try_kirov_drop(zombie, row, dt)
-	if zombie.kirov_reload_left then
-		local left = zombie.kirov_reload_left - dt
-		zombie.kirov_reload_left = left > 1e-9 and left or nil
-	end
-	if not row or zombie.kirov_reload_left then
-		return
-	end
-	local rules = Rules.kirov
-	local radius = rules.trigger_half_width * self.board.cw / rules.cell_width
-	for i = 1, row.n do
-		local target = row[i]
-		local valid
-		if zombie.charmed then
-			valid = kirov_ground_target(target)
-		else
-			valid = targetable(target, true) and not Rules.plants[target.kind].pickaxe_star
+do
+	local function kirov_has_target(self, zombie, row, x, y, hw, hh)
+		for i = 1, row and row.n or 0 do
+			local target = row[i]
+			local hit
+			if zombie.charmed then
+				hit = kirov_ground_target(target) and boxes_overlap(x, y, hw, hh, self:zombie_collision_box(target))
+			else
+				hit = targetable(target, true) and not Rules.plants[target.kind].pickaxe_star
+					and boxes_overlap(x, y, hw, hh, self:plant_collision_box(target))
+			end
+			if hit then return true end
 		end
-		if valid and math.abs(target.x - zombie.x) <= radius then
-			zombie.kirov_reload_left = rules.reload
-			local bombs = self.kirov_bombs
-			bombs[#bombs + 1] = { x = zombie.x, row = zombie.row, time = 0, charmed = zombie.charmed }
-			return
+		return false
+	end
+
+	function World:try_kirov_drop(zombie, row, dt)
+		local board, rules = self.board, Rules.kirov
+		if zombie.kirov_reload_left then
+			local left = zombie.kirov_reload_left - dt
+			if left > 1e-9 then
+				zombie.kirov_reload_left = left
+				return
+			end
+			zombie.kirov_reload_left = nil
+			-- 装弹动画结束后回到空状态，投弹触发留到这个状态的退出点。
+			zombie.kirov_idle_until = self.time + rules.idle
 		end
+		local ux, uy = board.cw / rules.cell_width, board.ch / board:unity_row_height()
+		local x = zombie.x
+		local y = board:physics_y(x, board:zombie_shadow_y(zombie))
+		if not zombie.kirov_throw_queued then
+			local hw, hh = rules.trigger_half_width * ux, rules.trigger_half_width * uy
+			if not kirov_has_target(self, zombie, row, x, y, hw, hh) then return end
+			zombie.kirov_throw_queued = true
+		end
+		if self.time + 1e-9 < (zombie.kirov_idle_until or 0) then return end
+		zombie.kirov_idle_until, zombie.kirov_throw_queued = nil, nil
+		zombie.kirov_reload_left = rules.reload
+		local bombs = self.kirov_bombs
+		local facing = zombie.charmed and -1 or 1
+		bombs[#bombs + 1] = {
+			x = x + rules.bomb_offset_x * ux * facing, y = y - rules.bomb_height * uy,
+			row = zombie.row, time = 0, charmed = zombie.charmed,
+		}
 	end
 end
 
 function World:update_kirov_bombs(dt)
-	local rules = Rules.kirov
-	local radius = rules.bomb_half_width * self.board.cw / rules.cell_width
+	local board, rules = self.board, Rules.kirov
+	local uy = board.ch / board:unity_row_height()
+	local hw, hh = rules.bomb_half_width * board.cw / rules.cell_width, rules.bomb_half_width * uy
 	local bombs = self.kirov_bombs
 	local index = 1
 	while index <= #bombs do
 		local bomb = bombs[index]
 		bomb.time = bomb.time + dt
+		bomb.y = bomb.y + rules.fall_acceleration * bomb.time * dt * uy
 		if bomb.time <= rules.fall + 1e-9 then
 			index = index + 1
 			goto continue
 		end
 		table.remove(bombs, index)
-		emit(self, { type = "explode", x = bomb.x, y = self.board:row_bottom(bomb.row) })
+		emit(self, { type = "explode", x = bomb.x, y = board:row_bottom(bomb.row) })
 		if bomb.charmed then
 			for i = 1, #self.zombies do
 				local zombie = self.zombies[i]
-				if zombie.row == bomb.row and kirov_ground_target(zombie) and math.abs(zombie.x - bomb.x) <= radius then
-					damage_zombie(self, zombie, rules.bomb_damage, "kirov")
+				if zombie.row == bomb.row and kirov_ground_target(zombie)
+					and boxes_overlap(bomb.x, bomb.y, hw, hh, self:zombie_collision_box(zombie)) then
+					damage_zombie(self, zombie, rules.bomb_damage, "kirov", true)
 				end
 			end
 		else
 			-- 先锁定爆炸范围内的暴露层。外壳这一击被炸掉时，内株不会再受同一枚炸弹伤害。
 			local hits = {}
 			for _, plant in ipairs(self.plants) do
-				if plant.row == bomb.row and targetable(plant, true) and math.abs(plant.x - bomb.x) <= radius then
-					local top = self:plant_at(plant.col, plant.row)
-					if not (top and (top.kind == "JackboxPumpkin" or top ~= plant and top.layer == "Pumpkin")) then
+				if plant.row == bomb.row and targetable(plant, true) and not Rules.plants[plant.kind].air
+					and boxes_overlap(bomb.x, bomb.y, hw, hh, self:plant_collision_box(plant)) then
+					local shell = self:plant_at(plant.col, plant.row)
+					while shell and shell.layer ~= "Pumpkin" do shell = shell.on end
+					if not shell or shell == plant and shell.kind ~= "JackboxPumpkin" then
 						hits[#hits + 1] = plant
 					end
 				end
@@ -8446,17 +8474,16 @@ function World:update_kirov_crash(zombie)
 	if self.time + 1e-9 < zombie.kirov_crash_at then
 		return
 	end
-	local rules = Rules.kirov
+	local board, rules = self.board, Rules.kirov
+	local ux, uy = rules.cell_width / board.cw, board:unity_row_height() / board.ch
+	local y = board:physics_y(zombie.x, board:zombie_shadow_y(zombie))
 	emit(self, { type = "explode", x = zombie.x, y = zombie.y })
 	for i = 1, #self.zombies do
 		local target = self.zombies[i]
 		if kirov_ground_target(target) and target.state ~= "thrown" and not submerged(self, target)
-			and math.abs(target.row - zombie.row) <= 1 then
-			local dx = rules.cell_width * (target.x - zombie.x) / self.board.cw
-			local dy = rules.row_height * (target.y - zombie.y) / self.board.ch
-			if dx * dx + dy * dy <= rules.crash_radius ^ 2 then
-				damage_zombie(self, target, rules.crash_damage, "crash")
-			end
+			and math.abs(target.row - zombie.row) <= 1
+			and circle_overlaps_box(zombie.x, y, ux, uy, rules.crash_radius ^ 2, self:zombie_collision_box(target)) then
+			damage_zombie(self, target, rules.crash_damage, "crash", true)
 		end
 	end
 	zombie.kirov_crash_at = nil
@@ -9769,7 +9796,7 @@ function World:update_zombies(dt)
 				end
 				if z.kind == "KirovZombie" then
 					local rows = z.charmed and duel_rows or plant_rows
-					self:try_kirov_drop(z, rows[z.row], dt * cold * (self.level.speed_mult or 1))
+					self:try_kirov_drop(z, rows[z.row], dt * cold * self:zombie_animation_rate(z))
 				end
 				-- 平射动画和近战动作独立。发射时读取阵营和朝向。
 				local snow_gun = z.kind == "SnowGunZombie"
@@ -9821,7 +9848,8 @@ function World:update_zombies(dt)
 						self:summon_zombie_minion(z, def)
 					end
 				end
-				if def.jackbox and not has_jackbox(z.kind) then
+				-- 普通飞艇的炸弹独立结算，飞行本体没有玩偶匣自爆计时。
+				if def.jackbox and not has_jackbox(z.kind) and z.kind ~= "KirovZombie" then
 					z.jackbox_timer = (z.jackbox_timer or 4) - dt
 					if z.jackbox_timer <= 0 then
 						self:zombie_explode(z, "jackbox")
@@ -10625,6 +10653,8 @@ function World:hash()
 		end
 		if z.kind == "KirovZombie" then
 			mix(q(z.kirov_reload_left))
+			mix(q(z.kirov_idle_until))
+			mix(z.kirov_throw_queued and 1 or 0)
 			mix(q(z.kirov_crash_at))
 			mix(z.interference or 0)
 		end
@@ -10949,6 +10979,7 @@ function World:hash()
 		mix(#self.kirov_bombs)
 		for _, bomb in ipairs(self.kirov_bombs) do
 			mix(q(bomb.x))
+			mix(q(bomb.y))
 			mix(bomb.row)
 			mix(q(bomb.time))
 			mix(bomb.charmed and 1 or 0)

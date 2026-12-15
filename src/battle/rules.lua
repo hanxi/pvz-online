@@ -517,6 +517,7 @@ do
 		PogoZombie = pogo, SuperPogoZombie = pogo,
 		BalloonZombie = balloon, IronBalloonZombie = balloon,
 		JackboxZombie = jackbox, SuperJackboxZombie = jackbox,
+		KirovZombie = { normal = 0.1 / 1.35 },
 	}
 end
 Rules.newspaper = { roar = 115 / 60, angry_speed = 2.5 }
@@ -542,7 +543,11 @@ Rules.gatling_paper = {
 Rules.kirov = {
 	reload = 110 / 60,
 	anim_rate = 0.5,
+	idle = 1,
 	fall = 1,
+	fall_acceleration = 1,
+	bomb_offset_x = 0.01375,
+	bomb_height = 0.9548,
 	bomb_damage = 500,
 	bomb_half_width = 0.75,
 	trigger_half_width = 0.5,
@@ -551,7 +556,6 @@ Rules.kirov = {
 	crash_radius = 2,
 	interference = 10,
 	cell_width = 1.35,
-	row_height = 1.56,
 }
 Rules.hammer = {
 	windup = 7 / 60,

@@ -3,6 +3,7 @@ local Host = require "src.battle.host"
 local rows = { 2, 5, 1, 6, 3, 4 }
 local dry = { 2, 5, 1, 6 }
 local wet = { 3, 4 }
+local first_round_cattails = { 4, 3 }
 local function defend(w, replay)
 	local board = w.board
 	local front, pressure, miners = {}, {}, {}
@@ -81,10 +82,10 @@ local function defend(w, replay)
 		end
 	end
 
-	-- 睡莲保留给猫尾草，从水路保护其它行和左端。
+	-- 首周目优先在下侧水路的后排建立猫尾草，尽早覆盖整片草坪。
 	if Fertilizer.available(w) then
-		for col = 2, 6 do
-			for _, row in ipairs(wet) do
+		for col = replay and 2 or 1, 6 do
+			for _, row in ipairs(replay and wet or first_round_cattails) do
 				local support = w:plant_at(col, row)
 				if support and support.kind == "LilyPad" and Fertilizer.use(w, col, row) then return end
 				if not support and w:plant(col, row, "LilyPad") then return end

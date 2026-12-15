@@ -18,6 +18,11 @@ function M.picks(stage, replay)
 		wanted.Jalapeno = true
 		if stage == 33 or stage == 34 then wanted.IceShroom = true end
 	end
+	if stage == 35 then
+		wanted.Blover = nil
+		wanted.Cactus, wanted.Magnetshroom = true, true
+		if replay then wanted.FumeShroom = nil end
+	end
 	local picks = {}
 	local cleared = stage - 1 + (replay and 45 or 0)
 	for index, card in ipairs(Adventure.cards(cleared, stage, false)) do
@@ -35,7 +40,7 @@ function M.defense(w, stage, replay)
 	local whales = stage == 34
 	local whale_replay = whales and replay
 	local miner_replay = stage == 33 and replay
-	local air_column = whale_replay and 6.5 or replay and 8.5 or 7
+	local air_column = stage == 35 and 10.3 or whale_replay and 6.5 or replay and 8.5 or 7
 	local reserve_from = whale_replay and 465 or whales and 690 or miner_replay and 365 or 575
 	local function seed(col, row, kind, slot)
 		local cost = w:plant_price(kind, slot)
@@ -85,7 +90,7 @@ function M.defense(w, stage, replay)
 			if z and w.mowers[row].used and z.x < board:col_center(4.5)
 				and (not exposed or z.x < exposed.x) then exposed = z end
 		end
-		if exposed and (whales or miner_replay) then
+		if exposed and (whales or miner_replay or stage == 35) then
 			if exposed.x < board:col_center(2.7) and hammer(exposed) then return end
 			local col = (exposed.x - board.left) // board.cw
 			if w:plant(col, exposed.row, "Tanglekelp") then return end
@@ -146,6 +151,15 @@ function M.defense(w, stage, replay)
 		for _, row in ipairs(rows) do
 			local z = air[row]
 			if z and z.x < board:col_center(air_column) then
+				if stage == 35 then
+					if z.x < board:col_center(3) and hammer(z) then return end
+					for col = 2, 6 do
+						if board:col_center(col) >= z.x then break end
+						local p = w:plant_at(col, row)
+						if p and p.kind == "Cactus" and w:plant(col, row, "Magnetshroom") then return end
+						if (not p or p.kind == "LilyPad") and w.sun >= 125 and place(col, row, "Cactus") then return end
+					end
+				end
 				for col = 8, 10 do
 					if seed(col, 2, "Blover") or seed(col, 5, "Blover") then return end
 				end
@@ -184,7 +198,7 @@ function M.defense(w, stage, replay)
 			end
 		end
 		local doom_slot = not w:affordable("DoomShroom") and doom_secondary or nil
-		if (replay or whales or stage == 33) and (exposed or w.time > (whales and 450 or 400))
+		if (exposed or w.time > (whales and 450 or 400))
 			and w:can_buy_plant("DoomShroom", false, doom_slot) then
 			local near
 			-- 二周目白鲸关的末段在前排解围，给缺割草机的后排留出缓冲。

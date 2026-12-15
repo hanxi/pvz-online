@@ -63,6 +63,19 @@ local function defend(world, stage, replay, secondary)
 				if board:is_water(row, 2) and z.x > board:col_center(2.5)
 					and world.sun >= 150 and place(2, row, "Cactus") then return end
 			end
+			if stage == 32 and z.x < board:col_center(5.5) then
+				if hammer(z) then return end
+				for c = 7, 10 do
+					if place(c, row, "Jalapeno") then return end
+				end
+				local col = math.max(1, (z.x - board.left) // board.cw + 1)
+				for _, r in ipairs({ row, row - 1, row + 1 }) do
+					if world:plant(col, r, "CherryBomb") or world:plant(col - 1, r, "CherryBomb") then return end
+				end
+				for c = 1, 5 do
+					if board:col_center(c) < z.x and world:plant(c, row, "DoomShroom") then return end
+				end
+			end
 			local cover
 			for _, p in ipairs(world.plants) do
 				if p.row == row and (p.kind == "Cactus" or p.kind == "LanternCactus") and p.x < z.x then

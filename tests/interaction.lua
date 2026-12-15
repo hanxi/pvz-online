@@ -1264,6 +1264,9 @@ do
 	local outside = w:place_preplant({ id = "WallNut", col = 6, row = 1 })
 	local kirov = H.spawn(w, "KirovZombie", 2)
 	kirov.x = nut.x + 8
+	kirov.bite_speed = 1
+	H.tick(w, 59 / 60)
+	H.check("新入场的飞艇先到达投弹状态的首个退出点", #w.kirov_bombs == 0)
 	H.tick_once(w)
 	H.check("飞艇首次发现同行目标时投下独立炸弹", kirov.flying and #w.kirov_bombs == 1
 		and w.kirov_bombs[1].time == 0 and nut.hp == nut.max_hp)
@@ -1277,7 +1280,11 @@ do
 	H.tick(w, 48 / 60)
 	H.check("投弹后第 109 帧仍未补弹", #w.kirov_bombs == 0)
 	H.tick_once(w)
-	H.check("动画补弹帧到达后可再次投弹", #w.kirov_bombs == 1)
+	H.check("第 110 帧补弹，仍要等待投弹状态的退出点", #w.kirov_bombs == 0 and not kirov.kirov_reload_left)
+	H.tick(w, 59 / 60)
+	H.check("投弹后第 169 帧仍未再次离手", #w.kirov_bombs == 0)
+	H.tick_once(w)
+	H.check("个体速率 1 时第 170 帧再次投弹", #w.kirov_bombs == 1)
 	H.plant(w, "Blover", 2, 4)
 	local x = kirov.x
 	H.tick(w, 1.05)
@@ -1285,16 +1292,59 @@ do
 end
 do
 	local w = H.world({ scene = "Night" })
+	local nut = w:place_preplant { id = "WallNut", col = 6, row = 2 }
+	local kirov = H.spawn(w, "KirovZombie", 2)
+	local ux, uy = w.board.cw / 1.35, w.board.ch / w.board:unity_row_height()
+	kirov.x, kirov.bite_speed = nut.x + 0.82 * ux, 1.25
+	kirov.kirov_idle_until = w.time
+	local x, y = kirov.x, w.board:physics_y(kirov.x, w.board:zombie_shadow_y(kirov))
+	H.tick_once(w)
+	local bomb = w.kirov_bombs[1]
+	H.check("坚果中心在触发框外但实体边缘相交，飞艇仍投弹", bomb ~= nil)
+	if bomb then
+		H.near("炸弹从飞艇的挂点离手", bomb.x, x + 0.01375 * ux)
+		H.near("离手时炸弹位于轴点上方 0.9548 单位", bomb.y, y - 0.9548 * uy)
+		local start_y = bomb.y
+		H.tick(w, 1)
+		H.near("炸弹下落速度随存活时间增加", (bomb.y - start_y) / uy, 61 / 120)
+		H.tick_once(w)
+		H.check("落弹擦到坚果碰撞框，结算 500 伤害", nut.hp == nut.max_hp - 500)
+		H.tick(w, 26 / 60)
+		H.check("速率 1.25 的飞艇第 87 帧尚未补弹", #w.kirov_bombs == 0)
+		H.tick_once(w)
+		H.check("速率 1.25 的飞艇第 88 帧补弹", #w.kirov_bombs == 0 and not kirov.kirov_reload_left)
+		H.tick(w, 60 / 60)
+		H.check("速率 1.25 的飞艇第 148 帧再次投弹", #w.kirov_bombs == 1)
+	end
+	H.near("飞艇移动每秒 0.1 Unity 单位乘个体速度", (x - kirov.x) / ux,
+		0.1 * 1.25 * w.time, 1e-6)
+end
+do
+	local w = H.world({ scene = "Night" })
+	local nut = w:place_preplant { id = "WallNut", col = 6, row = 2 }
+	local uy = w.board.ch / w.board:unity_row_height()
+	w.kirov_bombs[1] = { x = nut.x, y = nut.y - 2.5 * uy, row = 2, time = Rules.kirov.fall }
+	w:update_kirov_bombs(1 / 60)
+	H.check("落弹和坚果横坐标相等但高度超出爆炸框，坚果不受伤", nut.hp == nut.max_hp)
+end
+do
+	local w = H.world({ scene = "Night" })
 	local nut = w:place_preplant({ id = "WallNut", col = 6, row = 2 })
 	local shell = w:place_preplant({ id = "Pumpkin", col = 6, row = 2 })
 	local kirov = H.spawn(w, "KirovZombie", 2)
 	kirov.x = nut.x
+	kirov.kirov_idle_until = w.time
 	shell.hp = 500
 	H.tick_once(w)
 	local hash = w:hash()
 	w.kirov_bombs[1].x = kirov.x + 100
 	H.check("同步哈希纳入炸弹的独立落点", w:hash() ~= hash)
 	w.kirov_bombs[1].x = nut.x
+	hash = w:hash()
+	local bomb_y = w.kirov_bombs[1].y
+	w.kirov_bombs[1].y = bomb_y - 25
+	H.check("同步哈希纳入炸弹的下落高度", w:hash() ~= hash)
+	w.kirov_bombs[1].y = bomb_y
 	kirov.x = kirov.x - w.board.cw
 	kirov.hp = 40
 	hit_kirov(w, kirov, false)
@@ -1307,15 +1357,16 @@ do
 		and nut.hp == nut.max_hp and #w.kirov_bombs == 0 and w.state == "won")
 end
 do
-	local w = H.world({ scene = "Night" })
+	local w = H.world({ scene = "Night", hp_mult = 4 })
 	local pickaxe = w:place_preplant({ id = "PickaxeStar", col = 6, row = 2 })
 	local kirov = H.spawn(w, "KirovZombie", 2)
 	kirov.x = pickaxe.x
+	kirov.kirov_idle_until = w.time
 	H.tick_once(w)
 	H.check("孤立的镐系植物不会触发飞艇投弹", #w.kirov_bombs == 0 and pickaxe.hp == pickaxe.max_hp)
 	w:remove_plant(pickaxe)
 	local nut = w:place_preplant({ id = "WallNut", col = 6, row = 2 })
-	local enemy = H.spawn(w, "BucketZombie", 2)
+	local enemy = H.spawn(w, "DoorZombie", 2)
 	enemy.x, enemy.freeze_timer = nut.x, 3
 	kirov.charmed = true
 	H.tick_once(w)
@@ -1323,18 +1374,21 @@ do
 		and w.kirov_bombs[1].charmed and kirov.state == "walk")
 	kirov.charmed = false
 	H.tick(w, 61 / 60)
-	H.check("投弹阵营在出手时锁定", enemy.hp == enemy.max_hp - 500 and nut.hp == nut.max_hp)
+	H.check("投弹阵营在出手时锁定，铁门和其后血池各承受 500", enemy.hp == enemy.max_hp - 1000
+		and enemy.armor2_hp == Rules.zombies.DoorZombie.armor2 * 4 - 500 and nut.hp == nut.max_hp)
 end
 do
 	local w = H.world({ scene = "Night" })
 	local kirov = H.spawn(w, "KirovZombie", 3)
 	local under = H.spawn(w, "BucketZombie", 3)
+	local edge = H.spawn(w, "BucketZombie", 3)
 	local adjacent = H.spawn(w, "BucketZombie", 2)
 	local distant = H.spawn(w, "BucketZombie", 1)
 	local underground = H.spawn(w, "MinerZombie", 3)
 	for _, z in ipairs(w.zombies) do
 		z.x, z.freeze_timer = w.board:col_center(6), 2
 	end
+	edge.x = edge.x + 2.2 * w.board.cw / 1.35
 	for _ = 1, 9 do hit_kirov(w, kirov, true) end
 	H.check("第九次磁力尖刺命中后仍飞行", kirov.interference == 9 and not kirov.kirov_crash_at)
 	hit_kirov(w, kirov, true)
@@ -1349,6 +1403,7 @@ do
 	H.check("第 60 帧在飞艇坐标结算 1000 坠落伤害", kirov.state == "die" and kirov.x == crash_x
 		and under.hp == under.max_hp - 1000 and adjacent.hp == adjacent.max_hp - 1000
 		and distant.hp == distant.max_hp and underground.hp == underground.max_hp)
+	H.eq("坠落爆圈擦到僵尸碰撞框时也结算伤害", edge.hp, edge.max_hp - 1000)
 end
 
 H.section("白鲸骑士")
@@ -2669,7 +2724,7 @@ do
 	H.check("玩偶爆炸只保护玩偶南瓜所在格", shell.hp == shell.max_hp
 		and shell.on.hp == shell.on.max_hp and not w:plant_at(5, 2))
 	H.check("矿工杨桃免疫爆炸造成的一般受伤", pickaxe.hp == pickaxe.max_hp)
-	w.kirov_bombs[1] = { row = 2, x = shell.x, time = Rules.kirov.fall }
+	w.kirov_bombs[1] = { row = 2, x = shell.x, y = shell.y, time = Rules.kirov.fall }
 	w:update_kirov_bombs(1 / 60)
 	H.check("玩偶南瓜也能保护同格植物免受飞艇炸弹", #w.kirov_bombs == 0
 		and shell.hp == shell.max_hp and shell.on.hp == shell.on.max_hp)
