@@ -333,7 +333,8 @@ Rules.red_heat = { radius = 1, center_above_foot = 0.7 }
 Rules.adventure_initial_cooldown = {
 	EndoFlame = 50, TallNut = 50, GloomShroom = 30, SpikeRock = 50, CattailPlant = 50, CobCannon = 50,
 }
-Rules.adventure_card_cooldown = { TallNut = 50, Marigold = 7.5 }
+-- 常规冒险选卡从 4.1 植物数值资产读取基础冷却。
+Rules.adventure_card_cooldown = { TallNut = 50, Marigold = 7.5, SeaShroom = 7.5, Blover = 15 }
 Rules.sun_sea_shroom = { growth = { 20, 40 }, suns = { 15, 25, 50 }, growth_clip = 62 / 60, release = 0.5 }
 Rules.sun_shroom = { growth = 120, mature_sun = 25, release = 0.5 }
 -- 4.1 动画控制器的退出时间及片段事件，均从当前片段开始计。
@@ -402,11 +403,8 @@ if Units.rebuild() then
 		end
 	end
 
-	-- 卡片冷却按原版三档校准：fast=7.5s、slow=30s、very slow=50s。
-	-- 客户端数据（融合版）在部分基础植物上把档位写错，例如高坚果 50s、
-	-- 海蘑菇 7.5s、三叶草 15s、咖啡豆 30s、
-	-- 机枪射手/吸金磁/双子向日葵 7.5s、模仿者 300s。
-	-- 只修这些基础植物，融合体仍用客户端自己的冷却；新增基础植物走同一张表。
+	-- 挑战关的基础卡沿用经典版的 7.5、30、50 秒三档。
+	-- 冒险里这些卡的融合版数值由 adventure_card_cooldown 提供。
 	local CLASSIC_RECHARGE = {
 		-- very slow 50s
 		GatlingPea = 50,    -- 升级植物在原版是 very slow

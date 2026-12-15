@@ -9456,7 +9456,9 @@ function World:tick(dt)
 	for kind, cd in pairs(self.cooldowns) do
 		if cd > 0 then
 			cd = math.max(0, cd - dt)
-			if cd < 1e-9 and slots and slots[kind] and slots[kind].initial_cd then
+			local slot = slots and slots[kind]
+			if cd < 1e-9 and slot and (slot.initial_cd
+				or self.level.adventure and Rules.adventure_card_cooldown[slot.kind]) then
 				cd = 0
 			end
 			self.cooldowns[kind] = cd

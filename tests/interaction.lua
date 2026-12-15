@@ -105,6 +105,37 @@ do
 	H.eq("重开后恢复火红莲的开场冷却", restarted:cooldown_left("EndoFlame", flame_slot), 50)
 end
 
+H.section("冒险海蘑菇和三叶草的种植冷却")
+do
+	local Adventure = require "src.modes.adventure"
+	local World = require "src.battle.world"
+	for _, sample in ipairs({
+		{ stage = 28, kind = "SeaShroom", row = 3, recharge = 7.5 },
+		{ stage = 32, kind = "Blover", row = 1, recharge = 15 },
+	}) do
+		local picks = {}
+		for index, card in ipairs(Adventure.cards(sample.stage - 1, sample.stage)) do
+			if card.kind == sample.kind then picks[#picks + 1] = index end
+		end
+		local w = World.new(assert(Adventure.plan(sample.stage, sample.stage - 1, picks)))
+		w.wave_clock.countdown = 3600
+		w.sun = 500
+		H.check(sample.kind .. " 主副卡均充满入场",
+			w:cooldown_left(sample.kind, 1) == 0 and w:cooldown_left(sample.kind, 2) == 0)
+		H.check(sample.kind .. " 主卡种植后按 4.1 数值冷却，副卡仍可用",
+			w:plant(1, sample.row, sample.kind, 1) and w:cooldown_left(sample.kind, 1) == sample.recharge
+			and w:cooldown_left(sample.kind, 2) == 0)
+		H.check(sample.kind .. " 副卡种植后采用相同基础冷却",
+			w:plant(2, sample.row, sample.kind, 2) and w:cooldown_left(sample.kind, 2) == sample.recharge)
+		for _ = 1, sample.recharge * 60 - 1 do H.tick_once(w) end
+		H.check(sample.kind .. " 最后一帧前仍不能再次种植",
+			w:cooldown_left(sample.kind, 1) > 0 and w:cooldown_left(sample.kind, 2) > 0)
+		H.tick_once(w)
+		H.check(sample.kind .. " 冷却结束可再次种植", w:plant(3, sample.row, sample.kind, 1)
+			and w:cooldown_left(sample.kind, 2) == 0)
+	end
+end
+
 H.section("冒险手套融合")
 do
 	local Adventure = require "src.modes.adventure"
