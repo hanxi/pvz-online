@@ -104,6 +104,7 @@ do
 	local gargantuar = { 0.170608, 0.909907, 1.418722, 2.069985 }
 	Rules.throw_lob.shadow_boxes = {
 		BalloonZombie = { -0.159149, 1.321464, 0.916126, 2.467024 },
+		BlackFootball = football,
 		BucketNutZombie = normal,
 		BucketZombie = { -0.102064, 0.837428, 0.779241, 1.909879 },
 		BucketZombieDuck = { -0.335159, 0.841844, 0.631725, 1.816154 },
@@ -112,6 +113,7 @@ do
 		CherryCatapultZombie = catapult,
 		CherryNutZombie = normal,
 		CherryPaperZombie = paper,
+		CherryPaperZ95 = paper,
 		ConeZombie = cone,
 		ConeZombieDuck = { -0.346697, 0.841844, 0.654802, 1.816154 },
 		DollDiamond = cone,
@@ -131,6 +133,7 @@ do
 		IronGargantuar = { 0.065880, 0.979156, 1.768020, 2.328669 },
 		IronPeaZombie = normal,
 		JackboxZombie = jackbox,
+		JacksonDriver = driver,
 		JacksonZombie = { -0.020921, 0.864827, 0.644207, 1.882553 },
 		LadderZombie = { -0.299927, 0.906748, 1.019234, 1.894902 },
 		MachineNutZombie = { 0.000000, 0.625000, 1.069570, 1.467382 },
@@ -215,7 +218,7 @@ Rules.zombie_independent_body_damage = {
 	BlueGargantuar = true, BoatImp = true, BungiZombie = true, CatapultZombie = true,
 	CherryCatapultZombie = true, ChickenImp = true, DriverZombie = true, DrownGargantuar = true,
 	ElephantZombie = true, Gargantuar = true, GoldBungiZombie = true, GreenGargantuar = true,
-	IronGargantuar = true, IronRedGargantuar = true, KirovZombie = true, LandSubmarine = true,
+	IronGargantuar = true, IronRedGargantuar = true, JacksonDriver = true, KirovZombie = true, LandSubmarine = true,
 	LevatationZombie = true, MachineNutZombie = true, MiniSandMonster = true, MiniSnowMonster = true,
 	PenguinZombie = true, RandomGargantuar = true, RedGargantuar = true, RedZombieLoonNut = true,
 	SnowMonsterZombie = true, SubmarineZombie = true, SuperDriver = true, SuperGargantuar = true,
@@ -296,6 +299,12 @@ Rules.ice_road = {
 	-- 行驶时的车尾挂点和前轮相对 Shadow 的偏移，已乘预制体根缩放 0.25。
 	driver_offset = (3.729 + 0.85) * 0.25,
 	sled_offset = (-3.092 + 0.85) * 0.25,
+}
+Rules.half_health_puncture = { SuperDriver = true, JacksonDriver = true }
+Rules.jackson_driver_summons = {
+	{ kind = "DriverZombie", offset = -1 },
+	{ kind = "SuperDriver", offset = 1 },
+	{ kind = "JacksonZombie", offset = 0 },
 }
 Rules.spike_attack_query = { 0, 0.5, 1, 2 }
 Rules.elemental_caltrop_damage_query = { 0, 0, 1, 1 }
@@ -409,6 +418,7 @@ Rules.whale = {
 	travel = { { 0, 0 }, { 44 / 60, 0.5 }, { 75 / 60, 0.9 }, { 95 / 60, 1 } },
 }
 Rules.zombie_bite_clips = {
+	BlackFootball = { events = { 61 / 60, 149 / 60 }, length = 175 / 60, rate = 2 },
 	MinerZombie = { events = { 55 / 60, 130 / 60 }, length = 162 / 60, rate = 1.8 },
 	SnowDolphinrider = { events = { 75 / 60, 175 / 60 }, length = 205 / 60, rate = 1.5 },
 	PaperZombie = { events = { 0.5 }, length = 0.5, rate = 1 },

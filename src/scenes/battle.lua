@@ -221,12 +221,24 @@ end
 -- 资源门控（Web 边玩边下）：先把本关要用的图集包 + 骨架 lua 等到本地再建 World。
 -- App:activate 在 enter 之前调用；native / PVZ_STREAM=0 下返回 nil，行为不变。
 function M:preload(params)
+	local difficulty = tonumber(os.getenv("PVZ_DIFFICULTY"))
 	if params and params.adventure_stage then
-		local level = Adventure.plan(params.adventure_stage, Save.adventure_cleared(), params.picks, Save.get("adventure_dave", true))
+		local level = Adventure.plan(params.adventure_stage, Save.adventure_cleared(), params.picks,
+			Save.get("adventure_dave", true), difficulty)
 		return level and assets.level_need(nil, Adventure.assets(level)) or nil
 	end
 	local id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
-	return assets.level_need(id)
+	local extra
+	if id and difficulty == 5 and not (params and params.match_client) then
+		local level = Build.plan(id, params and params.seed, {
+			difficulty = difficulty, adventure_round = Adventure.round(Save.adventure_cleared()),
+		})
+		local wave = level and level.waves[#level.waves]
+		if wave and wave.reinforcement_start then
+			extra = table.move(wave.list, wave.reinforcement_start, #wave.list, 1, {})
+		end
+	end
+	return assets.level_need(id, nil, extra)
 end
 
 function M:restart(app)
@@ -312,7 +324,7 @@ function M:enter(app, params)
 		self.stage_id = nil
 		self.adventure_progress = Save.adventure_cleared()
 		self.level = Adventure.plan(self.adventure_stage, self.adventure_progress, params.picks,
-			Save.get("adventure_dave", true))
+			Save.get("adventure_dave", true), tonumber(os.getenv("PVZ_DIFFICULTY")))
 		if not self.level then
 			return app:switch "seed_select"
 		end
@@ -324,7 +336,12 @@ function M:enter(app, params)
 	self.match_waiting = false
 	self.match_exit = nil
 	if self.stage_id then
-		local level, err = Build.plan(self.stage_id, params and params.seed)
+		-- 联机的难度由两端共用的关卡配置决定。
+		local options = not self.match and {
+			difficulty = tonumber(os.getenv("PVZ_DIFFICULTY")),
+			adventure_round = Adventure.round(Save.adventure_cleared()),
+		}
+		local level, err = Build.plan(self.stage_id, params and params.seed, options)
 		if not level then
 			print("[BATTLE] 关卡构建失败: " .. tostring(err))
 			self.stage_id = nil

@@ -341,7 +341,7 @@ end
 -- 坚果头的植物僵尸只有啃咬，植物僵尸标签也用于识别防具类。
 local NUT_ZOMBIES = {
 	BucketNutZombie = true, CherryNutZombie = true, IronBalloonZombie = true,
-	SuperPogoZombie = true, TallIceNutZombie = true, TallNutFootballZombie = true,
+	SuperPogoZombie = true, TallIceNutZombie = true, TallNutFootballZombie = true, BlackFootball = true,
 }
 
 local function project_zombie(id, z)
@@ -356,7 +356,7 @@ local function project_zombie(id, z)
 		cells = DEFAULT.zombie_speed_cells
 	end
 	local tags = z.tags or {}
-	local crushes = id == "DriverZombie" or id == "SuperDriver" or id == "CatapultZombie"
+	local crushes = Traits.ice_rider(id) or id == "CatapultZombie"
 		or id == "CherryCatapultZombie" or id == "SubmarineZombie"
 		or id == "IronGargantuar"
 	local size = z.bodySize

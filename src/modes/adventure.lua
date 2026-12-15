@@ -746,7 +746,7 @@ local function choose_cards(stage, cleared, picks, dave_enabled)
 	return slots, deck, mains
 end
 
-function M.plan(stage, cleared, picks, dave_enabled)
+function M.plan(stage, cleared, picks, dave_enabled, difficulty)
 	if not M.can_enter(stage, cleared) then
 		return nil
 	end
@@ -769,7 +769,9 @@ function M.plan(stage, cleared, picks, dave_enabled)
 		level.wave_start_move = nil
 	end
 	local count = level.wave_count + (replay and 10 or 0)
-	level.waves, level.wave_interval = Build.classic_waves(level.wave_pool, Rules, level.seed, count)
+	level.difficulty = Build.difficulty(difficulty)
+	level.waves, level.wave_interval = Build.classic_waves(level.wave_pool, Rules, level.seed, count, level.difficulty)
+	Build.add_final_reinforcements(level.waves, level.difficulty, M.round(cleared))
 	level.adventure = true
 	level.sceneKey = spec.scene or "Day"
 	level.roof_rules = level.sceneKey == "Roof"

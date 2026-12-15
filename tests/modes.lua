@@ -315,6 +315,100 @@ end
 
 do
 	local Adventure = require "src.modes.adventure"
+	local first = assert(Adventure.plan(25, 24, { 1 }, false, 5))
+	local second = assert(Adventure.plan(25, 69, { 1 }, false, 5))
+	local third = assert(Adventure.plan(25, 114, { 1 }, false, 5))
+	local normal = assert(Adventure.plan(25, 24, { 1 }, false, 2))
+	local skin = assert(Adventure.plan(25, 24, { 1 }, false, 6))
+	local short = assert(Build.plan(1116, 1, { difficulty = 5, adventure_round = 2 }))
+	local recipe = assert(Build.plan(1150, 1, { difficulty = 5, adventure_round = 2 }))
+	local function suffix(level)
+		local final = level.waves[#level.waves]
+		return final.reinforcement_start and table.concat(final.list, ",", final.reinforcement_start) or ""
+	end
+	check("难度 5 的四十波首周目在末波追加武装巨人",
+		#first.waves == 40 and suffix(first) == "SuperGargantuar"
+		and first.waves[1].budget == 3 and first.waves[40].budget == 266)
+	local later = "CherryPaperZ95,JacksonDriver,BlackFootball"
+	check("第二、三周目均按机枪读报、舞王冰车、黑橄榄的顺序追加",
+		#second.waves == 50 and #third.waves == 50 and suffix(second) == later and suffix(third) == later)
+	check("难度不等于 5 或总波数不足 40 时不追加",
+		suffix(normal) == "" and suffix(skin) == "" and #short.waves == 39 and suffix(short) == "")
+	check("配方关使用当前冒险周目决定同一批末波增援",
+		#recipe.waves == 40 and suffix(recipe) == later)
+	local expected_hp = { SuperGargantuar = 32000, CherryPaperZ95 = 3000, JacksonDriver = 12000, BlackFootball = 15000 }
+	for _, level in ipairs({ first, second, recipe }) do
+		local function deploy()
+			local w = World.new(level)
+			w.next_wave = #level.waves
+			w.wave_clock.countdown = 1 / 60
+			w:tick(1 / 60)
+			local waiting = w.next_wave == #level.waves and w.wave_clock.warning and #w.zombies == 0
+			for _ = 1, 300 do w:tick(1 / 60) end
+			return w, waiting
+		end
+		local w, warned = deploy()
+		local twin = deploy()
+		local observed, stats = {}, true
+		for _, z in ipairs(w.zombies) do
+			if expected_hp[z.kind] then
+				observed[#observed + 1] = z.kind
+				stats = stats and z.wave == #level.waves and z.max_hp == math.floor(expected_hp[z.kind] * (level.hp_mult or 1))
+					and not w:row_all_water(z.row)
+			end
+		end
+		check("末波警报后在可行陆路按顺序派出增援并计入本波",
+			warned and w.next_wave == #level.waves + 1 and stats
+			and table.concat(observed, ",") == suffix(level) and w:hash() == twin:hash())
+		for _, z in ipairs(w.zombies) do
+			if not expected_hp[z.kind] then z.state, z.hp, z.die_timer = "die", 0, 0 end
+		end
+		w:tick(1 / 60)
+		check("常规僵尸清空后，存活的末波增援仍会阻止结算", w.state == "playing")
+	end
+
+	local w = World.new(assert(Adventure.plan(19, 18, { 1 }, false, 5)))
+	local nut = w:place_preplant { id = "WallNut", col = 4, row = 2 }
+	local black = w:spawn_zombie("BlackFootball", 2)
+	black.x = nut.x + 20
+	for _ = 1, 30 do w:update_zombies(1 / 60) end
+	local before = nut.hp
+	w:update_zombies(1 / 60)
+	local first_bite = nut.hp
+	for _ = 1, 44 do w:update_zombies(1 / 60) end
+	check("黑橄榄按片段在第 31 与第 75 步各咬 100，期间不平射",
+		before == nut.max_hp and first_bite == before - 100 and nut.hp == before - 200 and #w.projectiles == 0)
+
+	w = World.new(assert(Adventure.plan(25, 69, { 1 }, false, 5)))
+	w.level.speed_mult = 1.4
+	local driver = w:spawn_zombie("JacksonDriver", 2)
+	local x = w.board:col_center(6)
+	local ux = w.board.cw / 1.35
+	driver.x = x
+	w:update_zombies(1)
+	local dry = (x - driver.x) / ux
+	w:extend_ice_road(2, w.board:col_center(3))
+	x = driver.x
+	w:update_zombies(1)
+	check("舞王冰车在干地和冰道每秒分别走 0.5 与 0.8 单位，不随关卡加速",
+		math.abs(dry - 0.5) < 1e-9 and math.abs((x - driver.x) / ux - 0.8) < 1e-9)
+	local spike = w:place_preplant { id = "Caltrop", col = 5, row = 2 }
+	driver.x = spike.x
+	w:resolve_spike_attack(spike, Rules.plants.Caltrop)
+	check("舞王冰车首次扎胎扣一半最大韧性，再计 20 点刺击",
+		driver.state ~= "die" and driver.hp == 5980)
+	w.next_wave = 51
+	w:jalapeno_fire(2, driver.x, "Jalapeno", 1800)
+	local front, rear, dancer = w.zombies[2], w.zombies[3], w.zombies[4]
+	check("火线击毁舞王冰车，三个亡语单位按位置和顺序进入当波",
+		driver.state == "die" and #w.zombies == 4
+		and front.kind == "DriverZombie" and math.abs(front.x - (driver.x - ux)) < 1e-9 and front.wave == 50
+		and rear.kind == "SuperDriver" and math.abs(rear.x - (driver.x + ux)) < 1e-9 and rear.wave == 50
+		and dancer.kind == "JacksonZombie" and dancer.x == driver.x and dancer.wave == 50)
+end
+
+do
+	local Adventure = require "src.modes.adventure"
 	local first = assert(Adventure.plan(43, 42, { 1 }))
 	local second = assert(Adventure.plan(43, 87, { 1 }, false))
 	local third = assert(Adventure.plan(43, 132, { 1 }, false))

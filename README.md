@@ -182,6 +182,7 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
 | `PVZ_AUTOPLAY=1` | 自动打：普通关按卡池贪心种植，IZ 关按红线投放 |
 | `PVZ_SKIP_INTRO=1` | 跳过入场（自动打法默认也跳过） |
 | `PVZ_TIME_SCALE=N` | 逻辑时间加速 N 倍（1..8） |
+| `PVZ_DIFFICULTY=5` | 本地波次调试，采用难度 5 的基础预算及末波增援。单人冒险和配方关可用，[触发条件与当前覆盖范围](docs/fusion-4.1-runtime.md#难度-5-的末波增援) |
 | `PVZ_SCENE=battle` + `PVZ_STAGE=1018` | 跳过菜单并直进指定关 |
 | `PVZ_DEBUG_WS=ws://127.0.0.1:9527` | 连调试 hub，上报 state、接收 cmd |
 | `PVZ_FRAME_TRACE=1` | 逐帧打点，定位卡在第几帧 |

@@ -433,8 +433,10 @@ def gen_units():
 
     # 冒险叠种可生成这两株，配方关的预置和卡池没有直接引用。
     adventure_fusions = {"CaltropPumpkin", "IceSpikeRock"}
+    # 难度 5 的末波从脚本追加，三种后续周目增援不在关卡配表的出怪池中。
+    final_reinforcements = {"CherryPaperZ95", "JacksonDriver", "BlackFootball"}
     plants = {uid: build("plant", uid) for uid in sorted(need["plant"].keys() | adventure_fusions)}
-    zombies = {uid: build("zombie", uid) for uid in sorted(need["zombie"])}
+    zombies = {uid: build("zombie", uid) for uid in sorted(need["zombie"].keys() | final_reinforcements)}
     missing = [p["id"] for p in plants.values() if p["art"]["missing"]]
     missing += [z["id"] for z in zombies.values() if z["art"]["missing"]]
     dump("units", {

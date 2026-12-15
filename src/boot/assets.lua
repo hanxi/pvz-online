@@ -143,7 +143,7 @@ end
 M.make_need = make_need
 
 -- 关卡需要的文件；不启用流式时返回 nil（调用方直接进场景）
-function M.level_need(stage_id, authored)
+function M.level_need(stage_id, authored, extra_zombies)
 	if not M.enabled then
 		return nil
 	end
@@ -189,6 +189,9 @@ function M.level_need(stage_id, authored)
 	add_bundle "cards"     -- HUD 卡面立绘
 
 	local ids = {}
+	for _, kind in ipairs(extra_zombies or {}) do
+		ids[#ids + 1] = kind
+	end
 	for _, key in ipairs(ENTITY_LISTS) do
 		for _, id in ipairs(detail[key] or {}) do
 			ids[#ids + 1] = id
@@ -244,6 +247,9 @@ function M.level_need(stage_id, authored)
 			add_entity(def and def.water_form)
 			add_entity(Rules.doll_next[id])
 			add_entity(def and (def.vault_minion or def.dance_minion))
+			if id == "JacksonDriver" then
+				for _, child in ipairs(Rules.jackson_driver_summons) do add_entity(child.kind) end
+			end
 			if id == "MachineNutZombie" then
 				add_entity("ImpZombie")
 				add_entity("MachineNut-3")

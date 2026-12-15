@@ -3527,6 +3527,16 @@ function World:zombie_explode(zombie, reason)
 end
 
 function World:summon_deathrattle(zombie, def)
+	if zombie.kind == "JacksonDriver" then
+		local origin = zombie.x
+		local ux = self.board.cw / 1.35
+		for _, item in ipairs(Rules.jackson_driver_summons) do
+			local child = self:spawn_zombie(item.kind, zombie.row)
+			child.x, child.summoned, child.wave = origin + item.offset * ux, true, self.next_wave - 1
+			emit(self, { type = "summon", kind = zombie.kind, row = child.row, x = child.x })
+		end
+		return
+	end
 	local entry = ZOMBIE_SUMMON_TABLE[zombie.kind]
 	local kind = entry and (is_water_row(self, zombie.row) and entry.water or entry.land)
 		or zombie_death_kind(zombie.kind)
@@ -3769,7 +3779,7 @@ function World:pick_zombie_row(kind)
 	return water[self.rng(#water)]
 end
 
-function World:pick_wave_row(kind, counts)
+function World:pick_wave_row(kind, counts, reinforcement)
 	local best, fewest, protected = {}, math.huge, true
 	local def = Rules.zombies[kind]
 	-- 泳池的普通波次先筛路线，带泳圈形态的地面僵尸可以分到陆路或水路。
@@ -3778,7 +3788,9 @@ function World:pick_wave_row(kind, counts)
 		and not (def.water or def.water_form or def.flying)
 	for row = 1, self.board.rows do
 		local water = (water_only or land_only) and self:row_has_water(row)
-		if not (water_only and not water or land_only and water) then
+		local flooded = reinforcement and def and not (def.water or def.water_form or def.flying)
+			and self:row_all_water(row)
+		if not (water_only and not water or land_only and water or flooded) then
 			local mower = self.mowers[row]
 			local mower_wave = mower and mower.started_wave
 			local blocked = mower_wave ~= nil and self.next_wave - mower_wave < 3
@@ -3827,10 +3839,12 @@ function World:spawn_wave(wave)
 			emit(self, { type = "spawn", kind = zombie.kind, row = row })
 		end
 	end
-	local row_counts = self.level.wave_pool and {}
+	local row_counts = (self.level.wave_pool or wave.reinforcement_start) and {}
 	for i, kind in ipairs(wave.list) do
 		local row = wave.rows and wave.rows[i]
-		row = row or (row_counts and self:pick_wave_row(kind, row_counts) or self:pick_zombie_row(kind))
+		local reinforcement = wave.reinforcement_start and i >= wave.reinforcement_start
+		row = row or ((self.level.wave_pool or reinforcement) and self:pick_wave_row(kind, row_counts, reinforcement)
+			or self:pick_zombie_row(kind))
 		spawn(kind, row)
 		if row_counts then
 			row_counts[row] = (row_counts[row] or 0) + 1
@@ -4609,10 +4623,11 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		local age = self.time - zombie.driver_spawn_time
 		return math.max(0.2, 0.8 - 0.05 * age) / 1.35
 	end
-	if zombie.kind == "SuperDriver" then
+	if zombie.kind == "SuperDriver" or zombie.kind == "JacksonDriver" then
 		local direction = (zombie.moving_right or zombie.charmed) and -1 or 1
 		local x = zombie.x + direction * Rules.ice_road.sled_offset * self.board.cw / 1.35
-		return (self:ice_at_x(zombie.row, x) and 0.8 or 0.2) / 1.35
+		local dry_speed = zombie.kind == "JacksonDriver" and 0.5 or 0.2
+		return (self:ice_at_x(zombie.row, x) and 0.8 or dry_speed) / 1.35
 	end
 	local pole_lost = zombie.vaulted or zombie.vault_blocked
 	if POGO_ZOMBIES[zombie.kind] then
@@ -6159,7 +6174,7 @@ function World:resolve_spike_attack(plant, def)
 		local vehicle = Rules.zombies[zombie.kind]
 		if hostile(zombie) and zombie.row == plant.row and vehicle.vehicle
 			and boxes_overlap(cx, cy, half_width, half_height, self:zombie_collision_box(zombie)) then
-			if zombie.kind == "SuperDriver" and zombie.hp > zombie.max_hp / 2 then
+			if Rules.half_health_puncture[zombie.kind] and zombie.hp > zombie.max_hp / 2 then
 				damage_zombie(self, zombie, zombie.max_hp // 2, "spike")
 			elseif zombie.basketballs then
 				self:puncture_catapult(zombie)
@@ -8847,7 +8862,7 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 	local shells
 	local submarine = zombie.kind == "SubmarineZombie"
 	local driver = Rules.zombies[zombie.kind].ice_rider
-	local bobsled = zombie.kind == "SuperDriver"
+	local half_health_puncture = Rules.half_health_puncture[zombie.kind]
 	local iron_giant = zombie.kind == "IronGargantuar"
 	local catapult = zombie.basketballs ~= nil
 	local x = zombie.x
@@ -8911,7 +8926,7 @@ function World:crush_plants_in_contact(zombie, row, spikes_only)
 						end
 						damage = driver and 50 or 150
 					end
-					if bobsled and zombie.hp > zombie.max_hp / 2 then
+					if half_health_puncture and zombie.hp > zombie.max_hp / 2 then
 						damage_zombie(self, zombie, zombie.max_hp // 2, "spike")
 					elseif driver then
 						kill_zombie(self, zombie, "spike")

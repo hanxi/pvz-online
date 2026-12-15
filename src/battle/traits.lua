@@ -224,7 +224,7 @@ function M.span(id)
 end
 
 -- 雪橇车/冰车：沿路铺冰道，自己踩在冰道上提速。
-local ICE_RIDER = { DriverZombie = true, SuperDriver = true }
+local ICE_RIDER = { DriverZombie = true, SuperDriver = true, JacksonDriver = true }
 function M.ice_rider(id)
 	return ICE_RIDER[id] == true
 end

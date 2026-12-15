@@ -17,8 +17,10 @@ local MAX_WAVES = 100
 -- 客户端单关最多 17 个 usePlant 条目、11 个不同植物；经典 PvZ 是 10 槽，
 -- 融合版会多给 1~2 槽。按 12 收，保证 11 种不同的关卡不会被截掉最后一张。
 local DECK_CAP = 12
--- 当前没有难度选择入口，采用 1034 实测对局的普通难度 2。
-local EXPLORE_BUDGET_MULT = 5
+-- 采用 1034 实测的普通难度 2 作为默认，4 及以上使用相同的基础派兵倍率。
+local BUDGET_MULT = { [0] = 1, [1] = 3, [2] = 5, [3] = 7 }
+local FIRST_REINFORCEMENTS = { "SuperGargantuar" }
+local LATER_REINFORCEMENTS = { "CherryPaperZ95", "JacksonDriver", "BlackFootball" }
 local DEFAULT_FIRST_WAVE = 15
 local DEFAULT_WAVE_INTERVAL = 30
 
@@ -109,7 +111,20 @@ function M.classic_graves(board, seed)
 	return graves
 end
 
-local function plan_waves(stage, rules, seed, tutorial)
+function M.difficulty(value)
+	local difficulty = math.tointeger(value)
+	return difficulty and difficulty >= 0 and difficulty <= 6 and difficulty or 2
+end
+
+function M.add_final_reinforcements(waves, difficulty, adventure_round)
+	if difficulty ~= 5 or #waves < 40 then return end
+	local kinds = (adventure_round or 1) < 2 and FIRST_REINFORCEMENTS or LATER_REINFORCEMENTS
+	local wave = waves[#waves]
+	wave.reinforcement_start = #wave.list + 1
+	table.move(kinds, 1, #kinds, wave.reinforcement_start, wave.list)
+end
+
+local function plan_waves(stage, rules, seed, tutorial, difficulty)
 	local max_wave = clamp(math.floor((stage.maxWave or 20) + 0.5), 1, MAX_WAVES)
 	-- Explore 的 0 沿用 BoardConfig 的普通初始值。教程有单独的入场脚本。
 	local first = tonumber(stage.firstWaveCountdown) or 0
@@ -124,10 +139,11 @@ local function plan_waves(stage, rules, seed, tutorial)
 	local pick_zombie = zombie_sampler(seed)
 
 	local waves = {}
+	local budget_mult = BUDGET_MULT[difficulty] or 10
 	for i = 1, max_wave do
 		local final = i == max_wave
 		local big = i % 10 == 0 or (tutorial and final)
-		local budget = math.max(1, EXPLORE_BUDGET_MULT * i // 3)
+		local budget = math.max(1, budget_mult * i // 3)
 		local list = {}
 		if tutorial then
 			-- level1 仍走自己的固定出怪路径。
@@ -161,14 +177,15 @@ local function plan_waves(stage, rules, seed, tutorial)
 	return waves, not tutorial and interval or nil
 end
 
-function M.classic_waves(kinds, rules, seed, count)
+function M.classic_waves(kinds, rules, seed, count, difficulty)
 	local pool = weighted_zombies(kinds, rules)
 	local opening_pool = weighted_zombies(kinds, rules, true)
 	local pick_zombie = zombie_sampler(seed)
 	local waves = {}
+	local budget_mult = BUDGET_MULT[M.difficulty(difficulty)] or 10
 	for number = 1, count do
 		local flag = number % 10 == 0
-		local budget = math.max(1, 5 * number // 3) * (flag and 2 or 1)
+		local budget = math.max(1, budget_mult * number // 3) * (flag and 2 or 1)
 		local eligible = number < 10 and opening_pool or pool
 		local list = flag and { "FlagZombie" } or {}
 		local remaining = budget
@@ -246,7 +263,7 @@ local function trim_pre(pre, board)
 end
 
 -- seed 可选：联机/每日挑战用服务端下发的种子，两端必须拿到同一份波次才不跑偏。
-function M.plan(stage_id, seed_override)
+function M.plan(stage_id, seed_override, options)
 	local id = tonumber(stage_id) or stage_id
 	local stage, err = Catalog.stage(id)
 	if not stage then
@@ -292,9 +309,11 @@ function M.plan(stage_id, seed_override)
 	local pre, pre_dropped = trim_pre(detail.prePlant, board)
 	local hp_mult = detail.zombieHealthMultiplier or 0
 	local speed_mult = detail.zombieSpeedAdder or 0
+	local difficulty = M.difficulty(options and options.difficulty)
 	local waves, wave_interval = {}, nil
 	if not iz then
-		waves, wave_interval = plan_waves(detail, rules, seed, tutorial)
+		waves, wave_interval = plan_waves(detail, rules, seed, tutorial, difficulty)
+		M.add_final_reinforcements(waves, difficulty, options and options.adventure_round)
 	end
 	local level = {
 		id = stage.id,
@@ -302,6 +321,7 @@ function M.plan(stage_id, seed_override)
 		file = stage.file,
 		kind = stage.kind,
 		mode = iz and "iz" or "level",
+		difficulty = difficulty,
 		sceneKey = stage.sceneKey,
 		board = board,
 		seed = seed,
