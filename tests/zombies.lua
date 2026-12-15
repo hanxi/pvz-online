@@ -208,7 +208,7 @@ end
 do
 	local w = world_for({ board = Board.of("Day") })
 	local shooter = w:spawn_zombie("PeaShooterZombie", 3)
-	shooter.x = w.board:col_center(9)
+	shooter.x, shooter.bite_speed = w.board:col_center(9), 1
 	local initial = shooter.shoot_timer
 	check("普通豌豆僵尸从 0.5 到 1.5 秒抽取首次射击倒计时", initial >= 0.5 and initial <= 1.5)
 	for _ = 1, math.ceil(initial * 60 - 1e-9) + 19 do w:tick(1 / 60) end
@@ -230,6 +230,25 @@ do
 		if target.hp < target.max_hp then break end
 	end
 	check("第一颗豌豆命中坚果扣 20 韧性", target.hp == target.max_hp - 20)
+end
+
+for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie" }) do
+	local w = world_for({ board = Board.of("Day"), speed_mult = 1.25 })
+	local z = w:spawn_zombie(kind, 3)
+	z.bite_speed, z.slow_timer, z.shoot_timer = 1, 4, 6 / 60
+	z.freeze_timer = 12 / 60
+	for _ = 1, 12 do w:update_zombies(1 / 60) end
+	check(kind .. "冻结时暂停首次起手", not z.shoot_windup and z.shoot_timer == 6 / 60)
+	for _ = 1, 6 do w:update_zombies(1 / 60) end
+	check(kind .. "寒冷时仍在第 6 步起手", z.shoot_windup == 20 / 60)
+	z.butter_timer = 10 / 60
+	for _ = 1, 10 do w:update_zombies(1 / 60) end
+	check(kind .. "黄油期间起手和离手计时均暂停", z.shoot_timer == 1.5 and z.shoot_windup == 20 / 60)
+	for _ = 1, 31 do w:update_zombies(1 / 60) end
+	check(kind .. "1.25 倍个体场速叠加寒冷后，第 31 步仍在起手", #w.projectiles == 0)
+	w:update_zombies(1 / 60)
+	check(kind .. "以 0.625 倍速推进，第 32 步离手",
+		#w.projectiles == 1 and math.abs(z.shoot_timer - (1.5 - 32 / 60)) < 1e-9)
 end
 
 do
@@ -356,6 +375,7 @@ do
 		enemy.x, enemy.freeze_timer = w.board:col_center(7), 5
 		ally.freeze_timer = 5
 		local nut = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+		shooter.bite_speed = 1
 		shooter.shoot_timer, shooter.shoot_windup = 0, nil
 		for _ = 1, 20 do w:update_zombies(1 / 60) end
 		check(kind .. "魅惑后起手 19 帧内仍在蓄势", #w.projectiles == 0 and shooter.shoot_windup ~= nil)
@@ -370,6 +390,22 @@ do
 		check(kind .. "魅惑后的豌豆越过植物和友方僵尸，命中地面敌人",
 			#w.projectiles == 0 and enemy.hp == enemy.max_hp - damage and nut.hp == nut.max_hp
 			and ally.hp == ally.max_hp and math.abs(enemy.x - start - push) < 1e-6)
+	end
+
+	do
+		local w = world_for({ board = Board.of("Night") })
+		local mushroom = w:place_preplant { id = "HypnoShroom", col = 8, row = 3 }
+		local shooter = w:spawn_zombie("PeaShooterZombie", 3)
+		shooter.x, shooter.bite_speed = mushroom.x + 25, 1
+		shooter.shoot_timer = 7 / 60
+		for _ = 1, 20 do w:update_zombies(1 / 60) end
+		check("起手第 13 步啃到魅惑菇，仍保留剩余 7 步的离手计时",
+			shooter.charmed and shooter.shoot_windup and math.abs(shooter.shoot_windup - 7 / 60) < 1e-9
+			and mushroom._removed and #w.projectiles == 0)
+		for _ = 1, 7 do w:update_zombies(1 / 60) end
+		local shot = w.projectiles[1]
+		check("已起手的普通豌豆在原定时间向右发射己方弹",
+			#w.projectiles == 1 and shot.dir == 1 and not shot.zombie_bullet)
 	end
 
 	do
@@ -391,6 +427,21 @@ do
 			shooter.charmed and mushroom._removed and shot and shot.dir == -1
 			and shot.zombie_bullet and nut.hp == nut.max_hp - 20)
 	end
+end
+
+do
+	local w = world_for({ board = Board.of("Day") })
+	local reader = w:spawn_zombie("CherryPaperZombie", 3)
+	reader.bite_speed, reader.paper_angry, reader.shoot_timer = 1.5, true, 2 / 60
+	reader.freeze_timer = 48 / 60
+	for _ = 1, 48 do w:update_zombies(1 / 60) end
+	check("愤怒读报冻结时倒计时走两轮，离手计时尚未推进",
+		math.abs(reader.shoot_timer - 44 / 60) < 1e-9 and reader.shoot_windup == 40 / 180
+		and #w.projectiles == 0)
+	for _ = 1, 8 do w:update_zombies(1 / 60) end
+	check("愤怒读报以 1.5 倍速度恢复，前 8 步仍未离手", #w.projectiles == 0)
+	w:update_zombies(1 / 60)
+	check("愤怒读报解冻后第 9 步发出一颗樱桃", #w.projectiles == 1 and w.projectiles[1].kind == "cherry")
 end
 
 do
@@ -467,7 +518,7 @@ do
 	local w = world_for({ board = Board.of("Night"), hp_mult = 2 })
 	local reader = w:spawn_zombie("CherryPaperZombie", 3)
 	reader.x, reader.charmed, reader.paper_angry = w.board:col_center(2), true, true
-	reader.shoot_timer = 0
+	reader.bite_speed, reader.shoot_timer = 1, 0
 	local friend = w:spawn_zombie("NormalZombie", 3)
 	friend.x, friend.charmed, friend.freeze_timer = w.board:col_center(4), true, 5
 	local enemy = w:spawn_zombie("NormalZombie", 3)

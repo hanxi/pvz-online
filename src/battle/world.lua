@@ -2825,7 +2825,6 @@ local function charm_zombie(self, zombie)
 	zombie.catapult_walk_tail = nil
 	zombie.trident_delay, zombie.trident_throw_time = nil, nil
 	zombie.trident_giant_elapsed = nil
-	zombie.shoot_windup = nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
 	-- 魅惑清除阵营提供的护甲和红温，寒冷与冻结仍按原计时结束。
@@ -9429,20 +9428,23 @@ function World:crush_duel_targets(zombie, row, dt, ticks)
 	end
 end
 
-function World:zombie_shot_ready(zombie, def, dt, clock_dt)
-	local fire
-	if zombie.shoot_windup then
-		zombie.shoot_windup = zombie.shoot_windup - dt
-		if zombie.shoot_windup <= 1e-9 then
-			fire, zombie.shoot_windup = true, nil
+function World:update_zombie_flat_shot(zombie, def, dt, anim_dt, cherry_paper)
+	local windup = zombie.shoot_windup
+	-- 豌豆在速率为零时暂停起手计时。读报的独立计时器在愤怒期间继续走。
+	if anim_dt > 0 or cherry_paper then
+		zombie.shoot_timer = zombie.shoot_timer - dt
+		if zombie.shoot_timer <= 1e-9 then
+			zombie.shoot_timer = def.interval
+			zombie.shoot_windup = windup or Rules.zombie_shoot_timing[zombie.kind].release
 		end
 	end
-	zombie.shoot_timer = zombie.shoot_timer - clock_dt
-	if zombie.shoot_timer <= 1e-9 then
-		zombie.shoot_timer = def.interval
-		zombie.shoot_windup = Rules.zombie_shoot_timing[zombie.kind].release
+	if windup and anim_dt > 0 then
+		zombie.shoot_windup = windup - anim_dt
+		if zombie.shoot_windup <= 1e-9 then
+			zombie.shoot_windup = nil
+			self:fire_zombie_flat(zombie, def, cherry_paper and "cherry" or "zpea")
+		end
 	end
-	return fire
 end
 
 function World:fire_zombie_flat(zombie, def, kind)
@@ -9695,6 +9697,11 @@ function World:update_zombies(dt)
 			if gatling_rate and z.paper_angry and not z.headless then
 				self:update_gatling_paper(z, def, dt, (frozen or buttered) and 0 or dt * cold * gatling_rate)
 			end
+			local cherry_paper = z.kind == "CherryPaperZombie"
+			if (Rules.zombie_peas[z.kind] or cherry_paper and z.paper_angry) and not z.headless then
+				local anim_dt = (frozen or buttered) and 0 or dt * cold * self:zombie_animation_rate(z)
+				self:update_zombie_flat_shot(z, def, dt, anim_dt, cherry_paper)
+			end
 			if frozen or buttered then
 				goto continue
 			end
@@ -9752,7 +9759,6 @@ function World:update_zombies(dt)
 				end
 				goto continue
 			end
-			local cherry_paper = z.kind == "CherryPaperZombie"
 			local rage = zombie_rage(z, def)
 			local bite_rage = (Rules.newspaper_zombies[z.kind] or z.jackbox_rage) and 1 or rage
 			local ladder_target = z.ladder_target
@@ -9862,15 +9868,9 @@ function World:update_zombies(dt)
 					local rows = z.charmed and duel_rows or plant_rows
 					self:try_kirov_drop(z, rows[z.row], dt * cold * self:zombie_animation_rate(z))
 				end
-				-- 平射动画和近战动作独立。发射时读取阵营和朝向。
 				local snow_gun = z.kind == "SnowGunZombie"
 				if snow_gun then
 					self:update_snow_gun(z, plant_rows[z.row], dt, dt * cold)
-				elseif (Rules.zombie_peas[z.kind] or cherry_paper and z.paper_angry) and not z.headless then
-					local shot_dt = dt * cold
-					if self:zombie_shot_ready(z, def, shot_dt, cherry_paper and dt or shot_dt) then
-						self:fire_zombie_flat(z, def, cherry_paper and "cherry" or "zpea")
-					end
 				end
 				local target = not mini_roll and not snow_gun and not smashing_giant and z.kind ~= "KirovZombie"
 					and not contact_crusher and not z.basketballs and not whale_riding and not (z.charmed and pogo_bouncing)
