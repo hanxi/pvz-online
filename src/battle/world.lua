@@ -2696,6 +2696,21 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	return false
 end
 
+function World:knockback_zombie(zombie, distance)
+	local board = self.board
+	local unit = board.cw / 1.35
+	local limit = board:col_center(board.cols) + Rules.zombie_knockback_right_margin * unit
+	if zombie.kind ~= "SuperGargantuar" and zombie.x <= limit then
+		zombie.x = math.min(limit, zombie.x + distance * unit)
+	end
+end
+
+function World:hit_iron_pea(zombie, shot)
+	-- 铁豆先把目标剩余的二类防具韧性计入弹伤，再按目标阵营击退。
+	damage_zombie(self, zombie, shot.dmg + zombie.armor2_hp, "zombie_damage", false, shot)
+	self:knockback_zombie(zombie, (zombie.charmed and -1 or 1) * Rules.iron_pea.knockback)
+end
+
 local function damage_fume(self, zombie, amount, reason)
 	-- 贯穿喷击分别伤害二类防具和其后的护甲或本体。
 	if zombie.armor2_hp > 0 then
@@ -5228,6 +5243,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			cattail_target = opts.cattail_target,
 			magnetic = plant.kind == "MagnetCactus" or plant.kind == "MagnetStar",
 			iron_star = plant.kind == "IronStar" or nil,
+			iron_pea = plant.kind == "IronPea" or nil,
 			star_weapon = opts.star_weapon,
 			air_target = opts.air_target or def.air_target,
 			air_only = opts.air_only,
@@ -6121,7 +6137,6 @@ local function update_push_umbrella(self, plant)
 	local pot = plant.on and plant.on.kind == "UmbrellaPot"
 	local push = pot and spec.pot_push or spec.push
 	local butter = pot and variant.pot_butter or variant.butter
-	local limit = board:col_center(board.cols) + Rules.zombie_knockback_right_margin / ux
 	plant.umbrella_ready_at, plant.umbrella_energy = self.time + spec.cooldown, nil
 	umbrella_block(self, plant)
 	local hit = 0
@@ -6135,9 +6150,7 @@ local function update_push_umbrella(self, plant)
 					local duration = zombie.armored_speed and butter / 2 or butter
 					zombie.butter_timer = math.max(zombie.butter_timer or 0, duration)
 				end
-				if zombie.kind ~= "SuperGargantuar" and zombie.x < limit then
-					zombie.x = math.min(limit, zombie.x + push / ux)
-				end
+				self:knockback_zombie(zombie, push)
 				if POGO_ZOMBIES[zombie.kind] then
 					lose_pogo_jumper(zombie)
 				elseif zombie.kind == "MachineNutZombie" then
@@ -8149,15 +8162,10 @@ function World:update_projectiles(dt)
 						table.remove(self.projectiles, i)
 						goto next_projectile
 					end
-					-- 二类防具先结算。铁豌豆额外造成等于该防具剩余韧性的伤害。
-					local damage = p.dmg + (pea.knockback and target.armor2_hp or 0)
-					damage_zombie(self, target, damage, "zombie_damage", false, p)
-					if pea.knockback and target.kind ~= "SuperGargantuar" then
-						local limit = board:col_center(board.cols) + Rules.zombie_knockback_right_margin * unit
-						if target.x <= limit then
-							local offset = target.charmed and -pea.knockback or pea.knockback
-							target.x = math.min(limit, target.x + offset * unit)
-						end
+					if pea.knockback then
+						self:hit_iron_pea(target, p)
+					else
+						damage_zombie(self, target, p.dmg, "zombie_damage", false, p)
 					end
 					table.remove(self.projectiles, i)
 					goto next_projectile
@@ -8231,7 +8239,8 @@ function World:update_projectiles(dt)
 			-- 扫过本步行程，避免快速子弹跳过较窄的碰撞区间。
 			local left = math.min(p.flat_speed and start_x or p.x, p.x)
 			local right = math.max(p.flat_speed and start_x or p.x, p.x)
-			local box = p.contact_y and Rules.flat_pea_boxes[p.kind]
+			local box = p.contact_y and Rules.flat_pea_boxes[p.iron_pea and "iron_pea" or p.kind]
+			local offset_x = box and (box[4] or 0) * self.board.cw / 1.35 or 0
 			local half_w, half_h, center_y
 			if box then
 				local uy = self.board.ch / self.board:unity_row_height()
@@ -8247,7 +8256,7 @@ function World:update_projectiles(dt)
 					local overlaps_y = true
 					if box then
 						local cx, cy, zw, zh = self:zombie_collision_box(z)
-						low, high = cx - zw - half_w, cx + zw + half_w
+						low, high = cx - offset_x - zw - half_w, cx - offset_x + zw + half_w
 						overlaps_y = math.abs(center_y - cy) <= zh + half_h
 					end
 					if overlaps_y and right >= low and left <= high then
@@ -8266,7 +8275,7 @@ function World:update_projectiles(dt)
 			if in_lane and not p.air_only then
 				local y = center_y or self.board:physics_y(p.x, p.y)
 				local entry
-				ice, entry = self:plant_ice_contact(p.row, start_x, y, end_x, y, half_w or 0, half_h or 0)
+				ice, entry = self:plant_ice_contact(p.row, start_x + offset_x, y, end_x + offset_x, y, half_w or 0, half_h or 0)
 				if ice then end_x = start_x + entry * (end_x - start_x) end
 			end
 			if in_lane and hit_rolling_ball(self, p, start_x, start_y, end_x, p.y) then
@@ -8292,6 +8301,8 @@ function World:update_projectiles(dt)
 				end
 				if p.kind == "firepea" then
 					hit_firepea(self, p, hit)
+				elseif p.iron_pea then
+					self:hit_iron_pea(hit, p)
 				elseif p.kind == "lotus_spruce" then
 					self:hit_lotus_spruce(p, end_x)
 				elseif p.kind == "kelp" then
@@ -10917,6 +10928,10 @@ function World:hash()
 		if p.flat_speed then mix(q(p.flat_speed)) end
 		if p.contact_y then mix(q(p.contact_y)) end
 		if p.threepeater then mix(code_of(p.threepeater)) end
+		if p.iron_pea then
+			mix(code_of("iron_pea"))
+			mix(q(p.dmg))
+		end
 		if p.zombie_pea then
 			mix(code_of(p.zombie_pea))
 			mix(p.zombie_bullet and 1 or 0)

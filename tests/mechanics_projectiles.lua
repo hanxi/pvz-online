@@ -247,6 +247,54 @@ do
 	H.check("僵尸刚进入严格索敌上限内便能触发起手", plant.pea_shot_index == 1)
 end
 
+H.section("铁桶豌豆射手")
+do
+	local w = world { "PeaShooter" }
+	H.plant(w, "PeaShooter", 2, 3)
+	local donor = z(w, "BucketNutZombie", 2, 7)
+	w.projectiles = { { kind = "pea", row = 2, x = donor.x - 14, y = donor.y - 45, dmg = donor.hp - 80 } }
+	w:update_projectiles(1 / 60)
+	assert(w:pick_equipment(w.equipment[1].id, 1) and w:use_equipment(2, 3, 1))
+	local plant = w:plant_at(2, 3)
+	local door = z(w, "DoorZombie", 3, 8)
+	local neighbor = z(w, "NormalZombie", 4, 6)
+	local x, armor = door.x, door.armor2_hp
+	local unit = w.board.cw / 1.35
+
+	w:update_plants(plant.timer)
+	for _ = 1, 19 do w:update_plants(1 / 60) end
+	H.check("拾取铁桶融合后，起手第 19 步仍无出弹", plant.kind == "IronPea" and #w.projectiles == 0)
+	w:update_plants(1 / 60)
+	local shot = w.projectiles[1]
+	H.check("融合射手第 20 步从枪口发射基础伤害 80 的铁豆", shot and shot.iron_pea and shot.dmg == 80)
+	if shot then
+		H.near("铁豆横向挂点在豌豆枪口外 0.1 Unity 单位", (shot.x - plant.x) / unit, 1.8 * 0.23 + 0.1)
+		H.near("铁豆的直行速度为每秒 6 Unity 单位", shot.flat_speed and shot.flat_speed / unit, 6)
+	end
+	w:update_projectiles(2)
+	H.check("玩家铁豆打掉整面二类铁门并额外扣本体 80，同排以外目标保持满血",
+		door.armor2_hp == 0 and door.hp == door.max_hp - armor - 80 and neighbor.hp == neighbor.max_hp)
+	H.near("玩家铁豆命中后向右击退 0.2 Unity 单位", (door.x - x) / unit, 0.2)
+end
+
+for _, spec in ipairs({
+	{ kind = "NormalZombie", x = 1.7, expected = 1.8 },
+	{ kind = "NormalZombie", x = 1.9, expected = 1.9 },
+	{ kind = "SuperGargantuar", x = 1, expected = 1 },
+	{ kind = "MachineNutZombie", x = 1, expected = 1.2 },
+}) do
+	local w = world()
+	local plant = assert(w:place_preplant { id = "IronPea", col = 7, row = 3 })
+	local target = z(w, spec.kind, 3, 9)
+	local unit = w.board.cw / 1.35
+	local end_column = w.board:col_center(w.board.cols)
+	target.x = end_column + spec.x * unit
+	w:fire_projectile(plant, Rules.plants[plant.kind], "pea_release")
+	w:update_projectiles(1)
+	H.near(spec.kind .. " 在末列右侧 " .. spec.x .. " 单位受到铁豆击退", (target.x - end_column) / unit, spec.expected)
+	H.check(spec.kind .. " 在边界附近仍受铁豆伤害且没有被铁豆拦停", target.hp < target.max_hp and not target.roll_stopped)
+end
+
 H.section("无目标不开火")
 do
 	local w = world({ "ThreePeater" })

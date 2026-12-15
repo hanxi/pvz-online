@@ -271,7 +271,7 @@ do
 	local single = { 20 }
 	local split = { 20, 30 }
 	Rules.pea_shot_frames = {
-		PeaShooter = single, SnowPea = single, SnowPeaShooter = single, PeaSunflower = single,
+		PeaShooter = single, SnowPea = single, SnowPeaShooter = single, PeaSunflower = single, IronPea = single,
 		DoubleShooter = { 16, 32 }, SplitPea = split, CherrySplit = split, GatlingPea = { 20, 30, 40, 50 },
 	}
 end
@@ -768,13 +768,14 @@ Rules.flat_pea_speed_cells = 6 / 1.35
 -- Bullet.HitLandUpdate 在原版物理步内按坡面斜率增减剩余高度。
 Rules.roof_pea = { height = 0.3, rise_per_unit = 0.22, physics_step = 0.02 }
 -- 取预制体 34823、34821 的碰撞体尺寸和偏移，再乘根节点缩放。
+Rules.iron_pea = {
+	width = 1.140995 * 0.4, height = 2.852381 * 0.4,
+	offset_x = -0.0120871 * 0.4, offset_y = -0.840625 * 0.4,
+	knockback = 0.2,
+}
 Rules.zombie_peas = {
 	PeaShooterZombie = { width = 0.4, height = 0.4 },
-	IronPeaZombie = {
-		width = 1.140995 * 0.4, height = 2.852381 * 0.4,
-		offset_x = -0.0120871 * 0.4, offset_y = -0.840625 * 0.4,
-		knockback = 0.2,
-	},
+	IronPeaZombie = Rules.iron_pea,
 }
 do
 	-- 读取出弹事件时的 Shoot 和 Shoot2，坐标按预制体缩放并相对 Shadow。
@@ -784,12 +785,15 @@ do
 		SplitPea = front, CherrySplit = front,
 		GatlingPea = { (-0.221875 + 1.89 * 1.1875 + 0.01) * 0.23 + 0.1, (6.18 + 0.35 * 0.85 - 3.69) * 0.23 },
 		PeaSunflower = { (2.454 - 0.01) * 0.23 + 0.1, (4.942 - 0.84) * 0.23 },
+		IronPea = { front[1] + 0.1, front[2] },
 	}
 	Rules.flat_pea_rear_muzzle = { (-0.14625 - 3.62 * 1.125) * 0.23, (3.102 + 0.37 * 0.8325 - 0.8) * 0.23 }
-	-- BoxCollider2D 的宽、高、垂直偏移乘根缩放。横向偏移均为零。
+	-- BoxCollider2D 的宽、高和轴点偏移乘根缩放。
 	local pea = { 0.4, 0.4, 0 }
+	local iron = Rules.iron_pea
 	Rules.flat_pea_boxes = {
 		pea = pea, firepea = pea, sun_pea = pea,
+		iron_pea = { iron.width, iron.height, iron.offset_y, iron.offset_x },
 		snow = { 0.32 * 1.5062028, 0.430962 * 1.5062028, -0.080481 * 1.5062028 },
 		cherry = { 2.13 * 0.2, 1.931210 * 0.2, -0.025605 * 0.2 },
 		lotus_spruce = { 0.4316392, 0.405975, 0 },
