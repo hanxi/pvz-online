@@ -38,6 +38,16 @@ Rules.grave_rise = { duration = 3 / 3.5, depth_in_rows = 3 / 1.56 }
 Rules.bungi_grab_time = 41 / 60
 Rules.umbrella_block_time = 45 / 60
 Rules.umbrella_relay_time = 52 / 60
+Rules.zombie_knockback_right_margin = 1.8
+Rules.umbrella_rebound = {
+	kinds = { MelonUmbrella = true, RedEmeraldUmbrella = true },
+	cherry_damage = 1000, cherry_cost = 200, lob_cherry_cost = 100,
+}
+Rules.melon_umbrella = {
+	cooldown = 1, radius = 2, height = 0.5,
+	push = 2, pot_push = 3,
+	self_cost = { one = 100, group = 150, crowd = 250 },
+}
 Rules.pole_vault = {
 	kinds = { PolevaulterZombie = true, DancerPolZombie = true, DancePolZombie2 = true },
 	rate = 2, check_at = 2, end_at = 3.5,
@@ -169,6 +179,7 @@ Rules.plant_shadow_boxes = {
 	SunFlower = { -0.08704, 0.42318, 1.02842, 1.07421 },
 	TwinFlower = { -0.03096, 0.47212, 1.12794, 1.21344 },
 	Umbrellaleaf = { 0.02365, 0.46954, 1.16855, 1.20908 },
+	RedEmeraldUmbrella = { 0.02365, 0.675, 1.16855, 1.62 },
 	Cabbagepult = { -0.04946, 0.25978, 0.83168, 0.76230 },
 	Cornpult = { -0.03781, 0.41872, 0.95005, 1.09276 },
 	IceShroom = { -0.01318, 0.44233, 1.27276, 1.13793 },
@@ -183,6 +194,7 @@ do
 	boxes.CherryPumpkin, boxes["MachineNut-3"] = boxes.Pumpkin, boxes.WallNut
 	boxes.Melonpult, boxes.WinterMelon = boxes.Cabbagepult, boxes.Cabbagepult
 	boxes.CabbageUmbrella = boxes.Umbrellaleaf
+	boxes.MelonUmbrella = boxes.Umbrellaleaf
 end
 Rules.zombie_physics_step = 0.02
 Rules.headless_damage_divisor = 270
@@ -384,7 +396,8 @@ Rules.lawn_fusions = {
 	WallNut = { CherryBomb = "CherryNut", PotatoMine = "PotatoNut", PeaShooter = "PeaNut",
 		Umbrellaleaf = "NutUmbrella" },
 	Cabbagepult = { Umbrellaleaf = "CabbageUmbrella" },
-	Umbrellaleaf = { WallNut = "NutUmbrella", Cabbagepult = "CabbageUmbrella" },
+	Melonpult = { Umbrellaleaf = "MelonUmbrella" },
+	Umbrellaleaf = { WallNut = "NutUmbrella", Cabbagepult = "CabbageUmbrella", Melonpult = "MelonUmbrella" },
 	CherryBomb = { WallNut = "CherryNut" },
 	PotatoMine = { PeaShooter = "PeaMine", WallNut = "PotatoNut" },
 	Caltrop = { IceShroom = "IceCaltrop", Jalapeno = "JalaSpike" },
@@ -547,7 +560,7 @@ Rules.zombie_peas = {
 	IronPeaZombie = {
 		width = 1.140995 * 0.4, height = 2.852381 * 0.4,
 		offset_x = -0.0120871 * 0.4, offset_y = -0.840625 * 0.4,
-		knockback = 0.2, knockback_right_limit = 1.8,
+		knockback = 0.2,
 	},
 }
 do

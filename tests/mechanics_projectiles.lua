@@ -2239,9 +2239,142 @@ do
 	H.near("书本掉落前已有的冻结可延后怒吼", scholar.scholar_roar_left, Rules.scholar.roar)
 end
 
+H.section("西瓜保护伞与红宝石伞反弹")
+do
+	local Adventure, World = require "src.modes.adventure", require "src.battle.world"
+	local picks = {}
+	for index, card in ipairs(Adventure.cards(42)) do
+		if not card.secondary and (card.kind == "Melonpult" or card.kind == "Umbrellaleaf") then
+			picks[#picks + 1] = index
+		end
+	end
+	local level = assert(Adventure.plan(43, 42, picks))
+	level.sun = 1000
+	local assets = table.concat(Adventure.assets(level).usePlant, ",")
+	H.check("冒险西瓜伞可达时预载融合产物", assets:find("MelonUmbrella", 1, true) ~= nil)
+	for _, first in ipairs({ "Umbrellaleaf", "Melonpult" }) do
+		local w = World.new(level)
+		local pot = w:plant_at(3, 3)
+		local second = first == "Umbrellaleaf" and "Melonpult" or "Umbrellaleaf"
+		local planted = w:plant(3, 3, first) and w:plant(3, 3, second)
+		local umbrella = w:plant_at(3, 3)
+		H.check("两种落卡顺序都可融合西瓜伞", planted and umbrella.kind == "MelonUmbrella"
+			and umbrella.on == pot and umbrella.hp == 2000 and w.sun == 600)
+	end
+end
+
+for _, on_pot in ipairs({ false, true }) do
+	local w = H.world { scene = "Day", hp_mult = 12 }
+	if on_pot then w:place_preplant { id = "UmbrellaPot", col = 3, row = 3 } end
+	local umbrella = w:place_preplant { id = "MelonUmbrella", col = 3, row = 3 }
+	local reader = z(w, "CherryPaperZombie", 3, 8)
+	local foe = z(w, "NormalZombie", 3, 6)
+	local beside = w:place_preplant { id = "WallNut", col = 3, row = 4 }
+	w:fire_zombie_flat(reader, Rules.zombies.CherryPaperZombie, "cherry")
+	local shot = w.projectiles[1]
+	w:update_projectiles(1.3)
+	local damage = on_pot and 2000 or 1000
+	H.check("平射樱桃转向，伞扣 200 并在翻倍前储存 1000", w.projectiles[1] == shot
+		and shot.dir == 1 and not shot.zombie_bullet and shot.dmg == damage
+		and umbrella.hp == umbrella.max_hp - 200 and umbrella.umbrella_energy == 1000)
+	local ally = z(w, "NormalZombie", 3, 7)
+	ally.charmed = true
+	w:update_projectiles(1.2)
+	H.check("反弹樱桃只伤对立僵尸，不伤邻格植物", #w.projectiles == 0
+		and hp_lost(foe) == damage and hp_lost(ally) == 0 and beside.hp == beside.max_hp)
+	local door = z(w, "DoorZombie", 3, 3)
+	local start, armor = door.x, door.armor2_hp
+	w:update_plants(1 / 60)
+	H.check("西瓜伞用储能追加击退伤害并跳过二类防具", hp_lost(door) == 1080
+		and door.armor2_hp == armor and not umbrella.umbrella_energy and umbrella.hp == umbrella.max_hp - 300)
+	H.near("西瓜伞按花盆状态击退 2 或 3 Unity 单位", (door.x - start) * 1.35 / w.board.cw, on_pot and 3 or 2)
+	local second = z(w, "NormalZombie", 3, 3)
+	w:update_plants(1 / 60)
+	H.eq("击退后未满一秒不可再次触发", hp_lost(second), 0)
+	w.time = w.time + 1
+	w:update_plants(1 / 60)
+	H.eq("击退冷却满后只剩 80 基础伤害", hp_lost(second), 80)
+end
+
+do
+	local w = H.world { scene = "Day", hp_mult = 4 }
+	local umbrella = w:place_preplant { id = "MelonUmbrella", col = 3, row = 3 }
+	local pumpkin = w:place_preplant { id = "Pumpkin", col = 3, row = 3 }
+	local shooter = z(w, "PeaShooterZombie", 3, 8)
+	w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
+	w:update_projectiles(1.3)
+	H.check("外层南瓜先承伤，内层西瓜伞不反弹", #w.projectiles == 0
+		and pumpkin.hp == pumpkin.max_hp - 20 and not umbrella.umbrella_energy)
+	w:remove_plant(pumpkin, "shovel")
+	w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
+	w:update_projectiles(1.3)
+	local shot = w.projectiles[1]
+	H.check("普通豌豆反弹保留原伤害且西瓜伞不扣血", shot and shot.dir == 1 and shot.dmg == 20
+		and umbrella.umbrella_energy == 20 and umbrella.hp == umbrella.max_hp)
+end
+
+do
+	-- 旅行模式亚种未进入现有选卡池，用 APK 韧性和公共预置入口验证减伤分支。
+	local original = Rules.plants.RedEmeraldUmbrella
+	Rules.plants.RedEmeraldUmbrella = original or { hp = 4000, dmg = 80, umbrella = true }
+	local w = H.world { scene = "Day" }
+	local umbrella = w:place_preplant { id = "RedEmeraldUmbrella", col = 3, row = 3 }
+	local reader = z(w, "CherryPaperZombie", 3, 8)
+	w:fire_zombie_flat(reader, Rules.zombies.CherryPaperZombie, "cherry")
+	w:update_projectiles(1.3)
+	local shot = w.projectiles[1]
+	H.check("红宝石伞反弹樱桃实际扣 20，不储能", shot and shot.dmg == 1000 and not shot.zombie_bullet
+		and umbrella.hp == 3980 and not umbrella.umbrella_energy)
+	Rules.plants.RedEmeraldUmbrella = original
+end
+
+for count = 5, 6 do
+	local w = H.world { scene = "Day" }
+	local umbrella = w:place_preplant { id = "MelonUmbrella", col = 3, row = 3 }
+	for _ = 1, count do z(w, "NormalZombie", 3, 3) end
+	w:update_plants(1 / 60)
+	H.eq("西瓜伞击退 " .. count .. " 只的自伤档位", umbrella.max_hp - umbrella.hp, count == 5 and 150 or 250)
+end
+
+do
+	local w = H.world { scene = "Day" }
+	local umbrella = w:place_preplant { id = "MelonUmbrella", col = 3, row = 3 }
+	local dying = z(w, "NormalZombie", 3, 3)
+	dying.headless = true
+	w:update_plants(1 / 60)
+	H.check("濒死僵尸单独碰伞不启动击退", not umbrella.umbrella_ready_at and umbrella.hp == umbrella.max_hp)
+	local roller = z(w, "MachineNutZombie", 3, 3)
+	w:update_plants(1 / 60)
+	H.check("西瓜伞的击退使机械保龄球停滚", roller.roll_stopped and hp_lost(roller) == 80)
+end
+
 H.section("投篮车落点")
 local function step_catapult(w, frames)
 	for _ = 1, frames do w:update_zombies(1 / 60) end
+end
+
+for _, cherry in ipairs({ false, true }) do
+	local w = H.world { scene = "Roof", hp_mult = 4 }
+	if cherry then w:place_preplant { id = "UmbrellaPot", col = 4, row = 2 } end
+	local umbrella = w:place_preplant { id = "MelonUmbrella", col = 4, row = 2 }
+	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local truck = z(w, cherry and "CherryCatapultZombie" or "CatapultZombie", 3, 9)
+	if cherry then truck.basketballs = 20 end
+	step_catapult(w, 64)
+	local shot = assert(w.projectiles[1])
+	local incoming_vx = shot.vx
+	for _ = 1, 150 do
+		if shot.kind == "melon" or #w.projectiles == 0 then break end
+		w:update_projectiles(1 / 60)
+	end
+	local damage = cherry and 160 or 80
+	H.check("投篮车弹被拦截后原地反投西瓜并储存 60", w.projectiles[1] == shot
+		and shot.kind == "melon" and shot.lob_vx == -incoming_vx and shot.lob_vy < 0
+		and shot.dmg == damage and umbrella.umbrella_energy == 60
+		and umbrella.hp == umbrella.max_hp - (cherry and 100 or 0) and nut.hp == nut.max_hp)
+	H.check("在飞行反投西瓜的哈希可计算", pcall(w.hash, w))
+	w:update_projectiles(3)
+	H.check("反投西瓜按投掷弹道命中原投篮车", #w.projectiles == 0 and hp_lost(truck) == damage)
 end
 
 do

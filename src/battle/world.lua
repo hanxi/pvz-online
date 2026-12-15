@@ -2169,6 +2169,9 @@ local function damage_plant(self, plant, damage, reason)
 		or plant.kind == "Squash" and plant.squash_started then
 		return
 	end
+	if plant.kind == "RedEmeraldUmbrella" and damage >= 1 then
+		damage = math.floor(damage * 0.1)
+	end
 	local guard
 	if plant.kind ~= MACHINE_NUT and self.machine_nut_count > 0 then
 		for _, candidate in ipairs(self.plants) do
@@ -5692,6 +5695,50 @@ local function update_push_umbrella(self, plant)
 	end
 end
 
+function World:update_melon_umbrella(plant)
+	if self.time + 1e-9 < (plant.umbrella_ready_at or 0) then return end
+	local triggered = false
+	local cx, cy, hw, hh = self:plant_collision_box(plant)
+	for _, zombie in ipairs(self.zombies) do
+		if not zombie.headless and umbrella_push_target(self, plant, zombie)
+			and boxes_overlap(cx, cy, hw, hh, self:zombie_collision_box(zombie)) then
+			triggered = true
+			break
+		end
+	end
+	if not triggered then return end
+	local board, spec = self.board, Rules.melon_umbrella
+	local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+	local y = board:physics_y(plant.x, plant.y) - spec.height / uy
+	local damage = Rules.plants[plant.kind].dmg + (plant.umbrella_energy or 0)
+	local push = plant.on and plant.on.kind == "UmbrellaPot" and spec.pot_push or spec.push
+	local limit = board:col_center(board.cols) + Rules.zombie_knockback_right_margin / ux
+	plant.umbrella_ready_at, plant.umbrella_energy = self.time + spec.cooldown, nil
+	umbrella_block(self, plant)
+	local hit = 0
+	for i = 1, #self.zombies do
+		local zombie = self.zombies[i]
+		if umbrella_push_target(self, plant, zombie)
+			and circle_overlaps_box(plant.x, y, ux, uy, spec.radius ^ 2, self:zombie_collision_box(zombie)) then
+			hit = hit + 1
+			if not damage_zombie(self, zombie, damage, "umbrella", true) then
+				if zombie.x < limit then zombie.x = math.min(limit, zombie.x + push / ux) end
+				if POGO_ZOMBIES[zombie.kind] then
+					lose_pogo_jumper(zombie)
+				elseif zombie.kind == "MachineNutZombie" then
+					zombie.roll_stopped = true
+				end
+			end
+		end
+	end
+	if hit > 0 then
+		-- 与僵尸数对应的自伤档位来自 BlockZombies 的无符号比较。
+		local cost = hit == 1 and spec.self_cost.one or hit <= 5 and spec.self_cost.group or spec.self_cost.crowd
+		damage_plant(self, plant, cost, "zombie_damage")
+		if plant.hp <= 0 then self:remove_plant(plant, "zombie_damage") end
+	end
+end
+
 function World:update_sun_sea_shroom(plant, def, work_dt, frame_dt)
 	local timing = Rules.sun_sea_shroom
 	if not plant.sun_sea_stage then
@@ -6088,6 +6135,8 @@ function World:update_plants(dt)
 			self:update_squash(plant, def)
 		elseif plant.kind == "SquashNut" then
 			self:update_squash_nut(plant, def)
+		elseif plant.kind == "MelonUmbrella" then
+			self:update_melon_umbrella(plant)
 		elseif plant.kind == "CornUmbrella" or plant.kind == "NutUmbrella" or plant.kind == "CabbageUmbrella" then
 			update_push_umbrella(self, plant)
 		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
@@ -6468,12 +6517,28 @@ local function basketball_impact(self, p, target)
 	local cherry = p.kind == "cherry_basketball"
 	local umbrella = target and umbrella_for(self, target.col, target.row)
 	if umbrella then
+		local rebound = Rules.umbrella_rebound
+		local returns_melon = rebound.kinds[umbrella.kind]
+		local pot = umbrella.on and umbrella.on.kind == "UmbrellaPot"
 		umbrella_block(self, umbrella)
+		if umbrella.kind == "MelonUmbrella" then
+			umbrella.umbrella_energy = (umbrella.umbrella_energy or 0) + p.dmg
+		elseif umbrella.kind == "RedEmeraldUmbrella" and self.money then
+			self:spawn_plant_sun(umbrella, 25, true)
+			self:spawn_plant_sun(umbrella, 25, true)
+		end
 		if cherry and umbrella.kind ~= "CherryUmbrella" then
-			damage_plant(self, umbrella, 100, "zombie_damage")
+			damage_plant(self, umbrella, rebound.lob_cherry_cost, "zombie_damage")
 			if umbrella.hp <= 0 then
 				self:remove_plant(umbrella, "zombie_damage")
 			end
+		end
+		if returns_melon then
+			-- 原版在接触点生成一个西瓜，反转两轴速度并保留抛投移动方式。
+			p.kind, p.dmg = "melon", Rules.plants[umbrella.kind].dmg * (pot and 2 or 1)
+			p.lob_flight, p.lob_vx, p.lob_vy = true, -p.vx, -p.vy
+			p.vx, p.vy, p.arc_target, p.super_cherry = nil, nil, nil, nil
+			return true
 		end
 		-- 拦截时保留当前位置和落地速度，禁用碰撞后再施加反弹。
 		p.reflect_wait, p.arc_target = Rules.basketball.reflect_wait, nil
@@ -6793,6 +6858,7 @@ do
 			end
 			if landed or hit then
 				if basketball_impact(self, p, hit) then
+					if p.lob_flight then return self:update_lob_flight(p, dt - elapsed) end
 					return self:update_reflected_basketball(p, dt - elapsed)
 				end
 				return true
@@ -6857,7 +6923,7 @@ do
 			p.x = x + (to_x - x) * fraction
 			p.y = y + (to_y - y) * fraction - board:physics_y(p.x, 0)
 			p.lob_vy = p.lob_vy + gravity * elapsed
-			p.progress = p.progress + elapsed / p.travel
+			if p.travel then p.progress = p.progress + elapsed / p.travel end
 			dt = dt - elapsed
 			if received then
 				self:relay_lob(p)
@@ -6964,6 +7030,31 @@ local function advance_roof_pea(board, shot, direction, dt)
 		x = x + travel
 	end
 	return x, false
+end
+
+function World:rebound_flat_shot(p, plant)
+	local spec = Rules.umbrella_rebound
+	local board = self.board
+	local pot = plant.on and plant.on.kind == "UmbrellaPot"
+	p.dir, p.zombie_bullet, p.owner = 1, nil, nil
+	p.contact_y = p.contact_y or board:physics_y(p.x, p.y)
+	p.flat_speed = board.cw * Rules.flat_pea_speed_cells
+	if board.key == "Roof" then p.roof_height, p.roof_time = Rules.roof_pea.height, nil end
+	if p.kind == "cherry" then
+		p.super_cherry, p.dmg = true, spec.cherry_damage
+	elseif p.kind == "zpea" then
+		p.zombie_pea = p.zombie_pea or "PeaShooterZombie"
+	end
+	-- 西瓜伞先储存反弹弹伤，再应用花盆增幅。
+	if plant.kind == "MelonUmbrella" then
+		plant.umbrella_energy = (plant.umbrella_energy or 0) + p.dmg
+	end
+	if pot then p.dmg = p.dmg * 2 end
+	umbrella_block(self, plant)
+	if p.super_cherry then
+		damage_plant(self, plant, spec.cherry_cost, "zombie_damage")
+		if plant.hp <= 0 then self:remove_plant(plant, "zombie_damage") end
+	end
 end
 
 function World:update_projectiles(dt)
@@ -7136,22 +7227,31 @@ function World:update_projectiles(dt)
 			local left = math.min(p.flat_speed and start_x or p.x, p.x)
 			local right = math.max(p.flat_speed and start_x or p.x, p.x)
 			local cherry = p.kind == "cherry"
+			local pea = p.zombie_pea and Rules.zombie_peas[p.zombie_pea]
+			local box = pea or p.super_cherry and Rules.cherry_impact.box
 			local hit, hit_edge
 			if p.zombie_bullet then
 				local row = plant_rows[p.row]
 				for j = 1, row and row.n or 0 do
 					local plant = row[j]
-					local contact = plant.x * dir - 26
-					if plant.hp > 0 and targetable(plant)
-						and not Rules.plants[plant.kind].low_profile
-						and left <= plant.x + 26 and right >= plant.x - 26
-						and (not hit or contact < hit_edge or contact == hit_edge and plant.id > hit.id) then
-						hit, hit_edge = plant, contact
+					if plant.hp > 0 and targetable(plant) and not Rules.plants[plant.kind].low_profile then
+						local x, half_width, aligned = plant.x, 26, true
+						if box and Rules.umbrella_rebound.kinds[plant.kind] then
+							local cx, cy, hw, hh = self:plant_collision_box(plant)
+							local unit = self.board.cw / 1.35
+							local vertical = self.board.ch / self.board:unity_row_height()
+							x, half_width = cx - (box.offset_x or 0) * unit, hw + box.width * unit / 2
+							local y = p.contact_y - (box.offset_y or 0) * vertical
+							aligned = math.abs(y - cy) <= hh + box.height * vertical / 2
+						end
+						local contact = x * dir - half_width
+						if aligned and left <= x + half_width and right >= x - half_width
+							and (not hit or contact < hit_edge or contact == hit_edge and plant.id > hit.id) then
+							hit, hit_edge = plant, contact
+						end
 					end
 				end
 			end
-			local pea = p.zombie_pea and Rules.zombie_peas[p.zombie_pea]
-			local box = pea or p.super_cherry and Rules.cherry_impact.box
 			if box then
 				local board = self.board
 				local unit = board.cw / 1.35
@@ -7186,7 +7286,7 @@ function World:update_projectiles(dt)
 					local damage = p.dmg + (pea.knockback and target.armor2_hp or 0)
 					damage_zombie(self, target, damage, "zombie_damage", false, p)
 					if pea.knockback then
-						local limit = board:col_center(board.cols) + pea.knockback_right_limit * unit
+						local limit = board:col_center(board.cols) + Rules.zombie_knockback_right_margin * unit
 						if target.x <= limit then
 							local offset = target.charmed and -pea.knockback or pea.knockback
 							target.x = math.min(limit, target.x + offset * unit)
@@ -7201,6 +7301,11 @@ function World:update_projectiles(dt)
 				while shell and shell.layer ~= "Pumpkin" do shell = shell.on end
 				if shell and shell.hp > 0 and targetable(shell) and not Rules.plants[shell.kind].low_profile then
 					hit = shell
+				end
+				if Rules.umbrella_rebound.kinds[hit.kind] and not hit.asleep then
+					p.x = dir * math.max(start_x * dir, hit_edge)
+					self:rebound_flat_shot(p, hit)
+					goto next_projectile
 				end
 				if cherry then
 					p.x = dir * math.max(start_x * dir, hit_edge)
@@ -9274,6 +9379,9 @@ function World:hash()
 		if p.umbrella_ready_at then
 			mix(q(p.umbrella_ready_at))
 		end
+		if p.umbrella_energy then
+			mix(p.umbrella_energy)
+		end
 		if self.sun_rng and p.production_timer then
 			mix(q(p.production_timer))
 			mix(q(p.sun_release_left))
@@ -9610,8 +9718,12 @@ function World:hash()
 		if p.lob_flight then
 			mix(p.lob_umbrella and p.lob_umbrella.id or 0)
 			mix(p.lob_large_corn and 1 or 0)
-			mix(q(p.arc_target.x))
-			mix(q(p.arc_target.y))
+			if p.arc_target then
+				mix(q(p.arc_target.x))
+				mix(q(p.arc_target.y))
+			else
+				mix(q(p.dmg))
+			end
 			mix(q(p.y))
 			mix(q(p.lob_vx))
 			mix(q(p.lob_vy))
