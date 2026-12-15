@@ -331,6 +331,13 @@ Rules.snow_trident = {
 Rules.plant_ice = {
 	hp = 2000, box = { 0.00063, 0.51460, 1.05363, 1.23205 },
 	hostile_break = { "SnowBucketZombie", "IceZombie", "IceZombie", "IceZombie" },
+	blasts = {
+		CherryBomb = { radius = 2, height = 0.5, row_gap = 1 },
+		DoomShroom = { radius = 5, height = 0.5, offset_x = -0.3 },
+		IceDoom = {},
+		Jalapeno = { row_gap = 0 },
+		cannon = { radius = 2 },
+	},
 	-- SnowSources 融合树在当前配表中的后代单独标记，普通冰系并不进入该集合。
 	snow_fusions = {
 		LotusSpruce = true, SuperFurnace = true, SuperSpruce = true, WaterBallista = true, WaterSpruce = true,

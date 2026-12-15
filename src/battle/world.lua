@@ -2951,6 +2951,32 @@ local function circle_overlaps_box(x, y, units_per_x, units_per_y, radius_sq, cx
 	return dx * dx + dy * dy <= radius_sq
 end
 
+function World:blast_plant_ice(blast, x, y, row, damage)
+	if not next(self.plant_ice) then return end
+	local board = self.board
+	local radius_sq = blast.radius and blast.radius ^ 2
+	local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+	if radius_sq then
+		-- 原版爆圈碰撞按世界坐标查询，斜坡高度与冰块的碰撞框都参与判断。
+		x = x + (blast.offset_x or 0) / ux
+		y = board:physics_y(x, y) - (blast.height or 0) / uy
+	end
+	local gap = blast.row_gap or board.rows
+	for r = math.max(1, row - gap), math.min(board.rows, row + gap) do
+		for col = 1, board.cols do
+			local ice = self.plant_ice[col * 100 + r]
+			if ice then
+				local hit = true
+				if radius_sq then
+					local cx, cy, hw, hh = self:plant_collision_box(ice, nil, Rules.plant_ice.box)
+					hit = circle_overlaps_box(x, y, ux, uy, radius_sq, cx, cy, hw, hh)
+				end
+				if hit then self:damage_plant_ice(ice, damage) end
+			end
+		end
+	end
+end
+
 local function boxes_overlap(cx, cy, half_width, half_height, x, y, target_half_width, target_half_height)
 	return math.abs(cx - x) <= half_width + target_half_width
 		and math.abs(cy - y) <= half_height + target_half_height
@@ -3292,6 +3318,7 @@ function World:jalapeno_fire(row, x, kind, damage)
 		end
 	end
 	local y = self.board:row_bottom(row)
+	self:blast_plant_ice(Rules.plant_ice.blasts.Jalapeno, x, y, row, damage)
 	emit(self, { type = "explode", x = x, y = y })
 	for key, ladder in pairs(self.ladders) do
 		if ladder.row == row then self.ladders[key] = nil end
@@ -3391,6 +3418,10 @@ function World:trigger_instant(plant, def)
 	self:apply_instant_extra(plant, def, targets)
 	if effect == "sun" then
 		self:spawn_plant_sun(plant, def.sun)
+	end
+	local ice_blast = Rules.plant_ice.blasts[plant.kind]
+	if ice_blast then
+		self:blast_plant_ice(ice_blast, plant.x, plant.y, plant.row, damage)
 	end
 	if effect ~= "freeze" and effect ~= "charm" then
 		emit(self, { type = "explode", x = plant.x, y = plant.y })
@@ -7288,7 +7319,9 @@ function World:update_projectiles(dt)
 							end
 						end
 					end
-					emit(self, { type = "explode", x = target.x, y = target.y - self.board.ch / 2 })
+					local y = target.y - self.board.ch / 2
+					self:blast_plant_ice(Rules.plant_ice.blasts.cannon, target.x, y, target.row, p.dmg)
+					emit(self, { type = "explode", x = target.x, y = y })
 				elseif hostile(target) and target.state ~= "thrown" and not target.flying then
 					self:damage_lob_target(p, target)
 				elseif p.coin_value and self.level.adventure then

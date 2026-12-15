@@ -119,6 +119,53 @@ do
 	H.check("水格清除同格睡莲且无弹坑", not w:plant_at(4, 3) and not w:feature_at(4, 3))
 end
 
+H.section("灰烬伤害与冰封")
+do
+	local w = night()
+	local near = w:place_preplant { id = "PeaShooter", col = 5, row = 4, hp = 123 }
+	local far = w:place_preplant { id = "PeaShooter", col = 6, row = 3 }
+	w:freeze_plant(near)
+	w:freeze_plant(far)
+	w.fertilizer_stock = 1
+	H.check("普通冰封不接受肥料",
+		not w:can_fertilize(5, 4) and not w:fertilize(5, 4) and w.fertilizer_stock == 1)
+	local function explode_ice()
+		local cherry = w:place_preplant { id = "CherryBomb", col = 4, row = 3 }
+		w:trigger_instant(cherry, Rules.plants.CherryBomb)
+	end
+	explode_ice()
+	H.eq("斜对角冰块的碰撞框与樱桃爆圈相交时扣 1800 韧性", w.plant_ice[504].hp, 200)
+	H.eq("樱桃爆圈外的同排冰块保持完整", w.plant_ice[603].hp, 2000)
+	explode_ice()
+	local pea = w:plant_at(5, 4)
+	H.check("第二次樱桃爆炸还原冰封记录中的韧性",
+		not w.plant_ice[504] and pea and pea.kind == "PeaShooter" and pea.hp == 123 and #w.zombies == 0)
+end
+
+do
+	local w = night()
+	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 1, row = 3 })
+	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 9, row = 3 })
+	local doom = w:place_preplant { id = "DoomShroom", col = 5, row = 3 }
+	w:trigger_instant(doom, Rules.plants.DoomShroom)
+	H.eq("毁灭菇的偏左爆圈覆盖西侧冰块", w.plant_ice[103].hp, 200)
+	H.eq("距植株同样远的右侧冰块在爆圈外", w.plant_ice[903].hp, 2000)
+	local ice_doom = w:place_preplant { id = "IceDoom", col = 1, row = 1 }
+	w:trigger_instant(ice_doom, Rules.plants.IceDoom)
+	H.check("寒冰毁灭菇在全场扣除冰块韧性",
+		not w.plant_ice[103] and w:plant_at(1, 3) and w.plant_ice[903].hp == 200)
+end
+
+do
+	local w = night()
+	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 9, row = 2 })
+	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 3, row = 3 })
+	local jalapeno = w:place_preplant { id = "Jalapeno", col = 2, row = 2 }
+	w:trigger_instant(jalapeno, Rules.plants.Jalapeno)
+	H.eq("火爆辣椒扣除整行冰封中的 1800 韧性", w.plant_ice[902].hp, 200)
+	H.eq("火线不影响邻行冰封", w.plant_ice[303].hp, 2000)
+end
+
 -- 5) freeze：地面伤害和冻结、寒冷分别结算。
 H.section("freeze")
 do

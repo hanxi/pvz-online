@@ -3798,6 +3798,8 @@ do
 	outside.x = z.x + 1.25 * w.board.cw
 	local friendly = w:spawn_zombie("NormalZombie", 3)
 	friendly.x, friendly.charmed = z.x, true
+	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 8, row = 2 })
+	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 5, row = 2 })
 	local aimed_at = w.time
 	H.check("命令落点与格号不一致时保留已装填的炮弹",
 		not Host.apply_cmd(w, { k = "fire_cannon", from_col = 5, from_row = 3, col = 8, row = 3,
@@ -3823,7 +3825,8 @@ do
 	local apex_y = shot.y
 	w:update_projectiles(0.2)
 	H.check("炮弹已经垂直下落且尚未造成伤害",
-		shot.x == z.x and shot.y > apex_y and z.hp == hp_before and #w.projectiles == 1)
+		shot.x == z.x and shot.y > apex_y and z.hp == hp_before and w.plant_ice[802].hp == 2000
+		and #w.projectiles == 1)
 	w:update_projectiles(math.max(0, far_flight - 1.2))
 	local explosion = w.events[#w.events]
 	H.check("爆炸效果出现在所瞄准的位置",
@@ -3833,6 +3836,8 @@ do
 	H.eq("玉米炮灰烬伤害可击杀本体恰好剩 1800 韧性的铁门僵尸", armored.state, "die")
 	H.eq("玉米炮伤害范围排除矩形四角", outside.hp, outside.max_hp)
 	H.eq("玉米炮不会伤害圆内的魅惑僵尸", friendly.hp, friendly.max_hp)
+	H.eq("玉米炮落点旁的冰块承受 1800 灰烬伤害", w.plant_ice[802].hp, 200)
+	H.eq("玉米炮不伤害屋顶坡面外的远处冰块", w.plant_ice[502].hp, 2000)
 	advance_plants(40)
 	w.fertilizer_stock = 1
 	H.check("给满血装填中的玉米炮施肥可缩短倒计时", w:fertilize(4, 3)
