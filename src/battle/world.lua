@@ -1840,11 +1840,18 @@ function World:freeze_plant(plant)
 	return true
 end
 
-function World:damage_plant_ice(ice, damage)
+function World:damage_plant_ice(ice, damage, enemy)
 	if self.plant_ice[ice.key] ~= ice then return end
 	ice.hp = ice.hp - damage
 	if ice.hp > 0 then return end
 	self.plant_ice[ice.key] = nil
+	if enemy then
+		local pool = Rules.plant_ice.hostile_break
+		local zombie = self:spawn_zombie(pool[self.rng(#pool)], ice.row)
+		zombie.x = ice.x
+		emit(self, { type = "summon", kind = zombie.kind, row = ice.row, x = ice.x })
+		return
+	end
 	local top = self.grid[ice.key]
 	local cover = ice.cover
 	if not cover or cover._removed or cover.col ~= ice.col or cover.row ~= ice.row then
@@ -2096,14 +2103,11 @@ end
 local function find_target(self, zombie, rows, def)
 	-- 同行的植物里，挡住僵尸去路（植物中心在僵尸左侧 30px 内）的那个
 	local b = rows[zombie.row]
-	if not b then
-		return nil
-	end
 	local best, best_x
 	local ladder_key, ladder_x
 	local facing = zombie.moving_right and -1 or 1
 	local climbs = def.uses_ladders and not zombie.flying
-	for i = 1, b.n do
+	for i = 1, b and b.n or 0 do
 		local plant = b[i]
 		if plant.hp > 0 and targetable(plant)
 			and not Rules.spike_attacks[plant.kind] and plant.kind ~= "CaltropPumpkin" then
@@ -2121,11 +2125,24 @@ local function find_target(self, zombie, rows, def)
 			end
 		end
 	end
+	local ice
+	if next(self.plant_ice) then
+		for col = 1, self.board.cols do
+			local block = self.plant_ice[col * 100 + zombie.row]
+			if block then
+				local front = block.x * facing
+				local gap = zombie.x * facing - front
+				if gap >= -20 and gap <= Rules.zombie_attack_range + 14 and (not best_x or front > best_x) then
+					best, best_x, ice = nil, front, block
+				end
+			end
+		end
+	end
 	if ladder_key and (not best_x or ladder_x > best_x) and not zombie.ladder_climb_left
 		and zombie.last_ladder ~= ladder_key then
 		zombie.last_ladder, zombie.ladder_climb_left = ladder_key, 1
 	end
-	return best
+	return best, ice
 end
 
 -- 射击僵尸（"植物僵尸" tag）的行内目标：该行最靠右、且在僵尸左侧的植物。
@@ -7423,6 +7440,17 @@ function World:update_projectiles(dt)
 				local bullet_y = p.contact_y - (box.offset_y or 0) * vertical_unit
 				local target, edge
 				local first_plant_edge = hit_edge or math.huge
+				local ice
+				if pea then
+					local block, at = self:plant_ice_contact(p.row, start_x + offset_x, bullet_y,
+						p.x + offset_x, bullet_y, half_width, half_height)
+					if block then
+						local contact = (start_x + at * (p.x - start_x)) * dir
+						if contact < first_plant_edge then
+							ice, first_plant_edge = block, contact
+						end
+					end
+				end
 				for _, z in ipairs(self.zombies) do
 					if z.row == p.row and z.hp > 0 and flat_target(self, z, false, p.zombie_bullet)
 						and not z.big_jump_vy and not z.bungi_timer then
@@ -7453,6 +7481,12 @@ function World:update_projectiles(dt)
 							target.x = math.min(limit, target.x + offset * unit)
 						end
 					end
+					table.remove(self.projectiles, i)
+					goto next_projectile
+				end
+				if ice then
+					self:damage_plant_ice(ice, p.dmg, p.zombie_bullet)
+					emit(self, { type = "hit", kind = p.kind, x = first_plant_edge * dir, y = p.y })
 					table.remove(self.projectiles, i)
 					goto next_projectile
 				end
@@ -9010,7 +9044,7 @@ function World:update_zombies(dt)
 					if z.kind == "DriverZombie" and not z.moving_right then
 						self:extend_ice_road(z.row, z.x + Rules.ice_road.driver_offset * board.cw / 1.35)
 					end
-					local target
+					local target, ice
 					if contact_crusher then
 						self:crush_plants_in_contact(z, plant_rows[z.row])
 						if z.state == "die" then
@@ -9018,7 +9052,7 @@ function World:update_zombies(dt)
 						end
 					elseif not z.basketballs and not throwing_giant and not whale_riding and not pogo_bouncing
 						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
-						target = find_target(self, z, plant_rows, def)
+						target, ice = find_target(self, z, plant_rows, def)
 					end
 					if z.trident_delay and not z.headless and (z.trident_delay <= 1e-9
 						or self:touches_trident_plant(z, plant_rows[z.row])) then
@@ -9042,7 +9076,7 @@ function World:update_zombies(dt)
 					end
 					local dancing_speed
 					if def.dance_minion then
-						dancing_speed = dance_speed(self, z, def, target, dt * cold)
+						dancing_speed = dance_speed(self, z, def, target or ice, dt * cold)
 					end
 					if Rules.pole_vault.kinds[z.kind] then
 						if self:try_pole_jump(z, plant_rows[z.row]) then goto continue end
@@ -9067,14 +9101,25 @@ function World:update_zombies(dt)
 						end
 					end
 					local bites
-					if z.kind == "SnorkleZombie" and (target or not (self.iz and z.x <= brain_x and not z.moving_right)) then
-						bites = update_snorkel(self, z, target ~= nil, dt * cold)
-					elseif z.kind == "ElitePaperZombie" and target then
+					local biting = target or ice
+					if z.kind == "SnorkleZombie" and (biting or not (self.iz and z.x <= brain_x and not z.moving_right)) then
+						bites = update_snorkel(self, z, biting ~= nil, dt * cold)
+					elseif z.kind == "ElitePaperZombie" and biting then
 						bites = World.scholar_bites(z, dt * cold)
-					elseif bite_timing and target then
+					elseif bite_timing and biting then
 						bites = World.animated_bites(z, bite_timing, dt * cold * bite_rate)
 					end
 					z.eat_target = target and target.kind == "Chomper" and target or nil
+					if ice then
+						z.state, z.brain_bite_timer = "attack", nil
+						if bites ~= 0 then
+							self:damage_plant_ice(ice, (bites and def.dmg * bites or def.dps * cold * dt) * bite_rage, true)
+							if ice.hp <= 0 then
+								z.state, z.scholar_bite_left, z.bite_clip_time = "walk", nil, nil
+							end
+						end
+						goto continue
+					end
 					if target then
 						z.state = "attack"
 						z.brain_bite_timer = nil

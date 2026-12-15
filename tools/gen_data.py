@@ -396,7 +396,9 @@ def gen_units():
                 "art": {"rig": art_rig, "portrait": art_port, "missing": not (art_rig or art_port)},
                 "levels": len(need["plant"].get(uid, ())),
             }
-        cz = client_zombies.get(resolve(uid, client_zombies, cz_lower, cz_norm, alias_map) or "") or {}
+        # 冰块僵尸沿用关卡旧 id，4.1 数值资产名为 SnowConeZombie。
+        stat_id = "SnowConeZombie" if uid == "IceZombie" else uid
+        cz = client_zombies.get(resolve(stat_id, client_zombies, cz_lower, cz_norm, alias_map) or "") or {}
         wz = wiki_zombies.get(resolve(uid, wiki_zombies, wz_lower, wz_norm, alias_map) or "") or {}
         wiki_by_unit[kind][uid] = wz
         return {

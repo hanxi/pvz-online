@@ -2140,6 +2140,68 @@ do
 end
 
 do
+	local w = H.world { scene = "Day", pre = { { id = "WallNut", col = 5, row = 2 } } }
+	local plant = w:plant_at(5, 2)
+	w:freeze_plant(plant)
+	local ice = w.plant_ice[502]
+	local biter = z(w, "PaperZombie", 2, 5)
+	biter.x = biter.x + 10
+	ice.hp = 100
+	w:update_zombies(0.25)
+	H.check("普咬动作进行中，首口前冰块尚无损伤", biter.state == "attack" and ice.hp == 100)
+	w:update_zombies(0.25)
+	H.eq("敌方啃咬按单次伤害扣冰块韧性", ice.hp, 50)
+	w.rng = function(n)
+		assert(n == 4)
+		return 2
+	end
+	w:update_zombies(0.5)
+	local spawned = w.zombies[2]
+	H.check("僵尸啃碎冰块后在原格生成冰块僵尸",
+		not w.plant_ice[502] and not w:plant_at(5, 2) and spawned
+		and spawned.kind == "IceZombie" and spawned.row == 2 and spawned.x == ice.x
+		and spawned.body_max_hp == 270 and spawned.armor_hp == 370)
+	H.check("冰块僵尸使用客户端派兵等级与权重",
+		Rules.zombies.IceZombie.summonLevel == 2 and Rules.zombies.IceZombie.summonWeight == 3000)
+end
+
+do
+	local w = H.world { scene = "Day", pre = {
+		{ id = "WallNut", col = 5, row = 2 }, { id = "WallNut", col = 4, row = 2 },
+	} }
+	w:freeze_plant(w:plant_at(5, 2))
+	local ice, behind = w.plant_ice[502], w:plant_at(4, 2)
+	local shooter = z(w, "PeaShooterZombie", 2, 7)
+	local function shoot()
+		w:fire_zombie_flat(shooter, Rules.zombies[shooter.kind], "zpea")
+		w:update_projectiles(1)
+	end
+	ice.hp = 20
+	w.rng = function(n)
+		assert(n == 4)
+		return 1
+	end
+	shoot()
+	local spawned = w.zombies[2]
+	H.check("先接触冰块的敌方豌豆被消耗，后方植物不受击",
+		#w.projectiles == 0 and behind.hp == behind.max_hp)
+	H.check("敌方豌豆击破时，可在原格生成带 1100 护甲的蓝冰僵尸",
+		not w.plant_ice[502] and not w:plant_at(5, 2) and spawned
+		and spawned.kind == "SnowBucketZombie" and spawned.row == 2 and spawned.x == ice.x
+		and spawned.body_max_hp == 270 and spawned.armor_hp == 1100)
+
+	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 6, row = 3 })
+	local second = w.plant_ice[603]
+	second.hp = 20
+	shooter.charmed = true
+	shooter.row, shooter.y, shooter.x = 3, w.board:row_bottom(3), w.board:col_center(4)
+	shoot()
+	H.check("魅惑豌豆僵尸的弹道破冰后恢复植物",
+		not w.plant_ice[603] and #w.zombies == 2 and w:plant_at(6, 3)
+		and w:plant_at(6, 3).kind == "PeaShooter")
+end
+
+do
 	local w = H.world { scene = "Pool" }
 	local first = z(w, "DrownZombie", 2, 9)
 	local second = z(w, "DrownZombie", 5, 9)
