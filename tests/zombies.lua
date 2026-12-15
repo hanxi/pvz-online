@@ -56,7 +56,7 @@ for _, case in ipairs({
 	{ "PolevaulterZombie", 1, 59, 120 },
 	{ "DoorZombie", 1, 20, 66 }, { "BucketNutZombie", 1, 20, 66 }, { "CherryNutZombie", 1, 20, 66 },
 	{ "DollGold", 1, 20, 66 }, { "DollSilver", 1, 20, 66 }, { "DollDiamond", 1, 20, 66 },
-	{ "PaperZombie", 1, 33, 93 }, { "CherryPaperZombie", 1, 33, 93 },
+	{ "PaperZombie", 1, 33, 93 }, { "CherryPaperZombie", 1, 33, 93 }, { "BucketPaper", 1, 33, 93 },
 	{ "FootballZombie", 1, 31, 75 }, { "TallNutFootballZombie", 1, 31, 75 },
 	{ "FlagFootball", 1, 31, 75 }, { "BlackFootball", 1, 31, 75, 100 },
 	{ "JackboxZombie", 1, 28, 72 }, { "SuperJackboxZombie", 1, 28, 72 },
@@ -705,6 +705,58 @@ do
 	world:update_zombies(1 / 60)
 	local expected = Rules.zombies.BucketPaper.speedCells * world.board.cw * 0.75 / 60
 	check("移动按速度倍率缩放", math.abs(before - z.x - expected) < 1e-6)
+end
+
+do
+	local w = world_for({ board = Board.of("Night") })
+	w.zombie_bite_rng = function() return 1 end
+	local reader = w:spawn_zombie("PaperZombie", 1)
+	local charmed = w:spawn_zombie("PaperZombie", 1)
+	charmed.charmed = true
+	local neighbor = w:spawn_zombie("PaperZombie", 2)
+	local normal = w:spawn_zombie("NormalZombie", 1)
+	local teacher = w:spawn_zombie("BucketPaper", 1)
+	local cherry = w:spawn_zombie("CherryPaperZombie", 1)
+	teacher.x = w.board:col_center(4)
+	reader.x = w.board:col_center(5)
+	w:tick(1 / 60)
+	local late = w:spawn_zombie("PaperZombie", 1)
+	check("铁桶读报入场为自身及当前同行读报写入 50 护甲，包含同帧后登记的读报",
+		teacher.bucket_paper_armor == 50 and reader.bucket_paper_armor == 50 and cherry.bucket_paper_armor == 50)
+	check("入场强化跳过魅惑、别行、非读报和后入场的读报",
+		not charmed.bucket_paper_armor and not neighbor.bucket_paper_armor
+		and not normal.bucket_paper_armor and not late.bucket_paper_armor)
+	local function hit(z, damage)
+		w.projectiles = { { kind = "pea", row = z.row, x = z.x - 12, y = z.y - 45, dmg = damage } }
+		w:update_projectiles(1 / 60)
+	end
+	hit(reader, 20)
+	check("50 护甲使 20 点直击在分配血池前截为 13", reader.armor2_hp == 187 and reader.hp == reader.max_hp - 13)
+	hit(teacher, 1649)
+	check("剩 1 点报纸时铁桶读报仍持报，自身铁桶和本体未受伤",
+		teacher.armor2_hp == 1 and teacher.armor_hp == 1101 and teacher.hp == 1371 and not teacher.paper_roar_left)
+	hit(teacher, 2)
+	check("最后 1 点报纸损毁立即停步，护甲仍是 50", teacher.state == "losePaper"
+		and teacher.armor2_hp == 0 and teacher.armor_hp == 1100 and teacher.bucket_paper_armor == 50)
+	local still = teacher.x
+	for _ = 1, 114 do w:update_zombies(1 / 60) end
+	check("铁桶读报第 114 帧保持停步，后入场读报尚无强化",
+		teacher.x == still and teacher.paper_roar_left and not late.bucket_paper_armor)
+	w:update_zombies(1 / 60)
+	check("铁桶读报第 115 帧暴怒并强化当前同行读报，魅惑目标不受影响",
+		teacher.paper_angry and teacher.x == still and teacher.bucket_paper_armor == 100
+		and reader.bucket_paper_armor == 100 and late.bucket_paper_armor == 100 and not charmed.bucket_paper_armor)
+	hit(reader, 20)
+	check("100 护甲使 20 点直击扣 10 点报纸韧性", reader.armor2_hp == 177)
+	w:spawn_zombie("BucketPaper", 1)
+	w:tick(1 / 60)
+	check("另一只铁桶读报入场后，同一护甲来源覆盖为 50",
+		teacher.bucket_paper_armor == 50 and reader.bucket_paper_armor == 50 and late.bucket_paper_armor == 50)
+	local hypno = w:place_preplant { id = "HypnoShroom", col = 6, row = 1 }
+	reader.x = hypno.x + 16
+	for _ = 1, 33 do w:update_zombies(1 / 60) end
+	check("读报吃下魅惑菇时清除已有减伤护甲，同行读报仍保留护甲",
+		reader.charmed and not reader.bucket_paper_armor and teacher.bucket_paper_armor == 50)
 end
 
 do

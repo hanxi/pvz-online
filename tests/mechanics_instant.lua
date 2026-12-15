@@ -339,6 +339,15 @@ do
 end
 
 do
+	local w = world()
+	put(w, "Squash", 2, 1)
+	local reader = zombie_at(w, "BucketPaper", 1, 3)
+	H.tick(w, 158 / 60)
+	H.check("窝瓜对有 50 点护甲的铁桶读报按 1200 点判断压扁",
+		reader.state == "losePaper" and reader.hp == 170 and reader.armor2_hp == 0)
+end
+
+do
 	local w = world { scene = "Pool", deck = { "LilyPad", "Squash" } }
 	local lily = put(w, "LilyPad", 3, 3)
 	local squash = put(w, "Squash", 3, 3)

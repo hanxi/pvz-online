@@ -798,6 +798,20 @@ do
 	H.check("本体先归零时铁门僵尸死亡", door.state == "die")
 end
 
+do
+	local w = night({ "FumeShroom" })
+	local fume = H.plant(w, "FumeShroom", 2, 2)
+	local reader = z(w, "BucketPaper", 2, 4)
+	H.tick_once(w)
+	local def = Rules.plants.FumeShroom
+	local front = reader.armor2_hp
+	local behind = reader.hp - front
+	w:fire_projectile(fume, def)
+	local damage = def.dmg * 2 // 3
+	H.eq("大喷菇命中强化报纸时只扣减伤后的韧性", reader.armor2_hp, front - damage)
+	H.eq("同一喷的绕盾伤害也按护甲减免", reader.hp - reader.armor2_hp, behind - damage)
+end
+
 H.section("胆小菇")
 do
 	local w = night({ "ScaredyShroom" })

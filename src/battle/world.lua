@@ -2429,6 +2429,23 @@ function World.paper_body_protected(zombie)
 		or zombie.kind == "CherryPaperZ95" and not zombie.paper_angry
 end
 
+function World:reinforce_bucket_paper_row(row, armor)
+	for _, zombie in ipairs(self.zombies) do
+		if zombie.row == row and not zombie.charmed and zombie.state ~= "die"
+			and Rules.bucket_paper.recipients[zombie.kind] then
+			-- 同一来源写入替换值，重复施加不会累加。
+			zombie.bucket_paper_armor = armor
+		end
+	end
+end
+
+function World.zombie_damage_after_armor(zombie, amount)
+	if not zombie.bucket_paper_armor then return amount end
+	local reduced = amount * (100 / (100 + zombie.bucket_paper_armor))
+	-- 离散伤害在分配给各层韧性前截断，连续接触伤害仍按固定步累计。
+	return math.tointeger(amount) and math.floor(reduced) or reduced
+end
+
 -- 伤害结算统一入口：命中事件、死亡与后续亡语都从里走，避免各分支漏结算。
 local function reduce_zombie_hp(zombie, amount, bypass_second)
 	if zombie.jackbox_open_left or zombie.kirov_crash_at
@@ -2538,6 +2555,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if zombie.kind == "SuperGargantuar" and (reason == "hammer" or reason == "max_damage") then
 		amount = math.min(amount, Rules.armored_giant.max_execution_damage)
 	end
+	amount = World.zombie_damage_after_armor(zombie, amount)
 	if reason == "ice_spike" or reason == "winter_melon" then
 		apply_cold(zombie, COLD_TIME, true)
 	end
@@ -2680,7 +2698,7 @@ end
 local function damage_fume(self, zombie, amount, reason)
 	-- 贯穿喷击分别伤害二类防具和其后的护甲或本体。
 	if zombie.armor2_hp > 0 then
-		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
+		reduce_zombie_hp(zombie, math.min(World.zombie_damage_after_armor(zombie, amount), zombie.armor2_hp))
 	end
 	damage_zombie(self, zombie, amount, reason or "fume", true)
 end
@@ -2809,8 +2827,8 @@ local function charm_zombie(self, zombie)
 	zombie.shoot_windup = nil
 	zombie.big_jump_left, zombie.big_jump_vy, zombie.big_jump_height = nil, nil, nil
 	zombie.imp_height, zombie.imp_vx, zombie.imp_vy, zombie.imp_land_left, zombie.imp_throw_elapsed = nil, nil, nil, nil, nil
-	-- 魅惑移除红温，寒冷与冻结仍按原计时结束。
-	zombie.red_heat = nil
+	-- 魅惑清除阵营提供的护甲和红温，寒冷与冻结仍按原计时结束。
+	zombie.bucket_paper_armor, zombie.red_heat = nil, nil
 	zombie.hp = math.max(zombie.hp, 1)
 	emit(self, { type = "charm", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
 	return true
@@ -2909,12 +2927,13 @@ do
 
 	local function squash_damage(self, zombie, amount)
 		-- 压扁阈值只计本体和一类护甲。达到阈值时按 NormalAll 分别结算两套血池。
+		local reduced = World.zombie_damage_after_armor(zombie, amount)
 		if zombie.jackbox_open_left or World.paper_body_protected(zombie) then
 			damage_zombie(self, zombie, amount, "squash")
-		elseif zombie.hp - zombie.armor2_hp < amount then
+		elseif zombie.hp - zombie.armor2_hp < reduced then
 			kill_zombie(self, zombie, "squash")
 		else
-			reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
+			reduce_zombie_hp(zombie, math.min(reduced, zombie.armor2_hp))
 			damage_zombie(self, zombie, amount, "squash", true)
 		end
 	end
@@ -3804,6 +3823,10 @@ function World:spawn_zombie(kind, row)
 	}
 	self.next_id = self.next_id + 1
 	self.zombies[#self.zombies + 1] = zombie
+	if kind == "BucketPaper" then
+		self.bucket_paper_starts = self.bucket_paper_starts or {}
+		self.bucket_paper_starts[#self.bucket_paper_starts + 1] = zombie
+	end
 	return zombie
 end
 
@@ -8174,7 +8197,8 @@ function World:update_projectiles(dt)
 						local z = self.zombies[index]
 						if hostile(z) and math.abs(z.x - hit.x) <= radius
 							and math.abs(z.y - hit.y) <= self.board.ch * 0.75 then
-							if p.charm and z.hp - p.dmg <= 0 and z.kind ~= "SuperGargantuar" then
+							if p.charm and z.hp <= World.zombie_damage_after_armor(z, p.dmg)
+								and z.kind ~= "SuperGargantuar" then
 								z.hp = 1
 								charm_zombie(self, z)
 							else
@@ -8189,7 +8213,8 @@ function World:update_projectiles(dt)
 						end
 					end
 				else
-					if p.charm and hit.hp - p.dmg <= 0 and hit.kind ~= "SuperGargantuar" then
+					if p.charm and hit.hp <= World.zombie_damage_after_armor(hit, p.dmg)
+						and hit.kind ~= "SuperGargantuar" then
 						hit.hp = 1
 						charm_zombie(self, hit)
 						emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
@@ -9584,6 +9609,9 @@ function World:update_zombies(dt)
 				z.paper_roar_left = z.paper_roar_left - dt * cold * self:zombie_animation_rate(z)
 				if z.paper_roar_left <= 1e-9 then
 					z.paper_roar_left, z.paper_angry, z.state = nil, true, "walk"
+					if z.kind == "BucketPaper" and not z.charmed then
+						self:reinforce_bucket_paper_row(z.row, Rules.bucket_paper.angry_armor)
+					end
 				end
 				goto continue
 			end
@@ -10159,6 +10187,10 @@ function World:hash()
 	mix(self.zombie_shoot_rng())
 	mix(self.plant_shoot_rng())
 	mix(self.zombie_bite_rng())
+	if self.bucket_paper_starts then
+		mix(#self.bucket_paper_starts)
+		for _, source in ipairs(self.bucket_paper_starts) do mix(source.id) end
+	end
 	if next(self.plant_ice) then
 		for col = 1, self.board.cols do
 			for row = 1, self.board.rows do
@@ -10612,6 +10644,7 @@ function World:hash()
 			mix(q(z.paper_roar_left))
 			mix(z.paper_angry and 1 or 0)
 		end
+		if z.bucket_paper_armor then mix(z.bucket_paper_armor) end
 		if Rules.zombie_shoot_timing[z.kind] then
 			mix(q(z.shoot_timer))
 			mix(q(z.shoot_windup))
@@ -10969,6 +11002,15 @@ function World:tick(dt)
 	self:update_waves(dt)
 	if self.grave_rise then
 		self:finish_grave_rise()
+	end
+	-- 原版先将同帧生成的僵尸全部登记进棋盘，再执行入场回调。
+	if self.bucket_paper_starts then
+		for _, source in ipairs(self.bucket_paper_starts) do
+			if source.state ~= "die" then
+				self:reinforce_bucket_paper_row(source.row, Rules.bucket_paper.initial_armor)
+			end
+		end
+		self.bucket_paper_starts = nil
 	end
 	self:update_plants(dt)
 	self:update_projectiles(dt)

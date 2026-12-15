@@ -467,12 +467,21 @@ do
 		BalloonZombie = balloon, IronBalloonZombie = balloon,
 		MinerZombie = { events = { 55 / 60, 130 / 60 }, length = 162 / 60, rate = 1.8 },
 		SnowDolphinrider = { events = { 75 / 60, 175 / 60 }, length = 205 / 60, rate = 1.5 },
-		PaperZombie = paper, CherryPaperZombie = paper,
+		PaperZombie = paper, CherryPaperZombie = paper, BucketPaper = paper,
 		CherryPaperZ95 = { events = { 65 / 60 }, length = 2, rate = 2, angry_rate = 6 },
 	}
 end
 Rules.newspaper = { roar = 115 / 60, angry_speed = 2.5 }
-Rules.newspaper_zombies = { PaperZombie = true, CherryPaperZombie = true, CherryPaperZ95 = true }
+Rules.newspaper_zombies = { PaperZombie = true, CherryPaperZombie = true, CherryPaperZ95 = true, BucketPaper = true }
+Rules.bucket_paper = {
+	initial_armor = 50, angry_armor = 100,
+	-- PaperZombie 的子类，以及用独立脚本的樱桃读报与究极 Z 教授。
+	recipients = {
+		BucketPaper = true, PaperZombie = true, CoachPaper = true, DolphinPaper = true,
+		ElitePaperZombie = true, DoomPaper = true, CherryPaperZ95 = true,
+		CherryPaperZombie = true, UltimatePaperZombie = true,
+	},
+}
 Rules.gatling_paper = {
 	roar = 115 / 60, angry_speed = 10,
 	-- 走路片段的横向根位移乘预制体缩放与播放速率，再按 2 秒片段和格宽换算。
