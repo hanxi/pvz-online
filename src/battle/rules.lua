@@ -20,6 +20,7 @@ local TUNED_PLANTS = {
 	SunNut = { sun = 25, interval = 15, first = 15 },
 	WallNut = { cost = 50, cd = 30, hp = 4000 },
 	CherryBomb = { cost = 150, cd = 50, hp = 300, explode = 1800, fuse = 1.2 },
+	PortalDoom = { fuse = 0.25 / 0.7, nocturnal = false },
 	SnowPea = {
 		cost = 175, cd = 7.5, hp = 300, dmg = 20, interval = 1.5,
 		bullet = "snow", slow = 10, muzzle = { x = 36, y = -87 },
@@ -267,6 +268,12 @@ Rules.portal_pea = {
 	portal_duration = 1.5, damage_per_second = 30, leader_damage = 100,
 	width = 0.7744342 * 0.5, height = 0.7980661 * 0.5,
 }
+Rules.portal_doom = {
+	radius = 5, height = 0.5, duration = 4, elapsed = 108,
+	ash_limit = { [4] = 0.7, [5] = 0.4 },
+}
+Rules.portal_melon = { release = 20 / 60, shoot_exit = 62 / 60, transfers = 4, pot_transfers = 7 }
+Rules.portal_nut = { sample = 0.1, history = 3, invincible = 3 }
 Rules.chomper = {
 	width = 2, height = 2, center_height = 1,
 	bite_at = 39 / 60, bite_end = 1, chew_at = 51 / 60, damage = 40, digest = 30,
@@ -403,6 +410,7 @@ Rules.plant_ice = {
 	blasts = {
 		CherryBomb = { radius = 2, height = 0.5, row_gap = 1 },
 		DoomShroom = { radius = 5, height = 0.5, offset_x = -0.3 },
+		PortalDoom = Rules.portal_doom,
 		IceDoom = {},
 		Jalapeno = { row_gap = 0 },
 		cannon = { radius = 2 },

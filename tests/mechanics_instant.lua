@@ -59,6 +59,26 @@ do
 		and table.concat(Rules.plants.IceDoom.extra or {}, ",") == "freeze")
 end
 
+H.section("超时空毁灭菇")
+do
+	local w = world { deck = { "PortalDoom" } }
+	local near = zombie_at(w, "NormalZombie", 3, 3)
+	local fresh = zombie_at(w, "SuperGargantuar", 3, 4)
+	local portaled = zombie_at(w, "SuperGargantuar", 4, 4)
+	local far = zombie_at(w, "NormalZombie", 3, 9)
+	portaled.portal_left, portaled.portal_elapsed = 1.25, 0.5
+	local plant = put(w, "PortalDoom", 2, 3)
+	for _ = 1, 21 do w:update_plants(1 / 60) end
+	H.check("白天保持清醒，第 22 步之前不引爆",
+		not plant.asleep and w:plant_at(2, 3) == plant and near.hp == near.max_hp)
+	w:update_plants(1 / 60)
+	local crater = w:feature_at(2, 3)
+	H.check("五单位爆圈命中范围内目标并留下弹坑",
+		near.state == "die" and far.hp == far.max_hp and crater and crater.kind == "crater")
+	H.check("幸存目标开始四秒传送，已有传送的目标累计增加 108 秒",
+		fresh.portal_left == 4 and portaled.portal_left == 1.25 and portaled.portal_elapsed == 108.5)
+end
+
 -- 2) bomb：只伤 1.5 格矩形
 H.section("bomb")
 do

@@ -528,6 +528,75 @@ do
 	H.check("碎片植物在格内时反向种豌豆不触发有序配方", not w:can_plant(5, 1, "PeaShooter"))
 end
 
+H.section("超时空西瓜投手")
+for _, spec in ipairs({
+	{ seeded = false, pot = false, transfers = 0 },
+	{ seeded = true, pot = false, transfers = 4 },
+	{ seeded = true, pot = true, transfers = 7 },
+}) do
+	local w = world()
+	if spec.pot then w:place_preplant { id = "MelonPot", col = 2, row = 3 } end
+	local melon = w:place_preplant { id = "PortalMelon", col = 2, row = 3 }
+	local targets = {}
+	for i = 1, 8 do targets[i] = z(w, "NormalZombie", 3, 6) end
+	local beside = z(w, "NormalZombie", 2, 6)
+	local distant = z(w, "NormalZombie", 3, 9)
+	if spec.seeded then
+		targets[1].portal_left, targets[1].portal_elapsed = 0.2, 0.6
+	end
+	local dt = 1 / 60
+	melon.timer = 0
+	w:update_plants(dt)
+	H.check("超时空西瓜由投掷起手进入出弹倒计时", melon.lob_shot_at == w.time + 20 / 60
+		and #w.projectiles == 0 and (not spec.pot or melon.on.kind == "MelonPot"))
+	w.time = w.time + 20 / 60
+	w:update_plants(dt)
+	local shot = w.projectiles[1]
+	H.check("第 20 帧发出 80 点投掷弹",
+		shot and shot.lob_flight and shot.portal_melon and shot.dmg == 80 and not not shot.melon_pot == spec.pot)
+	for _ = 1, 120 do w:update_projectiles(dt) end
+	local full_damage, portaled = 0, 0
+	for _, target in ipairs(targets) do
+		if hp_lost(target) == 80 then full_damage = full_damage + 1 end
+		if target.portal_left == 1.5 then portaled = portaled + 1 end
+	end
+	H.check("直击和溅射都扣 80，远处目标不失血", full_damage == 8 and hp_lost(distant) == 0
+		and hp_lost(beside) == 80)
+	H.eq("传送按有无种子状态和西瓜花盆设上限", portaled, spec.transfers)
+	if spec.seeded then H.eq("传播保留原传送目标的累计时间", targets[1].portal_elapsed, 0.6) end
+end
+
+H.section("超时空坚果")
+do
+	local w = world()
+	local nut = w:place_preplant { id = "PortalNut", col = 3, row = 3 }
+	local shooter = z(w, "PeaShooterZombie", 3, 6)
+	local function sample(at)
+		w.time = at
+		w:update_plants(1 / 60)
+	end
+	local function hit(damage)
+		w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
+		w.projectiles[1].dmg = damage
+		w:update_projectiles(2)
+	end
+	sample(0.1)
+	hit(500)
+	sample(0.2)
+	hit(300)
+	sample(0.3)
+	sample(3.15)
+	H.eq("致命伤前正常受伤", nut.hp, 3200)
+	hit(4000)
+	H.check("首次致命伤回到三秒窗口中最早的韧性快照", w:plant_at(3, 3) == nut and nut.hp == 3500)
+	sample(6.14)
+	hit(500)
+	H.eq("回溯后三秒内免伤", nut.hp, 3500)
+	sample(6.15)
+	hit(3500)
+	H.check("免伤结束后第二次致命伤移除坚果", w:plant_at(3, 3) == nil)
+end
+
 H.section("直线射手索敌")
 do
 	local w = night({ "SmallPuff" })
