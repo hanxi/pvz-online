@@ -155,6 +155,12 @@ for _, test in ipairs({
 		mode = "iz", difficulty = 5, fast = true, expected = 0.152657006 * 1.3 },
 	{ name = "泳圈走游泳步态", kind = "NormalZombie", sample = 301, row = 3, expected = 0.167119336 * 1.3 },
 	{ name = "旗帜使用独立快步", kind = "FlagZombie", sample = 1, expected = 0.305314013 },
+	{ name = "气球飞行采用独立位移并乘个体速率", kind = "BalloonZombie", sample = 301,
+		expected = 0.315555586 * 1.3 },
+	{ name = "铁桶坚果气球在 IZ 使用固定个体速率", kind = "IronBalloonZombie", sample = 1,
+		mode = "iz", difficulty = 5, expected = 0.315555586 * 1.3 },
+	{ name = "玩偶匣行走采用独立位移和难度加值", kind = "JackboxZombie", sample = 301,
+		multiplier = 0.8, difficulty = 5, expected = 0.296296274 * 1.24 },
 }) do
 	local w = world_for({ mode = test.mode, difficulty = test.difficulty, speed_mult = test.multiplier })
 	w.zombie_bite_rng = function() return test.sample end

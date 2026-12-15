@@ -1652,6 +1652,7 @@ do
 	local cactus = H.plant(w, "Cactus", 2, 2)
 	local blocker = H.plant(w, "WallNut", 5, 2)
 	local ground = H.spawn(w, "NormalZombie", 2)
+	w.zombie_bite_rng = function() return 251 end
 	local balloon = H.spawn(w, "BalloonZombie", 2)
 	ground.x = w.board:col_center(4)
 	balloon.x = blocker.x + 8
@@ -1666,13 +1667,13 @@ do
 		ground.hp == ground.max_hp and balloon.hp == 270 and not balloon.flying)
 	balloon.x = blocker.x - w.board.cw
 	local x = balloon.x
-	for _ = 1, 74 do w:update_zombies(1 / 60) end
+	for _ = 1, 59 do w:update_zombies(1 / 60) end
 	H.check("陆路气球坠落时本体保留碰撞并原地等待", balloon.x == x and balloon.balloon_fall_left
 		and not balloon.flying)
 	w:update_zombies(1 / 60)
-	H.check("陆路气球在第七十五帧结束坠落", balloon.x == x and not balloon.balloon_fall_left)
+	H.check("个体速率 1.25 的陆路气球在第 60 帧结束坠落", balloon.x == x and not balloon.balloon_fall_left)
 	w:update_zombies(1 / 60)
-	H.near("气球僵尸落地后以每秒 0.1 格行走", x - balloon.x, w.board.cw * 0.1 / 60)
+	H.near("气球落地后使用地面步幅和同一个体速率", x - balloon.x, w.board.cw * 0.099173568 * 1.25 / 60)
 end
 do
 	local w = H.world({ scene = "NightPool", deck = { "LilyPad", "Cactus", "SeaShroom" } })

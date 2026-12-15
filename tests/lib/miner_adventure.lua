@@ -14,7 +14,6 @@ function M.picks(stage, replay)
 	}
 	if replay then
 		wanted[stage == 34 and "CherryBomb" or "Melonpult"], wanted.IceShroom = true, true
-		if stage == 33 then wanted.CherryBomb = true end
 	else
 		wanted.Jalapeno = true
 		if stage == 33 or stage == 34 then wanted.IceShroom = true end
@@ -23,7 +22,7 @@ function M.picks(stage, replay)
 	local cleared = stage - 1 + (replay and 45 or 0)
 	for index, card in ipairs(Adventure.cards(cleared, stage, false)) do
 		local secondary = stage == 34 and card.kind == "DoomShroom"
-			or stage ~= 34 and not (replay and stage == 33) and card.kind == "SunFlower"
+			or stage ~= 34 and card.kind == "SunFlower"
 		if wanted[card.kind] and (not card.secondary or secondary) then
 			picks[#picks + 1] = index
 		end
@@ -153,7 +152,7 @@ function M.defense(w, stage, replay)
 				if z.x < board:col_center(replay and 6 or 4) and hammer(z) then return end
 			end
 		end
-		if (whale_replay or miner_replay) and (exposed or w.time > 660) and w:affordable("CherryBomb") then
+		if whale_replay and (exposed or w.time > 660) and w:affordable("CherryBomb") then
 			local best, bx, by = 0
 			for _, row in ipairs(lawn_rows) do
 				for col = 1, 5 do

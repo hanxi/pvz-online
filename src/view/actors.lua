@@ -18,7 +18,6 @@ Actors.__index = Actors
 local BASE_CELL_H = config.entity.base_cell_h
 local PLANT_HEIGHT = config.entity.plant_h
 local ZOMBIE_HEIGHT = config.entity.zombie_h
-local IRON_BALLOON_FALL_EXIT = (61 / 60) * 0.995901346206665 / Rules.balloon_fall.rate
 -- 承托层（睡莲/花盆）不按 118px 归一：这两类骨架本来就矮/扁，拉齐到普通植物的
 -- 高度会把睡莲放大到 1.35 格宽，相邻两格的荷叶会叠在一起。按参考植物（豌豆射手）
 -- 算出的全局单位画，保持骨架原始比例（花盆约 1.2u、荷叶约 0.96u）。
@@ -470,10 +469,8 @@ function Actors:update(world, dt)
 				actor.rig.sprite_overrides = zombie.armor_hp == 0 and HIDE_FOOTBALL_HELMET or nil
 			end
 			local state, once = Actors.state_for(zombie, actor.rig)
-			local fall_at = zombie.balloon_fall_at
 			if zombie.state ~= "die" then
-				if (zombie.balloon_fall_left or fall_at and world.time + 1e-9 < fall_at + IRON_BALLOON_FALL_EXIT)
-					and actor.rig:has_state("fall") then
+				if zombie.balloon_fall_left and actor.rig:has_state("fall") then
 					state, once = "fall", true
 				elseif zombie.ladder_until and zombie.ladder_until > world.time then
 					state, once = "set", true
@@ -508,11 +505,8 @@ function Actors:update(world, dt)
 				anim_dt = Rules.kirov.crash - (zombie.kirov_crash_at - world.time) - actor.rig.time
 			elseif state == "fall" and zombie.balloon_fall_left then
 				local timing = Rules.balloon_fall
-				actor.rig.time = (timing.duration - zombie.balloon_fall_left) * timing.rate
-				actor.rig.blend_from = nil
-				anim_dt = 0
-			elseif state == "fall" and fall_at then
-				actor.rig.time = (world.time - fall_at) * Rules.balloon_fall.rate
+				local duration = zombie.kind == "IronBalloonZombie" and timing.iron_duration or timing.duration
+				actor.rig.time = (duration - zombie.balloon_fall_left) * timing.rate
 				actor.rig.blend_from = nil
 				anim_dt = 0
 			elseif zombie.miner_phase and state == Rules.miner[zombie.miner_phase].clip then

@@ -429,7 +429,11 @@ Rules.trident_giant = {
 }
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }
 Rules.jackbox = { open = 65 / 60, anim_rate = 2 }
-Rules.balloon_fall = { rate = 0.8, duration = 75 / 60 }
+Rules.balloon_fall = {
+	rate = 0.8,
+	duration = 75 / 60,
+	iron_duration = 61 / 60 * 0.995901346206665 / 0.8,
+}
 Rules.miner = {
 	-- 按 Animator 的归一化进入位置、退出位置和播放速率换算片段时间。
 	rise = { clip = "landing", from = 0.02109479 * (163 / 60), to = 0.85796124 * (163 / 60), rate = 1.5 },
@@ -487,6 +491,8 @@ do
 	local pea = { normal = 0.152657006 }
 	local pole = { normal = 0.303703602, unarmed = 0.079305571 }
 	local pogo = { normal = 0.209222222, bounce = 0.8 / 1.35, crossing = 1.7 / 1.35 }
+	local balloon = { normal = 0.099173568, airborne = 0.315555586 }
+	local jackbox = { normal = 0.296296274 }
 	Rules.zombie_fast_walk_threshold = 0x1.333334p0 -- 原版的单精度 1.2。
 	Rules.zombie_difficulty_speed = { [4] = 0.1, [5] = 0.2 }
 	Rules.zombie_walk = {
@@ -505,6 +511,8 @@ do
 		DancerPolZombie = { normal = pole.normal, unarmed = 0.088416669 },
 		DrownZombie = pole, SnowDrownZombie = pole,
 		PogoZombie = pogo, SuperPogoZombie = pogo,
+		BalloonZombie = balloon, IronBalloonZombie = balloon,
+		JackboxZombie = jackbox, SuperJackboxZombie = jackbox,
 	}
 end
 Rules.newspaper = { roar = 115 / 60, angry_speed = 2.5 }

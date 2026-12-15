@@ -1888,6 +1888,23 @@ end
 
 H.section("小丑王和铁桶坚果气球")
 do
+	local w = H.world({ scene = "Night", speed_mult = 0 })
+	local clown = H.spawn(w, "JackboxZombie", 2)
+	clown.jackbox_timer = 2 / 60
+	H.tick_once(w)
+	H.near("动画速度为零时不推进开箱倒计时", clown.jackbox_timer, 2 / 60)
+	w.level.speed_mult = 1
+	clown.slow_timer, clown.bite_speed = 5, 1.3
+	H.tick_once(w)
+	H.check("寒冷减速时倒计时仍按实际时间推进", clown.state == "walk" and clown.jackbox_timer > 0)
+	H.tick_once(w)
+	H.check("寒冷减速时仍在第 2 帧开箱", clown.state == "pop")
+	H.tick(w, 99 / 60)
+	H.check("寒冷使开箱动作减半，第 99 帧仍在开箱", clown.state == "pop")
+	H.tick_once(w)
+	H.check("寒冷下个体速率 1.3 的普通玩偶匣在开箱第 100 帧爆炸", clown.state == "die")
+end
+do
 	local w = H.world({ scene = "Night", deck = { "WallNut" } })
 	local nut = H.plant(w, "WallNut", 5, 2)
 	local clown = H.spawn(w, "SuperJackboxZombie", 2)
@@ -1901,7 +1918,7 @@ do
 		not w:plant_at(5, 2) and not clown.metal and clown.jackbox_rage and clown.state ~= "die")
 	local x = clown.x
 	H.tick_once(w)
-	H.near("自然爆炸后移速翻倍", (x - clown.x) / w.board.cw * 60, 0.6, 1e-6)
+	H.near("自然爆炸后初始个体速率翻倍", (x - clown.x) / w.board.cw * 60, 0.296296274 * 1.3 * 2, 1e-6)
 	local next_nut = w:place_preplant { id = "WallNut", col = 5, row = 2 }
 	clown.x = next_nut.x + 16
 	H.tick(w, 10 / 60)
@@ -1975,16 +1992,24 @@ do
 		dmg = 2000, air_target = true }
 	w:update_projectiles(1 / 60)
 	H.check("铁桶坚果气球在混合地形按当前落点水格溺亡",
-		water.state == "die" and not water.flying and not water.balloon_fall_at)
+		water.state == "die" and not water.flying and not water.balloon_fall_left)
 
 	local land = H.spawn(w, "IronBalloonZombie", 1)
 	land.x = w.board:col_center(7)
+	land.bite_speed = 1
 	w.projectiles[1] = { kind = "cactus", row = 1, x = land.x - 14, y = land.y - 45,
 		dmg = 2000, air_target = true }
 	w:update_projectiles(1 / 60)
 	H.check("落地防具固定换成 2200，空中溢出伤害保留本体韧性",
-		land.state == "walk" and not land.flying and land.balloon_fall_at == w.time
+		land.state == "walk" and not land.flying
 		and land.armor_hp == 2200 and land.hp == 2740 and land.max_hp == 2740)
+	local x = land.x
+	H.tick(w, 75 / 60)
+	H.check("铁桶坚果气球在第 75 帧仍处于换甲后的坠落阶段", land.x == x and land.balloon_fall_left)
+	H.tick_once(w)
+	H.check("铁桶坚果气球在第 76 帧结束坠落", land.x == x and not land.balloon_fall_left)
+	H.tick_once(w)
+	H.near("铁桶坚果气球在坠落结束后开始地面移动", x - land.x, w.board.cw * 0.099173568 / 60)
 end
 
 do

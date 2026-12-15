@@ -2582,7 +2582,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 			if zombie.kind == "BalloonZombie" then
 				zombie.balloon_fall_left = Rules.balloon_fall.duration
 			else
-				zombie.balloon_fall_at = self.time
+				zombie.balloon_fall_left = Rules.balloon_fall.iron_duration
 				-- 坠落时写入固定的新防具，初始韧性倍率只作用于原来的血池。
 				zombie.armor_hp = ground_armor
 				zombie.hp = zombie.hp + ground_armor
@@ -2856,6 +2856,7 @@ function World:zombie_animation_rate(zombie)
 		-- 难度加值在选定出生步态之后才写入初始动画速率。
 		speed = speed + (Rules.zombie_difficulty_speed[self.level.difficulty] or 0)
 	end
+	if zombie.jackbox_rage then speed = speed * 2 end
 	return speed * kelp
 end
 
@@ -2864,7 +2865,6 @@ function World:animated_bites(zombie, timing, dt)
 	if zombie.bite_speed or zombie.gatling_speed then
 		rate = rate * self:zombie_animation_rate(zombie)
 	end
-	if zombie.jackbox_rage then rate = rate * 2 end
 	local time, bites = World.bite_clip(zombie.bite_clip_time or 0, dt * rate, timing.length, timing.events)
 	zombie.bite_clip_time = time
 	return bites
@@ -4743,8 +4743,6 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 	local speed = zombie.mini_speed or dancing_speed or (pole_lost and def.vault_landed_speed) or def.speedCells or 0.13
 	if zombie.kind == "LadderZombie" and zombie.armor2_hp <= 0 then
 		speed = 0.09
-	elseif BALLOON_GROUND_ARMOR[zombie.kind] ~= nil and not zombie.flying then
-		speed = 0.1
 	elseif zombie.kind == "MinerZombie" and not zombie.underground then
 		speed = 0.13
 	elseif zombie.armored_speed then
@@ -4761,7 +4759,7 @@ local function zombie_rage(zombie, def)
 		local timing = zombie.gatling_speed and Rules.gatling_paper or Rules.newspaper
 		return zombie.paper_angry and timing.angry_speed or 1
 	end
-	return zombie.jackbox_rage and 2 or (def.rage and zombie.hp < zombie.max_hp * 0.5 and 1.5 or 1)
+	return def.rage and zombie.hp < zombie.max_hp * 0.5 and 1.5 or 1
 end
 
 local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
@@ -4769,6 +4767,7 @@ local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
 	local cells
 	if walk then
 		local base = (zombie.in_water and walk.swim)
+			or (zombie.flying and walk.airborne)
 			or (zombie.fast_walk and walk.fast)
 			or (zombie.paper_angry and walk.angry)
 			or (zombie.armor2_hp <= 0 and walk.disarmed)
@@ -4799,7 +4798,7 @@ local function aim_lob(self, shot, target, duration)
 	local close = dx * dx + dy * dy < 1.5 ^ 2
 	local travel = shot.kind ~= "gold_bomb" and close and 0.1 or duration or 1.5
 	if target.state == "walk" and not target.reroute_row and not target.garlic_wait and not target.ladder_target
-		and not target.roll_stopped and not target.brain_bite_timer
+		and not target.roll_stopped and not target.brain_bite_timer and not target.balloon_fall_left
 		and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
 		local def = Rules.zombies[target.kind]
 		local cold = target.slow_timer > 0 and COLD_SPEED or 1
@@ -9607,8 +9606,8 @@ function World:update_zombies(dt)
 				goto continue
 			end
 			if z.balloon_fall_left then
-				-- 气球防具已经消失，等坠落片段的 ChangeStatus 再恢复移动和啃咬。
-				local left = z.balloon_fall_left - dt * cold * (self.level.speed_mult or 1)
+				-- 坠落期间保留地面碰撞，等坠落动作结束再恢复移动和啃咬。
+				local left = z.balloon_fall_left - dt * cold * self:zombie_animation_rate(z)
 				z.balloon_fall_left = left > 1e-9 and left or nil
 				goto continue
 			end
@@ -9717,7 +9716,7 @@ function World:update_zombies(dt)
 				end
 				goto continue
 			end
-			if has_jackbox(z.kind) and z.metal and not z.headless then
+			if has_jackbox(z.kind) and z.metal and not z.headless and self:zombie_animation_rate(z) ~= 0 then
 				z.jackbox_timer = z.jackbox_timer - dt
 				if z.jackbox_timer <= 1e-9 then
 					z.jackbox_open_left, z.state, z.bite_clip_time = Rules.jackbox.open, "pop", nil

@@ -494,24 +494,25 @@ if rigs.BalloonZombie then
 end
 
 if rigs.IronBalloonZombie then
+	local duration = require("src.battle.rules").balloon_fall.iron_duration
 	local zombie = { id = 1, kind = "IronBalloonZombie", state = "walk", flying = true }
 	local world = { plants = {}, zombies = { zombie }, time = 2 }
 	actors:update(world, 1 / 60)
 	local actor = actors.zombies[1].rig
 	check("铁桶坚果气球还在飞行时使用飞行动作", actor.state == "walk" and not actor.once)
-	zombie.flying, zombie.balloon_fall_at = false, world.time
+	zombie.flying, zombie.balloon_fall_left = false, duration
 	actors:update(world, 1 / 60)
 	check("地面换甲时播放坠落片段首帧", actor.state == "fall" and actor.once and actor.time == 0)
-	world.time = 2.5
+	zombie.balloon_fall_left = duration - 0.5
 	actors:update(world, 1 / 60)
 	check("铁桶坚果气球以 0.8 倍速采样坠落片段", actor.state == "fall" and actor.time == 0.4)
-	world.time = 2 + 75 / 60
+	zombie.balloon_fall_left = duration - 75 / 60
 	actors:update(world, 1 / 60)
 	check("铁桶坚果气球第 75 帧仍处于坠落片段", actor.state == "fall" and actor.time == 1)
-	world.time = 2 + 76 / 60
+	zombie.balloon_fall_left = nil
 	actors:update(world, 1 / 60)
 	check("坠落片段结束后切换地面步态", actor.state == "walk2" and not actor.once)
-	zombie.state, world.time = "die", 2.5
+	zombie.state, zombie.balloon_fall_left = "die", duration - 0.5
 	actors:update(world, 1 / 60)
 	check("坠落期间死亡立即显示死亡动作", actor.state == "die" and actor.once)
 end
