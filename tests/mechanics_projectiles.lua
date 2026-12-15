@@ -672,17 +672,19 @@ end
 
 do
 	for _, sample in ipairs({
-		{ scene = "Day", kind = "PeaShooter", dir = 1 },
-		{ scene = "Pool", kind = "SnowPea", dir = 1 },
-		{ scene = "Day", kind = "SplitPea", dir = -1 },
+		{ scene = "Day", kind = "PeaShooter", dir = 1, muzzle_x = 0.414, half_width = 0.2 },
+		{ scene = "Pool", kind = "SnowPea", dir = 1, muzzle_x = 0.414, half_width = 0.241 },
+		{ scene = "Day", kind = "SplitPea", dir = -1, muzzle_x = -0.9703125, half_width = 0.2 },
 	}) do
 		local w = H.world({ scene = sample.scene, deck = { sample.kind } })
 		local plant = H.plant(w, sample.kind, 4, 2)
 		assert(w:fire_projectile(plant, Rules.plants[sample.kind], "pea_release", 2))
 		local shot = w.projectiles[1]
 		local start_x = shot.x
-		local step = w.board.cw * (6 / 1.35) / 60
-		local hit_edge = sample.dir == 1 and -14 or 34
+		local unit = w.board.cw / 1.35
+		local step = unit * 6 / 60
+		local hit_edge = (-0.099717 - sample.dir * (0.807934 / 2 + sample.half_width)) * unit
+		H.near(sample.kind .. " 从 APK 出弹事件的横坐标起飞", start_x - plant.x, sample.muzzle_x * unit)
 		local target = z(w, "NormalZombie", plant.row, 4)
 		target.x = start_x + sample.dir * step * 26.5 - hit_edge
 		for _ = 1, 26 do w:update_projectiles(1 / 60) end
@@ -695,6 +697,21 @@ end
 
 do
 	local w = world { "PeaShooter" }
+	local plant = H.plant(w, "PeaShooter", 2, 3)
+	local target = z(w, "NormalZombie", plant.row, 4)
+	local uy = w.board.ch / w.board:unity_row_height()
+	local edge_y = plant.y - (0.6003 + 0.2 + 1.973542 / 2 - 0.865342) * uy
+	target.y = edge_y - 0.02 * uy
+	assert(w:fire_projectile(plant, Rules.plants.PeaShooter, "pea_release"))
+	w:update_projectiles(27 / 60)
+	H.check("同行僵尸的身体在豌豆上方时飞过其脚下", hp_lost(target) == 0 and #w.projectiles == 1)
+	target.y = edge_y + 0.02 * uy
+	w:update_projectiles(1 / 60)
+	H.eq("僵尸的下沿与弹体擦边即结算命中", hp_lost(target), 20)
+end
+
+do
+	local w = world { "PeaShooter" }
 	local plant = H.plant(w, "PeaShooter", 1, 3)
 	local near = z(w, "NormalZombie", 3, 2)
 	local far = z(w, "NormalZombie", 3, 3)
@@ -702,6 +719,18 @@ do
 	w:update_projectiles(1)
 	H.check("平射一步跨过两处碰撞区域时命中沿途第一个目标",
 		hp_lost(near) == 20 and hp_lost(far) == 0 and #w.projectiles == 0)
+end
+
+do
+	local w = world { "PeaShooter" }
+	local plant = H.plant(w, "PeaShooter", 1, 3)
+	local pole = z(w, "PolevaulterZombie", 3, 3)
+	local normal = z(w, "NormalZombie", 3, 3)
+	normal.x = pole.x + 2
+	assert(w:fire_projectile(plant, Rules.plants.PeaShooter, "pea_release"))
+	w:update_projectiles(1)
+	H.check("普通僵尸的碰撞边缘更靠前时优先于站位更近的撑杆僵尸",
+		hp_lost(normal) == 20 and hp_lost(pole) == 0)
 end
 
 do

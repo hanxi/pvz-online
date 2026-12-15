@@ -4875,6 +4875,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 	local proj = def.projectile or "pea"
 	local mx, my = muzzle_at(self, plant, def)
 	local pea_shot_frames = Rules.pea_shot_frames[plant.kind]
+	local flat_muzzle = Rules.flat_pea_muzzles[plant.kind]
 	local flat_speed = (pea_shot_frames or plant.kind == "ThreePeater" or plant.kind == "CherrySplit")
 		and self.board.cw * Rules.flat_pea_speed_cells or nil
 	local kind = plant.kind == "Threekelp" and "kelp" or plant.kind == "CherrySplit" and "cherry"
@@ -4925,6 +4926,12 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			charm = def.charm == true,
 			can_ignite = TORCH_PEAS[plant.kind],
 		}
+		if flat_muzzle then
+			local board = self.board
+			local anchor = p.dir < 0 and Rules.flat_pea_rear_muzzle or flat_muzzle
+			p.x = plant.x + anchor[1] * board.cw / 1.35
+			p.contact_y = board:physics_y(plant.x, plant.y) - anchor[2] * board.ch / board:unity_row_height()
+		end
 		self.next_id = self.next_id + 1
 		self.projectiles[#self.projectiles + 1] = p
 		return p
@@ -6323,6 +6330,7 @@ do
 			shot.id, shot.kind, shot.dmg = self.next_id, "firepea", projectile.dmg + 20
 			shot.x, shot.y, shot.row = torch.x, self.board:row_bottom(torch.row) - unit, torch.row
 			shot.threepeater_y = nil
+			shot.contact_y = nil
 			shot.hits = nil
 			if row_index < 1 or row_index > self.board.rows then
 				shot.x = shot.x + 0.5 * unit
@@ -7141,20 +7149,36 @@ function World:update_projectiles(dt)
 			-- 扫过本步行程，避免快速子弹跳过较窄的碰撞区间。
 			local left = math.min(p.flat_speed and start_x or p.x, p.x)
 			local right = math.max(p.flat_speed and start_x or p.x, p.x)
-			local hit
+			local box = p.contact_y and Rules.flat_pea_boxes[p.kind]
+			local half_w, half_h, center_y
+			if box then
+				local uy = self.board.ch / self.board:unity_row_height()
+				half_w, half_h = box[1] * self.board.cw / 2.7, box[2] * uy / 2
+				center_y = p.contact_y - box[3] * uy
+			end
+			local hit, hit_x
 			for _, z in ipairs(self.zombies) do
 				if in_lane and z.row == p.row and (not p.air_only or z.flying)
 					and flat_target(self, z, p.air_target) and not (p.hits and p.hits[z.id])
-					and (not p.end_x or z.x <= p.end_x)
-					and right >= z.x - 14 and left <= z.x + 34 then
-					if not hit or (z.x - hit.x) * dir < 0 then
-						hit = z
+					and (box or not p.end_x or z.x <= p.end_x) then
+					local low, high = z.x - 14, z.x + 34
+					local overlaps_y = true
+					if box then
+						local cx, cy, zw, zh = self:zombie_collision_box(z)
+						low, high = cx - zw - half_w, cx + zw + half_w
+						overlaps_y = math.abs(center_y - cy) <= zh + half_h
+					end
+					if overlaps_y and right >= low and left <= high then
+						local contact = dir > 0 and low or high
+						if not hit_x or (contact - hit_x) * dir < 0 then
+							hit, hit_x = z, contact
+						end
 					end
 				end
 			end
 			local end_x = p.x
 			if hit then
-				end_x = dir > 0 and math.min(end_x, hit.x - 14) or math.max(end_x, hit.x + 34)
+				end_x = math.max(math.min(start_x, p.x), math.min(math.max(start_x, p.x), hit_x))
 			end
 			if in_lane and hit_rolling_ball(self, p, start_x, start_y, end_x, p.y) then
 				table.remove(self.projectiles, i)
@@ -9443,6 +9467,7 @@ function World:hash()
 		mix(p.row)
 		mix(q(p.x))
 		if p.flat_speed then mix(q(p.flat_speed)) end
+		if p.contact_y then mix(q(p.contact_y)) end
 		if p.lob_flight then
 			mix(p.lob_umbrella and p.lob_umbrella.id or 0)
 			mix(p.lob_large_corn and 1 or 0)

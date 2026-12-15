@@ -526,6 +526,24 @@ Rules.sun_pop_drop = 0.5
 Rules.pea_speed = 320
 -- Bullet.InitData 的 normalSpeed 为每秒 6 个 Unity 单位。
 Rules.flat_pea_speed_cells = 6 / 1.35
+do
+	-- 读取出弹事件时的 Shoot 和 Shoot2，坐标按预制体缩放并相对 Shadow。
+	local front = { 1.8 * 0.23, (3.41 - 0.8) * 0.23 }
+	Rules.flat_pea_muzzles = {
+		PeaShooter = front, SnowPea = front, SnowPeaShooter = front, DoubleShooter = front,
+		SplitPea = front, CherrySplit = front,
+		GatlingPea = { (-0.221875 + 1.89 * 1.1875 + 0.01) * 0.23 + 0.1, (6.18 + 0.35 * 0.85 - 3.69) * 0.23 },
+		PeaSunflower = { (2.454 - 0.01) * 0.23 + 0.1, (4.942 - 0.84) * 0.23 },
+	}
+	Rules.flat_pea_rear_muzzle = { (-0.14625 - 3.62 * 1.125) * 0.23, (3.102 + 0.37 * 0.8325 - 0.8) * 0.23 }
+	-- BoxCollider2D 的宽、高、垂直偏移乘根缩放。横向偏移均为零。
+	local pea = { 0.4, 0.4, 0 }
+	Rules.flat_pea_boxes = {
+		pea = pea, firepea = pea, sun_pea = pea,
+		snow = { 0.32 * 1.5062028, 0.430962 * 1.5062028, -0.080481 * 1.5062028 },
+		cherry = { 2.13 * 0.2, 1.931210 * 0.2, -0.025605 * 0.2 },
+	}
+end
 -- Board.SetBoundaries：左界 -10、首列中心 -4.8、列距 1.35 Unity 单位。
 Rules.pea_rebound_left_cells = (10 - 4.8) / 1.35
 Rules.mower_speed = 620
