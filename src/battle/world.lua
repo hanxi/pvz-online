@@ -709,6 +709,10 @@ local function upgrade_result(level, existing, kind)
 	if (level.adventure or level.card_slots) and ADVENTURE_FUSION[existing.kind] == kind then
 		return "LanternCactus"
 	end
+	local portal_result = kind == "PortalPlant" and Rules.portal_heart_fusions[existing.kind]
+	if portal_result and Rules.plants[portal_result] then
+		return portal_result
+	end
 	if level.adventure then
 		if existing.kind == "SunFlower" and kind == "SunFlower" then
 			return "TwinFlower"
@@ -1231,9 +1235,11 @@ end
 
 local function spawn_equipment(self, kind, source, magnet, stationary)
 	local board = self.board
+	local y_unit = kind == "portal_heart" and board.ch / board:unity_row_height()
+		or ROLLING_SPEED_SCALE * board.ch
 	local part = {
 		id = self.next_id, kind = kind,
-		x = source.x, y = source.y - ROLLING_SPEED_SCALE * board.ch,
+		x = source.x, y = source.y - y_unit,
 		ground = source.y, life = kind == "fertilizer" and Rules.endoflame.fertilizer_life or 8,
 		magnet = magnet,
 	}
@@ -1243,6 +1249,9 @@ local function spawn_equipment(self, kind, source, magnet, stationary)
 		part.ground = math.min(source.y, board.bottom - 2 * ROLLING_SPEED_SCALE * board.ch)
 	elseif kind == "fertilizer" then
 		part.y = source.y - board.ch / board:unity_row_height()
+	elseif kind == "portal_heart" then
+		part.start_x, part.start_y = part.x, part.y
+		part.ground = math.min(source.y, board.bottom - 2 * y_unit)
 	end
 	if magnet then
 		magnet.magnet_item = part
@@ -1250,7 +1259,7 @@ local function spawn_equipment(self, kind, source, magnet, stationary)
 		-- 铁桶的弹跳方向跟随来源编号，避免改变抽卡和战斗所用的随机序列。
 		local spread = kind == "machine" and self.rng(301) - 1 or source.id * 137 % 301
 		part.vx = (spread - 150) / 100 * ROLLING_SPEED_SCALE * board.cw
-		part.vy = -4 * ROLLING_SPEED_SCALE * board.ch
+		part.vy = -4 * y_unit
 	end
 	self.next_id = self.next_id + 1
 	self.equipment[#self.equipment + 1] = part
@@ -1295,6 +1304,10 @@ function World:pick_equipment(id, slot)
 	for _, part in ipairs(self.equipment) do
 		if part.id == id and part.life > 0 and not part.held_by then
 			detach_equipment(part)
+			if part.start_x then
+				part.x, part.y = part.start_x, part.start_y
+				part.start_x, part.start_y = nil, nil
+			end
 			part.vx, part.vy = nil, nil
 			part.held_by = slot
 			self.held_equipment[slot] = part
@@ -2614,6 +2627,11 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	end
 	local bypassed_hp = bypass_second and zombie.armor2_hp or 0
 	reduce_zombie_hp(zombie, amount, bypass_second)
+	if Rules.portal_heart_carriers[zombie.kind] and not zombie.charmed and not was_headless
+		and amount > 0 and 3 * (zombie.hp - zombie.armor_hp) < zombie.body_max_hp then
+		-- 原版扣本体韧性时先执行掉头事件，随后才检查致死。
+		spawn_equipment(self, "portal_heart", zombie)
+	end
 	if not self.iz and Rules.bucket_drop_zombies[zombie.kind] and not zombie.bucket_dropped
 		and not BUCKET_BREAK_REASONS[reason] then
 		local body = Rules.zombies[zombie.kind].body
@@ -5207,7 +5225,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 		and self.board.cw * Rules.flat_pea_speed_cells or nil
 	local kind = plant.kind == "Threekelp" and "kelp" or plant.kind == "CherrySplit" and "cherry"
 		or proj == "snow" and "snow" or plant.kind == "SeaShroom" and "spore"
-		or plant.kind == "PeaSunflower" and "sun_pea" or "pea"
+		or plant.kind == "PeaSunflower" and "sun_pea" or plant.kind == "PortalPea" and "portal_pea" or "pea"
 	local muzzle_dy = my - plant.y
 	local function add(row, opts)
 		if row < 1 or row > self.board.rows then
@@ -7907,6 +7925,17 @@ function World:update_armored_ball(ball, dt)
 	return true
 end
 
+function World:hit_portal_pea(target, shot)
+	local spec = Rules.portal_pea
+	if Rules.zombies[target.kind].leader then
+		damage_zombie(self, target, spec.leader_damage, "portal_damage", false, shot)
+	else
+		target.portal_left = math.max(target.portal_left or 0, spec.portal_duration)
+		target.portal_elapsed = target.portal_elapsed or 0
+		emit(self, { type = "hit", kind = shot.kind, x = shot.x, y = shot.y })
+	end
+end
+
 function World:update_projectiles(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	-- 固定物理步在战斗中连续推进，投掷物离手时沿用当前相位。
@@ -8107,7 +8136,7 @@ function World:update_projectiles(dt)
 			local cherry = p.kind == "cherry"
 			local pea = p.zombie_pea and Rules.zombie_peas[p.zombie_pea]
 			local snow = pea == Rules.zombie_snow_pea and pea
-			local chrono = p.zombie_pea == "ProtalZombie" and Rules.chrono_zombie
+			local chrono = p.zombie_pea == "ProtalZombie"
 			local box = pea or p.super_cherry and Rules.cherry_impact.box
 			local hit, hit_edge
 			if p.zombie_bullet then
@@ -8176,13 +8205,7 @@ function World:update_projectiles(dt)
 					if pea.knockback then
 						self:hit_iron_pea(target, p)
 					elseif chrono then
-						if Rules.zombies[target.kind].leader then
-							damage_zombie(self, target, chrono.leader_damage, "zombie_damage", false, p)
-						else
-							target.portal_left = math.max(target.portal_left or 0, chrono.portal_duration)
-							target.portal_elapsed = target.portal_elapsed or 0
-							emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
-						end
+						self:hit_portal_pea(target, p)
 					elseif snow then
 						add_freeze_value(self, target, snow.freeze_value)
 						local damage = target.freeze_timer > 0 and p.dmg * snow.frozen_damage or p.dmg
@@ -8330,6 +8353,9 @@ function World:update_projectiles(dt)
 					hit_firepea(self, p, hit)
 				elseif p.iron_pea then
 					self:hit_iron_pea(hit, p)
+				elseif p.kind == "portal_pea" then
+					p.x = end_x
+					self:hit_portal_pea(hit, p)
 				elseif p.kind == "lotus_spruce" then
 					self:hit_lotus_spruce(p, end_x)
 				elseif p.kind == "kelp" then
@@ -9770,7 +9796,7 @@ function World:update_zombies(dt)
 				end
 			end
 			if z.portal_left then
-				local rate = Rules.chrono_zombie.damage_per_second
+				local rate = Rules.portal_pea.damage_per_second
 				local age = z.portal_elapsed + math.min(dt, z.portal_left)
 				z.portal_left = z.portal_left - dt
 				z.portal_elapsed = age
@@ -10378,11 +10404,20 @@ function World:update_bowling(dt)
 		end
 		if part.vy then
 			-- 按格宽和格高换算抛体，拾取判定跟随道具的当前位置。
-			part.vy = part.vy + 9.8 * ROLLING_SPEED_SCALE * self.board.ch * dt
-			part.x = math.max(self.board.left, math.min(self.board.right, part.x + part.vx * dt))
+			local board = self.board
+			local x = part.x + part.vx * dt
+			local y_unit = ROLLING_SPEED_SCALE * board.ch
+			if part.kind == "portal_heart" then
+				y_unit = board.ch / board:unity_row_height()
+			else
+				x = math.max(board.left, math.min(board.right, x))
+			end
+			part.vy = part.vy + 9.8 * y_unit * dt
+			part.x = x
 			part.y = part.y + part.vy * dt
 			if part.y >= part.ground then
 				part.y, part.vx, part.vy = part.ground, nil, nil
+				part.start_x, part.start_y = nil, nil
 			end
 		end
 		if part.life <= 1e-9 and not part.held_by then
@@ -11064,6 +11099,10 @@ function World:hash()
 			mix(q(part.vy))
 			mix(q(part.life))
 			mix(part.held_by or 0)
+			if part.start_x then
+				mix(q(part.start_x))
+				mix(q(part.start_y))
+			end
 		end
 	end
 	mix(#self.projectiles)

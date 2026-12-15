@@ -201,6 +201,19 @@ do
 end
 
 do
+	local shard, pea = stream.entities.PortalPlant, stream.entities.PortalPea
+	stream.entities.PortalPlant = { bundles = { "test_portal_heart" } }
+	stream.entities.PortalPea = { bundles = { "test_portal_pea" } }
+	local need = assets.level_need(nil, {
+		kind = "level", sceneKey = "Day", usePlant = { "PeaShooter" }, zombiesToAppear = { "PortalPolevaulter" },
+	})
+	local loaded = {}
+	for _, name in ipairs(need.bundles) do loaded[name] = true end
+	check("含碎片掉落的关卡预载碎片和可融合植物", loaded.test_portal_heart and loaded.test_portal_pea)
+	stream.entities.PortalPlant, stream.entities.PortalPea = shard, pea
+end
+
+do
 	local soluna = package.loaded["soluna"]
 	local file = package.loaded["soluna.file"]
 	package.loaded["src.boot.assets"] = nil

@@ -262,7 +262,10 @@ do
 end
 Rules.chrono_zombie = {
 	summon_every = 4, summons = { "NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie" },
+}
+Rules.portal_pea = {
 	portal_duration = 1.5, damage_per_second = 30, leader_damage = 100,
+	width = 0.7744342 * 0.5, height = 0.7980661 * 0.5,
 }
 Rules.chomper = {
 	width = 2, height = 2, center_height = 1,
@@ -291,6 +294,7 @@ do
 	local split = { 20, 30 }
 	Rules.pea_shot_frames = {
 		PeaShooter = single, SnowPea = single, SnowPeaShooter = single, PeaSunflower = single, IronPea = single,
+		PortalPea = single,
 		DoubleShooter = { 16, 32 }, SplitPea = split, CherrySplit = split, GatlingPea = { 20, 30, 40, 50 },
 	}
 end
@@ -810,7 +814,7 @@ Rules.zombie_peas = {
 	PeaShooterZombie = normal_zombie_pea,
 	GatlingPeaZombie = normal_zombie_pea,
 	SnowGatlingPeaZombie = Rules.zombie_snow_pea,
-	ProtalZombie = { width = 0.7744342 * 0.5, height = 0.7980661 * 0.5 },
+	ProtalZombie = Rules.portal_pea,
 	IronPeaZombie = Rules.iron_pea,
 	IronPeaDoorZombie = Rules.iron_pea,
 }
@@ -823,6 +827,7 @@ do
 		GatlingPea = { (-0.221875 + 1.89 * 1.1875 + 0.01) * 0.23 + 0.1, (6.18 + 0.35 * 0.85 - 3.69) * 0.23 },
 		PeaSunflower = { (2.454 - 0.01) * 0.23 + 0.1, (4.942 - 0.84) * 0.23 },
 		IronPea = { front[1] + 0.1, front[2] },
+		PortalPea = { (1.8 + 0.39 * 1.125) * 0.27, (3.41 + 0.09 * 0.8325 - 0.8) * 0.27 },
 	}
 	Rules.flat_pea_rear_muzzle = { (-0.14625 - 3.62 * 1.125) * 0.23, (3.102 + 0.37 * 0.8325 - 0.8) * 0.23 }
 	-- BoxCollider2D 的宽、高和轴点偏移乘根缩放。
@@ -831,6 +836,7 @@ do
 	local snow = Rules.zombie_snow_pea
 	Rules.flat_pea_boxes = {
 		pea = pea, firepea = pea, sun_pea = pea,
+		portal_pea = { Rules.portal_pea.width, Rules.portal_pea.height, 0 },
 		iron_pea = { iron.width, iron.height, iron.offset_y, iron.offset_x },
 		snow = { snow.width, snow.height, snow.offset_y },
 		cherry = { 2.13 * 0.2, 1.931210 * 0.2, -0.025605 * 0.2 },
@@ -885,9 +891,16 @@ Rules.helmet_fusions = {
 	IronFume = "HelmetFume",
 	UltimatePortalSniper = "UltimateHelmetGatling",
 }
+Rules.portal_heart_carriers = { ProtalZombie = true, PortalPolevaulter = true }
+Rules.portal_heart_fusions = {
+	PeaShooter = "PortalPea", WallNut = "PortalNut",
+	MagnetCorn = "PortalCorn", MagnetDoom = "PortalDoom", MagnetMelon = "PortalMelon",
+	MagnetCabbage = "PortalCabbage", UltimateHelmetGatling = "UltimatePortalSniper",
+}
 Rules.equipment_fusions = {
 	bucket = Rules.bucket_fusions,
 	helmet = Rules.helmet_fusions,
+	portal_heart = Rules.portal_heart_fusions,
 	jackbox = { MagnetPumpkin = "JackboxPumpkin", MagnetStar = "JackboxStar" },
 	pickaxe = { MagnetPumpkin = "PickaxePumpkin", MagnetStar = "PickaxeStar" },
 }

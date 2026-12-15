@@ -267,6 +267,17 @@ function M.level_need(stage_id, authored, extra_zombies)
 					add_entity(kind)
 				end
 			end
+			if Rules.portal_heart_carriers[id] then
+				add_entity("PortalPlant")
+			end
+		end
+		if seen.PortalPlant then
+			for _, id in ipairs(ids) do
+				local result = Rules.portal_heart_fusions[id]
+				if result and Rules.plants[result] then
+					add_entity(result)
+				end
+			end
 		end
 	end
 	for _, id in ipairs(ids) do

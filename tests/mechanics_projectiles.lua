@@ -445,6 +445,89 @@ do
 	H.check("领袖免疫传送控制，改为承受 100 点伤害", not boss.portal_left and hp_lost(boss) == 100)
 end
 
+H.section("超时空豌豆植物与时空碎片")
+do
+	local w = world()
+	local shooter = w:place_preplant { id = "PortalPea", col = 3, row = 3 }
+	local target = z(w, "DoorZombie", 3, 6)
+	local dt = 1 / 60
+	shooter.timer = 0
+	w:update_plants(dt)
+	for _ = 1, 19 do w:update_plants(dt) end
+	H.eq("超时空植物在动画事件前不出弹", #w.projectiles, 0)
+	w:update_plants(dt)
+	local shot = w.projectiles[1]
+	H.check("第 20 逻辑帧发出 6 单位每秒的传送弹", shot and shot.kind == "portal_pea"
+		and math.abs(shot.flat_speed - 6 * w.board.cw / 1.35) < 1e-6 and shot.dmg == 0)
+	w:update_projectiles(2)
+	H.check("首次命中建立传送且不直接扣血", target.portal_left == 1.5 and hp_lost(target) == 0)
+	w:update_zombies(1)
+	w:fire_projectile(shooter, Rules.plants.PortalPea)
+	w:update_projectiles(2)
+	H.check("连续命中保留已经累计的传送时间", target.portal_left == 1.5 and target.portal_elapsed == 1)
+	w:update_zombies(1.5)
+	H.check("传送结束按累计 2.5 秒扣 75 并绕过门盾", not target.portal_left and hp_lost(target) == 75
+		and target.armor2_hp == Rules.zombies.DoorZombie.armor2 and not target.cold)
+	target.x = w.board.left
+	local boss = z(w, "ZombieBoss2", 3, 6)
+	w:fire_projectile(shooter, Rules.plants.PortalPea)
+	w:update_projectiles(2)
+	H.check("植物传送弹对领袖只结算 100 伤害", not boss.portal_left and hp_lost(boss) == 100)
+end
+
+do
+	local w = world { "PortalPlant", "PeaShooter" }
+	local function hurt(target, amount)
+		w.projectiles[1] = { kind = "pea", row = target.row, x = target.x - 16, y = target.y - 40, dmg = amount }
+		w:update_projectiles(1 / 60)
+	end
+	local shooter = z(w, "ProtalZombie", 2, 7)
+	hurt(shooter, shooter.hp - shooter.body_max_hp // 3)
+	H.check("本体恰为三分之一时不掉碎片", #w.equipment == 0 and not shooter.headless)
+	hurt(shooter, 1)
+	local shard = w.equipment[1]
+	H.check("跨过濒死阈值时掉落一块可拾取的碎片", shooter.headless and shard and shard.kind == "portal_heart"
+		and w:equipment_at(shard.x, shard.y) == shard)
+	if shard then
+		local origin_x, origin_y = shard.x, shard.y
+		w:update_bowling(0.2)
+		H.check("抛起中拾取并松开返回出生点",
+			w:pick_equipment(shard.id, 1) and w:drop_equipment(1) and shard.x == origin_x and shard.y == origin_y)
+		w:update_bowling(7.7)
+		H.check("碎片临近八秒仍可拾取", w:pick_equipment(shard.id, 1))
+		w:update_bowling(0.3)
+		H.check("持有超过八秒仍可用，空地不会消耗碎片",
+			shard.life == 0 and not w:use_equipment(3, 1) and w.held_equipment[1] == shard)
+		local pea = w:place_preplant { id = "PeaShooter", col = 3, row = 1 }
+		local sun = w.sun
+		H.check("碎片融合消耗道具并保留阳光", w:use_equipment(3, 1) and pea._removed
+			and w:plant_at(3, 1).kind == "PortalPea" and #w.equipment == 0 and w.sun == sun)
+	end
+	hurt(shooter, shooter.hp)
+	H.eq("已掉过碎片的射手死亡时不重复掉落", #w.equipment, 0)
+
+	local vaulter = z(w, "PortalPolevaulter", 4, 7)
+	hurt(vaulter, vaulter.hp)
+	H.check("普通致死伤害先触发超时空撑杆的掉落", vaulter.state == "die"
+		and #w.equipment == 1 and w.equipment[1].kind == "portal_heart")
+	w:update_bowling(8.1)
+	H.eq("未拾取的碎片在八秒后移除", #w.equipment, 0)
+	local charmed = z(w, "ProtalZombie", 5, 7)
+	charmed.charmed = true
+	-- 魅惑僵尸不会被植物弹索敌，用敌方阵营的僵尸弹检验扣血。
+	w:fire_zombie_flat(z(w, "IronPeaZombie", 5, 8), Rules.zombies.IronPeaZombie, "zpea")
+	w.projectiles[1].dmg = charmed.hp
+	w:update_projectiles(1)
+	H.check("魅惑超时空射手濒死时不掉碎片", charmed.state == "die" and #w.equipment == 0)
+
+	local nut = w:place_preplant { id = "WallNut", col = 4, row = 1 }
+	local sun = w.sun
+	H.check("碎片植物卡作为材料融合并消耗卡牌阳光", w:plant(4, 1, "PortalPlant") and nut._removed
+		and w:plant_at(4, 1).kind == "PortalNut" and w.sun == sun - Rules.plants.PortalPlant.cost)
+	w:place_preplant { id = "PortalPlant", col = 5, row = 1 }
+	H.check("碎片植物在格内时反向种豌豆不触发有序配方", not w:can_plant(5, 1, "PeaShooter"))
+end
+
 H.section("直线射手索敌")
 do
 	local w = night({ "SmallPuff" })
