@@ -2474,7 +2474,9 @@ local function apply_cold(zombie, seconds, projectile_hit, level)
 	end
 	zombie.red_heat = nil
 	zombie.cold = true
-	zombie.slow_timer = math.max(zombie.slow_timer or 0, seconds or COLD_TIME)
+	local duration = seconds or COLD_TIME
+	if zombie.kind == "SuperGargantuar" then duration = duration / 2 end
+	zombie.slow_timer = math.max(zombie.slow_timer or 0, duration)
 end
 
 local function damage_zombie(self, zombie, amount, reason, bypass_second, impact)
@@ -2502,6 +2504,9 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		local amplified = amount * 1.5
 		-- 原版离散伤害取整，保留 Lua 按固定帧结算的连续伤害精度。
 		amount = math.tointeger(amount) and math.floor(amplified) or amplified
+	end
+	if zombie.kind == "SuperGargantuar" and (reason == "hammer" or reason == "max_damage") then
+		amount = math.min(amount, Rules.armored_giant.max_execution_damage)
 	end
 	if reason == "ice_spike" or reason == "winter_melon" then
 		apply_cold(zombie, COLD_TIME, true)
@@ -2541,6 +2546,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	local next_doll = Rules.doll_next[zombie.kind]
 	local first_armor = next_doll and zombie.armor_hp - zombie.armor2_hp
 	local was_headless = zombie.headless
+	local armored_body_before = zombie.armored_speed and zombie.hp - zombie.armor_hp
 	if World.paper_body_protected(zombie) then
 		bypass_second = false
 	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom"
@@ -2592,7 +2598,13 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 			lose_pogo_jumper(zombie)
 		end
 	end
-	if Rules.throwing_gargantuars[zombie.kind] and not zombie.imp_thrown and not zombie.imp_throw_elapsed and not zombie.charmed
+	if armored_body_before and not zombie.armored_ball_used and not zombie.charmed
+		and zombie.hp - zombie.armor_hp < armored_body_before
+		and zombie.hp - zombie.armor_hp < zombie.body_max_hp / 2
+		and zombie.x > self.board.left + IMP_THROW_MIN_COLUMN * self.board.cw then
+		zombie.armored_ball_used, zombie.armored_ball_elapsed = true, 0
+		if not zombie.smash_elapsed then zombie.state = "throw" end
+	elseif Rules.throwing_gargantuars[zombie.kind] and not zombie.imp_thrown and not zombie.imp_throw_elapsed and not zombie.charmed
 		and zombie.hp < zombie.max_hp / 2 and zombie.x > self.board.left + IMP_THROW_MIN_COLUMN * self.board.cw then
 		-- 受伤时锁定投掷动作，小鬼留在背上直到动画的离手帧。
 		zombie.imp_throw_elapsed = 0
@@ -2717,6 +2729,7 @@ local function freeze_zombie(self, zombie, seconds, level)
 		return
 	end
 	local duration = seconds or FREEZE_TIME
+	if zombie.kind == "SuperGargantuar" then duration = duration / 2 end
 	zombie.freeze_timer = math.max(zombie.freeze_timer or 0, duration)
 	apply_cold(zombie, duration + COLD_TIME, nil, level)
 	emit(self, { type = "freeze", kind = zombie.kind, row = zombie.row, x = zombie.x, y = zombie.y })
@@ -2751,7 +2764,7 @@ end
 
 local function charm_zombie(self, zombie)
 	if not zombie or zombie.underground or zombie.state == "die" or zombie.charmed or zombie.kirov_crash_at
-		or zombie.kind == "IronGargantuar" then
+		or zombie.kind == "IronGargantuar" or zombie.kind == "SuperGargantuar" then
 		return false
 	end
 	zombie.charmed = true
@@ -3343,7 +3356,8 @@ function World:jalapeno_fire(row, x, kind, damage)
 		elseif zombie.kind == "TallIceNutZombie" then
 			-- 火线按寒冰高坚果僵尸的最大本体与一类防具总和的三分之一结算。
 			damage_zombie(self, zombie, zombie.max_hp // 3, "row")
-		elseif zombie.hp - zombie.armor_hp <= damage and not World.paper_body_protected(zombie) then
+		elseif zombie.hp - zombie.armor_hp <= damage and not World.paper_body_protected(zombie)
+			and zombie.kind ~= "SuperGargantuar" then
 			kill_zombie(self, zombie, "ash")
 		else
 			damage_zombie(self, zombie, damage, "row")
@@ -3432,7 +3446,8 @@ function World:trigger_instant(plant, def)
 	for _, z in ipairs(targets) do
 		if ice then
 			self:hit_ice_shroom(z)
-		elseif doom and z.hp - z.armor_hp <= damage and not World.paper_body_protected(z) then
+		elseif doom and z.hp - z.armor_hp <= damage and not World.paper_body_protected(z)
+			and z.kind ~= "SuperGargantuar" then
 			kill_zombie(self, z, "ash")
 		elseif damage > 0 then
 			damage_zombie(self, z, damage, effect)
@@ -3733,6 +3748,7 @@ function World:spawn_zombie(kind, row)
 		shoot_timer = first_shot or 0,
 		gatling_speed = kind == "CherryPaperZ95" and (1 + (self.rng(401) - 1) / 1000) or nil,
 		gatling_bursts = kind == "CherryPaperZ95" and {} or nil,
+		armored_speed = kind == "SuperGargantuar" and (1 + (self.rng(401) - 1) / 1000) or nil,
 		vaulted = false,
 		driver_spawn_time = kind == "DriverZombie" and self.time or nil,
 	}
@@ -4654,6 +4670,8 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 		speed = 0.13
 	elseif Rules.trident_zombies[zombie.kind] and zombie.trident_spent then
 		speed = 0.08
+	elseif zombie.armored_speed then
+		speed = Rules.armored_giant.walk_cells * zombie.armored_speed
 	elseif zombie.scholar_angry then
 		speed = speed * 10
 	end
@@ -5998,9 +6016,12 @@ local function update_push_umbrella(self, plant)
 			hit = hit + 1
 			if damage == 0 or not damage_zombie(self, zombie, damage, "umbrella", true) then
 				if butter and can_butter(zombie) then
-					zombie.butter_timer = math.max(zombie.butter_timer or 0, butter)
+					local duration = zombie.armored_speed and butter / 2 or butter
+					zombie.butter_timer = math.max(zombie.butter_timer or 0, duration)
 				end
-				if zombie.x < limit then zombie.x = math.min(limit, zombie.x + push / ux) end
+				if zombie.kind ~= "SuperGargantuar" and zombie.x < limit then
+					zombie.x = math.min(limit, zombie.x + push / ux)
+				end
 				if POGO_ZOMBIES[zombie.kind] then
 					lose_pogo_jumper(zombie)
 				elseif zombie.kind == "MachineNutZombie" then
@@ -7109,18 +7130,20 @@ function World:damage_lob_target(p, zombie)
 		-- CoinMoney 先在黄油触碰处创建，再结算伤害和定身。
 		self:spawn_adventure_coin(p.x, p.y, p.coin_value, true)
 	end
-	local damage = p.execution and zombie.hp - zombie.armor2_hp <= p.execution and 1000000 or p.dmg
+	local executes = p.execution and zombie.hp - zombie.armor2_hp <= p.execution
+	local damage = executes and 1000000 or p.dmg
 	local killed
 	if p.winter_melon then
 		if zombie.freeze_timer > 0 then damage = damage * 4 end
 		killed = damage_zombie(self, zombie, damage, "winter_melon", true, p)
 		add_freeze_value(self, zombie, 50)
 	else
-		local reason = p.kind == "melon" and "melon" or "lob"
+		local reason = p.kind == "melon" and "melon"
+			or executes and zombie.kind == "SuperGargantuar" and "max_damage" or "lob"
 		killed = damage_zombie(self, zombie, damage, reason, true, p)
 	end
 	if not killed and p.kind == "butter" and can_butter(zombie) then
-		zombie.butter_timer = 4
+		zombie.butter_timer = zombie.armored_speed and math.max(zombie.butter_timer or 0, 2) or 4
 	end
 	if p.coin_value and not self.level.adventure then
 		self:spawn_sun(p.x, p.y, zombie.y, p.coin_value).coin = true
@@ -7537,6 +7560,20 @@ function World:rebound_flat_shot(p, plant)
 	end
 end
 
+function World:update_armored_ball(ball, dt)
+	local board, spec = self.board, Rules.armored_giant
+	ball.vy = ball.vy - spec.ball_gravity * dt
+	ball.x = ball.x + spec.ball_vx * board.cw / 1.35 * dt
+	local unit_y = board.ch / board:unity_row_height()
+	ball.y = ball.y - ball.vy * unit_y * dt
+	local ground = board:physics_y(ball.x, board:row_bottom(ball.row))
+	if ball.vy >= 0 or ball.y <= ground - spec.ball_ground_height * unit_y then return false end
+	local scatter = (self.rng(2001) - 1001) / 1000
+	local roller = self:spawn_zombie("MachineNutZombie", ball.row)
+	roller.x = ball.x + scatter * board.cw / 1.35
+	return true
+end
+
 function World:update_projectiles(dt)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	-- 本帧的叉共用战斗物理步，离手时不重置相位。
@@ -7550,6 +7587,10 @@ function World:update_projectiles(dt)
 
 		if p.reflect_wait then
 			if self:update_reflected_basketball(p, dt) then
+				table.remove(self.projectiles, i)
+			end
+		elseif p.kind == "armored_ball" then
+			if self:update_armored_ball(p, dt) then
 				table.remove(self.projectiles, i)
 			end
 		elseif p.kind == "snowball" then
@@ -7595,7 +7636,8 @@ function World:update_projectiles(dt)
 						local zombie = self.zombies[index]
 						if hostile(zombie) and math.abs(zombie.row - target.row) <= 1
 							and in_circle(self, target, zombie, 200 / 135) then
-							if zombie.hp - zombie.armor_hp <= p.dmg and not World.paper_body_protected(zombie) then
+							if zombie.hp - zombie.armor_hp <= p.dmg and not World.paper_body_protected(zombie)
+								and zombie.kind ~= "SuperGargantuar" then
 								kill_zombie(self, zombie, "ash")
 							else
 								damage_zombie(self, zombie, p.dmg, "bomb")
@@ -7790,7 +7832,7 @@ function World:update_projectiles(dt)
 					-- 二类防具先结算。铁豌豆额外造成等于该防具剩余韧性的伤害。
 					local damage = p.dmg + (pea.knockback and target.armor2_hp or 0)
 					damage_zombie(self, target, damage, "zombie_damage", false, p)
-					if pea.knockback then
+					if pea.knockback and target.kind ~= "SuperGargantuar" then
 						local limit = board:col_center(board.cols) + Rules.zombie_knockback_right_margin * unit
 						if target.x <= limit then
 							local offset = target.charmed and -pea.knockback or pea.knockback
@@ -7940,7 +7982,7 @@ function World:update_projectiles(dt)
 						local z = self.zombies[index]
 						if hostile(z) and math.abs(z.x - hit.x) <= radius
 							and math.abs(z.y - hit.y) <= self.board.ch * 0.75 then
-							if p.charm and z.hp - p.dmg <= 0 then
+							if p.charm and z.hp - p.dmg <= 0 and z.kind ~= "SuperGargantuar" then
 								z.hp = 1
 								charm_zombie(self, z)
 							else
@@ -7955,7 +7997,7 @@ function World:update_projectiles(dt)
 						end
 					end
 				else
-					if p.charm and hit.hp - p.dmg <= 0 then
+					if p.charm and hit.hp - p.dmg <= 0 and hit.kind ~= "SuperGargantuar" then
 						hit.hp = 1
 						charm_zombie(self, hit)
 						emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
@@ -8640,6 +8682,26 @@ local function update_gargantuar_throw(self, zombie, dt)
 	end
 end
 
+function World:update_armored_throw(zombie, dt)
+	local spec, board = Rules.armored_giant, self.board
+	local before = zombie.armored_ball_elapsed
+	local elapsed = before + dt
+	if before < spec.throw_release - 1e-9 and elapsed >= spec.throw_release - 1e-9 then
+		local shadow = board:physics_y(zombie.x, board:zombie_shadow_y(zombie))
+		self.projectiles[#self.projectiles + 1] = {
+			kind = "armored_ball", row = zombie.row,
+			x = zombie.x + spec.ball_x * board.cw / 1.35,
+			y = shadow - spec.ball_height * board.ch / board:unity_row_height(),
+			vy = spec.ball_vy,
+		}
+	end
+	if elapsed >= spec.throw_exit - 1e-9 then
+		zombie.armored_ball_elapsed, zombie.state = nil, "walk"
+	else
+		zombie.armored_ball_elapsed = elapsed
+	end
+end
+
 local function update_thrown_imp(self, zombie, dt)
 	local board = self.board
 	if zombie.state == "land" then
@@ -8666,9 +8728,9 @@ local function update_thrown_imp(self, zombie, dt)
 	end
 end
 
-local function smash_overlaps(board, cx, cy, x, y, half_width, half_height)
-	-- 砸击查询框宽 1.3、高 2。同行实体以碰撞框边缘参与查询。
-	return math.abs(cx - x) <= half_width + 0.65 * board.cw / 1.35
+local function smash_overlaps(board, armored, cx, cy, x, y, half_width, half_height)
+	-- 武装巨人的查询框为 2×2。同行实体以碰撞框边缘参与查询。
+	return math.abs(cx - x) <= half_width + (armored and 1 or 0.65) * board.cw / 1.35
 		and math.abs(cy - y) <= half_height + board.ch / board:unity_row_height()
 end
 
@@ -8691,7 +8753,7 @@ local function gargantuar_duel(self, zombie, row, cx, cy, damage)
 	for i = 1, row.n do
 		local other = row[i]
 		if other.charmed ~= zombie.charmed and other.state ~= "die" and not other.flying and not other.underground then
-			if smash_overlaps(self.board, cx, cy, self:zombie_collision_box(other)) then
+			if smash_overlaps(self.board, zombie.armored_speed, cx, cy, self:zombie_collision_box(other)) then
 				if not damage then return true end
 				damage_zombie(self, other, damage, "charmed", true)
 			end
@@ -8715,7 +8777,7 @@ local function gargantuar_plant_cells(self, zombie, cx, cy, hits)
 			local def = Rules.plants[plant.kind]
 			if not has_target and plant.hp > 0 and targetable(plant, true) and not def.air and not def.pickaxe_star then
 				local x = plant.col ~= col and board:col_center(col) or plant.x
-				if smash_overlaps(board, cx, cy, self:plant_collision_box(plant, x)) then
+				if smash_overlaps(board, zombie.armored_speed, cx, cy, self:plant_collision_box(plant, x)) then
 					if not hits then return true end
 					has_target = true
 				end
@@ -8751,7 +8813,9 @@ end
 
 local function update_gargantuar_smash(self, zombie, duel_row, dt)
 	local board = self.board
-	local cx = zombie.x + (zombie.charmed and 1 or -1) * board.cw / 1.35
+	local armored = zombie.armored_speed and Rules.armored_giant
+	local reach = armored and 1.5 or 1
+	local cx = zombie.x + (zombie.charmed and reach or -reach) * board.cw / 1.35
 	local cy = board:physics_y(zombie.x, board:zombie_shadow_y(zombie)) - board.ch / board:unity_row_height()
 	local before = zombie.smash_elapsed
 	if not before then
@@ -8763,9 +8827,10 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 	end
 	local elapsed = before + dt
 	local drowned = zombie.kind == "DrownGargantuar" and Rules.trident_giant
-	local hit_time = drowned and drowned.smash_hit or GARGANTUAR_IMPACT_TIME
-	local exit_time = drowned and drowned.smash_exit or GARGANTUAR_SMASH_EXIT_TIME
-	local length = drowned and drowned.smash_length or GARGANTUAR_SMASH_TIME
+	local timing = drowned or armored
+	local hit_time = timing and timing.smash_hit or GARGANTUAR_IMPACT_TIME
+	local exit_time = timing and timing.smash_exit or GARGANTUAR_SMASH_EXIT_TIME
+	local length = timing and timing.smash_length or GARGANTUAR_SMASH_TIME
 	if before < hit_time - 1e-9 and elapsed >= hit_time - 1e-9 then
 		gargantuar_duel(self, zombie, duel_row, cx, cy, Rules.zombies[zombie.kind].dmg)
 		local hits = {}
@@ -8790,6 +8855,13 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 				end
 			end
 		end
+		if armored and not zombie.charmed then
+			for _ = 1, self.rng(3) do
+				local scatter = (self.rng(2001) - 1001) / 1000
+				local imp = self:spawn_zombie("ImpZombie", zombie.row)
+				imp.x = zombie.x + (scatter - 3) * board.cw / 1.35
+			end
+		end
 		-- 砸中的植物可能以亡语击杀或魅惑巨人。
 		if zombie.state ~= "attack" then
 			return true
@@ -8797,7 +8869,7 @@ local function update_gargantuar_smash(self, zombie, duel_row, dt)
 	end
 	-- 攻击动画循环播放，达到退出点才检查行走与投掷的转换条件。
 	if before < exit_time - 1e-9 and elapsed >= exit_time - 1e-9 then
-		if zombie.imp_throw_elapsed or zombie.trident_giant_elapsed then
+		if zombie.imp_throw_elapsed or zombie.trident_giant_elapsed or zombie.armored_ball_elapsed then
 			zombie.smash_elapsed, zombie.state = nil, "throw"
 			return true
 		elseif not gargantuar_has_target(self, zombie, duel_row, cx, cy) then
@@ -9351,6 +9423,7 @@ function World:update_zombies(dt)
 			if z.roll_stopped then
 				goto continue
 			end
+			local armored_dt = z.armored_speed and dt * cold * z.armored_speed * (self.level.speed_mult or 1)
 			if z.state == "throw" then
 				if Rules.trident_zombies[z.kind] then
 					z.trident_windup = z.trident_windup - dt * cold
@@ -9362,7 +9435,9 @@ function World:update_zombies(dt)
 						z.trident_windup, z.state = nil, "walk"
 					end
 				elseif not (frozen or buttered) then
-					if z.kind == "DrownGargantuar" then
+					if armored_dt then
+						self:update_armored_throw(z, armored_dt)
+					elseif z.kind == "DrownGargantuar" then
 						self:update_giant_trident(z, dt * cold)
 					else
 						update_gargantuar_throw(self, z, dt * cold)
@@ -9370,9 +9445,9 @@ function World:update_zombies(dt)
 				end
 				goto continue
 			end
-			local throwing_giant = Rules.throwing_gargantuars[z.kind] or z.kind == "DrownGargantuar"
-			if throwing_giant and update_gargantuar_smash(self, z, duel_rows and duel_rows[z.row],
-				(frozen or buttered) and 0 or dt * cold) then
+			local smashing_giant = armored_dt or Rules.throwing_gargantuars[z.kind] or z.kind == "DrownGargantuar"
+			if smashing_giant and update_gargantuar_smash(self, z, duel_rows and duel_rows[z.row],
+				armored_dt or dt * cold) then
 				goto continue
 			end
 			if z.underground then
@@ -9432,7 +9507,7 @@ function World:update_zombies(dt)
 						self:fire_zombie_flat(z, def, cherry_paper and "cherry" or "zpea")
 					end
 				end
-				local target = not mini_roll and not snow_gun and not throwing_giant and z.kind ~= "KirovZombie"
+				local target = not mini_roll and not snow_gun and not smashing_giant and z.kind ~= "KirovZombie"
 					and not contact_crusher and not z.basketballs and not whale_riding and not (z.charmed and pogo_bouncing)
 					and find_duel_target(z, duel_rows)
 				if target then
@@ -9469,7 +9544,7 @@ function World:update_zombies(dt)
 				if z.silenced > 0 then
 					z.silenced = z.silenced - dt
 				end
-				if def.summoner and not (def.vault_minion or def.dance_minion or z.summoned or throwing_giant)
+				if def.summoner and not (def.vault_minion or def.dance_minion or z.summoned or smashing_giant)
 					and z.kind ~= Rules.zombie_gift.land then
 					z.summon_timer = (z.summon_timer or 12) - dt
 					if z.summon_timer <= 0 then
@@ -9503,7 +9578,7 @@ function World:update_zombies(dt)
 							goto continue
 						end
 					elseif not mini_roll and not snow_gun and not z.basketballs
-						and not throwing_giant and not whale_riding and not pogo_bouncing
+						and not smashing_giant and not whale_riding and not pogo_bouncing
 						and not ((BALLOON_GROUND_ARMOR[z.kind] ~= nil or z.kind == "KirovZombie") and z.flying) then
 						target, ice = find_target(self, z, plant_rows, def)
 					end
@@ -10351,7 +10426,12 @@ function World:hash()
 			mix(z.last_ladder)
 			mix(q(z.ladder_climb_left))
 		end
-		if Rules.throwing_gargantuars[z.kind] then
+		if z.armored_speed then
+			mix(q(z.armored_speed))
+			mix(z.armored_ball_used and 1 or 0)
+			mix(z.armored_ball_elapsed and q(z.armored_ball_elapsed) + 1 or 0)
+			mix(z.smash_elapsed and q(z.smash_elapsed) + 1 or 0)
+		elseif Rules.throwing_gargantuars[z.kind] then
 			mix(z.imp_thrown and 1 or 0)
 			if z.imp_throw_elapsed then
 				mix(q(z.imp_throw_elapsed))
@@ -10503,6 +10583,9 @@ function World:hash()
 		elseif p.kind == "snowball" then
 			mix(q(p.y))
 			mix(q(p.vx))
+			mix(q(p.vy))
+		elseif p.kind == "armored_ball" then
+			mix(q(p.y))
 			mix(q(p.vy))
 		end
 		if p.cattail_target then

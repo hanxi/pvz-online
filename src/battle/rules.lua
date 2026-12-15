@@ -284,6 +284,14 @@ Rules.gold_casts = {
 Rules.gold_cabbage = { flight = 1.5, muzzle_x = -0.1617, muzzle_y = 1.2408, execution = 300 }
 Rules.gold_bomb = { flight = 1.5, muzzle_x = 0.0264, muzzle_y = 0.9702 }
 Rules.throwing_gargantuars = { Gargantuar = true, RedGargantuar = true }
+Rules.armored_giant = {
+	-- 控制器 6947 的移速、砸击和投掷分别按 0.2、0.9、1.2 倍速播放。
+	walk_cells = 4.6055555 * 0.5 * 0.2 / (223 / 60) / 1.35,
+	smash_hit = 110 / (60 * 0.9), smash_exit = 155 / (60 * 0.9), smash_length = 170 / (60 * 0.9),
+	throw_release = 135 / (60 * 1.2), throw_exit = 155 / (60 * 1.2),
+	ball_x = -3.33, ball_height = 4.39, ball_vx = -3, ball_vy = 2, ball_gravity = 10,
+	ball_ground_height = 0.5, max_execution_damage = 5000,
+}
 Rules.mine = {
 	prepare_min = 14, prepare_max = 16, rise_time = 50 / 60,
 	arm_rate = { PotatoMine = 1, PeaMine = 2 },

@@ -3476,6 +3476,93 @@ do
 		red.imp_thrown and roof.zombies[2] and roof.zombies[2].kind == "ImpZombie" and roof.zombies[2].row == 3)
 end
 
+H.section("武装巨人的落锤与保龄球")
+do
+	local dt = 1 / 60
+	local w = H.world { scene = "Day" }
+	local giant = H.spawn(w, "SuperGargantuar", 3)
+	giant.x, giant.armored_speed = w.board:col_center(9), 1
+	local nut = H.plant(w, "WallNut", 7, 3)
+	local spike = H.plant(w, "SpikeRock", 8, 3)
+	local other_row = H.plant(w, "TallNut", 8, 2)
+	local enemy = H.spawn(w, "RedGargantuar", 3)
+	enemy.x, enemy.charmed = spike.x, true
+	local start_x, spike_hp = giant.x, spike.hp
+	w:update_zombies(dt)
+	for _ = 1, 122 do w:update_zombies(dt) end
+	H.check("武装巨人搜寻前方两格的碰撞体，落锤前保持原位",
+		giant.state == "attack" and giant.x == start_x and not nut._removed and #w.zombies == 2)
+	w:update_zombies(dt)
+	H.check("第 123 步落锤，碾掉前排坚果，对地刺王扣 50 且不波及隔行",
+		nut._removed and spike.hp == spike_hp - 50 and other_row.hp == other_row.max_hp)
+	H.eq("落锤对同行的对立僵尸造成 3600 伤害", enemy.hp, enemy.max_hp - 3600)
+	local valid = #w.zombies >= 3 and #w.zombies <= 5
+	for i = 3, #w.zombies do
+		local imp = w.zombies[i]
+		local offset = (start_x - imp.x) / w.board.cw * 1.35
+		valid = valid and imp.kind == "ImpZombie" and imp.row == 3 and imp.state == "walk"
+			and imp.wave == nil and offset >= 2 - 1e-9 and offset <= 4 + 1e-9
+	end
+	H.check("每次砸击召出 1–3 只同行地面小鬼，出生点在身前 2–4 Unity 单位", valid)
+
+	local ball_world = H.world { scene = "Day" }
+	local ball_giant = H.spawn(ball_world, "SuperGargantuar", 3)
+	ball_giant.x, ball_giant.armored_speed = ball_world.board:col_center(9), 1
+	ball_world:damage_lob_target({ kind = "cabbage", dmg = 28000 }, ball_giant)
+	H.check("普通高伤害可超过 5000，本体恰好半血时继续行走",
+		ball_giant.armor_hp == 0 and ball_giant.hp == 4000 and ball_giant.state == "walk")
+	ball_world:damage_lob_target({ kind = "cabbage", dmg = 1 }, ball_giant)
+	H.check("右侧本体跌破半血后停止前进并投掷", ball_giant.state == "throw" and ball_giant.hp == 3999)
+	for _ = 1, 112 do ball_world:update_zombies(dt) end
+	H.eq("投掷第 112 步仍未出手", #ball_world.projectiles, 0)
+	ball_world:update_zombies(dt)
+	H.eq("投掷第 113 步放出保龄球", #ball_world.projectiles, 1)
+	for _ = 1, 60 do ball_world:update_projectiles(dt) end
+	H.eq("保龄球飞过 1 秒仍未落地", #ball_world.zombies, 1)
+	for _ = 1, 20 do ball_world:update_projectiles(dt) end
+	local roller = ball_world.zombies[2]
+	H.check("保龄球落地后生成同路机械保龄球僵尸",
+		roller and roller.kind == "MachineNutZombie" and roller.row == 3
+		and roller.x < ball_world.board:col_center(5) and #ball_world.projectiles == 0)
+	ball_world:damage_lob_target({ kind = "cabbage", dmg = 1 }, ball_giant)
+	for _ = 1, 140 do ball_world:update_zombies(dt) end
+	H.eq("武装巨人只能投出一颗保龄球", #ball_world.projectiles, 0)
+
+	local left = H.spawn(ball_world, "SuperGargantuar", 4)
+	left.x = ball_world.board.left + 6.25 * ball_world.board.cw
+	ball_world:damage_lob_target({ kind = "cabbage", dmg = 28001 }, left)
+	H.eq("起抛边界左侧跌破一半本体后仍行走", left.state, "walk")
+	local armor = H.spawn(ball_world, "SuperGargantuar", 2)
+	ball_world.hammer_strike = { x = armor.x, y = armor.y - 65 }
+	ball_world:resolve_hammer()
+	H.eq("一锤秒杀类伤害最多扣 5000 点韧性", armor.hp, armor.max_hp - 5000)
+	ball_world:damage_lob_target({ kind = "butter", dmg = 0 }, armor)
+	H.near("黄油定身从 4 秒减为 2 秒", armor.butter_timer, 2)
+	ball_world:hit_ice_shroom(armor)
+	H.near("寒冰菇冻结从 4 秒减为 2 秒", armor.freeze_timer, 2)
+	H.near("冻结附带寒冷先按冻结结果加 10 秒，然后减半", armor.slow_timer, 6)
+	ball_world:jalapeno_fire(2, armor.x, "Jalapeno", 1000)
+	H.eq("火线灰化按正常血池扣韧性", armor.hp, armor.max_hp - 6020)
+	armor.hp = armor.armor_hp + 500
+	local remaining = armor.hp
+	ball_world:jalapeno_fire(2, armor.x, "Jalapeno", 1000)
+	H.check("本体低于火线伤害时仍结算防具，投球只由本体受伤触发",
+		armor.hp == remaining - 1000 and armor.state == "walk")
+
+	local umbrella = H.plant(ball_world, "CornUmbrella", 6, 2)
+	armor.x, armor.butter_timer = umbrella.x, nil
+	ball_world:update_plants(dt)
+	H.check("武装巨人受黄油伞伤害和减半的定身，横坐标保持不变",
+		armor.x == umbrella.x and armor.hp == remaining - 1040 and armor.butter_timer == 1)
+	ball_world:apply_instant_extra(umbrella, { extra = { "charm" } }, { armor })
+	H.check("武装巨人免疫魅惑", not armor.charmed)
+
+	armor.hp, armor.armor_hp = 10, 0
+	ball_world.projectiles[1] = { kind = "pea", row = 2, x = armor.x - 16, y = armor.y - 65, dmg = 20, charm = true }
+	ball_world:update_projectiles(dt)
+	H.eq("带魅惑的致死弹仍按正常伤害击杀武装巨人", armor.state, "die")
+end
+
 H.section("机械巨人")
 do
 	local w = H.world { scene = "Night" }
