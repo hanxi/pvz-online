@@ -816,6 +816,12 @@ Lua 的投掷直击、溅射和骨架定位使用同一份实时 `Shadow` 高度
 
 普通和铁桶豌豆僵尸的控制器 7000 在 `shoot` 层以基础速率 2 播放片段 5643，樱桃读报的控制器 6997 以基础速率 3 播放片段 5631。两个片段在第 40 帧触发 `AnimShoot`，按基础速率分别相当于动作开始后约 0.333 秒和 0.222 秒。`PeaShooterZ.Awake`（`0x2289620–0x2289630`）从 0.5 至 1.5 秒抽取首轮起手时间，之后 `AttributeEvent`（`0x22896a8–0x22896d4`）每隔 1.5 秒起手，同行无植物也照常计时。`GetBulletDamage`（`0x22898a8–0x22898d0`）将攻击值乘 `0xc901c8` 的系数 0.4 后截断，普通和铁桶豌豆的每发基础伤害均为 20。Lua 在固定步中实现首发抽样、两段出弹和掉头取消，常速樱桃读报在起手后的第 14 个逻辑步出弹。
 
+`Bullet.CheckPlant`（`0x26af96c–0x26af970`）对普通平射检查 `Plant.isShort`。低矮植物跳过这次碰撞，弹丸继续飞行。有效命中调用 `Plant.get_Pumpkin`（`0x26af98c–0x26af9e0`）。同格有非低矮外壳时，伤害转给外壳（`0x26afab0–0x26afabc`）。Lua 的僵尸平射复用低矮标记和同格外壳链。普通、铁桶豌豆各以 20 点伤害命中后方的坚果，土豆坚果、地刺和土豆雷保持原韧性。普通南瓜替内层承伤，地刺南瓜允许平射弹击中内层。 [豌豆射手僵尸](https://wiki.biligame.com/pvzrh/豌豆射手僵尸) · [土豆坚果](https://wiki.biligame.com/pvzrh/土豆坚果) · [地刺南瓜](https://wiki.biligame.com/pvzrh/地刺南瓜) · [命中回归](../tests/zombies.lua)
+
+寒冰高坚果僵尸的 `TallIceNutZ` 继承 `WallNutZombie`，橄榄高坚果僵尸的 `TallNutFootballZ` 经 `BucketNutZ` 继承同一类型。两条继承链均使用直接返回的 `Zombie.AttributeEvent`（`0x22c5ef0`），攻击由接触后的啃咬处理。两类在配表中都有「植物僵尸」标签，Lua 将它们排除出平射行为，保留原有防具和啃咬逻辑。 [寒冰高坚果僵尸](https://wiki.biligame.com/pvzrh/寒冰高坚果僵尸) · [橄榄高坚果僵尸](https://wiki.biligame.com/pvzrh/橄榄高坚果僵尸)
+
+仍待对齐敌方平射对魅惑僵尸的直接命中。原版 `Bullet.OnTriggerEnter2D`（`0x26af7bc–0x26af7fc`）把僵尸交给 `CheckZombie`，`BulletMovement.CanHit`（`0x204df2c–0x204df44`）排除同阵营。测试中让魅惑普僵站在铁桶豌豆与坚果之间，Lua 当前的魅惑普僵保持 270 韧性，坚果扣 20。原版铁豌豆命中魅惑目标另有击退。 [铁桶豌豆射手僵尸](https://wiki.biligame.com/pvzrh/铁桶豌豆射手僵尸)
+
 大嘴花控制器 6475 的 `bite` 基础速率为 1，片段 4156 在第 39 帧执行 `BiteEvent`，第 51 帧执行 `ToChew`。`BiteEvent` 读取起手时保留的引用，普通敌人若已退场、魅惑、濒死或正在撑杆冲刺和跳跃则回到重试。咬不动的巨人以类型 4 结算 40 点伤害（`0x212210c–0x2122130`）。`bite -> idle` 的归一化退出时间为 1。Lua 在第 39 帧检查原目标，吞食成功即计消化时间，咬空或只造成咬伤时在第 60 帧结束本次尝试。
 
 - `Chomper.ChomperSearchZombie`（`0x2121bf4–0x2121c88`）优先检查目标引用指向本株且通过 `CheckZombie` 的僵尸。常规路径（`0x2121ca8–0x2121d8c`）以植物轴点上方 1 Unity 单位为起点，沿查询方向移动半个宽度作为矩形中心，调用 `Physics2D.OverlapBoxAll`。基础宽高均为 2 Unity 单位，宽度从 `ChompRange` 读取。常规候选须同行且通过 `CheckZombie`，按轴点横坐标最小值选取（`0x2121dd8–0x2121e3c`）。Lua 复用战斗碰撞框，并用僵尸实际选中的啃食目标决定优先级。 [Lua 起手入口](../src/battle/world.lua) · [索敌回归](../tests/zombies.lua)

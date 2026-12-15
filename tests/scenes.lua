@@ -2483,8 +2483,8 @@ do
 		and purple_cd > 29.98 and purple_cd <= 30)
 	local picks18, puff18 = late_night_picks(18)
 	eighteenth_battle:enter(app, { adventure_stage = 18, picks = picks18 })
-	-- 第五行后段压力大，优先补上该行的防线。
-	finish_late_night(eighteenth_battle, puff18, nil, { 3, 5, 2, 4, 1 })
+	-- 两条边路缺少相邻火力支援，先布置第一、五行。
+	finish_late_night(eighteenth_battle, puff18, nil, { 1, 5, 3, 2, 4 })
 	check("第 18 关通关解锁睡莲，重启后保留", first_reward(eighteenth_battle) == "LilyPad")
 	Save.reset()
 	check("读档可选睡莲", Save.adventure_cleared() == 18 and Adventure.cards(18)[37].kind == "LilyPad")

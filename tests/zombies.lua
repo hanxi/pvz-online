@@ -74,6 +74,55 @@ do
 end
 
 do
+	for _, kind in ipairs({ "TallIceNutZombie", "TallNutFootballZombie" }) do
+		local w = world_for({ board = Board.of("Night") })
+		local nut = w:place_preplant { id = "WallNut", col = 4, row = 3 }
+		local zombie = w:spawn_zombie(kind, 3)
+		zombie.x = nut.x + w.board.cw
+		for _ = 1, 60 do w:tick(1 / 60) end
+		check(kind .. "接触前没有远程伤害或弹丸", nut.hp == nut.max_hp and #w.projectiles == 0)
+		zombie.x = nut.x + 25
+		for _ = 1, 120 do w:tick(1 / 60) end
+		check(kind .. "接触坚果时仍然啃咬", nut.hp < nut.max_hp and #w.projectiles == 0)
+	end
+end
+
+do
+	local function fire_pea(w, kind)
+		local shooter = w:spawn_zombie(kind, 3)
+		shooter.x = w.board:col_center(8)
+		shooter.shoot_timer, shooter.shoot_windup = 1, 1 / 60
+		w:update_zombies(1 / 60)
+		local shot = w.projectiles[1]
+		for _ = 1, 90 do w:update_projectiles(1 / 60) end
+		return shot and shot.dmg == 20 and #w.projectiles == 0
+	end
+
+	for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie" }) do
+		local w = world_for({ board = Board.of("Day") })
+		local low_nut = w:place_preplant { id = "PotatoNut", col = 6, row = 3 }
+		local spike = w:place_preplant { id = "Caltrop", col = 5, row = 3 }
+		local mine = w:place_preplant { id = "PotatoMine", col = 4, row = 3 }
+		local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+		check(kind .. "的豌豆越过土豆坚果、地刺和土豆雷，命中后方坚果",
+			fire_pea(w, kind) and low_nut.hp == low_nut.max_hp and spike.hp == spike.max_hp
+			and mine.hp == mine.max_hp and nut.hp == nut.max_hp - 20)
+	end
+
+	for _, shell_kind in ipairs({ "Pumpkin", "CaltropPumpkin" }) do
+		local w = world_for({ board = Board.of("Day") })
+		local pot = w:place_preplant { id = "Pot", col = 3, row = 3 }
+		local shell = w:place_preplant { id = shell_kind, col = 3, row = 3 }
+		local nut = w:place_preplant({ id = "WallNut", col = 3, row = 3 }, pot)
+		local damaged, protected = shell, nut
+		if shell_kind == "CaltropPumpkin" then damaged, protected = nut, shell end
+		check(shell_kind .. "按外壳高度决定承伤，和同格植物生成顺序无关",
+			fire_pea(w, "PeaShooterZombie") and shell.on == nut and nut.id > shell.id
+			and damaged.hp == damaged.max_hp - 20 and protected.hp == protected.max_hp)
+	end
+end
+
+do
 	local w = world_for({ board = Board.of("Day") })
 	local nut = w:place_preplant { id = "CherryNut", col = 3, row = 3 }
 	local neighbor = w:place_preplant { id = "SunFlower", col = 3, row = 2 }
@@ -209,9 +258,7 @@ do
 	bucket.x = nut.x + w.board.cw * 0.5
 	local max_hp = bucket.hp
 	local function hit_nut(damage)
-		w.projectiles = { { kind = "zpea", row = 3, x = nut.x + 15, y = nut.y - 60,
-			dmg = damage, dir = -1, zombie_bullet = true } }
-		w:update_projectiles(1 / 60)
+		w:explode_catapult_cherry { kind = "cherry_basketball", row = nut.row, x = nut.x, y = nut.y, dmg = damage }
 	end
 	for _ = 1, 16 * 60 do w:update_plants(1 / 60) end
 	check("土豆坚果接触敌人时保留本体，不当作普通地雷引爆", not nut._removed and bucket.hp == max_hp)

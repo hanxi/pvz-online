@@ -333,7 +333,10 @@ local function has_tag(tags, want)
 end
 
 -- 坚果头的植物僵尸只有啃咬，植物僵尸标签也用于识别防具类。
-local NUT_ZOMBIES = { BucketNutZombie = true, CherryNutZombie = true, IronBalloonZombie = true, SuperPogoZombie = true }
+local NUT_ZOMBIES = {
+	BucketNutZombie = true, CherryNutZombie = true, IronBalloonZombie = true,
+	SuperPogoZombie = true, TallIceNutZombie = true, TallNutFootballZombie = true,
+}
 
 local function project_zombie(id, z)
 	-- 装甲并入血量池：客户端是「先掉装甲再掉本体」，本版先按总量算，

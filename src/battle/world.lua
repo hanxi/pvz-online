@@ -7098,12 +7098,12 @@ function World:update_projectiles(dt)
 			local left = math.min(p.flat_speed and start_x or p.x, p.x)
 			local right = math.max(p.flat_speed and start_x or p.x, p.x)
 			local cherry = p.kind == "cherry"
-			-- 僵尸子弹（植物僵尸）：向左飞，打中该行最靠右的植物
+			-- 平射弹越过低矮植物，命中同行第一个有效目标。
 			local hit
 			for j = 1, (plant_rows[p.row] and plant_rows[p.row].n or 0) do
 				local plant = plant_rows[p.row][j]
 				if plant.hp > 0 and targetable(plant)
-					and (not cherry or not Rules.plants[plant.kind].low_profile)
+					and not Rules.plants[plant.kind].low_profile
 					and left <= plant.x + 26 and right >= plant.x - 26 then
 					if not hit or higher(plant, hit) then
 						hit = plant
@@ -7111,6 +7111,11 @@ function World:update_projectiles(dt)
 				end
 			end
 			if hit then
+				local shell = self:plant_at(hit.col, hit.row)
+				while shell and shell.layer ~= "Pumpkin" do shell = shell.on end
+				if shell and shell.hp > 0 and targetable(shell) and not Rules.plants[shell.kind].low_profile then
+					hit = shell
+				end
 				local exploded = cherry and self:cherry_splash(p, hit)
 				if cherry and hit.kind == "CherryNut" then
 					hit.hp = math.min(hit.max_hp, hit.hp + 200)
