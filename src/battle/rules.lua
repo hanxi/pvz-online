@@ -132,15 +132,27 @@ do
 		ZombieDuck = { -0.360671, 0.837354, 0.682750, 1.825132 },
 	}
 end
+local super_cherry_box = {
+	width = 2.13 * 0.25, height = 3.013503 * 0.25, offset_y = -0.566752 * 0.25,
+}
 Rules.basketball = {
 	flight = 2, reflect_wait = 0.05, gravity = 9.81 * 1.5,
 	-- 两种投篮车使用同一个 shoot 挂点。弹体比解算初速用的挂点高 1 单位。
 	muzzle_x = (3.22 + 0.07) * 0.33, muzzle_y = (5.98 - 0.34) * 0.33,
 	spawn_lift = 1, aim_height = 0.75, ground_height = 0.5,
-	-- 篮球 69124 与爆炸樱桃 63616 的碰撞框尺寸，已乘预制体根缩放。
-	boxes = { basketball = { 0.516, 0.112 }, cherry_basketball = { 0.470, 0.5325 } },
+	-- 碰撞框尺寸和中心偏移按预制体根节点缩放。
+	boxes = {
+		basketball = {
+			width = 2.017507 * 0.4, height = 1.313487 * 0.4,
+			offset_x = -0.0120871 * 0.4, offset_y = -0.0711782 * 0.4,
+		},
+		cherry_basketball = super_cherry_box,
+	},
 }
-Rules.cherry_impact = { radius = 1.5, heal = 200 }
+Rules.cherry_impact = {
+	radius = 1.5, heal = 200, plant_damage = 1000, zombie_damage = 300,
+	plant_hit_dx = -0.5, plant_hit_dy = -0.2, box = super_cherry_box,
+}
 -- 预制体植物碰撞框的中心相对 Shadow，偏移和大小均为 Unity 单位。
 Rules.plant_shadow_boxes = {
 	Pot = { -0.00524, 0.27455, 1.10406, 1.00365 },
@@ -396,7 +408,7 @@ if Units.rebuild() then
 		PeaShooterZombie = { shot_damage = 20, interval = 1.5 },
 		IronPeaZombie = { shot_damage = 80, interval = 1.5 },
 		-- 读报的樱桃爆炸来自子弹，死亡时不执行樱桃坚果僵尸的爆炸。
-		CherryPaperZombie = { shot_damage = 1000, interval = 0.75, elite = true, cherry_bomb = false },
+		CherryPaperZombie = { shot_damage = 300, interval = 0.75, elite = true, cherry_bomb = false },
 	})
 	Rules.plants = Units.plants
 	Rules.zombies = Units.zombies

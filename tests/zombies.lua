@@ -255,28 +255,83 @@ do
 	for _ = 1, 14 do w:tick(1 / 60) end
 	check("樱桃读报怒吼后起手，13 个推进帧内还未出弹", reader.paper_angry and #w.projectiles == 0)
 	w:tick(1 / 60)
-	check("樱桃读报怒吼后发射 1000 伤害的爆炸樱桃", reader.paper_angry and w.projectiles[1]
-		and w.projectiles[1].kind == "cherry" and w.projectiles[1].dmg == 1000)
+	check("樱桃读报怒吼后发射僵尸侧伤害为 300 的爆炸樱桃", reader.paper_angry and w.projectiles[1]
+		and w.projectiles[1].kind == "cherry" and w.projectiles[1].dmg == 300)
 	local first = reader.shoot_timer
 	for _ = 1, 44 do w:tick(1 / 60) end
 	check("樱桃打满 0.75 秒才连发", first > 0 and #w.projectiles == 1)
 	w:tick(1 / 60)
 	check("樱桃读报以 0.75 秒为射击间隔", #w.projectiles == 2)
 	nut.hp = 2500
-	w.projectiles = { { kind = "cherry", row = 3, x = nut.x + 15, y = nut.y - 60, dmg = 1000, dir = -1, zombie_bullet = true } }
+	w.projectiles = {}
+	reader.x = nut.x + 22
+	w:fire_zombie_flat(reader, Rules.zombies.CherryPaperZombie, "cherry")
 	w:update_projectiles(1 / 60)
 	check("命中樱桃坚果回复 200 韧性并隔绝十字溅射", nut.hp == 2700 and neighbor.hp == neighbor.max_hp)
 	w:remove_plant(nut, "shovel")
-	local target = w:place_preplant { id = "PeaShooter", col = 3, row = 3 }
-	w.projectiles = { { kind = "cherry", row = 3, x = target.x + 15, y = target.y - 60,
-		dmg = 1000, dir = -1, zombie_bullet = true } }
+	local target = w:place_preplant { id = "PeaShooter", col = 3, row = 3, hp = 1300 }
+	w:fire_zombie_flat(reader, Rules.zombies.CherryPaperZombie, "cherry")
 	w:update_projectiles(1 / 60)
-	check("命中普通植物使目标和邻格同时受伤", target._removed and neighbor._removed)
+	check("普通植物直击扣 1000，十字邻格一起承伤", target.hp == 300 and neighbor._removed)
 	local adjacent = w:place_preplant { id = "WallNut", col = 7, row = 3 }
 	reader.x = adjacent.x + 25
 	w.projectiles = { { kind = "pea", row = 3, x = reader.x - 12, y = reader.y - 45, dmg = reader.hp } }
 	w:update_projectiles(1 / 60)
 	check("樱桃读报阵亡时附近植物不受爆炸伤害", reader.state == "die" and adjacent.hp == adjacent.max_hp)
+end
+
+do
+	local w = world_for({ board = Board.of("Day"), hp_mult = 2 })
+	local reader = w:spawn_zombie("CherryPaperZombie", 3)
+	reader.x = w.board:col_center(8)
+	local door = w:spawn_zombie("DoorZombie", 3)
+	door.x, door.charmed = w.board:col_center(5), true
+	local nearby = w:spawn_zombie("NormalZombie", 3)
+	nearby.x, nearby.charmed = door.x - 40, true
+	local resistant = w:spawn_zombie("CherryNutZombie", 3)
+	resistant.x, resistant.charmed = door.x - 55, true
+	local same_team = w:spawn_zombie("NormalZombie", 3)
+	same_team.x = door.x + 55
+	local plant = w:place_preplant { id = "WallNut", col = 5, row = 4 }
+	local distant_plant = w:place_preplant { id = "WallNut", col = 2, row = 3 }
+	local armor, body = door.armor2_hp, door.hp - door.armor2_hp
+	w:fire_zombie_flat(reader, Rules.zombies.CherryPaperZombie, "cherry")
+	w:update_projectiles(1.8)
+	check("命中魅惑铁门引爆，门板和本体各扣 300 韧性",
+		#w.projectiles == 0 and door.armor2_hp == armor - 300 and door.hp - door.armor2_hp == body - 300)
+	check("敌方圆形爆炸只伤对立僵尸和爆圈内的植物",
+		nearby.hp == nearby.max_hp - 300 and same_team.hp == same_team.max_hp
+		and plant.hp == plant.max_hp - 1000 and distant_plant.hp == distant_plant.max_hp)
+	check("樱桃坚果僵尸承受一半的爆炸樱桃伤害", resistant.hp == resistant.max_hp - 150)
+end
+
+do
+	local w = world_for({ board = Board.of("Night"), hp_mult = 2 })
+	local reader = w:spawn_zombie("CherryPaperZombie", 3)
+	reader.x, reader.charmed, reader.paper_angry = w.board:col_center(2), true, true
+	reader.shoot_timer = 0
+	local friend = w:spawn_zombie("NormalZombie", 3)
+	friend.x, friend.charmed, friend.freeze_timer = w.board:col_center(4), true, 5
+	local enemy = w:spawn_zombie("NormalZombie", 3)
+	enemy.x, enemy.freeze_timer = w.board:col_center(6), 5
+	local neighbor = w:spawn_zombie("NormalZombie", 4)
+	neighbor.x, neighbor.freeze_timer = enemy.x - 28, 5
+	local resistant = w:spawn_zombie("CherryNutZombie", 4)
+	resistant.x, resistant.freeze_timer = neighbor.x, 5
+	local nut = w:place_preplant { id = "WallNut", col = 5, row = 3 }
+	local cherry_nut = w:place_preplant { id = "CherryNut", col = 6, row = 3 }
+	cherry_nut.hp = cherry_nut.max_hp - 400
+	for _ = 1, 14 do w:update_zombies(1 / 60) end
+	check("魅惑樱桃读报仍走同一出弹延迟", #w.projectiles == 0)
+	w:update_zombies(1 / 60)
+	local shot = w.projectiles[1]
+	check("魅惑樱桃读报朝右发射己方樱桃", shot and shot.dmg == 300 and shot.dir == 1 and not shot.zombie_bullet)
+	w:update_projectiles(2)
+	check("己方樱桃伤害直击敌人和圈内邻行敌人，各扣 300",
+		#w.projectiles == 0 and enemy.hp == enemy.max_hp - 300 and neighbor.hp == neighbor.max_hp - 300)
+	check("未被魅惑的樱桃坚果僵尸也只扣 150", resistant.hp == resistant.max_hp - 150)
+	check("己方樱桃越过同阵营僵尸和防线，并给爆圈内的樱桃坚果回复 200",
+		friend.hp == friend.max_hp and nut.hp == nut.max_hp and cherry_nut.hp == cherry_nut.max_hp - 200)
 end
 
 do
@@ -370,7 +425,7 @@ do
 	bucket.x = nut.x + w.board.cw * 0.5
 	local max_hp = bucket.hp
 	local function hit_nut(damage)
-		w:explode_catapult_cherry { kind = "cherry_basketball", row = nut.row, x = nut.x, y = nut.y, dmg = damage }
+		w:explode_super_cherry { kind = "cherry_basketball", row = nut.row, x = nut.x, y = nut.y, dmg = damage }
 	end
 	for _ = 1, 16 * 60 do w:update_plants(1 / 60) end
 	check("土豆坚果接触敌人时保留本体，不当作普通地雷引爆", not nut._removed and bucket.hp == max_hp)

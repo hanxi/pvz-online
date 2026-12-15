@@ -132,8 +132,9 @@ for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie", "CherryPaperZombie"
 	H.check(kind .. " 进入濒死后的出弹时点不生成第二发", shooter.headless and shooter.state ~= "die"
 		and #w.projectiles == 1 and w.projectiles[1] == shot and not H.has_event(w, "zombie_shoot"))
 	for _ = 1, 180 do w:update_projectiles(1 / 60) end
+	local plant_damage = kind == "CherryPaperZombie" and 1000 or shot and shot.dmg
 	H.check(kind .. " 掉头前发出的子弹仍能击中植物", #w.projectiles == 0 and shot
-		and wall.hp == wall.max_hp - shot.dmg)
+		and wall.hp == wall.max_hp - plant_damage)
 end
 
 H.section("直线射手索敌")
@@ -2386,7 +2387,7 @@ do
 		and truck.basketballs == 20 and #w.projectiles == 0 and truck.x == new_stop_x)
 	step_catapult(w, 1)
 	H.check("第五发之后改为爆炸樱桃", truck.basketballs == 19
-		and w.projectiles[1] and w.projectiles[1].kind == "cherry_basketball")
+		and w.projectiles[1] and w.projectiles[1].kind == "cherry_basketball" and w.projectiles[1].dmg == 60)
 	w:update_projectiles(3.4)
 	H.check("保护伞扣 100，十字范围植物未受伤",
 		umbrella.hp == umbrella.max_hp - 100 and nut.hp == nut.max_hp and nearby.hp == nearby.max_hp)
@@ -2464,10 +2465,25 @@ do
 	local w = H.world({ scene = "Roof" })
 	local lower_left = w:place_preplant { id = "Jalapeno", col = 2, row = 4 }
 	local lower_right = w:place_preplant { id = "Jalapeno", col = 4, row = 4 }
-	w:explode_catapult_cherry({ kind = "cherry_basketball", dmg = 1000, row = 3,
+	w:explode_super_cherry({ kind = "cherry_basketball", dmg = 1000, row = 3,
 		x = w.board:col_center(3), y = w.board:row_bottom(3) - 0.5 * w.board.ch / 1.45 })
 	H.check("屋顶坡度使两个斜邻格的空地爆炸判定不同",
 		lower_left.hp == lower_left.max_hp and lower_right._removed)
+end
+
+do
+	local w = H.world({ scene = "Day", hp_mult = 2 })
+	local plant = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local truck = assert(w:spawn_zombie("CherryCatapultZombie", 3))
+	truck.x, truck.basketballs = w.board:col_center(w.board.cols), 20
+	step_catapult(w, 64)
+	local shot = assert(w.projectiles[1])
+	w:remove_plant(plant, "shovel")
+	local ally = z(w, "NormalZombie", 3, 3)
+	ally.x, ally.charmed = ally.x + w.board.cw * 0.12, true
+	w:update_projectiles(3)
+	H.check("爆破篮球在落地前打中魅惑僵尸，对其造成 60 伤害",
+		#w.projectiles == 0 and shot.y < ally.y - w.board.ch / 2 and ally.hp == ally.max_hp - 60)
 end
 
 do

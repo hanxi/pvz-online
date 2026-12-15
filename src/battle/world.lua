@@ -2448,7 +2448,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if World.scholar_protected(zombie) then
 		bypass_second = false
 	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom"
-		or reason == "melon" or reason == "melon_splash" then
+		or reason == "melon" or reason == "melon_splash" or reason == "super_cherry" then
 		-- 二类护甲和后方的本体路径分别接收完整伤害。
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
 		bypass_second = bypass_second or reason == "mine"
@@ -5953,8 +5953,8 @@ do
 			dy = math.max(0, math.abs(dy - box[2]) - box[4] / 2)
 		elseif Rules.basketball.boxes[shot.kind] then
 			local box = Rules.basketball.boxes[shot.kind]
-			dx = math.max(0, math.abs(dx) - box[1] / 2)
-			dy = math.max(0, math.abs(dy) - box[2] / 2)
+			dx = math.max(0, math.abs(dx + (box.offset_x or 0)) - box.width / 2)
+			dy = math.max(0, math.abs(dy - box.offset_y) - box.height / 2)
 		elseif shot.kind == "pea" or shot.kind == "zpea" then
 			dx = math.max(0, math.abs(dx) - 0.2)
 			dy = math.max(0, math.abs(dy) - 0.2)
@@ -6381,33 +6381,47 @@ end
 
 do
 	local spec = Rules.cherry_impact
-	local healing_shells = { CherryPumpkin = true, CherryUltimatePumpkin = true, BigPumpkin = true }
+	local cherry_healing = {
+		CherryNut = true, CherryPumpkin = true, CherryUltimatePumpkin = true, BigPumpkin = true,
+	}
 
 	local function hit(self, plant, damage)
 		local def = Rules.plants[plant.kind]
 		if not targetable(plant, true) or plant.hp <= 0 or def.air or def.caltrop then return end
-		if plant.kind == "CherryNut" or healing_shells[plant.kind] then
+		if cherry_healing[plant.kind] then
 			plant.hp = math.min(plant.max_hp, plant.hp + spec.heal)
 			return
 		end
 		local shell = self:plant_at(plant.col, plant.row)
 		while shell and shell.layer ~= "Pumpkin" do shell = shell.on end
-		if shell and healing_shells[shell.kind] then return end
+		if shell and cherry_healing[shell.kind] then return end
 		damage_plant(self, plant, plant.kind == MACHINE_NUT and damage // 2 or damage, "zombie_damage")
 		return plant.hp <= 0
 	end
 
-	function World:explode_catapult_cherry(p, target)
+	function World:explode_super_cherry(p, target, row)
 		local board = self.board
 		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
-		local y = board:physics_y(p.x, p.y)
+		local x = p.x
+		local y = p.contact_y or board:physics_y(x, p.y)
+		local enemy = p.zombie_bullet or p.kind == "cherry_basketball"
+		local plant_damage = p.super_cherry and spec.plant_damage or p.dmg
+		local zombie_damage = p.super_cherry and p.dmg or spec.zombie_damage
+		local splash = true
 		local nearby = {}
+		row = row or p.row
 		if target then
 			local def = Rules.plants[target.kind]
-			-- 直击先结算主目标。坚果和南瓜在普通难度吸收这次溅射。
-			if hit(self, target, p.dmg) then self:remove_plant(target, "zombie_damage") end
-			if target.layer ~= "Pumpkin" and not def.big_nut and target.kind ~= "Firecracker"
-				and target.kind ~= "CherryJalapeno" and (not def.nut or self.level.difficulty == 5) then
+			x, y, row = x + spec.plant_hit_dx / ux, y - spec.plant_hit_dy / uy, target.row
+			splash = target.layer ~= "Pumpkin" and not def.big_nut and target.kind ~= "Firecracker"
+				and target.kind ~= "CherryJalapeno" and (not def.nut or self.level.difficulty == 5)
+			if hit(self, target, plant_damage) then
+				if p.owner and target.kind ~= "HypnoShroom" and def.effect == "charm" then
+					charm_zombie(self, p.owner)
+				end
+				self:remove_plant(target, "zombie_damage")
+			end
+			if splash then
 				for _, plant in ipairs(self.plants) do
 					if math.abs(plant.col - target.col) + math.abs(plant.row - target.row) == 1 then
 						nearby[#nearby + 1] = plant
@@ -6415,23 +6429,38 @@ do
 				end
 			end
 		else
-			-- 落地路径没有主目标，按实际地面高度做圆与碰撞框的查询。
+			-- 己方爆炸只作用于可吸收樱桃的植株。敌方爆炸还伤及圈内其他植株。
 			for _, plant in ipairs(self.plants) do
-				if math.abs(plant.row - p.row) <= 1 then
-					local box = Rules.plant_shadow_boxes[plant.kind] or GENERIC_PLANT_BOX
-					local dx = math.max(0, math.abs((p.x - plant.x) * ux - box[1]) - box[3] / 2)
-					local dy = math.max(0, math.abs((y - board:physics_y(plant.x, plant.y)) * uy + box[2]) - box[4] / 2)
-					if dx * dx + dy * dy <= spec.radius ^ 2 then nearby[#nearby + 1] = plant end
+				if (enemy or cherry_healing[plant.kind]) and math.abs(plant.row - row) <= 1 then
+					local cx, cy, hw, hh = self:plant_collision_box(plant)
+					if circle_overlaps_box(x, y, ux, uy, spec.radius ^ 2, cx, cy, hw, hh) then
+						nearby[#nearby + 1] = plant
+					end
 				end
 			end
 		end
 		-- 同一次爆炸先结算每一层伤害，再拆除被炸毁的花盆和载荷。
 		local dead = {}
 		for _, plant in ipairs(nearby) do
-			if hit(self, plant, p.dmg) then dead[#dead + 1] = plant end
+			if hit(self, plant, plant_damage) then dead[#dead + 1] = plant end
 		end
 		for _, plant in ipairs(dead) do self:remove_plant(plant, "zombie_damage") end
-		emit(self, { type = "explode", kind = p.kind, x = p.x, y = p.y })
+
+		if splash then
+			for i = 1, #self.zombies do
+				local zombie = self.zombies[i]
+				if math.abs(zombie.row - row) <= 1 and flat_target(self, zombie, true, enemy)
+					and not zombie.flying and not zombie.big_jump_vy and not zombie.bungi_timer then
+					local cx, cy, hw, hh = self:zombie_collision_box(zombie)
+					if circle_overlaps_box(x, y, ux, uy, spec.radius ^ 2, cx, cy, hw, hh) then
+						local damage = zombie.kind == "CherryNutZombie" and zombie_damage // 2 or zombie_damage
+						damage_zombie(self, zombie, damage, "super_cherry", true)
+					end
+				end
+			end
+		end
+		emit(self, { type = (splash or p.kind == "cherry_basketball") and "explode" or "hit",
+			kind = p.kind, x = p.x, y = p.y })
 	end
 end
 
@@ -6451,7 +6480,7 @@ local function basketball_impact(self, p, target)
 		return true
 	end
 	if cherry then
-		self:explode_catapult_cherry(p, target)
+		self:explode_super_cherry(p, target)
 		return
 	end
 	if target then
@@ -6459,31 +6488,6 @@ local function basketball_impact(self, p, target)
 		if target.hp <= 0 then self:remove_plant(target, "zombie_damage") end
 		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 	end
-end
-
-function World:cherry_splash(projectile, target)
-	local def = Rules.plants[target.kind]
-	if target.layer == "Pumpkin" or def.nut and (self.level.difficulty or 2) <= 4 then
-		return
-	end
-	for _, offset in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do
-		local plant = self:plant_at(target.col + offset[1], target.row + offset[2])
-		if plant then
-			if plant.kind == "CherryNut" then
-				plant.hp = math.min(plant.max_hp, plant.hp + 200)
-			else
-				damage_plant(self, plant, projectile.dmg, "zombie_damage")
-				if plant.hp <= 0 then self:remove_plant(plant, "zombie_damage") end
-			end
-		end
-	end
-	for _, zombie in ipairs(self.zombies) do
-		if zombie.charmed and in_circle(self, target, zombie, 1) then
-			damage_zombie(self, zombie, 300, "cherry")
-		end
-	end
-	emit(self, { type = "explode", kind = projectile.kind, x = projectile.x, y = projectile.y })
-	return true
 end
 
 function World:update_reflected_basketball(p, dt)
@@ -6738,6 +6742,8 @@ do
 		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
 		local gravity = rules.gravity / uy
 		local box = rules.boxes[p.kind]
+		local offset_x, offset_y = (box.offset_x or 0) / ux, -box.offset_y / uy
+		local half_width, half_height = box.width / (2 * ux), box.height / (2 * uy)
 		local ground = board:row_bottom(p.row) - rules.ground_height / uy
 		while dt > 1e-9 do
 			local step = math.min(dt, 1 / 60)
@@ -6756,10 +6762,24 @@ do
 				local def = Rules.plants[plant.kind]
 				if targetable(plant, true) and plant.hp > 0 and not def.air and not def.caltrop then
 					local cx, cy, hw, hh = self:plant_collision_box(plant)
-					local contact = contact_fraction(x, y, to_x, to_y, cx, cy,
-						hw + box[1] / (2 * ux), hh + box[2] / (2 * uy))
+					local contact = contact_fraction(x + offset_x, y + offset_y, to_x + offset_x, to_y + offset_y,
+						cx, cy, hw + half_width, hh + half_height)
 					if contact and (contact < fraction or contact == fraction and not hit) then
 						fraction, landed, hit = contact, false, plant
+					end
+				end
+			end
+			local hit_zombie
+			if p.super_cherry then
+				for _, zombie in ipairs(self.zombies) do
+					if zombie.row == p.row and zombie.hp > 0 and flat_target(self, zombie, false, true)
+						and not zombie.big_jump_vy and not zombie.bungi_timer then
+						local cx, cy, hw, hh = self:zombie_collision_box(zombie)
+						local contact = contact_fraction(x + offset_x, y + offset_y, to_x + offset_x, to_y + offset_y,
+							cx, cy, hw + half_width, hh + half_height)
+						if contact and (contact < fraction or contact == fraction and not hit and not hit_zombie) then
+							fraction, landed, hit, hit_zombie = contact, false, nil, zombie
+						end
 					end
 				end
 			end
@@ -6767,6 +6787,10 @@ do
 			p.x = x + (to_x - x) * fraction
 			p.y = y + (to_y - y) * fraction - board:physics_y(p.x, 0)
 			p.vy = p.vy + gravity * elapsed
+			if hit_zombie then
+				self:explode_super_cherry(p, nil, hit_zombie.row)
+				return true
+			end
 			if landed or hit then
 				if basketball_impact(self, p, hit) then
 					return self:update_reflected_basketball(p, dt - elapsed)
@@ -7094,13 +7118,16 @@ function World:update_projectiles(dt)
 				or p.y < self.board.top - 80 or p.y > self.board.bottom + 80 then
 				table.remove(self.projectiles, i)
 			end
-		elseif p.zombie_bullet or p.zombie_pea then
+		elseif p.zombie_bullet or p.zombie_pea or p.super_cherry then
 			local start_x = p.x
 			local landed
 			if p.roof_height then
 				p.x, landed = advance_roof_pea(self.board, p, dir, dt)
 				if p.x == start_x then
-					if landed then table.remove(self.projectiles, i) end
+					if landed then
+						if p.super_cherry then self:explode_super_cherry(p) end
+						table.remove(self.projectiles, i)
+					end
 					goto next_projectile
 				end
 			else
@@ -7124,14 +7151,15 @@ function World:update_projectiles(dt)
 				end
 			end
 			local pea = p.zombie_pea and Rules.zombie_peas[p.zombie_pea]
-			if pea then
+			local box = pea or p.super_cherry and Rules.cherry_impact.box
+			if box then
 				local board = self.board
 				local unit = board.cw / 1.35
 				local vertical_unit = board.ch / board:unity_row_height()
-				local half_width = pea.width * unit / 2
-				local half_height = pea.height * vertical_unit / 2
-				local offset_x = (pea.offset_x or 0) * unit
-				local bullet_y = p.contact_y - (pea.offset_y or 0) * vertical_unit
+				local half_width = box.width * unit / 2
+				local half_height = box.height * vertical_unit / 2
+				local offset_x = (box.offset_x or 0) * unit
+				local bullet_y = p.contact_y - (box.offset_y or 0) * vertical_unit
 				local target, edge
 				local first_plant_edge = hit_edge or math.huge
 				for _, z in ipairs(self.zombies) do
@@ -7149,6 +7177,11 @@ function World:update_projectiles(dt)
 				end
 				if target then
 					p.x = dir * math.max(start_x * dir, edge)
+					if p.super_cherry then
+						self:explode_super_cherry(p, nil, target.row)
+						table.remove(self.projectiles, i)
+						goto next_projectile
+					end
 					-- 二类防具先结算。铁豌豆额外造成等于该防具剩余韧性的伤害。
 					local damage = p.dmg + (pea.knockback and target.armor2_hp or 0)
 					damage_zombie(self, target, damage, "zombie_damage", false, p)
@@ -7169,13 +7202,14 @@ function World:update_projectiles(dt)
 				if shell and shell.hp > 0 and targetable(shell) and not Rules.plants[shell.kind].low_profile then
 					hit = shell
 				end
-				local exploded = cherry and self:cherry_splash(p, hit)
-				if cherry and hit.kind == "CherryNut" then
-					hit.hp = math.min(hit.max_hp, hit.hp + 200)
-				else
-					damage_plant(self, hit, p.dmg, "zombie_damage")
+				if cherry then
+					p.x = dir * math.max(start_x * dir, hit_edge)
+					self:explode_super_cherry(p, hit)
+					table.remove(self.projectiles, i)
+					goto next_projectile
 				end
-				if not exploded then emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y }) end
+				damage_plant(self, hit, p.dmg, "zombie_damage")
+				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 				if hit.hp <= 0 then
 					emit(self, { type = "plant_eaten", kind = hit.kind, x = hit.x, y = hit.y })
 					-- 魅惑陷阱：被子弹打掉时也要翻转开火者
@@ -7189,6 +7223,7 @@ function World:update_projectiles(dt)
 				end
 				table.remove(self.projectiles, i)
 			elseif landed or p.x < self.board.left - 80 or p.x > self.board.right + 80 and dir > 0 then
+				if landed and p.super_cherry then self:explode_super_cherry(p) end
 				table.remove(self.projectiles, i)
 			end
 		else
@@ -7629,7 +7664,7 @@ local function launch_catapult(self, zombie, target, cherry)
 	local aim_y = board:physics_y(target.x, target.y) - rules.aim_height / uy
 	self.projectiles[#self.projectiles + 1] = {
 		id = self.next_id, kind = cherry and "cherry_basketball" or "basketball", row = zombie.row,
-		dmg = cherry and 1000 or 60,
+		dmg = 60, super_cherry = cherry or nil,
 		x = x, y = muzzle_y - rules.spawn_lift / uy - board:physics_y(x, 0),
 		vx = (target.x - x) / rules.flight,
 		vy = ((aim_y - muzzle_y) / rules.flight) - rules.gravity * rules.flight / (2 * uy),
@@ -8299,9 +8334,10 @@ end
 function World:fire_zombie_flat(zombie, def, kind)
 	local board = self.board
 	local pea = Rules.zombie_peas[zombie.kind] and zombie.kind
-	local dir = pea and (zombie.charmed or zombie.moving_right) and 1 or -1
-	local x = zombie.x + 18 * dir + (dir == 1 and 0.4 * board.cw / 1.35 or 0)
-	local y = zombie.y - 60
+	local cherry = kind == "cherry"
+	local dir = (pea or cherry) and (zombie.charmed or zombie.moving_right) and 1 or -1
+	local x = zombie.x + 18 * dir + (cherry and 0.1 or dir == 1 and 0.4 or 0) * board.cw / 1.35
+	local y = zombie.y - 60 + (cherry and 0.1 * board.ch / board:unity_row_height() or 0)
 	self.projectiles[#self.projectiles + 1] = {
 		id = self.next_id,
 		kind = kind,
@@ -8312,8 +8348,9 @@ function World:fire_zombie_flat(zombie, def, kind)
 		dir = dir,
 		flat_speed = Rules.zombie_shoot_timing[zombie.kind] and board.cw * Rules.flat_pea_speed_cells or nil,
 		zombie_pea = pea,
-		contact_y = pea and board:physics_y(x, y) or nil,
-		roof_height = pea and dir == 1 and board.key == "Roof" and Rules.roof_pea.height or nil,
+		super_cherry = cherry or nil,
+		contact_y = (pea or cherry) and board:physics_y(x, y) or nil,
+		roof_height = (pea or cherry) and dir == 1 and board.key == "Roof" and Rules.roof_pea.height or nil,
 		owner = zombie,
 		zombie_bullet = not zombie.charmed,
 	}
@@ -8611,11 +8648,11 @@ function World:update_zombies(dt)
 					local rows = z.charmed and duel_rows or plant_rows
 					self:try_kirov_drop(z, rows[z.row], dt * cold * (self.level.speed_mult or 1))
 				end
-				-- 豌豆僵尸的射击层和近战动作独立。发射时读取阵营和朝向。
-				if Rules.zombie_peas[z.kind] and not z.headless then
+				-- 平射动画和近战动作独立。发射时读取阵营和朝向。
+				if (Rules.zombie_peas[z.kind] or cherry_paper and z.paper_angry) and not z.headless then
 					local shot_dt = dt * cold
-					if self:zombie_shot_ready(z, def, shot_dt, shot_dt) then
-						self:fire_zombie_flat(z, def, "zpea")
+					if self:zombie_shot_ready(z, def, shot_dt, cherry_paper and dt or shot_dt) then
+						self:fire_zombie_flat(z, def, cherry_paper and "cherry" or "zpea")
 					end
 				end
 				local target = not throwing_giant and z.kind ~= "KirovZombie"
@@ -8730,19 +8767,12 @@ function World:update_zombies(dt)
 						end
 					end
 					-- 植物僵尸：边走边朝左开火（与行走/啃咬独立，所以被坚果墙挡住时也能隔墙打）
-					if def.shooter and not Rules.zombie_peas[z.kind] and (not cherry_paper or z.paper_angry)
+					if def.shooter and not Rules.zombie_peas[z.kind] and not cherry_paper
 						and not (z.headless and Rules.zombie_shooting_needs_head[z.kind]) then
-						local fire
-						if cherry_paper then
-							fire = self:zombie_shot_ready(z, def, dt * cold, dt)
-						else
-							z.shoot_timer = z.shoot_timer - dt
-							if z.shoot_timer <= 1e-9 and find_shoot_target(self, z, plant_rows) then
-								fire, z.shoot_timer = true, (def.interval or 1.4) / cold
-							end
-						end
-						if fire then
-							self:fire_zombie_flat(z, def, cherry_paper and "cherry" or "zpea")
+						z.shoot_timer = z.shoot_timer - dt
+						if z.shoot_timer <= 1e-9 and find_shoot_target(self, z, plant_rows) then
+							z.shoot_timer = (def.interval or 1.4) / cold
+							self:fire_zombie_flat(z, def, "zpea")
 						end
 					end
 					local bites
@@ -9566,6 +9596,11 @@ function World:hash()
 			mix(code_of(p.zombie_pea))
 			mix(p.zombie_bullet and 1 or 0)
 			mix(p.dir)
+			mix(q(p.dmg))
+		end
+		if p.super_cherry then
+			mix(p.zombie_bullet and 1 or 0)
+			mix(p.dir or 0)
 			mix(q(p.dmg))
 		end
 		if p.roof_height then
