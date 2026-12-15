@@ -2095,6 +2095,10 @@ do
 	H.check("三叉戟从四列外开始索敌并瞄准南瓜内的坚果",
 		shot and shot.kind == "trident" and shot.trident_target == protected and shot.travel == 1.5)
 	if shot then
+		local ux, uy = 1.35 / w.board.cw, w.board:unity_row_height() / w.board.ch
+		H.near("三叉戟离手点位于僵尸轴点左侧 1.41559 Unity 单位", (shot.x - zombie.x) * ux, -1.41559, 1e-5)
+		H.near("三叉戟离手点位于僵尸轴点上方 2.84309 Unity 单位", (zombie.y - shot.y) * uy, 2.84309, 1e-5)
+		H.near("三叉戟以轴点上方 0.5 和 1.5 秒解算瞄准初速", shot.vy, (0.5 - 2.84309) / 1.5 + 14.715 * 0.75, 1e-5)
 		protected.hp = 1255
 		for _ = 1, 60 do w:update_projectiles(1 / 60) end
 		H.eq("三叉戟在飞行中不提前扣血", protected.hp, 1255)
@@ -2107,6 +2111,15 @@ do
 	H.near("投掷后以每秒 0.08 格步行", frozen_x - zombie.x, w.board.cw * 0.08 / 60)
 	for _ = 1, 600 do w:update_zombies(1 / 60) end
 	H.check("三叉戟僵尸在失去武器后不再次投掷", not w.projectiles[1] and zombie.trident_spent)
+end
+
+do
+	local w = H.world { scene = "Roof", pre = { { id = "WallNut", col = 5, row = 3 } } }
+	local zombie = z(w, "DrownZombie", 3, 9)
+	zombie.trident_delay = 0
+	for _ = 1, 42 do w:update_zombies(1 / 60) end
+	local shot = w.projectiles[1]
+	H.near("三叉戟瞄准屋顶目标时以物理坡度计算初速", shot and shot.vy, 9.14219, 1e-5)
 end
 
 do
@@ -2125,6 +2138,43 @@ do
 end
 
 do
+	local previous = Rules.plants.RedEmeraldUmbrella
+	Rules.plants.RedEmeraldUmbrella = previous or { hp = 4000, dmg = 80, umbrella = true }
+	local w = H.world { scene = "Pool", pre = { { id = "RedEmeraldUmbrella", col = 5, row = 2 } } }
+	local umbrella = w:plant_at(5, 2)
+	local zombie = z(w, "DrownZombie", 2, 9)
+	zombie.trident_delay = 0
+	for _ = 1, 42 do w:update_zombies(1 / 60) end
+	w:update_projectiles(1.5)
+	H.check("红宝石伞先受四分之一叉伤，再应用自身减伤", hp_lost(umbrella) == 20 and umbrella.wet_until == 5)
+	Rules.plants.RedEmeraldUmbrella = previous
+end
+
+for _, row in ipairs({ 2, 3 }) do
+	local w = H.world { scene = "Pool" }
+	local zombie = z(w, "DrownZombie", row, 9)
+	w:launch_trident(zombie)
+	local shot = assert(w.projectiles[1])
+	local ux, uy = 1.35 / w.board.cw, w.board:unity_row_height() / w.board.ch
+	local x, y = shot.x, shot.y
+	w:update_projectiles(1 / 60)
+	H.check("第一帧还不足一个 0.02 秒物理步", shot.x == x and shot.y == y)
+	w:update_projectiles(1 / 60)
+	H.near("无目标投掷每秒向左 10 单位", (shot.x - x) * ux, -0.2)
+	H.near("无目标投掷从 5 向上初速扣除一物理步重力", (y - shot.y) * uy, (5 - 10 * 0.02) * 0.02)
+	w:update_projectiles(2 - 2 / 60)
+	if row == 2 then
+		H.check("落在干地的普通叉停住并保留到寿命结束", w.projectiles[1] == shot and shot.trident_landed)
+		w:update_projectiles(1)
+		H.eq("恰满 3 秒时普通叉仍在场", w.projectiles[1], shot)
+		w:update_projectiles(1 / 60)
+		H.eq("超过 3 秒后移除普通叉", #w.projectiles, 0)
+	else
+		H.eq("触及水路地面立即回收普通叉", #w.projectiles, 0)
+	end
+end
+
+do
 	local w = H.world({ scene = "Pool", pre = { { id = "WallNut", col = 5, row = 2 } } })
 	local target = w:plant_at(5, 2)
 	local zombie = z(w, "DrownZombie", 2, 9)
@@ -2138,6 +2188,37 @@ do
 end
 
 do
+	local w = H.world { scene = "Pool", pre = { { id = "WallNut", col = 5, row = 2 } } }
+	local target = w:plant_at(5, 2)
+	local zombie = z(w, "DrownZombie", 2, 9)
+	zombie.trident_delay = 0
+	for _ = 1, 42 do w:update_zombies(1 / 60) end
+	assert(w:move_plant(5, 2, 6, 2))
+	local replacement = w:place_preplant { id = "PeaShooter", col = 5, row = 2 }
+	w:update_projectiles(1.5)
+	H.check("在场的目标挪走后继续飞原轨迹，越过瞄准时点也不伤顶替植株",
+		#w.projectiles == 1 and not w.projectiles[1].trident_landed
+		and hp_lost(target) == 0 and hp_lost(replacement) == 0)
+	w:update_projectiles(0.2)
+	H.check("挪走目标后的弹体在原轨迹末端落地", w.projectiles[1] and w.projectiles[1].trident_landed)
+end
+
+do
+	local w = H.world { scene = "Pool", pre = { { id = "WallNut", col = 3, row = 2 } } }
+	local zombie = z(w, "DrownZombie", 2, 9)
+	zombie.trident_delay = 0
+	for _ = 1, 42 do w:update_zombies(1 / 60) end
+	local shot = assert(w.projectiles[1])
+	w:remove_plant(w:plant_at(3, 2))
+	local tall = w:place_preplant { id = "TallNut", col = 4, row = 2 }
+	for _ = 1, 86 do w:update_projectiles(1 / 60) end
+	H.eq("旋转的叉身进入高坚果碰撞框前不会扣血", hp_lost(tall), 0)
+	w:update_projectiles(1 / 60)
+	H.check("叉身接触高坚果时，弹体轴点仍在一 Unity 单位之外",
+		#w.projectiles == 0 and hp_lost(tall) == tall.max_hp // 5 and (tall.x - shot.x) * 1.35 / w.board.cw > 1)
+end
+
+do
 	local w = H.world({ scene = "Pool", pre = {
 		{ id = "PeaShooter", col = 5, row = 2 }, { id = "Caltrop", col = 7, row = 2 },
 	} })
@@ -2145,7 +2226,11 @@ do
 	zombie.trident_delay = 9
 	w:update_zombies(1 / 60)
 	H.check("踩到地刺不触发提前投掷", zombie.state == "walk" and #w.projectiles == 0)
-	zombie.x = w.board:col_center(5) + 10
+	local unit = w.board.cw / 1.35
+	zombie.x = w.board:col_center(5) + 1.05 * unit
+	w:update_zombies(1 / 60)
+	H.eq("植物碰撞框之外不提前投掷", zombie.state, "walk")
+	zombie.x = w.board:col_center(5) + 0.85 * unit
 	w:update_zombies(1 / 60)
 	H.check("碰到普通植物提前投掷", zombie.state == "throw")
 	for _ = 1, 41 do w:update_zombies(1 / 60) end

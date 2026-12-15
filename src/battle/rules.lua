@@ -314,7 +314,13 @@ Rules.spike_shell_damage = 500
 -- 冒险数值来自配表，美术缺失时沿用当前项目中已装载的同类骨架。
 Rules.plant_art_fallback = { CaltropPumpkin = "Pumpkin", IceSpikeRock = "SpikeRock" }
 Rules.snorkel_bites = { 40 / 60, 90 / 60 }
-Rules.trident = { release = 41 / 60, gravity = 9.81, row_height = 1.56 }
+Rules.trident = {
+	release = 41 / 60, aim_time = 1.5, aim_height = 0.5, lifetime = 3,
+	aimed_gravity = 9.81 * 1.5, free_gravity = 10, free_vx = -10, free_vy = 5,
+	-- 第 41 帧 Shoot 相对 Shadow 的坐标，以及乘根节点缩放后的弹体碰撞框。
+	muzzle_x = -1.41559, muzzle_y = 2.84309,
+	box_x = 0.84519, box_y = 0.10191, half_width = 1.61825 / 2, half_height = 1.02215 / 2,
+}
 Rules.scholar = { roar = 115 / 60, bite_event = 65 / 60, bite_clip = 2, reading_rate = 2, angry_rate = 6 }
 Rules.jackbox = { open = 65 / 60, anim_rate = 2 }
 Rules.balloon_fall = { rate = 0.8, duration = 75 / 60 }

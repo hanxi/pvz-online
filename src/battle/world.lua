@@ -6543,32 +6543,30 @@ function World:update_reflected_basketball(p, dt)
 end
 
 do
+	local rules = Rules.trident
+
 	local function trident_targetable(plant)
 		local def = Rules.plants[plant.kind]
 		return plant.hp > 0 and targetable(plant, true) and not def.air and plant.layer ~= "Pumpkin"
 			and plant.layer ~= "Pot"
 	end
 
-	function World:hit_trident(p, row)
-		local target = p.trident_target
-		local board = self.board
-		local function overlaps(plant)
-			return plant.row == p.row and trident_targetable(plant) and math.abs(plant.x - p.x) <= board.cw * 0.26
-				and p.y >= plant.y - board.ch * 0.72 and p.y <= plant.y - board.ch * 0.05
-		end
-		if not target or target._removed then
-			for i = 1, row and row.n or 0 do
-				if overlaps(row[i]) then
-					target = row[i]
-					break
-				end
+	function World:touches_trident_plant(zombie, row)
+		local x, y, hw, hh = self:zombie_collision_box(zombie)
+		for i = 1, row and row.n or 0 do
+			local plant = row[i]
+			local def = Rules.plants[plant.kind]
+			if plant.hp > 0 and plant.row == zombie.row and targetable(plant, true) and not def.caltrop
+				and not def.air and boxes_overlap(x, y, hw, hh, self:plant_collision_box(plant)) then
+				return true
 			end
 		end
-		if not target or not overlaps(target) then
-			return false
-		end
+		return false
+	end
+
+	local function hit_trident(self, p, target)
 		local damage = math.max(60, target.hp // 5)
-		if target.kind == "EmeraldUmbrella" or target.kind == "RubyUmbrella" then
+		if target.kind == "EmeraldUmbrella" or target.kind == "RedEmeraldUmbrella" then
 			damage = damage // 4
 		end
 		damage_plant(self, target, damage, "zombie_damage")
@@ -6578,7 +6576,62 @@ do
 			target.wet_until = self.time + 5
 		end
 		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
-		return true
+	end
+
+	local function trident_contact(self, p, row, y, ux, uy)
+		local speed = math.sqrt(p.vx * p.vx + p.vy * p.vy)
+		-- 刚体朝向取速度角加 180 度。把碰撞框转到 y 向下的物理坐标，再做分离轴查询。
+		local c, s = -p.vx / speed, p.vy / speed
+		local ac, as = math.abs(c), math.abs(s)
+		local x = p.x / ux + rules.box_x * c + rules.box_y * s
+		y = y / uy + rules.box_x * s - rules.box_y * c
+		local target = p.trident_target
+		local locked = target and not target._removed
+		for i = 1, row and row.n or 0 do
+			local plant = row[i]
+			if (not locked or plant == target) and plant.row == p.row and trident_targetable(plant) then
+				local cx, cy, hw, hh = self:plant_collision_box(plant)
+				local dx, dy = cx / ux - x, cy / uy - y
+				hw, hh = hw / ux, hh / uy
+				if math.abs(dx) <= hw + rules.half_width * ac + rules.half_height * as
+					and math.abs(dy) <= hh + rules.half_width * as + rules.half_height * ac
+					and math.abs(dx * c + dy * s) <= rules.half_width + hw * ac + hh * as
+					and math.abs(dx * s - dy * c) <= rules.half_height + hw * as + hh * ac then
+					return plant
+				end
+			end
+		end
+	end
+
+	function World:update_trident(p, row, dt)
+		local age = p.trident_age
+		p.trident_age = age + dt
+		if not p.trident_landed then
+			local board = self.board
+			local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+			local step = Rules.zombie_physics_step
+			local elapsed = p.trident_time + math.min(dt, math.max(0, rules.lifetime - age))
+			local steps = (elapsed + 1e-9) // step
+			p.trident_time = math.max(0, elapsed - steps * step)
+			local y = board:physics_y(p.x, p.y)
+			for _ = 1, steps do
+				p.vy = p.vy - p.gravity * step
+				p.x, y = p.x + p.vx * ux * step, y - p.vy * uy * step
+				p.y = y - board:physics_y(p.x, 0)
+				p.angle = math.atan(-p.vy * uy, p.vx * ux)
+				local target = trident_contact(self, p, row, y, ux, uy)
+				if target then
+					hit_trident(self, p, target)
+					return true
+				end
+				if p.y > board:row_bottom(p.row) then
+					if is_water_row(self, p.row) then return true end
+					p.trident_landed = true
+					break
+				end
+			end
+		end
+		return p.trident_age > rules.lifetime + 1e-9
 	end
 
 	function World:launch_trident(zombie, row)
@@ -6595,18 +6648,23 @@ do
 				end
 			end
 		end
-		local travel, landing
+		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+		local x = zombie.x + rules.muzzle_x * ux
+		local y = board:physics_y(zombie.x, board:zombie_shadow_y(zombie)) - rules.muzzle_y * uy
+		local p = {
+			id = self.next_id, kind = "trident", row = zombie.row, x = x, y = y - board:physics_y(x, 0),
+			trident_target = target, trident_age = 0, trident_time = 0,
+			vx = rules.free_vx, vy = rules.free_vy, gravity = rules.free_gravity,
+		}
 		if target then
-			travel = 1.5
-			landing = { id = target.id, row = target.row, x = target.x, y = target.y }
-		else
-			-- 无远程目标时，原版仍从手中以 (-10, 5) Unity 单位/秒抛出武器。
-			local drop = 0.2 * Rules.trident.row_height
-			travel = (5 + math.sqrt(25 + 2 * Rules.trident.gravity * drop)) / Rules.trident.gravity
-			landing = { id = 0, row = zombie.row, x = zombie.x - 10 * travel * board.cw / 1.35, y = zombie.y }
+			p.travel, p.gravity = rules.aim_time, rules.aimed_gravity
+			local aim_y = board:physics_y(target.x, target.y) - rules.aim_height * uy
+			p.vx = (target.x - x) / (p.travel * ux)
+			p.vy = (y - aim_y) / (p.travel * uy) + p.gravity * p.travel / 2
 		end
-		local shot = launch_arc(self, "trident", zombie, landing, 0)
-		shot.travel, shot.trident_target = travel, target
+		p.angle = math.atan(-p.vy * uy, p.vx * ux)
+		self.next_id = self.next_id + 1
+		self.projectiles[#self.projectiles + 1] = p
 		emit(self, { type = "zombie_shoot", kind = zombie.kind, x = zombie.x, y = zombie.y })
 	end
 end
@@ -7037,8 +7095,11 @@ function World:update_projectiles(dt)
 			if self:update_lob_flight(p, dt) then
 				table.remove(self.projectiles, i)
 			end
+		elseif p.kind == "trident" then
+			if self:update_trident(p, plant_rows[p.row], dt) then
+				table.remove(self.projectiles, i)
+			end
 		elseif p.arc_target then
-			local old_x, old_y = p.x, p.y
 			local target = p.arc_target
 			local progress = p.progress + dt / p.travel
 			local t = progress >= 1 - 1e-9 and 1 or progress
@@ -7052,17 +7113,8 @@ function World:update_projectiles(dt)
 				local lift = 4
 				if p.kind == "melon" or p.kind == "cabbage" then
 					lift = THROW_GRAVITY / 2 * p.travel^2
-				elseif p.kind == "trident" then
-					lift = Rules.trident.gravity / (2 * Rules.trident.row_height) * p.travel^2
 				end
 				p.y = p.start_y + (ty - p.start_y) * t - board.ch * lift * t * (1 - t)
-			end
-			if p.kind == "trident" then
-				p.angle = math.atan(p.y - old_y, p.x - old_x)
-				if self:hit_trident(p, plant_rows[p.row]) or t == 1 then
-					table.remove(self.projectiles, i)
-				end
-				goto next_projectile
 			end
 			if t == 1 then
 				if p.kind == "melon" then
@@ -8797,7 +8849,7 @@ function World:update_zombies(dt)
 						target = find_target(self, z, plant_rows, def)
 					end
 					if z.trident_delay and not z.headless and (z.trident_delay <= 1e-9
-						or target and not Rules.plants[target.kind].caltrop) then
+						or self:touches_trident_plant(z, plant_rows[z.row])) then
 						z.state, z.trident_delay, z.trident_windup = "throw", nil, Rules.trident.release
 						goto continue
 					end
@@ -9705,6 +9757,16 @@ function World:hash()
 			mix(q(p.vx))
 			mix(q(p.vy))
 		end
+		if p.kind == "trident" then
+			mix(q(p.trident_age))
+			mix(q(p.trident_time))
+			mix(q(p.y))
+			mix(q(p.vx))
+			mix(q(p.vy))
+			mix(q(p.gravity))
+			mix(p.trident_target and not p.trident_target._removed and p.trident_target.id or 0)
+			mix(p.trident_landed and 1 or 0)
+		end
 		if p.cattail_target then
 			mix(p.cattail_target.id)
 			mix(q(p.y))
@@ -9718,7 +9780,7 @@ function World:hash()
 			end
 			if p.kind == "cannon" then
 				mix(q(p.arc_target.y))
-			elseif p.kind == "melon" or p.kind == "cabbage" or p.kind == "gold_bomb" or p.kind == "trident" then
+			elseif p.kind == "melon" or p.kind == "cabbage" or p.kind == "gold_bomb" then
 				mix(q(p.arc_target.x))
 				mix(q(p.arc_target.y))
 				if p.kind == "melon" then
