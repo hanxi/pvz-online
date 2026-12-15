@@ -16,6 +16,18 @@
 使用同一补丁，桌面和 wasm 继续走原平台分支。上游支持独立的 Android 启动参数和 GLES
 后端后即可撤销。验证方法见 [Android 原生构建](../../platform/android/README.md)。
 
+## `0007-sdftext-color-uniform`
+
+Redmi K40（Android 13，Adreno 650）上用固定版 Soluna 的 SDF 文本着色器进入主菜单，
+可复现标题和按钮文字全透明。日志确认内置字体已加载，着色器探针也能显示正常的字形采样。
+`glGetUniformiv` 读回的 ARGB 与 CPU 一致，片元着色器解出的 alpha 却为 0。改用无符号移位后，
+在窗口延伸到摄像头区域的版本上冷启动仍能复现。项目的字体、采样器和画布设置无法改变
+内置文本材质解包颜色的方式。
+
+补丁在 C 层提交每批字形前把 ARGB 拆为归一化的 RGBA，着色器直接接收 `vec4`，并用原有的
+SDF 覆盖率乘以颜色 alpha。上游采用等价实现后可撤销补丁。用 Redmi K40 验证中英文标题、
+按钮正文与战斗数字的显示及颜色。
+
 ## 历史
 
 - `0005-drawmgr-external-group`：曾在引擎里把无纹理圆角和带纹理骨骼拆批。
