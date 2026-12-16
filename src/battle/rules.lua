@@ -105,7 +105,6 @@ do
 	local polevaulter = { -0.123321, 0.907415, 0.646434, 1.932230 }
 	local driver = { 0.463032, 0.716994, 2.552187, 1.908928 }
 	local mini = { -0.003314, 0.444828, 0.858219, 1.182546 }
-	Rules.throw_lob.snorkel_box = { 0.028116, 0.196902, 0.714781, 0.631271 }
 	local football = { -0.008033, 0.976009, 1.088926, 2.088597 }
 	local gargantuar = { 0.170608, 0.909907, 1.418722, 2.069985 }
 	Rules.throw_lob.shadow_boxes = {
@@ -402,6 +401,14 @@ Rules.spike_shell_damage = 500
 -- 冒险数值来自配表，美术缺失时沿用当前项目中已装载的同类骨架。
 Rules.plant_art_fallback = { CaltropPumpkin = "Pumpkin", IceSpikeRock = "SpikeRock" }
 Rules.snorkel_bites = { 40 / 60, 90 / 60 }
+Rules.snorkel_body = {
+	-- 预制体 67382 和游泳、啃咬片段只改变框的纵向尺寸与偏移。
+	x = 0.028116, width = 0.714781,
+	rest = { 0.196902, 0.631271 },
+	swim = { 0.204244, 0.645956 },
+	eat = { 0.468565, 1.174598 },
+	rise_blend = 0.25, dive_blend = 0.48648548,
+}
 Rules.trident = {
 	release = 41 / 60, throw_duration = 1, aim_time = 1.5, aim_height = 0.5, lifetime = 3,
 	aimed_gravity = 9.81 * 1.5, free_gravity = 10, free_vx = -10, free_vy = 5,

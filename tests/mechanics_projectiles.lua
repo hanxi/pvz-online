@@ -1125,6 +1125,10 @@ do
 	H.plant(w, "LilyPad", 2, 3)
 	local pea = H.plant(w, "PeaShooter", 2, 3)
 	local snorkel = z(w, "SnorkleZombie", 3, 6)
+	local _, swim_y, _, swim_height = w:lob_body_box(snorkel)
+	local unity_y = w.board:unity_row_height() / w.board.ch
+	H.near("游泳时的碰撞框中心采用游泳片段的偏移", (snorkel.y - swim_y) * unity_y, 0.204244)
+	H.near("游泳时的投掷承伤框采用游泳片段的高度", swim_height * unity_y, 0.645956)
 	H.check("平射植物不锁定潜在水下的僵尸", not w:fire_projectile(pea, Rules.plants.PeaShooter))
 	w.projectiles = { { id = 1000, kind = "pea", x = snorkel.x - 10, y = snorkel.y - 40,
 		row = 3, dmg = 20, dir = 1 } }
@@ -1150,6 +1154,9 @@ do
 	w:update_zombies(1 / 60)
 	H.check("进入啃咬片段时浮起并可被平射锁定", snorkel.snorkel_phase == "eat"
 		and w:fire_projectile(pea, Rules.plants.PeaShooter))
+	local _, eat_y, _, eat_height = w:lob_body_box(snorkel)
+	H.near("啃咬时的碰撞框中心随片段抬高", (snorkel.y - eat_y) * unity_y, 0.468565)
+	H.near("啃咬时的碰撞框高度为 1.174598", eat_height * unity_y, 1.174598)
 	for _ = 1, 26 do w:update_zombies(1 / 60) end
 	H.eq("动画第一次啃咬前植物仍满血", pea.hp, plant_hp)
 	w:update_zombies(1 / 60)
@@ -1162,7 +1169,12 @@ do
 	w:update_zombies(1 / 60)
 	H.check("移除目标开始入水，下潜过程仍可命中", snorkel.snorkel_phase == "backtoswim"
 		and w:fire_projectile(pea, Rules.plants.PeaShooter))
-	for _ = 1, 64 do w:update_zombies(1 / 60) end
+	local _, _, _, dive_start_height = w:lob_body_box(snorkel)
+	H.near("刚进入下潜过渡时保留露头碰撞框", dive_start_height * unity_y, 1.174598)
+	for _ = 1, 30 do w:update_zombies(1 / 60) end
+	local _, _, _, dive_end_height = w:lob_body_box(snorkel)
+	H.near("下潜混合结束后恢复预制体默认碰撞框", dive_end_height * unity_y, 0.631271)
+	for _ = 31, 64 do w:update_zombies(1 / 60) end
 	H.check("返回游泳前一帧仍暴露", snorkel.snorkel_exposed)
 	w:update_zombies(1 / 60)
 	H.check("切回游泳时重新免疫平射", snorkel.state == "walk" and not snorkel.snorkel_phase
@@ -1307,7 +1319,8 @@ do
 		trigger.charmed = true
 		for _, shot in ipairs(w.projectiles) do
 			if direction == "upper_right" and shot.vx > 0 and shot.vy < 0
-				or direction == "left" and shot.vx < 0 then
+				or direction == "left" and shot.vx < 0
+				or direction == "down" and shot.vx == 0 and shot.vy > 0 then
 				w.projectiles = { shot }
 				return
 			end
@@ -1379,6 +1392,73 @@ do
 	one_star(w, star, "left")
 	w:update_projectiles(1)
 	H.check("左向星可在屋顶命中同行冰块", ice.hp == 1980 and #w.projectiles == 0)
+
+	H.section("星弹与浮出的潜水僵尸")
+	w = H.world { scene = "Pool", pre = {
+		{ id = "StarFruit", col = 4, row = 2 },
+		{ id = "LilyPad", col = 4, row = 3 },
+		{ id = "WallNut", col = 4, row = 3 },
+	} }
+	star = w:plant_at(4, 2)
+	target = z(w, "SnorkleZombie", 3, 4)
+	target.x = w.board:col_center(4) + 20
+	for _ = 1, 68 do w:update_zombies(1 / 60) end
+	H.eq("水上坚果让潜水僵尸进入露头啃咬", target.snorkel_phase, "eat")
+	one_star(w, star, "down")
+	local ux = w.board.cw / 1.35
+	target.x = w.projectiles[1].x + 0.655 * ux
+	w:update_projectiles(0.16)
+	H.check("下向星擦过露头潜水僵尸的左缘时继续飞行",
+		hp_lost(target) == 0 and #w.projectiles == 1)
+	w.projectiles = {}
+	one_star(w, star, "down")
+	target.x = w.projectiles[1].x + 0.59 * ux
+	w:update_projectiles(0.16)
+	H.check("下向星进入露头潜水僵尸的左缘时扣 20 韧性",
+		hp_lost(target) == 20 and #w.projectiles == 0)
+
+	H.section("星弹与离地僵尸")
+	w = world({ "StarFruit" })
+	star = H.plant(w, "StarFruit", 6, 3)
+	local pogo = z(w, "SuperPogoZombie", 3, 4)
+	pogo.big_jump_vy, pogo.big_jump_height = 3, 0.5
+	H.check("瓜跳大跳期间不会触发杨桃索敌", not w:fire_projectile(star, Rules.plants.StarFruit))
+	local behind = z(w, "NormalZombie", 3, 2)
+	one_star(w, star, "left")
+	w:update_projectiles(1.2)
+	H.check("左向星穿过大跳中的瓜跳后命中后方普通僵尸",
+		hp_lost(pogo) == 0 and hp_lost(behind) == 20 and #w.projectiles == 0)
+
+	pogo.charmed, behind.charmed = true, true
+	local lifted = z(w, "NormalZombie", 3, 4)
+	lifted.squash_launch_vy, lifted.squash_launch_height = 0.1, 0.35
+	H.check("被窝瓜坚果弹起的目标仍可触发杨桃索敌", w:fire_projectile(star, Rules.plants.StarFruit))
+	w.projectiles = {}
+	one_star(w, star, "left")
+	lifted.squash_launch_height = 0.5
+	H.check("被弹高到射线以上后停止触发左向索敌", not w:star_search_target(star))
+	w:update_projectiles(0.55)
+	H.check("左向星与击飞后抬高的身体框相交时扣 20 韧性",
+		hp_lost(lifted) == 20 and #w.projectiles == 0)
+	w:remove_plant(star, "shovel")
+	star = assert(w:place_preplant { id = "JackboxStar", col = 6, row = 3 })
+	one_star(w, star, "left")
+	w:update_projectiles(0.55)
+	H.check("玩偶星接触被弹起的僵尸后结算 40 点爆炸伤害",
+		hp_lost(lifted) == 60 and #w.projectiles == 0 and #H.events(w, "explode") == 1)
+
+	H.section("星弹与重叠的僵尸")
+	for _, first in ipairs({ "NormalZombie", "DoorZombie" }) do
+		w = world({ "MagnetStar" })
+		star = H.plant(w, "MagnetStar", 9, 3)
+		local second = first == "NormalZombie" and "DoorZombie" or "NormalZombie"
+		local earlier, later = z(w, first, 3, 6), z(w, second, 3, 6)
+		local later_damage = second == "DoorZombie" and 80 or 40
+		one_star(w, star, "left")
+		w:update_projectiles(1)
+		H.check(first .. " 先入场时，重叠处只有后入场的僵尸承受磁性星伤害",
+			hp_lost(earlier) == 0 and hp_lost(later) == later_damage and #w.projectiles == 0)
+	end
 end
 
 H.section("猫尾草和磁力尖刺")

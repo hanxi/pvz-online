@@ -3307,14 +3307,46 @@ local function roof_shadow_target(board, zombie)
 	return board:physics_y(zombie.x, y) - board:roof_zombie_lift()
 end
 
-function World:lob_body_box(zombie)
-	local rules, board = Rules.throw_lob, self.board
-	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
-	local boxes = rules.shadow_boxes
-	local box = submerged(self, zombie) and rules.snorkel_box or boxes[zombie.kind] or boxes.NormalZombie
-	local x = zombie.x + box[1] * ux * ((zombie.flip or zombie.charmed) and -1 or 1)
-	local y = board:zombie_shadow_y(zombie) - (box[2] + (zombie.squash_launch_height or 0)) * uy
-	return x, y, box[3] * ux, box[4] * uy
+do
+	local function snorkel_body(self, zombie)
+		local body = Rules.snorkel_body
+		if not snorkel_in_water(self, zombie) then return body.x, body.rest[1], body.width, body.rest[2] end
+		local phase = zombie.snorkel_phase
+		local box, from = body.rest
+		local duration
+		if phase == "eat" or not phase and zombie.snorkel_exposed then
+			box = body.eat
+		elseif not phase then
+			box = body.swim
+		elseif phase == "uptoeat" and not zombie.snorkel_exposed then
+			from, duration = body.swim, body.rise_blend
+		elseif phase == "backtoswim" and zombie.snorkel_exposed then
+			from, duration = body.eat, body.dive_blend
+		end
+		if from then
+			-- 两个过渡返回预制体默认框。阶段时钟按 0.75 倍推进。
+			local mix = math.min(1, (zombie.snorkel_time or 0) / (0.75 * duration))
+			return body.x, from[1] + (box[1] - from[1]) * mix,
+				body.width, from[2] + (box[2] - from[2]) * mix
+		end
+		return body.x, box[1], body.width, box[2]
+	end
+
+	function World:lob_body_box(zombie)
+		local rules, board = Rules.throw_lob, self.board
+		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+		local boxes = rules.shadow_boxes
+		local bx, by, width, height
+		if zombie.kind == "SnorkleZombie" then
+			bx, by, width, height = snorkel_body(self, zombie)
+		else
+			local box = boxes[zombie.kind] or boxes.NormalZombie
+			bx, by, width, height = box[1], box[2], box[3], box[4]
+		end
+		local x = zombie.x + bx * ux * ((zombie.flip or zombie.charmed) and -1 or 1)
+		local y = board:zombie_shadow_y(zombie) - (by + (zombie.squash_launch_height or 0)) * uy
+		return x, y, width * ux, height * uy
+	end
 end
 
 function World:zombie_collision_box(zombie)
@@ -7230,12 +7262,18 @@ do
 		return hit, first
 	end
 
+	local function star_land_target(self, zombie)
+		-- 瓜跳的大跳排除在地面弹道外，窝瓜击飞则仍可用抬起后的框承伤。
+		return zombie.hp > 0 and flat_target(self, zombie, true)
+			and not zombie.flying and not zombie.pole_jump_time and not zombie.big_jump_vy
+	end
+
 	function World:star_search_target(plant)
 		local board, spec = self.board, Rules.star_flight
 		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
 		local y = board:physics_y(plant.x, plant.y) - spec.search_height * uy
 		for _, zombie in ipairs(self.zombies) do
-			if zombie.hp > 0 and flat_target(self, zombie, false) then
+			if star_land_target(self, zombie) then
 				local cx, cy, zw, zh = self:zombie_collision_box(zombie)
 				local dx, dy = (cx - plant.x) / ux, (cy - y) / uy
 				for _, dir in ipairs(spec.search) do
@@ -7280,12 +7318,13 @@ do
 			end
 		end
 		for _, zombie in ipairs(self.zombies) do
-			if zombie.hp > 0 and flat_target(self, zombie, false)
+			if star_land_target(self, zombie)
 				and (not straight_row or zombie.row == straight_row
 					or zombie.kind == "ZombieBoss" or zombie.kind == "ZombieBoss2") then
 				local cx, cy, zw, zh = self:zombie_collision_box(zombie)
 				local edge = star_box_edge(vx, vy, (cx - x) / ux, (cy - y) / uy, zw / ux, zh / uy)
-				if edge and (not first or edge < first) then
+				-- 同位置的两个僵尸都接触同一颗星时，复现重叠样本中后入场者承伤的顺序。
+				if edge and (not first or edge < first or target and edge == first) then
 					target, ice, first = zombie, nil, edge
 				end
 			end
@@ -8229,7 +8268,7 @@ function World:explode_jackbox_star(p, hit)
 	emit(self, { type = "explode", x = p.x, y = p.y })
 	for i = 1, #self.zombies do
 		local zombie = self.zombies[i]
-		if zombie.row == row and flat_target(self, zombie, false)
+		if zombie.row == row and flat_target(self, zombie, zombie.squash_launch_vy ~= nil)
 			and not zombie.big_jump_vy and not zombie.bungi_timer and zombie.kind ~= "ZombieBoss2"
 			and (zombie == hit or circle_overlaps_box(p.x, y, units_per_x, units_per_y, 1.5 ^ 2,
 				self:zombie_collision_box(zombie))) then
