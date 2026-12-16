@@ -2175,7 +2175,7 @@ do
 	local w = H.world({ scene = "Roof", deck = { "Cabbagepult" } })
 	local plant = H.plant(w, "Cabbagepult", 5, 3)
 	local target = H.spawn(w, "NormalZombie", 3)
-	target.x, target.freeze_timer = plant.x + w.board.cw * 0.9, 1
+	target.x, target.freeze_timer = plant.x + w.board.cw * 0.7, 1
 	w:fire_projectile(plant, Rules.plants.Cabbagepult)
 	local shot = w.projectiles[1]
 	w:update_projectiles(1 / 60)
@@ -2190,7 +2190,7 @@ do
 	local cabbage = H.plant(w, "Cabbagepult", 2, 3)
 	local target = H.spawn(w, "NormalZombie", 3)
 	target.x, target.freeze_timer = w.board:col_center(8), 3
-	cabbage.timer = 1 / 60
+	cabbage.timer = 0
 	H.tick_once(w)
 	H.check("卷心菜进入投掷动画时还没有离膛", cabbage.anim == "shoot" and #w.projectiles == 0)
 	H.tick(w, 18 / 60)
@@ -2200,6 +2200,55 @@ do
 	local shot = w.projectiles[1]
 	H.check("第十九帧按出手时的目标位置发射", shot and shot.kind == "cabbage"
 		and shot.arc_target.x == w:lob_body_box(target) and cabbage.anim == "shoot")
+end
+
+do
+	local w = H.world { scene = "Day", deck = { "Cabbagepult" } }
+	w.plant_shoot_rng = function() return 601 end
+	w.rng = function() return 1001 end
+	local cabbage = H.plant(w, "Cabbagepult", 3, 3)
+	local interval = Rules.plants.Cabbagepult.interval
+	H.near("投手初次扫描最多等一个攻击间隔的 80%", cabbage.timer, interval * 0.8)
+	cabbage.timer = 1 / 60
+	H.tick_once(w)
+	H.eq("计时正好到零时仍未扫描", cabbage.timer, 0)
+	H.tick_once(w)
+	H.near("空场扫描也按 105% 攻击间隔重置计时", cabbage.timer, interval * 1.05)
+	H.check("空场扫描结束后保持待机", cabbage.anim == "idle" and not cabbage.lob_shot_at)
+end
+
+do
+	local samples = {
+		{ plant = "Cabbagepult", shot = "cabbage", release = 19, x = -0.1617, y = 1.2408 },
+		{ plant = "Melonpult", shot = "melon", release = 20, x = 0.2013, y = 1.6071 },
+		{ plant = "Cornpult", shot = "kernel", release = 20, x = 0.2211, y = 1.6401, roll = 2 },
+		{ plant = "Cornpult", shot = "butter", release = 20, x = 0.2211, y = 1.6401, roll = 1 },
+	}
+	for _, sample in ipairs(samples) do
+		local w = H.world { scene = "Roof", deck = { sample.plant } }
+		local board = w.board
+		local plant = H.plant(w, sample.plant, 3, 3)
+		local target = H.spawn(w, "NormalZombie", 3)
+		target.x, target.freeze_timer = board:col_center(8), 3
+		if sample.roll then w.rng = function(n) return n == 1001 and 501 or sample.roll end end
+		plant.timer = 0
+		H.tick_once(w)
+		H.tick(w, (sample.release - 1) / 60)
+		H.eq(sample.shot .. " 在动画事件前保持持弹", #w.projectiles, 0)
+		H.tick_once(w)
+		local shot = assert(w.projectiles[1])
+		H.eq(sample.shot .. " 随动画事件离手", shot.kind, sample.shot)
+		H.near(sample.shot .. " 从预制体挂点的横坐标离手", (shot.x - plant.x) * 1.35 / board.cw, sample.x)
+		local height = board:physics_y(plant.x, plant.y) - board:physics_y(shot.x, shot.y)
+		H.near(sample.shot .. " 的挂点高度以植株所在坡面为基准", height * board:unity_row_height() / board.ch, sample.y)
+	end
+
+	local w = H.world { scene = "Day", deck = { "Cabbagepult" } }
+	local cabbage = H.plant(w, "Cabbagepult", 3, 3)
+	local target = H.spawn(w, "NormalZombie", 3)
+	target.x, target.freeze_timer = cabbage.x + w.board.cw, 1
+	assert(w:fire_projectile(cabbage, Rules.plants.Cabbagepult))
+	H.eq("目标相隔一格时，从卷心菜挂点量距仍用标准飞行时间", w.projectiles[1].travel, 1.5)
 end
 
 H.section("跳跳和大蒜")

@@ -20,7 +20,6 @@ local POGO_ZOMBIES = { PogoZombie = true, SuperPogoZombie = true }
 local SILVER_FUSIONS = { Cabbagepult = "SilverCabbage", Cornpult = "SilverCorn", Pot = "SilverPot" }
 local GOLD_UPGRADE = { SilverCabbage = "GoldCabbage", SilverCorn = "GoldCorn", SilverPot = "GoldPot" }
 local GOLD_COST = { GoldCabbage = 1000, GoldCorn = 3000 }
-local CAB_PULTS = { Cabbagepult = true, SilverCabbage = true, GoldCabbage = true }
 local MACHINE_NUT = "MachineNut-3"
 local MACHINE_TYPES = { "red", "blue", "yellow" }
 local ROLLING_SPEED_SCALE = 100 / 135
@@ -341,7 +340,7 @@ end
 
 function World:initial_plant_attack_timer(kind, def)
 	if Rules.pea_shot_frames[kind] or Rules.star_flight.kinds[kind]
-		or kind == "ThreePeater" or kind == "PortalMelon" or kind == "PortalCorn" then
+		or kind == "ThreePeater" or Rules.throwers[kind] then
 		return def.interval * (0.2 + (self.plant_shoot_rng(601) - 1) / 1000)
 	end
 	return def.first or def.interval or 0
@@ -5363,6 +5362,14 @@ function World:can_gold_coffee(col, row)
 	return coffee_target(self, col, row) ~= nil
 end
 
+function World:lob_muzzle(plant, spec)
+	local board = self.board
+	local x = plant.x + spec.muzzle_x * board.cw / 1.35
+	-- 先在植株落点上加枪口高度，再换算为出弹横坐标处的棋盘纵坐标。
+	local y = board:physics_y(plant.x, plant.y) - spec.muzzle_y * board.ch / board:unity_row_height()
+	return x, y - board:physics_y(x, 0)
+end
+
 local function gold_power(self, plant)
 	local def = Rules.plants[plant.kind]
 	local timing = Rules.gold_casts[plant.kind]
@@ -5376,13 +5383,12 @@ end
 
 function World:release_gold_power(plant, def)
 	if plant.kind == "GoldCabbage" then
-		local spec, board = Rules.gold_cabbage, self.board
-		local x = plant.x + spec.muzzle_x * board.cw / 1.35
-		local y = board:physics_y(plant.x, plant.y) - spec.muzzle_y * board.ch / board:unity_row_height()
+		local spec = Rules.gold_cabbage
+		local x, y = self:lob_muzzle(plant, spec)
 		for _, z in ipairs(self.zombies) do
 			if lob_target(z, true) then
 				local shot = launch_arc(self, "gold_cabbage", plant, z, def.dmg * 2)
-				shot.x, shot.y = x, y - board:physics_y(x, 0)
+				shot.x, shot.y = x, y
 				shot.execution, shot.lob_flight = spec.execution, true
 				aim_lob(self, shot, z, spec.flight)
 			end
@@ -5410,10 +5416,8 @@ function World:release_gold_power(plant, def)
 		end
 		if target then
 			local spec = Rules.gold_bomb
-			local unit_y = board.ch / board:unity_row_height()
 			local shot = launch_arc(self, "gold_bomb", plant, target, spec.damage)
-			shot.x = plant.x + spec.muzzle_x * board.cw / 1.35
-			shot.y = board:physics_y(plant.x, plant.y) - spec.muzzle_y * unit_y - board:physics_y(shot.x, 0)
+			shot.x, shot.y = self:lob_muzzle(plant, spec)
 			shot.lob_flight = true
 			aim_lob(self, shot, target, spec.flight)
 		end
@@ -5505,6 +5509,7 @@ end
 function World:fire_projectile(plant, def, phase, pea_shot)
 	local proj = def.projectile or "pea"
 	local mx, my = muzzle_at(self, plant, def)
+	local thrower = Rules.throwers[plant.kind]
 	local pea_shot_frames = Rules.pea_shot_frames[plant.kind]
 	local flat_muzzle = Rules.flat_pea_muzzles[plant.kind]
 	local flat_speed = (pea_shot_frames or plant.kind == "ThreePeater")
@@ -5630,8 +5635,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 				end
 			end
 		end
-	elseif CAB_PULTS[plant.kind] or CORN_PULTS[plant.kind] or plant.kind == "Melonpult"
-		or plant.kind == "WinterMelon" or plant.kind == "PortalMelon" or plant.kind == "PortalCorn" then
+	elseif thrower then
 		local target
 		local winter = plant.kind == "WinterMelon"
 		local portal_melon = plant.kind == "PortalMelon"
@@ -5648,10 +5652,11 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 		local pending = phase == "lob_release" and plant.lob_kind
 		if target or pending then
 			local corn = portal_corn and def.dmg + portal_corn.butter_bonus or CORN_PULTS[plant.kind]
+			local lob = corn and Rules.corn or melon and Rules.melon or Rules.cabbage
 			local kind = pending or "cabbage"
 			if not pending then
 				if corn then
-					local pot = (ordinary_corn or portal_corn or self.level.adventure) and plant.on and plant.on.kind
+					local pot = plant.on and plant.on.kind
 					local odds = (pot == "CornPot" or pot == "SuperCaltropPot") and 2 or 4
 					kind = self.rng(odds) == 1 and "butter" or "kernel"
 				elseif melon then
@@ -5662,9 +5667,8 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			end
 			shot_anim = kind == "butter" and "shoot2" or "shoot"
 			if phase == "windup" then
-				local timing = portal_corn or corn and Rules.corn or portal_melon and Rules.portal_melon or Rules.cabbage
-				plant.lob_shot_at, plant.lob_kind = self.time + timing.release, kind
-				plant.anim, plant.anim_timer = shot_anim, timing.shoot_exit
+				plant.lob_shot_at, plant.lob_kind = self.time + thrower.release, kind
+				plant.anim, plant.anim_timer = shot_anim, thrower.shoot_exit
 				return true
 			end
 			local opts = { kind = kind, dmg = kind == "butter" and corn or def.dmg }
@@ -5672,6 +5676,8 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 				local board = self.board
 				opts.x = plant.x + portal_corn.muzzle_x * board.cw / 1.35
 				opts.y = plant.y - portal_corn.muzzle_y * board.ch / board:unity_row_height()
+			else
+				opts.x, opts.y = self:lob_muzzle(plant, lob)
 			end
 			local shot = add(plant.row, opts)
 			shot.lob_flight = true
@@ -7035,22 +7041,16 @@ function World:update_plants(dt, physics_steps)
 			end
 			plant.anim = "scaredidle"
 			plant.anim_timer = 0
-		elseif plant.kind == "Cabbagepult" or plant.kind == "Cornpult" or plant.kind == "PortalMelon"
-			or plant.kind == "PortalCorn"
-			or self.level.adventure and CORN_PULTS[plant.kind] then
+		elseif Rules.throwers[plant.kind] then
 			if plant.lob_shot_at and self.time + 1e-9 >= plant.lob_shot_at then
 				self:fire_projectile(plant, def, "lob_release")
 				plant.lob_shot_at, plant.lob_kind = nil, nil
 			end
 			plant.timer = plant.timer - dt
-			if CORN_PULTS[plant.kind] or plant.kind == "PortalMelon" or plant.kind == "PortalCorn" then
-				-- 空行也重抽下一次检查时间，特种弹只在允许出手时抽取。
-				if plant.timer < -1e-9 then
-					plant.timer = def.interval * (0.95 + (self.rng(1001) - 1) / 10000)
-					self:fire_projectile(plant, def, "windup")
-				end
-			elseif plant.timer <= 1e-9 then
-				plant.timer = self:fire_projectile(plant, def, "windup") and def.interval or 0.2
+			if plant.timer < -1e-9 then
+				-- 空行也等到下一次攻击检查，特种弹只在允许出手时抽取。
+				plant.timer = def.interval * (0.95 + (self.rng(1001) - 1) / 10000)
+				self:fire_projectile(plant, def, "windup")
 			end
 		elseif plant.kind == "ThreePeater" then
 			if plant.threepeater_shot_at and self.time + 1e-9 >= plant.threepeater_shot_at then
@@ -11227,18 +11227,15 @@ function World:hash()
 			mix(q(p.timer))
 			mix(q(p.threepeater_shot_at))
 			mix(q(p.threepeater_extra_at))
-		elseif p.kind == "Cabbagepult" or p.kind == "PortalMelon" then
+		elseif Rules.throwers[p.kind] then
 			mix(q(p.timer))
 			mix(q(p.lob_shot_at))
+			mix(p.lob_kind and code_of(p.lob_kind) or 0)
 		elseif p.kind == "LanternCactus" then
 			mix(q(p.timer))
 			mix(q(p.lantern_shot_at))
 			mix(q(p.lantern_second_at))
 			mix(p.lantern_air and 1 or 0)
-		elseif p.kind == "Cornpult" or p.kind == "PortalCorn" or self.level.adventure and CORN_PULTS[p.kind] then
-			mix(q(p.timer))
-			mix(q(p.lob_shot_at))
-			mix(p.lob_kind and code_of(p.lob_kind) or 0)
 		end
 		if p.squash_started then
 			mix(q(p.squash_started))

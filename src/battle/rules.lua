@@ -324,9 +324,16 @@ do
 		air_clip = 43 / (60 * air_speed), air_speed = air_speed,
 	}
 end
-Rules.cabbage = { release = 19 / 60, shoot_exit = 62 / 60 }
+-- Shoot 相对 Shadow 的位置随预制体缩放，单位为 Unity。
+Rules.cabbage = { release = 19 / 60, shoot_exit = 62 / 60, muzzle_x = -0.1617, muzzle_y = 1.2408 }
+Rules.melon = { release = 20 / 60, shoot_exit = 62 / 60, muzzle_x = 0.2013, muzzle_y = 1.6071 }
 Rules.thrower_vision_cells = 2.35 / 1.35
-Rules.corn = { release = 20 / 60, shoot_exit = 62 / 60 }
+Rules.corn = { release = 20 / 60, shoot_exit = 62 / 60, muzzle_x = 0.2211, muzzle_y = 1.6401 }
+Rules.throwers = {
+	Cabbagepult = Rules.cabbage, SilverCabbage = Rules.cabbage, GoldCabbage = Rules.cabbage,
+	Cornpult = Rules.corn, SilverCorn = Rules.corn, GoldCorn = Rules.corn, PortalCorn = Rules.portal_corn,
+	Melonpult = Rules.melon, WinterMelon = Rules.melon, PortalMelon = Rules.portal_melon,
+}
 Rules.gold_casts = {
 	GoldCabbage = { anim = "supershoot", release = { 19 / 60 }, duration = 1 },
 	GoldCorn = { anim = "shoot3", release = { 39 / 60, 48 / 60, 57 / 60, 66 / 60 }, duration = 81 / 60 },

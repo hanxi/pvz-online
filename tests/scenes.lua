@@ -3815,6 +3815,27 @@ do
 
 	local function roof_defense(w, stage)
 		local supply, front = w.level.pre[1].col, w.level.pre[2].col
+		if stage == 38 and w:affordable("Jalapeno") then
+			for _, zombie in ipairs(w.zombies) do
+				local row = zombie.row
+				if zombie.kind == "PogoZombie" and zombie.state ~= "die" and w.mowers[row].used
+					and zombie.x < w.board:col_center(3) then
+					for col = 1, 5 do
+						if w:plant(col, row, "Jalapeno") then return end
+					end
+					for col = 1, 5 do
+						local plant = w:shovel_target(col, row)
+						if plant and plant.on then
+							w:remove_plant(plant, "shovel")
+							if w:plant(col, row, "Jalapeno") then return end
+						end
+					end
+					for col = 1, 5 do
+						if w.sun >= 150 and not w:plant_at(col, row) and w:plant(col, row, "Pot") then return end
+					end
+				end
+			end
+		end
 		for _, row in ipairs({ 3, 2, 4, 1, 5 }) do
 			if w:plant(supply, row, "SunFlower") then
 				return
@@ -3884,10 +3905,11 @@ do
 		end
 	end
 
-	local function defend_four_flags(w, target_catapults, early_roof, rows)
+	local function defend_four_flags(w, target_catapults, early_roof, rows, replay)
 		local board = w.board
 		rows = rows or { 3, 2, 4, 1, 5 }
 		local melon_rows = { 2, 4, 3, 1, 5 }
+		local reserve_opening = target_catapults and replay and w.next_wave <= 13
 		local nearest, populations, weak = {}, {}, 0
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and not zombie.charmed then
@@ -3902,6 +3924,23 @@ do
 			if plant and plant.kind == "Melonpult" and w:plant(5, row, "IceShroom") then return end
 		end
 		if target_catapults then
+			if reserve_opening then
+				-- 二周目开局预留锤子和阳光，应对已经用掉清理车的快跳路线。
+				for _, row in ipairs(rows) do
+					local zombie = nearest[row]
+					if zombie and zombie.kind == "PogoZombie" and zombie.x < board:col_center(7) then
+						if w:hammer(math.floor(zombie.x), math.floor(zombie.y - board.ch * 0.45)) then return end
+						if w.mowers[row].used then
+							for _, col in ipairs({ 5, 4, 2, 3, 1 }) do
+								if w:plant(col, row, "Jalapeno") then return end
+								if col == 4 and w.sun >= 150 and not w:plant_at(col, row)
+									and w:plant(col, row, "Pot") then return end
+								if w:plant(col, row, "IceShroom") then return end
+							end
+						end
+					end
+				end
+			end
 			local reserve_hammer = false
 			for _, row in ipairs(rows) do
 				if w.mowers[row].used then reserve_hammer = true end
@@ -3960,7 +3999,7 @@ do
 			end
 			-- 优先清掉开始投篮的车，给后排双子向日葵留下产阳光的时间。
 			if aim and (aim.basketballs < 23 or best > 2) then
-				if not reserve_hammer and w:hammer(math.floor(math.min(aim.x, board.right - 2)),
+				if not reserve_opening and not reserve_hammer and w:hammer(math.floor(math.min(aim.x, board.right - 2)),
 					math.floor(aim.y - board.ch * 0.45)) then return end
 				-- 末两波攒一个辣椒冷却，留给已经冲过前排的目标。
 				if w.sun >= 150 and w.next_wave < #w.level.waves - 1 then
@@ -4063,7 +4102,7 @@ do
 			if w:plant(7, row, "Marigold") then return end
 		end
 		for _, col in ipairs({ 5, 7 }) do
-			if col == 5 or w.sun >= 400 then
+			if (not reserve_opening or w.sun >= 450) and (col == 5 or w.sun >= 400) then
 				for _, row in ipairs(melon_rows) do
 					if w:plant(col, row, "Melonpult") then return end
 					if early_roof and (w:plant(col, row, "Cornpult") or w:plant(col, row, "Cabbagepult")
@@ -4118,7 +4157,7 @@ do
 		select:enter(app)
 		select:frame(app, 0)
 		local want = { SunFlower = true, Cabbagepult = true, Magnetshroom = true, Pot = true, Cornpult = true,
-			Garlic = stage < 44, Umbrellaleaf = true, Marigold = stage < 44, Jalapeno = stage >= 40,
+			Garlic = stage < 44, Umbrellaleaf = true, Marigold = stage < 44, Jalapeno = stage == 38 or stage >= 40,
 			Melonpult = stage >= 43, CobCannon = stage == 44, WallNut = stage == 44 }
 		local early_roof = stage == 37 or stage == 39 or stage == 40
 		if early_roof then
@@ -4128,7 +4167,7 @@ do
 		if stage == 42 then want = GoldRoof.cards(false) end
 		choose_roof_cards(select, stage == 43 and roof_wave_cards or want)
 		local total_picks = (stage == 42 or stage == 44) and 10 or stage == 41 and 9
-			or 2 + offset + (early_roof and 4 or stage >= 40 and 1 or 0)
+			or 2 + offset + (early_roof and 4 or (stage == 38 or stage >= 40) and 1 or 0)
 		check(("第 %d 关可从读档后的选卡入口进入"):format(stage),
 			SWITCH and SWITCH.name == "battle" and SWITCH.params.adventure_stage == stage
 			and #SWITCH.params.picks == total_picks)
@@ -4596,6 +4635,8 @@ do
 			check("第 43 关西瓜命中巨人并溅射相邻行，隔行无伤",
 				giant.hp == giant.max_hp - 80 and nearby.hp == nearby.max_hp - 26 and distant.hp == distant.max_hp)
 			giant.hp = giant.max_hp / 2 + 25
+			-- 从第二次命中开始验证冻结中的投掷，留足投手的下一轮检查和飞行时间。
+			giant.freeze_timer = 5
 			for _ = 1, 300 do
 				battle.host:advance()
 				if giant.state == "throw" then
@@ -4606,7 +4647,7 @@ do
 			for _ = 1, 30 do battle.host:advance() end
 			check("第 43 关巨人解冻前暂停投掷动作", giant.freeze_timer > 0
 				and giant.imp_throw_elapsed == 0 and #w.zombies == 3)
-			for _ = 1, 160 do
+			for _ = 1, 5 * 60 + 160 do
 				battle.host:advance()
 				if w.zombies[4] then
 					break
@@ -5236,7 +5277,7 @@ do
 		check(("二周目第 %d 关保留花盆，十五秒后出怪"):format(stage),
 			#w.plants == (stage == 37 and 25 or 15) and w.wave_clock.countdown == 15 and not w.gold_lesson)
 		local defend = stage == 45 and final_belt_defense
-			or stage == 44 and function(world) defend_four_flags(world, true) end
+			or stage == 44 and function(world) defend_four_flags(world, true, nil, nil, true) end
 			or stage == 42 and GoldRoof.defense(w, true)
 			or stage == 41 and UmbrellaRoof.defense(w, true) or defend_four_flags
 		finish_adventure(battle, nil, defend)

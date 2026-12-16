@@ -16,7 +16,7 @@ function M.defense(w, replay)
 	local gold_demo_used
 	local reserve = replay and 210 or 115
 	local grow_at = replay and 200 or 95
-	local escape_column = replay and 2.2 or 2.7
+	local escape_column = replay and 2.2 or 3.6
 	local function open_pot(col, row, cash)
 		return w.sun >= cash and not w:plant_at(col, row) and w:plant(col, row, "Pot")
 	end
@@ -207,7 +207,7 @@ function M.defense(w, replay)
 				local p = w:plant_at(c, row)
 				local z = front[row]
 				if (not z or z.x > board:col_center(replay and 3.5 or 2.8))
-					and (c == 2 or w.time > 80) and w.sun >= (c == 2 and 50 or 125) then
+					and (c == 2 or w.time > (replay and 80 or 55)) and w.sun >= (c == 2 and 50 or 125) then
 					if not p and open_pot(c, row, 75) then return end
 					if p and p.kind == "Pot" and w:plant(c, row, "SunFlower") then return end
 				end
@@ -222,8 +222,8 @@ function M.defense(w, replay)
 			end
 		end
 
-		-- 第三旗前扩充火力，种一株投手后至少还够补两株。
-		local expand_sun = 300
+		-- 第三旗前及早补投手，保留阳光补花盆。
+		local expand_sun = 175
 		if not replay and w.time > 90 and w.sun >= expand_sun then
 			for _, row in ipairs(lanes) do
 				local z = front[row]
@@ -241,7 +241,7 @@ function M.defense(w, replay)
 		for _, row in ipairs(lanes) do
 			local z = front[row]
 			-- 首周目在瓜跳进入后排前补屋顶火力。
-			local attack_col = replay and 6.6 or w.time < 125 and 4.7 or 7.5
+			local attack_col = replay and 6.6 or w.time < 125 and 6 or 8.5
 			if z and z.x < board:col_center(attack_col) and w.sun >= 100 then
 				for _, c in ipairs({4, 3, 5, 6, 2, 7}) do
 					local p = w:plant_at(c, row)
