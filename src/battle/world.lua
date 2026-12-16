@@ -7854,7 +7854,8 @@ do
 		local ground = board:row_bottom(p.row) - rules.ground_height / uy
 		local step = Rules.zombie_physics_step
 		local elapsed = phase + dt
-		for i = 1, (elapsed + 1e-9) // step do
+		local steps = (elapsed + 1e-9) // step
+		for i = 1, steps do
 			-- MoveWay_throw 先检查当前高度，再由 Bullet.FixedUpdate 写入本步速度。
 			if p.y > ground and p.vy > 0 then
 				basketball_impact(self, p)
@@ -7901,8 +7902,8 @@ do
 			end
 			if hit then
 				if basketball_impact(self, p, hit) then
+					if p.lob_flight then return self:update_lob_flight(p, steps - i) end
 					local remaining = math.max(0, elapsed - i * step)
-					if p.lob_flight then return self:update_lob_flight(p, remaining) end
 					return self:update_reflected_basketball(p, remaining)
 				end
 				return true
@@ -7918,95 +7919,58 @@ do
 		shot.lob_vy = (aim_y - board:physics_y(shot.x, shot.y)) / shot.travel - gravity * shot.travel / 2
 	end
 
-	function World:update_gold_bomb(p, steps)
-		if steps == 0 then return false end
-		local board, rules = self.board, Rules.throw_lob
-		local uy = board:unity_row_height() / board.ch
-		local gravity = rules.gravity / uy
-		local ground = board:row_bottom(p.row) - rules.ground_height / uy
-		local step = Rules.zombie_physics_step
-		if not p.lob_vx then start_lob_flight(board, p, gravity, uy) end
-		for _ = 1, steps do
-			-- 落地检查使用上一步结束时的坐标与速度。
-			if p.y > ground and p.lob_vy > 0 then
-				self:explode_gold_bomb(p)
-				return true
+	local function lob_contacts(self, p, from_x, from_y, x, y, box, ux, uy)
+		local board = self.board
+		local hw, hh = box[3] / (2 * ux), box[4] / (2 * uy)
+		local ox, oy = box[1] / ux, box[2] / uy
+		from_x, from_y = from_x + ox, from_y - oy
+		x, y = x + ox, y - oy
+		local contacts
+		local umbrella = p.lob_umbrella
+		if umbrella and targetable(umbrella) and umbrella.row == p.row then
+			local canopy = Rules.throw_lob.canopy
+			local cx = umbrella.x + canopy[1] / ux
+			local cy = board:physics_y(umbrella.x, umbrella.y) - canopy[2] / uy
+			local target_hw, target_hh = canopy[3] / (2 * ux), canopy[4] / (2 * uy)
+			if boxes_overlap(x, y, hw, hh, cx, cy, target_hw, target_hh) then
+				local at = contact_fraction(from_x, from_y, x, y, cx, cy, hw + target_hw, hh + target_hh)
+				contacts = { { umbrella = true, at = at or 1, order = 0 } }
 			end
-			local y = board:physics_y(p.x, p.y)
-			p.lob_vy = p.lob_vy + gravity * step
-			p.x = p.x + p.lob_vx * step
-			p.y = y + p.lob_vy * step - board:physics_y(p.x, 0)
-			p.progress = p.progress + step / p.travel
 		end
-		return false
+		for index, zombie in ipairs(self.zombies) do
+			if zombie.row == p.row and (not p.lob_hits or not p.lob_hits[zombie.id])
+				and zombie.state ~= "thrown" and lob_target(zombie) then
+				local cx, cy, width, height = self:lob_body_box(zombie)
+				cy = board:physics_y(zombie.x, cy)
+				if boxes_overlap(x, y, hw, hh, cx, cy, width / 2, height / 2) then
+					local at = contact_fraction(from_x, from_y, x, y, cx, cy, hw + width / 2, hh + height / 2)
+					contacts = contacts or {}
+					contacts[#contacts + 1] = { zombie = zombie, at = at or 1, order = index }
+				end
+			end
+		end
+		if contacts and #contacts > 1 then
+			-- 只给同一步已重叠的对象排序，各回调使用物理步结束后的位置。
+			table.sort(contacts, function(a, b) return a.at < b.at or a.at == b.at and a.order < b.order end)
+		end
+		return contacts
 	end
 
-	function World:update_lob_flight(p, dt)
+	function World:update_lob_flight(p, steps)
 		local board, rules = self.board, Rules.throw_lob
+		local gold_bomb = p.kind == "gold_bomb"
 		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
 		local gravity = rules.gravity / uy
 		local box = p.portal_corn and rules.portal_corn or p.lob_large_corn and rules.corn or rules[p.kind] or rules.cabbage
-		local half_width, half_height = box[3] / (2 * ux), box[4] / (2 * uy)
-		local ox, oy = box[1] / ux, box[2] / uy
 		local ground = board:row_bottom(p.row) - rules.ground_height / uy
-		while dt > 1e-9 do
-			local umbrella = p.lob_umbrella
-			local x, y = p.x, board:physics_y(p.x, p.y)
+		local step = Rules.zombie_physics_step
+		for _ = 1, steps do
 			if not p.lob_vx then start_lob_flight(board, p, gravity, uy) end
-			local step = math.min(dt, 1 / 60)
-			local to_x = x + p.lob_vx * step
-			local to_y = y + (p.lob_vy + gravity * step / 2) * step
-			local ground_gap = to_y - board:physics_y(to_x, ground)
-			local fraction, landed, received, direct = 1
-			if ground_gap > 0 and p.lob_vy + gravity * step > 0 then
-				local from_gap = p.y - ground
-				fraction, landed = from_gap >= 0 and 0 or -from_gap / (ground_gap - from_gap), true
-			end
-			if umbrella and targetable(umbrella) and umbrella.row == p.row then
-				local canopy = rules.canopy
-				local cx = umbrella.x + canopy[1] / ux
-				local cy = board:physics_y(umbrella.x, umbrella.y) - canopy[2] / uy
-				local contact = contact_fraction(x + ox, y - oy, to_x + ox, to_y - oy, cx, cy,
-					half_width + canopy[3] / (2 * ux), half_height + canopy[4] / (2 * uy))
-				if contact and contact <= fraction then
-					fraction, landed, received = contact, false, true
-				end
-			end
-			for _, zombie in ipairs(self.zombies) do
-				if zombie.row == p.row and (not p.lob_hits or not p.lob_hits[zombie.id])
-					and zombie.state ~= "thrown" and lob_target(zombie) then
-					local cx, cy, width, height = self:lob_body_box(zombie)
-					local contact = contact_fraction(x + ox, y - oy, to_x + ox, to_y - oy,
-						cx, board:physics_y(zombie.x, cy), half_width + width / 2, half_height + height / 2)
-					if contact and (contact < fraction or contact == fraction and not received and not direct) then
-						fraction, landed, received, direct = contact, false, false, zombie
-					end
-				end
-			end
-
-			local elapsed = step * fraction
-			p.x = x + (to_x - x) * fraction
-			p.y = y + (to_y - y) * fraction - board:physics_y(p.x, 0)
-			p.lob_vy = p.lob_vy + gravity * elapsed
-			if p.travel then p.progress = p.progress + elapsed / p.travel end
-			dt = dt - elapsed
-			if received then
-				self:relay_lob(p)
-				ground = board:row_bottom(p.row) - rules.ground_height / uy
-			elseif direct then
-				if not p.portal_melon then self:damage_lob_target(p, direct) end
-				if p.kind == "melon" then melon_impact(self, p, direct) end
-				if not p.lob_large_corn then return true end
-				p.lob_hits = p.lob_hits or {}
-				p.lob_hits[direct.id] = true
-				p.lob_hit_count = (p.lob_hit_count or 0) + 1
-				if p.lob_hit_count == rules.corn_hits then return true end
-				if p.lob_vy > 0 then
-					p.lob_vy = -p.lob_vy * rules.corn_bounce_speed
-					p.lob_vx = p.lob_vx * rules.corn_bounce_speed
-				end
-			elseif landed then
-				if p.kind == "melon" then
+			-- MoveWay_throw 先检测上一物理步的落点，再更新本步的速度与坐标。
+			if p.y > ground and p.lob_vy > 0 then
+				if gold_bomb then
+					self:explode_gold_bomb(p)
+				elseif p.kind == "melon" then
 					melon_impact(self, p)
 				else
 					self:hit_lob_ground(p)
@@ -8014,6 +7978,39 @@ do
 				end
 				return true
 			end
+			local from_x, from_y = p.x, board:physics_y(p.x, p.y)
+			p.lob_vy = p.lob_vy + gravity * step
+			p.x = p.x + p.lob_vx * step
+			local y = from_y + p.lob_vy * step
+			p.y = y - board:physics_y(p.x, 0)
+			if p.travel then p.progress = p.progress + step / p.travel end
+			if gold_bomb then goto continue end
+
+			local contacts = lob_contacts(self, p, from_x, from_y, p.x, y, box, ux, uy)
+			for i = 1, contacts and #contacts or 0 do
+				local hit = contacts[i]
+				if hit.umbrella then
+					if not targetable(p.lob_umbrella) then goto next_contact end
+					self:relay_lob(p)
+					ground = board:row_bottom(p.row) - rules.ground_height / uy
+					break
+				end
+				local zombie = hit.zombie
+				if not lob_target(zombie) then goto next_contact end
+				if not p.portal_melon then self:damage_lob_target(p, zombie) end
+				if p.kind == "melon" then melon_impact(self, p, zombie) end
+				if not p.lob_large_corn then return true end
+				p.lob_hits = p.lob_hits or {}
+				p.lob_hits[zombie.id] = true
+				p.lob_hit_count = (p.lob_hit_count or 0) + 1
+				if p.lob_hit_count == rules.corn_hits then return true end
+				if p.lob_vy > 0 then
+					p.lob_vy = -p.lob_vy * rules.corn_bounce_speed
+					p.lob_vx = p.lob_vx * rules.corn_bounce_speed
+				end
+				::next_contact::
+			end
+			::continue::
 		end
 		return false
 	end
@@ -8244,12 +8241,8 @@ function World:update_projectiles(dt, first_plant_spawn)
 			if self:update_catapult_flight(p, plant_rows[p.row], dt, physics_phase) then
 				table.remove(self.projectiles, i)
 			end
-		elseif p.kind == "gold_bomb" and p.lob_flight then
-			if (not first_plant_spawn or p.id < first_plant_spawn) and self:update_gold_bomb(p, physics_steps) then
-				table.remove(self.projectiles, i)
-			end
 		elseif p.lob_flight then
-			if self:update_lob_flight(p, dt) then
+			if (not first_plant_spawn or p.id < first_plant_spawn) and self:update_lob_flight(p, physics_steps) then
 				table.remove(self.projectiles, i)
 			end
 		elseif p.kind == "trident" then
@@ -11672,7 +11665,7 @@ function World:tick(dt)
 		end
 		self.bucket_paper_starts = nil
 	end
-	-- 普通动画在本帧的物理步之后离手，小金炮弹从下一物理步开始推进。
+	-- 普通动画在本帧物理步之后离手，投掷物从下一物理步开始推进。
 	local first_plant_spawn = self.next_id
 	self:update_plants(dt)
 	self:update_projectiles(dt, first_plant_spawn)

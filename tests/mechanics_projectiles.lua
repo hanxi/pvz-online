@@ -655,7 +655,7 @@ do
 	local w = world()
 	local p = { kind = "butter", portal_corn = true, row = 3, x = w.board:col_center(5),
 		y = w.board:row_bottom(3), lob_vx = 0, lob_vy = 1, dmg = 100 }
-	H.check("特种弹落空时也在触地点生成黑洞", w:update_lob_flight(p, 1 / 60)
+	H.check("特种弹落空时也在触地点生成黑洞", w:update_lob_flight(p, 1)
 		and #w.portal_holes == 1 and w.portal_holes[1].x == p.x and w.portal_holes[1].y == p.y)
 end
 
@@ -2408,6 +2408,34 @@ end
 
 H.section("西瓜投掷与溅射")
 do
+	local w = world()
+	local zombie = z(w, "NormalZombie", 3, 6)
+	local board = w.board
+	local ux, uy = board.cw / 1.35, board.ch / 1.67
+	local cx, cy, width, height = w:lob_body_box(zombie)
+	local box, step = Rules.throw_lob.cabbage, 0.02
+	local x = cx - (width + box[3] * ux) / 2 - box[1] * ux
+	local y = cy - (height + box[4] * uy) / 2 + box[2] * uy
+	local gravity = 9.81 * 1.5 * uy
+	local shot = { kind = "cabbage", row = 3, dmg = 40, lob_flight = true,
+		x = x - 0.01 * ux, y = y + 0.03 * uy,
+		lob_vx = 0.04 * ux / step, lob_vy = -0.04 * uy / step - gravity * step }
+	w.projectiles[1] = shot
+	w:update_projectiles(1 / 60)
+	H.check("卷心菜在棋盘累计不足一个物理步时留在出手位置",
+		shot.x == x - 0.01 * ux and shot.y == y + 0.03 * uy and hp_lost(zombie) == 0)
+	w:update_projectiles(step - 1 / 60)
+	H.check("两个采样点均在碰撞框外时，擦过角部的卷心菜继续飞行",
+		w.projectiles[1] == shot and hp_lost(zombie) == 0)
+	H.near("擦过角部后的横坐标保留整步位移", shot.x, x + 0.03 * ux)
+	shot.lob_vx, shot.lob_vy = 0, 0.03 * uy / step - gravity * step
+	w:update_projectiles(step)
+	local hit = H.events(w, "hit")[1]
+	H.check("卷心菜与僵尸在步进后的落点重叠才扣血",
+		#w.projectiles == 0 and hp_lost(zombie) == 40 and hit and hit.y == shot.y)
+end
+
+do
 	local w = H.world({ scene = "Day", deck = { "Melonpult" } })
 	local melon = H.plant(w, "Melonpult", 3, 2)
 	local primary = z(w, "DoorZombie", 2, 6)
@@ -2422,16 +2450,17 @@ do
 		and w.projectiles[1].travel == 1.5)
 	local shot = w.projectiles[1]
 	for _ = 1, 45 do w:update_projectiles(1 / 60) end
-	local middle_y = (shot.start_y + shot.arc_target.y) / 2
-	H.near("五行草坪按 1.67 单位行距换算西瓜半程高度",
-		(middle_y - shot.y) / w.board.ch, 9.81 * 1.5 * 1.5 ^ 2 / (8 * 1.67))
+	local t = 37 * 0.02
+	local straight_y = shot.start_y + (shot.arc_target.y - shot.start_y) * t / 1.5
+	H.near("五行草坪的西瓜高度按已完成的 37 个物理步换算",
+		(straight_y - shot.y) / w.board.ch, 9.81 * 1.5 * t * (1.5 - t - 0.02) / (2 * 1.67))
 	H.eq("弹道过顶点时主目标未受伤", primary.hp, primary.max_hp)
 	for _ = 46, 90 do w:update_projectiles(1 / 60) end
 	H.check("西瓜在飞行时间结束前碰撞，铁门和本体各承受 80 点伤害",
 		shot.progress < 1 and hp_lost(primary) == 160 and primary.armor2_hp == armor - 80)
 	H.check("碰撞框进入爆圈的上方铁门和本体各承受 26 点溅射",
 		hp_lost(nearby) == 52 and nearby.armor2_hp == armor - 26)
-	H.eq("五行草坪下方相邻行的普僵碰撞框仍在这次爆圈外", hp_lost(below), 0)
+	H.eq("下方普僵的碰撞框与步进后的西瓜爆圈相交", hp_lost(below), 26)
 	H.eq("两行以外不受溅射", distant.hp, distant.max_hp)
 	local hits = H.events(w, "hit")
 	H.check("直击和溅射只产生一次西瓜破碎特效",
@@ -2482,7 +2511,8 @@ do
 	H.eq("落地时仍伤到相邻行的僵尸", hp_lost(nearby), 26)
 	local hits = H.events(w, "hit")
 	H.check("西瓜越过预判点后在实际落地处碎裂一次",
-		#hits == 1 and hits[1].kind == "melon" and hits[1].x > landing_x and #w.projectiles == 0)
+		#hits == 1 and hits[1].kind == "melon" and hits[1].x > landing_x and #w.projectiles == 0
+		and hits[1].y > w.board:row_bottom(2) - 0.5 * w.board.ch / 1.67)
 end
 
 do

@@ -220,7 +220,9 @@ function M.defense(w, replay)
 			end
 		end
 
-		if not replay and w.time > 90 and w.sun >= 400 then
+		-- 第三旗前扩充火力，种一株投手后至少还够补两株。
+		local expand_sun = 300
+		if not replay and w.time > 90 and w.sun >= expand_sun then
 			for _, row in ipairs(lanes) do
 				local z = front[row]
 				if not z or z.x > board:col_center(5.5) then
@@ -228,7 +230,7 @@ function M.defense(w, replay)
 						local plant = w:plant_at(col, row)
 						if plant and plant.kind == "Pot"
 							and (w:plant(col, row, "Cabbagepult") or w:plant(col, row, "Cornpult")) then return end
-						if open_pot(col, row, 400) then return end
+						if open_pot(col, row, expand_sun) then return end
 					end
 				end
 			end

@@ -131,8 +131,8 @@ function M.defend_replay(w)
 			end
 		end
 	end
-	-- 前期先攒阳光和布豌豆，成阵后用冰西瓜压住反复出现的套娃。
-	if w.sun >= 400 and w.time > 75 then
+	-- 开局先种向日葵和豌豆，攒够一株西瓜加一张地雷后开始铺冰瓜阵。
+	if w.sun >= 325 and w.time > 60 then
 		for _, row in ipairs(rows) do
 			for _, col in ipairs({ 4, 5, 2 }) do
 				local p = w:plant_at(col, row)
