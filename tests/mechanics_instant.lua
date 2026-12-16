@@ -347,6 +347,8 @@ do
 	local z = zombie_at(w, "NormalZombie", 1, 3)
 	local other_row = zombie_at(w, "NormalZombie", 2, 3)
 	H.tick(w, 1 / 60)
+	H.check("刚入场的目标在不足一个物理步时不触发窝瓜", not squash.squash_started)
+	H.tick(w, 1 / 60)
 	H.tick(w, 107 / 60)
 	H.check("观察到起跳前原格仍被占用", w:plant_at(2, 1) == squash and z.state ~= "die")
 	H.tick(w, 1 / 60)
@@ -366,7 +368,7 @@ do
 	local w = world()
 	put(w, "Squash", 2, 1)
 	local reader = zombie_at(w, "BucketPaper", 1, 3)
-	H.tick(w, 158 / 60)
+	H.tick(w, 159 / 60)
 	H.check("窝瓜对有 50 点护甲的铁桶读报按 1200 点判断压扁",
 		reader.state == "losePaper" and reader.hp == 170 and reader.armor2_hp == 0)
 end
@@ -388,7 +390,7 @@ do
 	local door = zombie_at(w, "DoorZombie", 1, 3)
 	local other_row = zombie_at(w, "NormalZombie", 2, 3)
 	local hp, shield = door.hp, door.armor2_hp
-	H.tick(w, 30 / 60)
+	H.tick(w, 31 / 60)
 	H.check("窝瓜坚果预备时仍阻挡僵尸", not nut.squash_airborne and door.state == "attack")
 	H.tick(w, 1 / 60)
 	H.check("窝瓜坚果离地仍占格但停止阻挡", nut.squash_airborne
@@ -414,6 +416,58 @@ do
 	H.tick(w, 1.5)
 	H.check("僵尸回到地面后被同一株窝瓜坚果再次砸击，压扁阈值不计铁门",
 		door.state == "die" and door.armor2_hp == shield - 160 and w:plant_at(3, 1) == nut)
+end
+
+do
+	local w = world { scene = "Day", deck = { "Squash" }, speed_mult = 0 }
+	local squash = put(w, "Squash", 3, 2)
+	local unit = w.board.cw / 1.35
+	local target = zombie_at(w, "NormalZombie", 2, 5)
+	-- 普僵碰撞框左沿比轴点向左伸 0.503684，起手框右边界在 +2。
+	target.x = squash.x + 2.52 * unit
+	H.tick(w, 2 / 60)
+	H.check("普僵碰撞框在观察框外时窝瓜继续等待", not squash.squash_started)
+	target.x = squash.x + 2.49 * unit
+	H.tick_once(w)
+	H.check("碰撞框伸入观察范围的普僵可以被锁定", squash.squash_target == target)
+end
+
+do
+	local w = world { scene = "Day", deck = { "Squash" }, speed_mult = 0 }
+	local squash = put(w, "Squash", 3, 2)
+	local unit = w.board.cw / 1.35
+	local target = zombie_at(w, "NormalZombie", 2, 4)
+	H.tick(w, 110 / 60)
+	local flight = assert(squash.squash_flight)
+	local inside = zombie_at(w, "NormalZombie", 2, 5)
+	local outside = zombie_at(w, "NormalZombie", 2, 5)
+	inside.x, outside.x = flight.x + 0.95 * unit, flight.x + 1.04 * unit
+	target.x = flight.x - 1.5 * unit
+	H.tick(w, 49 / 60)
+	H.check("窝瓜落地以新接触的碰撞框结算砸击",
+		inside.state == "die" and target.hp == 270 and outside.hp == 270)
+end
+
+do
+	local w = world { scene = "Roof", deck = { "SquashNut" }, speed_mult = 0 }
+	local nut = put(w, "SquashNut", 3, 2)
+	local unit = w.board.cw / 1.35
+	local zombie = zombie_at(w, "NormalZombie", 2, 4)
+	zombie.x = nut.x + 1.46 * unit
+	H.tick(w, 2 / 60)
+	H.check("斜坡上的僵尸虽横向伸入，碰撞框离圆心过远时不会触发窝瓜坚果",
+		not nut.squash_started)
+	zombie.x, zombie.roof_shadow_y = nut.x + 1.32 * unit, nil
+	H.tick_once(w)
+	H.check("窝瓜坚果可由轴点在圆外、碰撞框在圆内的僵尸触发", nut.squash_started)
+	H.tick(w, 68 / 60)
+	local raised = zombie_at(w, "NormalZombie", 2, 3)
+	raised.x = nut.x + 0.1 * unit
+	raised.squash_launch_height, raised.squash_launch_vy = 0.4, 0.6
+	zombie.x, zombie.roof_shadow_y = nut.x + 1.46 * unit, nil
+	H.tick(w, 2 / 60)
+	H.check("砸击使用当时的屋顶碰撞框，能击中圆内击飞目标并保留本次击飞速度",
+		zombie.hp == 270 and raised.hp == 110 and raised.squash_launch_vy == 0.6 - 9.81 * 0.02)
 end
 
 -- 9) mine：武装前后

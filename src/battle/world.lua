@@ -2981,13 +2981,26 @@ local function flat_target(self, zombie, air_target, charmed)
 		and not submerged(self, zombie)
 end
 
+local function boxes_overlap(cx, cy, half_width, half_height, x, y, target_half_width, target_half_height)
+	return math.abs(cx - x) <= half_width + target_half_width
+		and math.abs(cy - y) <= half_height + target_half_height
+end
+
+local function circle_overlaps_box(x, y, units_per_x, units_per_y, radius_sq, cx, cy, half_width, half_height)
+	local dx = math.max(0, math.abs(cx - x) - half_width) * units_per_x
+	local dy = math.max(0, math.abs(cy - y) - half_height) * units_per_y
+	return dx * dx + dy * dy <= radius_sq
+end
+
 do
 	local timing = Rules.squash
 
-	local function squash_target(self, zombie, row, dives)
+	local function squash_target(self, zombie, row, dives, allows_rising_miner)
 		return zombie.row == row and hostile(zombie) and not zombie.flying
-			and not zombie.squash_launch_vy and not zombie.underground and not zombie.big_jump_vy
+			and (not zombie.underground or allows_rising_miner and zombie.miner_phase == "rise")
+			and not zombie.big_jump_vy and not zombie.pole_jump_time
 			and not zombie.bungi_timer and not zombie.whale_jump and zombie.state ~= "thrown"
+			and zombie.kind ~= "ZombieBoss" and zombie.kind ~= "ZombieBoss2"
 			and (dives or not submerged(self, zombie))
 	end
 
@@ -3004,14 +3017,30 @@ do
 		end
 	end
 
-	local function squash_impact(self, plant, x, row, radius, amount, launches)
+	local function squash_nut_contact(self, zombie, row, x, y, ux, uy)
+		return squash_target(self, zombie, row, false)
+			and circle_overlaps_box(x, y, 1 / ux, 1 / uy, timing.nut_radius ^ 2, self:zombie_collision_box(zombie))
+	end
+
+	local function squash_impact(self, plant, x, y, row, amount)
 		emit(self, { type = "squash", kind = plant.kind, row = row, x = x, y = self.board:row_bottom(row) })
+		local board = self.board
+		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+		local launches = plant.kind == "SquashNut"
 		for i = 1, #self.zombies do
 			local zombie = self.zombies[i]
-			if squash_target(self, zombie, row, not launches) and math.abs(zombie.x - x) <= radius then
+			local contact
+			if launches then
+				contact = squash_nut_contact(self, zombie, row, x, y, ux, uy)
+			else
+				contact = squash_target(self, zombie, row, true, true)
+					and boxes_overlap(x, y, timing.hit_half_width * ux, timing.hit_half_height * uy,
+						self:zombie_collision_box(zombie))
+			end
+			if contact then
 				squash_damage(self, zombie, amount)
 				local def = Rules.zombies[zombie.kind]
-				if launches and hostile(zombie) and not def.vehicle and not def.leader then
+				if launches and hostile(zombie) and not zombie.squash_launch_vy and not def.vehicle and not def.leader then
 					local giant = Rules.throwing_gargantuars[zombie.kind] or zombie.kind == "IronGargantuar"
 					zombie.squash_launch_vy = giant and 1.5 or 3.5
 					zombie.squash_launch_height = 0
@@ -3036,16 +3065,21 @@ do
 		plant.on, plant.occupant = nil, nil
 	end
 
-	function World:update_squash(plant, def)
-		local unit = self.board.cw / 1.35
+	function World:update_squash(plant, def, physics_steps)
+		local board = self.board
+		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
 		local started = plant.squash_started
 		if not started then
+			if physics_steps == 0 then return end
+			local x = plant.x + timing.search_offset * ux
+			local y = board:physics_y(plant.x, plant.y)
 			local nearest, distance = nil, math.huge
 			for _, zombie in ipairs(self.zombies) do
-				local dx = zombie.x - plant.x
-				if dx >= -unit and dx <= 2 * unit and math.abs(dx) < distance
-					and squash_target(self, zombie, plant.row, true) then
-					nearest, distance = zombie, math.abs(dx)
+				local dx = math.abs(zombie.x - plant.x)
+				if dx < distance and squash_target(self, zombie, plant.row, true)
+					and boxes_overlap(x, y, timing.search_half_extent * ux, timing.search_half_extent * uy,
+						self:zombie_collision_box(zombie)) then
+					nearest, distance = zombie, dx
 				end
 			end
 			if nearest then
@@ -3058,15 +3092,18 @@ do
 		if not plant.squash_flight and elapsed + 1e-9 >= timing.look + timing.takeoff then
 			local zombie = plant.squash_target
 			local x, row = plant.squash_target_x, plant.row
-			if hostile(zombie) then
+			local shadow_y = board:physics_y(plant.x, plant.y)
+			if zombie.state ~= "die" or (zombie.die_timer or 0) > 0 then
 				-- 用观察开始和起跳两次采样估计目标再走半秒的位置。
 				x = zombie.x + (zombie.x - x) * 0.5 / elapsed
 				row = zombie.row
+				shadow_y = board:physics_y(zombie.x, board:zombie_shadow_y(zombie))
+					- (zombie.squash_launch_height or 0) * uy
 			end
-			local y = self.board:row_bottom(row)
-			local dx, dy = (x - plant.x) / unit, (plant.y - y) / unit + 1.75
+			local y = board:row_bottom(row)
+			local dx, dy = (x - plant.x) / ux, (plant.y - y) / ux + timing.jump_height
 			plant.squash_flight = {
-				x = x, y = y, row = row,
+				x = x, y = y, row = row, hit_y = shadow_y - timing.jump_height * uy,
 				duration = math.max(1 / 60, math.min(2, math.sqrt(dx * dx + dy * dy)) / 8),
 			}
 			plant.squash_target, plant.squash_target_x = nil, nil
@@ -3077,22 +3114,22 @@ do
 		local flight = plant.squash_flight
 		if flight and not flight.hit and pop_age + 1e-9 >= timing.hit then
 			flight.hit = true
-			squash_impact(self, plant, flight.x, flight.row, 0.5 * unit, def.explode or 1800)
+			squash_impact(self, plant, flight.x, flight.hit_y, flight.row, def.explode or 1800)
 		end
 		if pop_age + 1e-9 >= timing.finish then
 			self:remove_plant(plant)
 		end
 	end
 
-	function World:update_squash_nut(plant, def)
-		local radius = self.board.cw / 1.35
+	function World:update_squash_nut(plant, def, physics_steps)
+		local board = self.board
 		if plant.squash_started then
 			local age = self.time - plant.squash_started
 			if age + 1e-9 < timing.nut_finish then
 				if age + 1e-9 >= timing.nut_hit then
 					if plant.squash_airborne then
 						plant.squash_airborne = nil
-						squash_impact(self, plant, plant.x, plant.row, radius, def.dmg, true)
+						squash_impact(self, plant, plant.x, board:physics_y(plant.x, plant.y), plant.row, def.dmg)
 					end
 				elseif age + 1e-9 >= timing.nut_takeoff then
 					plant.squash_airborne = true
@@ -3101,8 +3138,11 @@ do
 			end
 			plant.squash_started = nil
 		end
+		if physics_steps == 0 then return end
+		local y = board:physics_y(plant.x, plant.y)
+		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
 		for _, zombie in ipairs(self.zombies) do
-			if math.abs(zombie.x - plant.x) <= radius and squash_target(self, zombie, plant.row, false) then
+			if squash_nut_contact(self, zombie, plant.row, plant.x, y, ux, uy) then
 				plant.squash_started = self.time
 				break
 			end
@@ -3114,12 +3154,6 @@ local function in_circle(self, plant, zombie, radius)
 	local dx = (zombie.x - plant.x) / self.board.cw
 	local dy = (zombie.y - plant.y) / self.board.ch
 	return dx * dx + dy * dy <= radius * radius
-end
-
-local function circle_overlaps_box(x, y, units_per_x, units_per_y, radius_sq, cx, cy, half_width, half_height)
-	local dx = math.max(0, math.abs(cx - x) - half_width) * units_per_x
-	local dy = math.max(0, math.abs(cy - y) - half_height) * units_per_y
-	return dx * dx + dy * dy <= radius_sq
 end
 
 function World:blast_plant_ice(blast, x, y, row, damage)
@@ -3146,11 +3180,6 @@ function World:blast_plant_ice(blast, x, y, row, damage)
 			end
 		end
 	end
-end
-
-local function boxes_overlap(cx, cy, half_width, half_height, x, y, target_half_width, target_half_height)
-	return math.abs(cx - x) <= half_width + target_half_width
-		and math.abs(cy - y) <= half_height + target_half_height
 end
 
 do
@@ -6756,7 +6785,7 @@ do
 	end
 end
 
-function World:update_plants(dt)
+function World:update_plants(dt, physics_steps)
 	-- 连锁爆炸可能在一株植物更新时移除多株，保留本帧的遍历顺序。
 	local updates, count = self._plant_updates, #self.plants
 	local frame_dt = dt
@@ -6844,9 +6873,9 @@ function World:update_plants(dt)
 		elseif self.level.adventure and plant.kind == "LilyPad" then
 			self:update_lily(plant, dt)
 		elseif plant.kind == "Squash" then
-			self:update_squash(plant, def)
+			self:update_squash(plant, def, physics_steps)
 		elseif plant.kind == "SquashNut" then
-			self:update_squash_nut(plant, def)
+			self:update_squash_nut(plant, def, physics_steps)
 		elseif Rules.umbrella_push.kinds[plant.kind] then
 			update_push_umbrella(self, plant)
 		elseif def.effect == "chew" or def.effect == "squash" or def.effect == "mine"
@@ -10982,6 +11011,7 @@ function World:hash()
 			mix(p.squash_airborne and 1 or 0)
 			if p.squash_flight then
 				mix(q(p.squash_flight.x))
+			mix(q(p.squash_flight.hit_y))
 				mix(p.squash_flight.row)
 				mix(p.squash_flight.hit and 1 or 0)
 			end
@@ -11686,7 +11716,7 @@ function World:tick(dt)
 	-- 先更新已离地的刚体。动画在本帧击飞的僵尸和新投出的弹从下一物理步开始推进。
 	local physics_steps = self:step_zombie_physics(dt)
 	local first_plant_spawn = self.next_id
-	self:update_plants(dt)
+	self:update_plants(dt, physics_steps)
 	self:update_projectiles(dt, first_plant_spawn)
 	if self.portal_holes[1] then self:update_portal_holes() end
 	self:update_furnace_heals()
