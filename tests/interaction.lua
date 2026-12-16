@@ -2149,6 +2149,7 @@ do
 	local plant = H.plant(w, "Cabbagepult", 2, 3)
 	local walker = H.spawn(w, "NormalZombie", 3)
 	walker.x = w.board:col_center(8)
+	w:update_zombies(1 / 60)
 	w:fire_projectile(plant, Rules.plants.Cabbagepult)
 	local shot = w.projectiles[1]
 	local predicted_x = shot.arc_target.x
@@ -3666,11 +3667,17 @@ do
 	w.zombie_bite_rng = function() return 301 end
 	local target = H.spawn(w, "BucketZombie", 3)
 	target.x = board:col_center(7.5)
+	w:update_zombies(1 / 60)
 	local aim_x = w:lob_body_box(target)
 	w:update_projectiles(0.015)
 	w:release_gold_power(corn, Rules.plants.GoldCorn)
 	local shot = assert(w.projectiles[1])
-	local predicted_x = aim_x - 0.147732592 * 1.3 * board.cw * 1.5
+	-- 使用快走首段的两端斜率，采样铁桶在首个逻辑步推进的 0.65 片段帧。
+	local t = 0.65 / 23
+	local u = 1 - t
+	local stride = (3 - 2 * t) * t * t * 0.28734178 + t * u * u * 23 * 0.01249312
+		- u * t * t * 23 * 0.01113924
+	local predicted_x = aim_x - (0.79 * 0.30 / 0.31) * stride * 60 * 1.5 * board.cw / 1.35
 	H.eq("近处目标仍按一秒半预判小金炮弹", shot.travel, 1.5)
 	target.x, target.freeze_timer = board:col_center(10), 5
 	w:update_projectiles(0.004)
@@ -3678,7 +3685,7 @@ do
 	w:update_projectiles(0.001)
 	H.near("棋盘进入下一物理步时炮弹首次移动", shot.x, shot.start_x + (predicted_x - shot.start_x) * 0.02 / 1.5)
 	w:update_projectiles(1.48)
-	H.near("目标移动或冻结后，小金炮弹仍经过发射时预判的位置", shot.x, predicted_x)
+	H.near("目标移动或冻结后，小金炮弹仍经过发射时预判的位置", shot.x, predicted_x, 1e-5)
 end
 
 do

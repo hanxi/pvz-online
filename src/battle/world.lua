@@ -4052,6 +4052,7 @@ function World:spawn_zombie(kind, row)
 		bite_speed = bite_speed,
 		fast_walk = fast_walk or nil,
 		stride_door = kind == "DoorZombie" and armor2 > 0 or nil,
+		stride_vx = walk and walk.stride and (walk.stride.normal or wet_row and walk.stride.swim) and 0 or nil,
 		mini_passed = kind == "MiniSandMonster" and {} or nil,
 		flying = def.flying == true,
 		machine_type = kind == "MachineNutZombie" and
@@ -5122,8 +5123,11 @@ do
 		local distance = (blend * (weight + next_weight) * 0.5 + steady) * walk[mode] * curve.frames / frames_per_second
 		local direction = (zombie.moving_right or zombie.charmed) and 1 or -1
 		zombie.stride_frame, zombie.stride_weight = frame, next_weight
-		zombie.stride_dx = (zombie.stride_dx or 0) + direction * distance * self.board.cw
+		local dx = direction * distance * self.board.cw
 			* (zombie.roll_factor or 1) * (1 + (zombie.roll_boost or 0))
+		zombie.stride_dx = (zombie.stride_dx or 0) + dx
+		-- 投手读取单次动画更新的根位移速率，物理步结算前后都使用同一份样本。
+		zombie.stride_vx = math.abs(dx) * 1.35 / self.board.cw >= 0.00001 and dx / dt or 0
 		return true
 	end
 end
@@ -5137,20 +5141,23 @@ local function aim_lob(self, shot, target, duration)
 	local dy = (y - board:physics_y(shot.x, shot.y)) * board:unity_row_height() / board.ch
 	local close = dx * dx + dy * dy < 1.5 ^ 2
 	local travel = shot.kind ~= "gold_bomb" and close and 0.1 or duration or 1.5
-	if target.state == "walk" and not target.squash_launch_vy
-		and not target.reroute_row and not target.garlic_wait and not target.ladder_target
-		and not target.roll_stopped and not target.brain_bite_timer and not target.balloon_fall_left and not target.portal_left
-		and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
-		local def = Rules.zombies[target.kind]
-		local cold = (target.slow_timer > 0 and COLD_SPEED or 1) * (target.portal_hole_speed or 1)
-		local speed = zombie_walk_speed(self, target, def, cold, zombie_rage(target, def))
-		x = x + travel * speed * (target.moving_right and 1 or -1)
-	end
-	-- 击飞时刚体横向停住，按当前竖向速度外推，和普通跟坡共用同一个瞄点。
+	-- 击飞时刚体横向停住，当前竖速参与预判。普通步态的原始根位移沿水平方向。
 	if target.squash_launch_vy then
 		y = y - target.squash_launch_vy * travel * board.ch / board:unity_row_height()
-	elseif target.roof_shadow_y then
-		y = y + (roof_shadow_target(board, target) - target.roof_shadow_y) * travel
+	elseif target.stride_vx ~= nil then
+		x = x + travel * target.stride_vx
+	else
+		if target.state == "walk" and not target.reroute_row and not target.garlic_wait and not target.ladder_target
+			and not target.roll_stopped and not target.brain_bite_timer and not target.balloon_fall_left and not target.portal_left
+			and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
+			local def = Rules.zombies[target.kind]
+			local cold = (target.slow_timer > 0 and COLD_SPEED or 1) * (target.portal_hole_speed or 1)
+			local speed = zombie_walk_speed(self, target, def, cold, zombie_rage(target, def))
+			x = x + travel * speed * (target.moving_right and 1 or -1)
+		end
+		if target.roof_shadow_y then
+			y = y + (roof_shadow_target(board, target) - target.roof_shadow_y) * travel
+		end
 	end
 	y = y - board:physics_y(x, 0)
 	-- 以发射时的位置和速度算落点，后续击退或冻结只影响僵尸。
@@ -10225,6 +10232,7 @@ function World:update_zombies(dt, physics_steps)
 	for i = #self.zombies, 1, -1 do
 		local z = self.zombies[i]
 		local def = Rules.zombies[z.kind]
+		if z.stride_vx then z.stride_vx = 0 end
 		if roof and z.state ~= "die" and not z.squash_launch_vy then
 			if z.flying or z.underground or z.bungi_timer or z.reroute_row or z.whale_jump
 				or z.state == "thrown" or z.big_jump_vy then
@@ -10756,6 +10764,7 @@ function World:update_zombies(dt, physics_steps)
 							z.x = brain_x
 							if z.stride_frame then
 								z.stride_dx, z.stride_frame, z.stride_weight, z.stride_stopping = nil, nil, nil, true
+								z.stride_vx = 0
 							end
 							if self:attack_brain(z, def.dmg * bite_rage, dt * cold) then
 								table.remove(self.zombies, i)
@@ -11401,6 +11410,7 @@ function World:hash()
 			mix(q(z.stride_frame))
 			mix(q(z.stride_weight))
 			mix(q(z.stride_dx))
+			mix(q(z.stride_vx))
 			mix(z.stride_stopping and 1 or 0)
 			mix(z.stride_door and 1 or 0)
 		end

@@ -2067,15 +2067,14 @@ do
 	zombie.x = board:col_center(1) + (6.3 / 1.35 - 1) * board.cw
 	w:update_zombies(1 / 60)
 	local shadow = start_y + height_change / 60
-	local height_left = height_change * (1 - 1 / 60)
 	local _, center_y, _, height = w:lob_body_box(zombie)
 	local top = board:physics_y(zombie.x, center_y - height / 2)
 	H.near("坡面第一帧的投掷碰撞框只下降高度差的 1/60",
 		top, shadow - (0.865342 + 1.973542 / 2) * board.ch / 1.45)
 	assert(w:fire_projectile(thrower, Rules.plants.Cabbagepult))
 	local shot = w.projectiles[1]
-	H.near("屋顶投掷以当前碰撞顶边加纵速预判落点",
-		board:physics_y(shot.arc_target.x, shot.arc_target.y), top + height_left * shot.travel)
+	H.near("普通僵尸冻结后屋顶落点瞄准当前顶边，坡面贴地量不参与预判",
+		board:physics_y(shot.arc_target.x, shot.arc_target.y), top)
 	for _ = 1, 59 do w:update_zombies(1 / 60) end
 	H.near("屋顶站位逐帧逼近地面", zombie.roof_shadow_y, start_y + height_change * (1 - (59 / 60) ^ 60))
 end
@@ -2891,6 +2890,7 @@ do
 	local melon = w:place_preplant { id = "Melonpult", col = 3, row = 2 }
 	local primary = z(w, "NormalZombie", 2, 6)
 	local nearby = z(w, "NormalZombie", 3, 6)
+	w:update_zombies(1 / 60)
 	local x = w:lob_body_box(primary)
 	w:fire_projectile(melon, Rules.plants.Melonpult)
 	local shot = w.projectiles[1]
@@ -2904,6 +2904,32 @@ do
 	H.check("西瓜越过预判点后在实际落地处碎裂一次",
 		#hits == 1 and hits[1].kind == "melon" and hits[1].x > landing_x and #w.projectiles == 0
 		and hits[1].y > w.board:row_bottom(2) - 0.5 * w.board.ch / 1.67)
+end
+
+do
+	local w = world()
+	local melon = w:place_preplant { id = "Melonpult", col = 3, row = 2 }
+	local target = z(w, "NormalZombie", 2, 7)
+	local dt, units = 1 / 60, w.board.cw / 1.35
+	local function lead()
+		assert(w:fire_projectile(melon, Rules.plants.Melonpult))
+		local shot = w.projectiles[#w.projectiles]
+		return (shot.arc_target.x - w:lob_body_box(target)) / units
+	end
+	-- 第 40–49 帧间回移 0.016 单位，边界斜率均为零。
+	target.bite_speed, target.fast_walk, target.stride_frame = 1.4, true, 44
+	w:update_zombies(dt)
+	local t, next_t = 4 / 9, 4.7 / 9
+	local lead_at_reversal = 0.016 * (next_t ^ 2 * (3 - 2 * next_t) - t ^ 2 * (3 - 2 * t)) * 1.5 / dt
+	H.near("普僵快步态回移时的西瓜瞄点在目标后方", lead(), lead_at_reversal, 1e-5)
+	w:step_zombie_physics(0.02)
+	H.near("物理步提交位移后仍读同一动画更新的速度", lead(), lead_at_reversal, 1e-5)
+	target.freeze_timer = 2
+	w:update_zombies(dt)
+	H.near("冻结后运行过动画更新则停止使用上一帧预判", lead(), 0)
+	target.freeze_timer, target.bite_speed, target.fast_walk, target.stride_frame = 0, 1.2, nil, 53
+	w:update_zombies(dt)
+	H.near("慢步态第 50 至 60 帧原地停留时瞄准当前碰撞框", lead(), 0)
 end
 
 do

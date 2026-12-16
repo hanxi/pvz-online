@@ -222,8 +222,8 @@ function M.defense(w, replay)
 			end
 		end
 
-		-- 后段留出花盆加辣椒的预算，优先处理越过布防线的僵尸。
-		if replay and w.time > 135 and w.sun < 150 then return end
+		-- 二周目后段同时为花盆、辣椒和一次补种留预算。
+		if replay and w.time > 125 and w.sun < 200 then return end
 		if not replay and w.sun < 250 then
 			-- 有一行失去清洁车后，为应急辣椒、花盆和补伞保留阳光。
 			for _, row in ipairs(rows) do
