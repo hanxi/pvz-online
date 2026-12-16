@@ -1200,6 +1200,43 @@ do
 	H.check("铁星对只有一类防具的铁桶僵尸仍造成 80 点伤害",
 		bucket.armor_hp == helmet - 80 and hp_lost(bucket) == 80)
 end
+do
+	local function fire(w, star)
+		local fired = w:fire_projectile(star, Rules.plants.MagnetStar)
+		for _ = 1, 36 do w:update_projectiles(0.02) end
+		return fired
+	end
+
+	for _, sample in ipairs({
+		{ "BucketZombie", 80, 0 }, { "BucketZombieDuck", 80, 0 },
+		{ "FootballZombie", 80, 0 }, { "TallNutFootballZombie", 80, 0 },
+		{ "BucketNutZombie", 80, 0 }, { "DoorZombie", 80, 80 },
+		{ "LadderZombie", 80, 80 }, { "SuperLadderZombie", 80, 80 },
+		{ "IronPeaDoorZombie", 80, 80 }, { "BucketPaper", 80, 80 },
+		{ "ConeZombie", 40, 0 }, { "IronConeZombie", 40, 0 },
+		{ "BlackFootball", 40, 0 }, { "ProtalZombie", 40, 40 },
+		{ "PaperZombie", 40, 40 }, { "SnowShieldZombie", 40, 40 },
+	}) do
+		local w = world({ "MagnetStar" })
+		local star = H.plant(w, "MagnetStar", 5, 3)
+		local zombie = z(w, sample[1], 3, 3)
+		local armor2 = zombie.armor2_hp
+		H.check("磁性星向左命中 " .. sample[1], fire(w, star) and hp_lost(zombie) > 0)
+		H.eq("磁性星对 " .. sample[1] .. " 的单发伤害", hp_lost(zombie), sample[2])
+		H.eq("磁性星先扣 " .. sample[1] .. " 的二类防具", armor2 - zombie.armor2_hp, sample[3])
+	end
+
+	local w = night({ "Magnetshroom", "MagnetStar" })
+	local magnet = H.plant(w, "Magnetshroom", 4, 3)
+	local paper = z(w, "BucketPaper", 3, 3)
+	magnet.magnet_timer = 0
+	w:update_plants(0.02)
+	H.eq("磁力菇只从铁桶读报吸走一类防具", paper.armor_hp, 1100)
+	H.eq("铁桶读报的二类防具保留", paper.armor2_hp, 1100)
+	local star = H.plant(w, "MagnetStar", 5, 3)
+	H.check("磁性星在铁桶被吸走后仍可命中", fire(w, star))
+	H.eq("铁桶被吸走后磁性星只扣 40 点二类防具", paper.armor2_hp, 1060)
+end
 
 H.section("猫尾草和磁力尖刺")
 do

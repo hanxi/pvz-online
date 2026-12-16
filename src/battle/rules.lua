@@ -844,6 +844,15 @@ Rules.star_flight = {
 	search_height = 0.3,
 	search = { { 2, -1 }, { 2, 1 }, { 0, -1 }, { 0, 1 }, { -1, 0 } },
 }
+-- 按预制体的防具枚举判定翻倍。铁桶坚果气球落地换甲后才属于这一类。
+Rules.magnet_star_armor = {
+	first = {
+		BucketZombie = true, BucketZombieDuck = true, BucketPaper = true, IronPeaDoorZombie = true,
+		FootballZombie = true, FlagFootball = true, WhiteFootball = true, YellowFootbal = true,
+		PolFootballZombie = true, TallNutFootballZombie = true, BucketNutZombie = true, IronBalloonZombie = true,
+	},
+	second = { DoorZombie = true, IronPeaDoorZombie = true, LadderZombie = true, SuperLadderZombie = true },
+}
 -- 取预制体 34823、34821 的碰撞体尺寸和偏移，再乘根节点缩放。
 Rules.iron_pea = {
 	width = 1.140995 * 0.4, height = 2.852381 * 0.4,

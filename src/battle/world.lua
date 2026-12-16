@@ -2578,7 +2578,14 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		return false
 	end
 	if impact and impact.magnetic then
-		if zombie.kind == "IronBalloonZombie" and zombie.flying then
+		if impact.kind == "star" then
+			local armor = Rules.magnet_star_armor
+			if armor.second[zombie.kind] and zombie.armor2_hp > 0
+				or armor.first[zombie.kind] and zombie.armor_hp > zombie.armor2_hp
+					and (zombie.kind ~= "IronBalloonZombie" or not zombie.flying) then
+				amount = amount * 2
+			end
+		elseif zombie.kind == "IronBalloonZombie" and zombie.flying then
 			amount = math.max(500, amount * 10)
 		elseif zombie.metal and zombie.armor_hp > 0 and not has_jackbox(zombie.kind) then
 			amount = amount * 2
@@ -8465,9 +8472,9 @@ function World:update_projectiles(dt, first_plant_spawn)
 				if p.star_weapon == "jackbox" then
 					self:explode_jackbox_star(p, hit)
 				else
-					-- 铁星把二类防具韧性加入伤害，矿工星也按普通防具顺序结算。
+					-- 铁星把二类防具韧性加入伤害。磁性星和矿工星始终走普通防具顺序。
 					local damage = p.iron_star and p.dmg + hit.armor2_hp or p.dmg
-					local bypass = not p.iron_star and p.star_weapon ~= "pickaxe" and p.vx < 0
+					local bypass = not p.iron_star and not p.magnetic and p.star_weapon ~= "pickaxe" and p.vx < 0
 					damage_zombie(self, hit, damage, p.kind, bypass, p)
 				end
 				table.remove(self.projectiles, i)
