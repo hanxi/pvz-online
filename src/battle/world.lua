@@ -5357,10 +5357,6 @@ end
 -- 攻击动画在第 36、52、68、84 帧触发喷击。
 local GLOOM_FIRST_PULSE = 36 / 60
 local GLOOM_PULSE_GAP = 16 / 60
-local STAR_DIRECTIONS = {
-	{ -1, 0 }, { 0, -1 }, { 0, 1 }, { math.sqrt(3) / 2, -0.5 }, { math.sqrt(3) / 2, 0.5 },
-}
-
 local function star_target(self, x, y, vx, vy, length)
 	local best, distance
 	for _, zombie in ipairs(self.zombies) do
@@ -5430,7 +5426,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			dir = opts.dir or 1,
 			rebound = opts.rebound,
 			flat_speed = flat_speed,
-			roof_height = flat_speed and self.board.key == "Roof" and Rules.roof_pea.height or nil,
+			roof_height = (flat_speed or opts.star_flight) and self.board.key == "Roof" and Rules.roof_pea.height or nil,
 			vx = opts.vx,
 			vy = opts.vy,
 			splash = opts.splash,
@@ -5448,6 +5444,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			iron_star = plant.kind == "IronStar" or nil,
 			iron_pea = plant.kind == "IronPea" or nil,
 			star_weapon = opts.star_weapon,
+			star_flight = opts.star_flight,
 			air_target = opts.air_target or def.air_target,
 			air_only = opts.air_only,
 			charm = def.charm == true,
@@ -5703,18 +5700,17 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 		end
 	elseif plant.kind == "StarFruit" or plant.kind == "MagnetStar" or plant.kind == "IronStar"
 		or plant.kind == "JackboxStar" or plant.kind == "PickaxeStar" then
-		local y = plant.y - self.board.ch * 0.45
-		for _, direction in ipairs(STAR_DIRECTIONS) do
-			if star_target(self, plant.x, y, direction[1], direction[2], math.huge) then
-				fired = true
-				break
-			end
-		end
-		if fired then
+		if self:star_search_target(plant) then
+			local board = self.board
+			local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+			local shadow_y = board:physics_y(plant.x, plant.y)
 			local weapon = plant.kind == "JackboxStar" and "jackbox" or plant.kind == "PickaxeStar" and "pickaxe" or nil
-			for _, direction in ipairs(STAR_DIRECTIONS) do
-				add(plant.row, { kind = "star", x = plant.x, y = y, vx = direction[1], vy = direction[2], star_weapon = weapon })
+			for _, muzzle in ipairs(Rules.star_flight.muzzles) do
+				local x, y = plant.x + muzzle[1] * ux, shadow_y - muzzle[2] * uy
+				add(plant.row, { kind = "star", x = x, y = y - board:physics_y(x, 0), contact_y = y,
+					vx = muzzle[3], vy = muzzle[4], star_weapon = weapon, star_flight = true })
 			end
+			fired = true
 		end
 	elseif proj == "star" then
 		-- 五向：任意一行有目标才发；五个方向在当前可用的行里各发一发。
@@ -7179,8 +7175,8 @@ do
 	local function collision_interval(from, delta, center, half)
 		local low, high = center - half - from, center + half - from
 		if delta == 0 then
-			if low <= 0 and high >= 0 then return 0, 1 end
-			return 1, 0
+			if low <= 0 and high >= 0 then return -math.huge, math.huge end
+			return math.huge, -math.huge
 		end
 		if delta < 0 then return high / delta, low / delta end
 		return low / delta, high / delta
@@ -7207,6 +7203,54 @@ do
 			end
 		end
 		return hit, first
+	end
+
+	function World:star_search_target(plant)
+		local board, spec = self.board, Rules.star_flight
+		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+		local y = board:physics_y(plant.x, plant.y) - spec.search_height * uy
+		for _, zombie in ipairs(self.zombies) do
+			if zombie.hp > 0 and flat_target(self, zombie, false) then
+				local cx, cy, zw, zh = self:zombie_collision_box(zombie)
+				local dx, dy = (cx - plant.x) / ux, (cy - y) / uy
+				for _, dir in ipairs(spec.search) do
+					local x0, x1 = collision_interval(0, dir[1], dx, zw / ux)
+					local y0, y1 = collision_interval(0, dir[2], dy, zh / uy)
+					if math.max(0, x0, y0) <= math.min(x1, y1) then return true end
+				end
+			end
+		end
+		return false
+	end
+
+	function World:star_flight_contact(shot, x, y, ux, uy)
+		local spec = Rules.star_flight
+		local vx, vy = shot.vx, shot.vy
+		local ax, ay = math.abs(vx), math.abs(vy)
+		local hw, hh = spec.half_width, spec.half_height
+		local broad_w, broad_h = ax * hw + ay * hh, ay * hw + ax * hh
+		local target, first
+		local ice = self:plant_ice_contact(nil, x, y, x, y, broad_w * ux, broad_h * uy)
+		if ice then
+			local cx, cy, zw, zh = self:plant_collision_box(ice, nil, Rules.plant_ice.box)
+			first = vx * (cx - x) / ux + vy * (cy - y) / uy - ax * zw / ux - ay * zh / uy
+		end
+		for _, zombie in ipairs(self.zombies) do
+			if zombie.hp > 0 and flat_target(self, zombie, false) then
+				local cx, cy, zw, zh = self:zombie_collision_box(zombie)
+				local dx, dy = (cx - x) / ux, (cy - y) / uy
+				zw, zh = zw / ux, zh / uy
+				-- 在步末沿身体框和弹框各自的两条轴检查是否相交。
+				local along = dx * vx + dy * vy
+				local edge = along - zw * ax - zh * ay
+				if (not first or edge < first) and math.abs(dx) <= zw + broad_w and math.abs(dy) <= zh + broad_h
+					and math.abs(along) <= hw + zw * ax + zh * ay
+					and math.abs(dy * vx - dx * vy) <= hh + zw * ay + zh * ax then
+					target, ice, first = zombie, nil, edge
+				end
+			end
+		end
+		return target, ice
 	end
 
 	function World:threepeater_contact(shot, to_x, to_y)
@@ -8083,16 +8127,19 @@ local function hit_rolling_ball(self, p, x, y, to_x, to_y)
 	return false
 end
 
+local function roof_height_exhausted(board, shot, travel)
+	if not shot.roof_height or board:roof_land_height(shot.x) >= 0 then return false end
+	shot.roof_height = shot.roof_height - travel * 1.35 / board.cw * Rules.roof_pea.rise_per_unit
+	return shot.roof_height < -1e-9
+end
+
 function World:update_threepeater_projectile(shot, row, steps)
 	local board, timing = self.board, Rules.threepeater
 	local step = Rules.roof_pea.physics_step
 	local dx = shot.flat_speed * step
 	for _ = 1, steps do
 		local x, y, display_y = shot.x, shot.contact_y, shot.y
-		if shot.roof_height and board:roof_land_height(x) < 0 then
-			shot.roof_height = shot.roof_height - dx * 1.35 / board.cw * Rules.roof_pea.rise_per_unit
-			if shot.roof_height < -1e-9 then return true end
-		end
+		if roof_height_exhausted(board, shot, dx) then return true end
 		local to_x, to_y = math.min(x + dx, shot.end_x or math.huge), y
 		if shot.threepeater == "side" then
 			local lane_y = board:physics_y(x, board:row_bottom(shot.row))
@@ -8152,15 +8199,10 @@ function World:explode_jackbox_star(p, hit)
 end
 
 local function advance_roof_pea(board, shot, direction)
-	local rules = Rules.roof_pea
-	local travel = direction * shot.flat_speed * rules.physics_step
-	local x = shot.x
+	local travel = direction * shot.flat_speed * Rules.roof_pea.physics_step
 	-- 原版在刚体前进前查坡面。落地时仍在当前物理步的起点。
-	if board:roof_land_height(x) < 0 then
-		shot.roof_height = shot.roof_height - travel * 1.35 / board.cw * rules.rise_per_unit
-		if shot.roof_height < -1e-9 then return x, true end
-	end
-	return x + travel, false
+	if roof_height_exhausted(board, shot, travel) then return shot.x, true end
+	return shot.x + travel, false
 end
 
 function World:update_three_spike_projectile(shot, dt)
@@ -8248,8 +8290,8 @@ function World:update_projectiles(dt, first_plant_spawn)
 	for i = #self.projectiles, 1, -1 do
 		local p = self.projectiles[i]
 		local roof_step = p.roof_height and not p.threepeater
-		local steps_left = roof_step and physics_steps or 1
-		if steps_left == 0 or first_plant_spawn and p.roof_height and p.id >= first_plant_spawn then
+		local steps_left = (roof_step or p.star_flight) and physics_steps or 1
+		if steps_left == 0 or first_plant_spawn and (p.roof_height or p.star_flight) and p.id >= first_plant_spawn then
 			goto skip_projectile
 		end
 		-- 屋顶弹每步检查落地与命中，折返后的下一步才能改变位移方向。
@@ -8386,22 +8428,31 @@ function World:update_projectiles(dt, first_plant_spawn)
 					p.x, p.y = to_x, to_y
 				end
 			end
-		elseif p.star_weapon and p.vx > 0 and self.board:roof_land_height(p.x) < 0 then
-			-- 屋顶坡面会减去右向位移乘 0.22，星弹以零相对高度出膛。
-			if p.star_weapon == "jackbox" then
-				self:explode_jackbox_star(p)
-			end
-			table.remove(self.projectiles, i)
 		elseif p.kind == "star" or p.radial then
-			local step = Rules.pea_speed * dt
-			local hit, at = star_target(self, p.x, p.y, p.vx, p.vy, step)
-			local travel = at or step
-			local x, y = p.x + p.vx * travel, p.y + p.vy * travel
 			local board = self.board
-			local ice, entry = self:plant_ice_contact(nil, p.x, board:physics_y(p.x, p.y),
-				x, board:physics_y(x, y), 0, 0)
-			if ice then
-				x, y = p.x + entry * (x - p.x), p.y + entry * (y - p.y)
+			local x, y, hit, ice
+			if p.star_flight then
+				local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+				local travel = Rules.star_flight.speed * step
+				local dx = p.vx * travel * ux
+				if roof_height_exhausted(board, p, dx) then
+					if p.star_weapon == "jackbox" then self:explode_jackbox_star(p) end
+					table.remove(self.projectiles, i)
+					goto next_projectile
+				end
+				x = p.x + dx
+				p.contact_y = p.contact_y + p.vy * travel * uy
+				y = p.contact_y - board:physics_y(x, 0)
+				hit, ice = self:star_flight_contact(p, x, p.contact_y, ux, uy)
+			else
+				local distance = Rules.pea_speed * dt
+				local at, entry
+				hit, at = star_target(self, p.x, p.y, p.vx, p.vy, distance)
+				local travel = at or distance
+				x, y = p.x + p.vx * travel, p.y + p.vy * travel
+				ice, entry = self:plant_ice_contact(nil, p.x, board:physics_y(p.x, p.y),
+					x, board:physics_y(x, y), 0, 0)
+				if ice then x, y = p.x + entry * (x - p.x), p.y + entry * (y - p.y) end
 			end
 			local blocked = hit_rolling_ball(self, p, p.x, p.y, x, y)
 			p.x, p.y = x, y
@@ -11596,6 +11647,7 @@ function World:hash()
 			mix(q(p.vy))
 			if p.iron_star then mix(1) end
 			if p.star_weapon then mix(code_of(p.star_weapon)) end
+			if p.star_flight then mix(1) end
 		end
 		if p.kind == "sun_pea" or p.sun_on_hit then
 			mix(p.sun_on_hit and 1 or 0)

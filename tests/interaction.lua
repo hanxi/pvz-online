@@ -2739,7 +2739,9 @@ do
 		local nearby = H.spawn(w, "NormalZombie", 2)
 		local other_row = H.spawn(w, "NormalZombie", 3)
 		local outside = H.spawn(w, "NormalZombie", 2)
-		direct.x, nearby.x = plant.x - 60, plant.x - 150
+		local ux = w.board.cw / 1.35
+		-- 让直击目标避开上下枪口，只接到向左的星弹。
+		direct.x, nearby.x = plant.x - 1.15 * ux, plant.x - 1.95 * ux
 		other_row.x = direct.x
 		outside.x = direct.x - w.board.cw * 2
 		local hit_hp, armor_hp, near_hp, other_hp = direct.hp, direct.armor2_hp, nearby.hp, other_row.hp
@@ -2758,19 +2760,81 @@ do
 end
 
 do
-	for _, kind in ipairs({ "JackboxStar", "PickaxeStar" }) do
+	for _, kind in ipairs({ "StarFruit", "JackboxStar", "PickaxeStar" }) do
 		local w = H.world({ scene = "Roof", pre = { { id = kind, col = 3, row = 2 } } })
 		local plant = w:plant_at(3, 2)
-		local nearby = H.spawn(w, "NormalZombie", 2)
-		local other_row = H.spawn(w, "NormalZombie", 3)
-		nearby.x, other_row.x = plant.x - 50, plant.x + 40
+		local trigger = H.spawn(w, "NormalZombie", 2)
+		local ux = w.board.cw / 1.35
+		local uy = w.board.ch / w.board:unity_row_height()
+		trigger.x = plant.x - 2 * ux
 		local blasts = kind == "JackboxStar" and 2 or 0
 		H.check(kind .. " 在斜坡上正常发射", w:fire_projectile(plant, Rules.plants[kind]))
-		w:update_projectiles(1 / 60)
+		local right = {}
+		for _, shot in ipairs(w.projectiles) do
+			if shot.vx > 0 then right[#right + 1] = shot end
+		end
+		H.eq(kind .. " 在坡上发出两颗右向星", #right, 2)
+		if #right ~= 2 then goto next_star end
+		trigger.hp, trigger.state = 0, "die"
+		local upper, lower = right[1], right[2]
+		local start_x, shadow_y = upper.x, w.board:physics_y(plant.x, plant.y)
+		H.near(kind .. " 右向星从实测枪口横坐标出膛", (start_x - plant.x) / ux, 0.5536)
+		H.near(kind .. " 右上星保留独立出膛高度", (shadow_y - w.board:physics_y(upper.x, upper.y)) / uy, 0.6112)
+		H.near(kind .. " 右下星保留独立出膛高度", (shadow_y - w.board:physics_y(lower.x, lower.y)) / uy, 0.0032)
+		H.near(kind .. " 继承星弹初始相对地面高度", upper.roof_height, 0.3)
+		w:update_projectiles(0.019)
+		H.eq(kind .. " 物理步到来之前留在枪口", upper.x, start_x)
+		w:update_projectiles(0.001)
+		H.near(kind .. " 首步斜向横移", (upper.x - start_x) / ux, 0.103923048)
+		H.near(kind .. " 首步斜向升高", (shadow_y - w.board:physics_y(upper.x, upper.y)) / uy, 0.6712)
+		for _ = 1, 12 do
+			w:update_projectiles(0.02)
+		end
+		H.near(kind .. " 第十三步仍在空中", (upper.x - start_x) / ux, 1.35099963)
+		H.near(kind .. " 落地前剩余高度仍为正", upper.roof_height, 0.00278008)
+		H.eq(kind .. " 落地前无爆炸", #H.events(w, "explode"), 0)
+		local nearby = H.spawn(w, "NormalZombie", 2)
+		local other_row = H.spawn(w, "NormalZombie", 3)
+		nearby.x, other_row.x = upper.x + 0.3 * ux, upper.x + 0.3 * ux
+		local land_x = upper.x
+		w:update_projectiles(0.02)
+		local right_left = 0
+		for _, shot in ipairs(w.projectiles) do
+			if shot.vx > 0 then right_left = right_left + 1 end
+		end
 		H.eq(kind .. " 的两颗右向星落地后的爆炸次数", #H.events(w, "explode"), blasts)
-		H.eq(kind .. " 的左向和上下方向星星继续飞行", #w.projectiles, 3)
+		H.eq(kind .. " 两颗右向星在第十四步离场", right_left, 0)
+		H.check(kind .. " 两颗右向星在第十四步起点落地", upper.x == land_x and lower.x == land_x)
 		H.eq(kind .. " 的落地伤害使用子弹所在行", nearby.hp, nearby.max_hp - 40 * blasts)
 		H.eq(kind .. " 落地不伤及邻行", other_row.hp, other_row.max_hp)
+		::next_star::
+	end
+end
+
+do
+	local w = H.world({ scene = "Roof", pre = { { id = "JackboxStar", col = 5, row = 2 } } })
+	local plant = w:plant_at(5, 2)
+	local trigger = H.spawn(w, "NormalZombie", 2)
+	trigger.x = plant.x - w.board.cw
+	H.check("靠近坡顶的玩偶杨桃发射", w:fire_projectile(plant, Rules.plants.JackboxStar))
+	trigger.hp, trigger.state = 0, "die"
+	local right
+	for _, shot in ipairs(w.projectiles) do
+		if shot.vx > 0 and shot.vy > 0 then right = shot end
+	end
+	H.check("右下星从坡面出膛", right and w.board:roof_land_height(right.x) < 0)
+	if right then
+		for _ = 1, 4 do
+			w:update_projectiles(0.02)
+		end
+		H.eq("右下星第 4 步越过坡顶", w.board:roof_land_height(right.x), 0)
+		local after_crest_x = right.x
+		for _ = 1, 10 do
+			w:update_projectiles(0.02)
+		end
+		H.near("坡顶后的物理步不再消耗高度", right.roof_height, 0.208547718)
+		H.near("越过坡顶后继续以同速飞行", (right.x - after_crest_x) * 1.35 / w.board.cw, 1.03923048)
+		H.eq("越过坡顶的两颗右向星均不会落地引爆", #H.events(w, "explode"), 0)
 	end
 end
 

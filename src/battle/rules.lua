@@ -829,6 +829,21 @@ Rules.pea_speed = 320
 Rules.flat_pea_speed_cells = 6 / 1.35
 -- Bullet.HitLandUpdate 在原版物理步内按坡面斜率增减剩余高度。
 Rules.roof_pea = { height = 0.3, rise_per_unit = 0.22, physics_step = 0.02 }
+Rules.star_flight = {
+	speed = 6,
+	-- 五种普通杨桃弹共用这个碰撞框，尺寸乘弹体根节点缩放。
+	half_width = 0.32703882 * 1.7 / 2, half_height = 0.31575292 * 1.7 / 2,
+	-- 相对 Shadow 的出膛坐标、飞行方向，竖直速度以屏幕向下为正。
+	muzzles = {
+		{ -0.144, 0.8032, 0, -1 }, { -0.144, -0.2752, 0, 1 },
+		{ -0.5664, 0.3776, -1, 0 },
+		{ 0.5536, 0.6112, math.sqrt(3) / 2, -0.5 },
+		{ 0.5536, 0.0032, math.sqrt(3) / 2, 0.5 },
+	},
+	-- 索敌从 Shadow 上方发出射线，斜向射线用 (2, ±1)。
+	search_height = 0.3,
+	search = { { 2, -1 }, { 2, 1 }, { 0, -1 }, { 0, 1 }, { -1, 0 } },
+}
 -- 取预制体 34823、34821 的碰撞体尺寸和偏移，再乘根节点缩放。
 Rules.iron_pea = {
 	width = 1.140995 * 0.4, height = 2.852381 * 0.4,
