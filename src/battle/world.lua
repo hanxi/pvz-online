@@ -8447,20 +8447,27 @@ function World:update_projectiles(dt, first_plant_spawn)
 			local snow = pea == Rules.zombie_snow_pea and pea
 			local chrono = p.zombie_pea == "ProtalZombie"
 			local box = pea or p.super_cherry and Rules.cherry_impact.box
+			local bullet_y, offset_x, bullet_hw, bullet_hh
+			if box then
+				local board = self.board
+				local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+				bullet_y = p.contact_y - (box.offset_y or 0) * uy
+				offset_x = (box.offset_x or 0) * ux
+				bullet_hw, bullet_hh = box.width * ux / 2, box.height * uy / 2
+			end
 			local hit, hit_edge
 			if p.zombie_bullet then
 				local row = plant_rows[p.row]
 				for j = 1, row and row.n or 0 do
 					local plant = row[j]
-					if plant.hp > 0 and targetable(plant) and not Rules.plants[plant.kind].low_profile then
+					-- 浮空伞只在抛投拦截时承受爆炸樱桃伤害，平射可继续飞行。
+					if plant.hp > 0 and targetable(plant) and not Rules.plants[plant.kind].low_profile
+						and plant.kind ~= "BloverUmbrella" then
 						local x, half_width, aligned = plant.x, 26, true
-						if box and (chrono or Rules.umbrella_rebound.kinds[plant.kind] or plant.kind == "BloverUmbrella") then
+						if box and (chrono or Rules.plant_shadow_boxes[plant.kind]) then
 							local cx, cy, hw, hh = self:plant_collision_box(plant)
-							local unit = self.board.cw / 1.35
-							local vertical = self.board.ch / self.board:unity_row_height()
-							x, half_width = cx - (box.offset_x or 0) * unit, hw + box.width * unit / 2
-							local y = p.contact_y - (box.offset_y or 0) * vertical
-							aligned = math.abs(y - cy) <= hh + box.height * vertical / 2
+							x, half_width = cx - offset_x, hw + bullet_hw
+							aligned = math.abs(bullet_y - cy) <= hh + bullet_hh
 						end
 						local contact = x * dir - half_width
 						if aligned and left <= x + half_width and right >= x - half_width
@@ -8471,19 +8478,12 @@ function World:update_projectiles(dt, first_plant_spawn)
 				end
 			end
 			if box then
-				local board = self.board
-				local unit = board.cw / 1.35
-				local vertical_unit = board.ch / board:unity_row_height()
-				local half_width = box.width * unit / 2
-				local half_height = box.height * vertical_unit / 2
-				local offset_x = (box.offset_x or 0) * unit
-				local bullet_y = p.contact_y - (box.offset_y or 0) * vertical_unit
 				local target, edge
 				local first_plant_edge = hit_edge or math.huge
 				local ice
 				if pea then
 					local block, at = self:plant_ice_contact(p.row, start_x + offset_x, bullet_y,
-						p.x + offset_x, bullet_y, half_width, half_height)
+						p.x + offset_x, bullet_y, bullet_hw, bullet_hh)
 					if block then
 						local contact = (start_x + at * (p.x - start_x)) * dir
 						if contact < first_plant_edge then
@@ -8496,10 +8496,10 @@ function World:update_projectiles(dt, first_plant_spawn)
 						and not z.big_jump_vy and not z.bungi_timer then
 						local x, y, zw, zh = self:zombie_collision_box(z)
 						x = x - offset_x
-						local contact = x * dir - zw - half_width
+						local contact = x * dir - zw - bullet_hw
 						if contact < first_plant_edge and (not edge or contact < edge)
-							and left <= x + zw + half_width and right >= x - zw - half_width
-							and math.abs(bullet_y - y) <= zh + half_height then
+							and left <= x + zw + bullet_hw and right >= x - zw - bullet_hw
+							and math.abs(bullet_y - y) <= zh + bullet_hh then
 							target, edge = z, contact
 						end
 					end

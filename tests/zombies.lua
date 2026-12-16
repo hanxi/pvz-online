@@ -359,7 +359,8 @@ do
 		local ally = charmed(w, "NormalZombie", 5)
 		local board = w.board
 		local _, center_y, _, half_height = w:zombie_collision_box(ally)
-		local bullet_y = board:row_bottom(3) - 60
+		local muzzle_y = Rules.zombie_shoot_timing[kind].muzzle_y
+		local bullet_y = board:row_bottom(3) - muzzle_y * board.ch / board:unity_row_height()
 		ally.y = ally.y + bullet_y - center_y - half_height - 0.17 * board.ch / board:unity_row_height()
 		ally.freeze_timer = 1
 		local damage = kind == "IronPeaZombie" and 80 or 20

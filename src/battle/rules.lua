@@ -241,7 +241,11 @@ Rules.zombie_shooting_needs_head = {
 }
 do
 	-- 片段第 40 帧出弹。普通豌豆的播放速率为 2，樱桃读报为 3。
-	local pea = { release = 20 / 60, first_min = 0.5, first_max = 1.5 }
+	local pea = {
+		release = 20 / 60, first_min = 0.5, first_max = 1.5,
+		-- 两种射手共用普通和镜像发射位置。纵向用实战弹道换算到棋盘碰撞坐标。
+		muzzle_x = 0.7268, muzzle_y = 1.15, right_extra = 0.4,
+	}
 	-- 两种机枪共用片段 5625。第四发可能在退出混合时离手。
 	local gatling = {
 		events = { 20 / 60, 30 / 60, 40 / 60, 50 / 60 },

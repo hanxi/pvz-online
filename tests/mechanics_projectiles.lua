@@ -116,7 +116,8 @@ end
 for _, kind in ipairs({ "PeaShooterZombie", "IronPeaZombie", "IronPeaDoorZombie", "CherryPaperZombie" }) do
 	local w = world({ "WallNut" })
 	local wall = H.plant(w, "WallNut", 2, 3)
-	local shooter = z(w, kind, 3, 6)
+	-- 在第二轮离手时点之后才让前一发碰到靶子，避免命中帧掩盖出弹计数。
+	local shooter = z(w, kind, 3, 7)
 	if kind == "CherryPaperZombie" then shooter.paper_angry = true end
 	local release_frames = ({ IronPeaDoorZombie = 30, CherryPaperZombie = 14 })[kind] or 20
 	local body = (shooter.body_max_hp + 2) // 3
@@ -1965,6 +1966,29 @@ do
 end
 
 do
+	local w = H.world { scene = "Roof" }
+	local pot = w:place_preplant { id = "Pot", col = 4, row = 3 }
+	local umbrella = w:place_preplant({ id = "MelonUmbrella", col = 4, row = 3 }, pot)
+	local shooter = z(w, "PeaShooterZombie", 3, 8)
+	local board = w.board
+	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+	local shadow_y = board:physics_y(shooter.x, board:zombie_shadow_y(shooter))
+	w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
+	local shot = w.projectiles[1]
+	H.near("普通僵尸豌豆从平顶枪口向左离手", (shooter.x - shot.x) / ux, 0.7268)
+	H.near("屋顶僵尸豌豆沿用标定的离手高度", (shadow_y - shot.contact_y) / uy, 1.15)
+	for _ = 1, 100 do w:update_projectiles(1 / 60) end
+	H.check("从平顶射出的豌豆经过坡上第 4 列时掠过西瓜伞",
+		shot.x < umbrella.x and shot.dir == -1 and not umbrella.umbrella_energy
+		and umbrella.hp == 2000 and shooter.hp == 270)
+	shooter.charmed = true
+	w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
+	local turned = w.projectiles[#w.projectiles]
+	H.near("魅惑右射镜像枪口并前移 0.4 Unity 单位", (turned.x - shooter.x) / ux, 1.1268)
+	H.near("魅惑改朝向时保持同一离手高度", turned.contact_y, shot.contact_y)
+end
+
+do
 	local level = H.level({ scene = "Roof" })
 	level.adventure = true
 	local w = require("src.battle.world").new(level)
@@ -3807,8 +3831,24 @@ do
 	local shooter = z(w, "PeaShooterZombie", 3, 8)
 	w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
 	w:update_projectiles(1.3)
-	H.check("僵尸的平射豌豆从浮空伞下方通过并击中向日葵",
+	H.check("同格有浮空保护伞时向日葵仍承受普通豌豆伤害",
 		floating.hp == floating.max_hp and sunflower.hp == sunflower.max_hp - 20 and #w.projectiles == 0)
+end
+
+do
+	local w = world()
+	local sunflower = w:place_preplant { id = "SunFlower", col = 4, row = 3 }
+	local floating = w:place_preplant { id = "BloverUmbrella", col = 7, row = 3 }
+	local shooter = z(w, "PeaShooterZombie", 3, 9)
+	w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
+	w:update_projectiles(1.3)
+	H.check("普通豌豆穿过单独的浮空保护伞并命中后方植物",
+		floating.hp == 300 and sunflower.hp == 280 and #w.projectiles == 0)
+	local reader = z(w, "CherryPaperZombie", 3, 9)
+	w:fire_zombie_flat(reader, Rules.zombies.CherryPaperZombie, "cherry")
+	w:update_projectiles(1.3)
+	H.check("平射爆炸樱桃也穿过浮空保护伞并在后方爆炸",
+		floating.hp == 300 and sunflower._removed and #w.projectiles == 0)
 end
 
 do
