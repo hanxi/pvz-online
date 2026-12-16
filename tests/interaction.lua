@@ -2750,8 +2750,8 @@ do
 		for _ = 1, 15 do
 			w:update_projectiles(1 / 60)
 		end
-		H.eq(kind .. " 正常结算直击伤害", direct.hp, hit_hp - 40)
-		H.eq(kind .. " 向后飞行也先打铁门", direct.armor2_hp, armor_hp - 40)
+		H.eq(kind .. " 命中铁门后的总韧性", direct.hp, hit_hp - (kind == "JackboxStar" and 80 or 40))
+		H.eq(kind .. " 向后飞行仍对铁门造成 40 伤害", direct.armor2_hp, armor_hp - 40)
 		H.eq(kind .. " 同行范围伤害", nearby.hp, near_hp - (kind == "JackboxStar" and 40 or 0))
 		H.eq(kind .. " 不伤及邻行", other_row.hp, other_hp)
 		H.eq(kind .. " 不伤及同行半径以外的僵尸", outside.hp, outside.max_hp)

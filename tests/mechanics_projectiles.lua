@@ -1299,6 +1299,88 @@ do
 	H.eq("铁桶被吸走后磁性星只扣 40 点二类防具", paper.armor2_hp, 1060)
 end
 
+H.section("星弹与冰封接触")
+do
+	local function one_star(w, plant, direction)
+		local trigger = z(w, "NormalZombie", plant.row, plant.col - 2)
+		assert(w:fire_projectile(plant, Rules.plants[plant.kind]))
+		trigger.charmed = true
+		for _, shot in ipairs(w.projectiles) do
+			if direction == "upper_right" and shot.vx > 0 and shot.vy < 0
+				or direction == "left" and shot.vx < 0 then
+				w.projectiles = { shot }
+				return
+			end
+		end
+		error("missing star " .. direction)
+	end
+
+	local function frozen_nut(w, col, row)
+		local plant = assert(w:place_preplant { id = "WallNut", col = col, row = row })
+		assert(w:freeze_plant(plant))
+		return w.plant_ice[col * 100 + row]
+	end
+
+	local w = world({ "StarFruit" })
+	local star = H.plant(w, "StarFruit", 3, 3)
+	local ice = frozen_nut(w, 5, 3)
+	one_star(w, star, "upper_right")
+	local target = z(w, "NormalZombie", 2, 5)
+	w:update_projectiles(12 * 0.02)
+	H.check("右上星在第 12 步擦过冰块外接框的角时继续飞行",
+		ice.hp == 2000 and #w.projectiles == 1 and hp_lost(target) == 0)
+	w:update_projectiles(8 * 0.02)
+	H.check("擦过冰角的星弹仍能命中后方邻行的僵尸",
+		ice.hp == 2000 and hp_lost(target) == 20 and #w.projectiles == 0)
+
+	w = world({ "JackboxStar" })
+	star = H.plant(w, "JackboxStar", 3, 3)
+	ice = frozen_nut(w, 5, 2)
+	one_star(w, star, "upper_right")
+	w:update_projectiles(13 * 0.02)
+	H.check("右上星在真正擦入邻行冰块前保留韧性与弹体", ice.hp == 2000 and #w.projectiles == 1)
+	local same_row = z(w, "DoorZombie", 3, 5)
+	local other_row = z(w, "NormalZombie", 2, 5)
+	local door_hp = same_row.armor2_hp
+	local witness_x = ice.x + 0.7 * w.board.cw / 1.35
+	same_row.x, other_row.x = witness_x, witness_x
+	w:update_projectiles(0.02)
+	H.check("玩偶星第 14 步接触邻行冰块，冰块承受一发 40 伤害",
+		ice.hp == 1960 and #w.projectiles == 0)
+	H.check("冰块触发的玩偶星爆炸只对发射行结算",
+		#H.events(w, "explode") == 1 and hp_lost(other_row) == 0)
+	H.check("冰块触发的单次爆炸对铁门和本体各造成 40 伤害",
+		hp_lost(same_row) == 80 and same_row.armor2_hp == door_hp - 40)
+
+	w = H.world { scene = "Roof" }
+	star = assert(w:place_preplant { id = "StarFruit", col = 8, row = 2 })
+	ice = frozen_nut(w, 1, 1)
+	one_star(w, star, "left")
+	w:update_projectiles(2)
+	H.eq("屋顶左向星穿过邻行冰块的物理重叠区时保留冰块韧性", ice.hp, 2000)
+
+	w = H.world { scene = "Roof" }
+	star = assert(w:place_preplant { id = "StarFruit", col = 8, row = 2 })
+	one_star(w, star, "left")
+	target = z(w, "NormalZombie", 1, 1)
+	w:update_projectiles(2)
+	H.eq("屋顶左向星穿过邻行普通僵尸的物理重叠区时保留其韧性", hp_lost(target), 0)
+
+	w = H.world { scene = "Roof" }
+	star = assert(w:place_preplant { id = "StarFruit", col = 8, row = 2 })
+	one_star(w, star, "left")
+	target = z(w, "ZombieBoss2", 1, 1)
+	w:update_projectiles(2)
+	H.eq("僵王的邻行身体接触仍会承受左向星伤害", hp_lost(target), 20)
+
+	w = H.world { scene = "Roof" }
+	star = assert(w:place_preplant { id = "StarFruit", col = 8, row = 2 })
+	ice = frozen_nut(w, 4, 2)
+	one_star(w, star, "left")
+	w:update_projectiles(1)
+	H.check("左向星可在屋顶命中同行冰块", ice.hp == 1980 and #w.projectiles == 0)
+end
+
 H.section("猫尾草和磁力尖刺")
 do
 	local w = H.world({ scene = "Pool", deck = { "LilyPad", "CattailPlant" } })

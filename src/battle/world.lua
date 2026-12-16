@@ -2567,7 +2567,7 @@ local function apply_cold(zombie, seconds, projectile_hit, level)
 	zombie.slow_timer = math.max(zombie.slow_timer or 0, duration)
 end
 
-local function damage_zombie(self, zombie, amount, reason, bypass_second, impact)
+local function damage_zombie(self, zombie, amount, reason, bypass_second, impact, split_armor)
 	if not zombie or zombie.state == "die" or zombie.kirov_crash_at then
 		return false
 	end
@@ -2646,12 +2646,12 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	local armored_body_before = zombie.armored_speed and zombie.hp - zombie.armor_hp
 	if World.paper_body_protected(zombie) then
 		bypass_second = false
-	elseif reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom"
+	elseif split_armor or reason == "gold_bomb" or reason == "winter_melon" or reason == "mine" or reason == "ice_shroom"
 		or reason == "melon" or reason == "melon_splash" or reason == "super_cherry"
 		or reason == "lotus_spruce" or reason == "snowball" or reason == "kirov" or reason == "crash" then
 		-- 二类护甲和后方的本体路径分别接收完整伤害。
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor2_hp))
-		bypass_second = bypass_second or reason == "mine"
+		bypass_second = bypass_second or split_armor or reason == "mine"
 	end
 	local bypassed_hp = bypass_second and zombie.armor2_hp or 0
 	reduce_zombie_hp(zombie, amount, bypass_second)
@@ -7248,29 +7248,44 @@ do
 		return false
 	end
 
-	function World:star_flight_contact(shot, x, y, ux, uy)
+	local function star_box_edge(vx, vy, dx, dy, zw, zh)
 		local spec = Rules.star_flight
-		local vx, vy = shot.vx, shot.vy
 		local ax, ay = math.abs(vx), math.abs(vy)
 		local hw, hh = spec.half_width, spec.half_height
 		local broad_w, broad_h = ax * hw + ay * hh, ay * hw + ax * hh
-		local target, first
-		local ice = self:plant_ice_contact(nil, x, y, x, y, broad_w * ux, broad_h * uy)
-		if ice then
-			local cx, cy, zw, zh = self:plant_collision_box(ice, nil, Rules.plant_ice.box)
-			first = vx * (cx - x) / ux + vy * (cy - y) / uy - ax * zw / ux - ay * zh / uy
+		if math.abs(dx) > zw + broad_w or math.abs(dy) > zh + broad_h then return end
+		-- 再沿弹框的两条轴检查，避免斜星只擦到外接矩形的角也被拦住。
+		local along = dx * vx + dy * vy
+		local reach = zw * ax + zh * ay
+		if math.abs(along) <= hw + reach and math.abs(dy * vx - dx * vy) <= hh + zw * ay + zh * ax then
+			return along - reach
+		end
+	end
+
+	function World:star_flight_contact(shot, x, y, ux, uy)
+		local vx, vy = shot.vx, shot.vy
+		-- 左向星按 Left 的同行规则接触，另外四向按 Free 规则允许跨行。
+		local straight_row = vy == 0 and shot.row or nil
+		local target, ice, first
+		if next(self.plant_ice) then
+			for row = straight_row or 1, straight_row or self.board.rows do
+				for col = 1, self.board.cols do
+					local block = self.plant_ice[col * 100 + row]
+					if block then
+						local cx, cy, zw, zh = self:plant_collision_box(block, nil, Rules.plant_ice.box)
+						local edge = star_box_edge(vx, vy, (cx - x) / ux, (cy - y) / uy, zw / ux, zh / uy)
+						if edge and (not first or edge < first) then ice, first = block, edge end
+					end
+				end
+			end
 		end
 		for _, zombie in ipairs(self.zombies) do
-			if zombie.hp > 0 and flat_target(self, zombie, false) then
+			if zombie.hp > 0 and flat_target(self, zombie, false)
+				and (not straight_row or zombie.row == straight_row
+					or zombie.kind == "ZombieBoss" or zombie.kind == "ZombieBoss2") then
 				local cx, cy, zw, zh = self:zombie_collision_box(zombie)
-				local dx, dy = (cx - x) / ux, (cy - y) / uy
-				zw, zh = zw / ux, zh / uy
-				-- 在步末沿身体框和弹框各自的两条轴检查是否相交。
-				local along = dx * vx + dy * vy
-				local edge = along - zw * ax - zh * ay
-				if (not first or edge < first) and math.abs(dx) <= zw + broad_w and math.abs(dy) <= zh + broad_h
-					and math.abs(along) <= hw + zw * ax + zh * ay
-					and math.abs(dy * vx - dx * vy) <= hh + zw * ay + zh * ax then
+				local edge = star_box_edge(vx, vy, (cx - x) / ux, (cy - y) / uy, zw / ux, zh / uy)
+				if edge and (not first or edge < first) then
 					target, ice, first = zombie, nil, edge
 				end
 			end
@@ -8218,7 +8233,7 @@ function World:explode_jackbox_star(p, hit)
 			and not zombie.big_jump_vy and not zombie.bungi_timer and zombie.kind ~= "ZombieBoss2"
 			and (zombie == hit or circle_overlaps_box(p.x, y, units_per_x, units_per_y, 1.5 ^ 2,
 				self:zombie_collision_box(zombie))) then
-			damage_zombie(self, zombie, p.dmg, "bomb")
+			damage_zombie(self, zombie, p.dmg, "bomb", false, nil, true)
 		end
 	end
 end
@@ -8484,6 +8499,7 @@ function World:update_projectiles(dt, first_plant_spawn)
 			if blocked then
 				table.remove(self.projectiles, i)
 			elseif ice then
+				if p.star_weapon == "jackbox" then self:explode_jackbox_star(p) end
 				self:damage_plant_ice(ice, p.dmg)
 				table.remove(self.projectiles, i)
 			elseif hit then
