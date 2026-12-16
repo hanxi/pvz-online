@@ -4277,7 +4277,9 @@ do
 	armored.x = z.x
 	armored.hp = 1800 + armored.armor_hp
 	local outside = w:spawn_zombie("NormalZombie", 4)
-	outside.x = z.x + 1.25 * w.board.cw
+	outside.x = z.x + 2.02 * w.board.cw
+	local edge = w:spawn_zombie("NormalZombie", 4)
+	edge.x = z.x + 2.25 / 1.35 * w.board.cw
 	local friendly = w:spawn_zombie("NormalZombie", 3)
 	friendly.x, friendly.charmed = z.x, true
 	w:freeze_plant(w:place_preplant { id = "PeaShooter", col = 8, row = 2 })
@@ -4316,7 +4318,8 @@ do
 		and explosion.y == w.board:row_bottom(3) - w.board.ch / 2)
 	H.eq("玉米炮在指定位置造成 1800 伤害", z.hp, z.max_hp - 1800)
 	H.eq("玉米炮灰烬伤害可击杀本体恰好剩 1800 韧性的铁门僵尸", armored.state, "die")
-	H.eq("玉米炮伤害范围排除矩形四角", outside.hp, outside.max_hp)
+	H.eq("玉米炮可以命中轴点在圆外、身体框伸入圆内的相邻行僵尸", edge.state, "die")
+	H.eq("身体框完全在玉米炮爆圈外时保留韧性", outside.hp, outside.max_hp)
 	H.eq("玉米炮不会伤害圆内的魅惑僵尸", friendly.hp, friendly.max_hp)
 	H.eq("玉米炮落点旁的冰块承受 1800 灰烬伤害", w.plant_ice[802].hp, 200)
 	H.eq("玉米炮不伤害屋顶坡面外的远处冰块", w.plant_ice[502].hp, 2000)

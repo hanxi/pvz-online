@@ -2570,7 +2570,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if not zombie or zombie.state == "die" or zombie.kirov_crash_at then
 		return false
 	end
-	if zombie.underground and reason ~= "bomb" and reason ~= "row" and reason ~= "mine"
+	if zombie.underground and reason ~= "bomb" and reason ~= "ash" and reason ~= "row" and reason ~= "mine"
 		and not (zombie.miner_phase and (reason == "ice_shroom" or reason == "gold_bomb")) then
 		return false
 	end
@@ -3190,13 +3190,6 @@ function World:blast_plant_ice(blast, x, y, row, damage)
 end
 
 do
-	local function mine_zombie_box(self, zombie)
-		local x, y, half_width, half_height = self:zombie_collision_box(zombie)
-		local board = self.board
-		local lift = (zombie.big_jump_height or 0) * board.ch / board:unity_row_height()
-		return x, y - lift, half_width, half_height
-	end
-
 	local function mine_target(plant, zombie)
 		return zombie.row == plant.row and hostile(zombie) and not zombie.flying and zombie.state ~= "thrown"
 	end
@@ -3207,7 +3200,7 @@ do
 			if mine_target(plant, zombie) and not zombie.headless and not zombie.pole_jump_time
 				and (not pogo_armed(zombie) or zombie.big_jump_vy)
 				and (not Rules.pole_vault.kinds[zombie.kind] or zombie.vaulted or zombie.vault_blocked)
-				and boxes_overlap(x, y, half_width, half_height, mine_zombie_box(self, zombie)) then
+				and boxes_overlap(x, y, half_width, half_height, self:zombie_collision_box(zombie)) then
 				return true
 			end
 		end
@@ -3222,7 +3215,7 @@ do
 		for index = 1, #self.zombies do
 			local zombie = self.zombies[index]
 			if mine_target(plant, zombie) and circle_overlaps_box(plant.x, y, units_per_x, units_per_y,
-				Rules.mine.blast_radius ^ 2, mine_zombie_box(self, zombie)) then
+				Rules.mine.blast_radius ^ 2, self:zombie_collision_box(zombie)) then
 				damage_zombie(self, zombie, damage, "mine")
 			end
 		end
@@ -3343,7 +3336,8 @@ do
 			bx, by, width, height = box[1], box[2], box[3], box[4]
 		end
 		local x = zombie.x + bx * ux * ((zombie.flip or zombie.charmed) and -1 or 1)
-		local y = board:zombie_shadow_y(zombie) - (by + (zombie.squash_launch_height or 0)) * uy
+		local lift = (zombie.squash_launch_height or 0) + (zombie.big_jump_height or 0) + (zombie.imp_height or 0)
+		local y = board:zombie_shadow_y(zombie) - (by + lift) * uy
 		return x, y, width * ux, height * uy
 	end
 end
@@ -3712,7 +3706,7 @@ function World:trigger_instant(plant, def)
 		if ice then
 			self:hit_ice_shroom(z)
 		elseif portal_doom then
-			local rate = portal_doom.ash_limit[self.level.difficulty or 2]
+			local rate = Rules.charred_hp_scale[self.level.difficulty]
 			local hp = rate and z.hp - z.armor2_hp or z.hp - z.armor_hp
 			if hp <= damage * (rate or 1) and z.kind ~= "SuperGargantuar" then
 				kill_zombie(self, z, "ash")
@@ -5225,7 +5219,7 @@ function World:fire_cannon(from_col, from_row, col, row, x, y)
 	-- 入膛事件会先开放瞄准，射击动作仍须等入膛状态退出。
 	local push_exit_at = plant.cannon_ready_at - CANNON_PUSH_READY + CANNON_PUSH_EXIT
 	plant.cannon_shot = {
-		-- 僵尸用行底坐标结算，格中心瞄准与同行僵尸保持同一纵坐标。
+		-- 炮弹目标沿用行底坐标存储，落地时还原玩家选中的格内点。
 		target = { id = 0, x = x, y = y + board.ch / 2, row = row },
 		start_at = math.max(self.time, push_exit_at),
 	}
@@ -7940,12 +7934,11 @@ local function melon_impact(self, p, direct)
 	local nearby, overlaps, has_portaled = {}, 0, false
 	for _, zombie in ipairs(self.zombies) do
 		if zombie.state ~= "die" then
-			local cx, cy, width, height = self:lob_body_box(zombie)
-			local dx = math.max(0, math.abs(p.x - cx) - width / 2) * ux
-			local dy = math.max(0, math.abs(y - board:physics_y(zombie.x, cy)) - height / 2) * uy
-			if dx * dx + dy * dy <= MELON_RADIUS ^ 2 then
+			if circle_overlaps_box(p.x, y, ux, uy, MELON_RADIUS ^ 2, self:zombie_collision_box(zombie)) then
 				overlaps = overlaps + 1
-				if (p.portal_melon or zombie ~= direct) and math.abs(zombie.row - p.row) <= 1 and lob_target(zombie) then
+				-- 普通溅射允许空中小鬼，传送西瓜另走 ThrowLandStatus。
+				if (p.portal_melon and zombie.state ~= "thrown" or not p.portal_melon and zombie ~= direct)
+					and math.abs(zombie.row - p.row) <= 1 and lob_target(zombie) then
 					nearby[#nearby + 1] = zombie
 					has_portaled = has_portaled or zombie.portal_left ~= nil
 				end
@@ -8332,6 +8325,32 @@ local function move_cannon_projectile(board, p, progress)
 	end
 end
 
+function World:explode_cannon(shot, target)
+	local board, spec = self.board, Rules.cannon_blast
+	local x, y = target.x, target.y - board.ch / 2
+	local world_y = board:physics_y(x, y)
+	local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
+	local rate = Rules.charred_hp_scale[self.level.difficulty]
+	local limit = shot.dmg * (rate or 1)
+	for index = 1, #self.zombies do
+		local zombie = self.zombies[index]
+		if hostile(zombie) and math.abs(zombie.row - target.row) <= spec.row_gap
+			and circle_overlaps_box(x, world_y, ux, uy, spec.radius ^ 2, self:zombie_collision_box(zombie)) then
+			-- 难度 4、5 的灰化门槛把一类护甲计入韧性。
+			local hp = zombie.hp - (rate and zombie.armor2_hp or zombie.armor_hp)
+			if World.paper_body_protected(zombie) or zombie.kind == "SuperGargantuar" then
+				damage_zombie(self, zombie, shot.dmg, "bomb", true, nil, true)
+			elseif hp <= limit then
+				kill_zombie(self, zombie, "ash")
+			else
+				damage_zombie(self, zombie, shot.dmg, "ash", true, nil, true)
+			end
+		end
+	end
+	self:blast_plant_ice(Rules.plant_ice.blasts.cannon, x, y, target.row, shot.dmg)
+	emit(self, { type = "explode", x = x, y = y })
+end
+
 function World:explode_jackbox_star(p, hit)
 	local board = self.board
 	local units_per_x, units_per_y = 1.35 / board.cw, board:unity_row_height() / board.ch
@@ -8504,21 +8523,7 @@ function World:update_projectiles(dt, first_plant_spawn)
 				elseif p.kind == "cabbage" then
 					self:hit_lob_landing(p, target)
 				elseif p.kind == "cannon" then
-					for index = 1, #self.zombies do
-						local zombie = self.zombies[index]
-						if hostile(zombie) and math.abs(zombie.row - target.row) <= 1
-							and in_circle(self, target, zombie, 200 / 135) then
-							if zombie.hp - zombie.armor_hp <= p.dmg and not World.paper_body_protected(zombie)
-								and zombie.kind ~= "SuperGargantuar" then
-								kill_zombie(self, zombie, "ash")
-							else
-								damage_zombie(self, zombie, p.dmg, "bomb")
-							end
-						end
-					end
-					local y = target.y - self.board.ch / 2
-					self:blast_plant_ice(Rules.plant_ice.blasts.cannon, target.x, y, target.row, p.dmg)
-					emit(self, { type = "explode", x = target.x, y = y })
+					self:explode_cannon(p, target)
 				elseif hostile(target) and target.state ~= "thrown" and not target.flying then
 					self:damage_lob_target(p, target)
 				elseif p.coin_value and self.level.adventure then

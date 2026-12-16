@@ -2503,6 +2503,36 @@ end
 
 H.section("玉米炮")
 do
+	for _, sample in ipairs({ { difficulty = 2, limit = 1800 }, { difficulty = 4, limit = 1260 }, { difficulty = 5, limit = 720 } }) do
+		local w = H.world { scene = "Roof" }
+		w.level.difficulty = sample.difficulty
+		local board = w.board
+		local at_limit = z(w, "DoorZombie", 3, 6)
+		local over_limit = z(w, "DoorZombie", 3, 6)
+		local bucket = z(w, "BucketZombie", 3, 6)
+		at_limit.hp = sample.limit + at_limit.armor_hp
+		over_limit.hp = sample.limit + 1 + over_limit.armor_hp
+		bucket.hp = sample.limit + 1
+		bucket.armor_hp = sample.limit // 2
+		for _, zombie in ipairs({ at_limit, over_limit, bucket }) do
+			zombie.max_hp = zombie.hp
+			zombie.body_max_hp = zombie.hp - zombie.armor_hp
+			zombie.bucket_paper_armor = 200
+		end
+		local target = { x = at_limit.x, y = at_limit.y, row = 3 }
+		w.projectiles[1] = { kind = "cannon", dmg = 1800, arc_target = target, progress = 0, travel = 1,
+			cannon_end = board:screen_y(target.x, target.y - board.ch / 2) }
+		w:update_projectiles(1)
+		H.eq(("难度 %d 的玉米炮在灰化阈值上清空韧性"):format(sample.difficulty), at_limit.state, "die")
+		H.check("超过门槛后按常规伤害分别扣铁门和后方韧性",
+			over_limit.armor2_hp == 500 and over_limit.hp - over_limit.armor_hp == sample.limit + 1 - 600)
+		if sample.difficulty >= 4 then
+			H.eq("高难度灰化阈值计入普通铁桶韧性", hp_lost(bucket), 600)
+		end
+	end
+end
+
+do
 	local w = world({ "CobCannon" })
 	H.plant(w, "CobCannon", 2, 1)
 	local a = z(w, "NormalZombie", 5, 8)
@@ -2797,6 +2827,42 @@ do
 end
 
 H.section("西瓜投掷与溅射")
+do
+	local function land_melon(w, x, row, portal)
+		local board = w.board
+		local unit_y = board.ch / board:unity_row_height()
+		local shot = { kind = "melon", dmg = 80, row = row, portal_melon = portal,
+			x = x, y = board:row_bottom(row) - 0.4 * unit_y, lob_vx = 0, lob_vy = unit_y }
+		assert(w:update_lob_flight(shot, 1))
+	end
+
+	local w = H.world { scene = "Roof" }
+	local imp = z(w, "ImpZombie", 3, 7)
+	imp.state, imp.imp_height, imp.imp_vx, imp.imp_vy = "thrown", 1.5, -3, 1
+	land_melon(w, imp.x, imp.row)
+	H.eq("小鬼腾空初段的碰撞框在地面西瓜溅射圈外", hp_lost(imp), 0)
+	H.tick(w, 0.8)
+	H.check("小鬼下降进入溅射圈时仍处于投掷状态", imp.state == "thrown" and imp.imp_height > 0)
+	land_melon(w, imp.x, imp.row)
+	H.eq("普通西瓜命中下降中的小鬼只结算 26 点溅射", hp_lost(imp), 26)
+	local walker = z(w, "NormalZombie", imp.row, 6)
+	walker.x = imp.x
+	land_melon(w, imp.x, imp.row, true)
+	H.check("超时空西瓜排除空中小鬼，同行地面仍受 80 点伤害", hp_lost(imp) == 26 and hp_lost(walker) == 80)
+
+	w = H.world { scene = "Roof" }
+	local pogo = z(w, "SuperPogoZombie", 3, 7)
+	local first = z(w, "NormalZombie", 3, 7)
+	for _ = 2, 24 do z(w, "NormalZombie", 3, 7) end
+	pogo.big_jump_height, pogo.big_jump_vy = 1.8, 0
+	land_melon(w, first.x, first.row)
+	H.check("瓜跳在爆圈上方，24 个重叠碰撞框各受 26 点溅射", hp_lost(first) == 26 and hp_lost(pogo) == 0)
+	pogo.big_jump_height = 0.1
+	land_melon(w, first.x, first.row)
+	H.check("下降的瓜跳进入查询，其他目标各受 25 点，瓜跳仍由状态排除",
+		hp_lost(first) == 51 and hp_lost(pogo) == 0)
+end
+
 do
 	local w = world()
 	local zombie = z(w, "NormalZombie", 3, 6)

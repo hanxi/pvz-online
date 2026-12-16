@@ -274,8 +274,8 @@ Rules.portal_pea = {
 }
 Rules.portal_doom = {
 	radius = 5, height = 0.5, duration = 4, elapsed = 108,
-	ash_limit = { [4] = 0.7, [5] = 0.4 },
 }
+Rules.charred_hp_scale = { [4] = 0.7, [5] = 0.4 }
 Rules.portal_melon = { release = 20 / 60, shoot_exit = 62 / 60, transfers = 4, pot_transfers = 7 }
 Rules.portal_corn = {
 	release = 24 / 60, shoot_exit = 62 / 60, flight = 1, butter_bonus = 20,
@@ -429,6 +429,7 @@ Rules.snow_trident = {
 	muzzle_x = -1.54905, muzzle_y = 2.90008,
 	box_x = 0.32173, box_y = 0.02555, half_width = 0.58334 / 2, half_height = 0.40965 / 2,
 }
+Rules.cannon_blast = { radius = 2, row_gap = 1 }
 Rules.plant_ice = {
 	hp = 2000, box = { 0.00063, 0.51460, 1.05363, 1.23205 },
 	hostile_break = { "SnowBucketZombie", "IceZombie", "IceZombie", "IceZombie" },
@@ -438,7 +439,7 @@ Rules.plant_ice = {
 		PortalDoom = Rules.portal_doom,
 		IceDoom = {},
 		Jalapeno = { row_gap = 0 },
-		cannon = { radius = 2 },
+		cannon = { radius = Rules.cannon_blast.radius },
 	},
 	-- SnowSources 融合树在当前配表中的后代单独标记，普通冰系并不进入该集合。
 	snow_fusions = {
