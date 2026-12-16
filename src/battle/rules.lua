@@ -429,6 +429,13 @@ Rules.snow_trident = {
 	muzzle_x = -1.54905, muzzle_y = 2.90008,
 	box_x = 0.32173, box_y = 0.02555, half_width = 0.58334 / 2, half_height = 0.40965 / 2,
 }
+Rules.cannon_flight = {
+	-- 射击第 104 帧的炮口挂点相对 Shadow，以及 AnimShoot 加的高度。
+	muzzle_x = (-1.87 + 1.71) * 0.3, muzzle_y = (12.29 - 0.78) * 0.3 + 0.24,
+	ascent_steps = 50, ascent_per_row = 2, descent_per_row = 3,
+	tip_offset = 3.24 * 0.8427750468 * 0.4,
+}
+Rules.iz_cannon_first_load = 5
 Rules.cannon_blast = { radius = 2, row_gap = 1 }
 Rules.plant_ice = {
 	hp = 2000, box = { 0.00063, 0.51460, 1.05363, 1.23205 },

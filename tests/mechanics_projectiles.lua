@@ -2506,7 +2506,6 @@ do
 	for _, sample in ipairs({ { difficulty = 2, limit = 1800 }, { difficulty = 4, limit = 1260 }, { difficulty = 5, limit = 720 } }) do
 		local w = H.world { scene = "Roof" }
 		w.level.difficulty = sample.difficulty
-		local board = w.board
 		local at_limit = z(w, "DoorZombie", 3, 6)
 		local over_limit = z(w, "DoorZombie", 3, 6)
 		local bucket = z(w, "BucketZombie", 3, 6)
@@ -2520,9 +2519,9 @@ do
 			zombie.bucket_paper_armor = 200
 		end
 		local target = { x = at_limit.x, y = at_limit.y, row = 3 }
-		w.projectiles[1] = { kind = "cannon", dmg = 1800, arc_target = target, progress = 0, travel = 1,
-			cannon_end = board:screen_y(target.x, target.y - board.ch / 2) }
-		w:update_projectiles(1)
+		w.projectiles[1] = { kind = "cannon", dmg = 1800, arc_target = target, cannon_ascent_steps = 0,
+			x = target.x, y = target.y - w.board.ch / 2 }
+		w:update_projectiles(Rules.zombie_physics_step)
 		H.eq(("难度 %d 的玉米炮在灰化阈值上清空韧性"):format(sample.difficulty), at_limit.state, "die")
 		H.check("超过门槛后按常规伤害分别扣铁门和后方韧性",
 			over_limit.armor2_hp == 500 and over_limit.hp - over_limit.armor_hp == sample.limit + 1 - 600)
@@ -2534,12 +2533,27 @@ end
 
 do
 	local w = world({ "CobCannon" })
-	H.plant(w, "CobCannon", 2, 1)
+	local cannon = H.plant(w, "CobCannon", 2, 1)
 	local a = z(w, "NormalZombie", 5, 8)
 	local b = z(w, "NormalZombie", 4, 8)
+	H.check("非冒险玉米炮刚种下时需要装填", not w:cannon_is_ready(2, 1))
+	w.time = cannon.cannon_ready_at + 1
+	w:update_plants(4.5)
+	H.eq("非冒险玉米炮装填完成后等待手动发射", #w.projectiles, 0)
+	H.check("非冒险玉米炮接受手动瞄准", w:fire_cannon(2, 1, 8, 5))
+	w.time = w.time + 104 / 60
+	w:update_plants(1 / 60)
+	w:update_projectiles(3)
+	H.eq("非冒险主目标被灰化", a.state, "die")
+	H.eq("非冒险相邻行目标被灰化", b.state, "die")
+end
+
+do
+	local w = world({ "CabbageCannon" })
+	H.plant(w, "CabbageCannon", 2, 1)
+	local target = z(w, "NormalZombie", 5, 8)
 	H.tick(w, 4.5)
-	H.check("主目标受伤", hp_lost(a) > 0)
-	H.check("溅射邻行受伤", hp_lost(b) > 0)
+	H.check("卷心菜加农炮继续自动攻击其他行", hp_lost(target) > 0)
 end
 
 H.section("地刺")

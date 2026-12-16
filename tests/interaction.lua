@@ -4299,19 +4299,32 @@ do
 	advance_plants(1)
 	H.eq("发射动作第 104 帧生成一枚炮弹", #w.projectiles, 1)
 	local shot = w.projectiles[1]
-	local far_flight = shot.travel
+	local board = w.board
+	local unit = board.ch / board:unity_row_height()
+	local step = Rules.zombie_physics_step
+	local start_x, start_y = shot.x, board:physics_y(shot.x, shot.y)
 	local hp_before = z.hp
-	w:update_projectiles(59 / 60)
-	H.check("玉米炮弹升空时留在炮身上方", shot.x == shot.start_x and shot.y < shot.start_y
-		and z.hp == hp_before)
-	w:update_projectiles(1 / 60)
-	H.check("满一秒后转到目标正上方", shot.x == z.x and z.hp == hp_before)
-	local apex_y = shot.y
-	w:update_projectiles(0.2)
-	H.check("炮弹已经垂直下落且尚未造成伤害",
-		shot.x == z.x and shot.y > apex_y and z.hp == hp_before and w.plant_ice[802].hp == 2000
-		and #w.projectiles == 1)
-	w:update_projectiles(math.max(0, far_flight - 1.2))
+	H.near("炮弹从第 104 帧炮口挂点离膛", (board:physics_y(cannon.x, cannon.y) - start_y) / unit, 3.693)
+	H.near("炮口横向偏移取第 104 帧的挂点", (start_x - cannon.x) * 1.35 / board.cw, -0.048)
+	w:update_projectiles(step, shot.id)
+	H.near("离膛当帧不积分炮弹位移", board:physics_y(shot.x, shot.y), start_y)
+	w:update_projectiles(50 * step)
+	H.eq("50 次上升物理步横坐标保持在炮口", shot.x, start_x)
+	local apex_y = board:physics_y(shot.x, shot.y)
+	H.near("五行屋顶一秒内升高 10 Unity 单位", (start_y - apex_y) / unit, 10)
+	w:update_projectiles(step)
+	H.eq("完成上升后下一物理步转到落点正上方", shot.x, z.x)
+	H.near("转列保持物理高度且第一步下降 0.3 Unity 单位",
+		(board:physics_y(shot.x, shot.y) - apex_y) / unit, 0.3)
+	local target_y = board:physics_y(shot.x, board:row_bottom(3) - board.ch / 2)
+	local descent_steps = 1
+	while board:physics_y(shot.x, shot.y) + 1.0922364 * unit <= target_y and descent_steps < 100 do
+		w:update_projectiles(step)
+		descent_steps = descent_steps + 1
+	end
+	H.check("炮尖首次越过落点后尚未重新检查撞地",
+		#w.projectiles == 1 and z.hp == hp_before and w.plant_ice[802].hp == 2000)
+	w:update_projectiles(step)
 	local explosion = w.events[#w.events]
 	H.check("爆炸效果出现在所瞄准的位置",
 		explosion and explosion.type == "explode" and explosion.x == z.x
@@ -4330,9 +4343,10 @@ do
 	advance_plants(95)
 	H.check("可瞄准同一高度的近处", w:fire_cannon(5, 3, 6, 3))
 	advance_plants(114)
-	local near = w.projectiles[1]
-	H.check("同一高度的远近落点飞行时间相同", near and math.abs(near.travel - far_flight) < 1e-9)
-	if near then w:update_projectiles(near.travel) end
+	w:update_projectiles((50 + descent_steps) * step)
+	H.eq("同一高度的近处炮弹在相同物理步穿过落点", #w.projectiles, 1)
+	w:update_projectiles(step)
+	H.eq("同一高度的近处炮弹在相同物理步爆炸", #w.projectiles, 0)
 	advance_plants(40)
 	w.fertilizer_stock = 1
 	assert(w:fertilize(4, 3))
@@ -4343,6 +4357,29 @@ do
 		and not first.occupant and not second.occupant)
 	advance_plants(130)
 	H.eq("离膛前铲掉玉米炮取消发射", #w.projectiles, 0)
+end
+
+H.section("预置玉米炮")
+do
+	for _, sample in ipairs({
+		{ id = 1288, col = 2, row = 3, first_load = 35 },
+		{ id = 513, col = 2, row = 6, first_load = 5 },
+		{ id = 601, col = 8, row = 5, first_load = 5 },
+	}) do
+		local w = World.new(assert(Build.plan(sample.id)))
+		local ready, cannon = w:cannon_is_ready(sample.col, sample.row)
+		H.check("关卡预置保留普通玉米炮", cannon and cannon.kind == "CobCannon")
+		H.check("预置玉米炮进入关卡时需要装填", not ready)
+		w.time = sample.first_load + 64 / 60
+		H.check("预置玉米炮在首次入膛事件前一帧仍不可瞄准", not w:cannon_is_ready(sample.col, sample.row))
+		w.time = sample.first_load + 65 / 60
+		H.check("预置玉米炮装填后接受玩家指令", Host.apply_cmd(w, {
+			k = "fire_cannon", from_col = sample.col, from_row = sample.row,
+			col = w.board.cols, row = sample.row,
+		}))
+		H.near("预置玉米炮发射后恢复 35 秒装填", cannon and cannon.cannon_ready_at - w.time, 35 + 65 / 60)
+		H.check("预置玉米炮瞄准后参与帧同步哈希", w:hash())
+	end
 end
 
 H.section("清理车与失守碰撞")

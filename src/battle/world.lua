@@ -29,8 +29,6 @@ local CANNON_PUSH_READY = 65 / 60
 local CANNON_PUSH_EXIT = 75 / 60
 local CANNON_RELEASE = 104 / 60
 local CANNON_SHOOT_EXIT = 135 / 60
-local CANNON_ASCENT_TIME = 1
-local CANNON_TIP_LENGTH = 3.24 * 0.842775 * 0.4
 local DOOM_FUME_RELOAD = 30
 local DOOM_FUME_HIT = 21 / 60
 local DOOM_FUME_SHOOT_TIME = 1.55 * 0.8773655
@@ -420,6 +418,10 @@ function World:place_preplant(item, carrier)
 		asleep = starts_asleep(self, def),
 		pre = true,
 	}
+	if item.id == "CobCannon" then
+		local load_time = self.iz and Rules.iz_cannon_first_load or def.interval
+		plant.cannon_ready_at = self.time + load_time + CANNON_PUSH_READY
+	end
 	self:init_sun_production(plant)
 	self:init_mine(plant)
 	self.next_id = self.next_id + 1
@@ -1089,6 +1091,7 @@ local function upgrade_plant(self, existing, kind)
 		on = on,
 		occupant = occupant,
 		asleep = existing.asleep == true,
+		cannon_ready_at = kind == "CobCannon" and self.time + def.interval + CANNON_PUSH_READY or nil,
 	}
 	self:init_sun_production(plant)
 	self:init_mine(plant, existing)
@@ -1500,13 +1503,13 @@ function World:plant(col, row, kind, slot)
 		on = existing,
 		asleep = starts_asleep(self, def),
 		clear_timer = (kind == "Gravebuster" or kind == "GraveBuster") and 5 or nil,
+		cannon_ready_at = kind == "CobCannon" and self.time + def.interval + CANNON_PUSH_READY or nil,
 	}
 	self:init_sun_production(plant)
 	self:init_mine(plant)
 	if partner then
 		plant.span_cells = { key, partner.col * 100 + row }
 		plant.span_on = second_pot
-		plant.cannon_ready_at = self.time + def.interval + CANNON_PUSH_READY
 		if second_pot then
 			second_pot.occupant = plant
 		end
@@ -5192,7 +5195,10 @@ function World:cannon_is_ready(col, row)
 		return false
 	end
 	local plant = self:plant_at(col, row)
-	return self.state == "playing" and plant and plant.cannon_ready_at and not plant.cannon_shot
+	while plant and not plant.cannon_ready_at do
+		plant = plant.on
+	end
+	return self.state == "playing" and plant and not plant.cannon_shot
 		and plant.cannon_ready_at <= self.time + 1e-9, plant
 end
 
@@ -5283,16 +5289,13 @@ local function update_doom_fume(self, plant, def)
 end
 
 local function launch_cannon(self, plant, target, damage)
-	local board = self.board
-	local p = launch_arc(self, "cannon", plant, target, damage)
-	local row_height = (board.rows == 6 or board.slope ~= 0) and 1.45 or 1.67
-	local unit = board.ch / row_height
-	-- 换到落点上方时保留屏幕高度，直到下降中的炮尖越过瞄准点。
-	local origin_y = board:screen_y(p.start_x, p.start_y)
-	p.cannon_apex = origin_y - 2 * board.rows * unit * CANNON_ASCENT_TIME
-	p.cannon_end = board:screen_y(target.x, target.y - board.ch / 2) - CANNON_TIP_LENGTH * unit
-	p.cannon_fall_speed = 3 * board.rows * unit
-	p.travel = CANNON_ASCENT_TIME + math.max(0, (p.cannon_end - p.cannon_apex) / p.cannon_fall_speed)
+	local spec = Rules.cannon_flight
+	local x, y = self:lob_muzzle(plant, spec)
+	self.projectiles[#self.projectiles + 1] = {
+		id = self.next_id, kind = "cannon", x = x, y = y, row = target.row, dmg = damage,
+		arc_target = target, cannon_ascent_steps = spec.ascent_steps,
+	}
+	self.next_id = self.next_id + 1
 end
 
 local function update_cannon(self, plant, def)
@@ -5704,7 +5707,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 				arc = true,
 				target_x = z.x,
 				splash = true,
-				splash_radius = proj == "cannon" and self.board.cw * 1.5 or self.board.cw * 1.0,
+				splash_radius = proj == "cannon" and self.board.cw * 1.5 or self.board.cw,
 			}) ~= nil
 		end
 	elseif plant.kind == "Cactus" or plant.kind == "LanternCactus" or plant.kind == "MagnetCactus" then
@@ -8313,16 +8316,28 @@ function World:update_threepeater_projectile(shot, row, steps)
 	return false
 end
 
-local function move_cannon_projectile(board, p, progress)
-	local elapsed = progress * p.travel
-	if elapsed < CANNON_ASCENT_TIME - 1e-9 then
-		p.y = p.start_y - (2 / 3) * p.cannon_fall_speed * elapsed
-	else
-		p.x = p.arc_target.x
-		local screen_y = progress == 1 and p.cannon_end
-			or p.cannon_apex + p.cannon_fall_speed * (elapsed - CANNON_ASCENT_TIME)
-		p.y = screen_y - board:slope_offset(p.x)
+function World:update_cannon_projectile(shot, steps)
+	local board, spec = self.board, Rules.cannon_flight
+	local target = shot.arc_target
+	local unit = board.ch / board:unity_row_height()
+	local step_distance = board.rows * unit * Rules.zombie_physics_step
+	local target_y = board:physics_y(target.x, target.y - board.ch / 2)
+	for _ = 1, steps do
+		if shot.cannon_ascent_steps > 0 then
+			shot.y = shot.y - spec.ascent_per_row * step_distance
+			shot.cannon_ascent_steps = shot.cannon_ascent_steps - 1
+		else
+			local y = board:physics_y(shot.x, shot.y)
+			shot.x = target.x
+			-- 切换横坐标时保留物理高度，本步位移前先检查下降的炮尖。
+			if y + spec.tip_offset * unit > target_y + 1e-9 then
+				self:explode_cannon(shot, target)
+				return true
+			end
+			shot.y = y + spec.descent_per_row * step_distance - board:physics_y(shot.x, 0)
+		end
 	end
+	return false
 end
 
 function World:explode_cannon(shot, target)
@@ -8496,6 +8511,10 @@ function World:update_projectiles(dt, first_plant_spawn)
 			if (not first_plant_spawn or p.id < first_plant_spawn) and self:update_lob_flight(p, physics_steps) then
 				table.remove(self.projectiles, i)
 			end
+		elseif p.kind == "cannon" then
+			if (not first_plant_spawn or p.id < first_plant_spawn) and self:update_cannon_projectile(p, physics_steps) then
+				table.remove(self.projectiles, i)
+			end
 		elseif p.kind == "trident" then
 			if self:update_trident(p, plant_rows[p.row], dt, physics_phase) then
 				table.remove(self.projectiles, i)
@@ -8505,25 +8524,19 @@ function World:update_projectiles(dt, first_plant_spawn)
 			local progress = p.progress + dt / p.travel
 			local t = progress >= 1 - 1e-9 and 1 or progress
 			p.progress = t
-			if p.kind == "cannon" then
-				move_cannon_projectile(self.board, p, t)
-			else
-				local board = self.board
-				p.x = p.start_x + (target.x - p.start_x) * t
-				local ty = target.y - board.ch * 0.45
-				local lift = 4
-				if p.kind == "melon" or p.kind == "cabbage" then
-					lift = THROW_GRAVITY / 2 * p.travel^2
-				end
-				p.y = p.start_y + (ty - p.start_y) * t - board.ch * lift * t * (1 - t)
+			local board = self.board
+			p.x = p.start_x + (target.x - p.start_x) * t
+			local ty = target.y - board.ch * 0.45
+			local lift = 4
+			if p.kind == "melon" or p.kind == "cabbage" then
+				lift = THROW_GRAVITY / 2 * p.travel^2
 			end
+			p.y = p.start_y + (ty - p.start_y) * t - board.ch * lift * t * (1 - t)
 			if t == 1 then
 				if p.kind == "melon" then
 					melon_impact(self, p, self:hit_lob_landing(p, target))
 				elseif p.kind == "cabbage" then
 					self:hit_lob_landing(p, target)
-				elseif p.kind == "cannon" then
-					self:explode_cannon(p, target)
 				elseif hostile(target) and target.state ~= "thrown" and not target.flying then
 					self:damage_lob_target(p, target)
 				elseif p.coin_value and self.level.adventure then
@@ -11264,7 +11277,7 @@ function World:hash()
 		end
 		if p.cannon_ready_at then
 			mix(q(p.cannon_ready_at))
-			mix(p.span_cells[2])
+			mix(p.span_cells and p.span_cells[2] or 0)
 			if p.cannon_shot then
 				mix(q(p.cannon_shot.start_at))
 				local target = p.cannon_shot.target
@@ -11783,16 +11796,16 @@ function World:hash()
 			mix(p.cattail_target.id)
 			mix(q(p.y))
 		end
-		if p.arc_target then
+		if p.kind == "cannon" then
+			mix(p.cannon_ascent_steps)
+			mix(q(p.y))
+			mix(q(p.arc_target.x))
+			mix(q(p.arc_target.y))
+		elseif p.arc_target then
 			mix(p.arc_target.id)
 			mix(q(p.progress))
 			mix(q(p.travel))
-			if p.kind == "cannon" then
-				mix(q(p.arc_target.x))
-			end
-			if p.kind == "cannon" then
-				mix(q(p.arc_target.y))
-			elseif p.kind == "melon" or p.kind == "cabbage" or p.kind == "gold_bomb" then
+			if p.kind == "melon" or p.kind == "cabbage" or p.kind == "gold_bomb" then
 				mix(q(p.arc_target.x))
 				mix(q(p.arc_target.y))
 				if p.kind == "melon" then
