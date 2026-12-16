@@ -2490,6 +2490,9 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 	local reading = World.paper_body_protected(zombie)
 	if reading then
 		amount, bypass_second = math.min(armor2, amount), false
+	elseif bypass_second then
+		-- 绕过二类护甲时只消耗后方血池。
+		amount = math.min(amount, math.max(0, zombie.hp - armor2))
 	end
 	local armor_hit = math.min(amount, zombie.armor_hp - (bypass_second and armor2 or 0))
 	zombie.hp = zombie.hp - amount
@@ -2568,7 +2571,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		return false
 	end
 	if zombie.underground and reason ~= "bomb" and reason ~= "row" and reason ~= "mine"
-		and not (reason == "ice_shroom" and zombie.miner_phase) then
+		and not (zombie.miner_phase and (reason == "ice_shroom" or reason == "gold_bomb")) then
 		return false
 	end
 	if Rules.mini_roll.kinds[zombie.kind] and self.rng(3) == 1 then
@@ -3227,7 +3230,8 @@ end
 
 local function lob_target(zombie, search)
 	-- 投手不再瞄准濒死僵尸，已飞出的投掷物仍检查同一个碰撞体。
-	return (not search or not zombie.headless and zombie.state ~= "thrown")
+	return (not search or not zombie.headless and zombie.state ~= "thrown"
+		and zombie.kind ~= "ZombieBoss" and zombie.kind ~= "ZombieBoss2" and zombie.kind ~= "GoldBungiZombie")
 		and hostile(zombie) and not zombie.flying and not zombie.underground
 		and not zombie.big_jump_vy and not zombie.bungi_timer and not zombie.whale_jump and not zombie.pole_jump_time
 end
@@ -7757,12 +7761,13 @@ function World:explode_gold_bomb(p)
 	-- 圆形查询以落地弹体为中心，碰撞框擦到圆边也会受伤。
 	for index = 1, #self.zombies do
 		local zombie = self.zombies[index]
-		if math.abs(zombie.row - p.row) <= 1 and lob_target(zombie)
-			and zombie.state ~= "thrown" and not submerged(self, zombie) then
+		if math.abs(zombie.row - p.row) <= 1 and hostile(zombie) and not submerged(self, zombie)
+			and (not zombie.underground or zombie.miner_phase) and not zombie.flying
+			and zombie.state ~= "thrown" and not zombie.big_jump_vy and not zombie.bungi_timer
+			and zombie.kind ~= "GoldBungiZombie" and zombie.kind ~= "ZombieBoss" and zombie.kind ~= "ZombieBoss2" then
 			local cx, cy, half_width, half_height = self:zombie_collision_box(zombie)
-			local dx = math.max(0, math.abs(p.x - cx) - half_width) * ux
-			local dy = math.max(0, math.abs(y - cy) - half_height) * uy
-			if dx * dx + dy * dy <= 2 ^ 2 then
+			local lift = (zombie.squash_launch_height or 0) / uy
+			if circle_overlaps_box(p.x, y, ux, uy, 2 ^ 2, cx, cy - lift, half_width, half_height) then
 				damage_zombie(self, zombie, p.dmg, "gold_bomb", true)
 			end
 		end

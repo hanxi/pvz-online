@@ -2613,6 +2613,45 @@ do
 		surfaced.state == "die" and hp_lost(snorkel) == 80)
 end
 
+H.section("小金炮弹的选敌与爆炸")
+do
+	local w = world()
+	local corn = w:place_preplant { id = "GoldCorn", col = 3, row = 3 }
+	local pole = z(w, "PolevaulterZombie", 3, 5)
+	pole.state, pole.pole_jump_time = "vault", 0.1
+	local whale = z(w, "SnowDolphinrider", 3, 5)
+	whale.whale_jump = 0.2
+	local miner = z(w, "MinerZombie", 3, 5)
+	w:start_miner_phase(miner, "rise")
+	local digging = z(w, "MinerZombie", 3, 5)
+	local boss = z(w, "ZombieBoss2", 3, 5)
+	local bungi = z(w, "GoldBungiZombie", 3, 5)
+	local normal = z(w, "DoorZombie", 4, 5)
+	w:release_gold_power(corn, Rules.plants.GoldCorn)
+	H.check("金玉米瞄准时跳过正在起跳、出土和特殊待机的同行目标",
+		#w.projectiles == 1 and w.projectiles[1].arc_target.id == normal.id)
+	local y = w.board:row_bottom(3) - 0.5 * w.board.ch / w.board:unity_row_height()
+	w:explode_gold_bomb({ x = pole.x, y = y, row = 3, dmg = 450 })
+	H.check("小金炮弹能炸到框内起跳的撑杆、白鲸和出土的矿工",
+		hp_lost(pole) == 450 and hp_lost(whale) == 450 and hp_lost(miner) == 450)
+	H.check("小金炮弹跳过仍在挖掘的矿工、僵王和蹦极",
+		hp_lost(digging) == 0 and hp_lost(boss) == 0 and hp_lost(bungi) == 0)
+	H.check("小金炮弹分开伤害相邻行的铁门防具和本体",
+		normal.state == "die" and normal.armor2_hp == 650)
+end
+
+do
+	local w = world()
+	local ground = z(w, "NormalZombie", 2, 5)
+	local lifted = z(w, "NormalZombie", 2, 5)
+	lifted.squash_launch_height, lifted.squash_launch_vy = 0.5, 1.5
+	local cx, _, hw = w:zombie_collision_box(ground)
+	local y = w.board:row_bottom(3) - 0.5 * w.board.ch / w.board:unity_row_height()
+	w:explode_gold_bomb({ x = cx - hw - 1.5 * w.board.cw / 1.35, y = y, row = 3, dmg = 450 })
+	H.check("进入爆圈的地面目标承伤，同位置被弹起的目标随碰撞框升高而避开伤害",
+		ground.state == "die" and hp_lost(lifted) == 0)
+end
+
 H.section("濒死与投掷")
 do
 	local w = world({ "Melonpult" })
