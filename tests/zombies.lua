@@ -703,7 +703,7 @@ do
 	pole.x = plant.x + w.board.cw * 0.5
 	w:update_plants(1 / 60)
 	check("冲刺中的撑杆僵尸进入大嘴花索敌范围", plant.chomp_target == pole)
-	w:update_zombies(1 / 60)
+	w:update_zombies(Rules.zombie_physics_step)
 	check("撑杆起跳期间仍可由碰撞框选中", pole.pole_jump_time and w:chomper_target(plant) == pole)
 	for _ = 1, 39 do w:update_plants(1 / 60) end
 	check("已经锁定的撑杆僵尸在咬合帧仍在起跳时免于吞食", pole.hp == pole.max_hp and not plant.chew_cd)

@@ -342,6 +342,7 @@ end
 local NUT_ZOMBIES = {
 	BucketNutZombie = true, CherryNutZombie = true, IronBalloonZombie = true,
 	SuperPogoZombie = true, TallIceNutZombie = true, TallNutFootballZombie = true, BlackFootball = true,
+	PortalPolevaulter = true,
 }
 
 local function project_zombie(id, z)

@@ -97,12 +97,43 @@
 
 取证版本为融合版 4.1。工作区的 `tmp/pvz4.1.apk` 用于核对，SHA-256 为 `6272551fd2573bd3e342acf1a214aa0ee6d44833260babe600e27301ef9a6390`。已有 MuMu 样本的难度、周目、存档条件和观测值见取证文档。 [版本核对](fusion-4.1-numbers.md#取证结果)
 
+## 撑杆校准暂停点
+
+本次暂停检查点包含普通撑杆的起跳判定、橄榄球撑杆的独立跳跃曲线、超时空撑杆的传送规则，以及对应回归。`tests/mechanics_tags.lua`、`tests/zombies.lua`、`tests/mechanics_projectiles.lua` 和 `make audit-mechanics` 通过。第 1442、1458、1461 关另外按原波次验证了两种撑杆的起跳和落地。数值来自 APK 指令、控制器和碰撞框，MuMu 实战录像待补。最近一次通过完整 `make verify` 的提交为 `eb1e7e9`。 [撑杆取证](fusion-4.1-runtime.md#撑杆起跳受阻和召唤)
+
+本批全量验收在二周目第 33、35 关检测到自动打法失守，随后停止全量运行。第 33 关单独复跑时，40 波已经全部放行，第 6 行撑杆在约 797.30 秒突破。第 34、35 关按各自正常的前置进度单独复跑均可通关。连续存档要求按关卡顺序登记，第 33 关失守后既会改变后续关的波次种子，也会影响胜利登记。恢复时先检查共享的起跳物理步与纵向碰撞框如何改变第 33 关的后排突破，再复跑连续存档与全量门禁。 [雾夜回归](../tests/scenes.lua:5243) · [自动布防](../tests/lib/miner_adventure.lua)
+
+在仓库根目录运行以下对照可独立复现第 33 关。
+
+```sh
+build/bin/lua - <<'LUA'
+local Adventure = require "src.modes.adventure"
+local World = require "src.battle.world"
+local Fertilizer = require "tests.lib.adventure_fertilizer"
+local MinerAdventure = require "tests.lib.miner_adventure"
+local stage = 33
+local level = assert(Adventure.plan(stage, 44 + stage, MinerAdventure.picks(stage, true), false))
+local world = World.new(level)
+world.auto_sun = true
+local defend = MinerAdventure.defense(world, stage, true)
+for tick = 1, 60 * math.max(310, level.waves[#level.waves].at + 120) do
+	if tick % 15 == 0 then
+		Fertilizer.reserve(world)
+		defend()
+	end
+	world:tick(1 / 60)
+	if world.state ~= "playing" then break end
+end
+print(world.state, world.time, world.next_wave)
+LUA
+```
+
 ## 留待后续核对
 
 | 差异 | 最小复现场景 |
 | --- | --- |
 | 常见僵尸的啃咬与移动 | 普通、泳圈、铁门、读报、橄榄球、小丑、跳跳、扶梯和普通气球等已按 APK 片段和个体速率逐口结算。普僵、路障、铁桶、铁门、泳圈已经按位移曲线推进，冒险第 1 关和 IZ 101 已复测到达时点。其他形态的步态曲线、啃咬途中卸门以及特殊移速分支仍待核对。 [啃咬取证](fusion-4.1-runtime.md#普通僵尸的啃咬事件) · [行走片段取证](fusion-4.1-runtime.md#常见僵尸的行走片段) |
-| 撑杆与三叉戟的步态切换 | 普通撑杆、舞王、伴舞、海叉和雪叉已按各自片段换算持武器及失去武器后的格速。撑杆仍按固定倍率完成跳跃，海叉和雪叉以个体速度决定离手和结束收势的时点。起跳与投掷过渡的逐帧位移仍待对照。 [撑杆取证](fusion-4.1-runtime.md#撑杆起跳受阻和召唤) · [三叉戟取证](fusion-4.1-runtime.md#第-25-关敌人池与三叉戟投掷) |
+| 撑杆与三叉戟的步态切换 | 普通撑杆、舞王、伴舞、橄榄球撑杆、超时空撑杆、海叉和雪叉已按各自片段换算格速。撑杆在物理步检查起跳，橄榄球撑杆应用独立跳跃曲线，超时空撑杆在跳跃途中传送后检查新行的障碍。海叉和雪叉以个体速度决定离手和结束收势的时点。教练读报对跳跃中撑杆的同排助推已取证，仍待接入。原版起跳混合及各变体实机帧边界仍待对照。 [撑杆取证](fusion-4.1-runtime.md#撑杆起跳受阻和召唤) · [三叉戟取证](fusion-4.1-runtime.md#第-25-关敌人池与三叉戟投掷) |
 | 跳跳小跳与瓜跳蓄力 | 两种形态使用独立的小跳时钟，巡航、越障和失杆后移动分别按当前速度缩放。普通冒险瓜跳使用 APK 的蓄力边界。Unity 垂直碰撞、小跳动画过渡、空中物理步和旅行词条仍待核对。 [小跳取证](fusion-4.1-runtime.md#第-38-关屋顶花盆与普通跳跳僵尸) · [瓜跳取证](fusion-4.1-runtime.md#瓜跳蓄力轨迹与保护伞击退) |
 | 气球与玩偶匣 | 两类气球的飞行与地面循环，以及普通玩偶匣和小丑王的巡航均已换算为数值格速。MuMu 已确认铁桶坚果气球先换甲、停步坠落，再恢复地面移动。玩偶匣的爆圈已按碰撞框和行差结算，MuMu 复核到相邻行向日葵被炸毁、同行普通地刺存活。零速暂停开箱倒计时，寒冷只延长开箱动作。气球触地时的动画混合、爆炸命中采用通用框的实体和特殊模式加成仍待核对。 [行走片段](fusion-4.1-runtime.md#常见僵尸的行走片段) · [换甲实测](fusion-4.1-runtime.md#第-36-关雾夜传送带与铁桶坚果气球) · [爆炸实测](fusion-4.1-runtime.md#第-29-关敌人池与玩偶匣开箱) |
 | 铁桶读报的实机护甲与词条 | 15 张会出现铁桶读报的挑战图均用原波次验证了入场和破报强化，回归覆盖直击、贯穿、窝瓜和魅惑。MuMu 待核对同帧多源发放的顺序及旅行护甲削减参数。 [铁桶读报取证](fusion-4.1-runtime.md#铁桶读报的同行护甲与破报) |

@@ -55,13 +55,25 @@ Rules.umbrella_push = {
 	},
 }
 Rules.pole_vault = {
-	kinds = { PolevaulterZombie = true, DancerPolZombie = true, DancePolZombie2 = true },
+	kinds = { PolevaulterZombie = true, DancerPolZombie = true, DancePolZombie2 = true,
+		PolFootballZombie = true, PortalPolevaulter = true },
 	rate = 2, check_at = 2, end_at = 3.5, root_scale = 1.25,
 	-- 动作 5984、5976 的根节点横移曲线，时间按片段秒数。
 	root_cubic = 0.085196525, root_quadratic = -0.447281718,
-	-- 起跳查询沿前方偏 0.7，框宽 0.7。受阻查询的框宽为 1.0。
-	start_offset = 0.7, start_half_width = 0.35, block_half_width = 0.5,
+	-- 两次查询框均高 2。起跳相对 Shadow 向前偏 0.7、向上偏 1。
+	start_offset = 0.7, start_height = 1, half_height = 1,
+	start_half_width = 0.35, block_half_width = 0.5,
 	block_offset = 0.5, partner_offset = 1.5,
+	portal = { at = 1.5, x_offsets = { 0, -1, -2, 1 } },
+	football = {
+		end_at = 3.25, root_scale = 1.2,
+		-- 片段 5901 的局部横移和切线。最后的根位移关键帧早于落地事件。
+		root = {
+			{ 0, 0, 0 }, { 45 / 60, -0.006666660, -0.03018865 },
+			{ 53 / 60, -0.074166775, -0.45999908 }, { 1, -0.121666431, -0.10178498 },
+			{ 165 / 60, -1.505833625, -0.86879910 }, { 185 / 60, -1.958333254, 0 },
+		},
+	},
 	-- 同行植物预制体碰撞框相对 Shadow 的水平边界。
 	plant_bounds = {
 		WallNut = { -0.532188, 0.521442 }, GarlicNut = { -0.541188, 0.512442 },
@@ -149,7 +161,9 @@ do
 		PaperZombie = paper,
 		PeaShooterZombie = normal,
 		PogoZombie = pogo,
+		PolFootballZombie = { -0.008033, 0.976009, 1.088926, 2.088597 },
 		PolevaulterZombie = polevaulter,
+		PortalPolevaulter = polevaulter,
 		RedGargantuar = gargantuar,
 		SnowDolphinrider = { -0.143818, 0.854123, 0.462034, 1.900272 },
 		SuperDriver = driver,
@@ -542,7 +556,8 @@ do
 		IceZombie = land, SnowBucketZombie = land, PeaShooterZombie = land, IronPeaZombie = land, IronPeaDoorZombie = land,
 		GatlingPeaZombie = land, SnowGatlingPeaZombie = land, ProtalZombie = land,
 		ZombieDuck = water, ConeZombieDuck = water, BucketZombieDuck = water,
-		PolevaulterZombie = pole, DancerPolZombie = pole, DancePolZombie2 = pole,
+		PolevaulterZombie = pole, DancerPolZombie = pole, DancePolZombie2 = pole, PortalPolevaulter = pole,
+		PolFootballZombie = { events = football.events, length = 176 / 60, rate = 2, origin_speed = true },
 		DrownZombie = pole, SnowDrownZombie = pole,
 		DoorZombie = land, BucketNutZombie = land, CherryNutZombie = land,
 		DollGold = land, DollSilver = land, DollDiamond = land,
@@ -605,7 +620,8 @@ do
 		FootballZombie = football, TallNutFootballZombie = football, FlagFootball = football,
 		BlackFootball = { normal = 0.533333906 },
 		LadderZombie = ladder, SuperLadderZombie = ladder,
-		PolevaulterZombie = pole, DancePolZombie2 = pole,
+		PolevaulterZombie = pole, DancePolZombie2 = pole, PortalPolevaulter = pole,
+		PolFootballZombie = { normal = 0.362667066 },
 		DancerPolZombie = { normal = pole.normal, unarmed = 0.088416669 },
 		DrownZombie = pole, SnowDrownZombie = pole,
 		PogoZombie = pogo, SuperPogoZombie = pogo,

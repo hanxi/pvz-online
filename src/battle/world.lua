@@ -5062,7 +5062,7 @@ local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
 end
 
 do
-	local function stride_fraction(curve, frame)
+	function World.sample_hermite(curve, frame)
 		for i = 2, #curve do
 			local right = curve[i]
 			if frame < right[1] then
@@ -5074,7 +5074,7 @@ do
 					+ (3 - 2 * t) * t * t * right[2] - u * t * t * span * (right[4] or right[3])
 			end
 		end
-		return 1
+		return curve[#curve][2]
 	end
 
 	local function stride_delta(curve, frame, advance)
@@ -5082,7 +5082,7 @@ do
 		local next_frame = frame + advance
 		local loops = next_frame // curve.frames
 		next_frame = next_frame % curve.frames
-		return next_frame, loops + stride_fraction(curve, next_frame) - stride_fraction(curve, frame)
+		return next_frame, loops + World.sample_hermite(curve, next_frame) - World.sample_hermite(curve, frame)
 	end
 
 	function World:advance_zombie_stride(zombie, dt, cold, walking)
@@ -9426,7 +9426,11 @@ do
 	local function obstacle(self, zombie, plants, center, half_width, tall_only)
 		if not plants then return end
 		local box_min, box_max = center - half_width, center + half_width
-		local scale = self.board.cw / 1.35
+		local board = self.board
+		local scale = board.cw / 1.35
+		local unit_y = board.ch / board:unity_row_height()
+		local center_y = board:physics_y(zombie.x, board:zombie_shadow_y(zombie))
+			- (tall_only and 0 or timing.start_height) * unit_y
 		local nearest, distance
 		for i = 1, plants.n do
 			local plant = plants[i]
@@ -9438,8 +9442,11 @@ do
 			if in_front and eligible and plant.hp > 0 and targetable(plant, true)
 				and not self.ladders[plant.col * 100 + plant.row] then
 				local bounds = timing.plant_bounds[plant.kind]
-				local left, right = bounds and bounds[1] or -0.5, bounds and bounds[2] or 0.5
-				if plant.x + right * scale >= box_min and plant.x + left * scale <= box_max
+				local x, y, half_width, half_height = self:plant_collision_box(plant)
+				local left = bounds and plant.x + bounds[1] * scale or x - half_width
+				local right = bounds and plant.x + bounds[2] * scale or x + half_width
+				if right >= box_min and left <= box_max
+					and math.abs(y - center_y) <= timing.half_height * unit_y + half_height
 					and (not distance or math.abs(gap) < distance) then
 					nearest, distance = plant, math.abs(gap)
 				end
@@ -9459,8 +9466,30 @@ do
 		return true
 	end
 
-	local function root_x(age)
+	local function root_x(profile, age)
+		if profile.root then return World.sample_hermite(profile.root, age) end
 		return (timing.root_cubic * age + timing.root_quadratic) * age * age
+	end
+
+	local function portal_jump(self, zombie)
+		local board, portal = self.board, timing.portal
+		local rng = self.zombie_shoot_rng
+		self:knockback_zombie(zombie, portal.x_offsets[rng(#portal.x_offsets)])
+		if rng(3) == 1 then return end
+		local row = zombie.row
+		local col = math.floor((zombie.x - board.left) / board.cw) + 1
+		local water = board:is_water(row, col)
+		local upper = row > 1 and board:is_water(row - 1, col) == water
+		local lower = row < board.rows and board:is_water(row + 1, col) == water
+		if upper and lower then
+			row = row + (rng(2) == 1 and -1 or 1)
+		elseif upper or lower then
+			row = row + (upper and -1 or 1)
+		else
+			return
+		end
+		zombie.row, zombie.y = row, board:row_bottom(row)
+		if board.key == "Roof" then zombie.roof_shadow_y = roof_shadow_target(board, zombie) end
 	end
 
 	local function summon_partners(self, zombie, kind)
@@ -9477,23 +9506,33 @@ do
 		end
 	end
 
-	function World:update_pole_jump(zombie, plants, def, dt)
+	function World:update_pole_jump(zombie, plant_rows, def, dt)
+		local profile = zombie.kind == "PolFootballZombie" and timing.football or timing
 		local before = zombie.pole_jump_time
-		local age = math.min(timing.end_at, before + dt * timing.rate)
+		local age = math.min(profile.end_at, before + dt * timing.rate)
 		local scale = self.board.cw / 1.35
-		local root_scale = scale * timing.root_scale
 		local direction = (zombie.moving_right or zombie.charmed) and -1 or 1
+		local root_scale = scale * profile.root_scale * direction
+		local portal = timing.portal
+		if zombie.kind == "PortalPolevaulter" and before < portal.at and age >= portal.at - 1e-9 then
+			age = math.max(age, portal.at)
+			zombie.x = zombie.x + (root_x(profile, portal.at) - root_x(profile, before)) * root_scale
+			before = portal.at
+			portal_jump(self, zombie)
+		end
 		if before < timing.check_at and age >= timing.check_at - 1e-9 then
-			local at_check = zombie.x + direction * (root_x(timing.check_at) - root_x(before)) * root_scale
-			local blocker = obstacle(self, zombie, plants, at_check, timing.block_half_width * scale, true)
+			age = math.max(age, timing.check_at)
+			zombie.x = zombie.x + (root_x(profile, timing.check_at) - root_x(profile, before)) * root_scale
+			before = timing.check_at
+			local blocker = obstacle(self, zombie, plant_rows[zombie.row], zombie.x, timing.block_half_width * scale, true)
 			if blocker then
 				zombie.x = blocker.x + direction * timing.block_offset * scale
 				zombie.vault_blocked, zombie.pole_jump_time, zombie.state = true, nil, "walk"
 				return
 			end
 		end
-		zombie.x = zombie.x + direction * (root_x(age) - root_x(before)) * root_scale
-		if age < timing.end_at - 1e-9 then
+		zombie.x = zombie.x + (root_x(profile, age) - root_x(profile, before)) * root_scale
+		if age < profile.end_at - 1e-9 then
 			zombie.pole_jump_time = age
 			return
 		end
@@ -10422,7 +10461,7 @@ function World:update_zombies(dt, physics_steps)
 				goto continue
 			end
 			if z.pole_jump_time then
-				self:update_pole_jump(z, plant_rows[z.row], def, dt)
+				self:update_pole_jump(z, plant_rows, def, dt)
 				goto continue
 			end
 			if z.balloon_fall_left then
@@ -10673,7 +10712,7 @@ function World:update_zombies(dt, physics_steps)
 						dancing_speed = dance_speed(self, z, def, target or ice, dt * cold)
 					end
 					if Rules.pole_vault.kinds[z.kind] then
-						if self:try_pole_jump(z, plant_rows[z.row]) then goto continue end
+						if physics_steps > 0 and self:try_pole_jump(z, plant_rows[z.row]) then goto continue end
 					elseif target and def.vault and z.kind ~= "SnowDolphinrider" and not POGO_ZOMBIES[z.kind]
 						and not z.vault_blocked and not z.vaulted then
 						if blocks_vault(target) then

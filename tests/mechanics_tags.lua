@@ -215,7 +215,7 @@ do
 	H.check("舞王撑杆走满 12 秒仍不定时召唤", #w.zombies == 1 and not summoner.vaulted)
 	local target = H.plant(w, "WallNut", 5, 3)
 	summoner.x = target.x + 1.5 / 1.35 * w.board.cw
-	w:tick(1 / 60)
+	H.tick(w, 2 / 60)
 	H.tick(w, 104 / 60)
 	H.check("舞王起跳后等到落地帧才召唤", summoner.state == "vault" and #w.zombies == 1)
 	w:tick(1 / 60)
@@ -246,7 +246,7 @@ do
 	H.plant(w, "WallNut", 3, 2)
 	local summoner = z(w, "DancerPolZombie", 2, 3)
 	summoner.x = summoner.x + 1.5 / 1.35 * w.board.cw
-	H.tick(w, 106 / 60)
+	H.tick(w, 107 / 60)
 	H.check("伴舞撑杆仅出现在有效陆地格", summoner.vaulted and #w.zombies == 4
 		and w.zombies[2].row == 2 and w.zombies[3].row == 2 and w.zombies[4].row == 1)
 end
@@ -261,8 +261,10 @@ do
 	w.zombie_bite_rng = function() return 401 end
 	local front, rear = w:plant_at(6, 3), w:plant_at(4, 3)
 	local pole = z(w, "PolevaulterZombie", 3, 6)
-	local start = front.x + 1.55 / 1.35 * w.board.cw
-	pole.x = start
+	pole.x = front.x + 1.55 / 1.35 * w.board.cw
+	w:tick(1 / 60)
+	H.check("逻辑帧内没有物理步时继续助跑", pole.state == "walk" and not pole.pole_jump_time)
+	local start = pole.x
 	w:tick(1 / 60)
 	H.check("撑杆在接触坚果前起跳并保留起点", pole.state == "vault" and pole.x == start)
 	H.check("普通豌豆在撑杆跳跃期间失去目标",
@@ -290,7 +292,7 @@ do
 	local nut = H.plant(w, "GarlicNut", 5, 3)
 	local pole = z(w, "PolevaulterZombie", 3, 5)
 	pole.x = nut.x + 5
-	H.tick(w, 106 / 60)
+	H.tick(w, 107 / 60)
 	H.check("标准体型的大蒜坚果可被越过", nut.max_hp >= 3000 and pole.vaulted and nut.hp == nut.max_hp)
 end
 do
@@ -302,7 +304,7 @@ do
 	local tall = w:plant_at(6, 3)
 	local pole = z(w, "PolevaulterZombie", 3, 6)
 	pole.x = tall.x + 1.5 / 1.35 * w.board.cw
-	w:tick(1 / 60)
+	H.tick(w, 2 / 60)
 	H.tick(w, 59 / 60)
 	H.check("撑杆先起跳，到检查帧前还没有被高坚果挡下", pole.state == "vault" and not pole.vault_blocked)
 	w:tick(1 / 60)
@@ -332,6 +334,51 @@ do
 	w:remove_plant(tall, "shovel")
 	H.tick(w, 46 / 60)
 	H.check("中途铲掉高坚果时，已起跳的撑杆继续落地", pole.vaulted and not pole.vault_blocked)
+end
+
+do
+	local w = world("Day", { "WallNut" })
+	w.zombie_bite_rng = function() return 1 end
+	local nut = H.plant(w, "WallNut", 5, 3)
+	local pole = z(w, "PolFootballZombie", 3, 5)
+	local unit = w.board.cw / 1.35
+	pole.x = nut.x + 1.5 * unit
+	H.tick(w, 2 / 60)
+	local start = pole.x
+	H.tick(w, 60 / 60)
+	H.near("橄榄球撑杆第 60 帧的位移取自己的根曲线", (start - pole.x) / unit, 0.9203674)
+	H.tick(w, 37 / 60)
+	H.check("橄榄球撑杆落地回调前仍在飞跃", pole.state == "vault" and not pole.vaulted)
+	w:tick(1 / 60)
+	H.check("橄榄球撑杆于第 98 帧越过普通坚果", pole.vaulted and pole.x < nut.x and hp_lost(nut) == 0)
+	H.near("橄榄球撑杆越障位移为 2.35 Unity 单位", (start - pole.x) / unit, 2.35)
+	local landed = pole.x
+	H.tick(w, 1)
+	H.near("橄榄球撑杆失杆后维持自己的步行速度", (landed - pole.x) / w.board.cw, 0.362667066)
+end
+
+do
+	local w = world("Pool", { "WallNut", "TallNut" })
+	w.zombie_bite_rng = function() return 1 end
+	w.zombie_shoot_rng = function(n) return n == 4 and 2 or n == 3 and 2 or 1 end
+	local nut = H.plant(w, "WallNut", 6, 2)
+	local tall = H.plant(w, "TallNut", 5, 1)
+	local pole = z(w, "PortalPolevaulter", 2, 6)
+	local unit = w.board.cw / 1.35
+	pole.x = nut.x + 1.5 * unit
+	H.check("超时空撑杆不发射通用豌豆", not Rules.zombies.PortalPolevaulter.shooter)
+	H.tick(w, 2 / 60)
+	local start = pole.x
+	H.tick(w, 44 / 60)
+	H.eq("超时空撑杆在第 45 帧前保留原行", pole.row, 2)
+	w:tick(1 / 60)
+	H.check("超时空撑杆在第 45 帧传到上方陆路并继续跳跃", pole.row == 1
+		and pole.y == w.board:row_bottom(1) and pole.state == "vault")
+	H.near("横向传送的 1 Unity 单位叠加当帧根位移", (start - pole.x) / unit, 1.8985570)
+	H.tick(w, 15 / 60)
+	H.check("传送后用落点所在行检查高坚果", pole.vault_blocked and not pole.vaulted
+		and not pole.pole_jump_time and hp_lost(tall) == 0)
+	H.near("超时空撑杆受阻后位于新行的高坚果前方", (pole.x - tall.x) / unit, 0.5)
 end
 do
 	local w = world("Pool", { "LilyPad" })
