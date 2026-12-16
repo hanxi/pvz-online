@@ -397,14 +397,20 @@ do
 	H.check("窝瓜坚果在第 70 帧事件前不扣血", door.hp == hp)
 	H.tick(w, 1 / 60)
 	H.check("窝瓜坚果砸击恢复碰撞，分别伤害盾牌和本体并抛起幸存者", not nut.squash_airborne
-		and door.hp == hp - 320 and door.armor2_hp == shield - 160 and door.squash_launch_vy
+		and door.hp == hp - 320 and door.armor2_hp == shield - 160
+		and door.squash_launch_vy == 3.5 and door.squash_launch_height == 0
 		and other_row.hp == other_row.max_hp and #H.events(w, "squash") == 1)
 	local x = door.x
 	H.tick(w, 0.25)
-	H.check("抛起期间僵尸离地且不行走", door.squash_launch_height and door.squash_launch_height > 0 and door.x == x)
+	H.eq("抛起期间僵尸不行走", door.x, x)
+	H.near("击飞高度取第十二个完整物理步", door.squash_launch_height, 3.5 * 0.24 - 9.81 * 0.02 ^ 2 * 78)
+	H.near("击飞的竖直速度随物理步更新", door.squash_launch_vy, 3.5 - 9.81 * 0.24)
 	door.freeze_timer = 2
-	H.tick(w, 0.5)
-	H.check("击飞期间被冻结也能落回地面", not door.squash_launch_height and door.freeze_timer > 0)
+	H.tick(w, 26 / 60)
+	H.check("冻结的僵尸在第三十四个物理步仍离地",
+		door.squash_launch_height and door.squash_launch_height > 0.01 and door.x == x)
+	H.tick(w, 1 / 60)
+	H.check("击飞期间被冻结也能在第三十五个物理步落地", not door.squash_launch_height and door.freeze_timer > 0)
 	H.tick(w, 1.5)
 	H.check("僵尸回到地面后被同一株窝瓜坚果再次砸击，压扁阈值不计铁门",
 		door.state == "die" and door.armor2_hp == shield - 160 and w:plant_at(3, 1) == nut)

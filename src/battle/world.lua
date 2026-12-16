@@ -3158,7 +3158,6 @@ do
 		local x, y, half_width, half_height = self:zombie_collision_box(zombie)
 		local board = self.board
 		local lift = (zombie.big_jump_height or 0) * board.ch / board:unity_row_height()
-			+ (zombie.squash_launch_height or 0) * board.cw / 1.35
 		return x, y - lift, half_width, half_height
 	end
 
@@ -3275,7 +3274,7 @@ function World:lob_body_box(zombie)
 	local boxes = rules.shadow_boxes
 	local box = submerged(self, zombie) and rules.snorkel_box or boxes[zombie.kind] or boxes.NormalZombie
 	local x = zombie.x + box[1] * ux * ((zombie.flip or zombie.charmed) and -1 or 1)
-	local y = board:zombie_shadow_y(zombie) - box[2] * uy
+	local y = board:zombie_shadow_y(zombie) - (box[2] + (zombie.squash_launch_height or 0)) * uy
 	return x, y, box[3] * ux, box[4] * uy
 end
 
@@ -5002,7 +5001,8 @@ local function aim_lob(self, shot, target, duration)
 	local dy = (y - board:physics_y(shot.x, shot.y)) * board:unity_row_height() / board.ch
 	local close = dx * dx + dy * dy < 1.5 ^ 2
 	local travel = shot.kind ~= "gold_bomb" and close and 0.1 or duration or 1.5
-	if target.state == "walk" and not target.reroute_row and not target.garlic_wait and not target.ladder_target
+	if target.state == "walk" and not target.squash_launch_vy
+		and not target.reroute_row and not target.garlic_wait and not target.ladder_target
 		and not target.roll_stopped and not target.brain_bite_timer and not target.balloon_fall_left and not target.portal_left
 		and (target.freeze_timer or 0) <= 0 and (target.butter_timer or 0) <= 1e-9 then
 		local def = Rules.zombies[target.kind]
@@ -5010,8 +5010,10 @@ local function aim_lob(self, shot, target, duration)
 		local speed = zombie_walk_speed(self, target, def, cold, zombie_rage(target, def))
 		x = x + travel * speed * (target.moving_right and 1 or -1)
 	end
-	-- 预判使用当前纵速。刚进入坡面时，僵尸的身体还未追上地面高度。
-	if target.roof_shadow_y then
+	-- 击飞时刚体横向停住，按当前竖向速度外推，和普通跟坡共用同一个瞄点。
+	if target.squash_launch_vy then
+		y = y - target.squash_launch_vy * travel * board.ch / board:unity_row_height()
+	elseif target.roof_shadow_y then
 		y = y + (roof_shadow_target(board, target) - target.roof_shadow_y) * travel
 	end
 	y = y - board:physics_y(x, 0)
@@ -5255,6 +5257,7 @@ function World:release_gold_power(plant, def)
 			-- 索敌比较实体轴点的距离，屋顶需包含坡度和僵尸实时高度。
 			local dx = (z.x - plant.x) * ux
 			local dy = (board:physics_y(z.x, board:zombie_shadow_y(z)) - from_y) * uy
+				- (z.squash_launch_height or 0)
 			local dist = dx * dx + dy * dy
 			if not target or z.row == plant.row and target.row ~= plant.row
 				or (z.row == plant.row) == (target.row == plant.row) and dist < distance then
@@ -7765,9 +7768,7 @@ function World:explode_gold_bomb(p)
 			and (not zombie.underground or zombie.miner_phase) and not zombie.flying
 			and zombie.state ~= "thrown" and not zombie.big_jump_vy and not zombie.bungi_timer
 			and zombie.kind ~= "GoldBungiZombie" and zombie.kind ~= "ZombieBoss" and zombie.kind ~= "ZombieBoss2" then
-			local cx, cy, half_width, half_height = self:zombie_collision_box(zombie)
-			local lift = (zombie.squash_launch_height or 0) / uy
-			if circle_overlaps_box(p.x, y, ux, uy, 2 ^ 2, cx, cy - lift, half_width, half_height) then
+			if circle_overlaps_box(p.x, y, ux, uy, 2 ^ 2, self:zombie_collision_box(zombie)) then
 				damage_zombie(self, zombie, Rules.gold_bomb.damage, "gold_bomb", true)
 			end
 		end
@@ -9945,7 +9946,25 @@ function World:update_snow_gun(zombie, row, dt, attack_dt)
 	end
 end
 
-function World:update_zombies(dt)
+function World:step_zombie_physics(dt)
+	local step = Rules.zombie_physics_step
+	local elapsed = self.zombie_physics_time + dt
+	local physics_steps = (elapsed + 1e-9) // step
+	self.zombie_physics_time = math.max(0, elapsed - physics_steps * step)
+	if physics_steps > 0 then
+		for _, z in ipairs(self.zombies) do
+			if z.squash_launch_vy and z.state ~= "die" then
+				for _ = 1, physics_steps do
+					z.squash_launch_vy = z.squash_launch_vy - 9.81 * step
+					z.squash_launch_height = z.squash_launch_height + z.squash_launch_vy * step
+				end
+			end
+		end
+	end
+	return physics_steps
+end
+
+function World:update_zombies(dt, physics_steps)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	local duel_rows
 	for _, z in ipairs(self.zombies) do
@@ -9954,11 +9973,8 @@ function World:update_zombies(dt)
 			break
 		end
 	end
-	-- 车身持续接触与濒死扣血共用原版 50 Hz 物理步。
-	local step = Rules.zombie_physics_step
-	local elapsed = self.zombie_physics_time + dt
-	local physics_steps = (elapsed + 1e-9) // step
-	self.zombie_physics_time = math.max(0, elapsed - physics_steps * step)
+	-- 车身持续接触、击飞和濒死扣血共用原版 50 Hz 物理步。
+	physics_steps = physics_steps or self:step_zombie_physics(dt)
 	local active_holes = #self.portal_holes > 0
 	local board = self.board
 	local roof = board.key == "Roof"
@@ -9966,9 +9982,9 @@ function World:update_zombies(dt)
 	for i = #self.zombies, 1, -1 do
 		local z = self.zombies[i]
 		local def = Rules.zombies[z.kind]
-		if roof and z.state ~= "die" then
+		if roof and z.state ~= "die" and not z.squash_launch_vy then
 			if z.flying or z.underground or z.bungi_timer or z.reroute_row or z.whale_jump
-				or z.state == "thrown" or z.big_jump_vy or z.squash_launch_vy then
+				or z.state == "thrown" or z.big_jump_vy then
 				z.roof_shadow_y = nil
 			else
 				-- 生成时已对齐地面。此后原版每帧把高度差乘以 deltaTime 加到根位移。
@@ -9990,6 +10006,17 @@ function World:update_zombies(dt)
 		elseif z.kirov_crash_at then
 			self:update_kirov_crash(z)
 		elseif def then
+			-- 落地检查放在物理接触之后，屋顶从击飞前的实时高度下落至坡面。
+			if z.squash_launch_vy and z.squash_launch_vy <= 0 then
+				local height = z.squash_launch_height
+				if z.roof_shadow_y then
+					height = height + (roof_shadow_target(board, z) - z.roof_shadow_y) * board:unity_row_height() / board.ch
+				end
+				if height <= 0.01 then
+					z.squash_launch_vy, z.squash_launch_height = nil, nil
+					if roof then z.roof_shadow_y = roof_shadow_target(board, z) end
+				end
+			end
 			if physics_steps > 0 and (active_holes or z.portal_hole_speed) then
 				self:update_portal_hole_speed(z)
 			end
@@ -10063,16 +10090,7 @@ function World:update_zombies(dt)
 				self:update_whale_jump(z, dt)
 				goto continue
 			end
-			if z.squash_launch_vy then
-				local gravity = 9.81
-				local height = z.squash_launch_height + dt * (z.squash_launch_vy - gravity * dt / 2)
-				local velocity = z.squash_launch_vy - gravity * dt
-				if height > 0.01 or velocity > 0 then
-					z.squash_launch_height, z.squash_launch_vy = height, velocity
-					goto continue
-				end
-				z.squash_launch_height, z.squash_launch_vy = nil, nil
-			end
+			if z.squash_launch_vy then goto continue end
 			if z.miner_phase then
 				local speed = z.slow_timer > 0 and COLD_SPEED or 1
 				self:update_miner_phase(z, dt, (frozen or buttered) and 0 or speed * (self.level.speed_mult or 1))
@@ -11665,14 +11683,15 @@ function World:tick(dt)
 		end
 		self.bucket_paper_starts = nil
 	end
-	-- 普通动画在本帧物理步之后离手，投掷物从下一物理步开始推进。
+	-- 先更新已离地的刚体。动画在本帧击飞的僵尸和新投出的弹从下一物理步开始推进。
+	local physics_steps = self:step_zombie_physics(dt)
 	local first_plant_spawn = self.next_id
 	self:update_plants(dt)
 	self:update_projectiles(dt, first_plant_spawn)
 	if self.portal_holes[1] then self:update_portal_holes() end
 	self:update_furnace_heals()
 	self:update_kirov_bombs(dt)
-	local physics_steps = self:update_zombies(dt)
+	self:update_zombies(dt, physics_steps)
 	if self.lava_due and self.time >= self.lava_due - 1e-9 then self:update_lava() end
 	self:update_bowling(dt)
 	if self.hammer_strike and self.state == "playing" and self.time + 1e-9 >= self.hammer_strike.at then

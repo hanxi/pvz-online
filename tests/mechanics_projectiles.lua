@@ -2643,6 +2643,46 @@ do
 		surfaced.state == "die" and hp_lost(snorkel) == 80)
 end
 
+H.section("击飞目标的投掷预判与命中")
+do
+	local w = H.world { scene = "Roof", deck = { "Cabbagepult" } }
+	local plant = H.plant(w, "Cabbagepult", 2, 3)
+	local launched = z(w, "NormalZombie", 3, 5)
+	local board = w.board
+	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+	local box = Rules.throw_lob.shadow_boxes.NormalZombie
+	local target_x = launched.x + box[1] * ux
+	local ground_top = board:physics_y(launched.x, launched.y) - (0.3 + box[2] + box[4] / 2) * uy
+	launched.roof_shadow_y = board:physics_y(launched.x, launched.y) - 0.35 * uy
+	launched.squash_launch_height = 0.5
+	for _, case in ipairs({ { name = "上升", vy = 0.6 }, { name = "下降", vy = -0.6 } }) do
+		launched.squash_launch_vy = case.vy
+		H.check(case.name .. "中的击飞目标仍可被投手锁定", w:fire_projectile(plant, Rules.plants.Cabbagepult))
+		local shot = w.projectiles[#w.projectiles]
+		H.near(case.name .. "时横向瞄点保持在碰撞框中心", shot.arc_target.x, target_x)
+		local expected = ground_top - (0.55 + case.vy * shot.travel) * uy
+		H.near(case.name .. "时按屋顶实时高度和竖直速度外推",
+			board:physics_y(shot.arc_target.x, shot.arc_target.y), expected)
+	end
+end
+
+do
+	local w = world()
+	local board = w.board
+	local unit = board.ch / board:unity_row_height()
+	local directly_above = z(w, "NormalZombie", 3, 6)
+	directly_above.squash_launch_height, directly_above.squash_launch_vy = 0.6, 0.1
+	local nearby = z(w, "NormalZombie", 4, 6)
+	nearby.squash_launch_height, nearby.squash_launch_vy = 0.5, 0.1
+	local below = z(w, "NormalZombie", 4, 6)
+	local y = board:row_bottom(3) - 2.35 * unit
+	w.projectiles[1] = { kind = "melon", row = 3, x = directly_above.x, y = y,
+		lob_flight = true, lob_vx = 0, lob_vy = -Rules.throw_lob.gravity * unit * 0.02, dmg = 80 }
+	w:update_projectiles(0.02)
+	H.check("空中实际碰撞触发西瓜直击", hp_lost(directly_above) == 80 and #w.projectiles == 0)
+	H.check("相邻行只向抬进爆圈的碰撞框结算溅射", hp_lost(nearby) == 26 and hp_lost(below) == 0)
+end
+
 H.section("小金炮弹的选敌与爆炸")
 do
 	local w = world()
