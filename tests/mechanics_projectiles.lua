@@ -3642,6 +3642,42 @@ do
 	H.eq("下一物理步开始时结算已下落过线的篮球", #w.projectiles, 0)
 end
 
+for _, kind in ipairs({ "basketball", "cherry_basketball" }) do
+	for _, scrape in ipairs({ true, false }) do
+		local w = H.world { scene = "Roof" }
+		local board = w.board
+		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+		local target = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+		local umbrella = w:place_preplant { id = "MelonUmbrella", col = 3, row = 2 }
+		local box = Rules.basketball.boxes[kind]
+		local cx, cy, hw, hh = w:plant_collision_box(target)
+		local left = cx - hw - (box.width / 2 + (box.offset_x or 0)) * ux
+		local top = cy - hh - (box.height / 2 - box.offset_y) * uy
+		local x = scrape and left - 0.03 * ux or cx
+		local y = scrape and top + 0.05 * uy or top - 0.02 * uy
+		local vx, vy = scrape and 4 or -2, scrape and -4 or 2
+		local shot = { kind = kind, row = 3, dmg = 60, super_cherry = kind == "cherry_basketball",
+			x = x, y = y - board:physics_y(x, 0),
+			vx = vx * ux, vy = (vy - Rules.basketball.gravity * 0.02) * uy }
+		w.projectiles[1] = shot
+		w:update_projectiles(0.02)
+		if scrape then
+			H.check(kind .. " 仅在两个物理采样点之间擦过屋顶坚果边角时不会触发拦截",
+				w.projectiles[1] == shot and shot.kind == kind and not umbrella.umbrella_energy
+				and target.hp == target.max_hp and umbrella.hp == umbrella.max_hp)
+		else
+			H.check(kind .. " 物理步末的重叠触发西瓜伞反投与储能",
+				w.projectiles[1] == shot and shot.kind == "melon" and umbrella.umbrella_energy == 60
+				and target.hp == target.max_hp
+				and umbrella.hp == umbrella.max_hp - (kind == "cherry_basketball" and 100 or 0))
+			H.near(kind .. " 反投从该物理步结束时的横向位置出发", shot.x, x - 0.04 * ux)
+			H.near(kind .. " 反投从该物理步结束时的屋顶物理高度出发", board:physics_y(shot.x, shot.y), top + 0.02 * uy)
+			w:update_projectiles(0.02)
+			H.near(kind .. " 反投西瓜等到下一物理步再推进", shot.x, x)
+		end
+	end
+end
+
 do
 	local w = H.world { scene = "Roof" }
 	local nut = w:place_preplant { id = "WallNut", col = 3, row = 3 }

@@ -7824,6 +7824,13 @@ do
 		if enter <= math.min(1, x_leave, y_leave) then return enter end
 	end
 
+	local function sampled_contact_fraction(x, y, to_x, to_y, cx, cy, half_width, half_height)
+		-- 抛投刚体只在采样位置触发接触。入框比例仅用来给已接触的目标排序。
+		if math.abs(to_x - cx) <= half_width and math.abs(to_y - cy) <= half_height then
+			return contact_fraction(x, y, to_x, to_y, cx, cy, half_width, half_height) or 1
+		end
+	end
+
 	function World:update_snowball(projectile, row, dt, phase)
 		local p, board, spec = projectile, self.board, Rules.snow_gun
 		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
@@ -7895,6 +7902,7 @@ do
 			p.vy = p.vy + gravity * step
 			local to_x = x + p.vx * step
 			local to_y = y + p.vy * step
+			p.x, p.y = to_x, to_y - board:physics_y(to_x, 0)
 			local fraction, hit, hit_zombie = 1
 			-- 瞄点只参与初速解算。真实触发由当前同行的植物碰撞框决定。
 			for i = 1, row and row.n or 0 do
@@ -7902,7 +7910,7 @@ do
 				local def = Rules.plants[plant.kind]
 				if targetable(plant, true) and plant.hp > 0 and not def.air and not def.caltrop then
 					local cx, cy, hw, hh = self:plant_collision_box(plant)
-					local contact = contact_fraction(x + offset_x, y + offset_y, to_x + offset_x, to_y + offset_y,
+					local contact = sampled_contact_fraction(x + offset_x, y + offset_y, to_x + offset_x, to_y + offset_y,
 						cx, cy, hw + half_width, hh + half_height)
 					if contact and (contact < fraction or contact == fraction and not hit) then
 						fraction, hit = contact, plant
@@ -7913,15 +7921,13 @@ do
 				if zombie.row == p.row and zombie.hp > 0 and flat_target(self, zombie, false, true)
 					and not zombie.big_jump_vy and not zombie.bungi_timer then
 					local cx, cy, hw, hh = self:zombie_collision_box(zombie)
-					local contact = contact_fraction(x + offset_x, y + offset_y, to_x + offset_x, to_y + offset_y,
+					local contact = sampled_contact_fraction(x + offset_x, y + offset_y, to_x + offset_x, to_y + offset_y,
 						cx, cy, hw + half_width, hh + half_height)
 					if contact and (contact < fraction or contact == fraction and not hit and not hit_zombie) then
 						fraction, hit, hit_zombie = contact, nil, zombie
 					end
 				end
 			end
-			p.x = x + (to_x - x) * fraction
-			p.y = y + (to_y - y) * fraction - board:physics_y(p.x, 0)
 			if hit_zombie then
 				if p.super_cherry then
 					self:explode_super_cherry(p, nil, hit_zombie.row)
@@ -7962,9 +7968,9 @@ do
 			local cx = umbrella.x + canopy[1] / ux
 			local cy = board:physics_y(umbrella.x, umbrella.y) - canopy[2] / uy
 			local target_hw, target_hh = canopy[3] / (2 * ux), canopy[4] / (2 * uy)
-			if boxes_overlap(x, y, hw, hh, cx, cy, target_hw, target_hh) then
-				local at = contact_fraction(from_x, from_y, x, y, cx, cy, hw + target_hw, hh + target_hh)
-				contacts = { { umbrella = true, at = at or 1, order = 0 } }
+			local at = sampled_contact_fraction(from_x, from_y, x, y, cx, cy, hw + target_hw, hh + target_hh)
+			if at then
+				contacts = { { umbrella = true, at = at, order = 0 } }
 			end
 		end
 		for index, zombie in ipairs(self.zombies) do
@@ -7972,10 +7978,10 @@ do
 				and zombie.state ~= "thrown" and lob_target(zombie) then
 				local cx, cy, width, height = self:lob_body_box(zombie)
 				cy = board:physics_y(zombie.x, cy)
-				if boxes_overlap(x, y, hw, hh, cx, cy, width / 2, height / 2) then
-					local at = contact_fraction(from_x, from_y, x, y, cx, cy, hw + width / 2, hh + height / 2)
+				local at = sampled_contact_fraction(from_x, from_y, x, y, cx, cy, hw + width / 2, hh + height / 2)
+				if at then
 					contacts = contacts or {}
-					contacts[#contacts + 1] = { zombie = zombie, at = at or 1, order = index }
+					contacts[#contacts + 1] = { zombie = zombie, at = at, order = index }
 				end
 			end
 		end
