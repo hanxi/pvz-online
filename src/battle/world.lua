@@ -7113,7 +7113,7 @@ do
 			shot.contact_y = nil
 			shot.hits = nil
 			if shot.roof_height then
-				shot.roof_height, shot.roof_time = Rules.roof_pea.height, nil
+				shot.roof_height = Rules.roof_pea.height
 			end
 			if row_index < 1 or row_index > self.board.rows then
 				shot.x = shot.x + 0.5 * unit
@@ -8151,23 +8151,16 @@ function World:explode_jackbox_star(p, hit)
 	end
 end
 
-local function advance_roof_pea(board, shot, direction, dt)
+local function advance_roof_pea(board, shot, direction)
 	local rules = Rules.roof_pea
-	local elapsed = (shot.roof_time or 0) + dt
-	local steps = (elapsed + 1e-9) // rules.physics_step
-	shot.roof_time = math.max(0, elapsed - steps * rules.physics_step)
 	local travel = direction * shot.flat_speed * rules.physics_step
-	local rise = travel * 1.35 / board.cw * rules.rise_per_unit
 	local x = shot.x
-	for _ = 1, steps do
-		-- 原版在刚体前进前查坡面。落地时仍在当前物理步的起点。
-		if board:roof_land_height(x) < 0 then
-			shot.roof_height = shot.roof_height - rise
-			if shot.roof_height < -1e-9 then return x, true end
-		end
-		x = x + travel
+	-- 原版在刚体前进前查坡面。落地时仍在当前物理步的起点。
+	if board:roof_land_height(x) < 0 then
+		shot.roof_height = shot.roof_height - travel * 1.35 / board.cw * rules.rise_per_unit
+		if shot.roof_height < -1e-9 then return x, true end
 	end
-	return x, false
+	return x + travel, false
 end
 
 function World:update_three_spike_projectile(shot, dt)
@@ -8175,7 +8168,7 @@ function World:update_three_spike_projectile(shot, dt)
 	local x, y = shot.x, shot.y
 	local landed
 	if shot.roof_height then
-		shot.x, landed = advance_roof_pea(board, shot, 1, dt)
+		shot.x, landed = advance_roof_pea(board, shot, 1)
 		if shot.x == x then return landed end
 		shot.y = y + board:slope_offset(x) - board:slope_offset(shot.x)
 	else
@@ -8195,7 +8188,8 @@ function World:rebound_flat_shot(p, plant)
 	p.dir, p.zombie_bullet, p.owner = 1, nil, nil
 	p.contact_y = p.contact_y or board:physics_y(p.x, p.y)
 	p.flat_speed = board.cw * Rules.flat_pea_speed_cells
-	if board.key == "Roof" then p.roof_height, p.roof_time = Rules.roof_pea.height, nil end
+	-- 反弹只改变弹道和阵营，沿途累计的屋顶高度由同一枚弹保留。
+	if board.key == "Roof" and not p.roof_height then p.roof_height = Rules.roof_pea.height end
 	if p.kind == "cherry" then
 		p.super_cherry, p.dmg = true, spec.cherry_damage
 	elseif p.kind == "zpea" then
@@ -8253,6 +8247,13 @@ function World:update_projectiles(dt, first_plant_spawn)
 	self.projectile_physics_time = math.max(0, elapsed - physics_steps * step)
 	for i = #self.projectiles, 1, -1 do
 		local p = self.projectiles[i]
+		local roof_step = p.roof_height and not p.threepeater
+		local steps_left = roof_step and physics_steps or 1
+		if steps_left == 0 or first_plant_spawn and p.roof_height and p.id >= first_plant_spawn then
+			goto skip_projectile
+		end
+		-- 屋顶弹每步检查落地与命中，折返后的下一步才能改变位移方向。
+		::projectile_step::
 		local dir = p.dir or 1
 
 		if p.reflect_wait then
@@ -8427,7 +8428,7 @@ function World:update_projectiles(dt, first_plant_spawn)
 			local start_x = p.x
 			local landed
 			if p.roof_height then
-				p.x, landed = advance_roof_pea(self.board, p, dir, dt)
+				p.x, landed = advance_roof_pea(self.board, p, dir)
 				if p.x == start_x then
 					if landed then
 						if p.super_cherry then self:explode_super_cherry(p) end
@@ -8435,6 +8436,7 @@ function World:update_projectiles(dt, first_plant_spawn)
 					end
 					goto next_projectile
 				end
+				p.y = p.y + self.board:slope_offset(start_x) - self.board:slope_offset(p.x)
 			else
 				p.x = p.x + (p.flat_speed or Rules.pea_speed) * dir * dt
 			end
@@ -8503,7 +8505,7 @@ function World:update_projectiles(dt, first_plant_spawn)
 					end
 				end
 				if target then
-					p.x = dir * math.max(start_x * dir, edge)
+					if not roof_step then p.x = dir * math.max(start_x * dir, edge) end
 					if p.super_cherry then
 						self:explode_super_cherry(p, nil, target.row)
 						table.remove(self.projectiles, i)
@@ -8537,12 +8539,12 @@ function World:update_projectiles(dt, first_plant_spawn)
 					hit = shell
 				end
 				if Rules.umbrella_rebound.kinds[hit.kind] and World.umbrella_active(hit) then
-					p.x = dir * math.max(start_x * dir, hit_edge)
+					if not roof_step then p.x = dir * math.max(start_x * dir, hit_edge) end
 					self:rebound_flat_shot(p, hit)
 					goto next_projectile
 				end
 				if cherry then
-					p.x = dir * math.max(start_x * dir, hit_edge)
+					if not roof_step then p.x = dir * math.max(start_x * dir, hit_edge) end
 					self:explode_super_cherry(p, hit)
 					table.remove(self.projectiles, i)
 					goto next_projectile
@@ -8574,7 +8576,7 @@ function World:update_projectiles(dt, first_plant_spawn)
 			local step = (p.flat_speed or Rules.pea_speed) * dt
 			local landed
 			if p.roof_height then
-				p.x, landed = advance_roof_pea(self.board, p, dir, dt)
+				p.x, landed = advance_roof_pea(self.board, p, dir)
 				step = math.abs(p.x - start_x)
 				if step == 0 and not landed then goto next_projectile end
 			else
@@ -8723,6 +8725,9 @@ function World:update_projectiles(dt, first_plant_spawn)
 			end
 		end
 		::next_projectile::
+		steps_left = steps_left - 1
+		if steps_left > 0 and self.projectiles[i] == p then goto projectile_step end
+		::skip_projectile::
 	end
 end
 
@@ -9883,6 +9888,7 @@ function World:fire_zombie_flat(zombie, def, kind)
 	local board = self.board
 	local pea = Rules.zombie_peas[zombie.kind] and zombie.kind
 	local cherry = kind == "cherry"
+	local roof = (pea or cherry) and board.key == "Roof"
 	local dir = (pea or cherry) and (zombie.charmed or zombie.moving_right) and 1 or -1
 	local x = zombie.x + 18 * dir + (cherry and 0.1 or dir == 1 and 0.4 or 0) * board.cw / 1.35
 	local y = zombie.y - 60 + (cherry and 0.1 * board.ch / board:unity_row_height() or 0)
@@ -9904,11 +9910,11 @@ function World:fire_zombie_flat(zombie, def, kind)
 		y = y,
 		dmg = def.shot_damage or def.dmg,
 		dir = dir,
-		flat_speed = (contact_y or timing) and board.cw * Rules.flat_pea_speed_cells or nil,
+		flat_speed = (contact_y or timing or roof) and board.cw * Rules.flat_pea_speed_cells or nil,
 		zombie_pea = pea,
 		super_cherry = cherry or nil,
 		contact_y = contact_y or (pea or cherry) and board:physics_y(x, y) or nil,
-		roof_height = (pea or cherry) and dir == 1 and board.key == "Roof" and Rules.roof_pea.height or nil,
+		roof_height = roof and Rules.roof_pea.height or nil,
 		owner = zombie,
 		zombie_bullet = not zombie.charmed,
 	}
@@ -11493,7 +11499,6 @@ function World:hash()
 		end
 		if p.roof_height then
 			mix(q(p.roof_height))
-			mix(q(p.roof_time))
 		end
 		if p.lob_flight then
 			mix(p.lob_umbrella and p.lob_umbrella.id or 0)

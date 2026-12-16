@@ -1877,6 +1877,94 @@ do
 end
 
 do
+	local w = H.world { scene = "Roof" }
+	local shooter = w:place_preplant { id = "PeaShooter", col = 5, row = 3 }
+	local ux = w.board.cw / 1.35
+	w:update_projectiles(0.015)
+	assert(w:fire_projectile(shooter, Rules.plants.PeaShooter, "pea_release"))
+	local first = w.projectiles[1]
+	local start_x = first.x
+	w:update_projectiles(0.003)
+	assert(w:fire_projectile(shooter, Rules.plants.PeaShooter, "pea_release"))
+	local second = w.projectiles[2]
+	H.check("不同时间离手的屋顶豌豆在首个全局物理步前都留在枪口",
+		first.x == start_x and second.x == start_x)
+	w:update_projectiles(0.002)
+	H.near("屋顶豌豆沿用空场累计的全局物理相位", first.x, start_x + 0.12 * ux)
+	H.near("稍晚离手的屋顶豌豆在同一物理步推进", second.x, first.x)
+	H.near("同一步离开枪口的两枚屋顶豌豆高度一致", second.roof_height, first.roof_height)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local shooter = w:place_preplant { id = "PeaShooter", col = 5, row = 3 }
+	local ux = w.board.cw / 1.35
+	shooter.pea_shot_index = 1
+	shooter.pea_shot_age = Rules.pea_shot_frames.PeaShooter[1] - 1
+	w:tick(0.02)
+	local shot = assert(w.projectiles[1])
+	local start_x = shooter.x + Rules.flat_pea_muzzles.PeaShooter[1] * ux
+	H.near("动画发射帧中新弹不补跑已经结算的物理步", shot.x, start_x)
+	H.near("屋顶新弹在发射帧保留完整初始高度", shot.roof_height, 0.3)
+	w:tick(0.02)
+	H.near("屋顶新弹在发射后的下一个物理步推进", shot.x, start_x + 0.12 * ux)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local shooter = w:place_preplant { id = "SplitPea", col = 3, row = 3 }
+	assert(w:fire_projectile(shooter, Rules.plants.SplitPea, "pea_release", 2))
+	local shot = w.projectiles[1]
+	local ux = w.board.cw / 1.35
+	local start_x = w.board:col_center(1) - 5.2 * ux + 1
+	shot.x = start_x
+	w:update_projectiles(0.04)
+	H.check("一次更新含两个物理步时第一步折返，第二步向右飞", shot.dir == 1)
+	H.near("跨越折返点的两个物理步抵消水平位移", shot.x, start_x)
+	H.near("批量推进时也在折返后的第一步扣除上坡高度", shot.roof_height, 0.3)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local umbrella = w:place_preplant { id = "MelonUmbrella", col = 3, row = 3 }
+	local shooter = z(w, "PeaShooterZombie", 3, 8)
+	local ux = w.board.cw / 1.35
+	w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
+	local shot = w.projectiles[1]
+	H.eq("敌方豌豆在屋顶向左离手也有初始高度", shot.roof_height, 0.3)
+	local cx, cy, half_width = w:plant_collision_box(umbrella)
+	local start_x = cx + half_width + 0.25 * ux
+	shot.x, shot.contact_y, shot.roof_height = start_x, cy, 0.6
+	shot.y = cy - w.board:physics_y(start_x, 0)
+	w:update_projectiles(0.02)
+	H.check("西瓜伞反弹成功，继承来弹的基础伤害和步末位置",
+		#w.projectiles == 1 and shot.dir == 1 and not shot.zombie_bullet and umbrella.umbrella_energy == 20)
+	H.near("反弹起点是来弹物理步结束时的坐标", shot.x, start_x - 0.12 * ux)
+	H.near("向左下坡获得的相对高度在反弹时保留", shot.roof_height, 0.6264)
+	w:update_projectiles(0.02)
+	H.near("反弹下一物理步沿上坡原路返回", shot.x, start_x)
+	H.near("反弹下一物理步扣除完整坡面高度", shot.roof_height, 0.6)
+end
+
+do
+	local w = H.world { scene = "Roof" }
+	local umbrella = w:place_preplant { id = "MelonUmbrella", col = 4, row = 3 }
+	local shooter = z(w, "PeaShooterZombie", 3, 8)
+	w:fire_zombie_flat(shooter, Rules.zombies.PeaShooterZombie, "zpea")
+	local shot = w.projectiles[1]
+	local _, canopy_y = w:plant_collision_box(umbrella)
+	shot.contact_y = canopy_y
+	shot.y = canopy_y - w.board:physics_y(shot.x, 0)
+	for _ = 1, 100 do
+		w:update_projectiles(1 / 60)
+		if shot.dir == 1 and w.board:roof_land_height(shot.x) == 0 then break end
+	end
+	H.check("来弹与坡面伞身重叠时沿用剩余高度越过坡顶",
+		shot.dir == 1 and umbrella.umbrella_energy == 20 and w.projectiles[1] == shot
+		and w.board:roof_land_height(shot.x) == 0)
+end
+
+do
 	local level = H.level({ scene = "Roof" })
 	level.adventure = true
 	local w = require("src.battle.world").new(level)
