@@ -3256,11 +3256,13 @@ function World:spread_red_heat(source)
 	end
 end
 
-local function lob_target(zombie, search)
+local function lob_target(zombie, search, charmed)
 	-- 投手不再瞄准濒死僵尸，已飞出的投掷物仍检查同一个碰撞体。
-	return (not search or not zombie.headless and zombie.state ~= "thrown"
+	return (zombie.charmed == true) == (charmed == true)
+		and zombie.state ~= "die" and not zombie.kirov_crash_at
+		and (not search or not zombie.headless and zombie.state ~= "thrown"
 		and zombie.kind ~= "ZombieBoss" and zombie.kind ~= "ZombieBoss2" and zombie.kind ~= "GoldBungiZombie")
-		and hostile(zombie) and not zombie.flying and not zombie.underground
+		and not zombie.flying and not zombie.underground
 		and not zombie.big_jump_vy and not zombie.bungi_timer and not zombie.whale_jump and not zombie.pole_jump_time
 end
 
@@ -7831,50 +7833,50 @@ do
 		end
 	end
 
-	function World:update_snowball(projectile, row, dt, phase)
-		local p, board, spec = projectile, self.board, Rules.snow_gun
+	function World:update_snowball(p, row, steps)
+		local board, spec = self.board, Rules.snow_gun
 		local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
 		local half_width, half_height = spec.box[1] * ux / 2, spec.box[2] * uy / 2
 		local offset_y, gravity = spec.box[3] * uy, spec.gravity * uy
 		local ground = board:row_bottom(p.row) - spec.ground_height * uy
 		local step = Rules.zombie_physics_step
-		for _ = 1, (phase + dt + 1e-9) // step do
-			local x, y = p.x, board:physics_y(p.x, p.y)
-			local to_x = x + p.vx * step
-			local to_y = y + (p.vy + gravity * step / 2) * step
-			local from_gap = p.y - ground
-			local to_gap = to_y - board:physics_y(to_x, ground)
-			local fraction, landed, hit, hit_zombie = 1
-			if to_gap > 0 and p.vy + gravity * step > 0 then
-				fraction, landed = from_gap >= 0 and 0 or -from_gap / (to_gap - from_gap), true
+		for _ = 1, steps do
+			-- 抛投落地检查读取上一物理步的采样点。
+			if p.y > ground and p.vy > 0 then
+				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+				return true
 			end
+			local x, y = p.x, board:physics_y(p.x, p.y)
+			p.vy = p.vy + gravity * step
+			local to_x = x + p.vx * step
+			local to_y = y + p.vy * step
+			p.x, p.y = to_x, to_y - board:physics_y(to_x, 0)
+			local fraction, hit, hit_zombie = 1
 			for i = 1, row and row.n or 0 do
 				local plant = row[i]
 				if targetable(plant) and plant.hp > 0 and not Rules.plants[plant.kind].air then
 					local cx, cy, hw, hh = self:plant_collision_box(plant)
-					local contact = contact_fraction(x, y - offset_y, to_x, to_y - offset_y,
+					local contact = sampled_contact_fraction(x, y - offset_y, to_x, to_y - offset_y,
 						cx, cy, hw + half_width, hh + half_height)
 					if contact and contact <= fraction then
-						fraction, landed, hit = contact, false, plant
+						fraction, hit = contact, plant
 					end
 				end
 			end
 			for _, zombie in ipairs(self.zombies) do
-				if zombie.row == p.row and flat_target(self, zombie, false, true) then
+				if zombie.row == p.row and zombie.state ~= "thrown" and zombie.hp > zombie.armor_hp
+					and lob_target(zombie, false, true) then
 					local cx, cy, hw, hh = self:zombie_collision_box(zombie)
-					local contact = contact_fraction(x, y - offset_y, to_x, to_y - offset_y,
+					local contact = sampled_contact_fraction(x, y - offset_y, to_x, to_y - offset_y,
 						cx, cy, hw + half_width, hh + half_height)
-					if contact and contact < fraction then
-						fraction, landed, hit, hit_zombie = contact, false, nil, zombie
+					if contact and (contact < fraction or contact == fraction and not hit and not hit_zombie) then
+						fraction, hit, hit_zombie = contact, nil, zombie
 					end
 				end
 			end
-			p.x = x + (to_x - x) * fraction
-			p.y = y + (to_y - y) * fraction - board:physics_y(p.x, 0)
-			p.vy = p.vy + gravity * step * fraction
 			if hit then self:hit_snowball_plant(p, hit) end
 			if hit_zombie then self:hit_snowball_zombie(p, hit_zombie) end
-			if landed or hit or hit_zombie then
+			if hit or hit_zombie then
 				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
 				return true
 			end
@@ -8270,7 +8272,7 @@ function World:update_projectiles(dt, first_plant_spawn)
 				table.remove(self.projectiles, i)
 			end
 		elseif p.kind == "snowball" then
-			if self:update_snowball(p, plant_rows[p.row], dt, physics_phase) then
+			if self:update_snowball(p, plant_rows[p.row], physics_steps) then
 				table.remove(self.projectiles, i)
 			end
 		elseif Rules.basketball.boxes[p.kind] then

@@ -460,6 +460,76 @@ do
 end
 
 do
+	local w = H.world { scene = "Roof" }
+	local board = w.board
+	local uy = board.ch / board:unity_row_height()
+	local ground = board:row_bottom(3) - 0.5 * uy
+	local shot = { kind = "snowball", row = 3, dmg = 20,
+		x = board:col_center(4), y = ground - 0.002 * uy, vx = 0, vy = 0 }
+	w.projectiles[1] = shot
+	local start = shot.y
+	w:update_projectiles(0.01)
+	H.eq("棋盘物理步尚未到达时白雪球留在原高度", shot.y, start)
+	w:update_projectiles(0.01)
+	H.check("白雪球在物理步末越过屋顶落地线", #w.projectiles == 1 and shot.y > ground)
+	H.near("白雪球先把重力累加到速度，再推进一物理步", (shot.y - start) / uy, 0.003924)
+	local end_y = shot.y
+	w:update_projectiles(0.02)
+	H.check("白雪球下一物理步按实际高度落地", #w.projectiles == 0 and shot.y == end_y)
+end
+
+for _, scrape in ipairs({ true, false }) do
+	local w = H.world { scene = "Roof" }
+	local board, spec = w.board, Rules.snow_gun
+	local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
+	local target = w:place_preplant { id = "WallNut", col = 3, row = 3 }
+	local neighbor = w:place_preplant { id = "SunFlower", col = 3, row = 2 }
+	local cx, cy, hw, hh = w:plant_collision_box(target)
+	local left = cx - hw - spec.box[1] * ux / 2
+	local top = cy - hh + (spec.box[3] - spec.box[2] / 2) * uy
+	local x = scrape and left - 0.03 * ux or cx
+	local y = scrape and top + 0.05 * uy or top - 0.02 * uy
+	local vx, vy = scrape and 4 or -2, scrape and -4 or 2
+	local shot = { kind = "snowball", row = 3, dmg = 20, x = x, y = y - board:physics_y(x, 0),
+		vx = vx * ux, vy = (vy - spec.gravity * 0.02) * uy }
+	w.projectiles[1] = shot
+	w:update_projectiles(0.02)
+	if scrape then
+		H.check("白雪球在两个物理采样点之间擦过坚果边角时继续飞行",
+			w.projectiles[1] == shot and target.hp == target.max_hp and not neighbor.snow_frozen_left)
+	else
+		H.check("白雪球与坚果实际重叠才扣韧性并冻结相邻格", #w.projectiles == 0
+			and target.hp == target.max_hp - 20 and neighbor.hp == neighbor.max_hp and neighbor.snow_frozen_left == 5)
+		H.near("白雪球直击使用物理步结束时的横向位置", shot.x, x - 0.04 * ux)
+		H.near("白雪球直击使用物理步结束时的实际高度",
+			board:physics_y(shot.x, shot.y), top + 0.02 * uy)
+	end
+end
+
+for _, case in ipairs({
+	{ scene = "Roof", kind = "DoorZombie", label = "屋顶被击飞的魅惑铁门" },
+	{ scene = "Pool", kind = "SnorkleZombie", label = "水下的魅惑潜水僵尸" },
+}) do
+	local w = H.world { scene = case.scene }
+	local board = w.board
+	local target = H.spawn(w, case.kind, 3)
+	target.x, target.charmed = board:col_center(5), true
+	if case.scene == "Roof" then
+		target.squash_launch_height, target.squash_launch_vy = 0.7, 2
+	end
+	local cx, cy = w:zombie_collision_box(target)
+	local uy = board.ch / board:unity_row_height()
+	local y = case.scene == "Pool" and board:row_bottom(3) - 0.52 * uy or cy
+	local armor, body = target.armor2_hp, target.hp - target.armor_hp
+	w.projectiles[1] = { kind = "snowball", row = 3, dmg = 20,
+		x = cx, y = y - board:physics_y(cx, 0), vx = 0, vy = -Rules.snow_gun.gravity * uy * 0.02 }
+	w:update_projectiles(0.02)
+	H.check("白雪球用投掷碰撞框击中" .. case.label, #w.projectiles == 0
+		and target.hp - target.armor_hp == body - 20 and target.armor2_hp == math.max(0, armor - 20)
+		and target.freeze_value == 20 and target.slow_timer == 10)
+end
+
+do
 	local w = world()
 	local gun = H.spawn(w, "SnowGunZombie", 2)
 	for frame = 1, 339 do
