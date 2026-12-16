@@ -340,7 +340,8 @@ function World:init_sun_production(plant)
 end
 
 function World:initial_plant_attack_timer(kind, def)
-	if Rules.pea_shot_frames[kind] or kind == "ThreePeater" or kind == "PortalMelon" or kind == "PortalCorn" then
+	if Rules.pea_shot_frames[kind] or Rules.star_flight.kinds[kind]
+		or kind == "ThreePeater" or kind == "PortalMelon" or kind == "PortalCorn" then
 		return def.interval * (0.2 + (self.plant_shoot_rng(601) - 1) / 1000)
 	end
 	return def.first or def.interval or 0
@@ -5705,9 +5706,8 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 				add(plant.row, { x_offset = offset })
 			end
 		end
-	elseif plant.kind == "StarFruit" or plant.kind == "MagnetStar" or plant.kind == "IronStar"
-		or plant.kind == "JackboxStar" or plant.kind == "PickaxeStar" then
-		if self:star_search_target(plant) then
+	elseif Rules.star_flight.kinds[plant.kind] then
+		if phase == "star_release" or self:star_search_target(plant) then
 			local board = self.board
 			local ux, uy = board.cw / 1.35, board.ch / board:unity_row_height()
 			local shadow_y = board:physics_y(plant.x, plant.y)
@@ -6752,6 +6752,14 @@ do
 	end
 end
 
+local function plant_shoot_ready(self, plant, def, dt)
+	plant.timer = plant.timer - dt
+	if plant.timer > 1e-9 then return false end
+	-- 先重置间隔再查目标，空场也要等待完整的下一轮。
+	plant.timer = def.interval * (0.95 + (self.plant_shoot_rng(1001) - 1) / 10000)
+	return true
+end
+
 function World:update_pea_shoot(plant, def, dt, frames)
 	local shot = plant.pea_shot_index
 	if shot then
@@ -6764,12 +6772,22 @@ function World:update_pea_shoot(plant, def, dt, frames)
 		plant.pea_shot_index = frames[shot] and shot or nil
 		plant.pea_shot_age = frames[shot] and age or nil
 	end
-	plant.timer = plant.timer - dt
-	if plant.timer <= 1e-9 then
-		plant.timer = def.interval * (0.95 + (self.plant_shoot_rng(1001) - 1) / 10000)
-		if self:pea_has_target(plant, def) then
-			plant.pea_shot_index, plant.pea_shot_age = 1, 0
+	if plant_shoot_ready(self, plant, def, dt) and self:pea_has_target(plant, def) then
+		plant.pea_shot_index, plant.pea_shot_age = 1, 0
+	end
+end
+
+function World:update_star_shoot(plant, def, dt)
+	if plant.star_shot_left then
+		plant.star_shot_left = plant.star_shot_left - dt
+		if plant.star_shot_left <= 1e-9 then
+			-- 动画事件从当前枪口放弹，起手后目标离场也照常发射。
+			plant.star_shot_left = nil
+			self:fire_projectile(plant, def, "star_release")
 		end
+	end
+	if plant_shoot_ready(self, plant, def, dt) and self:star_search_target(plant) then
+		plant.star_shot_left = Rules.star_flight.release
 	end
 end
 
@@ -6939,9 +6957,7 @@ function World:update_plants(dt, physics_steps)
 				plant.threepeater_extra_at = nil
 				self:fire_projectile(plant, def, "extra")
 			end
-			plant.timer = plant.timer - dt
-			if plant.timer <= 1e-9 then
-				plant.timer = def.interval * (0.95 + (self.plant_shoot_rng(1001) - 1) / 10000)
+			if plant_shoot_ready(self, plant, def, dt) then
 				self:fire_projectile(plant, def)
 			end
 		elseif plant.kind == "LanternCactus" then
@@ -6983,6 +6999,8 @@ function World:update_plants(dt, physics_steps)
 			end
 			if pea_shot_frames then
 				self:update_pea_shoot(plant, def, dt, pea_shot_frames)
+			elseif Rules.star_flight.kinds[plant.kind] then
+				self:update_star_shoot(plant, def, dt)
 			else
 				plant.timer = plant.timer - dt
 				if plant.timer <= 0 then
@@ -11053,6 +11071,10 @@ function World:hash()
 			mix(q(p.timer))
 			mix(p.pea_shot_index or 0)
 			mix(q(p.pea_shot_age))
+		elseif Rules.star_flight.kinds[p.kind] then
+			mix(q(p.timer))
+			mix(p.star_shot_left and 1 or 0)
+			mix(q(p.star_shot_left))
 		elseif p.kind == "ThreeSpike" then
 			mix(q(p.three_spike_timer))
 			mix(p.three_spike_shot_age and 1 or 0)

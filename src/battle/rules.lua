@@ -830,6 +830,9 @@ Rules.flat_pea_speed_cells = 6 / 1.35
 -- Bullet.HitLandUpdate 在原版物理步内按坡面斜率增减剩余高度。
 Rules.roof_pea = { height = 0.3, rise_per_unit = 0.22, physics_step = 0.02 }
 Rules.star_flight = {
+	kinds = { StarFruit = true, MagnetStar = true, IronStar = true, JackboxStar = true, PickaxeStar = true },
+	-- 控制器 6728 以 1.1 倍速播放片段 4854，片段第 25 帧触发 AnimShoot。
+	release = 25 / (60 * 1.1),
 	speed = 6,
 	-- 五种普通杨桃弹共用这个碰撞框，尺寸乘弹体根节点缩放。
 	half_width = 0.32703882 * 1.7 / 2, half_height = 0.31575292 * 1.7 / 2,

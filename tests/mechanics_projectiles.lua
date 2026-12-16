@@ -1170,6 +1170,67 @@ do
 end
 
 H.section("五向")
+for _, kind in ipairs({ "StarFruit", "MagnetStar", "IronStar", "JackboxStar", "PickaxeStar" }) do
+	local w = world({ kind })
+	local star = H.plant(w, kind, 5, 3)
+	local preplant = assert(w:place_preplant { id = kind, col = 5, row = 1 })
+	H.check(kind .. " 选卡种植与预置独立抽取 0.3–1.2 秒首轮索敌",
+		star.timer >= 0.3 - 1e-9 and star.timer <= 1.2 + 1e-9
+		and preplant.timer >= 0.3 - 1e-9 and preplant.timer <= 1.2 + 1e-9
+		and star.timer ~= preplant.timer)
+	w:remove_plant(preplant, "shovel")
+	local target = z(w, "NormalZombie", 3, 3)
+	target.freeze_timer = 6
+	local start = math.ceil(star.timer * 60 - 1e-9)
+	for _ = 1, start do H.tick_once(w) end
+	H.check(kind .. " 起手时只重抽 1.425–1.575 秒的下轮间隔",
+		#w.projectiles == 0 and star.timer >= 1.425 - 1e-9 and star.timer <= 1.575 + 1e-9)
+	target.charmed = true
+	for _ = 1, 22 do H.tick_once(w) end
+	H.eq(kind .. " 起手后第 22 步还在等待出弹事件", #w.projectiles, 0)
+	H.tick_once(w)
+	H.eq(kind .. " 起手后第 23 步按枪口释放五颗星，目标退场也照常发射", #w.projectiles, 5)
+	local left = w.projectiles[3]
+	H.near(kind .. " 出弹帧不补跑已结算的物理步", left and left.x, star.x - 0.5664 * w.board.cw / 1.35)
+end
+
+do
+	local w = world({ "StarFruit" })
+	local star = H.plant(w, "StarFruit", 5, 3)
+	local first = math.ceil(star.timer * 60 - 1e-9)
+	for _ = 1, first do H.tick_once(w) end
+	local next_wait = star.timer
+	H.check("空场的杨桃等待完整的下一轮索敌",
+		next_wait >= 1.425 - 1e-9 and next_wait <= 1.575 + 1e-9 and #w.projectiles == 0)
+	local target = z(w, "NormalZombie", 3, 3)
+	target.freeze_timer = 6
+	for _ = 1, math.ceil(next_wait * 60 - 1e-9) - 1 do H.tick_once(w) end
+	H.eq("进入射线的目标仍需等索敌计时走完", #w.projectiles, 0)
+	H.tick_once(w)
+	w:remove_plant(star, "shovel")
+	H.tick(w, 23 / 60)
+	H.eq("起手后铲掉杨桃会取消待发的一轮", #w.projectiles, 0)
+end
+
+do
+	local w = world({ "StarFruit" })
+	local star = H.plant(w, "StarFruit", 5, 3)
+	local target = z(w, "NormalZombie", 3, 3)
+	target.freeze_timer = 6
+	for _ = 1, math.ceil(star.timer * 60 - 1e-9) do H.tick_once(w) end
+	local remaining = star.star_shot_left
+	local before = w:hash()
+	star.star_shot_left = nil
+	H.check("锁步哈希包含杨桃待出弹状态", w:hash() ~= before)
+	star.star_shot_left = remaining
+	H.tick_once(w)
+	star.snow_frozen_left = 3 / 60
+	H.tick(w, 24 / 60)
+	H.eq("冻结期间暂停已经起手的杨桃", #w.projectiles, 0)
+	H.tick_once(w)
+	H.eq("解冻后按剩余时长完成五向发射", #w.projectiles, 5)
+end
+
 do
 	local w = world({ "StarFruit" })
 	local star = H.plant(w, "StarFruit", 2, 3)

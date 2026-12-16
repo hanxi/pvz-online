@@ -289,6 +289,18 @@ function M.defense(w, stage, replay)
 				if col >= 3 and not z.in_water and fume_range and seed(col - 1, row, "FumeShroom") then return end
 			end
 		end
+	if stage == 35 and not replay and w.time > 120 then
+		-- 磁性杨桃的出弹有起手延迟，泳圈成群时要给两条水路留出独立的范围火力。
+		for _, row in ipairs(water_rows) do
+			if front[row] and front[row].x < board:col_center(7) then
+				for col = 3, 5 do
+					local plant = w:plant_at(col, row)
+					if plant and plant.kind == "FumeShroom" and seed(col, row, "DoomShroom") then return end
+					if (not plant or plant.kind == "LilyPad") and place(col, row, "FumeShroom") then return end
+				end
+			end
+		end
+	end
 		for _, row in ipairs(water_rows) do
 			for col = 1, (replay and 4 or 3) do
 				local p = w:plant_at(col, row)
