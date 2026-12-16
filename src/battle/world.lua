@@ -5265,7 +5265,7 @@ function World:release_gold_power(plant, def)
 		if target then
 			local spec = Rules.gold_bomb
 			local unit_y = board.ch / board:unity_row_height()
-			local shot = launch_arc(self, "gold_bomb", plant, target, 450)
+			local shot = launch_arc(self, "gold_bomb", plant, target, spec.damage)
 			shot.x = plant.x + spec.muzzle_x * board.cw / 1.35
 			shot.y = board:physics_y(plant.x, plant.y) - spec.muzzle_y * unit_y - board:physics_y(shot.x, 0)
 			shot.lob_flight = true
@@ -7768,7 +7768,7 @@ function World:explode_gold_bomb(p)
 			local cx, cy, half_width, half_height = self:zombie_collision_box(zombie)
 			local lift = (zombie.squash_launch_height or 0) / uy
 			if circle_overlaps_box(p.x, y, ux, uy, 2 ^ 2, cx, cy - lift, half_width, half_height) then
-				damage_zombie(self, zombie, p.dmg, "gold_bomb", true)
+				damage_zombie(self, zombie, Rules.gold_bomb.damage, "gold_bomb", true)
 			end
 		end
 	end
@@ -7910,9 +7910,39 @@ do
 		end
 	end
 
+	local function start_lob_flight(board, shot, gravity, uy)
+		local aim = shot.arc_target
+		local aim_y = board:physics_y(aim.x, aim.y)
+		if shot.lob_umbrella then aim_y = aim_y - Rules.throw_lob.plant_aim_height / uy end
+		shot.lob_vx = (aim.x - shot.x) / shot.travel
+		shot.lob_vy = (aim_y - board:physics_y(shot.x, shot.y)) / shot.travel - gravity * shot.travel / 2
+	end
+
+	function World:update_gold_bomb(p, steps)
+		if steps == 0 then return false end
+		local board, rules = self.board, Rules.throw_lob
+		local uy = board:unity_row_height() / board.ch
+		local gravity = rules.gravity / uy
+		local ground = board:row_bottom(p.row) - rules.ground_height / uy
+		local step = Rules.zombie_physics_step
+		if not p.lob_vx then start_lob_flight(board, p, gravity, uy) end
+		for _ = 1, steps do
+			-- 落地检查使用上一步结束时的坐标与速度。
+			if p.y > ground and p.lob_vy > 0 then
+				self:explode_gold_bomb(p)
+				return true
+			end
+			local y = board:physics_y(p.x, p.y)
+			p.lob_vy = p.lob_vy + gravity * step
+			p.x = p.x + p.lob_vx * step
+			p.y = y + p.lob_vy * step - board:physics_y(p.x, 0)
+			p.progress = p.progress + step / p.travel
+		end
+		return false
+	end
+
 	function World:update_lob_flight(p, dt)
 		local board, rules = self.board, Rules.throw_lob
-		local gold_bomb = p.kind == "gold_bomb"
 		local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
 		local gravity = rules.gravity / uy
 		local box = p.portal_corn and rules.portal_corn or p.lob_large_corn and rules.corn or rules[p.kind] or rules.cabbage
@@ -7922,12 +7952,7 @@ do
 		while dt > 1e-9 do
 			local umbrella = p.lob_umbrella
 			local x, y = p.x, board:physics_y(p.x, p.y)
-			if not p.lob_vx then
-				local aim = p.arc_target
-				local aim_y = board:physics_y(aim.x, aim.y) - (umbrella and rules.plant_aim_height / uy or 0)
-				p.lob_vx = (aim.x - x) / p.travel
-				p.lob_vy = (aim_y - y) / p.travel - gravity * p.travel / 2
-			end
+			if not p.lob_vx then start_lob_flight(board, p, gravity, uy) end
 			local step = math.min(dt, 1 / 60)
 			local to_x = x + p.lob_vx * step
 			local to_y = y + (p.lob_vy + gravity * step / 2) * step
@@ -7947,17 +7972,14 @@ do
 					fraction, landed, received = contact, false, true
 				end
 			end
-			-- 小金炮弹只有落地爆炸，飞过僵尸时继续推进同一条弹道。
-			if not gold_bomb then
-				for _, zombie in ipairs(self.zombies) do
-					if zombie.row == p.row and (not p.lob_hits or not p.lob_hits[zombie.id])
-						and zombie.state ~= "thrown" and lob_target(zombie) then
-						local cx, cy, width, height = self:lob_body_box(zombie)
-						local contact = contact_fraction(x + ox, y - oy, to_x + ox, to_y - oy,
-							cx, board:physics_y(zombie.x, cy), half_width + width / 2, half_height + height / 2)
-						if contact and (contact < fraction or contact == fraction and not received and not direct) then
-							fraction, landed, received, direct = contact, false, false, zombie
-						end
+			for _, zombie in ipairs(self.zombies) do
+				if zombie.row == p.row and (not p.lob_hits or not p.lob_hits[zombie.id])
+					and zombie.state ~= "thrown" and lob_target(zombie) then
+					local cx, cy, width, height = self:lob_body_box(zombie)
+					local contact = contact_fraction(x + ox, y - oy, to_x + ox, to_y - oy,
+						cx, board:physics_y(zombie.x, cy), half_width + width / 2, half_height + height / 2)
+					if contact and (contact < fraction or contact == fraction and not received and not direct) then
+						fraction, landed, received, direct = contact, false, false, zombie
 					end
 				end
 			end
@@ -7984,9 +8006,7 @@ do
 					p.lob_vx = p.lob_vx * rules.corn_bounce_speed
 				end
 			elseif landed then
-				if gold_bomb then
-					self:explode_gold_bomb(p)
-				elseif p.kind == "melon" then
+				if p.kind == "melon" then
 					melon_impact(self, p)
 				else
 					self:hit_lob_ground(p)
@@ -8188,7 +8208,7 @@ function World:hit_portal_pea(target, shot)
 	end
 end
 
-function World:update_projectiles(dt)
+function World:update_projectiles(dt, first_plant_spawn)
 	local plant_rows = row_buckets(self, "_plant_rows", self.plants)
 	-- 固定物理步在战斗中连续推进，投掷物离手时沿用当前相位。
 	local physics_phase = self.projectile_physics_time
@@ -8222,6 +8242,10 @@ function World:update_projectiles(dt)
 			end
 		elseif Rules.basketball.boxes[p.kind] then
 			if self:update_catapult_flight(p, plant_rows[p.row], dt, physics_phase) then
+				table.remove(self.projectiles, i)
+			end
+		elseif p.kind == "gold_bomb" and p.lob_flight then
+			if (not first_plant_spawn or p.id < first_plant_spawn) and self:update_gold_bomb(p, physics_steps) then
 				table.remove(self.projectiles, i)
 			end
 		elseif p.lob_flight then
@@ -11648,8 +11672,10 @@ function World:tick(dt)
 		end
 		self.bucket_paper_starts = nil
 	end
+	-- 普通动画在本帧的物理步之后离手，小金炮弹从下一物理步开始推进。
+	local first_plant_spawn = self.next_id
 	self:update_plants(dt)
-	self:update_projectiles(dt)
+	self:update_projectiles(dt, first_plant_spawn)
 	if self.portal_holes[1] then self:update_portal_holes() end
 	self:update_furnace_heals()
 	self:update_kirov_bombs(dt)

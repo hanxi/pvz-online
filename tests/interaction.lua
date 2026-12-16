@@ -3493,11 +3493,13 @@ do
 	H.tick_once(w)
 	for release = 1, 4 do
 		if release > 1 then H.tick(w, 9 * dt) end
-		local shots = 0
+		local shots, latest = 0
 		for _, shot in ipairs(w.projectiles) do
-			if shot.kind == "gold_bomb" then shots = shots + 1 end
+			if shot.kind == "gold_bomb" then shots, latest = shots + 1, shot end
 		end
 		H.eq("金玉米按次序发射小金炮弹 " .. release, shots, release)
+		H.check("炮弹离手的动画帧保留炮口位置 " .. release,
+			latest and latest.x == latest.start_x and latest.y == latest.start_y)
 	end
 	H.tick(w, 49 * dt)
 	H.check("金卷心菜斩杀普僵和持门者，铁桶先扣本次投掷伤害",
@@ -3539,19 +3541,22 @@ do
 	local gravity = 9.81 * 1.5 * unit_y
 	local vx = (aim_x - muzzle_x) / 1.5
 	local vy = (aim_y - muzzle_y) / 1.5 - gravity * 1.5 / 2
-	-- 这次投掷完全在斜面上，弹高与落地线的交点可用二次方程核对。
+	-- 斜面上的相对位移是各物理步速度之和，由首次低于阈值的整步给出爆心。
+	local step = 0.02
 	local ground = board:row_bottom(3) - 0.5 * unit_y
 	local gap = muzzle_y - board:physics_y(muzzle_x, ground)
-	local relative_vy = vy + vx * 0.22 * unit_y / unit_x
-	local elapsed = (-relative_vy + math.sqrt(relative_vy ^ 2 - 2 * gravity * gap)) / gravity
+	local relative_vy = vy + vx * 0.22 * unit_y / unit_x + gravity * step / 2
+	local crossing = (-relative_vy + math.sqrt(relative_vy ^ 2 - 2 * gravity * gap)) / gravity
+	local elapsed = (crossing // step + 1) * step
 	local x = muzzle_x + elapsed * vx
+	local y = muzzle_y + elapsed * (vy + gravity * (elapsed + step) / 2) - board:physics_y(x, 0)
 	H.near("小金炮弹从炮口发射", shot.x, muzzle_x)
 	H.near("小金炮弹初始高度包含屋顶坡度", board:physics_y(shot.x, shot.y), muzzle_y)
 	w:update_projectiles(1.5)
-	H.check("小金炮弹经过瞄准点时穿过僵尸，继续下落",
+	H.check("小金炮弹穿过僵尸时继续下落",
 		w.projectiles[1] == shot and aim.hp == aim.max_hp)
 	H.near("小金炮弹经过瞄准时点的碰撞框顶边中心", shot.x, aim_x)
-	H.near("小金炮弹经过瞄准时点的预测高度", board:physics_y(shot.x, shot.y), aim_y)
+	H.near("先加速再位移造成离散高度差", board:physics_y(shot.x, shot.y), aim_y + gravity * 1.5 * step / 2)
 	aim.x = x + 3 * unit_x
 	local edge = H.spawn(w, "BucketZombie", 3)
 	local miss = H.spawn(w, "BucketZombie", 3)
@@ -3559,7 +3564,13 @@ do
 	local distant = H.spawn(w, "BucketZombie", 5)
 	edge.x, miss.x = x - 2.25 * unit_x, x - 2.32 * unit_x
 	adjacent.x, distant.x = x, x
-	w:update_projectiles(0.8)
+	-- 原版写入弹体的攻击伤害可变化，HitLand 对爆圈传入固定 450。
+	shot.dmg = 675
+	w:update_projectiles(elapsed - 1.5)
+	H.check("跨过高度阈值的当步仍保留炮弹", #w.projectiles == 1 and shot.y > ground and edge.hp == edge.max_hp)
+	w:update_projectiles(step - 0.001)
+	H.check("两次物理采样之间炮弹停在上步的位置", #w.projectiles == 1 and shot.y > ground)
+	w:update_projectiles(0.001)
 	H.check("屋顶斜坡爆炸命中脚点在圈外但碰撞框擦过圆边的目标",
 		edge.hp == edge.max_hp - 450 and miss.hp == miss.max_hp)
 	H.check("小金炮弹只按原落点结算并限制为本行和相邻行",
@@ -3568,9 +3579,8 @@ do
 	for _, event in ipairs(w.events) do
 		if event.type == "explode" then
 			blasts = blasts + 1
-			H.check("小金炮弹在下落越过斜坡地面时爆炸", math.abs(event.x - x) < 0.05)
-			H.near("小金炮弹爆心与地面结算高度一致", event.y,
-				ground)
+			H.near("小金炮弹以物理步记录的横坐标为爆心", event.x, x)
+			H.near("爆心保留越过斜坡阈值后的实际高度", event.y, y)
 		end
 	end
 	H.eq("落地的小金炮弹只生成一次爆炸", blasts, 1)
@@ -3584,12 +3594,17 @@ do
 	local target = H.spawn(w, "BucketZombie", 3)
 	target.x = board:col_center(7.5)
 	local aim_x = w:lob_body_box(target)
+	w:update_projectiles(0.015)
 	w:release_gold_power(corn, Rules.plants.GoldCorn)
 	local shot = assert(w.projectiles[1])
 	local predicted_x = aim_x - 0.147732592 * 1.3 * board.cw * 1.5
 	H.eq("近处目标仍按一秒半预判小金炮弹", shot.travel, 1.5)
 	target.x, target.freeze_timer = board:col_center(10), 5
-	w:update_projectiles(1.5)
+	w:update_projectiles(0.004)
+	H.eq("离手后的首个物理步沿用棋盘时钟", shot.x, shot.start_x)
+	w:update_projectiles(0.001)
+	H.near("棋盘进入下一物理步时炮弹首次移动", shot.x, shot.start_x + (predicted_x - shot.start_x) * 0.02 / 1.5)
+	w:update_projectiles(1.48)
 	H.near("目标移动或冻结后，小金炮弹仍经过发射时预判的位置", shot.x, predicted_x)
 end
 

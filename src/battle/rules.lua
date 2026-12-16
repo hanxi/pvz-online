@@ -329,7 +329,7 @@ Rules.gold_casts = {
 	GoldCorn = { anim = "shoot3", release = { 39 / 60, 48 / 60, 57 / 60, 66 / 60 }, duration = 81 / 60 },
 }
 Rules.gold_cabbage = { flight = 1.5, muzzle_x = -0.1617, muzzle_y = 1.2408, execution = 300 }
-Rules.gold_bomb = { flight = 1.5, muzzle_x = 0.0264, muzzle_y = 0.9702 }
+Rules.gold_bomb = { damage = 450, flight = 1.5, muzzle_x = 0.0264, muzzle_y = 0.9702 }
 Rules.throwing_gargantuars = { Gargantuar = true, RedGargantuar = true }
 Rules.armored_giant = {
 	-- 控制器 6947 的移速、砸击和投掷分别按 0.2、0.9、1.2 倍速播放。
