@@ -399,6 +399,7 @@ do
 		local swimmer = w:spawn_zombie("NormalZombie", 3)
 		swimmer.x = pad.x + 5
 		w:update_zombies(1 / 60)
+		w:step_zombie_physics(0.02)
 		check("毁灭睡莲无法挡住水路僵尸", swimmer.state == "walk" and swimmer.x < pad.x + 5)
 		local giant = w:spawn_zombie("Gargantuar", 2)
 		giant.row, giant.x, giant.y = 3, pad.x + 5, pad.y

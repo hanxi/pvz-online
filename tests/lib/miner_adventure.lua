@@ -15,8 +15,8 @@ function M.picks(stage, replay)
 	if replay then
 		wanted[stage == 34 and "CherryBomb" or "Melonpult"], wanted.IceShroom = true, true
 	else
-		wanted.Jalapeno = true
-		if stage == 33 or stage == 34 then wanted.IceShroom = true end
+		-- 第 35 关用全场冻结覆盖锤子冷却期间的玩偶匣突进。
+		wanted.Jalapeno, wanted.IceShroom = stage ~= 35, true
 	end
 	if replay and stage == 33 then wanted.FumeShroom, wanted.Jalapeno = nil, true end
 	if stage == 35 then
@@ -42,6 +42,7 @@ function M.defense(w, stage, replay)
 	local whale_replay = whales and replay
 	local miner_replay = stage == 33 and replay
 	local air_column = stage == 35 and 10.3 or whale_replay and 6.5 or replay and 8.5 or 7
+	local exposed_column = miner_replay and 4.2 or 4.5
 	local reserve_from = whale_replay and 465 or whales and 690 or miner_replay and 365 or 575
 	local function seed(col, row, kind, slot)
 		local cost = w:plant_price(kind, slot)
@@ -88,11 +89,11 @@ function M.defense(w, stage, replay)
 		local exposed
 		for _, row in ipairs(rows) do
 			local z = front[row]
-			if z and w.mowers[row].used and z.x < board:col_center(4.5)
+			if z and w.mowers[row].used and z.x < board:col_center(exposed_column)
 				and (not exposed or z.x < exposed.x) then exposed = z end
 		end
 		if exposed and (whales or miner_replay or stage == 35) then
-			if miner_replay and exposed.x < board:col_center(3.8) then
+			if miner_replay then
 				for col = 1, board.cols do
 					if w:plant(col, exposed.row, "Jalapeno") then return end
 				end

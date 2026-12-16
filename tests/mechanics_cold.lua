@@ -30,13 +30,17 @@ do
 	local w = world()
 	local normal = H.spawn(w, "NormalZombie", 2)
 	local cold = H.spawn(w, "NormalZombie", 3)
+	cold.bite_speed, cold.fast_walk = normal.bite_speed, normal.fast_walk
 	normal.x, cold.x = 900, 900
 	cold.slow_timer = 10
-	local n0, c0 = normal.x, cold.x
+	-- 相同步态速度减半后，两秒应走完常速一秒的片段，并交给物理步结算。
 	H.tick(w, 1.0)
-	local nd, cd = n0 - normal.x, c0 - cold.x
-	H.check("寒冷移速减半", cd > 0 and math.abs(nd / cd - 2) < 0.15,
-		("normal=%.1f cold=%.1f"):format(nd, cd))
+	w:step_zombie_physics(0.02)
+	local normal_one_second = normal.x
+	H.tick(w, 1.0)
+	w:step_zombie_physics(0.02)
+	H.check("寒冷移速减半", normal_one_second < 900 and math.abs(normal_one_second - cold.x) < 1e-6,
+		("normal=%.3f cold=%.3f"):format(normal_one_second, cold.x))
 end
 
 do

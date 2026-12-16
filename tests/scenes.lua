@@ -2218,7 +2218,7 @@ do
 		return count
 	end
 	-- 两列大喷菇守住主线，后排补火力处理舞王的跨行伴舞。
-	local function defend_late_night(w, puff_secondary, sunflower_until, rows, pole_guard)
+	local function defend_late_night(w, puff_secondary, sunflower_until, rows, pole_guard, rescue_col)
 		rows = rows or { 3, 2, 4, 1, 5 }
 		local pressure, nearest = {}, {}
 		local board = w.board
@@ -2253,7 +2253,7 @@ do
 			-- 优先处理已经用完割草机的行，冻结可以种在其他行的空位。
 			for _, row in ipairs(rows) do
 				local z = nearest[row]
-				if z and w.mowers[row].used and z.x < board:col_center(4) then
+				if z and w.mowers[row].used and z.x < board:col_center(rescue_col or 4) then
 					-- 伴舞可能直接落到草坪左侧，靠最左格的锤击范围仍能拦截。
 					local strike_x = math.max(math.ceil(board.left), math.floor(z.x))
 					if w:hammer(strike_x, math.floor(z.y - board.ch * 0.45)) then return end
@@ -2376,9 +2376,9 @@ do
 		return picks, assert(puff_secondary)
 	end
 
-	local function finish_late_night(battle, puff_secondary, sunflower_until, rows, pole_guard)
+	local function finish_late_night(battle, puff_secondary, sunflower_until, rows, pole_guard, rescue_col)
 		finish_adventure(battle, nil, function(w)
-			defend_late_night(w, puff_secondary, sunflower_until or 70, rows, pole_guard)
+			defend_late_night(w, puff_secondary, sunflower_until or 70, rows, pole_guard, rescue_col)
 		end)
 	end
 	Save.reset()
@@ -2550,7 +2550,8 @@ do
 	-- 选卡与使用盲盒已验，整关另用常规守法通关。
 	local picks17, puff17 = late_night_picks(17)
 	seventeenth_battle:enter(app, { adventure_stage = 17, picks = picks17 })
-	finish_late_night(seventeenth_battle, puff17, nil, nil, "rescue")
+	-- 无割草机的行提前控场，给伴舞突破后的补种留出时间。
+	finish_late_night(seventeenth_battle, puff17, nil, nil, "tallnut", 5.5)
 	check("第 17 关通关解锁忧郁菇", first_reward(seventeenth_battle) == "GloomShroom"
 		and Save.adventure_cleared() == 17)
 
@@ -3883,10 +3884,10 @@ do
 		end
 	end
 
-	local function defend_four_flags(w, target_catapults, early_roof)
+	local function defend_four_flags(w, target_catapults, early_roof, rows)
 		local board = w.board
-		local rows, melon_rows = { 3, 2, 4, 1, 5 }, { 2, 4, 3, 1, 5 }
-		local guard_catapults = target_catapults and #w.level.waves > 40
+		rows = rows or { 3, 2, 4, 1, 5 }
+		local melon_rows = { 2, 4, 3, 1, 5 }
 		local nearest, populations, weak = {}, {}, 0
 		for _, zombie in ipairs(w.zombies) do
 			if zombie.state ~= "die" and not zombie.charmed then
@@ -3900,8 +3901,8 @@ do
 			local plant = w:plant_at(5, row)
 			if plant and plant.kind == "Melonpult" and w:plant(5, row, "IceShroom") then return end
 		end
-		local reserve_hammer = false
-		if guard_catapults then
+		if target_catapults then
+			local reserve_hammer = false
 			for _, row in ipairs(rows) do
 				if w.mowers[row].used then reserve_hammer = true end
 				local zombie = nearest[row]
@@ -3939,8 +3940,6 @@ do
 					end
 				end
 			end
-		end
-		if target_catapults then
 			if w.next_wave >= 5 then
 				-- 两把伞罩住后排产阳光花盆，避免同一发樱桃打掉相邻几路的承托层。
 				for _, row in ipairs({ 2, 4 }) do
@@ -3964,7 +3963,7 @@ do
 				if not reserve_hammer and w:hammer(math.floor(math.min(aim.x, board.right - 2)),
 					math.floor(aim.y - board.ch * 0.45)) then return end
 				-- 末两波攒一个辣椒冷却，留给已经冲过前排的目标。
-				if w.sun >= 150 and (not guard_catapults or w.next_wave < #w.level.waves - 1) then
+				if w.sun >= 150 and w.next_wave < #w.level.waves - 1 then
 					for col = 8, 3, -1 do
 						if w:plant(col, aim.row, "Jalapeno") then return end
 						if col >= 7 and w.sun >= 160 and not w:plant_at(col, aim.row)
@@ -4696,10 +4695,11 @@ do
 			battle:enter(app, assert(SWITCH).params)
 			w = battle.world
 		end
+		local roof_rows = stage == 40 and { 5, 3, 2, 4, 1 } or nil
 		local defend = stage == 42 and GoldRoof.defense(w, false)
 			or stage == 41 and UmbrellaRoof.defense(w, false) or function(world)
 			if stage >= 43 or early_roof then
-				defend_four_flags(world, stage == 44, early_roof)
+				defend_four_flags(world, stage == 44, early_roof, roof_rows)
 			else
 				roof_defense(world, stage)
 			end
@@ -5119,7 +5119,8 @@ do
 		if puff_secondary then
 			-- 留出时间种后排向日葵，补开战后被伴舞或撑杆突破的行。
 			local sunflower_until = ({ [16] = 155, [17] = 205, [18] = 135 })[stage]
-			finish_late_night(battle, puff_secondary, sunflower_until, nil, stage <= 17 and "tallnut" or nil)
+			local rows = stage == 17 and { 3, 2, 1, 4, 5 } or nil
+			finish_late_night(battle, puff_secondary, sunflower_until, rows, stage <= 17 and "tallnut" or nil)
 		elseif stage >= 13 then
 			finish_adventure(battle, nil, defend_classic_night)
 		else

@@ -543,9 +543,30 @@ do
 	}
 end
 do
-	-- 用循环位移、预制体缩放和播放速率折成格/秒，个体速率在出生后另乘。
-	local common = { normal = 0.125557485, fast = 0.152657006 }
-	local duck = { normal = common.normal, swim = 0.167119336 }
+	-- 数值为满循环位移的比例。每个点依次记录片段帧、累计位移、出斜率和不同的入斜率。
+	local slow = { frames = 115, rate = 0.4,
+		{ 0, 0, 0.00508906 }, { 10, 0.05089056, 0.01017811 },
+		{ 20, 0.21882953, 0.01488550 }, { 30, 0.34860050, 0.00998728 },
+		{ 40, 0.41857508, 0.00229007 }, { 50, 0.43002545, 0 }, { 60, 0.43002545, 0 },
+		{ 70, 0.61450379, 0.01876590 }, { 80, 0.80534359, 0.01374046 },
+		{ 90, 0.88931298, 0.00973282 }, { 100, 1, 0 },
+	}
+	local fast = { frames = 115, rate = 0.5,
+		{ 0, 0, 0.01249312 }, { 23, 0.28734178, 0.01113924 },
+		{ 40, 0.44556958, 0 }, { 49, 0.42531643, 0 }, { 58, 0.44936709, 0.00565898 },
+		{ 66, 0.55443038, 0.01645569 }, { 80, 0.81139239, 0.01437321 }, { 97, 1, 0, 0.01109457 },
+	}
+	local swim = { frames = 216, rate = 1,
+		{ 0, 0, 0.00231321 }, { 22, 0.05089056, 0.00515515 },
+		{ 43, 0.21882953, 0.00708833 }, { 64, 0.34860050, 0.00468012 },
+		{ 86, 0.41857508, 0.00185057 }, { 108, 0.43002545, 0.00194780 },
+		{ 129, 0.50090298, 0.00520534 }, { 150, 0.64864980, 0.00707901 },
+		{ 172, 0.80534359, 0.00546962 }, { 194, 0.88931298, 0.00454380 }, { 215, 1, 0, 0.00527081 },
+	}
+	-- 平均格速保留用于整循环和投掷预判，陆地与游泳使用各自的位移曲线。
+	local land_stride = { normal = slow, fast = fast }
+	local common = { normal = 0.125557485, fast = 0.152657006, stride = land_stride }
+	local duck = { normal = common.normal, swim = 0.167119336, stride = { swim = swim } }
 	local newspaper = { normal = 0.125028250, angry = 0.309987394 }
 	local football = { normal = 0.362667066 }
 	local ladder = { normal = 0.282540658, disarmed = 0.094180226 }
@@ -558,7 +579,7 @@ do
 	Rules.zombie_difficulty_speed = { [4] = 0.1, [5] = 0.2 }
 	Rules.zombie_walk = {
 		NormalZombie = common, ConeZombie = common, DoorZombie = common,
-		BucketZombie = { normal = 0.121507247, fast = 0.147732592 },
+		BucketZombie = { normal = 0.121507247, fast = 0.147732592, stride = land_stride },
 		FlagZombie = { normal = 0.305314013 },
 		ZombieDuck = duck, ConeZombieDuck = duck, BucketZombieDuck = duck,
 		PeaShooterZombie = pea, IronPeaZombie = pea, IronPeaDoorZombie = pea,

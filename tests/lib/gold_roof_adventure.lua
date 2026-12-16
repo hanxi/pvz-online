@@ -14,8 +14,9 @@ end
 function M.defense(w, replay)
 	local board = w.board
 	local gold_demo_used
-	local reserve = replay and 185 or 115
-	local grow_at = replay and 175 or 95
+	local reserve = replay and 210 or 115
+	local grow_at = replay and 200 or 95
+	local escape_column = replay and 2.2 or 2.7
 	local function open_pot(col, row, cash)
 		return w.sun >= cash and not w:plant_at(col, row) and w:plant(col, row, "Pot")
 	end
@@ -124,7 +125,8 @@ function M.defense(w, replay)
 			if doom(zombies) then return end
 			for _, row in ipairs(lanes) do
 				if front[row] and front[row].x < board:col_center(4.7)
-					and ((pressure[row] or 0) >= 1150 or front[row].x < board:col_center(2.2)) then
+					and ((pressure[row] or 0) >= 1150 or front[row].x < board:col_center(escape_column)
+						or not replay and w.mowers[row].used) then
 					for col = 1, 7 do
 						if w:plant(col, row, "Jalapeno") then return end
 						if open_pot(col, row, 150) then return end

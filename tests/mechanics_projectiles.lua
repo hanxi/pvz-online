@@ -615,6 +615,7 @@ do
 	local before, speed = target.x, target.bite_speed
 	target.slow_timer = 5
 	w:update_zombies(0.02)
+	w:step_zombie_physics(0.02)
 	H.check("同行黑洞取更低的速度，与寒冷相乘且排除相邻行与高空减速",
 		target.portal_hole_speed == 0.33 and not adjacent.portal_hole_speed
 		and not air.portal_hole_speed and target.x < before)
@@ -625,9 +626,10 @@ do
 	local clear = world()
 	local control = z(clear, "BucketZombie", 3, 6)
 	control.bite_speed = speed
-	clear:update_zombies(0.02)
-	H.near("黑洞和寒冷的行走位移是未受控时的 16.5%",
-		before - target.x, (before - control.x) * 0.165)
+	clear:update_zombies(0.02 * 0.165)
+	clear:step_zombie_physics(0.02)
+	H.near("黑洞和寒冷叠加后，行走片段以未受控时的 16.5% 推进",
+		target.x, control.x)
 	local after = target.x
 	target.x = before + w.board.cw * 0.8
 	w:update_portal_hole_speed(target)
@@ -1459,6 +1461,22 @@ do
 		H.check(first .. " 先入场时，重叠处只有后入场的僵尸承受磁性星伤害",
 			hp_lost(earlier) == 0 and hp_lost(later) == later_damage and #w.projectiles == 0)
 	end
+
+	H.section("星弹与行走中的僵尸")
+	w = world({ "StarFruit" })
+	star = H.plant(w, "StarFruit", 5, 3)
+	star.timer = 10
+	w.zombie_bite_rng = function() return 1 end
+	one_star(w, star, "left")
+	target = z(w, "NormalZombie", 3, 4)
+	ux = w.board.cw / 1.35
+	local normal = Rules.throw_lob.shadow_boxes.NormalZombie
+	local left_edge = w.projectiles[1].x - (0.12 + Rules.star_flight.half_width) * ux
+	target.x = left_edge + (0.0022 - normal[1] - normal[3] / 2) * ux
+	H.tick_once(w)
+	H.tick_once(w)
+	H.check("星弹使用物理步提交的首帧慢走位移，擦入身体框边缘后扣 20",
+		hp_lost(target) == 20 and #w.projectiles == 0)
 end
 
 H.section("猫尾草和磁力尖刺")
@@ -2375,7 +2393,8 @@ do
 	end
 	H.eq("四秒内僵尸不会移动", target.x, x)
 	w:update_zombies(1 / 60)
-	H.check("黄油结束后恢复移动", target.x < x)
+	w:step_zombie_physics(0.02)
+	H.check("黄油结束后在物理步恢复移动", target.x < x)
 
 	w.rng = function(n)
 		if n == 301 then return 151 end

@@ -847,6 +847,7 @@ do
 	walker.x, walker.hp, walker.red_heat = spike.x + 5, 55, true
 	spike.timer = 0
 	H.tick_once(w)
+	w:step_zombie_physics(0.02)
 	H.check("普通僵尸走过寒冰地刺时不会停下啃咬", walker.state == "walk" and walker.x < spike.x + 5)
 	local neighbor = H.spawn(w, "NormalZombie", 1)
 	neighbor.x = spike.x
@@ -902,6 +903,7 @@ do
 	local walker = H.spawn(w, "NormalZombie", 2)
 	walker.x = spike.x + 5
 	H.tick_once(w)
+	w:step_zombie_physics(0.02)
 	H.check("低矮外壳不会挡住普通僵尸", walker.state == "walk" and walker.x < spike.x + 5)
 end
 
@@ -2273,6 +2275,7 @@ do
 	H.check("满一秒后边行只向唯一相邻行改道",
 		z.row == 2 and z.y == y and not z.garlic_wait and z.garlic_shift)
 	w:update_zombies(1 / 60)
+	w:step_zombie_physics(0.02)
 	H.check("改道后向前移动，同时逐帧贴近新行",
 		z.x < x and z.y > y and z.y < w.board:row_bottom(2))
 	for _ = 1, 600 do w:update_zombies(1 / 60) end
@@ -2549,9 +2552,13 @@ do
 	w:update_projectiles(1 / 60)
 	H.eq("扶梯上的僵尸仍受地面子弹伤害", walker.hp, hp - 20)
 	H.tick(w, 1)
-	local walk_speed = 0.125557485 * w.board.cw
+	local control = H.world({ scene = "Roof" })
+	control.zombie_bite_rng = function() return 1 end
+	local walk_only = H.spawn(control, "NormalZombie", 2)
+	walk_only.x = x
+	H.tick(control, 61 / 60)
 	local ladder_speed = w.board.cw * 100 / 135
-	H.near("一秒内在步速基础上额外推进一个 Unity 单位", x - walker.x, walk_speed + ladder_speed, 1e-6)
+	H.near("同一秒的正常步态之外，扶梯额外推进一个 Unity 单位", walk_only.x - walker.x, ladder_speed, 1e-6)
 	H.check("攀爬结束时高度不变且坚果未被啃咬", walker.y == y and not walker.ladder_climb_left and nut.hp == nut.max_hp)
 	walker.x = nut.x + 10
 	H.tick_once(w)
@@ -2561,6 +2568,7 @@ do
 	H.check("另一架梯子可以重新启动加速", walker.ladder_climb_left == 1)
 	H.tick(w, 0.5)
 	w:remove_plant(second_nut, "shovel")
+	w:step_zombie_physics(0.02)
 	x = walker.x
 	walker.freeze_timer = 0.25
 	H.tick(w, 0.25)
@@ -2604,6 +2612,7 @@ do
 	local walker = w:spawn_zombie("NormalZombie", 2)
 	walker.x = nut.x + 10
 	w:update_zombies(1 / 60)
+	w:step_zombie_physics(0.02)
 	H.check("普通僵尸经过有梯子的坚果而不啃咬", walker.x < nut.x + 10 and nut.hp == nut.max_hp)
 	local magnet = H.plant(w, "Magnetshroom", 4, 2)
 	magnet.asleep = false

@@ -4051,6 +4051,7 @@ function World:spawn_zombie(kind, row)
 		mini_speed = mini_speed,
 		bite_speed = bite_speed,
 		fast_walk = fast_walk or nil,
+		stride_door = kind == "DoorZombie" and armor2 > 0 or nil,
 		mini_passed = kind == "MiniSandMonster" and {} or nil,
 		flying = def.flying == true,
 		machine_type = kind == "MachineNutZombie" and
@@ -5061,6 +5062,70 @@ local function zombie_walk_speed(self, zombie, def, cold, rage, dancing_speed)
 	end
 	return cells * self.board.cw * cold
 		* (zombie.roll_factor or 1) * (1 + (zombie.roll_boost or 0))
+end
+
+do
+	local function stride_fraction(curve, frame)
+		for i = 2, #curve do
+			local right = curve[i]
+			if frame < right[1] then
+				local left = curve[i - 1]
+				local span = right[1] - left[1]
+				local t = (frame - left[1]) / span
+				local u = 1 - t
+				return (1 + 2 * t) * u * u * left[2] + t * u * u * span * left[3]
+					+ (3 - 2 * t) * t * t * right[2] - u * t * t * span * (right[4] or right[3])
+			end
+		end
+		return 1
+	end
+
+	local function stride_delta(curve, frame, advance)
+		if advance == 0 then return frame, 0 end
+		local next_frame = frame + advance
+		local loops = next_frame // curve.frames
+		next_frame = next_frame % curve.frames
+		return next_frame, loops + stride_fraction(curve, next_frame) - stride_fraction(curve, frame)
+	end
+
+	function World:advance_zombie_stride(zombie, dt, cold, walking)
+		local walk = Rules.zombie_walk[zombie.kind]
+		if not walk or not walk.stride then return false end
+		local mode = zombie.in_water and walk.swim and "swim" or zombie.fast_walk and "fast" or "normal"
+		local curve = walk.stride[mode]
+		if not curve then return false end
+		local frames_per_second = 60 * curve.rate
+		local rate = frames_per_second * self:zombie_animation_rate(zombie) * cold
+		if rate == 0 then return true end
+
+		local frame = (zombie.stride_frame or 0) % curve.frames
+		local weight = zombie.stride_weight or (zombie.stride_frame and 1 or (walking and 1 or 0))
+		if walking and zombie.stride_stopping then frame = 0 end
+		if zombie.stride_door and zombie.armor2_hp <= 0 then
+			-- 移除铁门时立即转到无门步态指定的相位，切换本身不产生位移。
+			if walking and not zombie.stride_stopping then frame = zombie.fast_walk and 7.5 or 6 end
+			zombie.stride_door = nil
+		end
+		zombie.stride_stopping = not walking or nil
+		if not walking and weight == 0 then
+			zombie.stride_frame, zombie.stride_weight = frame, 0
+			return true
+		end
+
+		local goal = walking and 1 or 0
+		local blend_time = math.min(dt, math.abs(goal - weight) * 0.25)
+		local next_weight = weight + (walking and 1 or -1) * blend_time / 0.25
+		local blend, steady
+		frame, blend = stride_delta(curve, frame, rate * blend_time)
+		frame, steady = stride_delta(curve, frame, walking and rate * (dt - blend_time) or 0)
+		-- 啃咬与走路的混合只保留走路一侧的位移。累计后交给下一次物理步。
+		local distance = (blend * (weight + next_weight) * 0.5 + steady) * walk[mode] * curve.frames / frames_per_second
+		local direction = (zombie.moving_right or zombie.charmed) and 1 or -1
+		zombie.stride_frame, zombie.stride_weight = frame, next_weight
+		zombie.stride_dx = (zombie.stride_dx or 0) + direction * distance * self.board.cw
+			* (zombie.roll_factor or 1) * (1 + (zombie.roll_boost or 0))
+		return true
+	end
 end
 
 local function aim_lob(self, shot, target, duration)
@@ -10127,6 +10192,10 @@ function World:step_zombie_physics(dt)
 	self.zombie_physics_time = math.max(0, elapsed - physics_steps * step)
 	if physics_steps > 0 then
 		for _, z in ipairs(self.zombies) do
+			if z.stride_dx then
+				if z.state ~= "die" and not z.squash_launch_vy then z.x = z.x + z.stride_dx end
+				z.stride_dx = nil
+			end
 			if z.squash_launch_vy and z.state ~= "die" then
 				for _ = 1, physics_steps do
 					z.squash_launch_vy = z.squash_launch_vy - 9.81 * step
@@ -10485,6 +10554,7 @@ function World:update_zombies(dt, physics_steps)
 				if target then
 					z.state = "attack"
 					z.brain_bite_timer = nil
+					self:advance_zombie_stride(z, dt, cold, false)
 					local bites = z.kind == "SnorkleZombie" and update_snorkel(self, z, true, dt * cold)
 					if z.kind == "ElitePaperZombie" then
 						bites = World.scholar_bites(z, dt * cold)
@@ -10502,7 +10572,9 @@ function World:update_zombies(dt, physics_steps)
 					if z.kind == "SnorkleZombie" then
 						update_snorkel(self, z, false, dt * cold)
 					end
-					z.x = z.x + zombie_walk_speed(self, z, def, cold, rage) * dt
+					if not self:advance_zombie_stride(z, dt, cold, true) then
+						z.x = z.x + zombie_walk_speed(self, z, def, cold, rage) * dt
+					end
 					if z.x > self.board.right + 40 then
 						table.remove(self.zombies, i)
 					end
@@ -10598,6 +10670,7 @@ function World:update_zombies(dt, physics_steps)
 					end
 					local bites
 					local biting = target or ice
+					if biting then self:advance_zombie_stride(z, dt, cold, false) end
 					if z.kind == "SnorkleZombie" and (biting or not (self.iz and z.x <= brain_x and not z.moving_right)) then
 						bites = update_snorkel(self, z, biting ~= nil, dt * cold)
 					elseif z.kind == "ElitePaperZombie" and biting then
@@ -10668,8 +10741,10 @@ function World:update_zombies(dt, physics_steps)
 							z.scholar_bite_left = nil
 						end
 						z.state = "walk"
-						local speed = zombie_walk_speed(self, z, def, cold, rage, dancing_speed)
-						z.x = z.x + speed * dt * (z.moving_right and 1 or -1)
+						if not self:advance_zombie_stride(z, dt, cold, true) then
+							local speed = zombie_walk_speed(self, z, def, cold, rage, dancing_speed)
+							z.x = z.x + speed * dt * (z.moving_right and 1 or -1)
+						end
 					end
 					-- IZ 到家门口后留在原路啃脑子。普通关的碰撞区由清理车更新统一结算。
 					if z.moving_right then
@@ -10679,6 +10754,9 @@ function World:update_zombies(dt, physics_steps)
 					elseif self.iz then
 						if not target and z.x <= brain_x then
 							z.x = brain_x
+							if z.stride_frame then
+								z.stride_dx, z.stride_frame, z.stride_weight, z.stride_stopping = nil, nil, nil, true
+							end
 							if self:attack_brain(z, def.dmg * bite_rage, dt * cold) then
 								table.remove(self.zombies, i)
 							end
@@ -11319,6 +11397,13 @@ function World:hash()
 			mix(q(z.bite_clip_time))
 		end
 		if z.fast_walk then mix(1) end
+		if z.stride_frame or z.stride_door or z.stride_stopping then
+			mix(q(z.stride_frame))
+			mix(q(z.stride_weight))
+			mix(q(z.stride_dx))
+			mix(z.stride_stopping and 1 or 0)
+			mix(z.stride_door and 1 or 0)
+		end
 		if z.eat_target then mix(z.eat_target.id) end
 		if z.roof_shadow_y then
 			mix(q(z.roof_shadow_y))

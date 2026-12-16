@@ -143,17 +143,20 @@ do
 end
 
 for _, test in ipairs({
-	{ name = "普僵初始速率 1.2", kind = "NormalZombie", sample = 201, expected = 0.125557485 * 1.2 },
-	{ name = "普僵初始速率 1.201", kind = "NormalZombie", sample = 202, fast = true, expected = 0.152657006 * 1.201 },
+	{ name = "普僵初始速率 1.2", kind = "NormalZombie", sample = 201, expected = 0.125557485 * 1.2,
+		cycle = 115 / (60 * 0.4 * 1.2) },
+	{ name = "普僵初始速率 1.201", kind = "NormalZombie", sample = 202, fast = true, expected = 0.152657006 * 1.201,
+		cycle = 115 / (60 * 0.5 * 1.201) },
 	{ name = "关卡倍率参与铁门步态选择", kind = "DoorZombie", sample = 101, multiplier = 1.1,
-		fast = true, expected = 0.152657006 * 1.21 },
+		fast = true, expected = 0.152657006 * 1.21, cycle = 115 / (60 * 0.5 * 1.21) },
 	{ name = "难度 4 加速发生在路障选定步态之后", kind = "ConeZombie", sample = 151, difficulty = 4,
-		expected = 0.125557485 * 1.25 },
+		expected = 0.125557485 * 1.25, cycle = 115 / (60 * 0.4 * 1.25) },
 	{ name = "难度 5 按已乘关卡倍率的速度再加 0.2", kind = "BucketZombie", sample = 301,
-		multiplier = 0.8, difficulty = 5, expected = 0.121507247 * 1.24 },
+		multiplier = 0.8, difficulty = 5, expected = 0.121507247 * 1.24, cycle = 115 / (60 * 0.4 * 1.24) },
 	{ name = "IZ 难度 5 仍按固定初始速率 1.3 进入快步态", kind = "NormalZombie", sample = 1,
-		mode = "iz", difficulty = 5, fast = true, expected = 0.152657006 * 1.3 },
-	{ name = "泳圈走游泳步态", kind = "NormalZombie", sample = 301, row = 3, expected = 0.167119336 * 1.3 },
+		mode = "iz", difficulty = 5, fast = true, expected = 0.152657006 * 1.3, cycle = 115 / (60 * 0.5 * 1.3) },
+	{ name = "泳圈走游泳步态", kind = "NormalZombie", sample = 301, row = 3, expected = 0.167119336 * 1.3,
+		cycle = 216 / (60 * 1.3) },
 	{ name = "旗帜使用独立快步", kind = "FlagZombie", sample = 1, expected = 0.305314013 },
 	{ name = "气球飞行采用独立位移并乘个体速率", kind = "BalloonZombie", sample = 301,
 		expected = 0.315555586 * 1.3 },
@@ -166,10 +169,76 @@ for _, test in ipairs({
 	w.zombie_bite_rng = function() return test.sample end
 	local z = w:spawn_zombie(test.kind, test.row or 1)
 	local before = z.x
-	w:update_zombies(1)
-	local distance = (before - z.x) / w.board.cw
-	check(test.name, z.fast_walk == test.fast and math.abs(distance - test.expected) < 1e-8,
-		("实际 %.6f 格，预期 %.6f 格"):format(distance, test.expected))
+	local seconds = test.cycle or 1
+	w:update_zombies(seconds)
+	if test.cycle then w:step_zombie_physics(0.02) end
+	local speed = (before - z.x) / w.board.cw / seconds
+	check(test.name, z.fast_walk == test.fast and math.abs(speed - test.expected) < 1e-8,
+		("实际均速 %.6f 格/秒，预期 %.6f 格/秒"):format(speed, test.expected))
+end
+
+do
+	local w = world_for({ board = Board.of("Day") })
+	w.zombie_bite_rng = function() return 1 end
+	local walker = w:spawn_zombie("NormalZombie", 2)
+	local x = walker.x
+	w:tick(1 / 60)
+	check("首个走路帧先累计位移，不提前移动僵尸身体框", walker.x == x and walker.stride_dx < 0)
+	local pending, hash = walker.stride_dx, w:hash()
+	walker.stride_dx = pending * 2
+	check("待执行的根位移纳入帧同步哈希", w:hash() ~= hash)
+	walker.stride_dx = pending
+	w:tick(1 / 60)
+	check("下一个物理步用累计的位移更新身体框", math.abs(walker.x - x - pending) < 1e-8)
+
+	w = world_for({ board = Board.of("Day") })
+	w.zombie_bite_rng = function() return 1 end
+	walker = w:spawn_zombie("NormalZombie", 2)
+	x = walker.x
+	w:update_zombies(50 / (60 * 0.4))
+	w:step_zombie_physics(0.02)
+	check("慢走片段第 50 帧前进约 0.349267 Unity 单位",
+		math.abs((x - walker.x) * 1.35 / w.board.cw - 0.349266651) < 1e-6)
+	x = walker.x
+	w:update_zombies(10 / (60 * 0.4))
+	w:step_zombie_physics(0.02)
+	check("慢走片段第 50 至 60 帧横坐标停住", math.abs(walker.x - x) < 1e-8)
+
+	w = world_for({ board = Board.of("Day") })
+	w.zombie_bite_rng = function() return 301 end
+	walker = w:spawn_zombie("NormalZombie", 2)
+	w:update_zombies(40 / (60 * 0.5 * 1.3))
+	w:step_zombie_physics(0.02)
+	x = walker.x
+	w:update_zombies(9 / (60 * 0.5 * 1.3))
+	w:step_zombie_physics(0.02)
+	check("快步态第 40 至 49 帧向后回移 0.016 Unity 单位",
+		math.abs((walker.x - x) * 1.35 / w.board.cw - 0.016000) < 1e-6)
+end
+
+do
+	local w = world_for({ board = Board.of("Day") })
+	w.zombie_bite_rng = function() return 1 end
+	local door = w:spawn_zombie("DoorZombie", 2)
+	w:update_zombies(0.5)
+	w:step_zombie_physics(0.02)
+	w.projectiles[1] = { kind = "pea", row = 2, x = door.x - 14, y = door.y - 45, dmg = door.armor2_hp }
+	w:update_projectiles(1 / 60)
+	check("打碎铁门进入卸门步态", door.armor2_hp == 0 and door.hp == door.body_max_hp)
+	w:update_zombies(1 / 60)
+	check("慢走途中丢门后，从第 6 帧继续取位移", math.abs(door.stride_frame - 6.4) < 1e-8)
+
+	local nut = assert(w:place_preplant { id = "WallNut", col = 4, row = 2 })
+	door.x = nut.x + 16
+	w:step_zombie_physics(0.02)
+	for _ = 1, 15 do w:update_zombies(1 / 60) end
+	check("啃咬切换后，行走位移权重在 0.25 秒内降到零",
+		door.state == "attack" and math.abs(door.stride_weight) < 1e-8)
+	w:remove_plant(nut, "shovel")
+	w:update_zombies(1 / 60)
+	check("失去目标后从慢走首帧重新推进，并由静止逐步恢复速度",
+		door.state == "walk" and math.abs(door.stride_frame - 0.4) < 1e-8
+		and math.abs(door.stride_weight - 1 / 15) < 1e-8)
 end
 
 do
