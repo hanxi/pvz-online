@@ -164,12 +164,6 @@ jobs:
         run: |
           make data assets rigs engine lsocket tls PYTHON=python
           python tools/package_release.py desktop '${{ matrix.platform }}' "$RUNNER_TEMP/$PACKAGE"
-      - name: Verify game on Linux
-        if: runner.os == 'Linux'
-        run: |
-          mkdir -p "$RUNNER_TEMP/pvz-tests"
-          ln -s "$RUNNER_TEMP/pvz-tests" tmp
-          make test-http test-ws test-tls test-hub test-web verify PYTHON=python
       - name: Start the packaged Linux game
         if: runner.os == 'Linux'
         run: |
@@ -190,6 +184,28 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
+
+  verify:
+    name: Verify game
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pillow numpy fonttools
+      - name: Prepare game data
+        run: |
+          mkdir -p "$RUNNER_TEMP/pvz-tests"
+          ln -s "$RUNNER_TEMP/pvz-tests" tmp
+          make data assets rigs PYTHON=python
+      - name: Run tests and audits
+        run: make test-http test-ws test-tls test-hub test-web verify PYTHON=python
 
   android:
     name: Build native Android APK
@@ -242,7 +258,7 @@ jobs:
 
   release:
     name: Publish Nightly prerelease
-    needs: [web, desktop, android]
+    needs: [web, desktop, android, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
