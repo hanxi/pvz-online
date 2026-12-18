@@ -348,7 +348,8 @@ do
 	local Canvas = require "src.view.canvas"
 	local canvas = Canvas.new(1920, 1080)
 	local band = theme.full_width_band(104, theme.colors.header)
-	for _, size in ipairs { {3440, 1440}, {5120, 1440}, {1280, 1024} } do
+	-- 1367×768 这类非整除窗口宽高比会让 margin_x 成为小数，quad 宽必须取整
+	for _, size in ipairs { {3440, 1440}, {5120, 1440}, {1280, 1024}, {1367, 768} } do
 		canvas:resize(size[1], size[2])
 		local left, top = canvas:to_design(0, 0)
 		local right, bottom = canvas:to_design(size[1], size[2])

@@ -435,7 +435,8 @@ function M.full_width_band(h, color)
 		local new_padding = screen.margin_x + 1
 		if padding ~= new_padding then
 			padding = new_padding
-			band = quad.quad(config.design.w + 2 * padding, h, color)
+			-- 留边是设计坐标里的浮点数（ox / scale），quad 的宽高必须是整数
+			band = quad.quad(math.ceil(config.design.w + 2 * padding), h, color)
 		end
 		batch:add(band, -padding, y)
 	end
