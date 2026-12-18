@@ -54,6 +54,8 @@ Rules.umbrella_push = {
 		MelonUmbrella = { group_limit = 5 },
 	},
 }
+-- 三种投手共用横向外缘。撑杆还要按主框和副框各自的高度检查接触。
+local pult_bounds = { -0.465300, 0.382392, second = { 0.1373365, 0.4172251, 0.4901108, 1.0131398 } }
 Rules.pole_vault = {
 	kinds = { PolevaulterZombie = true, DancerPolZombie = true, DancePolZombie2 = true,
 		PolFootballZombie = true, PortalPolevaulter = true },
@@ -83,7 +85,7 @@ Rules.pole_vault = {
 		PotatoMine = { -0.588315, 0.536490 }, Squash = { -0.609116, 0.560751 },
 		TorchWood = { -0.540836, 0.541948 },
 		Pot = { -0.557266, 0.546792 }, LilyPad = { -0.611013, 0.634751 },
-		Cabbagepult = { -0.465300, 0.382391 },
+		Cabbagepult = pult_bounds, Melonpult = pult_bounds, WinterMelon = pult_bounds,
 	},
 }
 Rules.pogo = {

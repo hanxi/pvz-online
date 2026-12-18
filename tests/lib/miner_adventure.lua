@@ -357,7 +357,10 @@ function M.defense(w, stage, replay)
 							if p and Fertilizer.use(w, c, row) then return end
 						end
 						for _, p in ipairs(w.plants) do
-							if p.row ~= row and p.col >= 3 and (p.kind == "GloomShroom" or p.kind == "DoomFume" or p.kind == "Melonpult")
+							-- 二周目第 33 关，已有来敌且用过割草机的行要留下自己的火力。
+							local exposed_lane = miner_replay and w.mowers[p.row].used and front[p.row]
+							if not exposed_lane and p.row ~= row and p.col >= 3
+								and (p.kind == "GloomShroom" or p.kind == "DoomFume" or p.kind == "Melonpult")
 								and w:move_plant(p.col, p.row, math.min(4, math.max(1, (z.x - board.left) // board.cw)), row) then return end
 						end
 					end

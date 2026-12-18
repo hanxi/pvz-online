@@ -9431,6 +9431,7 @@ do
 		local unit_y = board.ch / board:unity_row_height()
 		local center_y = board:physics_y(zombie.x, board:zombie_shadow_y(zombie))
 			- (tall_only and 0 or timing.start_height) * unit_y
+		local half_height = timing.half_height * unit_y
 		local nearest, distance
 		for i = 1, plants.n do
 			local plant = plants[i]
@@ -9442,12 +9443,19 @@ do
 			if in_front and eligible and plant.hp > 0 and targetable(plant, true)
 				and not self.ladders[plant.col * 100 + plant.row] then
 				local bounds = timing.plant_bounds[plant.kind]
-				local x, y, half_width, half_height = self:plant_collision_box(plant)
-				local left = bounds and plant.x + bounds[1] * scale or x - half_width
-				local right = bounds and plant.x + bounds[2] * scale or x + half_width
-				if right >= box_min and left <= box_max
-					and math.abs(y - center_y) <= timing.half_height * unit_y + half_height
-					and (not distance or math.abs(gap) < distance) then
+				local x, y, hw, hh = self:plant_collision_box(plant)
+				local hit
+				if bounds and bounds.second then
+					-- OverlapBoxAll 分别查询每个碰撞框，两个框外缘围成的空角不算接触。
+					hit = boxes_overlap(center, center_y, half_width, half_height, x, y, hw, hh)
+						or boxes_overlap(center, center_y, half_width, half_height,
+							self:plant_collision_box(plant, nil, bounds.second))
+				else
+					local left = bounds and plant.x + bounds[1] * scale or x - hw
+					local right = bounds and plant.x + bounds[2] * scale or x + hw
+					hit = right >= box_min and left <= box_max and math.abs(y - center_y) <= half_height + hh
+				end
+				if hit and (not distance or math.abs(gap) < distance) then
 					nearest, distance = plant, math.abs(gap)
 				end
 			end

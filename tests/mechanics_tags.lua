@@ -252,6 +252,40 @@ do
 end
 
 H.section("撑杆翻越")
+for _, kind in ipairs({ "Melonpult", "WinterMelon" }) do
+	local w = H.world({ scene = "Pool", pre = { { id = kind, col = 5, row = 6 } } })
+	local plant, unit = w:plant_at(5, 6), w.board.cw / 1.35
+	w:tick(1 / 60)
+	-- 起跳框最远触及前方 1.05，第二个碰撞框比主框向右多伸出约 0.016。
+	local pole = z(w, "PolevaulterZombie", 6, 6)
+	pole.x = plant.x + 1.433 * unit
+	w:tick(1 / 60)
+	H.check(kind .. " 两个框都在起跳范围外时继续助跑", pole.state == "walk")
+	pole.x = plant.x + 1.432 * unit
+	w:tick(1 / 60)
+	H.check(kind .. " 仅第二个框进入范围也能触发撑杆起跳", pole.state == "vault")
+
+	local pogo = z(w, "PogoZombie", 6, 6)
+	pogo.x = plant.x + 0.883 * unit
+	w:tick(1 / 60)
+	H.check(kind .. " 右缘尚未进入跳跳查询框时不停步", not pogo.pogo_paused)
+	pogo.x = plant.x + 0.882 * unit
+	w:tick(1 / 60)
+	H.check(kind .. " 右缘进入跳跳查询框时停步", pogo.pogo_paused)
+end
+do
+	local w = H.world({ scene = "Day", pre = { { id = "Cabbagepult", col = 5, row = 3 } } })
+	local plant = w:plant_at(5, 3)
+	local ux, uy = w.board.cw / 1.35, w.board.ch / w.board:unity_row_height()
+	local pole = z(w, "PolevaulterZombie", 3, 6)
+	local row = { n = 1, plant }
+	-- 起跳框左缘只够到副框，不能拿主框更低的底边拼出一次接触。
+	pole.x = plant.x + 1.432 * ux
+	pole.y = plant.y + 2.105 * uy
+	H.check("横向只碰副框、纵向只碰主框时继续助跑", not w:try_pole_jump(pole, row))
+	pole.y = plant.y - 0.70 * uy
+	H.check("撑杆高过投手主框但触及副框时起跳", w:try_pole_jump(pole, row))
+end
 do
 	local w = H.world({ scene = "Day", pre = {
 		{ id = "WallNut", col = 6, row = 3 },
