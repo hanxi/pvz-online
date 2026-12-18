@@ -123,6 +123,10 @@ tools/dev.sh web            # 等价 tools/run_web.sh --dev：改完存盘刷浏
 所以 macOS 的 Mach-O 与容器里的 Linux 产物不会互相污染；
 `make dev-clean` / `make dev-down` 清理镜像与残留容器。
 
+需要核对融合版 4.1 的原版表现时，Linux x86_64 上可复用开发镜像运行
+`tools/run_apk_avd.sh`。它从 `tmp/pvz4.1.apk` 安装到临时 Android 11 模拟器，
+ADB 在容器里运行。所需空间、截图命令与实测限制见 [Docker 模拟器复查](docs/fusion-4.1-numbers.md#docker-模拟器复查)。
+
 ## 已实现
 
 - **冒险模式**共 45 关，从主菜单可接续进度。新档可带豌豆射手和向日葵，最多选 10 张卡，副卡按两倍价格结算，主副卡各自冷却。

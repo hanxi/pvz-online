@@ -83,6 +83,7 @@
 ## 运行与验收
 
 - 本机运行 `./run.sh` 后从主菜单选择「冒险模式」。Web 可用 `tools/run_web.sh` 启动，再从 `http://localhost:8090` 进入同一入口。 [启动说明](../README.md#快速开始)
+- 无宿主 ADB 时，在 Linux x86_64 上用 `PVZ_AVD_GPU=swangle tools/run_apk_avd.sh` 启动隔离的 Android 11 新档实例。无 KVM 的实测已进冒险第 1 关，核对了初始阳光、主副卡价格、自然加阳光和向日葵教学的出怪条件。 [Docker 模拟器复查](fusion-4.1-numbers.md#docker-模拟器复查)
 - 交付前运行 `make verify`。`tests/scenes.lua` 从实际选卡或传送带入口推进前两个周目，共 90 次通关，检查领奖、读档和第三周目接续。`make verify-levels` 另对 297 张挑战及自定义 IZ 地图做 1800 tick 冒烟测试。 [场景回归](../tests/scenes.lua) · [地图冒烟测试](../tests/levels.lua)
 - 濒死相关的定向检查见一次性效果、弹道和交互测试。设置回归同时检查中英文 Wiki 致谢、完整地址和点击跳转。 [一次性效果](../tests/mechanics_instant.lua) · [弹道](../tests/mechanics_projectiles.lua) · [交互](../tests/interaction.lua) · [Wiki 致谢](https://wiki.biligame.com/pvzrh)
 

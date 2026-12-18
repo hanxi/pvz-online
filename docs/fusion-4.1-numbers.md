@@ -20,6 +20,33 @@
 - 把 `hw.gltransport` 改为 `asg`，通过 ADB 启动参数请求 `-force-vulkan`。宿主日志显示 Unity 创建后销毁 Vulkan 实例，客体随后仍记录了 GLES 初始化和帧统计。多次截图依旧全黑，未能操作主菜单。
 - 另用 API 34 Google APIs x86_64 临时实例测试 `swangle`，宿主报告 ANGLE 经 SwiftShader 提供 GLES 3.1。APK 安装成功，首次启动记录 `IL2CPP JNI_OnLoad` 后进程收到信号 9，回到桌面。以 `-force-gles30` 重启进入前台后，宿主两次报告 QEMU 主循环约 18–19 秒没有响应，之后模拟器因段错误退出。本次未取得对局数据，退出原因仍待确认。
 
+### Docker 模拟器复查
+
+在 Linux x86_64 仓库根目录使用本地 `tmp/pvz4.1.apk`。宿主需要 Docker、`curl`、`unzip` 和 `sha256sum`。ADB 和无窗口模拟器都在容器内运行。宿主用户可以读写 `/dev/kvm` 时会把该设备传给容器并启用硬件加速，其余情况使用纯软件模拟。
+
+```sh
+make dev-build           # 已有 pvz-dev:local 时跳过
+PVZ_AVD_GPU=swangle tools/run_apk_avd.sh
+```
+
+脚本从 Google 下载并校验 Linux 版 Emulator 37.3.10、Platform Tools 37.0.3 和 API 30 Google APIs x86_64 r16。下载约 1.8 GB，建议预留 10 GB 空间。已有完整 Linux SDK 时可设 `ANDROID_SDK_ROOT`，脚本会将其中的 `emulator/`、`platform-tools/` 和 `system-images/android-30/google_apis/x86_64/` 复制到临时目录。用 `DEV_IMAGE` 可指定已有的开发镜像。
+
+容器禁用外网，SDK 和 APK 的临时副本只读挂载。脚本在传输前后都检查 `sys.boot_completed`、存储和包管理服务，安装中途服务重启会再试一次。安装后解锁屏幕，等待 `cmd package resolve-activity` 找到入口，再请求以 `-force-gles30` 启动 Unity 并输出日志。可用 `bash tests/apk_avd.sh` 在本地开发镜像中离线测试安装重试、不可恢复错误、入口未就绪、启动报错但返回码为零和临时目录清理，测试使用模拟的 ADB 响应。
+
+另开终端复制脚本打印的 `docker exec` 命令即可查看设备、截屏或录制 30 秒 WebM。用 `exec-out screencap -p` 取得 Android 当前方向的画面。在横屏截图上确定坐标后，把查看设备命令末尾的 `devices` 换成 `shell input tap X Y` 即可点击。Android 系统卡顿时可以用 `emu screenrecord` 直接从模拟器取帧，图片方向可能与游戏界面相差 90 度。
+
+录制文件位于脚本打印的 `tmp/agent-*/state/` 下。按 Ctrl+C 会删除容器、临时存档、截图、录像和本次下载的 SDK。软件模拟时系统和游戏都可能要等几分钟，勿用宿主计时推算游戏内的起跳帧。
+
+本机没有 `/dev/kvm`。默认软件时钟下，Android 桌面反复无响应，传包期间出现过 `Can't find service: package`，安装期间出现过 `Broken pipe`。试用多线程 TCG 时，日志明确记录 Android 主线程阻塞触发系统服务重启。软件路径改用两个虚拟 CPU、360 × 640、SwiftShader 和 `-qemu -icount shift=0,sleep=off`，让虚拟时钟按执行的指令数推进。全新实例约 9 分钟后开始传包，620177229 字节的 APK 传输用时 131 秒。另一个保留了已传 APK 的实例上，`pm install -r` 用时 20 分 14 秒，返回 `Success`。这些耗时均为宿主上的单次观测。
+
+`dumpsys package` 确认版本 4.1 和主 ABI `arm64-v8a`，`dumpsys activity activities` 确认 `UnityPlayerActivity` 在前台。应用日志记录 `ndk_translation` 0.2.2 初始化了 AArch64 转译，随后出现 `IL2CPP JNI_OnLoad` 和 Unity `2022.3.62f1c1` 的 Release、IL2CPP、ARM64 信息。恢复已安装的实例后，首次启动出现过 `Error type 3`，等包管理器能解析入口后重试成功。日志先后报不支持 ES 3.2、3.1，最终创建了 ES 3.0 上下文。从成功发出启动请求到首次截到 Unity 标志，宿主经过约 11 分钟。此处没有实测 KVM 分支。
+
+随后从空白 AVD 实测了脚本的完整安装与启动流程。容器传包用时约 3 分 20 秒，包管理器约 17 分钟后返回 `Success`。脚本解析到入口并拉起 Activity，日志出现 `IL2CPP JNI_OnLoad`。默认 SwiftShader 路径启动游戏后约 26 分钟显示 4.1 更新公告，此时容器用量约 15.2 GiB。
+
+第一次显示 Unity 标志后，QEMU 触及该临时容器的 8 GiB 上限，被宿主终止。保留安装、提高容器内存上限，再用上方命令选择 ANGLE + SwiftShader，客体成功创建 OpenGL ES 3.1 上下文。启动后约 33 分钟显示 4.1 更新公告。关闭公告可以进入主菜单和冒险第 1 关。跑到棋盘时，容器的内存用量约为 19.5 GiB，Android 客体的配置为 3 GiB。脚本沿用 Docker 的内存限制，省略 `PVZ_AVD_GPU` 时使用 `swiftshader_indirect`。
+
+ANGLE 实例的冒险 1-1 新档显示难度 2。选卡栏和棋盘开局都是 500 阳光。选择豌豆射手、向日葵后，主卡分别显示 100、50，选卡表里的同类副卡显示 200、100。棋盘无输入时阳光先后自动升到 525、550，界面提示「请先种下一株向日葵」，敌人计数为 0。Lua 同条件得到相同的起始值、卡价、阳光增量和出怪等待。软件模拟的墙钟耗时只用于记录启动，不参与游戏帧的对齐。
+
 ### Windows MuMu 复查
 
 通过 SSH 在 Windows 10 的 MuMu 6.8.8.0 新建 `PVZ 4.1 Test` 实例，使用 Android 15 x86_64。原有实例装的是 4.0.5，4.1 单独安装。Windows 端 APK 的 SHA-256 与本机一致。ADB 报告安装成功，`dumpsys package` 确认 `versionName=4.1`、`primaryCpuAbi=arm64-v8a`。Unity 日志确认 IL2CPP 已启动，MuMu 使用 `libnb.so` 转译。
