@@ -227,7 +227,8 @@ COPY assets/portraits/client/plants/GatlingPea.png art/gatling.png
 COPY assets/portraits/client/zombies/BucketZombie.png art/bucket.png
 COPY assets/portraits/client/zombies/NormalZombie.png art/zombie.png
 COPY --from=site /src/platform/web/dist/ ./play/
-RUN sed '/^\/[^*]/s|^/|/play/|' play/_headers > _headers && unlink play/_headers
+# 隔离头覆盖全站，试玩页和资源路径随产物迁到 /play/。
+RUN sed '/^\/\*/!s|^/|/play/|' play/_headers > _headers && unlink play/_headers
 
 FROM scratch AS web-dist
 COPY --from=official-site /out/ /

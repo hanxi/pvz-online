@@ -65,7 +65,7 @@ tools/run_web.sh --dev           # 开发模式
 `build/dev/html`，再把工作区的 `src/`、`gen/`、`build/atlas`、`build/audio`、
 `build/fonts`、`main.game`、`assets/audio` 挂进容器。改完存盘刷浏览器；
 `--watch` 在新增/删除文件时重算清单。清单由 `tools/web_root.py` 现场生成，
-口径对齐 `prepare-runtime.mjs`。工作区文件走 ETag，缺少的产物从镜像中读取版本化 URL。
+口径对齐 `prepare-runtime.mjs`。工作区文件每次重新读取，缺少的产物从镜像中读取版本化 URL。
 改站点壳本身要重建镜像。
 
 ## 移动端与超采样
@@ -102,8 +102,8 @@ Cross-Origin-Resource-Policy: same-origin
 
 `.lua` / `.dl` 默认落 `application/octet-stream`，多数托管不压缩；
 `_headers` 里把 `/game/content/text/` 标成 `text/plain`，nginx 对
-`application/octet-stream` 与 `application/wasm` 启用 gzip。清单走 ETag，
-带哈希的游戏和运行时文件走一年 `immutable`。
+`application/octet-stream` 与 `application/wasm` 启用 gzip。Cloudflare 和 nginx 的试玩页与游戏清单
+使用 `Cache-Control: no-store`。带哈希的站点脚本、样式、游戏文件和运行时走一年 `immutable`。
 换托管后自检：
 
 ```sh

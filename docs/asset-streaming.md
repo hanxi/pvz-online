@@ -125,8 +125,8 @@ Web 端的开关分两类：
   读不到就降级，不让玩家等到 60s。
 - 就绪判定只看「文件在不在 MEMFS」，不额外造协议。
 - `urls` 把游戏内路径映射到按文件内容版本化的 HTTP URL，运行时目录整组版本化供
-  Worker 同目录加载。Docker 和 Cloudflare 给版本化链接设置一年 `immutable`，清单走
-  ETag 协商。`--dev` 继续读取工作区的同名路径，缺少的产物通过清单使用镜像内的版本化 URL。
+  Worker 同目录加载。Docker 和 Cloudflare 给版本化链接设置一年 `immutable`，试玩页和游戏清单
+  设置 `no-store`。`--dev` 每次读取工作区的同名路径，缺少的产物通过清单使用镜像内的版本化 URL。
 
 ## 本地构建与传输量
 

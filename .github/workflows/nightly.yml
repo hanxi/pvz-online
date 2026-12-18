@@ -91,10 +91,13 @@ jobs:
           done
           test "$live" = "$GITHUB_SHA"
           curl -fsS "$site/" -o /dev/null
-          curl -fsSI "$site/play/" > "$RUNNER_TEMP/play-headers.txt"
+          curl -fsS "$site/play/" -D "$RUNNER_TEMP/play-headers.txt" -o /dev/null
           grep -Eiq '^cross-origin-opener-policy: same-origin' "$RUNNER_TEMP/play-headers.txt"
           grep -Eiq '^cross-origin-embedder-policy: require-corp' "$RUNNER_TEMP/play-headers.txt"
-          curl -fsS "$site/play/game/manifest.json" -o /dev/null
+          grep -Eiq '^cache-control:[[:space:]]*no-store[[:space:]]*$' "$RUNNER_TEMP/play-headers.txt"
+          curl -fsS "$site/play/game/manifest.json" -D "$RUNNER_TEMP/manifest-headers.txt" -o "$RUNNER_TEMP/live-manifest.json"
+          grep -Eiq '^cache-control:[[:space:]]*no-store[[:space:]]*$' "$RUNNER_TEMP/manifest-headers.txt"
+          cmp website/dist/play/game/manifest.json "$RUNNER_TEMP/live-manifest.json"
           printf '[官网与在线试玩](%s/)\n' "$site" >> "$GITHUB_STEP_SUMMARY"
 
   desktop:

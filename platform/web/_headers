@@ -24,6 +24,15 @@
 /runtime/:version/*
   Cache-Control: public, max-age=31536000, immutable
 
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # ── 3. 可变入口 ────────────────────────────────────────────────────
+/
+  Cache-Control: no-store
+
+/index.html
+  Cache-Control: no-store
+
 /game/manifest.json
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-store

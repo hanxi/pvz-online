@@ -217,7 +217,8 @@ function requestQuit(): void {
 }
 
 async function readManifest(): Promise<Manifest> {
-  const response = await fetch(new URL('game/manifest.json', base), { credentials: 'omit' })
+  // 固定 URL 每次启动都重新获取，避免旧清单指向上一次部署的文件。
+  const response = await fetch(new URL('game/manifest.json', base), { cache: 'no-store', credentials: 'omit' })
   if (!response.ok) {
     throw new Error(`game/manifest.json: HTTP ${response.status}（先跑 pnpm run prepare:runtime）`)
   }
