@@ -44,6 +44,63 @@ CLASS_TRANSFORM = 4
 
 # 关卡 id -> APK 里 Animator prefab 的根节点名。全部人工对照 wiki 立绘核对过。
 ANIMATED = [
+    # 诸神：进化的图鉴植物/领袖（不在 297 关闭包里，但阶段可直接抽取）
+    ("AbyssSwordStar", "AbyssSwordStarPrefab"),
+    ("BambooDragon", "BambooDragonPrefab"),
+    ("BigChomper", "BigChomperPrefab"),
+    ("BlackHoleTorch", "BlackHoleTorchPrefab"),
+    ("CattailLour", "CattailLourPrefab"),
+    ("DoomCactus", "DoomCactusPrefab"),
+    ("DoomSniper", "DoomSniperPrefab"),
+    ("FireSniper", "FireSniperPrefab"),
+    # APK 没有独立 Firecracker prefab；烈焰爆竹沿用樱桃辣椒的静态姿势。
+    ("Firecracker", "CherryJalapenoPrefab"),
+    ("GoldMelon", "GoldMelonPrefab"),
+    ("HypnoEmperor", "HypnoEmperorPrefab"),
+    ("LanternUmbrella", "LanternUmbrellaleafPrefab"),
+    ("LaserUmbrella", "LaserUmbrellaPrefab"),
+    ("LotusBamboo", "LotusBambooPrefab"),
+    ("MagicSnowPea2", "MagicSnowPrefab"),
+    ("NuclearSquash", "NuclearSquashPrefab"),
+    ("ObsidianSpike", "ObsidianSpikePrefab"),
+    ("SilverMelon", "SilverMelonPrefab"),
+    ("SniperPea", "SniperPeaPrefab"),
+    ("SpruceShooter", "SpruceShooterPrefab"),
+    ("SuperGatlingGloom", "SuperGatlingGloomPrefab"),
+    ("SuperStar", "SuperStarPrefab"),
+    ("SuperThreePeater_sp", "SuperThreePeater_spPrefab"),
+    ("SwordStar", "SwordStarPrefab"),
+    ("UltimateBamboo", "UltimateBambooPrefab"),
+    ("UltimateBigChomper", "UltimateBigChomperPrefab"),
+    ("UltimateBigSniper", "UltimateBigSniperPrefab"),
+    ("UltimateBlover", "UltimateBloverPrefab"),
+    # 究极太阳神卷心菜在 APK 里叫 SolarCabbage。
+    ("UltimateCabbage", "SolarCabbagePrefab"),
+    ("UltimateCabbageCannon", "UltimateCabbageCannonPrefab"),
+    ("UltimateCorn", "UltimateCornPrefab"),
+    ("UltimateDoomScaredy", "UltimateDoomScaredPrefab"),
+    ("UltimateHelmetGatling", "UltimateHelmetGatlingPrefab"),
+    ("UltimateHypnoDoom", "UltimateHypnoDoomPrefab"),
+    ("UltimateJalaGatling", "UltimateJalaGatlingPrefab"),
+    ("UltimateLanternSplit", "UltimateLanternSplitPrefab"),
+    ("UltimateMelon", "UltimateMelonPrefab"),
+    ("UltimateMinigun", "UltimateMinigunPrefab"),
+    ("UltimatePoisonFume", "UltimatePoisonFumePrefab"),
+    ("UltimateSniperGatling", "UltimateSniperGatlingPrefab"),
+    ("UltimateSpring", "UltimateSpringPrefab"),
+    ("UltimateSpruce", "UltimateSprucePrefab"),
+    ("UltimateStar", "UltimateStarPrefab"),
+    ("UltimateStarTorch", "UltimateStarTorchPrefab"),
+    # APK 拼写少一个 t（UlimateWinterMelonPrefab）。
+    ("UltimateWinterMelon", "UlimateWinterMelonPrefab"),
+    ("HorseBoss", "HorseBoss"),
+    ("UltimateHorse2", "UltimateHorse2"),
+    ("ZombieBoss", "ZombieBoss"),
+    ("FootballBoss", "FootballBoss"),
+    ("JacksonDriverBoss", "JacksonDriverBoss"),
+    ("SnowBoss", "PetSnowBoss"),
+    ("DrownBoss", "UltimateFootballDrownBoss"),
+    ("UltimateFootballDrownBoss", "UltimateFootballDrownBoss"),
     ("BlowerPumpkin", "BloverPumpkinPrefab"),
     ("LaternMagnet", "LanternMagnetPrefab"),
     ("SqusahPumpkin", "SquashPumpkinPrefab"),
@@ -91,6 +148,9 @@ REPAIRS = [
     ("Melonpult", "MelonpultPrefab", 46179),
     ("UltimateSunNut", "UltimateSunNutPrefab", 44245),
     ("Pumpkin", "PumpkinPrefab", 64037),
+    # 火爆机枪 / 究极机枪炮台有同名变体（多根 prefab）：取红橙火色与无帽本体。
+    ("JalaGatling", "GatlingPeaPrefab", 39502),
+    ("UltimateBigGatling", "UltimateBigGatlingPrefab", 45267),
 ]
 
 # 显隐由客户端 C# 控制的部件：动画只动 transform 或换图，不动 m_IsActive，所以照抄
@@ -109,6 +169,17 @@ MASK_ON_CLIPS = ("idle_water",)
 
 KIND = {"plants": "plants", "zombies": "zombies", "props": "props"}
 ZOMBIE_HINT = ("Zombie", "Gargantuar", "Imp", "Pol", "Polevault", "Football")
+# 名字里不带 Zombie 的领袖僵尸。
+ZOMBIE_ENTITIES = {
+    "HorseBoss", "UltimateHorse2", "ZombieBoss", "ZombieBoss2", "FootballBoss",
+    "JacksonDriverBoss", "SnowBoss", "DrownBoss", "UltimateFootballDrownBoss",
+}
+
+
+def entity_kind(entity):
+    if entity in ZOMBIE_ENTITIES or any(k in entity for k in ZOMBIE_HINT):
+        return "zombies"
+    return "plants"
 
 
 def crc32(text):
@@ -618,8 +689,7 @@ def main():
             with open(os.path.join(RIGS, entity + ".json"), "w", encoding="utf-8") as fh:
                 json.dump(rig, fh, ensure_ascii=False)
             new_parts += write_parts(ex, used_sprites(rig), index)
-            kind = "zombies" if any(k in entity for k in ZOMBIE_HINT) else "plants"
-            manifest.setdefault(kind, {})[entity] = entity
+            manifest.setdefault(entity_kind(entity), {})[entity] = entity
         done.append(entity)
 
     for entity, go_name in REST_ONLY:
@@ -687,8 +757,7 @@ def main():
             with open(os.path.join(RIGS, entity + ".json"), "w", encoding="utf-8") as fh:
                 json.dump(rig, fh, ensure_ascii=False)
             new_parts += write_parts(ex, used_sprites(rig), index)
-            kind = "zombies" if any(k in entity for k in ZOMBIE_HINT) else "plants"
-            manifest.setdefault(kind, {})[entity] = entity
+            manifest.setdefault(entity_kind(entity), {})[entity] = entity
         done.append(entity)
 
     if args.write and done:

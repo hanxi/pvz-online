@@ -450,24 +450,47 @@ function Actors:update(world, dt)
 		local actor = self:zombie_actor(zombie)
 		if actor then
 			actor.entity = zombie
+			local base_overrides
 			if zombie.machine_type then
-				actor.rig.sprite_overrides = machine_palette(zombie.machine_type, zombie.hp, zombie.max_hp)
+				base_overrides = machine_palette(zombie.machine_type, zombie.hp, zombie.max_hp)
 			elseif Rules.throwing_gargantuars[zombie.kind] then
-				actor.rig.sprite_overrides = zombie.imp_thrown and HIDE_CARRIED_IMP or nil
+				base_overrides = zombie.imp_thrown and HIDE_CARRIED_IMP or nil
 			elseif zombie.kind == "KirovZombie" then
-				actor.rig.sprite_overrides = zombie.kirov_reload_left and HIDE_KIROV_BOMB or nil
+				base_overrides = zombie.kirov_reload_left and HIDE_KIROV_BOMB or nil
 			elseif zombie.kind == "MinerZombie" then
-				actor.rig.sprite_overrides = not zombie.metal and HIDE_MINER_PICKAXE or nil
+				base_overrides = not zombie.metal and HIDE_MINER_PICKAXE or nil
 			elseif Rules.magnet_tool_items[zombie.kind] == "jackbox" then
-				actor.rig.sprite_overrides = not zombie.metal and HIDE_JACKBOX or nil
+				base_overrides = not zombie.metal and HIDE_JACKBOX or nil
 			elseif zombie.kind == "IronGargantuar" then
 				local damaged = not zombie.metal or zombie.hp * 3 <= zombie.max_hp * 2
-				actor.rig.sprite_overrides = damaged and IRON_GARGANTUAR_DAMAGED or IRON_GARGANTUAR_INTACT
+				base_overrides = damaged and IRON_GARGANTUAR_DAMAGED or IRON_GARGANTUAR_INTACT
 			elseif Rules.magnet_second_items[zombie.kind] == "door" then
-				actor.rig.sprite_overrides = zombie.armor2_hp == 0 and HIDE_DOOR or nil
+				base_overrides = zombie.armor2_hp == 0 and HIDE_DOOR or nil
 			elseif zombie.kind == "FootballZombie" then
-				actor.rig.sprite_overrides = zombie.armor_hp == 0 and HIDE_FOOTBALL_HELMET or nil
+				base_overrides = zombie.armor_hp == 0 and HIDE_FOOTBALL_HELMET or nil
 			end
+			-- 掉臂是状态标记：隐藏外臂下段与手掌，外臂上段换成骨茬贴图。
+			-- 它可能与上面的道具隐藏/配色同时生效（如失去铁门后再掉臂），需要合并覆盖表。
+			local arm_loss = zombie.lose_hand and actor.rig.data.arm_loss or nil
+			local arm_replace = arm_loss and next(arm_loss.replace) and arm_loss.replace or nil
+			if arm_replace then
+				if base_overrides then
+					local merged = {}
+					for sid, value in pairs(base_overrides) do
+						merged[sid] = value
+					end
+					for sid, value in pairs(arm_replace) do
+						merged[sid] = value
+					end
+					actor.rig.sprite_overrides = merged
+				else
+					actor.rig.sprite_overrides = arm_replace
+				end
+			else
+				actor.rig.sprite_overrides = base_overrides
+			end
+			local hide = arm_loss and arm_loss.hide
+			actor.rig.hidden_parts = hide and next(hide) and hide or nil
 			local state, once = Actors.state_for(zombie, actor.rig)
 			if zombie.state ~= "die" then
 				if zombie.balloon_fall_left and actor.rig:has_state("fall") then

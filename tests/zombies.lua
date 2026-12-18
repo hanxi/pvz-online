@@ -1057,6 +1057,31 @@ do
 	check("爆炸连锁同一帧移除多株后能继续运行", z.state == "die" and #world.plants == 0)
 end
 
+do
+	-- 掉臂：本体严格低于三分之二、且二类护甲为空时触发一次。
+	local w = world_for({ board = Board.of("Day") })
+	local z = w:spawn_zombie("NormalZombie", 1)
+	w:damage_lob_target({ kind = "cabbage", dmg = 90 }, z)
+	check("本体恰为三分之二时不触发掉臂", z.hp == 180 and not z.lose_hand)
+	w:damage_lob_target({ kind = "cabbage", dmg = 1 }, z)
+	check("本体低于三分之二时触发掉臂", z.hp == 179 and z.lose_hand == true)
+	z.hp = 270
+	w:damage_lob_target({ kind = "cabbage", dmg = 1 }, z)
+	check("掉臂只触发一次并保持标记", z.hp == 269 and z.lose_hand == true)
+
+	local g = w:spawn_zombie("Gargantuar", 2)
+	w:damage_lob_target({ kind = "cabbage", dmg = 1001 }, g)
+	check("独立扣本体的巨人不触发掉臂", g.hp == 1999 and not g.lose_hand)
+
+	local d = w:spawn_zombie("DoorZombie", 3)
+	w:damage_lob_target({ kind = "cabbage", dmg = 100 }, d)
+	check("二类护甲还在时本体低于三分之二也不掉臂",
+		d.hp - d.armor_hp == 170 and d.armor2_hp > 0 and not d.lose_hand)
+	d.armor2_hp, d.armor_hp, d.hp = 0, 0, 170
+	w:damage_lob_target({ kind = "cabbage", dmg = 1 }, d)
+	check("失去二类护甲后本体低于三分之二触发掉臂", d.hp == 169 and d.lose_hand == true)
+end
+
 if failures > 0 then
 	print(("\nFAILED: %d"):format(failures))
 	os.exit(1)

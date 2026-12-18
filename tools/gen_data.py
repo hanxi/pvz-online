@@ -452,6 +452,202 @@ def gen_units():
     return wiki_by_unit
 
 
+
+def gen_god():
+    """「诸神：进化」静态数据：图鉴词条 / 升级边 / 路线 / 植物与领袖数值。"""
+    raw = load_json("data/client/shooting-almanac.json")
+    if raw is None:
+        return
+    roots = raw.get("roots") or []
+    plants = {}
+    edges = {}
+    for entry in raw.get("plants") or []:
+        name = entry.get("plant")
+        if not name:
+            continue
+        plants[name] = {
+            "configType": entry.get("configType"),
+            "buffs": entry.get("buffs") or [],
+        }
+        outs = []
+        for buff in entry.get("buffs") or []:
+            if buff.get("type") == "UpgradeBuff" and buff.get("name"):
+                if buff["name"] not in outs:
+                    outs.append(buff["name"])
+        if outs:
+            edges[name] = outs
+
+    # 从 20 个根节点枚举全部升级路线（2 段）并给出每条根的首条路线。
+    routes = []
+    preferred = {
+        "Peashooter": ["Peashooter", "CherryGatling", "UltimateGatling"],
+        "PotatoMine": ["PotatoMine", "PeaMine", "ThreeMine"],
+    }
+    first_routes = {}
+    for root in roots:
+        found = []
+        def dfs(path):
+            nxt = edges.get(path[-1]) or []
+            if not nxt:
+                found.append(list(path))
+                return
+            for n in nxt:
+                if n not in path:
+                    dfs(path + [n])
+        dfs([root])
+        routes.extend(found)
+        if root in preferred:
+            first_routes[root] = preferred[root]
+        elif found:
+            first_routes[root] = found[0]
+
+    # 数值：plant-stats 与 wiki 文本合并给 Units 投影，缺少 wiki 的用客户端中文名兜底。
+    client_plants = {
+        p.get("plantType"): p for p in (load_json("data/client/plant-stats.json") or {}).get("plants", [])
+        if p.get("plantType")
+    }
+    client_zombies = {
+        z.get("zombieType"): z for z in (load_json("data/client/zombie-stats.json") or {}).get("zombies", [])
+        if z.get("zombieType")
+    }
+    wiki_plants = {
+        p.get("id"): p for p in (load_json("data/pvzrh/4.1/plants.json") or {}).get("plants", [])
+        if p.get("id")
+    }
+    wiki_zombies = {
+        z.get("id"): z for z in (load_json("data/pvzrh/4.1/zombies.json") or {}).get("zombies", [])
+        if z.get("id")
+    }
+    aliases = load_json("tools/manifest/aliases.json") or {}
+    rigs, portraits, rig_manifest = art_index()
+
+    def resolve_god_art(kind, candidates):
+        alias_map = aliases.get(kind + "s") or {}
+        pnames = portraits[kind]
+        p_lower = {n.lower(): n for n in pnames}
+        p_norm = {norm_name(n): n for n in pnames}
+        rig_lower = {n.lower(): n for n in rigs}
+        rig_norm = {norm_name(n): n for n in rigs}
+        for uid in candidates:
+            if not uid:
+                continue
+            alias = alias_map.get(uid)
+            rig = rig_manifest[kind].get(uid)
+            if not rig:
+                for cand in (uid, alias):
+                    if not cand:
+                        continue
+                    if cand in rigs:
+                        rig = cand
+                    elif cand.lower() in rig_lower:
+                        rig = rig_lower[cand.lower()]
+                    elif norm_name(cand) in rig_norm:
+                        rig = rig_norm[norm_name(cand)]
+                    if rig:
+                        break
+            port = None
+            for cand in (uid, alias):
+                if not cand:
+                    continue
+                port = pnames and cand if cand in pnames else None
+                if not port:
+                    port = p_lower.get(cand.lower()) or p_norm.get(norm_name(cand))
+                if port:
+                    break
+            if rig or port:
+                return rig, port
+        return None, None
+
+    anti = {"Peashooter": "PeaShooter"}
+    plant_stats = {}
+    for name in plants.keys():
+        uid = anti.get(name, name)
+        cp = client_plants.get(name) or client_plants.get(uid) or {}
+        wp = wiki_plants.get(name) or wiki_plants.get(uid) or {}
+        art_rig, art_port = resolve_god_art("plant", (uid, name))
+        plant_stats[uid] = {
+            "id": uid,
+            "kind": "plant",
+            "name": pick(wp.get("name"), cp.get("name"), cp.get("notes"), uid),
+            "en": wp.get("en"),
+            "cost": pick(cp.get("cost"), wp.get("cost")),
+            "cd": pick(cp.get("cd"), wp.get("cooldown")),
+            "hp": pick(cp.get("maxHealth"), wp.get("hp")),
+            "dmg": pick(cp.get("attackDamage"), wp.get("attack")),
+            "interval": pick(cp.get("attackInterval"), wp.get("attackInterval")),
+            "produce": pick(cp.get("produceInterval"), wp.get("production")),
+            "layer": cp.get("layer"),
+            "bodySize": wp.get("bodySize"),
+            "categories": cp.get("categories") or [],
+            "planting": wp.get("planting") or [],
+            "kinds": wp.get("kinds") or [],
+            "tags": wp.get("tags") or [],
+            "fusionTier": wp.get("fusionTier"),
+            "desc": wp.get("desc") or cp.get("notes"),
+            "art": {"rig": art_rig, "portrait": art_port,
+                    "missing": not (art_rig or art_port)},
+            "levels": 0,
+        }
+    leader_ids = [
+        "HorseBoss", "UltimateHorse2", "ZombieBoss", "ZombieBoss2", "FootballBoss",
+        "JacksonDriverBoss", "SnowBoss", "DrownBoss", "UltimateFootballDrownBoss",
+    ]
+    fallback_zombies = {
+        "SnowBoss": {"name": "雪人僵王", "en": "SnowBoss", "hp": 90000},
+        "DrownBoss": {"name": "深海僵王", "en": "DrownBoss", "hp": 90000},
+        "UltimateHorse2": {"name": "黑橄榄机枪2", "en": "UltimateHorse2", "hp": 18000},
+    }
+    zombie_stats = {}
+    for uid in leader_ids:
+        cz = client_zombies.get(uid) or {}
+        wz = wiki_zombies.get(uid) or {}
+        fb = fallback_zombies.get(uid) or {}
+        art_rig, art_port = resolve_god_art("zombie", (uid,))
+        zombie_stats[uid] = {
+            "id": uid,
+            "kind": "zombie",
+            "name": pick(wz.get("name"), cz.get("name"), fb.get("name"), uid),
+            "en": pick(wz.get("en"), fb.get("en")),
+            "hp": pick(cz.get("maxHealth"), wz.get("hp"), fb.get("hp"), 90000),
+            "armor1": pick(cz.get("firstArmorHealth"), wz.get("armor1"), 0),
+            "armor2": pick(cz.get("secondArmorHealth"), wz.get("armor2"), 0),
+            "dmg": pick(cz.get("attackDamage"), wz.get("bite"), 50),
+            "speedCells": 0.08,
+            "bodySize": wz.get("bodySize") or "载具",
+            "categories": cz.get("categories") or ["BossZombies"],
+            "environment": wz.get("environment"),
+            "waterForm": cz.get("waterForm"),
+            "summonLevel": cz.get("summonLevel"),
+            "summonWeight": cz.get("summonWeight"),
+            "cost": cz.get("cost"),
+            "cd": cz.get("cd"),
+            "kinds": wz.get("kinds") or ["领袖僵尸"],
+            "tags": wz.get("tags") or [],
+            "fusionTier": wz.get("fusionTier"),
+            "desc": wz.get("desc") or cz.get("notes"),
+            "art": {"rig": art_rig, "portrait": art_port,
+                    "missing": not (art_rig or art_port)},
+            "levels": 0,
+        }
+
+    entries = raw.get("entries") or []
+    dump("god", {
+        "meta": {
+            "source": "data/client/shooting-almanac.json",
+            "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        },
+        "schemaVersion": raw.get("schemaVersion"),
+        "roots": roots,
+        "firstRoutes": first_routes,
+        "edges": edges,
+        "routes": routes,
+        "plants": plants,
+        "entries": entries,
+        "stats": {"plants": plant_stats, "zombies": zombie_stats},
+    }, "god: %d roots, %d plants, %d routes, %d entries" % (
+        len(roots), len(plants), len(routes), len(entries)))
+
+
 def gen_almanac(wiki_by_unit):
     """图鉴需要分类和配方索引，战斗数值与美术仍走现有单位表。"""
     fields = {
@@ -622,6 +818,7 @@ def main():
     print("gen_data:")
     gen_stages()
     gen_almanac(gen_units())
+    gen_god()
     gen_evolve()
     gen_goods()
     gen_menu_match()

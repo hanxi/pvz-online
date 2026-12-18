@@ -140,7 +140,7 @@ Web 端的开关分两类：
 | 选关首关（100093） | `cards`、`battle_00`、`battle_01`、`battle_04`、`battle_08` |
 | Chromium 首次停在菜单 | `/game/` 共 127 次请求，压缩后约 38MB |
 | Chromium 普通刷新 | `/game/` 只有清单访问网络 |
-| 图集总量 | 19 个包 / 21 页 / 约 336MB VRAM |
+| 图集总量 | 21 个包 / 23 页 / 约 368MB VRAM |
 
 ## 小包与其它端
 

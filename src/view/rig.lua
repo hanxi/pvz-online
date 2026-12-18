@@ -56,14 +56,15 @@ local function quant_scale(v)
 	return q > 0 and q or 1
 end
 
--- Unity 里父节点 m_IsActive=false 会隐藏整个子树，这里沿父链检查
-local function active_chain(parts, act, i)
-	if act[i] == false then
+-- Unity 里父节点 m_IsActive=false 会隐藏整个子树，这里沿父链检查；
+-- hidden 是运行时按部件下标隐藏（掉臂），与动画 active 通道独立，同样沿父链生效。
+local function active_chain(parts, act, hidden, i)
+	if act[i] == false or hidden and hidden[i] then
 		return false
 	end
 	local parent = parts[i].parent
 	if parent and parent > 0 and parent ~= i then
-		return active_chain(parts, act, parent)
+		return active_chain(parts, act, hidden, parent)
 	end
 	return true
 end
@@ -522,7 +523,7 @@ function Rig:draw(batch, x, y, scale, flip, anchor)
 		if self.sprite_overrides then
 			sid = self.sprite_overrides[sid] or sid
 		end
-		if sid and sid > 0 and p.w > 0 and active_chain(parts, act, i) then
+		if sid and sid > 0 and p.w > 0 and active_chain(parts, act, self.hidden_parts, i) then
 			local sprite_id = self.ids[sid]
 			if sprite_id then
 				drawn = drawn + 1

@@ -1096,7 +1096,40 @@ Rules.zombie_gift = {
 	contents = { "NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie", "PaperZombie", "FootballZombie" },
 }
 
--- 僵尸移动速度（px/s）= speedCells（格/秒）× 格宽，所以 6 行泳池与 IZ 窄格都能自动适配
+-- 4.1 新植物/诸神弹道：按植物指定专属子弹贴图与命中粒子；贴图在 assets/fx。
+Rules.shot_art = {
+	CherryGatling = "fx_projectiles_CherryBullet",
+	UltimateGatling = "fx_projectiles_CherryBullet",
+	UltimateMinigun = "fx_projectiles_CherryBullet",
+	JalaGatling = "fx_projectiles_FireBullet",
+	UltimateJalaGatling = "fx_projectiles_DragonBullet",
+	BambooDragon = "fx_projectiles_DragonBullet",
+	UltimateBamboo = "fx_projectiles_DragonBullet",
+	IronPuff = "fx_projectiles_IronBullet",
+	IFVIronPuff = "fx_projectiles_IronBullet",
+	DoomCactus = "fx_projectiles_DoomBullet",
+	DoomSniper = "fx_projectiles_DoomBullet",
+	ScaredyDoom = "fx_projectiles_DoomBullet",
+	UltimateDoomScaredy = "fx_projectiles_DoomBullet",
+	SuperStar = "fx_projectiles_SuperStarBullet",
+	UltimateStar = "fx_projectiles_UltimateStarBullet",
+	LanternSplit = "fx_projectiles_Projectile_lanternStar",
+	UltimateLanternSplit = "fx_projectiles_Projectile_lanternStar",
+	IFVStar = "fx_projectiles_Bullet_star_ifv",
+	SwordStar = "fx_projectiles_Bullet_star_holy",
+	AbyssSwordStar = "fx_projectiles_Bullet_star_holy",
+}
+Rules.shot_hit = {
+	CherryGatling = "cherry_splat", UltimateGatling = "cherry_splat", UltimateMinigun = "cherry_splat",
+	JalaGatling = "fire_splat", UltimateJalaGatling = "fire_splat", BambooDragon = "fire_splat",
+	IronPuff = "iron_splat", IFVIronPuff = "iron_splat",
+	DoomCactus = "doom_splat", DoomSniper = "doom_splat", ScaredyDoom = "doom_splat",
+	UltimateDoomScaredy = "doom_splat",
+	SuperStar = "star", UltimateStar = "star", LanternSplit = "star",
+	UltimateLanternSplit = "star", IFVStar = "star", SwordStar = "star", AbyssSwordStar = "star",
+}
+
+-- 僵尸移动速度（px/s）= speedCells（格/秒）× 格宽，所以 6 行泳池与 IZ 窄格都能 自动适配
 function Rules.zombie_speed(def, cell_width)
 	if def.speed then
 		return def.speed            -- 手写表（无 units 数据时）直接给 px/s

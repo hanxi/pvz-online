@@ -50,6 +50,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from arm_loss import arm_loss
 from assets_closure import card_entries
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -172,7 +173,7 @@ def content_height(rig, index):
     return max_y - min_y
 
 
-def rig_sprite_uses(rig, index, target_h):
+def rig_sprite_uses(rig, index, target_h, with_arm=False):
     """该骨架对每个 sprite 的「最坏屏占比」：sprite 像素 * 世界缩放 * 单位换算。"""
     world, parts = _rest_world(rig)
     height = content_height(rig, index) or 1.0
@@ -193,6 +194,13 @@ def rig_sprite_uses(rig, index, target_h):
                 sid = str(int(k.get("sprite") or 0))
                 if sid != "0" and sid in index:
                     uses.setdefault(sid, DPR_MAX)
+    # 掉臂要换上的骨茬上臂与原上臂同位置同缩放，直接沿用原上臂的屏占比。
+    arm = arm_loss(rig) if with_arm else None
+    if arm:
+        for old, new in arm["replace"].items():
+            sid = str(new)
+            if sid in index:
+                uses[sid] = max(uses.get(sid, 0.0), uses.get(str(old), DPR_MAX))
     return uses
 
 
@@ -212,7 +220,8 @@ def plan_parts(items, index, rig_src, verbose=True):
         rig = load_json(path)
         if not rig.get("parts"):
             continue
-        for sid, s in rig_sprite_uses(rig, index, TARGET_H.get(kind, 118)).items():
+        for sid, s in rig_sprite_uses(rig, index, TARGET_H.get(kind, 118),
+                                     with_arm=kind == "zombies").items():
             if s > uses.get(sid, 0.0):
                 uses[sid] = s
     dpr = {sid: quantize_dpr(s) for sid, s in uses.items()}
@@ -328,7 +337,7 @@ def part_items(entities, index, dpr, parts_src, sprite_dir=None):
     sprite_dir = Path(sprite_dir) if sprite_dir else (ASSETS / "anim-parts")
     kept = {}
     rig_sids = {}
-    for _kind, _key, rig_file in entities:
+    for kind, _key, rig_file in entities:
         rig = load_json(Path(parts_src) / (rig_file + ".json"))
         ids = set()
         for p in rig["parts"]:
@@ -340,6 +349,10 @@ def part_items(entities, index, dpr, parts_src, sprite_dir=None):
                     sid = str(int(k.get("sprite") or 0))
                     if sid != "0":
                         ids.add(sid)
+        arm = arm_loss(rig) if kind == "zombies" else None
+        if arm:
+            for sid in arm["replace"].values():
+                ids.add(str(sid))
         rig_sids[rig_file] = {sid for sid in ids if sid in index}
         for sid in ids:
             if sid not in index:

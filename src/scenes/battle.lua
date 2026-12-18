@@ -20,6 +20,7 @@ local Button = require "src.ui.button"
 local theme = require "src.ui.theme"
 local Day = require "src.modes.day"
 local Adventure = require "src.modes.adventure"
+local God = require "src.modes.god"
 local Actors = require "src.view.actors"
 local Hud = require "src.ui.hud"
 local assets = require "src.boot.assets"
@@ -148,6 +149,15 @@ local HIT_BURST = {
 		speed = 250, size = 25 },
 }
 HIT_BURST.butter = HIT_BURST.star       -- IL2CPP Bullet_butter.HitZombie → SetParticle(44 = StarSplat)
+-- 4.1 新植物弹种（APK Sprite / ParticleSystem）：樱桃弹命中 GreenCherrySplat；火爆/铁/毁灭弹各用同名精灵。
+HIT_BURST.cherry_splat = { art = { "fx_particles_CherrySplat" }, count = 6, life = 0.5,
+	speed = 250, size = 50 }
+HIT_BURST.fire_splat = { art = { "fx_particles_RedSplat_5", "fx_particles_RedSplat_6" },
+	count = 6, life = 0.5, speed = 250, size = 25 }
+HIT_BURST.iron_splat = { art = { "fx_projectiles_IronBullet" }, count = 6, life = 0.5,
+	speed = 250, size = 25 }
+HIT_BURST.doom_splat = { art = { "fx_particles_DoomShroom_Explosion_Top" }, count = 4, life = 0.4,
+	speed = 150, size = 50 }
 HIT_BURST.cabbage = HIT_BURST.pea       -- IL2CPP Bullet_cabbage.HitZombie → SetParticle(0 = PeaSplat)
 HIT_BURST.gold_cabbage = HIT_BURST.pea
 -- 以下几种客户端走 Bullet.HitZombie / ParticleManager 包装，静态反查拿不到枚举，
@@ -223,6 +233,10 @@ end
 -- App:activate 在 enter 之前调用；native / PVZ_STREAM=0 下返回 nil，行为不变。
 function M:preload(params)
 	local difficulty = tonumber(os.getenv("PVZ_DIFFICULTY"))
+	if params and params.god then
+		local level = God.plan(params.god)
+		return level and assets.level_need(nil, God.assets(level)) or nil
+	end
 	if params and params.adventure_stage then
 		local level = Adventure.plan(params.adventure_stage, Save.adventure_cleared(), params.picks,
 			Save.get("adventure_dave", true), difficulty)
@@ -243,11 +257,14 @@ function M:preload(params)
 end
 
 function M:restart(app)
-	app:switch("battle", self.adventure_params or { stage_id = self.stage_id, almanac_return = self.almanac_return })
+	app:switch("battle", self.god_params and { god = self.god_params }
+		or self.adventure_params or { stage_id = self.stage_id, almanac_return = self.almanac_return })
 end
 
 function M:back_to_stages(app)
-	if self.almanac_return then
+	if self.god_params then
+		app:switch "god_select"
+	elseif self.almanac_return then
 		app:switch("almanac", self.almanac_return)
 	elseif self.stage_id then
 		app:switch("level_select", { tab = self.level.kind == "customIZ" and 2 or 1 })
@@ -320,6 +337,13 @@ function M:enter(app, params)
 	self.stage_id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
 	self.almanac_return = params and params.almanac_return
 	self.adventure_stage = params and params.adventure_stage
+	self.god_params = params and params.god
+	if self.god_params then
+		self.stage_id = nil
+		self.adventure_stage = nil
+		self.level = God.plan(self.god_params)
+		self.level.name = i18n.t "god.title"
+	end
 	self.adventure_next, self.adventure_rewards, self.adventure_claim, self.adventure_save_failed = nil, nil, nil, nil
 	if self.adventure_stage then
 		self.stage_id = nil
@@ -461,6 +485,9 @@ function M:enter(app, params)
 	self.overlay = quad.quad(config.design.w, config.design.h, 0x993a1b0c)
 	local px, py = panel_pos()
 	self.panel = theme.card(px, py, PANEL_W, PANEL_H)
+	if self.world.god then
+		self.god_panel = theme.card(1280, 142, 560, 148, 0xcc3a1b0c, 18)
+	end
 
 	-- 铲子/手套光标：正式切片由 battle_00 预载保证；缺图就是资源事故，不再画自绘替代品。
 
@@ -1023,7 +1050,7 @@ local function draw_projectiles(self, batch, world)
 			batch:layer()
 			goto next_projectile
 		end
-		local name = PROJ_ART[p.kind] or PROJ_ART.pea
+		local name = p.art or PROJ_ART[p.kind] or PROJ_ART.pea
 		local icon = sprites.get(name)
 		local iw, ih = sprites.size(name)
 		if icon and iw > 0 and ih > 0 then
@@ -1536,6 +1563,15 @@ end
 function M:fx_from_event(ev)
 	if ev.type == "plant_crushed" then
 		self.actors:add_crushed(ev)
+	elseif ev.type == "god_plane" then
+		self.board = self.world.board
+		self.scene = Scenes.get(ev.scene)
+		self.bg_name = "bg_" .. tostring(ev.scene or "Day")
+		toast(self, ("进入第 %d 位面"):format(ev.plane))
+	elseif ev.type == "god_boss" then
+		toast(self, "领袖来袭：" .. tostring(ev.kind))
+	elseif ev.type == "god_finish" then
+		if ev.outcome == "win" then toast(self, ("胜利！获得 %d 诸神币"):format(ev.coins or 0)) end
 	elseif ev.type == "shoot" then
 		self:spawn_fx("muzzle", ev.x, ev.y, 1.0)
 	elseif ev.type == "lantern_laser" then
@@ -1629,8 +1665,161 @@ local function draw_tips(self, batch)
 	text.draw(batch, 7, footer, TIP_X, TIP_Y + TIP_H - 54, TIP_W, 34, c.text_dim)
 end
 
+local function god_plant_label(name)
+	local st = God.plant_stat(name)
+	return (st and st.name) or name
+end
+
+local function god_menu_layout(self)
+	local menu = self.world.god.menu
+	local opts = menu and menu.options or {}
+	local count = math.max(1, #opts)
+	local box_w = 1240
+	local row_h = 104
+	local box_h = math.min(920, 190 + count * row_h + 86)
+	local box_x = (config.design.w - box_w) / 2
+	local box_y = math.max(60, (config.design.h - box_h) / 2)
+	local top = box_y + 118
+	local rows = {}
+	for i = 1, #opts do
+		rows[i] = { x = box_x + 30, y = top + (i - 1) * row_h, w = box_w - 60, h = row_h - 14 }
+	end
+	local refresh = { x = box_x + box_w - 330, y = box_y + box_h - 70, w = 280, h = 52 }
+	return { box_x = box_x, box_y = box_y, box_w = box_w, box_h = box_h,
+		rows = rows, refresh = refresh }
+end
+
+local function god_cmd(self, cmd)
+	local ok, reason = Host.apply_cmd(self.world, cmd)
+	if not ok and type(reason) == "string" then
+		toast(self, reason)
+	end
+	return ok, reason
+end
+
+local function god_menu_click(self, x, y)
+	local god = self.world.god
+	local menu = god and god.menu
+	if not menu then return false end
+	local L = god_menu_layout(self)
+	for i, row in ipairs(L.rows) do
+		if x >= row.x and x <= row.x + row.w and y >= row.y and y <= row.y + row.h then
+			if menu.kind == "recruit" then
+				god_cmd(self, { k = "god_recruit", index = i })
+			else
+				god_cmd(self, { k = "god_choose", index = i })
+			end
+			audio.play "select"
+			return true
+		end
+	end
+	local r = L.refresh
+	if menu.can_refresh ~= false and x >= r.x and x <= r.x + r.w and y >= r.y and y <= r.y + r.h then
+		local ok = god_cmd(self, { k = "god_refresh" })
+		audio.play(ok and "select" or "error")
+		return true
+	end
+	return true
+end
+
+local function draw_god_hud(self, batch)
+	local god = self.world.god
+	if not god or not self.god_panel then return end
+	self.god_panel.draw(batch)
+	local px, py = 1300, 154
+	text.draw(batch, 3, ("第 %d 位面 · 第 %d / 100 波"):format(god.plane, god.wave),
+		px, py, 520, 32, 0xfffff0c8, "l")
+	text.draw(batch, 2, ("幸运 %d   敌人 %d   植物 %d/5"):format(
+		math.floor(god.luck), self.world:alive_zombies(), god:owned_count()),
+		px, py + 36, 520, 28, 0xfff0e0c0, "l")
+	text.draw(batch, 2, ("累计护盾 %d   标准复活 %.1fs"):format(
+		god.shield_total, god.standard_ms / 1000), px, py + 64, 520, 28, 0xfff0e0c0, "l")
+	local fire
+	if god.fire_level > 0 then
+		fire = ("业火 Lv%d %s"):format(god.fire_level,
+			god.fire_cd <= 0 and "就绪" or ("%.1fs"):format(god.fire_cd))
+	else
+		fire = "业火未获得"
+	end
+	text.draw(batch, 2, fire, px, py + 92, 520, 28, 0xfff0e0c0, "l")
+	for _, p in ipairs(self.world.plants) do
+		if p.god_slot and not p._removed then
+			local x = p.x
+			local y = self.board:screen_y(p.x, p.y)
+			local label = ("%d/%d"):format(math.ceil(p.hp), math.floor(p.max_hp))
+			if (p.shield or 0) > 0 then
+				label = label .. ("+%d"):format(math.floor(p.shield))
+			end
+			text.draw(batch, 1, label, x - 90, y - self.board.ch * 1.18, 180, 22, 0xffffffff)
+		end
+	end
+end
+
+local function draw_god_menu(self, batch, t)
+	local god = self.world.god
+	local menu = god and god.menu
+	if not menu then return end
+	local L = god_menu_layout(self)
+	local c = theme.colors
+	batch:add(self.overlay, 0, 0)
+	theme.card(L.box_x - 10, L.box_y, L.box_w + 20, L.box_h, 0xfff4e8c8, 22).draw(batch)
+	local title = "诸神的奖励"
+	local hint = ("幸运 %d · 还可刷新 %d 次"):format(math.floor(god.luck), menu.refresh or 0)
+	if menu.reason == "lucky" then
+		title = "幸运奖励"
+		hint = "独立炼狱额外窗口 · 刷新 0"
+	elseif menu.kind == "recruit" then
+		title = "获得新植物"
+		hint = "从已解锁的可选植物中选一个 · 刷新 0"
+	elseif menu.kind == "expert" then
+		title = "专家邀请"
+		hint = ("幸运 %d · 还可刷新 %d 次"):format(math.floor(god.luck), menu.refresh or 0)
+	end
+	text.draw(batch, 5, title, L.box_x + 30, L.box_y + 22, L.box_w - 60, 50, c.text_ink, "l")
+	text.draw(batch, 2, hint, L.box_x + 30, L.box_y + 74, L.box_w - 60, 30, c.text_dim, "l")
+	for i, row in ipairs(L.rows) do
+		local item = menu.options[i]
+		local o = type(item) == "table" and item or { title = god_plant_label(item), desc = "" }
+		theme.chunk(row.w, row.h, 0xfff8efd8, 14):draw(batch, row.x, row.y)
+		text.draw(batch, 4, o.title or "", row.x + 24, row.y + 8, row.w - 48, 36, c.text_ink, "l")
+		text.draw(batch, 2, o.desc or "", row.x + 24, row.y + 46, row.w - 48, 38, c.text_dim, "l")
+	end
+	local r = L.refresh
+	local enabled = menu.can_refresh ~= false and (menu.refresh or 0) > 0
+	theme.chunk(r.w, r.h, enabled and 0xffb7e38a or 0xffc9c2b2, 14):draw(batch, r.x, r.y)
+	text.draw(batch, 3, ("刷新（%d）"):format(menu.refresh or 0), r.x, r.y, r.w, r.h, c.text_ink)
+end
+
+local function draw_god_result(self, batch)
+	local c = theme.colors
+	local god = self.world.god
+	local won = self.world.state == "won"
+	batch:add(self.overlay, 0, 0)
+	self.panel.draw(batch)
+	local px, py = panel_pos()
+	text.draw(batch, 7, won and i18n.t "battle.win" or i18n.t "battle.lose",
+		px, py + 36, PANEL_W, 120, c.text_ink)
+	if god.finish_reason == "abandon" then
+		text.draw(batch, 4, "已主动放弃 · 本局获得 0 诸神币", px, py + 170, PANEL_W, 40, c.text_dim)
+	else
+		text.draw(batch, 4, ("本局获得 %d 诸神币 · 第 %d 位面 第 %d 波"):format(
+			god.finish_coins or 0, god.plane, god.wave), px, py + 170, PANEL_W, 40, c.text_ink)
+		local hint
+		if won then
+			hint = god.endless and "无尽每轮 25 币已即时结算" or i18n.t "god.trophy_hint"
+		else
+			hint = "第 15 波起战败按累计波数结算部分奖励"
+		end
+		text.draw(batch, 2, hint, px, py + 222, PANEL_W, 36, c.text_dim)
+	end
+end
+
 local function draw_overlay(self, batch, t)
 	if self.world.state == "playing" and not self.paused then
+		return
+	end
+	if self.world.god and not self.paused then
+		draw_god_result(self, batch)
 		return
 	end
 	batch:add(self.overlay, 0, 0)
@@ -1710,6 +1899,41 @@ function M:ensure_result(app)
 	end
 	local px, py = panel_pos()
 	local won = self.world.state == "won"
+	if self.world.god then
+		local god = self.world.god
+		self.result_buttons = {
+			Button.new {
+				x = px + 40, y = py + 300, w = 320, h = 76,
+				label = won and i18n.t "god.claim" or i18n.t "battle.retry",
+				on_click = function()
+					audio.play "click"
+					if won then
+						if god.pending_clear then
+							if not god:claim_trophy() then
+								toast(self, i18n.t "adventure.save_failed")
+								return
+							end
+						end
+						app:switch "god_select"
+					else
+						self:restart(app)
+					end
+				end,
+			},
+			Button.new {
+				x = px + 420, y = py + 300, w = 320, h = 76,
+				label = i18n.t "god.back_select",
+				color = theme.colors.mint,
+				hover = theme.colors.mint_hi,
+				press = theme.colors.mint_lo,
+				on_click = function()
+					audio.play "click"
+					app:switch "god_select"
+				end,
+			},
+		}
+		return self.result_buttons
+	end
 	-- 联机局不提供「下一关」：两端同一局打完就回联机页，避免单端重开跑偏。
 	local nxt = won and not self.match and not self.almanac_return and self.stage_id
 		and Challenges.next_stage(self.stage_id, self.level.kind) or nil
@@ -1827,12 +2051,19 @@ function M:frame(app, t)
 	if self.match then
 		self.match:update(dt)
 	end
+	local god = self.world.god
+	if god then
+		god.paused = self.paused
+	end
 	-- 传送带等计时关在入场时照常开局。分段演示等 HUD 可见后播放首条提示。
 	if self.intro_active then
 		self.intro_t = self.intro_t + dt
 		if self.intro_t >= INTRO_LEN or self.world.state ~= "playing" then
 			self.intro_active = false
 		end
+	end
+	if god and not god.started and not self.intro_active and self.world.state == "playing" then
+		god:begin()
 	end
 	if self.opening_hint and not self.intro_active and self.world.state == "playing" then
 		toast(self, i18n.t(self.opening_hint), self.level.opening_hint_duration or 10)
@@ -1849,7 +2080,8 @@ function M:frame(app, t)
 			end
 		end
 	end
-	if not self.paused and not (self.tips and self.level.pause_for_hint)
+	if not self.paused and not (god and god.menu)
+		and not (self.tips and self.level.pause_for_hint)
 		and not (self.intro_active and (self.world.lumos_lesson or self.world.magnet_lesson
 			or self.world.gold_lesson or self.world.kelp_lesson or self.world.heat_lesson))
 		and self.world.state == "playing" then
@@ -1868,8 +2100,9 @@ function M:frame(app, t)
 	else
 		self.world.events = {}
 	end
-	self.actors:update(self.world, (self.paused or self.world.state ~= "playing") and 0 or dt * steps)
-	update_mowers(self, self.world, (self.paused or self.world.state ~= "playing") and 0 or dt * steps)
+	local frozen = self.paused or (god and god.menu) or self.world.state ~= "playing"
+	self.actors:update(self.world, frozen and 0 or dt * steps)
+	update_mowers(self, self.world, frozen and 0 or dt * steps)
 	if not self.paused then
 		update_fx(self, dt * steps)
 		update_dirt(self, dt * steps)
@@ -1962,6 +2195,7 @@ function M:frame(app, t)
 	if not self.intro_active then
 		self.hud:draw_band(batch)
 		self.hud:draw_top(batch, self.world, self)
+		if self.world.god then draw_god_hud(self, batch) end
 	end
 	-- 实体继续用同一台入场相机
 	batch:layer(zoom, 0, (1 - zoom) * config.design.w / 2 + cam_x,
@@ -2050,6 +2284,9 @@ function M:frame(app, t)
 	draw_intro(self, batch)
 	draw_tips(self, batch)
 	draw_overlay(self, batch, t)
+	if self.world.god and self.world.god.menu then
+		draw_god_menu(self, batch, t)
+	end
 	if self.result_buttons then
 		for _, b in ipairs(self.result_buttons) do
 			b:draw(batch, t)
@@ -2142,6 +2379,12 @@ function M:mouse_button(app, button, state, x, y)
 		end
 		return
 	end
+	if self.world.god and self.world.god.menu then
+		if button == 0 and state == 1 then
+			god_menu_click(self, x, y)
+		end
+		return
+	end
 	-- 暂停面板按钮：同样按下置 pressed、松开才触发。必须排在 HUD 暂停胶囊之前，
 	-- 否则卡片上的点击会先被右上角胶囊当成「继续」。
 	if self.paused and self.pause_buttons and button == 0 then
@@ -2222,6 +2465,12 @@ function M:mouse_button(app, button, state, x, y)
 		return
 	end
 	if self.paused or self.world.state ~= "playing" then
+		return
+	end
+	local god = self.world.god
+	if god and god.fire_level > 0 and self.tool == nil and y >= 140 then
+		local board_y = y - self.board:slope_offset(x)
+		god_cmd(self, { k = "god_cast", x = x, y = board_y })
 		return
 	end
 	if self.hud:hammer_at(x, y) then

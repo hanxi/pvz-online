@@ -31,7 +31,7 @@ local function zombie_at(world, kind, row, col)
 	return z
 end
 
--- 1) 分类覆盖率：77 株 instant 全部有显式效果族
+-- 1) 分类覆盖率：全部 instant 有显式效果族（原 77 株 + 诸神图鉴 3 株）
 H.section("即时植物分类覆盖率")
 do
 	local allowed = {
@@ -49,7 +49,7 @@ do
 			end
 		end
 	end
-	H.eq("instant 数量为 77", n, 77)
+	H.eq("instant 数量为 80", n, 80)
 	H.eq("全部 instant 有 effect", #missing, 0, table.concat(missing, ","))
 	H.eq("effect 都在已知族内", #bad, 0, table.concat(bad, ","))
 	H.check("寒冰菇归入 freeze", Rules.plants.IceShroom.effect == "freeze")

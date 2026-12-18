@@ -5,13 +5,14 @@
 
 - 引擎固定在 Soluna `f43453b`，Android 的适配见 [补丁说明](patches/soluna/README.md)。骨骼贴图和 UI 圆角各有一个外部材质 ID，
   `main.game` 用 `high_dpi : true` 开启超采样。
-- 素材自包含：572 套骨架、6290 张部件贴图、549 张立绘、19 张场景背景，干净克隆即可构建。
+- 素材自包含：629 套骨架、7475 张部件贴图、549 张立绘、19 张场景背景，干净克隆即可构建。
 - 文档入口：[AGENTS.md](AGENTS.md)（操作约定）、[docs/conventions.md](docs/conventions.md)（规范）、
   [docs/mechanics-status.md](docs/mechanics-status.md)（机制落地清单与缺口）、
   [图鉴数据](docs/almanac/README.md)（单位、配方、关卡索引和来源对照）、
   [精选挑战](docs/featured-challenges.md)（练习关卡和图鉴跳转清单）、
   [融合版 4.1 玩法规则](docs/fusion-4.1-rules.md)（APK 取证、逐关排查和实体索引）、
-  [融合版 4.1 数值](docs/fusion-4.1-numbers.md)（生效公式、模拟器记录和逐关标量）、
+  [融合版 4.1 数值](docs/fusion-4.1-numbers.md)（生效公式、模拟器记录和逐关标量 ）、
+  [融合版 4.1 诸神：进化](docs/fusion-4.1-god-evolution.md)（旅行挑战、词条、结算与跨局解锁 ）、
   [docs/engine-notes.md](docs/engine-notes.md)（引擎约束）、
   [docs/asset-streaming.md](docs/asset-streaming.md)（Web 资源分层）、
   [docs/issue-ui-antialias.md](docs/issue-ui-antialias.md)（圆角锯齿：SDF 与 SSAA），
@@ -50,8 +51,8 @@ make lsocket tls
 > 手动构建时 Python 需要 Pillow、numpy、fonttools；Makefile 会自动挑一个能
 > `import PIL, numpy` 的解释器，可用 `PYTHON=...` 覆盖。
 
-> 默认全量清单：573 个实体（468 植物 / 105 僵尸），覆盖 297 关实体闭包的 95%，
-> 19 个包 / 21 页 ≈ 336MB 常驻显存。只要最小清单时用
+> 默认全量清单：631 个实体（516 植物 / 113 僵尸 / 2 道具），覆盖 297 关实体闭包的 95%，
+> 21 个包 / 23 页 ≈ 368MB 常驻显存。只要最小清单时用
 > `make data assets rigs ASSETS_MINIMAL=1`，产物小，但大量实体没有外观。
 >
 > 宿主测试不需要另装 Lua：`make test` / `test-match` 会从
@@ -176,7 +177,12 @@ ADB 在容器里运行。所需空间、截图命令与实测限制见 [Docker �
   新增/修改文案后必须重跑 `make font`，`make audit-font` 会比对产物与当前文案并在缺字时失败。
 - **音频**：菜单/选关一首，战斗按场景切曲，末波切 boss，大波警报；music / sfx 两条 bus。
 - **我是僵尸**：花阳光放僵尸、每道一个脑子、啃植物掉阳光、清空脑子获胜。
-- **骨骼动画**：仓库自带 572 套骨架；运行时按流式包读 `gen/rigs/tier_<包>.lua`，
+- **诸神：进化**：从「旅行」→「旅行挑战」进入（独立关卡「诸神进化：炼狱」）。
+  包含难度与挑战进程、开局选卡、波次奖励窗与品质/保底/刷新、植物升级与站位
+  招募、专家邀请、护盾/保护/复活、力量/速度/弹道/质变/诅咒等植物专属词条、
+  业火与木桩战术、诸神币结算与图鉴跨局解锁、无尽换位面。规则与取证见
+  [融合版 4.1 诸神：进化](docs/fusion-4.1-god-evolution.md)。
+- **骨骼动画**：仓库自带 629 套骨架；运行时按流式包读 `gen/rigs/tier_<包>.lua`，
   逐实体骨架只给离线工具用。
 
 ## 调试接口
@@ -294,8 +300,8 @@ make assets INITIAL_LEVELS=N  # 前 N 关用到的包标 initial（手机小包�
 make stream-packs PACK=full|small
 ```
 
-全量产物：19 个包、21 页、约 336MB 常驻显存；延迟层约 70 个文件、约 98MB。
-逐实体骨架（`gen/rigs/<Key>.lua`）只给离线工具，运行时读 18 个 `tier_<包>.lua`。
+全量产物：21 个包、23 页、约 368MB 常驻显存；延迟层约 73 个文件、约 103MB。
+逐实体骨架（`gen/rigs/<Key>.lua`）只给离线工具，运行时读 19 个 `tier_<包>.lua`。
 卡面缺立绘时由 `Hud:card_visual` 用骨架 idle 首帧兜底；场上缺骨架时由
 `src/view/actors.lua` 退到立绘静态绘制。
 
@@ -346,8 +352,8 @@ pin 低于该提交时 `.ogg` 会报 Invalid file。
 
 | 目录 | 闭包 |
 | --- | --- |
-| `anim-rigs` | 572 套骨架（含 18 套按 APK prefab 补导） |
-| `anim-parts` | 6290 张部件贴图 + `index.json` |
+| `anim-rigs` | 629 套骨架（含 55 套诸神：进化按 APK prefab 补导） |
+| `anim-parts` | 7475 张部件贴图 + `index.json` |
 | `portraits/client` | cards 包会打的 549 张立绘（其中 11 张取自 `portraits/wiki`：APK 里没有这些实体的贴图） |
 | `backgrounds/client` | 19 张场景背景 |
 | `fx` / `audio` / `fonts` / `tls` | 玩法美术、音频、字体源、CA |

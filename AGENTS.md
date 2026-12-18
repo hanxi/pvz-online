@@ -52,8 +52,8 @@
 - 手动等价：`make setup` → `make engine` → `make data assets rigs` → `make lsocket tls`。
 - Python 需要 Pillow + numpy（`make assets`）与 fonttools（`make font`）。
   Makefile 会自动挑解释器，可用 `PYTHON=...` 覆盖。
-- 默认全量清单：573 个实体（468 植物 / 105 僵尸），仓库内 572 套骨架，
-  19 个包 / 21 页 ≈ 336MB 常驻显存。只要最小清单时
+- 默认全量清单：631 个实体（516 植物 / 113 僵尸 / 2 道具），仓库内 629 套骨 架，
+  21 个包 / 23 页 ≈ 368MB 常驻显存。只要最小清单时
   `make data assets rigs ASSETS_MINIMAL=1`，但场上会大面积没外观。
 - 宿主测试不用另装 Lua：`make test` / `test-match` 会自动从
   `3rd/soluna/3rd/lua` 编 `build/bin/lua`（5.5.1），C 模块用同一份头文件。
@@ -105,7 +105,7 @@ clibs/     自有 C 模块：tls / lsocket / netjs（wasm 桥）/ pvzmat（材�
 patches/   上游补丁目录与历史记录
 platform/  Android 原生接入与 Web 试玩壳，共用 src/ 和素材
 website/   官网首页、介绍和下载入口
-assets/ data/  素材与配表快照（572 套骨架、6290 张部件、549 张立绘、19 张背景）
+assets/ data/  素材与配表快照（629 套骨架、7475 张部件、549 张立绘、19 张背景）
 gen/ build/    管线生成物
 ```
 
@@ -211,6 +211,7 @@ gen/ build/    管线生成物
 | 主菜单或选关的圆角整批消失 | 材质纹理槽的 view 被 GC（`bindings` 只存裸句柄）或从未绑过。圆角的占位 view/image 挂在 `src/material/pvzmat.lua` 返回表的 `keepalive` 上。native 可用 `PVZ_UI_SDF=0` 回退 |
 | 圆角被按 premultiplied 画（投影发黑） | 确认无纹理的 `sdf_rrect` 与带纹理的 `perspective_quad` 各用独立的材质 ID，Soluna 由此分批 |
 | 顶栏盖住第 1 行高僵尸 | `hud:draw_band` 必须在世界层之前画；卡片/阳光/暂停再压在世界之上 |
+| 僵尸被打掉手臂没变化 / 找不到断臂动画状态 | 原版不是独立动画状态：`Zombie.BodyTakeDamage` 在本体严格低于 2/3 且没有二类护甲时置一次 `loseHand`，隐藏 `ZombieHand` 标签的外臂下段/手掌，并把 `ZombieArmUpper` 的上臂换成 `upper2` 骨茬图。逻辑在 `world.lua` 的 `reduce_zombie_hp`（记 `zombie.lose_hand`）；隐藏与换图规则在 `tools/arm_loss.py`，由 `atlas_plan.py` / `export_rig.py` 写进 `gen/rigs` 的 `arm_loss`，`actors.lua` 据此设置 `rig.hidden_parts`/`sprite_overrides`。改规则后跑 `make assets rigs`。`attack_lose` 是旗手状态片段，不要当断臂用；特殊变体（读报/橄榄球/杰克逊/气球/海豚/潜水/撑杆跳/小丑等）的规则与从 APK 补过的替换贴图在 `tools/arm_loss.py` 与 `assets/anim-parts`；回归在 `tests/zombies.lua` / `tests/render.lua` |
 | 植物落点与地砖错位 | 6 行泳池网格是 172 + 6×156；`board.lua` 只容忍半格溢出，不要整图压矮 |
 | 阳光是黄球 / 割草机很小 / 种下去没有土 | 太阳三层叠图（`Sun1/2/3`）；割草机按格子缩放并对齐图右缘；种植**没有**入土动画（客户端植物骨架只有 idle/shoot），土味全在 `battle.lua` 的 `spawn_dirt` 崩土颗粒里，别在 `actors.lua` 加位移/缩放/裁剪 |
 | 向日葵的阳光原地出现 / 植物脚下一个黄球 | 冒险中的 `CoinSun` 先抛落再飞向阳光栏。初速 `(Random.Range(-1.5,1.5), 4.0)`、重力 12、落地线在出生点下方 0.5，均使用 Unity 世界单位。`Producer.SunBright` 的亮度交给 `perspective_quad` 材质，产出的阳光单独绘制。详见 [4.1 阳光取证](docs/fusion-4.1-runtime.md#冒险植物阳光与阳光弹掉落) |

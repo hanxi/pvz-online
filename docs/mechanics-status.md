@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | 原始文本 | `data/pvzrh/4.1/{plants,zombies,client-levels}.json` | `mechanics` / `planting` / `environment` / `waterForm` / `tags` / `kinds` / `damageArea` / `targetRange` / `speed` |
 | 客户端数值 | `data/client/*-stats.json`、`stages.json` | `layer` / `cost` / `cd` / `hp` / `armor` / `waterForm` / `summonLevel` / `summonWeight` / 关卡字段 |
-| 生成物 | `tools/gen_data.py` → `gen/data/*.lua` | 唯一运行时数据源；`gen/` 是生成物（gitignore） |
+| 生成物 | `tools/gen_data.py` → `gen/data/*.lua` | 唯一运行时数据源；`gen/` 是 生成物（gitignore）；诸神图鉴/路线为 `gen/data/god.lua`（来源 `data/client/shooting-almanac.json`） |
 | 投影 | `src/battle/units.lua` | `archetype`、`water/ground/soil/air/stack/dense`、`water_form`、`shooter/vault` |
 | 判定 | `src/battle/world.lua` | 种植、刷怪、选行、爆炸、弹道、啃咬、胜负、IZ |
 | 关卡合成 | `src/modes/build.lua` | 波次、生命与速度倍率、传送带、预置、IZ |
@@ -47,7 +47,8 @@
 | 超时空玉米的弹种抽样与投掷、黑洞同行减速、坍缩伤害及传送累计 | `world.update_lob_flight` / `world.update_portal_holes` / `world.update_portal_hole_speed` | `tests/mechanics_projectiles.lua` |
 | 扶梯放置和磁力移除、投篮和蹦极、保护伞拦截、机械保龄球三色亡语、滚动球拦弹与碎片融合、瓜跳蓄力 | `src/battle/world.lua` | `tests/interaction.lua` / `tests/scenes.lua` |
 | 套娃第一层护甲剥落后换形，换形保留位置与所属波次 | `world` 的伤害结算 / `Actors:zombie_actor` / `assets.level_need` | `tests/mechanics_projectiles.lua` / `tests/stream.lua` |
-| 一次性植物效果族（77 株，包括整行、全场、冻结、吞噬、跳砸和地雷） | `traits.lua` + `world.trigger_instant` / `update_effect_plant` | `tests/mechanics_instant.lua` / `make audit-mechanics` |
+| 一次性植物效果族（80 株，包括整行、全场、冻结、吞噬、跳砸和地雷） | `traits.lua` + `world.trigger_instant` / `update_effect_plant` | `tests/mechanics_instant.lua` / `make audit-mechanics` |
+| 诸神：进化（难度/进程、开局选卡、奖励窗品质/保底/刷新、升级与待复活、招募/专家邀请、护盾与复活、力量/速度/弹道/质变/诅咒、业火/木桩、独立炼狱、诸神币结算、图鉴购买、无尽换位面） | `src/modes/god.lua` / `src/battle/god_run.lua` / `src/scenes/{travel,god_select,god_almanac,battle}.lua` / `src/save.lua` | `tests/god.lua` / `tests/god_scene.lua` |
 | 莲花云杉留场蓄能，达到 5 层发射等级 1 冰弹，消耗蓄能治疗；超级小松炉按 3 秒周期提供充能 | `world.update_lotus_spruce` / `world.update_furnace` | `tests/mechanics_cold.lua` |
 | 雪枪僵尸的白雪球射击、直击伤害、攻击冻结、松炉减时与莲花云杉蓄能 | `world.update_snow_gun` / `world.update_snowball` | `tests/mechanics_cold.lua` |
 | 小雪兽与小沙兽翻滚、按当前韧性撞击、受击闪避、穿过植物和抗冻 | `world.mini_roller_contact` / `world.update_zombies` | `tests/mechanics_cold.lua` |

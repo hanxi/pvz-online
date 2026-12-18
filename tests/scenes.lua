@@ -141,7 +141,7 @@ do
 		end
 	end)
 	check("主菜单 enter+frame 不崩", ok, tostring(err))
-	check("主菜单共有八个入口", ok and #scene.buttons == 8,
+	check("主菜单共有九个入口", ok and #scene.buttons == 9,
 		ok and tostring(#scene.buttons) or "")
 	check("主菜单播 menu BGM", AUDIO.track == "menu", tostring(AUDIO.track))
 

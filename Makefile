@@ -320,6 +320,8 @@ test: host-lua
 	$(HOST_LUA) tests/planting.lua
 	$(HOST_LUA) tests/zombies.lua
 	$(HOST_LUA) tests/save.lua
+	$(HOST_LUA) tests/god.lua
+	$(HOST_LUA) tests/god_scene.lua
 	$(HOST_LUA) tests/scenes.lua
 	$(HOST_LUA) tests/app.lua
 	$(HOST_LUA) tests/boot.lua

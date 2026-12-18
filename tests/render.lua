@@ -399,6 +399,121 @@ for index, kind in ipairs({ "DoorZombie", "IronPeaDoorZombie" }) do
 	end
 end
 
+local function hides_part(actor, name)
+	if not actor.hidden_parts then
+		return false
+	end
+	name = name:lower()
+	for i, part in ipairs(actor.data.parts) do
+		if part.name and part.name:lower() == name and actor.hidden_parts[i] then
+			return true
+		end
+	end
+	return false
+end
+
+if rigs.NormalZombie then
+	local zombie = { id = 81, kind = "NormalZombie", state = "walk" }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[81].rig
+	check("普通僵尸未掉臂时保留外臂和手掌",
+		not actor.hidden_parts and not actor.sprite_overrides)
+	zombie.lose_hand = true
+	actors:update(world, 0)
+	check("普通僵尸掉臂后隐藏外臂下段与手掌",
+		hides_part(actor, "Zombie_outerarm_lower") and hides_part(actor, "Zombie_outerarm_hand"))
+	check("普通僵尸掉臂后外臂上段换成骨茬图并带贴图元数据",
+		actor.sprite_overrides and actor.sprite_overrides[23428] == 11706 and actor.ids[11706] ~= nil)
+	zombie.state = "attack"
+	actors:update(world, 1.4)
+	check("掉臂后啃咬仍隐藏手掌", actor.state == "attack" and hides_part(actor, "Zombie_outerarm_hand"))
+	zombie.lose_hand = nil
+	actors:update(world, 0)
+	check("掉臂标记清除后恢复外臂和手掌",
+		not actor.hidden_parts and not actor.sprite_overrides)
+end
+
+if rigs.SnowNormalZombie then
+	local zombie = { id = 82, kind = "SnowNormalZombie", state = "walk", lose_hand = true }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[82].rig
+	check("雪地普通僵尸掉臂换成雪地骨茬上臂",
+		actor.sprite_overrides and actor.sprite_overrides[24269] == 18686
+		and hides_part(actor, "Zombie_outerarm_lower") and hides_part(actor, "Zombie_outerarm_hand"))
+end
+
+if rigs.DoorZombie then
+	local zombie = { id = 83, kind = "DoorZombie", state = "walk", armor2_hp = 0, lose_hand = true }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[83].rig
+	check("失去铁门后掉臂同时隐藏铁门与手掌并换骨茬上臂",
+		actor.sprite_overrides and actor.sprite_overrides[15974] == 0
+		and actor.sprite_overrides[15804] == 0 and actor.sprite_overrides[23428] == 11706
+		and hides_part(actor, "Zombie_outerarm_lower") and hides_part(actor, "Zombie_outerarm_hand"))
+end
+
+if rigs.JacksonZombie then
+	local zombie = { id = 84, kind = "JacksonZombie", state = "walk", lose_hand = true }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[84].rig
+	check("杰克逊僵尸掉臂隐藏外臂下段与手掌并换骨茬上臂",
+		actor.sprite_overrides and actor.sprite_overrides[21114] == 14799
+		and actor.ids[14799] ~= nil
+		and hides_part(actor, "Zombie_Jackson_outerarm_lower")
+		and hides_part(actor, "Zombie_Jackson_outerarm_hand"))
+end
+
+if rigs.PaperZombie then
+	local zombie = { id = 85, kind = "PaperZombie", state = "walk", lose_hand = true }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[85].rig
+	check("读报僵尸掉臂隐藏左臂下段与 eating 手并换上 upper2",
+		actor.sprite_overrides and actor.sprite_overrides[8194] == 7883
+		and actor.ids[7883] ~= nil
+		and hides_part(actor, "Zombie_paper_leftarm_lower")
+		and hides_part(actor, "Zombie_paper_hands3"))
+end
+
+if rigs.JackboxZombie then
+	local zombie = { id = 86, kind = "JackboxZombie", state = "walk", lose_hand = true }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[86].rig
+	check("小丑僵尸掉臂把外包外臂下段换成 lower2 骨茬图",
+		actor.sprite_overrides and actor.sprite_overrides[12799] == 16175
+		and actor.ids[16175] ~= nil and not actor.hidden_parts)
+end
+
+if rigs.FootballZombie then
+	local zombie = { id = 87, kind = "FootballZombie", state = "walk", lose_hand = true }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[87].rig
+	check("橄榄球僵尸掉臂隐藏整条左臂且不换上臂骨茬",
+		not actor.sprite_overrides
+		and hides_part(actor, "Zombie_football_leftarm_hand")
+		and hides_part(actor, "Zombie_football_leftarm_upper")
+		and hides_part(actor, "Zombie_football_leftarm_eatinglower")
+		and hides_part(actor, "Zombie_football_leftarm_eatinghand"))
+end
+
+if rigs.SuperPogoZombie then
+	local zombie = { id = 88, kind = "SuperPogoZombie", state = "walk", lose_hand = true }
+	local world = { plants = {}, zombies = { zombie } }
+	actors:update(world, 0)
+	local actor = actors.zombies[88].rig
+	check("超级跳跳僵尸掉臂换成 inactive 的 upper2_1 备件",
+		actor.sprite_overrides and actor.sprite_overrides[7773] == 7316
+		and actor.ids[7316] ~= nil
+		and hides_part(actor, "Zombie_pogo_outerarm_lower")
+		and hides_part(actor, "Zombie_outerarm_hand"))
+end
+
 if rigs.FootballZombie then
 	local zombie = { id = 1, kind = "FootballZombie", state = "walk", armor_hp = 1400 }
 	local world = { plants = {}, zombies = { zombie } }

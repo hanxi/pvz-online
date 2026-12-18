@@ -272,6 +272,9 @@ function World.new(level)
 			self:place_preplant(item)
 		end
 	end
+	if level.god then
+		self.god = require("src.battle.god_run").new(self, level.god)
+	end
 	return self
 end
 
@@ -1414,11 +1417,20 @@ function World:use_equipment(col, row, slot)
 end
 
 function World:plant(col, row, kind, slot)
-	local ok, reason, cost, cooldown_key, gift = self:can_plant(col, row, kind, false, slot)
+	local god_mode = self.god ~= nil and slot == "god"
+	local ok, reason, cost, cooldown_key, gift
+	if god_mode then
+		ok, cost, cooldown_key = true, 0, kind
+	else
+		ok, reason, cost, cooldown_key, gift = self:can_plant(col, row, kind, false, slot)
+	end
 	if not ok then
 		return false, reason
 	end
 	local def = Rules.plants[kind]
+	if not def then
+		return false, "未知植物"
+	end
 	local recharge = self.level.adventure and Rules.adventure_card_cooldown[kind] or def.cd
 	local key = col * 100 + row
 
@@ -1439,7 +1451,9 @@ function World:plant(col, row, kind, slot)
 		return true
 	end
 
-	if self.conveyor then
+	if god_mode then
+		self.cooldowns[cooldown_key] = 0
+	elseif self.conveyor then
 		self:take_conveyor(kind, slot)
 	else
 		self.sun = self.sun - cost
@@ -1464,8 +1478,16 @@ function World:plant(col, row, kind, slot)
 		def = Rules.plants[kind]
 	end
 	local top = self.grid[key]
-	local existing, air_cover = World.planting_base(top, def.layer)
-	local fusion_target, upgrade = self:plant_fusion(top, kind)
+	local existing, air_cover
+	if god_mode then
+		existing, air_cover = top, nil
+	else
+		existing, air_cover = World.planting_base(top, def.layer)
+	end
+	local fusion_target, upgrade
+	if not god_mode then
+		fusion_target, upgrade = self:plant_fusion(top, kind)
+	end
 
 	if upgrade then
 		self:fuse_plant(fusion_target, kind, upgrade)
@@ -1520,7 +1542,7 @@ function World:plant(col, row, kind, slot)
 		end
 	end
 	self.next_id = self.next_id + 1
-	local cover = self:empty_spike_shell(existing, kind) or air_cover
+	local cover = god_mode and nil or (self:empty_spike_shell(existing, kind) or air_cover)
 	if cover then
 		self:insert_plant_below(plant, cover)
 	else
@@ -1535,8 +1557,11 @@ function World:plant(col, row, kind, slot)
 		self.grid[plant.span_cells[2]] = plant
 	end
 	self.stats.planted = self.stats.planted + 1
-	if kind == "PeaMine" and not self.iz then
+	if kind == "PeaMine" and not self.iz and not god_mode then
 		self.sun = self.sun + 50
+	end
+	if self.god then
+		self.god:on_plant_created(plant)
 	end
 	emit(self, { type = "plant", kind = kind, col = col, row = row })
 	self:trigger_battlecry(plant, def)
@@ -1800,6 +1825,9 @@ function World:remove_plant(plant, reason, keep_occupant)
 		return
 	end
 	plant._removed = true
+	if self.god then
+		self.god:on_plant_removed(plant, reason)
+	end
 	if plant.magnet_item and reason ~= "freeze" then
 		drop_magnet_item(self, plant)
 	end
@@ -2307,6 +2335,10 @@ local function damage_plant(self, plant, damage, reason)
 		or plant.portal_nut_until and self.time + 1e-9 < plant.portal_nut_until then
 		return
 	end
+	if self.god then
+		damage = self.god:absorb_damage(plant, damage, reason)
+		if damage <= 0 then return end
+	end
 	if plant.kind == "RedEmeraldUmbrella" and damage >= 1 then
 		damage = math.floor(damage * 0.1)
 	end
@@ -2501,7 +2533,15 @@ local function reduce_zombie_hp(zombie, amount, bypass_second)
 	zombie.hp = zombie.hp - amount
 	zombie.armor_hp = math.min(zombie.armor_hp - armor_hit, math.max(0, zombie.hp))
 	zombie.armor2_hp = math.min(bypass_second and armor2 or math.max(0, armor2 - amount), zombie.armor_hp)
-	if amount > armor_hit and not zombie.headless and not Rules.zombie_independent_body_damage[zombie.kind] then
+	local body_hit = amount > armor_hit and not Rules.zombie_independent_body_damage[zombie.kind]
+	if body_hit and not zombie.lose_hand and (zombie.armor2_hp or 0) <= 0 then
+		local body = zombie.hp - zombie.armor_hp
+		if 3 * body < 2 * zombie.body_max_hp then
+			-- 原版 Zombie.BodyTakeDamage：本体严格低于三分之二且没有二类护甲时只掉一次外侧手臂。
+			zombie.lose_hand = true
+		end
+	end
+	if body_hit and not zombie.headless then
 		local body = zombie.hp - zombie.armor_hp
 		if body > 0 and 3 * body < zombie.body_max_hp then
 			-- 掉头只触发一次。之后恢复本体韧性也保留濒死状态。
@@ -2577,6 +2617,9 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		and not (zombie.miner_phase and (reason == "ice_shroom" or reason == "gold_bomb")) then
 		return false
 	end
+	if self.god then
+		self.god:on_zombie_damage(self, zombie, amount, reason, impact)
+	end
 	if Rules.mini_roll.kinds[zombie.kind] and self.rng(3) == 1 then
 		return false
 	end
@@ -2618,7 +2661,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		end
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor_hp))
 		if impact then
-			emit(self, { type = "hit", kind = impact.kind, x = impact.x, y = impact.y })
+			emit(self, { type = "hit", kind = impact.hit_kind or impact.kind, x = impact.x, y = impact.y })
 		end
 		if zombie.armor_hp <= 0 then
 			zombie.flying = false
@@ -2681,7 +2724,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	end
 	-- 直射命中使用子弹的落点，避免给同一发子弹额外生成脚底特效。
 	if impact then
-		emit(self, { type = "hit", kind = impact.kind, x = impact.x, y = impact.y })
+		emit(self, { type = "hit", kind = impact.hit_kind or impact.kind, x = impact.x, y = impact.y })
 	end
 	if zombie.interference == Rules.kirov.interference then
 		zombie.kirov_crash_at = self.time + Rules.kirov.crash
@@ -4641,6 +4684,7 @@ do
 end
 
 function World:update_waves(dt)
+	if self.god then return self.god:update_waves(dt) end
 	local clock = self.wave_clock
 	if clock then
 		-- 棋盘按独立时钟采样，刷怪和旗帜警报都不重置采样周期。
@@ -5520,6 +5564,10 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			return nil
 		end
 		opts = opts or {}
+		local shot_dmg = opts.dmg or plant.god_dmg or def.dmg
+		if self.god and not opts.god_raw then
+			shot_dmg = self.god:projectile_damage(plant, def, shot_dmg, opts.kind or kind)
+		end
 		local range = def.range_cells
 		if not (opts.arc or opts.arc_target or opts.homing or opts.cattail_target or opts.vx or opts.dir == -1) then
 			range = flat_range(self, plant.x, def, range, opts.air_only)
@@ -5533,7 +5581,10 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			-- 跨行弹道要跟着目标行走：只改 row 不改 y 会把三发豌豆叠在同一行。
 			y = opts.y or (self.board:row_bottom(row) + muzzle_dy),
 			contact_y = opts.contact_y,
-			dmg = opts.dmg or def.dmg,
+			dmg = shot_dmg,
+			god_source = plant.kind,
+			art = Rules.shot_art[plant.kind],
+			hit_kind = Rules.shot_hit[plant.kind],
 			slow = def.slow,
 			-- 冰豆每次命中累计 10 点冻结值；其他弹道不参与。
 			freeze_value = kind == "snow" and ICE_PEA_FREEZE_VALUE or nil,
@@ -5572,7 +5623,23 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 		end
 		self.next_id = self.next_id + 1
 		self.projectiles[#self.projectiles + 1] = p
+		if self.god and not opts._god_extra then
+			local extra = self.god:extra_shots(plant, kind)
+			for i = 1, extra do
+				local ep = {}
+				for k, v in pairs(p) do ep[k] = v end
+				ep.id = self.next_id
+				ep.x = p.x + i * 6
+				ep._god_extra = true
+				self.next_id = self.next_id + 1
+				self.projectiles[#self.projectiles + 1] = ep
+			end
+		end
 		return p
+	end
+
+	if self.god and plant.kind == "UltimateGatling" then
+		self.god:on_ultimate_gatling_fire(self, plant, add)
 	end
 
 	local fired, shot_anim = false, "shoot"
@@ -6937,6 +7004,7 @@ function World:update_plants(dt, physics_steps)
 			while history[1].at + spec.history + 1e-9 < time do table.remove(history, 1) end
 		end
 		local dt = dt
+		if plant.god_speed_mult then dt = dt * plant.god_speed_mult end
 		if plant.snow_frozen_left then
 			dt = World.snow_attack_dt(plant, dt)
 			if dt <= 1e-9 then goto continue end
@@ -7588,7 +7656,7 @@ local function basketball_impact(self, p, target)
 	if target then
 		damage_plant(self, target, p.dmg, "zombie_damage")
 		if target.hp <= 0 then self:remove_plant(target, "zombie_damage") end
-		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+		emit(self, { type = "hit", kind = p.hit_kind or p.kind, x = p.x, y = p.y })
 	end
 end
 
@@ -7653,7 +7721,7 @@ do
 		elseif not p.trident_cold or not self:freeze_plant(target) then
 			target.wet_until = self.time + 5
 		end
-		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+		emit(self, { type = "hit", kind = p.hit_kind or p.kind, x = p.x, y = p.y })
 	end
 
 	local function trident_contact(self, p, row, y, ux, uy)
@@ -7788,7 +7856,7 @@ do
 end
 
 function World:hit_lob_ground(p)
-	emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+	emit(self, { type = "hit", kind = p.hit_kind or p.kind, x = p.x, y = p.y })
 	if p.coin_value and self.level.adventure then
 		self:spawn_adventure_coin(p.x, p.y, p.coin_value, true)
 	end
@@ -7928,7 +7996,7 @@ end
 
 local function melon_impact(self, p, direct)
 	if not direct or p.portal_melon then
-		emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+		emit(self, { type = "hit", kind = p.hit_kind or p.kind, x = p.x, y = p.y })
 	end
 	-- 原版按碰撞查询回报的总数衰减，再筛选可受溅射的目标。每次查询最多 50 个碰撞体。
 	local board = self.board
@@ -8034,7 +8102,7 @@ do
 		for _ = 1, steps do
 			-- 抛投落地检查读取上一物理步的采样点。
 			if p.y > ground and p.vy > 0 then
-				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+				emit(self, { type = "hit", kind = p.hit_kind or p.kind, x = p.x, y = p.y })
 				return true
 			end
 			local x, y = p.x, board:physics_y(p.x, p.y)
@@ -8068,7 +8136,7 @@ do
 			if hit then self:hit_snowball_plant(p, hit) end
 			if hit_zombie then self:hit_snowball_zombie(p, hit_zombie) end
 			if hit or hit_zombie then
-				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+				emit(self, { type = "hit", kind = p.hit_kind or p.kind, x = p.x, y = p.y })
 				return true
 			end
 		end
@@ -8308,7 +8376,7 @@ function World:update_threepeater_projectile(shot, row, steps)
 			return true
 		elseif ice then
 			self:damage_plant_ice(ice, shot.dmg)
-			emit(self, { type = "hit", kind = shot.kind, x = shot.x, y = shot.y })
+			emit(self, { type = "hit", kind = shot.hit_kind or shot.kind, x = shot.x, y = shot.y })
 			return true
 		end
 		if shot.x > board.right + 80 or shot.x == shot.end_x then return true end
@@ -8460,7 +8528,7 @@ end
 
 function World:hit_portal_pea(target, shot)
 	if self:set_portaled(target, Rules.portal_pea.portal_duration, shot) then
-		emit(self, { type = "hit", kind = shot.kind, x = shot.x, y = shot.y })
+		emit(self, { type = "hit", kind = shot.hit_kind or shot.kind, x = shot.x, y = shot.y })
 	end
 end
 
@@ -8748,7 +8816,7 @@ function World:update_projectiles(dt, first_plant_spawn)
 				end
 				if ice then
 					self:damage_plant_ice(ice, p.dmg, p.zombie_bullet)
-					emit(self, { type = "hit", kind = p.kind, x = first_plant_edge * dir, y = p.y })
+					emit(self, { type = "hit", kind = p.hit_kind or p.kind, x = first_plant_edge * dir, y = p.y })
 					table.remove(self.projectiles, i)
 					goto next_projectile
 				end
@@ -8775,7 +8843,7 @@ function World:update_projectiles(dt, first_plant_spawn)
 				if snow and self.rng(snow.plant_freeze_roll) == 1 and hit.hp > 0 then
 					self:apply_plant_attack_freeze(hit, snow.plant_freeze)
 				end
-				emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+				emit(self, { type = "hit", kind = p.hit_kind or p.kind, x = p.x, y = p.y })
 				if hit.hp <= 0 then
 					emit(self, { type = "plant_eaten", kind = hit.kind, x = hit.x, y = hit.y })
 					-- 魅惑陷阱：被子弹打掉时也要翻转开火者
@@ -8868,7 +8936,7 @@ function World:update_projectiles(dt, first_plant_spawn)
 			end
 			if ice then
 				self:damage_plant_ice(ice, p.dmg)
-				emit(self, { type = "hit", kind = p.kind, x = end_x, y = p.y })
+				emit(self, { type = "hit", kind = p.hit_kind or p.kind, x = end_x, y = p.y })
 				table.remove(self.projectiles, i)
 				goto next_projectile
 			end
@@ -8916,7 +8984,7 @@ function World:update_projectiles(dt, first_plant_spawn)
 						and hit.kind ~= "SuperGargantuar" then
 						hit.hp = 1
 						charm_zombie(self, hit)
-						emit(self, { type = "hit", kind = p.kind, x = p.x, y = p.y })
+						emit(self, { type = "hit", kind = p.hit_kind or p.kind, x = p.x, y = p.y })
 					else
 						-- 先加冻结值，触发冻结的这发冰豆也按四倍结算。
 						if p.freeze_value then
@@ -11954,8 +12022,14 @@ function World:tick(dt)
 	if self.state ~= "playing" then
 		return
 	end
+	if self.god and self.god:blocks_tick() then
+		return
+	end
 	self.events = {}
 	self.time = self.time + dt
+	if self.god then
+		self.god:update(dt)
+	end
 
 	local slots = self.level.card_slots
 	for kind, cd in pairs(self.cooldowns) do
@@ -12062,12 +12136,27 @@ function World:tick(dt)
 				self.state = "lost"
 				emit(self, { type = "lose" })
 			end
-		elseif self.next_wave > #self.level.waves
+		elseif not self.god and self.next_wave > #self.level.waves
 			and self:alive_zombies(true) == 0 and #self.kirov_bombs == 0 and not self.grave_rise then
 			self.state = "won"
 			emit(self, { type = "win" })
 		end
 	end
+	if self.god and self.state == "playing" then
+		self.god:check_end()
+	end
+end
+
+function World:god_damage_zombie(zombie, amount, reason)
+	return damage_zombie(self, zombie, amount, reason or "god_fire", true)
+end
+
+function World:god_damage_plant(plant, amount, reason)
+	damage_plant(self, plant, amount, reason or "god_fire")
+	if plant.hp <= 0 and not plant._removed then
+		self:remove_plant(plant, reason or "god_fire")
+	end
+	return plant._removed or plant.hp <= 0
 end
 
 return World

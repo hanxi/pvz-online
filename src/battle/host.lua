@@ -46,6 +46,16 @@ function Host.apply_cmd(world, cmd)
 		return false
 	elseif cmd.k == "move" and cmd.from and cmd.to then
 		return world:move_plant(cmd.from.col, cmd.from.row, cmd.to.col, cmd.to.row)
+	elseif cmd.k == "god_choose" then
+		return world.god and world.god:choose(cmd.index) or false
+	elseif cmd.k == "god_refresh" then
+		return world.god and world.god:refresh_menu() or false
+	elseif cmd.k == "god_recruit" then
+		return world.god and world.god:choose_recruit(cmd.plant or cmd.index) or false
+	elseif cmd.k == "god_expert" then
+		return world.god and world.god:choose_expert(cmd.index) or false
+	elseif cmd.k == "god_cast" then
+		return world.god and world.god:cast_fire(cmd.x, cmd.y) or false
 	end
 	return false
 end

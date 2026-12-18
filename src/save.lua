@@ -7,6 +7,7 @@
 -- （platform/web/src/save.ts）。壳侧没有跨层调用入口，只能靠 print 标记通信，所以
 -- 写成功后打一行 [SAVE-OK]；native 不注入 PVZ_SAVE_STORE，免得每次落盘都刷日志。
 local json = require "3rd.jsonlua.json"
+local God = require "src.modes.god"
 
 local M = {}
 
@@ -28,7 +29,41 @@ local function empty()
 		garden = {},       -- 6 盆：{ kind, growth, weed, watered }
 		achievements = {}, -- id -> { unlocked = true, claimed = true }
 		tips_seen = {},
+		shooting = God.ensure_shooting(God.default_shooting()),
 	}
+end
+
+local function copy_shooting(src)
+	if type(src) ~= "table" then
+		return God.ensure_shooting(God.default_shooting())
+	end
+	local out = {
+		godCoins = src.godCoins,
+		unlockedPlants = {},
+		unlockedRoutes = {},
+		unlockedTacticMaxEntries = {},
+		difficultyClears = {},
+		processClears = {},
+		totalClears = src.totalClears,
+		maxStage = src.maxStage,
+		_initialized = src._initialized,
+	}
+	for k, v in pairs(type(src.unlockedPlants) == "table" and src.unlockedPlants or {}) do
+		if v == true then out.unlockedPlants[k] = true end
+	end
+	for k, v in pairs(type(src.unlockedRoutes) == "table" and src.unlockedRoutes or {}) do
+		if v == true then out.unlockedRoutes[k] = true end
+	end
+	for k, v in pairs(type(src.unlockedTacticMaxEntries) == "table" and src.unlockedTacticMaxEntries or {}) do
+		if v == true then out.unlockedTacticMaxEntries[k] = true end
+	end
+	for k, v in pairs(type(src.difficultyClears) == "table" and src.difficultyClears or {}) do
+		out.difficultyClears[k] = v
+	end
+	for k, v in pairs(type(src.processClears) == "table" and src.processClears or {}) do
+		out.processClears[k] = v
+	end
+	return God.ensure_shooting(out)
 end
 
 -- 内容表里的真实关卡 id 白名单。缺 gen/data（宿主工具、最小构建）时返回空集，
@@ -121,6 +156,7 @@ local function normalize(t)
 			d.tips_seen[id] = v == true
 		end
 	end
+	d.shooting = copy_shooting(t.shooting)
 	return d, pruned
 end
 
@@ -403,6 +439,81 @@ function M.clear_progress()
 	M.data.settings = settings or {}
 	M.save()
 	return M.data
+end
+
+-- 诸神：进化存档读写。余额与解锁都落在这里，购买/结算写盘失败可回滚。
+function M.shooting()
+	return M.load().shooting
+end
+
+function M.god_coins()
+	return M.shooting().godCoins or 0
+end
+
+function M.god_add_coins(n)
+	local s = M.shooting()
+	s.godCoins = math.max(0, (s.godCoins or 0) + (tonumber(n) or 0))
+	M.save()
+	return s.godCoins
+end
+
+-- 胜利第一阶段：先给币并落盘（拾取奖杯前余额就要更新）。
+function M.god_award(coins)
+	local s = M.shooting()
+	s.godCoins = math.max(0, (s.godCoins or 0) + (tonumber(coins) or 0))
+	local ok = M.save()
+	if not ok then
+		s.godCoins = math.max(0, s.godCoins - (tonumber(coins) or 0))
+	end
+	return ok
+end
+
+-- 胜利第二阶段：拾取奖杯后才写通关次数/难度/进程记录。
+function M.god_record_clear(difficulty, process)
+	local s = M.shooting()
+	s.difficultyClears[difficulty] = (s.difficultyClears[difficulty] or 0) + 1
+	if process and God.PROCESS[process] and not God.PROCESS[process].endless then
+		s.processClears[process] = (s.processClears[process] or 0) + 1
+	end
+	s.totalClears = (s.totalClears or 0) + 1
+	local ok = M.save()
+	if not ok then
+		s.difficultyClears[difficulty] = math.max(0, (s.difficultyClears[difficulty] or 1) - 1)
+		if process and God.PROCESS[process] and not God.PROCESS[process].endless then
+			s.processClears[process] = math.max(0, (s.processClears[process] or 1) - 1)
+		end
+		s.totalClears = math.max(0, (s.totalClears or 1) - 1)
+	end
+	return ok
+end
+
+function M.god_set_max_stage(stage)
+	local s = M.shooting()
+	stage = math.max(0, math.floor(tonumber(stage) or 0))
+	if stage <= (s.maxStage or 0) then
+		return true
+	end
+	s.maxStage = stage
+	local ok = M.save()
+	if not ok then
+		s.maxStage = math.max(0, stage - 1)
+	end
+	return ok
+end
+
+-- 图鉴购买：先扣币+记解锁，存盘失败恢复原币与解锁集合。
+function M.god_buy(kind, key)
+	local s = M.shooting()
+	local snapshot = copy_shooting(s)
+	local ok, cost, reason = God.buy(s, kind, key)
+	if not ok then
+		return false, cost, reason
+	end
+	if not M.save() then
+		M.data.shooting = snapshot
+		return false, cost, "save"
+	end
+	return true, cost, nil
 end
 
 -- 测试用：清空内存态（不删文件）

@@ -74,6 +74,12 @@ function M:enter(app)
 	end
 	self.buttons[#self.buttons + 1] = self.adventure_btn
 	self.buttons[#self.buttons + 1] = self.settings_btn
+	self.travel_btn = Button.new {
+		x = 1650, y = 86, w = 182, h = 50, label = i18n.t "menu.travel", style = 2,
+		color = c.peach_hi, hover = c.cream, press = c.peach,
+		on_click = change_scene "travel",
+	}
+	self.buttons[#self.buttons + 1] = self.travel_btn
 	audio.music "menu"
 end
 

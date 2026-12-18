@@ -435,6 +435,20 @@ function M.rebuild()
 	for id, z in pairs(data.zombies or {}) do
 		M.zombies[id] = project_zombie(id, z)
 	end
+	-- 诸神：进化：图鉴植物/领袖不在关卡闭包里，按 god 生成物补投影。
+	local gok, god = pcall(require, "gen.data.god")
+	if gok and type(god) == "table" and type(god.stats) == "table" then
+		for id, p in pairs(god.stats.plants or {}) do
+			if not M.plants[id] then
+				M.plants[id] = project_plant(id, p)
+			end
+		end
+		for id, z in pairs(god.stats.zombies or {}) do
+			if not M.zombies[id] then
+				M.zombies[id] = project_zombie(id, z)
+			end
+		end
+	end
 	-- 别名：M1 卡组/旧代码用 SnowPea，客户端真值是 SnowPeaShooter（同一实体）
 	for _, pair in ipairs(ALIASES) do
 		local from, to = pair[1], pair[2]

@@ -29,6 +29,8 @@ import math
 import shutil
 from pathlib import Path
 
+from arm_loss import arm_loss
+
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "tools" / "manifest" / "rig_entities.json"
 # 画序纠正白名单：叶尖类部件压到叶片之下（见 docs/anim-review.md「叶尖缝」）。
@@ -86,7 +88,7 @@ def sync_assets(items, src):
     ANIM_PARTS.mkdir(parents=True, exist_ok=True)
 
     wanted = {}
-    for _kind, _key, rig_file in items:
+    for kind, _key, rig_file in items:
         rig = json.loads((rig_src / (rig_file + ".json")).read_text(encoding="utf-8"))
         for part in rig["parts"]:
             if part.get("spriteId"):
@@ -97,6 +99,10 @@ def sync_assets(items, src):
                     sid = int(k.get("sprite") or 0)
                     if sid:
                         wanted[str(sid)] = True
+        arm = arm_loss(rig) if kind == "zombies" else None
+        if arm:
+            for sid in arm["replace"].values():
+                wanted[str(sid)] = True
         dst = ANIM_RIGS / (rig_file + ".json")
         shutil.copyfile(rig_src / (rig_file + ".json"), dst)
 
@@ -527,6 +533,12 @@ def export_rig(key, rig_file, kind, index, plan):
     if fixed:
         lines.insert(1, "-- order fixes: %d (tools/manifest/seam_order_fixes.json)" % fixed)
     lines.append("\t},")
+    arm = arm_loss(rig) if kind == "zombies" else None
+    if arm:
+        hide = ", ".join("[%d] = true" % i for i in arm["hide"])
+        repl = ", ".join("[%d] = %d" % (old, new)
+                         for old, new in sorted(arm["replace"].items()))
+        lines.append("\tarm_loss = { hide = { %s }, replace = { %s } }," % (hide, repl))
     # 换图（sprites 通道）时新贴图的尺寸/pivot 可能与静态部件不同，一并导出。
     # 尺寸取 atlas_plan 裁过分辨率的实际值，f = 屏上尺寸 / 贴图像素（降采样后 > 1）。
     sprite_ids = set()
@@ -540,6 +552,8 @@ def export_rig(key, rig_file, kind, index, plan):
                 sid = int(k.get("sprite") or 0)
                 if sid:
                     sprite_ids.add(sid)
+    if arm:
+        sprite_ids.update(arm["replace"].values())
     if sprite_ids:
         lines.append("\tsprites = {")
         for sid in sorted(sprite_ids):
