@@ -123,6 +123,11 @@ function M.archetype_of(p)
 	if p.id == "CaltropPumpkin" then
 		return "wall"
 	end
+	-- 究极火焰帝果同时带「防御」「爆发」「反伤」tag，本体是反伤坚果墙，
+	-- 不能按一次性植物分派。
+	if p.id == "UltimateJalaNut" then
+		return "wall"
+	end
 	if num(p.produce, 0) > 0 or p.id == "SunSeaShroom" then
 		return "producer"
 	end

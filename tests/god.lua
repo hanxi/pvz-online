@@ -1190,6 +1190,8 @@ do
 	local st3 = God.plant_stat("UltimateCannon")
 	check("超质变植物进入诸神数值表", st1 and st1.hp == 4000 and st2 and st2.dmg == 3600
 		and st3 and st3.dmg == 1800)
+	check("究极火焰帝果按反伤坚果墙分派而非一次性植物",
+		Rules.plants.UltimateJalaNut and Rules.plants.UltimateJalaNut.archetype == "wall")
 	local w = new_world()
 	local god = w.god
 	god:grant_super_plant("UltimateJalaNut")
