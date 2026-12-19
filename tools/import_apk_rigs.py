@@ -74,6 +74,9 @@ ANIMATED = [
     ("UltimateBigChomper", "UltimateBigChomperPrefab"),
     ("UltimateBigSniper", "UltimateBigSniperPrefab"),
     ("UltimateBlover", "UltimateBloverPrefab"),
+    # 超质变授予的植物：冷寂/爆破加农炮各有一套带 Animator 的 prefab。
+    ("UltimateCannon", "UltimateCannonPrefab"),
+    ("UltimateExplodeCannon", "UltimateExplodeCannonPrefab"),
     # 究极太阳神卷心菜在 APK 里叫 SolarCabbage。
     ("UltimateCabbage", "SolarCabbagePrefab"),
     ("UltimateCabbageCannon", "UltimateCabbageCannonPrefab"),
@@ -151,6 +154,9 @@ REPAIRS = [
     # 火爆机枪 / 究极机枪炮台有同名变体（多根 prefab）：取红橙火色与无帽本体。
     ("JalaGatling", "GatlingPeaPrefab", 39502),
     ("UltimateBigGatling", "UltimateBigGatlingPrefab", 45267),
+    # 究极火焰帝果没有独立 prefab，沿用 UltimateSunNutPrefab 的火冠变体（带 Fire 节点）；
+    # 44245 是无火的究极阳光帝果。
+    ("UltimateJalaNut", "UltimateSunNutPrefab", 44244),
 ]
 
 # 显隐由客户端 C# 控制的部件：动画只动 transform 或换图，不动 m_IsActive，所以照抄
