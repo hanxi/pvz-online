@@ -1,0 +1,1389 @@
+{
+ "source": "https://wiki.biligame.com/pvzrh/诸神：进化/4.1/出场僵尸",
+ "version": "4.1",
+ "maps": {
+  "0": "mixed",
+  "1": "mixed",
+  "31": "air",
+  "41": "plant",
+  "42": "snow",
+  "43": "mech",
+  "46": "animal"
+ },
+ "formations": {
+  "mixed": {
+   "name": "混编编队",
+   "waves": {
+    "1": [
+     "NormalZombie"
+    ],
+    "5": [
+     "NormalZombie",
+     "ConeZombie",
+     "PaperZombie"
+    ],
+    "10": [
+     "NormalZombie",
+     "ConeZombie",
+     "BucketZombie",
+     "DoorZombie",
+     "PaperZombie",
+     "PolevaulterZombie"
+    ],
+    "15": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "PaperZombie",
+     "DancerPolZombie",
+     "PolevaulterZombie"
+    ],
+    "20": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "JacksonZombie",
+     "DancerPolZombie",
+     "DriverZombie",
+     "FootballZombie",
+     "Gargantuar"
+    ],
+    "25": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "JacksonZombie",
+     "DancerPolZombie",
+     "DriverZombie",
+     "FootballZombie",
+     "Gargantuar",
+     "FlagFootball"
+    ],
+    "30": [
+     "BucketZombie",
+     "DollDiamond",
+     "CoachPaper",
+     "JacksonZombie",
+     "DriverZombie",
+     "Gargantuar",
+     "PogoZombie",
+     "FlagFootball"
+    ],
+    "35": [
+     "BucketZombie",
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "MachineNutZombie",
+     "TallNutFootballZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "FlagFootball"
+    ],
+    "40": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "MachineNutZombie",
+     "BlackFootball_a",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "45": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "Driver_a",
+     "BlackFootball_a",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "50": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "Driver_a",
+     "BlackFootball_a",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie",
+     "BlackFlagFootball"
+    ],
+    "55": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "Driver_a",
+     "BlackFootball_a",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "60": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "Driver_a",
+     "BlackFootball_a",
+     "SuperGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "65": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "Driver_a",
+     "BlackFootball_b",
+     "SuperGargantuar",
+     "Jackbox_a"
+    ],
+    "70": [
+     "DollDiamond",
+     "Jackson_a",
+     "Driver_b",
+     "BlackFootball_b",
+     "SuperGargantuar",
+     "Jackbox_a"
+    ],
+    "75": [
+     "ObsidianTallNutZombie",
+     "Jackson_b",
+     "Driver_b",
+     "BlackFootball_b",
+     "ArmedGargantuar",
+     "Jackbox_b"
+    ],
+    "80": [
+     "ObsidianTallNutZombie",
+     "Jackson_b",
+     "Driver_b",
+     "BlackFootball_b",
+     "ArmedGargantuar",
+     "Jackbox_b"
+    ],
+    "85": [
+     "ObsidianTallNutZombie",
+     "Jackson_b",
+     "Driver_b",
+     "BlackFootball_c",
+     "ArmedGargantuar",
+     "Jackbox_b",
+     "Jackbox_c"
+    ],
+    "90": [
+     "ObsidianTallNutZombie",
+     "Jackson_b",
+     "Driver_c",
+     "BlackFootball_c",
+     "ArmedGargantuar",
+     "Jackbox_b",
+     "Jackbox_c"
+    ],
+    "95": [
+     "ObsidianTallNutZombie",
+     "Jackson_c",
+     "Driver_c",
+     "BlackFootball_c",
+     "UltimateGoldGargantuar",
+     "Jackbox_b",
+     "Jackbox_c"
+    ]
+   },
+   "replace": []
+  },
+  "mech": {
+   "name": "机械编队",
+   "waves": {
+    "1": [
+     "NormalZombie"
+    ],
+    "5": [
+     "NormalZombie",
+     "ConeZombie",
+     "PaperZombie"
+    ],
+    "10": [
+     "NormalZombie",
+     "ConeZombie",
+     "BucketZombie",
+     "DoorZombie",
+     "PaperZombie",
+     "LadderZombie"
+    ],
+    "15": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "PaperZombie",
+     "SuperLadderZombie",
+     "LadderZombie"
+    ],
+    "20": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "JacksonZombie",
+     "SuperLadderZombie",
+     "MachineNutZombie",
+     "FootballZombie",
+     "IronGargantuar"
+    ],
+    "25": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "JacksonZombie",
+     "SuperLadderZombie",
+     "MachineNutZombie",
+     "FootballZombie",
+     "IronGargantuar",
+     "FlagFootball"
+    ],
+    "30": [
+     "BucketZombie",
+     "DollDiamond",
+     "CoachPaper",
+     "JacksonZombie",
+     "MachineNutZombie",
+     "IronGargantuar",
+     "PogoZombie",
+     "FlagFootball"
+    ],
+    "35": [
+     "BucketZombie",
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "MachineNutZombie",
+     "TallNutFootballZombie",
+     "IronRedGargantuar",
+     "SuperPogoZombie",
+     "FlagFootball"
+    ],
+    "40": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "MachineNutZombie",
+     "NewYearZombie",
+     "IronRedGargantuar",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "45": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "SuperMachineNutZombie",
+     "NewYearZombie",
+     "IronRedGargantuar",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "50": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "SuperMachineNutZombie",
+     "NewYearZombie",
+     "IronRedGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie",
+     "BlackFlagFootball"
+    ],
+    "55": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "HorseZombie",
+     "SuperMachineNutZombie",
+     "NewYearZombie",
+     "IronRedGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "60": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "HorseZombie",
+     "SuperMachineNutZombie",
+     "NewYearZombie",
+     "SuperGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "65": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "HorseZombie",
+     "SuperMachineNutZombie",
+     "BlackFootball_b",
+     "SuperGargantuar",
+     "Jackbox_a"
+    ],
+    "70": [
+     "DollDiamond",
+     "HorseZombie",
+     "Driver_b",
+     "BlackFootball_b",
+     "SuperGargantuar",
+     "Jackbox_a"
+    ],
+    "75": [
+     "ObsidianTallNutZombie",
+     "BlackHorse",
+     "Driver_b",
+     "BlackFootball_b",
+     "ArmedGargantuar",
+     "Jackbox_b"
+    ],
+    "80": [
+     "ObsidianTallNutZombie",
+     "BlackHorse",
+     "Driver_b",
+     "BlackFootball_b",
+     "ArmedGargantuar",
+     "Jackbox_b"
+    ],
+    "85": [
+     "ObsidianTallNutZombie",
+     "BlackHorse",
+     "Driver_b",
+     "BlackFootball_c",
+     "ArmedGargantuar",
+     "Jackbox_b",
+     "Jackbox_c"
+    ],
+    "90": [
+     "ObsidianTallNutZombie",
+     "BlackHorse",
+     "Driver_c",
+     "BlackFootball_c",
+     "ArmedGargantuar",
+     "Jackbox_b",
+     "Jackbox_c"
+    ],
+    "95": [
+     "ObsidianTallNutZombie",
+     "BlackTrain",
+     "Driver_c",
+     "BlackFootball_c",
+     "UltimateGoldGargantuar",
+     "Jackbox_b",
+     "Jackbox_c"
+    ]
+   },
+   "replace": [
+    [
+     "Gargantuar",
+     "IronGargantuar"
+    ],
+    [
+     "RedGargantuar",
+     "IronRedGargantuar"
+    ],
+    [
+     "Jackson_a",
+     "HorseZombie"
+    ],
+    [
+     "Jackson_b",
+     "BlackHorse"
+    ],
+    [
+     "Jackson_c",
+     "BlackTrain"
+    ],
+    [
+     "DriverZombie",
+     "MachineNutZombie"
+    ],
+    [
+     "Driver_a",
+     "SuperMachineNutZombie"
+    ],
+    [
+     "PolevaulterZombie",
+     "LadderZombie"
+    ],
+    [
+     "DancerPolZombie",
+     "SuperLadderZombie"
+    ],
+    [
+     "BlackFootball_a",
+     "NewYearZombie"
+    ]
+   ]
+  },
+  "animal": {
+   "name": "动物编队",
+   "waves": {
+    "1": [
+     "NormalZombie"
+    ],
+    "5": [
+     "NormalZombie",
+     "ConeZombie",
+     "PaperZombie"
+    ],
+    "10": [
+     "NormalZombie",
+     "ConeZombie",
+     "BucketZombie",
+     "DoorZombie",
+     "PaperZombie",
+     "JackboxZombie"
+    ],
+    "15": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "PaperZombie",
+     "SuperJackboxZombie",
+     "JackboxZombie"
+    ],
+    "20": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "JacksonZombie",
+     "SuperJackboxZombie",
+     "PenguinZombie",
+     "FootballZombie",
+     "ElephantZombie"
+    ],
+    "25": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "JacksonZombie",
+     "SuperJackboxZombie",
+     "PenguinZombie",
+     "FootballZombie",
+     "ElephantZombie",
+     "FlagFootball"
+    ],
+    "30": [
+     "BucketZombie",
+     "DollDiamond",
+     "CoachPaper",
+     "JacksonZombie",
+     "PenguinZombie",
+     "ElephantZombie",
+     "PogoZombie",
+     "FlagFootball"
+    ],
+    "35": [
+     "BucketZombie",
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "MachineNutZombie",
+     "TallNutFootballZombie",
+     "ElephantZombie",
+     "SuperPogoZombie",
+     "FlagFootball"
+    ],
+    "40": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "MachineNutZombie",
+     "BlackFootball_a",
+     "ElephantZombie",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "45": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "SuperPenguinZombie",
+     "BlackFootball_a",
+     "ElephantZombie",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "50": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "SuperPenguinZombie",
+     "BlackFootball_a",
+     "ElephantZombie",
+     "SuperPogoZombie",
+     "SuperJackboxZombie",
+     "BlackFlagFootball"
+    ],
+    "55": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "SuperPolevault",
+     "SuperPenguinZombie",
+     "BlackFootball_a",
+     "ElephantZombie",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "60": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "SuperPolevault",
+     "SuperPenguinZombie",
+     "BlackFootball_a",
+     "ElephantZombie_a",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "65": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "SuperPolevault",
+     "SuperPenguinZombie",
+     "BlackFootball_b",
+     "ElephantZombie_a",
+     "Jackbox_a"
+    ],
+    "70": [
+     "DollDiamond",
+     "SuperPolevault",
+     "Driver_b",
+     "BlackFootball_b",
+     "ElephantZombie_a",
+     "Jackbox_a"
+    ],
+    "75": [
+     "ObsidianTallNutZombie",
+     "BlackHorse",
+     "Driver_b",
+     "BlackFootball_b",
+     "ElephantZombie_b",
+     "BlackJackBoxZombie"
+    ],
+    "80": [
+     "ObsidianTallNutZombie",
+     "BlackHorse",
+     "Driver_b",
+     "BlackFootball_b",
+     "ElephantZombie_b",
+     "BlackJackBoxZombie"
+    ],
+    "85": [
+     "ObsidianTallNutZombie",
+     "BlackHorse",
+     "Driver_b",
+     "BlackFootball_c",
+     "ElephantZombie_b",
+     "BlackJackBoxZombie"
+    ],
+    "90": [
+     "ObsidianTallNutZombie",
+     "BlackHorse",
+     "Driver_c",
+     "BlackFootball_c",
+     "ElephantZombie_b",
+     "BlackJackBoxZombie"
+    ],
+    "95": [
+     "ObsidianTallNutZombie",
+     "LegionZombie",
+     "Driver_c",
+     "BlackFootball_c",
+     "ElephantZombie_c",
+     "BlackJackBoxZombie"
+    ]
+   },
+   "replace": [
+    [
+     "Gargantuar",
+     "ElephantZombie"
+    ],
+    [
+     "RedGargantuar",
+     "ElephantZombie"
+    ],
+    [
+     "SuperGargantuar",
+     "ElephantZombie_a"
+    ],
+    [
+     "ArmedGargantuar",
+     "ElephantZombie_b"
+    ],
+    [
+     "UltimateGoldGargantuar",
+     "ElephantZombie_c"
+    ],
+    [
+     "Jackson_a",
+     "SuperPolevault"
+    ],
+    [
+     "Jackson_b",
+     "BlackHorse"
+    ],
+    [
+     "Jackson_c",
+     "LegionZombie"
+    ],
+    [
+     "DriverZombie",
+     "PenguinZombie"
+    ],
+    [
+     "Driver_a",
+     "SuperPenguinZombie"
+    ],
+    [
+     "PolevaulterZombie",
+     "JackboxZombie"
+    ],
+    [
+     "DancerPolZombie",
+     "SuperJackboxZombie"
+    ],
+    [
+     "Jackbox_b",
+     "BlackJackBoxZombie"
+    ],
+    [
+     "Jackbox_c",
+     "BlackJackBoxZombie"
+    ]
+   ]
+  },
+  "plant": {
+   "name": "植物编队",
+   "waves": {
+    "1": [
+     "NormalZombie"
+    ],
+    "5": [
+     "NormalZombie",
+     "PeaShooterZombie",
+     "CherryPaperZombie"
+    ],
+    "10": [
+     "NormalZombie",
+     "PeaShooterZombie",
+     "CherryShooterZombie",
+     "GatlingPeaZombie",
+     "CherryPaperZombie",
+     "PolevaulterZombie"
+    ],
+    "15": [
+     "PeaShooterZombie",
+     "CherryShooterZombie",
+     "BucketPaper",
+     "CherryPaperZombie",
+     "DancerPolZombie",
+     "PolevaulterZombie"
+    ],
+    "20": [
+     "PeaShooterZombie",
+     "CherryShooterZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "JacksonZombie",
+     "DancerPolZombie",
+     "CatapultZombie",
+     "FootballZombie",
+     "Gargantuar"
+    ],
+    "25": [
+     "PeaShooterZombie",
+     "CherryShooterZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "JacksonZombie",
+     "DancerPolZombie",
+     "CatapultZombie",
+     "FootballZombie",
+     "Gargantuar",
+     "FlagFootball"
+    ],
+    "30": [
+     "CherryShooterZombie",
+     "DollDiamond",
+     "CoachPaper",
+     "JacksonZombie",
+     "CatapultZombie",
+     "Gargantuar",
+     "PogoZombie",
+     "FlagFootball"
+    ],
+    "35": [
+     "CherryShooterZombie",
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "MachineNutZombie",
+     "TallNutFootballZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "FlagFootball"
+    ],
+    "40": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "MachineNutZombie",
+     "GatlingFootballZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "45": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "CherryCatapultZombie",
+     "GatlingFootballZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "50": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "CherryCatapultZombie",
+     "GatlingFootballZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie",
+     "BlackFlagFootball"
+    ],
+    "55": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "CherryCatapultZombie",
+     "GatlingFootballZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "60": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "CherryCatapultZombie",
+     "GatlingFootballZombie",
+     "SuperGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "65": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "CherryCatapultZombie",
+     "GatlingBlackFootball",
+     "SuperGargantuar",
+     "Drown_c"
+    ],
+    "70": [
+     "DollDiamond",
+     "Jackson_a",
+     "Drownpult_b",
+     "GatlingBlackFootball",
+     "SuperGargantuar",
+     "Drown_c"
+    ],
+    "75": [
+     "ObsidianTallNutZombie",
+     "GatlingPaper_b",
+     "Drownpult_b",
+     "GatlingBlackFootball",
+     "ArmedGargantuar",
+     "Drown_c"
+    ],
+    "80": [
+     "ObsidianTallNutZombie",
+     "GatlingPaper_b",
+     "Drownpult_b",
+     "GatlingBlackFootball",
+     "ArmedGargantuar",
+     "Drown_c"
+    ],
+    "85": [
+     "ObsidianTallNutZombie",
+     "GatlingPaper_b",
+     "Drownpult_b",
+     "BlackFootball_c2",
+     "ArmedGargantuar",
+     "Drown_c"
+    ],
+    "90": [
+     "ObsidianTallNutZombie",
+     "GatlingPaper_b",
+     "Drownpult_c",
+     "BlackFootball_c2",
+     "ArmedGargantuar",
+     "Drown_c"
+    ],
+    "95": [
+     "ObsidianTallNutZombie",
+     "GatlingPaper_c",
+     "Drownpult_c",
+     "BlackFootball_c2",
+     "UltimateGoldGargantuar",
+     "Drown_c"
+    ]
+   },
+   "replace": [
+    [
+     "ConeZombie",
+     "PeaShooterZombie"
+    ],
+    [
+     "BucketZombie",
+     "CherryShooterZombie"
+    ],
+    [
+     "PaperZombie",
+     "CherryPaperZombie"
+    ],
+    [
+     "DoorZombie",
+     "GatlingPeaZombie"
+    ],
+    [
+     "BlackFootball_a",
+     "GatlingFootballZombie"
+    ],
+    [
+     "BlackFootball_b",
+     "GatlingBlackFootball"
+    ],
+    [
+     "BlackFootball_c",
+     "BlackFootball_c2"
+    ],
+    [
+     "Jackson_b",
+     "GatlingPaper_b"
+    ],
+    [
+     "Jackson_c",
+     "GatlingPaper_c"
+    ],
+    [
+     "DriverZombie",
+     "CatapultZombie"
+    ],
+    [
+     "Driver_a",
+     "CherryCatapultZombie"
+    ],
+    [
+     "Driver_b",
+     "Drownpult_b"
+    ],
+    [
+     "Driver_c",
+     "Drownpult_c"
+    ],
+    [
+     "Jackbox_a",
+     "Drown_c"
+    ],
+    [
+     "Jackbox_b",
+     "Drown_c"
+    ],
+    [
+     "Jackbox_c",
+     "Drown_c"
+    ]
+   ]
+  },
+  "snow": {
+   "name": "雪原编队",
+   "waves": {
+    "1": [
+     "NormalZombie"
+    ],
+    "5": [
+     "NormalZombie",
+     "IceZombie",
+     "PaperZombie"
+    ],
+    "10": [
+     "NormalZombie",
+     "IceZombie",
+     "SnowBucketZombie",
+     "SnowShieldZombie",
+     "PaperZombie",
+     "MiniSnowMonster"
+    ],
+    "15": [
+     "IceZombie",
+     "SnowBucketZombie",
+     "BucketPaper",
+     "PaperZombie",
+     "DancerPolZombie",
+     "MiniSnowMonster"
+    ],
+    "20": [
+     "IceZombie",
+     "SnowBucketZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "JacksonZombie",
+     "DancerPolZombie",
+     "SnowMonsterZombie",
+     "FootballZombie",
+     "Gargantuar"
+    ],
+    "25": [
+     "IceZombie",
+     "SnowBucketZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "JacksonZombie",
+     "DancerPolZombie",
+     "SnowMonsterZombie",
+     "FootballZombie",
+     "Gargantuar",
+     "FlagFootball"
+    ],
+    "30": [
+     "SnowBucketZombie",
+     "DollDiamond",
+     "CoachPaper",
+     "JacksonZombie",
+     "SnowMonsterZombie",
+     "Gargantuar",
+     "PogoZombie",
+     "FlagFootball"
+    ],
+    "35": [
+     "SnowBucketZombie",
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "MachineNutZombie",
+     "TallNutFootballZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "FlagFootball"
+    ],
+    "40": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "MachineNutZombie",
+     "LegionZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "45": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "SnowMonsterRider",
+     "LegionZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "50": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "JacksonZombie",
+     "SnowMonsterRider",
+     "LegionZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie",
+     "BlackFlagFootball"
+    ],
+    "55": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "SnowMonsterRider",
+     "LegionZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "60": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "SnowMonsterRider",
+     "LegionZombie",
+     "SuperGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "65": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "SnowMonsterRider",
+     "BlackFootball_b",
+     "SuperGargantuar",
+     "Drown_c"
+    ],
+    "70": [
+     "DollDiamond",
+     "Jackson_a",
+     "Drownpult_b",
+     "BlackFootball_b",
+     "SuperGargantuar",
+     "Drown_c"
+    ],
+    "75": [
+     "ObsidianTallNutZombie",
+     "SnowGunZombie",
+     "Drownpult_b",
+     "BlackFootball_b",
+     "ArmedGargantuar",
+     "SnowDrownZombie"
+    ],
+    "80": [
+     "ObsidianTallNutZombie",
+     "SnowGunZombie",
+     "Drownpult_b",
+     "BlackFootball_b",
+     "ArmedGargantuar",
+     "SnowDrownZombie"
+    ],
+    "85": [
+     "ObsidianTallNutZombie",
+     "SnowGunZombie",
+     "Drownpult_b",
+     "BlackFootball_c",
+     "ArmedGargantuar",
+     "SnowDrownZombie"
+    ],
+    "90": [
+     "ObsidianTallNutZombie",
+     "SnowGunZombie",
+     "Drownpult_c",
+     "BlackFootball_c",
+     "ArmedGargantuar",
+     "SnowDrownZombie"
+    ],
+    "95": [
+     "ObsidianTallNutZombie",
+     "SuperSnowMonsterZombie",
+     "Drownpult_c",
+     "BlackFootball_c",
+     "UltimateGoldGargantuar",
+     "SnowDrownZombie"
+    ]
+   },
+   "replace": [
+    [
+     "ConeZombie",
+     "IceZombie"
+    ],
+    [
+     "BucketZombie",
+     "SnowBucketZombie"
+    ],
+    [
+     "DoorZombie",
+     "SnowShieldZombie"
+    ],
+    [
+     "PolevaulterZombie",
+     "MiniSnowMonster"
+    ],
+    [
+     "DriverZombie",
+     "SnowMonsterZombie"
+    ],
+    [
+     "BlackFootball_a",
+     "LegionZombie"
+    ],
+    [
+     "Jackson_b",
+     "SnowGunZombie"
+    ],
+    [
+     "Jackson_c",
+     "SuperSnowMonsterZombie"
+    ],
+    [
+     "Driver_a",
+     "SnowMonsterRider"
+    ],
+    [
+     "Driver_b",
+     "Drownpult_b"
+    ],
+    [
+     "Driver_c",
+     "Drownpult_c"
+    ],
+    [
+     "Jackbox_a",
+     "Drown_c"
+    ],
+    [
+     "Jackbox_b",
+     "SnowDrownZombie"
+    ],
+    [
+     "Jackbox_c",
+     "SnowDrownZombie"
+    ]
+   ]
+  },
+  "air": {
+   "name": "空军编队",
+   "waves": {
+    "1": [
+     "NormalZombie"
+    ],
+    "5": [
+     "NormalZombie",
+     "ConeZombie",
+     "PaperZombie"
+    ],
+    "10": [
+     "NormalZombie",
+     "ConeZombie",
+     "BucketZombie",
+     "DoorZombie",
+     "PaperZombie",
+     "BalloonZombie"
+    ],
+    "15": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "PaperZombie",
+     "IronBalloonZombie",
+     "BalloonZombie"
+    ],
+    "20": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "IronBalloonZombie2",
+     "IronBalloonZombie",
+     "KirovZombie",
+     "BungiZombie",
+     "Gargantuar"
+    ],
+    "25": [
+     "ConeZombie",
+     "BucketZombie",
+     "BucketPaper",
+     "CoachPaper",
+     "IronBalloonZombie2",
+     "IronBalloonZombie",
+     "KirovZombie",
+     "BungiZombie",
+     "Gargantuar",
+     "GoldBungiZombie"
+    ],
+    "30": [
+     "BucketZombie",
+     "DollDiamond",
+     "CoachPaper",
+     "IronBalloonZombie2",
+     "KirovZombie",
+     "Gargantuar",
+     "PogoZombie",
+     "GoldBungiZombie"
+    ],
+    "35": [
+     "BucketZombie",
+     "DollDiamond",
+     "ElitePaperZombie",
+     "IronBalloonZombie2",
+     "KirovZombie",
+     "TallNutFootballZombie",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "GoldBungiZombie"
+    ],
+    "40": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "IronBalloonZombie2",
+     "KirovZombie",
+     "BlackFootball_a",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "45": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "IronBalloonZombie2",
+     "Kirov_a",
+     "BlackFootball_a",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "BlackFlagFootball"
+    ],
+    "50": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "IronBalloonZombie2",
+     "Kirov_a",
+     "BlackFootball_a",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie",
+     "BlackFlagFootball"
+    ],
+    "55": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "Kirov_a",
+     "BlackFootball_a",
+     "RedGargantuar",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "60": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "Kirov_a",
+     "BlackFootball_a",
+     "MachineLevatation",
+     "SuperPogoZombie",
+     "SuperJackboxZombie"
+    ],
+    "65": [
+     "DollDiamond",
+     "ElitePaperZombie",
+     "Jackson_a",
+     "Kirov_a",
+     "BlackFootball_b",
+     "MachineLevatation",
+     "Jackbox_a"
+    ],
+    "70": [
+     "DollDiamond",
+     "Jackson_a",
+     "Kirov_b",
+     "BlackFootball_b",
+     "MachineLevatation",
+     "Jackbox_a"
+    ],
+    "75": [
+     "ObsidianTallNutZombie",
+     "Jackson_b",
+     "Kirov_b",
+     "BlackFootball_b",
+     "SuperLevatation",
+     "Jackbox_b"
+    ],
+    "80": [
+     "ObsidianTallNutZombie",
+     "Jackson_b",
+     "Kirov_b",
+     "BlackFootball_b",
+     "SuperLevatation",
+     "Jackbox_b"
+    ],
+    "85": [
+     "ObsidianTallNutZombie",
+     "Jackson_b",
+     "Kirov_b",
+     "BlackFootball_c",
+     "SuperLevatation",
+     "Jackbox_b",
+     "Jackbox_c"
+    ],
+    "90": [
+     "ObsidianTallNutZombie",
+     "Jackson_b",
+     "Kirov_c",
+     "BlackFootball_c",
+     "SuperLevatation",
+     "Jackbox_b",
+     "Jackbox_c"
+    ],
+    "95": [
+     "ObsidianTallNutZombie",
+     "Jackson_c",
+     "Kirov_c",
+     "BlackFootball_c",
+     "UltimateGoldGargantuar",
+     "Jackbox_b",
+     "Jackbox_c"
+    ]
+   },
+   "replace": [
+    [
+     "PolevaulterZombie",
+     "BalloonZombie"
+    ],
+    [
+     "DancerPolZombie",
+     "IronBalloonZombie"
+    ],
+    [
+     "JacksonZombie",
+     "IronBalloonZombie2"
+    ],
+    [
+     "MachineNutZombie",
+     "KirovZombie"
+    ],
+    [
+     "DriverZombie",
+     "KirovZombie"
+    ],
+    [
+     "Driver_a",
+     "Kirov_a"
+    ],
+    [
+     "Driver_b",
+     "Kirov_b"
+    ],
+    [
+     "Driver_c",
+     "Kirov_c"
+    ],
+    [
+     "FootballZombie",
+     "LevatationZombie"
+    ],
+    [
+     "SuperGargantuar",
+     "MachineLevatation"
+    ],
+    [
+     "ArmedGargantuar",
+     "SuperLevatation"
+    ],
+    [
+     "FootballZombie",
+     "BungiZombie"
+    ],
+    [
+     "FlagFootball",
+     "GoldBungiZombie"
+    ]
+   ]
+  }
+ }
+}

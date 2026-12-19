@@ -1142,16 +1142,11 @@ print("[pool-and-extra]")
 do
 	local w = new_world()
 	local god = w.god
-	local idx = 0
-	w.rng = function(n)
-		if n == w.board.rows then return 1 end
-		idx = idx % 8 + 1
-		return idx
-	end
-	god:spawn_random_wave(30)
+	god.map_id = 0
+	local roster = god:wave_roster(10)
 	local kinds = {}
-	for _, z in ipairs(w.zombies) do kinds[z.kind] = true end
-	check("出怪池使用门/报纸/撑杆正确 id 且不含旧名", kinds.DoorZombie and kinds.PaperZombie
+	for _, kind in ipairs(roster or {}) do kinds[kind] = true end
+	check("编队名单使用门/报纸/撑杆正确 id 且不含旧名", kinds.DoorZombie and kinds.PaperZombie
 		and kinds.PolevaulterZombie and not kinds.ScreenDoorZombie
 		and not kinds.NewspaperZombie and not kinds.PoleVaultingZombie)
 end
@@ -1208,6 +1203,8 @@ do
 	check("预载含三株超质变植物并含正确僵尸名", has.UltimateJalaNut
 		and has.UltimateExplodeCannon and has.UltimateCannon and zhas.DoorZombie
 		and zhas.PaperZombie and zhas.PolevaulterZombie and not zhas.ScreenDoorZombie)
+	check("预载包含 4.1 编队专属僵尸", zhas.ArmedGargantuar and zhas.Kirov_a
+		and zhas.ElephantZombie_c and zhas.BlackTrain and zhas.UltimateGoldGargantuar)
 end
 
 do
@@ -1236,6 +1233,32 @@ do
 	w2:fire_projectile(plant, def, 1)
 	check("第 8 发触发爆破陨石打击全场", z2.hp == 1000000 - 3600 * 7 * 8
 		and g2.cannon_shots == 8, ("hp=%s"):format(tostring(z2.hp)))
+end
+
+do
+	-- 4.1 编队出怪：按地图取当前波次档位名单
+	local w = new_world()
+	local god = w.god
+	god.map_id = 43
+	local r1 = god:wave_roster(1)
+	local r10 = god:wave_roster(10)
+	local r99 = god:wave_roster(99)
+	check("编队出怪按 5 波档位取名单", r1 and #r1 == 1 and r1[1] == "NormalZombie"
+		and r10 and table.concat(r10, ","):find("LadderZombie", 1, true) ~= nil
+		and r99 and #r99 > #r10)
+	local allowed = {}
+	for _, kind in ipairs(r10 or {}) do allowed[kind] = true end
+	local spawned = {}
+	local orig = w.spawn_zombie
+	w.spawn_zombie = function(self, kind, row)
+		spawned[#spawned + 1] = kind
+		return orig(self, kind, row)
+	end
+	god:spawn_random_wave(10)
+	local bad
+	for _, kind in ipairs(spawned) do if not allowed[kind] then bad = kind end end
+	check("第 10 波只出机械编队名单内的僵尸", #spawned > 0 and not bad,
+		("spawned=%s bad=%s"):format(table.concat(spawned, ","), tostring(bad)))
 end
 
 os.remove(TMP)

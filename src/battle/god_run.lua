@@ -1766,12 +1766,42 @@ function GodRun:zombie_alive(z)
 	return (z.hp or 0) > 0
 end
 
+-- 4.1 出怪：按地图所属编队取「不大于当前波次的最高档位」名单。
+-- wiki 档位为 1 / 5 / 10 / … / 95，名单已是替换规则生效后的最终僵尸。
+function GodRun:wave_roster(number)
+	local waves = God.raw and God.raw.waves
+	local formations = waves and waves.formations
+	if not formations then return nil end
+	local key = waves.maps and waves.maps[tostring(self.map_id)] or "mixed"
+	local formation = formations[key] or formations.mixed
+	if not formation or not formation.waves then return nil end
+	local best_at, best
+	for at, list in pairs(formation.waves) do
+		local wave = tonumber(at)
+		if wave and wave <= number and (not best_at or wave > best_at) then
+			best_at, best = wave, list
+		end
+	end
+	return best
+end
+
 function GodRun:spawn_random_wave(number)
 	local world = self.world
 	local board = world.board
+	local rules = require("src.battle.rules").zombies
 	local pool = {}
-	for _, kind in ipairs(ZOMBIE_POOL) do
-		if require("src.battle.rules").zombies[kind] then pool[#pool + 1] = kind end
+	local roster = self:wave_roster(number)
+	if roster then
+		for _, kind in ipairs(roster) do
+			local def = rules[kind]
+			-- 缺骨架的僵尸暂不入池，避免局内出现无外观实体。
+			if def and def.art and def.art.rig then pool[#pool + 1] = kind end
+		end
+	end
+	if #pool == 0 then
+		for _, kind in ipairs(ZOMBIE_POOL) do
+			if rules[kind] then pool[#pool + 1] = kind end
+		end
 	end
 	if #pool == 0 then pool[1] = "NormalZombie" end
 	local count = math.min(12, 1 + math.floor(number / 3) + (number % 10 == 0 and 3 or 0))

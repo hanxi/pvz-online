@@ -512,6 +512,15 @@ function M.assets(level)
 	for _, kind in ipairs({ "NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie",
 		"PaperZombie", "FootballZombie", "PolevaulterZombie", "JacksonZombie" }) do add_z(kind) end
 	for id in pairs((M.stats and M.stats.zombies) or {}) do add_z(id) end
+	-- 4.1 各编队每档波次名单里的僵尸都要预载，否则未进图鉴的编队专属僵尸会隐形。
+	local waves = M.raw.waves
+	if waves and waves.formations then
+		for _, formation in pairs(waves.formations) do
+			for _, roster in pairs(formation.waves or {}) do
+				for _, kind in ipairs(roster) do add_z(kind) end
+			end
+		end
+	end
 	for _, kind in ipairs({ "HorseBoss", "UltimateHorse2", "ZombieBoss", "ZombieBoss2",
 		"FootballBoss", "JacksonDriverBoss", "SnowBoss", "DrownBoss", "UltimateFootballDrownBoss" }) do
 		add_z(kind)

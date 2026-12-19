@@ -435,8 +435,13 @@ def gen_units():
     adventure_fusions = {"CaltropPumpkin", "IceSpikeRock"}
     # 难度 5 的末波从脚本追加，三种后续周目增援不在关卡配表的出怪池中。
     final_reinforcements = {"CherryPaperZ95", "JacksonDriver", "BlackFootball"}
+    # 诸神出怪编队里的旅行僵尸不在 297 关闭包里，按编队数据一并生成。
+    god_zombies = set()
+    for formation in ((load_json("data/client/god-waves.json") or {}).get("formations") or {}).values():
+        for roster in (formation.get("waves") or {}).values():
+            god_zombies.update(roster)
     plants = {uid: build("plant", uid) for uid in sorted(need["plant"].keys() | adventure_fusions)}
-    zombies = {uid: build("zombie", uid) for uid in sorted(need["zombie"].keys() | final_reinforcements)}
+    zombies = {uid: build("zombie", uid) for uid in sorted(need["zombie"].keys() | final_reinforcements | god_zombies)}
     missing = [p["id"] for p in plants.values() if p["art"]["missing"]]
     missing += [z["id"] for z in zombies.values() if z["art"]["missing"]]
     dump("units", {
@@ -633,6 +638,7 @@ def gen_god():
         }
 
     entries = raw.get("entries") or []
+    waves = load_json("data/client/god-waves.json") or {}
     dump("god", {
         "meta": {
             "source": "data/client/shooting-almanac.json",
@@ -645,6 +651,7 @@ def gen_god():
         "routes": routes,
         "plants": plants,
         "entries": entries,
+        "waves": waves,
         "stats": {"plants": plant_stats, "zombies": zombie_stats},
     }, "god: %d roots, %d plants, %d routes, %d entries" % (
         len(roots), len(plants), len(routes), len(entries)))
