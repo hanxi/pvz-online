@@ -559,8 +559,10 @@ def gen_god():
         return None, None
 
     anti = {"Peashooter": "PeaShooter"}
+    # 超质变直接授予的植物不在图鉴植物列表里，但诸神数值查询与预载需要它们。
+    god_extra_plants = {"UltimateJalaNut", "UltimateExplodeCannon", "UltimateCannon"}
     plant_stats = {}
-    for name in plants.keys():
+    for name in sorted(set(plants.keys()) | god_extra_plants):
         uid = anti.get(name, name)
         cp = client_plants.get(name) or client_plants.get(uid) or {}
         wp = wiki_plants.get(name) or wiki_plants.get(uid) or {}

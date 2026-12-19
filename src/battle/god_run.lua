@@ -29,8 +29,8 @@ local PLANT_BUFF_INFO = {
 }
 
 local ZOMBIE_POOL = {
-	"NormalZombie", "ConeZombie", "BucketZombie", "ScreenDoorZombie",
-	"NewspaperZombie", "FootballZombie", "PoleVaultingZombie", "JacksonZombie",
+	"NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie",
+	"PaperZombie", "FootballZombie", "PolevaulterZombie", "JacksonZombie",
 }
 
 -- 超质变四种：每次 0.01% 判定后从尚未获得的条目里抽取一条。
@@ -46,8 +46,8 @@ local TREASURE_MULT = { [1] = 2, [2] = 3, [3] = 4 }
 
 -- 明月满阶月华只秒杀普通僵尸（含基础防具变体），不秒领袖。
 local NORMAL_ZOMBIE = {
-	NormalZombie = true, ConeZombie = true, BucketZombie = true, ScreenDoorZombie = true,
-	NewspaperZombie = true, FootballZombie = true, PoleVaultingZombie = true, JacksonZombie = true,
+	NormalZombie = true, ConeZombie = true, BucketZombie = true, DoorZombie = true,
+	PaperZombie = true, FootballZombie = true, PolevaulterZombie = true, JacksonZombie = true,
 }
 local function Rules_normal_zombie(kind)
 	return NORMAL_ZOMBIE[kind] == true
@@ -997,11 +997,14 @@ end
 function GodRun:refresh_menu()
 	if not self.menu then return false end
 	if (self.menu.refresh or 0) <= 0 then return false end
-	self.menu.refresh = self.menu.refresh - 1
-	self.refresh = self.menu.refresh
 	if self.trade then
+		-- 孤注一掷：刷新扣 50 幸运，预算按刷新后的实际幸运重算（ShowBuff 口径）。
 		self.luck = math.max(0, self.luck - 50)
+		self.menu.refresh = God.trade_refresh_limit(self.luck)
+	else
+		self.menu.refresh = self.menu.refresh - 1
 	end
+	self.refresh = self.menu.refresh
 	if self.menu.kind == "reward" then
 		local reason = self.menu.reason
 		local saved_luck = self.luck
@@ -1478,11 +1481,17 @@ function GodRun:grant_super_plant(kind)
 		local st = God.plant_stat(kind)
 		local hp = (st and (st.hp or st.maxHealth)) or 1500
 		local dmg = (st and (st.dmg or st.attackDamage)) or 200
+		local interval = (st and (st.interval or st.attackInterval)) or 1.5
+		local art = (st and st.art) or {}
 		Rules.plants[kind] = {
-			id = kind, name = (st and st.name) or kind, cost = 0, cd = 0, hp = hp, dmg = dmg,
-			interval = (st and (st.interval or st.attackInterval)) or 1.5, produce = 0,
-			layer = "Default", tags = { "输出" }, categories = {}, planting = { "草坪" }, kinds = {},
-			bodySize = "标准", desc = "", art = { rig = kind, portrait = kind },
+			id = kind, name = (st and st.name) or kind,
+			cost = (st and st.cost) or 0, cd = (st and st.cd) or 0,
+			hp = hp, dmg = dmg, interval = interval, produce = (st and st.produce) or 0,
+			layer = (st and st.layer) or "Default", tags = {},
+			categories = (st and st.categories) or {},
+			planting = (st and st.planting) or { "草坪" }, kinds = (st and st.kinds) or {},
+			bodySize = (st and st.bodySize) or "标准", desc = (st and st.desc) or "",
+			art = { rig = art.rig or kind, portrait = art.portrait or kind },
 		}
 	end
 	return self:get_new_plant(kind)
@@ -1857,7 +1866,8 @@ function GodRun:check_boss_death()
 	if self:zombie_alive(boss) and not boss._removed then return end
 	local kind, row = boss.kind, boss.row
 	self.boss = nil
-	if self.endless and kind == "HorseBoss" and not self.boss_revived then
+	-- 白天领袖 HorseBoss 的死亡回调会移交给 AnimRevive 生成的后续形态，所有进程一致。
+	if kind == "HorseBoss" and not self.boss_revived then
 		self.boss_revived = true
 		return self:spawn_boss_kind("UltimateHorse2", row)
 	end

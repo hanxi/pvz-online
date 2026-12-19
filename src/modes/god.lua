@@ -499,15 +499,18 @@ function M.assets(level)
 	end
 	-- 诸神可在局内招募任何已解锁植物，换位面后还会出全部领袖；
 	-- 流式门控要一次带齐图鉴植物/领袖，避免未预载的实体隐形。
-	for id in pairs(M.plant_stats or {}) do add_plant(M.unit_id(id)) end
+	for id, st in pairs(M.plant_stats or {}) do
+		-- 缺美术的植物（如尚未导入骨架的超质变植物）不进入预载清单。
+		if not (st.art and st.art.missing) then add_plant(M.unit_id(id)) end
+	end
 	for _, kind in ipairs(M.INITIAL_PLANTS) do add_plant(M.unit_id(kind)) end
 	local zombies = {}
 	local zseen = {}
 	local function add_z(kind)
 		if kind and not zseen[kind] then zseen[kind] = true; zombies[#zombies + 1] = kind end
 	end
-	for _, kind in ipairs({ "NormalZombie", "ConeZombie", "BucketZombie", "ScreenDoorZombie",
-		"NewspaperZombie", "FootballZombie", "PoleVaultingZombie", "JacksonZombie" }) do add_z(kind) end
+	for _, kind in ipairs({ "NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie",
+		"PaperZombie", "FootballZombie", "PolevaulterZombie", "JacksonZombie" }) do add_z(kind) end
 	for id in pairs((M.stats and M.stats.zombies) or {}) do add_z(id) end
 	for _, kind in ipairs({ "HorseBoss", "UltimateHorse2", "ZombieBoss", "ZombieBoss2",
 		"FootballBoss", "JacksonDriverBoss", "SnowBoss", "DrownBoss", "UltimateFootballDrownBoss" }) do

@@ -1137,6 +1137,78 @@ do
 	check("Host god_choose 生效", god.menu == nil and god.luck == before + 25)
 end
 
+-- 10) 出怪池名称、有限进程 HorseBoss 复活、交易刷新重算与超质变植物数值
+print("[pool-and-extra]")
+do
+	local w = new_world()
+	local god = w.god
+	local idx = 0
+	w.rng = function(n)
+		if n == w.board.rows then return 1 end
+		idx = idx % 8 + 1
+		return idx
+	end
+	god:spawn_random_wave(30)
+	local kinds = {}
+	for _, z in ipairs(w.zombies) do kinds[z.kind] = true end
+	check("出怪池使用门/报纸/撑杆正确 id 且不含旧名", kinds.DoorZombie and kinds.PaperZombie
+		and kinds.PolevaulterZombie and not kinds.ScreenDoorZombie
+		and not kinds.NewspaperZombie and not kinds.PoleVaultingZombie)
+end
+
+do
+	local w = new_world({ process = "god" })
+	local god = w.god
+	god.plane = 1
+	god.wave = 100
+	god:spawn_boss_for_plane()
+	local boss = god.boss
+	check("有限进程白天领袖为 HorseBoss", boss and boss.kind == "HorseBoss")
+	boss.hp = 0
+	boss.state = "die"
+	god:check_boss_death()
+	check("有限进程 HorseBoss 死亡也先复活为 UltimateHorse2", god.boss
+		and god.boss.kind == "UltimateHorse2" and god.plane == 1 and not god.finished)
+	god.boss.hp = 0
+	god.boss.state = "die"
+	god:check_boss_death()
+	check("UltimateHorse2 死亡后有限进程判胜", god.finished and god.finish_reason == "win")
+end
+
+do
+	local w = new_world()
+	local god = w.god
+	god.trade = true
+	god.luck = 275
+	god.luck_cap = 900
+	w.rng = function() return 1 end
+	god:open_reward("normal")
+	eq("交易开窗预算 round(275/50)-1", god.menu.refresh, 5)
+	god:refresh_menu()
+	check("交易刷新按刷新后幸运重算预算（225→3）", god.luck == 225 and god.menu.refresh == 3)
+	god.menu = nil
+end
+
+do
+	local st1 = God.plant_stat("UltimateJalaNut")
+	local st2 = God.plant_stat("UltimateExplodeCannon")
+	local st3 = God.plant_stat("UltimateCannon")
+	check("超质变植物进入诸神数值表", st1 and st1.hp == 4000 and st2 and st2.dmg == 3600
+		and st3 and st3.dmg == 1800)
+	local w = new_world()
+	local god = w.god
+	god:grant_super_plant("UltimateJalaNut")
+	local def = Rules.plants.UltimateJalaNut
+	check("超质变植物可落地并带规则数值", def and def.hp == 4000
+		and god:has_live_plant("UltimateJalaNut") ~= nil)
+	local assets = God.assets(God.plan({ difficulty = "easy", process = "god" }))
+	local has, zhas = {}, {}
+	for _, k in ipairs(assets.usePlant) do has[k] = true end
+	for _, k in ipairs(assets.zombiesToAppear) do zhas[k] = true end
+	check("预载排除缺美术植物并含正确僵尸名", not has.UltimateJalaNut and zhas.DoorZombie
+		and zhas.PaperZombie and zhas.PolevaulterZombie and not zhas.ScreenDoorZombie)
+end
+
 os.remove(TMP)
 print(("\\n%d checks, %d failed"):format(failures, failures))
 if failures > 0 then
