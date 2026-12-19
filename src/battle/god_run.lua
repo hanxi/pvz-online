@@ -33,6 +33,17 @@ local ZOMBIE_POOL = {
 	"NewspaperZombie", "FootballZombie", "PoleVaultingZombie", "JacksonZombie",
 }
 
+-- 超质变四种：每次 0.01% 判定后从尚未获得的条目里抽取一条。
+local SUPER_UPGRADES = {
+	{ key = "super_corrupt", id = "SuperUpgrade:超质变：腐化:0" },
+	{ key = "super_step", id = "SuperUpgrade:超质变：步步高升:0" },
+	{ key = "super_hope", id = "SuperUpgrade:超质变：力量会给予希望:0" },
+	{ key = "super_cannon", id = "SuperUpgrade:超质变：神秘大炮:0" },
+}
+
+local TREASURE_LUCK = { [1] = 500, [2] = 1000, [3] = 1500 }
+local TREASURE_MULT = { [1] = 2, [2] = 3, [3] = 4 }
+
 local MAP_SCENES = {
 	[0] = "NormalBeach",
 	[1] = "Night",
@@ -111,6 +122,28 @@ function GodRun.new(world, cfg)
 	self.cherry_curse_reversed = false
 	self.curse_timer = 1
 	self.big_brick = false
+	-- 战术组等级（0 未获得；1..4 对应图鉴层级）。
+	self.hardening = 0
+	self.omni = 0
+	self.iron_guard = 0
+	self.treasure = 0
+	self.sun_reactor = 0
+	self.moon_reactor = 0
+	self.thunder = 0
+	self.prism = 0
+	self.split_air = 0
+	self.war_hammer = 0
+	-- 词条与试炼带来的全局修正。
+	self.just_defense = false
+	self.hp_mult = 1
+	self.crit_chance = 0
+	self.crit_damage = 0
+	self.cannon_bonus = false
+	self.corrupt = false
+	self.super_taken = {}
+	self.treasure_wave = nil
+	self.trial_break_wave = nil
+	self.pending_bonus = nil
 	self.endless_paid_round = 0
 	self.map_id = self:map_for_plane(1)
 	self.finish_coins = 0
@@ -252,7 +285,7 @@ function GodRun:on_plant_created(plant)
 	slot.alive = true
 	plant.god_slot = slot
 	local def = require("src.battle.rules").plants[plant.kind]
-	local base_hp = math.max((def and def.hp) or 300, 1500)
+	local base_hp = math.max((def and def.hp) or 300, 1500) * (self.hp_mult or 1)
 	plant.max_hp = base_hp
 	plant.hp = base_hp
 	plant.god_dmg = GOD_ATTACK[plant.kind] or (def and def.dmg) or 200
@@ -287,6 +320,47 @@ function GodRun:on_plant_removed(plant, reason)
 	self.pending[#self.pending + 1] = pending
 end
 
+function GodRun:hardening_reduction()
+	local tier = self.hardening or 0
+	if tier >= 4 then
+		return self.just_defense and 0.99 or 0.90
+	elseif tier == 3 then
+		return 0.60
+	elseif tier == 2 then
+		return 0.40
+	elseif tier == 1 then
+		return 0.20
+	end
+	return 0
+end
+
+-- 硬化满阶：生命值降低时原地发射一枚攻击力等同于自身最大生命值的豌豆子弹。
+function GodRun:fire_defense_pea(plant)
+	if not plant or plant._removed then return end
+	local world = self.world
+	local board = world.board
+	local row = plant.row
+	if not row or row < 1 or row > board.rows then return end
+	local p = {
+		id = world.next_id,
+		kind = "pea",
+		row = row,
+		x = plant.x + board.cw * 0.25,
+		end_x = plant.x + board.cw * 12,
+		y = board:row_bottom(row) + board.ch * 0.35,
+		dmg = plant.max_hp or 1500,
+		god_source = plant.kind,
+		god_plant = plant,
+		art = "fx_projectiles_PeaBullet",
+		hit_kind = "pea",
+		dir = 1,
+		flat_speed = board.cw * 0.55,
+	}
+	world.next_id = world.next_id + 1
+	world.projectiles[#world.projectiles + 1] = p
+	world.events[#world.events + 1] = { type = "shoot", x = p.x, y = p.y }
+end
+
 function GodRun:absorb_damage(plant, damage, reason)
 	if not plant or damage <= 0 then return damage end
 	if reason == "crush" and self.crush_protect then
@@ -295,11 +369,18 @@ function GodRun:absorb_damage(plant, damage, reason)
 	if self.explosion_protect and (reason == "jackbox" or reason == "explosion") then
 		if damage > 1000 then damage = 1000 end
 	end
+	local reduction = self:hardening_reduction()
+	if reduction > 0 then
+		damage = damage * (1 - reduction)
+	end
 	local shield = plant.shield or 0
 	if shield > 0 then
 		local absorbed = math.min(shield, damage)
 		plant.shield = shield - absorbed
 		damage = damage - absorbed
+	end
+	if damage > 0 and (self.hardening or 0) >= 4 then
+		self:fire_defense_pea(plant)
 	end
 	return damage
 end
@@ -319,8 +400,18 @@ end
 function GodRun:projectile_damage(plant, def, base, kind)
 	local dmg = base
 	dmg = dmg * (1 + (self.add_damage or 0))
+	if plant and (self.iron_guard or 0) >= 1 and plant.col
+		and plant.col >= self.world.board.cols - 3 then
+		dmg = dmg * (self.iron_guard >= 2 and 2.0 or 1.3)
+	end
+	if plant and self.cannon_bonus and plant.kind == "UltimateExplodeCannon" then
+		dmg = dmg * 7
+	end
 	if plant and plant.kind == "UltimateGatling" and self.cherry_curse and not self.cherry_curse_reversed then
 		dmg = dmg * 0.5
+	end
+	if (self.crit_chance or 0) > 0 and self.world.rng(10000) <= self.crit_chance * 10000 then
+		dmg = dmg * (1 + (self.crit_damage or 0))
 	end
 	return dmg
 end
@@ -332,12 +423,65 @@ function GodRun:extra_shots(plant, kind)
 	return 0
 end
 
+function GodRun:find_source_plant(kind, zombie)
+	if not kind then return nil end
+	local best, best_d
+	for _, p in ipairs(self.world.plants) do
+		if p.god_slot and not p._removed and p.kind == kind and (p.hp or 0) > 0 then
+			local d = math.abs((p.row or 0) - (zombie.row or 0)) * 100 + math.abs((p.col or 0) - 1)
+			if not best or d < best_d then
+				best, best_d = p, d
+			end
+		end
+	end
+	return best
+end
+
+-- 返回修正后的伤害；调用方（World.damage_zombie）用返回值结算。
 function GodRun:on_zombie_damage(world, zombie, amount, reason, impact)
-	if not amount or amount <= 0 then return end
+	if not amount or amount <= 0 then return amount end
+	local plant = impact and impact.god_plant
+	if not plant and impact and impact.god_source then
+		plant = self:find_source_plant(impact.god_source, zombie)
+	end
+	-- 试炼：嫉妒（血量高于 50% 增伤，低于 50% 减伤）。
+	if self.flags.trial_envy and plant then
+		local max_hp = zombie.max_hp or 0
+		if max_hp > 0 then
+			local ratio = (zombie.hp or 0) / max_hp
+			if ratio > 0.5 then
+				amount = amount * 1.3
+			elseif ratio < 0.5 then
+				amount = amount * 0.7
+			end
+		end
+	end
+	-- 试炼：傲慢（植物在僵尸上方增伤，下方减伤；行号越大越靠上）。
+	if self.flags.trial_pride and plant and plant.row and zombie.row then
+		if plant.row > zombie.row then
+			amount = amount * 1.3
+		elseif plant.row < zombie.row then
+			amount = amount * 0.7
+		end
+	end
+	-- 铁卫满阶：3 格内造成伤害时回复生命与护盾（有上限）。
+	if (self.iron_guard or 0) >= 4 and plant and plant.god_slot and not plant._removed then
+		local board = world.board
+		local zcol = math.floor((zombie.x - board.left) / board.cw) + 1
+		if math.abs((plant.col or 1) - zcol) <= 3 and math.abs((plant.row or 1) - (zombie.row or 1)) <= 3 then
+			local heal = math.max(1, math.floor(amount * 0.1))
+			if plant.hp and plant.max_hp then
+				plant.hp = math.min(plant.max_hp, plant.hp + heal)
+			end
+			local cap = plant.god_shield_max or plant.shield or 0
+			plant.shield = math.min(cap, (plant.shield or 0) + heal)
+		end
+	end
 	self.total_damage = self.total_damage + amount
 	if impact and impact.god_source == "UltimateGatling" then
 		self.cherry_type_damage = self.cherry_type_damage + amount
 	end
+	return amount
 end
 
 function GodRun:cherry_explode_damage(base, kind)
@@ -580,9 +724,8 @@ function GodRun:plant_buff_options(shooting)
 				if not skip and count < max then
 					local opt
 					if info and info.base then
-						local quality, q = God.quality_draw(function(n) return self.world.rng(n) end,
-							self.luck, self.quality)
-						local amount = info.base * (q and q.mult or 1)
+						local quality, q = self:draw_quality(self.super_step and "diamond" or nil)
+						local amount = info.base * (q and q.mult or 1) * (self.super_step and 5 or 1)
 						opt = {
 							type = "plant_buff", plant = almanac, buff = bt, key = info.key,
 							quality = quality, qmult = q and q.mult or 1, amount = amount,
@@ -635,12 +778,26 @@ function GodRun:tactic_available(shooting)
 	return out
 end
 
+-- 品质抽取：接入试炼「两极分化」（非保底时白银/黄金降木头，钻石升棱彩）。
+function GodRun:draw_quality(force)
+	local key, q, guaranteed = God.quality_draw(function(n) return self.world.rng(n) end,
+		self.luck, self.quality, force)
+	if self.flags.trial_split and not guaranteed then
+		if key == "silver" or key == "gold" then
+			key, q = "wood", God.QUALITY.wood
+		elseif key == "diamond" then
+			key, q = "iridescent", God.QUALITY.iridescent
+		end
+	end
+	return key, q, guaranteed
+end
+
 function GodRun:make_protection_option(shooting)
 	local quality, q
 	if self.super_step then
 		quality, q = "diamond", God.QUALITY.diamond
 	else
-		quality, q = God.quality_draw(function(n) return self.world.rng(n) end, self.luck, self.quality)
+		quality, q = self:draw_quality()
 	end
 	local variant = false
 	-- 豌豆僵尸/随机僵尸编队：本模式用标志位区分（默认普通编队）。
@@ -658,7 +815,7 @@ function GodRun:make_revive_option()
 		return { type = "revive", quality = "diamond", special = true, reduction = 0.99,
 			title = "复活", desc = "复活时间降低99%" }
 	end
-	local quality = God.quality_draw(function(n) return self.world.rng(n) end, self.luck, self.quality)
+	local quality = self:draw_quality()
 	local red = God.revive_reduction(quality)
 	return {
 		type = "revive", quality = quality, reduction = red,
@@ -693,13 +850,19 @@ function GodRun:build_reward_options()
 		add({ type = "expert_invite", title = "专家邀请", desc = "从专家池中邀请一名专家植物",
 			quality = "diamond" })
 	end
-	-- 超质变（0.01%）
-	if #opts < 5 and not self.super_step
-		and self.world.rng(1000000) <= 0.0001 * 1000000 then
-		local entry = God.entry_by_id["SuperUpgrade:超质变：步步高升:0"]
-		if entry then
-			add({ type = "super", entry = entry, key = "super_step", quality = "iridescent",
-				title = entry.title, desc = entry.description })
+	-- 超质变（0.01%）：从尚未获得的条目中抽取一条。
+	if #opts < 5 and self.world.rng(1000000) <= 0.0001 * 1000000 then
+		local avail = {}
+		for _, s in ipairs(SUPER_UPGRADES) do
+			if not self.super_taken[s.key] then
+				local entry = God.entry_by_id[s.id]
+				if entry then avail[#avail + 1] = { entry = entry, key = s.key } end
+			end
+		end
+		if #avail > 0 then
+			local pick = avail[self.world.rng(#avail)]
+			add({ type = "super", entry = pick.entry, key = pick.key, quality = "iridescent",
+				title = pick.entry.title, desc = pick.entry.description })
 		end
 	end
 	-- 植物专属词条（力量/速度/弹道/质变/诅咒等）。
@@ -939,6 +1102,88 @@ function GodRun:apply_other(opt)
 	end
 end
 
+function GodRun:sync_plant_speed()
+	local mult = 1 + (self.add_speed or 0)
+	for _, p in ipairs(self.world.plants) do
+		if p.god_slot and not p._removed and (p.hp or 0) > 0 then
+			p.god_speed_mult = mult
+		end
+	end
+end
+
+function GodRun:kill_all_plants()
+	local list = {}
+	for i, p in ipairs(self.world.plants) do list[i] = p end
+	for _, p in ipairs(list) do
+		if p.god_slot and not p._removed then
+			self.world:god_damage_plant(p, (p.hp or 0) + (p.shield or 0) + 1000000, "trial")
+		end
+	end
+end
+
+-- 额外词条窗口：临时加幸运生成候选，关闭时再扣除幸运（交易）或不扣（宝藏）。
+function GodRun:open_bonus_window(add_luck, deduct, reason)
+	local saved = self.luck
+	self.luck = saved + (add_luck or 0)
+	local options = self:build_reward_options()
+	self.luck = saved
+	self.menu = {
+		kind = "reward", reason = reason or "bonus", options = options,
+		refresh = 0, can_refresh = false,
+		bonus = { add_luck = add_luck or 0, deduct = deduct or 0 },
+	}
+	return self.menu
+end
+
+function GodRun:spawn_treasure_wave(tier)
+	local mult = TREASURE_MULT[tier] or 2
+	local world = self.world
+	local board = world.board
+	local pool = {}
+	for _, kind in ipairs(ZOMBIE_POOL) do
+		if require("src.battle.rules").zombies[kind] then pool[#pool + 1] = kind end
+	end
+	if #pool == 0 then pool[1] = "NormalZombie" end
+	local zombies = {}
+	for _ = 1, 8 do
+		local row = world.rng(board.rows)
+		local kind = pool[world.rng(#pool)]
+		local z = world:spawn_zombie(kind, row)
+		if z then
+			z.hp = (z.hp or 0) * mult
+			z.max_hp = (z.max_hp or 0) * mult
+			z.body_max_hp = (z.body_max_hp or 0) * mult
+			z.armor_hp = (z.armor_hp or 0) * mult
+			z.armor2_hp = (z.armor2_hp or 0) * mult
+			if z.body then z.body = z.body * mult end
+			if z.armor then z.armor = z.armor * mult end
+			z.god_treasure = true
+			z.god_speed_mult = mult
+			zombies[#zombies + 1] = z
+		end
+	end
+	self.treasure_wave = { tier = tier, reward = TREASURE_LUCK[tier] or 500, zombies = zombies }
+	world.events[#world.events + 1] = { type = "god_treasure", tier = tier, mult = mult, count = #zombies }
+	return self.treasure_wave
+end
+
+function GodRun:grant_super_plant(kind)
+	local Rules = require "src.battle.rules"
+	if not Rules.plants[kind] then
+		-- 规则层尚未收录的超质变植物：用图鉴/统计兜底，至少保证能落地。
+		local st = God.plant_stat(kind)
+		local hp = (st and (st.hp or st.maxHealth)) or 1500
+		local dmg = (st and (st.dmg or st.attackDamage)) or 200
+		Rules.plants[kind] = {
+			id = kind, name = (st and st.name) or kind, cost = 0, cd = 0, hp = hp, dmg = dmg,
+			interval = (st and (st.interval or st.attackInterval)) or 1.5, produce = 0,
+			layer = "Default", tags = { "输出" }, categories = {}, planting = { "草坪" }, kinds = {},
+			bodySize = "标准", desc = "", art = { rig = kind, portrait = kind },
+		}
+	end
+	return self:get_new_plant(kind)
+end
+
 function GodRun:apply_tactic(entry)
 	local group, tier = entry.group, tonumber(entry.tier) or 1
 	self.tactics[group] = tier
@@ -949,12 +1194,76 @@ function GodRun:apply_tactic(entry)
 		if tier >= 4 then self.flags[entry.id] = true end
 	elseif group == "业火" then
 		self.fire_level = tier
-	elseif group == "交易" and tier >= 4 then
-		self.trade = true
-		self.luck = 250
-		self.luck_cap = 900
-		self.refresh = 5
-		if self.menu then self.menu.refresh = 5 end
+	elseif group == "交易" then
+		if tier >= 4 then
+			self.trade = true
+			self.luck = 250
+			self.luck_cap = (self.luck_cap or 300) * 3
+			self.refresh = 5
+			if self.menu then self.menu.refresh = 5 end
+		else
+			self.pending_bonus = { add_luck = tier * 500, deduct = tier * 25, reason = "trade_bonus" }
+		end
+	elseif group == "硬化" then
+		self.hardening = tier
+	elseif group == "全能" then
+		self.omni = tier
+		if tier <= 3 then
+			local g = ({ { 25, 0.10, 1, 0.10 }, { 50, 0.20, 2, 0.20 }, { 75, 0.30, 3, 0.30 } })[tier]
+			self.luck = self.luck + g[1]
+			self.add_damage = self.add_damage + g[2]
+			self.refresh = self.refresh + g[3]
+			if self.menu then self.menu.refresh = (self.menu.refresh or 0) + g[3] end
+			self.standard_ms = math.max(1, self.standard_ms * (1 - g[4]))
+		else
+			self.hp_mult = 6
+			for _, p in ipairs(self.world.plants) do
+				if p.god_slot and not p._removed then
+					p.max_hp = (p.max_hp or 0) * 6
+					p.hp = p.max_hp
+				end
+			end
+			self.add_damage = self.add_damage + 3.0
+			self.add_speed = self.add_speed + 2.0
+			self:sync_plant_speed()
+			self.crit_chance = 0.6
+			self.crit_damage = 1.5
+		end
+	elseif group == "铁卫" then
+		self.iron_guard = tier
+		if tier == 3 then
+			if not self.crush_protect then
+				self.crush_protect = true
+				self.flags.crush = true
+			end
+			if not self.explosion_protect then
+				self.explosion_protect = true
+				self.flags.explosion = true
+			end
+			self:add_shield(25000)
+		end
+	elseif group == "宝藏" then
+		self.treasure = tier
+		if tier <= 3 then
+			self:spawn_treasure_wave(tier)
+		else
+			local luck = self.luck or 0
+			if luck < 0 then luck = -luck end
+			self.luck = luck * 2
+			self.luck_cap = (self.luck_cap or 300) * 2
+		end
+	elseif group == "烈阳" then
+		self.sun_reactor = tier
+	elseif group == "明月" then
+		self.moon_reactor = tier
+	elseif group == "天罚" then
+		self.thunder = tier
+	elseif group == "光棱" then
+		self.prism = tier
+	elseif group == "裂空" then
+		self.split_air = tier
+	elseif group == "战锤" then
+		self.war_hammer = tier
 	end
 end
 
@@ -963,6 +1272,11 @@ function GodRun:apply_trial(entry)
 	self.flags[id] = true
 	if id == "Trials:Shooting_不破不立" then
 		self.flags.trial_break = true
+		self:kill_all_plants()
+		self.add_damage = self.add_damage * 0.5
+		self.add_speed = self.add_speed * 0.5
+		self:sync_plant_speed()
+		self.trial_break_wave = (self.wave or 0) + 20
 	elseif id == "Trials:Shooting_两极分化" then
 		if self.luck < 75 then self.luck = 75 end
 		self.flags.trial_split = true
@@ -974,9 +1288,20 @@ function GodRun:apply_trial(entry)
 end
 
 function GodRun:apply_super(opt)
-	if opt.key == "super_step" then
+	local key = opt.key
+	if not key then return end
+	self.super_taken[key] = true
+	self.flags[key] = true
+	if key == "super_step" then
 		self.super_step = true
-		self.flags.super_step = true
+	elseif key == "super_corrupt" then
+		self.corrupt = true
+	elseif key == "super_hope" then
+		self.cannon_bonus = true
+		self:grant_super_plant("UltimateJalaNut")
+		self:grant_super_plant("UltimateExplodeCannon")
+	elseif key == "super_cannon" then
+		self:grant_super_plant("UltimateCannon")
 	end
 end
 
@@ -1013,6 +1338,7 @@ function GodRun:choose(index)
 	local opt = menu.options[index]
 	if not opt then return false end
 	local quality = opt.quality
+	local bonus = menu.bonus
 	if opt.type == "upgrade" then
 		self:apply_upgrade(opt.from_name or opt.from, opt.to_name or opt.to)
 	elseif opt.type == "protection" or opt.type == "protection_special" then
@@ -1035,19 +1361,27 @@ function GodRun:choose(index)
 		self:apply_super(opt)
 	elseif opt.type == "recruit" then
 		self.menu = {
-			kind = "recruit", refresh = 0, can_refresh = false,
+			kind = "recruit", refresh = 0, can_refresh = false, bonus = bonus,
 			options = self:recruit_options(Save.shooting()),
 		}
 		return true
 	elseif opt.type == "expert_invite" then
 		self.menu = {
-			kind = "expert", refresh = menu.refresh, can_refresh = menu.can_refresh,
+			kind = "expert", refresh = menu.refresh, can_refresh = menu.can_refresh, bonus = bonus,
 			options = self:build_expert_options(),
 		}
 		return true
 	end
 	self:trade_adjust(quality)
+	if bonus and (bonus.deduct or 0) > 0 then
+		self.luck = math.max(0, self.luck - bonus.deduct)
+	end
 	self.menu = nil
+	if self.pending_bonus then
+		local b = self.pending_bonus
+		self.pending_bonus = nil
+		self:open_bonus_window(b.add_luck, b.deduct, b.reason)
+	end
 	return true
 end
 
@@ -1056,12 +1390,21 @@ function GodRun:choose_recruit(index)
 	local root = type(index) == "string" and index or (menu.options[index])
 	if not root then return false end
 	if self:owned_count() >= 5 then return false end
+	local bonus = menu.bonus
 	self:get_new_plant(root)
+	if bonus and (bonus.deduct or 0) > 0 then
+		self.luck = math.max(0, self.luck - bonus.deduct)
+	end
 	self.menu = nil
 	-- 招募成功后由关闭回调同波再次 ShowBuff。
 	self:open_reward("recruit_followup", { keep_refresh = true })
 	if self.menu then
 		self.menu.refresh = menu.refresh or 0
+	end
+	if self.pending_bonus then
+		local b = self.pending_bonus
+		self.pending_bonus = nil
+		self:open_bonus_window(b.add_luck, b.deduct, b.reason)
 	end
 	return true
 end
@@ -1071,8 +1414,12 @@ function GodRun:choose_expert(index)
 	local opt = type(index) == "table" and index or menu.options[index]
 	if not opt then return false end
 	local plant = opt.plant or (opt.entry and opt.entry.relatedPlant) or "WallNut"
+	local bonus = menu.bonus
 	self.experts_gained[plant] = true
 	self:get_new_plant(plant)
+	if bonus and (bonus.deduct or 0) > 0 then
+		self.luck = math.max(0, self.luck - bonus.deduct)
+	end
 	self.menu = nil
 	return true
 end
@@ -1130,6 +1477,13 @@ function GodRun:start_wave(number)
 	if number > 100 or self.finished then return false end
 	self.wave = number
 	self.world.next_wave = number + 1
+	if self.trial_break_wave and number >= self.trial_break_wave then
+		self.trial_break_wave = nil
+		self:kill_all_plants()
+		self.add_damage = self.add_damage * 2
+		self.add_speed = self.add_speed * 2
+		self:sync_plant_speed()
+	end
 	if number >= 100 then
 		self:spawn_boss_for_plane()
 	else
@@ -1281,6 +1635,17 @@ end
 function GodRun:update(dt)
 	if self.finished then return end
 	local world = self.world
+	if self.treasure_wave then
+		local alive = 0
+		for _, z in ipairs(self.treasure_wave.zombies) do
+			if self:zombie_alive(z) and not z._removed then alive = alive + 1 end
+		end
+		if alive == 0 then
+			local reward = self.treasure_wave.reward
+			self.treasure_wave = nil
+			self:open_bonus_window(reward, 0, "treasure")
+		end
+	end
 	-- 复活等待按游戏时间推进；奖励窗暂停时 World:tick 根本不进来。
 	for i = #self.pending, 1, -1 do
 		local p = self.pending[i]

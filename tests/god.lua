@@ -710,6 +710,219 @@ do
 		and God.plant_unlocked(Save.shooting(), "Peashooter"))
 end
 
+-- 8.5) 战术组：硬化/全能/铁卫/交易/宝藏/试炼/超质变
+print("[tactics-extra]")
+do
+	-- 硬化减伤与满阶反击豌豆
+	local w = new_world()
+	local god = w.god
+	local p = w.plants[1]
+	god.hardening = 1
+	eq("硬化一阶减伤 20%", god:absorb_damage(p, 100, "zombie_damage"), 80)
+	god.hardening = 2
+	eq("硬化二阶减伤 40%", god:absorb_damage(p, 100, "zombie_damage"), 60)
+	god.hardening = 3
+	eq("硬化三阶减伤 60%", god:absorb_damage(p, 100, "zombie_damage"), 40)
+	god.hardening = 4
+	check("硬化满阶减伤 90%", math.abs(god:absorb_damage(p, 100, "zombie_damage") - 10) < 1e-9)
+	check("满阶生命值降低发射最大生命值豌豆", #w.projectiles == 1
+		and w.projectiles[1].dmg == 1500)
+	god.just_defense = true
+	check("正当防卫时减伤 99%", math.abs(god:absorb_damage(p, 100, "zombie_damage") - 1) < 1e-9)
+	god.just_defense = false
+	god.hardening = 0
+end
+
+do
+	-- 全能 1-4 阶
+	local w = new_world()
+	local god = w.god
+	god:apply_tactic(God.tactics_groups["全能"][1])
+	check("全能一阶 +25 幸运 +10% 伤害 +1 刷新 复活 -10%", god.luck == 25
+		and math.abs(god.add_damage - 0.10) < 1e-9 and god.refresh == 6 and god.standard_ms == 2700)
+	god:apply_tactic(God.tactics_groups["全能"][4])
+	local p = w.plants[1]
+	check("全能满阶植物 +500% 生命/300% 伤害/200% 速度/暴击", p.max_hp == 9000
+		and p.hp == 9000 and math.abs(god.add_damage - 3.10) < 1e-9
+		and math.abs(god.add_speed - 2.0) < 1e-9
+		and math.abs(p.god_speed_mult - 3.0) < 1e-9
+		and god.crit_chance == 0.6 and god.crit_damage == 1.5)
+	-- 暴击：rng 必中 -> 伤害 ×(1+150%)
+	w.rng = function() return 1 end
+	eq("幸运一击伤害 ×2.5", god:projectile_damage(p, Rules.plants.PeaShooter, 100, "pea"), 100 * 4.1 * 2.5)
+end
+
+do
+	-- 铁卫：右四列增伤、三阶保护护盾、满阶回复
+	local w = new_world()
+	local god = w.god
+	local p = w.plants[1]
+	p.col = 10
+	god:apply_tactic(God.tactics_groups["铁卫"][1])
+	check("铁卫一阶右四列 +30%", math.abs(god:projectile_damage(p, Rules.plants.PeaShooter, 100, "pea") - 130) < 1e-6)
+	god:apply_tactic(God.tactics_groups["铁卫"][2])
+	check("铁卫二阶右四列 +100%", math.abs(god:projectile_damage(p, Rules.plants.PeaShooter, 100, "pea") - 200) < 1e-6)
+	p.col = 5
+	check("铁卫左六列不增伤", math.abs(god:projectile_damage(p, Rules.plants.PeaShooter, 100, "pea") - 100) < 1e-6)
+	god:apply_tactic(God.tactics_groups["铁卫"][3])
+	check("铁卫三阶立即获得双保护与 25000 护盾", god.crush_protect and god.explosion_protect
+		and god.shield_total == 25000 and p.shield == 25000)
+	god:apply_tactic(God.tactics_groups["铁卫"][4])
+	p.col, p.row = 4, 3
+	p.hp, p.max_hp = 1000, 1500
+	p.shield, p.god_shield_max = 0, 25000
+	local z = w:spawn_zombie("NormalZombie", 3)
+	z.x = w.board.left + 3.5 * w.board.cw
+	god:on_zombie_damage(w, z, 500, "pea", { god_plant = p, god_source = "PeaShooter" })
+	check("铁卫满阶 3 格内造成伤害回复生命与护盾", p.hp == 1050 and p.shield == 50)
+end
+
+do
+	-- 交易一阶：获得一次 500 幸运抽取，随后扣 25 幸运
+	local w = new_world()
+	local god = w.god
+	w.rng = function() return 1 end
+	god.luck = 40
+	god.menu = { kind = "reward", options = {
+		{ type = "tactic", entry = God.tactics_groups["交易"][1], quality = "gold",
+			title = "幸运-交易", desc = "" },
+	}, refresh = 5, can_refresh = true }
+	god:choose(1)
+	check("交易一阶立即打开额外抽取窗", god.menu ~= nil and god.menu.reason == "trade_bonus"
+		and god.menu.refresh == 0 and god.menu.bonus.add_luck == 500 and god.menu.bonus.deduct == 25)
+	eq("交易抽取前不扣幸运", god.luck, 40)
+	god.menu = { kind = "reward", reason = "trade_bonus", options = {
+		{ type = "other", key = "luck", title = "幸运", desc = "", quality = "default" },
+	}, refresh = 0, can_refresh = false, bonus = { add_luck = 500, deduct = 25 } }
+	god:choose(1)
+	check("交易抽取后扣除 25 幸运", god.luck == 40 - 25 + 25 and god.menu == nil)
+	-- 交易满阶：幸运 250、刷新 5、上限 x3
+	god:apply_tactic(God.tactics_groups["交易"][4])
+	check("交易满阶设置幸运/刷新/上限", god.trade and god.luck == 250
+		and god.refresh == 5 and god.luck_cap == 900)
+end
+
+do
+	-- 宝藏 1-3 阶：生成高倍僵尸波，清场后开幸运抽取；满阶幸运翻倍
+	local w = new_world()
+	local god = w.god
+	w.rng = function() return 1 end
+	god:apply_tactic(God.tactics_groups["宝藏"][1])
+	check("宝藏一阶生成 2 倍血量速度僵尸波", god.treasure_wave ~= nil
+		and #god.treasure_wave.zombies == 8
+		and god.treasure_wave.zombies[1].god_speed_mult == 2
+		and god.treasure_wave.zombies[1].max_hp == 270 * 2)
+	local z = god.treasure_wave.zombies[1]
+	eq("宝藏僵尸速度字段", z.god_speed_mult, 2)
+	for _, zz in ipairs(god.treasure_wave.zombies) do
+		zz.hp, zz.state = 0, "die"
+	end
+	w.god:update(0.1)
+	check("宝藏清场后弹出 500 幸运抽取窗", god.menu ~= nil and god.menu.reason == "treasure"
+		and god.menu.bonus.add_luck == 500 and god.menu.bonus.deduct == 0)
+	god.menu = nil
+	god.luck, god.luck_cap = -50, 300
+	god:apply_tactic(God.tactics_groups["宝藏"][4])
+	check("宝藏满阶负数取绝对值后翻倍", god.luck == 100 and god.luck_cap == 600)
+end
+
+do
+	-- 试炼：不破不立/两极分化/傲慢/嫉妒
+	local w = new_world()
+	local god = w.god
+	god:get_new_plant("WallNut")
+	god.add_damage, god.add_speed = 0.40, 0.20
+	god.wave = 1
+	god:apply_trial(God.entry_by_id["Trials:Shooting_不破不立"])
+	check("不破不立杀死全部植物并减半增幅", #w.plants == 0 and #god.pending == 2
+		and math.abs(god.add_damage - 0.20) < 1e-9 and math.abs(god.add_speed - 0.10) < 1e-9
+		and god.trial_break_wave == 21)
+	god:start_wave(21)
+	check("20 波后重复并改为增幅翻倍", math.abs(god.add_damage - 0.40) < 1e-9
+		and math.abs(god.add_speed - 0.20) < 1e-9 and god.trial_break_wave == nil)
+	god.menu = nil
+
+	local w2 = new_world()
+	local g2 = w2.god
+	g2.luck = 10
+	g2:apply_trial(God.entry_by_id["Trials:Shooting_两极分化"])
+	eq("两极分化幸运低于 75 设为 75", g2.luck, 75)
+	local function quality_with(roll)
+		w2.rng = function() return roll end
+		g2.quality = { drought = 0 }
+		return g2:draw_quality()
+	end
+	eq("非保底白银降级木头", quality_with(700000), "wood")
+	eq("非保底黄金降级木头", quality_with(900000), "wood")
+	eq("非保底钻石升级棱彩", quality_with(995000), "iridescent")
+	g2.quality = { drought = 0 }
+	eq("保底钻石保持钻石", g2:draw_quality("diamond"), "diamond")
+
+	local w3 = new_world()
+	local g3 = w3.god
+	g3.flags.trial_pride = true
+	local plant = w3.plants[1]
+	local zombie = w3:spawn_zombie("NormalZombie", 1)
+	plant.row, zombie.row = 3, 2
+	zombie.hp, zombie.max_hp = 270, 270
+	eq("傲慢上方 +30%", g3:on_zombie_damage(w3, zombie, 100, "pea",
+		{ god_plant = plant, god_source = "PeaShooter" }), 130)
+	plant.row, zombie.row = 1, 2
+	eq("傲慢下方 -30%", g3:on_zombie_damage(w3, zombie, 100, "pea",
+		{ god_plant = plant, god_source = "PeaShooter" }), 70)
+	g3.flags.trial_pride = false
+	g3.flags.trial_envy = true
+	plant.row, zombie.row = 1, 1
+	zombie.hp, zombie.max_hp = 200, 270
+	eq("嫉妒高血量 +30%", g3:on_zombie_damage(w3, zombie, 100, "pea",
+		{ god_plant = plant, god_source = "PeaShooter" }), 130)
+	zombie.hp = 100
+	eq("嫉妒低血量 -30%", g3:on_zombie_damage(w3, zombie, 100, "pea",
+		{ god_plant = plant, god_source = "PeaShooter" }), 70)
+end
+
+do
+	-- 超质变：步步高升强制钻石且加成 x5；力量会给予希望；神秘大炮；腐化
+	local w = new_world()
+	local god = w.god
+	w.rng = function() return 1 end
+	god:apply_super({ key = "super_step" })
+	check("步步高升开启", god.super_step)
+	local prot = god:make_protection_option()
+	eq("步步高升保护强制钻石并 ×5", prot.quality, "diamond")
+	eq("步步高升保护护盾 125000", prot.shield, 125000)
+	god.standard_ms = 3000
+	god:create_plant("UltimateGatling", 1, 1)
+	local rev = god:make_revive_option()
+	eq("步步高升复活 1ms", (function() god:apply_revive(rev); return god.standard_ms end)(), 1)
+	local pb = god:plant_buff_options()
+	local dmg_opt
+	for _, o in ipairs(pb) do if o.buff == "DamageBuff" then dmg_opt = o end end
+	check("步步高升植物词条强制钻石且力量 ×25 倍率", dmg_opt and dmg_opt.quality == "diamond"
+		and math.abs(dmg_opt.amount - 7.5) < 1e-9)
+
+	local w2 = new_world()
+	local g2 = w2.god
+	g2:apply_super({ key = "super_hope" })
+	local kinds = {}
+	for _, p in ipairs(w2.plants) do kinds[p.kind] = true end
+	check("力量会给予希望获得两株植物并给加农炮 600% 加成", g2.cannon_bonus
+		and kinds.UltimateJalaNut and kinds.UltimateExplodeCannon)
+	local cannon
+	for _, p in ipairs(w2.plants) do if p.kind == "UltimateExplodeCannon" then cannon = p end end
+	if cannon then
+		eq("爆破加农炮伤害 ×7", g2:projectile_damage(cannon, Rules.plants.UltimateExplodeCannon, 100, "pea"), 700)
+	else
+		check("爆破加农炮已创建", false)
+	end
+	g2:apply_super({ key = "super_cannon" })
+	local has_cannon = false
+	for _, p in ipairs(w2.plants) do if p.kind == "UltimateCannon" then has_cannon = true end end
+	check("神秘大炮生成加农炮", has_cannon)
+	g2:apply_super({ key = "super_corrupt" })
+	check("腐化标记", g2.corrupt and g2.flags.super_corrupt)
+end
+
 -- 9) Host 命令路径与暂停窗输入
 do
 	local w = new_world()

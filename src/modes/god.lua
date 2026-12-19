@@ -83,6 +83,8 @@ M.QUALITY = {
 	silver = { key = "silver", name = "白银", weight = 23, power = 1.25, mult = 2, shield = 10000, revive = 0.20 },
 	gold = { key = "gold", name = "黄金", weight = 10, power = 1.35, mult = 3, shield = 15000, revive = 0.30 },
 	diamond = { key = "diamond", name = "钻石", weight = 2, power = 1.75, mult = 5, shield = 25000, revive = 0.50 },
+	-- 棱彩：试炼「两极分化」把非保底钻石升级到的品质，数值与钻石同档，不参与权重抽取。
+	iridescent = { key = "iridescent", name = "棱彩", weight = 0, power = 1.75, mult = 5, shield = 25000, revive = 0.50 },
 }
 M.QUALITY_ORDER = { "wood", "silver", "gold", "diamond" }
 
@@ -288,6 +290,7 @@ function M.quality_draw(rng, luck, state, force_quality)
 	state = state or {}
 	state.drought = state.drought or 0
 	local key = force_quality
+	local guaranteed = force_quality ~= nil
 	if not key then
 		local weights, sum = M.quality_weights(luck)
 		local roll = rng and rng(1000000) or ((state._seed or 0) % 999999 + 1)
@@ -305,13 +308,14 @@ function M.quality_draw(rng, luck, state, force_quality)
 			state.drought = state.drought + 1
 			if state.drought >= M.guarantee_threshold(luck) then
 				key = "diamond"
+				guaranteed = true
 			end
 		end
 	end
 	if key == "diamond" then
 		state.drought = 0
 	end
-	return key, M.QUALITY[key]
+	return key, M.QUALITY[key], guaranteed
 end
 
 function M.shield_for_quality(quality_key, opts)

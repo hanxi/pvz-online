@@ -2618,7 +2618,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		return false
 	end
 	if self.god then
-		self.god:on_zombie_damage(self, zombie, amount, reason, impact)
+		amount = self.god:on_zombie_damage(self, zombie, amount, reason, impact) or amount
 	end
 	if Rules.mini_roll.kinds[zombie.kind] and self.rng(3) == 1 then
 		return false
@@ -5069,6 +5069,7 @@ local function zombie_move_cells(self, zombie, def, dancing_speed)
 	end
 	local kelped = (zombie.kelp_until or 0) > self.time and 0.5 or 1
 	return speed * kelped * (zombie.gatling_speed or 1) * (self.level.speed_mult or 1)
+		* (zombie.god_speed_mult or 1)
 end
 
 local function zombie_rage(zombie, def)
@@ -5583,6 +5584,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			contact_y = opts.contact_y,
 			dmg = shot_dmg,
 			god_source = plant.kind,
+			god_plant = self.god and plant or nil,
 			art = Rules.shot_art[plant.kind],
 			hit_kind = Rules.shot_hit[plant.kind],
 			slow = def.slow,
