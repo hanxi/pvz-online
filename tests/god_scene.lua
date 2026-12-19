@@ -72,7 +72,7 @@ package.loaded["src.view.sprites"] = {
 local TEXT_DRAWS = {}
 package.loaded["src.ui.text"] = {
 	draw = function(_, style, str, x, y, w, h)
-		TEXT_DRAWS[#TEXT_DRAWS + 1] = { style = style, str = str, w = w, h = h }
+		TEXT_DRAWS[#TEXT_DRAWS + 1] = { style = style, str = str, x = x, y = y, w = w, h = h }
 	end,
 	clear = function() end, init = function() end,
 	measure = function() return nil end,
@@ -124,6 +124,11 @@ do
 	end)
 	check("主菜单 enter+frame 不崩", ok, tostring(err))
 	check("主菜单有九个入口", ok and #scene.buttons == 9, ok and tostring(#scene.buttons) or "")
+	-- 回归：旅行入口曾只是右上角 182x50 的小胶囊，改为右栏整行主按钮。
+	local tb = scene.travel_btn
+	check("旅行入口是右栏整行主按钮", ok and tb and tb.w >= 400 and tb.h >= 80
+		and tb.x >= 1320 and tb.y > 400,
+		ok and tb and string.format("x=%s y=%s w=%s h=%s", tb.x, tb.y, tb.w, tb.h) or "nil")
 	if ok then
 		click_button(scene, scene.travel_btn)
 		check("旅行入口 -> travel", SWITCH and SWITCH.name == "travel",
@@ -162,6 +167,22 @@ do
 		scene:frame(app, 0)
 	end)
 	check("诸神选择页 enter+frame 不崩", ok, tostring(err))
+	-- 回归：左下角「已解锁 x/y」曾经和返回按钮重叠，文字必须落在按钮右侧。
+	-- 注意 check_small_text_styles 会清空 TEXT_DRAWS，先在这里量完。
+	local unlocked_label = i18n.t("god.unlocked", #scene.root_buttons, #God.roots)
+	local unlocked, back
+	for _, d in ipairs(TEXT_DRAWS) do
+		if d.str == unlocked_label then unlocked = d end
+	end
+	for _, b in ipairs(scene.buttons) do
+		if b.label == i18n.t "meta.back" then back = b end
+	end
+	local overlap = unlocked and back and unlocked.x < back.x + back.w
+		and unlocked.x + unlocked.w > back.x
+		and unlocked.y < back.y + back.h
+		and unlocked.y + unlocked.h > back.y
+	check("已解锁提示不与返回按钮重叠", unlocked and back and not overlap,
+		string.format("text=%s back=%s", unlocked and unlocked.x or "nil", back and back.x or "nil"))
 	check_small_text_styles("诸神选择页小字不使用 128px 标题样式")
 	check("初始只列出 5 个已解锁植物", ok and #scene.root_buttons == 5,
 		ok and tostring(#scene.root_buttons) or "")

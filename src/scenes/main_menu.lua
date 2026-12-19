@@ -15,6 +15,7 @@ local LINKS = {
 	{ "levels.title", "level_select" },
 	{ "menu.almanac", "almanac" },
 	{ "menu.match", "match" },
+	{ "menu.travel", "travel" },
 }
 local EXTRAS = {
 	{ "menu.garden", "garden" },
@@ -30,7 +31,7 @@ function M:enter(app)
 	self.adventure_card = theme.card(88, 153, 1184, 774)
 	self.links_card = theme.card(1320, 153, 512, 774)
 	self.preview_frame = theme.card(PREVIEW_X, PREVIEW_Y, PREVIEW_W, PREVIEW_H, c.grass_dark, 14)
-	self.links_divider = theme.rule(1352, 517, 448)
+	self.links_divider = theme.rule(1352, 625, 448)
 
 	local cleared = Save.adventure_cleared()
 	local stage = Adventure.resume(cleared)
@@ -59,27 +60,23 @@ function M:enter(app)
 	}
 	self.buttons = {}
 	for i, link in ipairs(LINKS) do
-		self.buttons[#self.buttons + 1] = Button.new {
+		local b = Button.new {
 			x = 1352, y = 185 + (i - 1) * 108, w = 448, h = 82, radius = 20,
 			label = i18n.t(link[1]), color = c.mint, hover = c.mint_hi, press = c.mint_lo,
 			on_click = change_scene(link[2]),
 		}
+		self.buttons[#self.buttons + 1] = b
+		if link[2] == "travel" then self.travel_btn = b end
 	end
 	for i, link in ipairs(EXTRAS) do
 		self.buttons[#self.buttons + 1] = Button.new {
-			x = 1352, y = 554 + (i - 1) * 98, w = 448, h = 64, radius = 18, style = 8,
+			x = 1352, y = 659 + (i - 1) * 88, w = 448, h = 60, radius = 18, style = 8,
 			label = i18n.t(link[1]), color = c.cream, hover = c.peach_hi, press = c.peach,
 			on_click = change_scene(link[2]),
 		}
 	end
 	self.buttons[#self.buttons + 1] = self.adventure_btn
 	self.buttons[#self.buttons + 1] = self.settings_btn
-	self.travel_btn = Button.new {
-		x = 1650, y = 86, w = 182, h = 50, label = i18n.t "menu.travel", style = 2,
-		color = c.peach_hi, hover = c.cream, press = c.peach,
-		on_click = change_scene "travel",
-	}
-	self.buttons[#self.buttons + 1] = self.travel_btn
 	audio.music "menu"
 end
 

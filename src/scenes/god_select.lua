@@ -24,7 +24,7 @@ function M:enter(app, params)
 	self.process = "god"
 	self.starter = "Peashooter"
 	self.sh = sh
-	Common.back(self, app, "travel")
+	self.back_button = Common.back(self, app, "travel")
 	local function option_button(x, y, w, h, label, on_click)
 		local b = Button.new { x = x, y = y, w = w, h = h, radius = 16, style = 8,
 			label = label, color = theme.colors.cream, hover = theme.colors.peach_hi,
@@ -138,8 +138,9 @@ function M:frame(app, t)
 			theme.frame(b.x, b.y, b.w, b.h, 0x00000000, 16, { rim = 4, rim_color = 0xff5fbf3a }):draw(batch)
 		end
 	end
+	local back = self.back_button
 	text.draw(batch, 1, i18n.t("god.unlocked", #self.roots, #God.roots),
-		150, 900, 700, 26, c.text_dim, "l")
+		back.x + back.w + 24, back.y + (back.h - 26) // 2, 700, 26, c.text_dim, "l")
 	if self.toast and self.toast_t > 0 then
 		text.draw(batch, 4, self.toast, 0, 940, 1920, 44, c.text_ink)
 	end
