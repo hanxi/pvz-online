@@ -5655,6 +5655,8 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 
 	if self.god and plant.kind == "UltimateGatling" then
 		self.god:on_ultimate_gatling_fire(self, plant, add)
+	elseif self.god and plant.kind == "UltimateExplodeCannon" then
+		self.god:on_explode_cannon_fire(self, plant, def)
 	end
 
 	local fired, shot_anim = false, "shoot"

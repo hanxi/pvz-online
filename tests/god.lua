@@ -1205,8 +1205,37 @@ do
 	local has, zhas = {}, {}
 	for _, k in ipairs(assets.usePlant) do has[k] = true end
 	for _, k in ipairs(assets.zombiesToAppear) do zhas[k] = true end
-	check("预载排除缺美术植物并含正确僵尸名", not has.UltimateJalaNut and zhas.DoorZombie
+	check("预载含三株超质变植物并含正确僵尸名", has.UltimateJalaNut
+		and has.UltimateExplodeCannon and has.UltimateCannon and zhas.DoorZombie
 		and zhas.PaperZombie and zhas.PolevaulterZombie and not zhas.ScreenDoorZombie)
+end
+
+do
+	-- 超质变：腐化（每次受伤后此后伤害 +5%）与力量会给予希望（每 8 发爆破陨石）
+	local w = new_world()
+	local god = w.god
+	god.corrupt = true
+	local z = w:spawn_zombie("NormalZombie", 1)
+	z.hp, z.max_hp = 100000, 100000
+	w:god_damage_zombie(z, 1000, "test")
+	w:god_damage_zombie(z, 1000, "test")
+	w:god_damage_zombie(z, 1000, "test")
+	check("腐化逐次叠加 5% 受伤加成", z.hp == 100000 - 1000 - 1050 - 1100
+		and z.god_corrupt == 3, ("hp=%s stacks=%s"):format(tostring(z.hp), tostring(z.god_corrupt)))
+
+	local w2 = new_world()
+	local g2 = w2.god
+	g2:apply_super(God.entry_by_id["SuperUpgrade:超质变：力量会给予希望:0"] and { key = "super_hope" })
+	local plant = g2:has_live_plant("UltimateExplodeCannon")
+	check("力量会给予希望授予两株植物", plant ~= nil and g2:has_live_plant("UltimateJalaNut") ~= nil)
+	local z2 = w2:spawn_zombie("NormalZombie", 1)
+	z2.hp, z2.max_hp = 1000000, 1000000
+	local def = Rules.plants.UltimateExplodeCannon
+	for _ = 1, 7 do w2:fire_projectile(plant, def, 1) end
+	check("前 7 发不触发爆破陨石", z2.hp == 1000000 and g2.cannon_shots == 7)
+	w2:fire_projectile(plant, def, 1)
+	check("第 8 发触发爆破陨石打击全场", z2.hp == 1000000 - 3600 * 7 * 8
+		and g2.cannon_shots == 8, ("hp=%s"):format(tostring(z2.hp)))
 end
 
 os.remove(TMP)

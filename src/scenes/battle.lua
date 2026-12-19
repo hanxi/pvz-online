@@ -1581,6 +1581,10 @@ function M:fx_from_event(ev)
 		if (ev.meteor or 0) > 0 then
 			self:spawn_fx("explode", self.board.left + self.board.cw * 5, self.board.top - self.board.ch * 2.5, 2.6, 0.5)
 		end
+	elseif ev.type == "god_cannon_meteor" then
+		self:spawn_fx("flash", self.board.left + self.board.cw * 5,
+			self.board.top - self.board.ch * 2.5, 2.4, 0.45)
+		toast(self, "爆破陨石！")
 	elseif ev.type == "god_moon_reactor" or ev.type == "god_thunder" or ev.type == "god_prism"
 		or ev.type == "god_mecha" or ev.type == "god_big_hammer" then
 		self:spawn_fx("flash", ev.x or self.board.left + self.board.cw * 2,

@@ -500,6 +500,12 @@ function GodRun:on_zombie_damage(world, zombie, amount, reason, impact)
 			plant.shield = math.min(cap, (plant.shield or 0) + heal)
 		end
 	end
+	-- 超质变：腐化（僵尸每次受伤后，此后受到的伤害 +5%，逐次叠加）。
+	if self.corrupt then
+		local stacks = zombie.god_corrupt or 0
+		amount = amount * (1 + 0.05 * stacks)
+		zombie.god_corrupt = stacks + 1
+	end
 	self.total_damage = self.total_damage + amount
 	if impact and impact.god_source == "UltimateGatling" then
 		self.cherry_type_damage = self.cherry_type_damage + amount
@@ -537,6 +543,21 @@ function GodRun:on_ultimate_gatling_fire(world, plant, add)
 	for row = 1, board.rows do
 		add(row, { x = board.left, dmg = dmg, god_raw = true, _god_extra = true })
 	end
+end
+
+-- 超质变：力量会给予希望 —— 究极爆破加农炮每 8 发炮弹形成一颗爆破陨石打击全场。
+function GodRun:on_explode_cannon_fire(world, plant, def)
+	if not self.cannon_bonus then return end
+	self.cannon_shots = (self.cannon_shots or 0) + 1
+	if self.cannon_shots % 8 ~= 0 then return end
+	local shell = self:projectile_damage(plant, def, (def and def.dmg) or 3600, "lob")
+	local dmg = shell * 8
+	for _, z in ipairs(world.zombies) do
+		if self:zombie_alive(z) and not z.charmed and not z.god_stump then
+			world:god_damage_zombie(z, dmg, "god_cannon_meteor")
+		end
+	end
+	world.events[#world.events + 1] = { type = "god_cannon_meteor", dmg = dmg, shots = self.cannon_shots }
 end
 
 -- 业火伤害：500/1000 ×(1+49×波次占比)×sqrt(韧性倍率)，单精度后取整。
