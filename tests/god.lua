@@ -923,6 +923,208 @@ do
 	check("腐化标记", g2.corrupt and g2.flags.super_corrupt)
 end
 
+-- 8.6) 主动战术实体：木桩/烈阳/明月/天罚/光棱/裂空/战锤
+print("[tactics-entities]")
+do
+	-- 木桩：生成、分摊、二阶比例、三阶数量、满阶追击、秒杀魅惑
+	local w = new_world()
+	local god = w.god
+	w.rng = function() return 1 end
+	god:apply_tactic(God.tactics_groups["木桩"][1])
+	local stump = god.stumps[1]
+	check("木桩一阶生成一个木桩僵尸", stump and stump.god_stump and stump.kind == "NormalZombie"
+		and #w.zombies == 1 and stump.col == w.board.cols - 1)
+	local z = w:spawn_zombie("NormalZombie", 1)
+	z.x = w.board.left + 2 * w.board.cw
+	z.hp, z.max_hp = 270, 270
+	local z1 = w:spawn_zombie("NormalZombie", 2)
+	z1.x = w.board.left + 2 * w.board.cw
+	z1.hp, z1.max_hp = 1080, 1080
+	w:god_damage_zombie(stump, 101, "pea")
+	check("木桩一阶受击 101 分摊 30/30", z.hp == 240 and z1.hp == 1050,
+		("z=%s z1=%s"):format(tostring(z.hp), tostring(z1.hp)))
+	god:apply_tactic(God.tactics_groups["木桩"][2])
+	z.hp, z1.hp = 270, 1080
+	w:god_damage_zombie(stump, 101, "pea")
+	check("木桩二阶受击 101 分摊 50/50", z.hp == 220 and z1.hp == 1030,
+		("z=%s z1=%s"):format(tostring(z.hp), tostring(z1.hp)))
+	god:apply_tactic(God.tactics_groups["木桩"][3])
+	check("木桩三阶增加到两个", god.stumps[1] and god.stumps[2] and #god.stumps == 2)
+	god:apply_tactic(God.tactics_groups["木桩"][4])
+	z.hp, z1.hp = 270, 1080
+	w:god_damage_zombie(god.stumps[1], 101, "pea")
+	check("木桩满阶 101 分摊 50 并对最高血量追加 101", z.hp == 220 and z1.hp == 1080 - 151,
+		("z=%s z1=%s"):format(tostring(z.hp), tostring(z1.hp)))
+	-- 魅惑僵尸接触木桩被秒杀
+	local charmed = w:spawn_zombie("NormalZombie", stump.row)
+	charmed.charmed = true
+	charmed.x, charmed.y = stump.x, stump.y
+	god:update_tactics(0.01)
+	check("木桩秒杀接触到的魅惑僵尸", charmed.hp <= 0 or charmed.state == "die")
+end
+
+do
+	-- 烈阳：周期全场伤害、二阶间隔减半、三阶伤害翻倍、满阶流星
+	local w = new_world()
+	local god = w.god
+	god:apply_tactic(God.tactics_groups["烈阳"][1])
+	local z = w:spawn_zombie("NormalZombie", 1)
+	z.hp, z.max_hp = 100000, 100000
+	god.sun_reactor_timer = 0
+	god:update_tactics(0.1)
+	check("烈阳一阶周期伤害 800 并重置 4 秒", z.hp == 100000 - 800 and god.sun_reactor_timer == 4,
+		("hp=%s timer=%s"):format(tostring(z.hp), tostring(god.sun_reactor_timer)))
+	god:apply_tactic(God.tactics_groups["烈阳"][2])
+	god.sun_reactor_timer = 0
+	z.hp = 100000
+	god:update_tactics(0.1)
+	check("烈阳二阶间隔减半为 2 秒", god.sun_reactor_timer == 2 and z.hp == 100000 - 800)
+	god:apply_tactic(God.tactics_groups["烈阳"][3])
+	god.sun_reactor_timer = 0
+	z.hp = 100000
+	god:update_tactics(0.1)
+	check("烈阳三阶伤害 1600", z.hp == 100000 - 1600)
+	god:apply_tactic(God.tactics_groups["烈阳"][4])
+	god.sun_reactor_timer = 0
+	z.hp = 100000
+	god:update_tactics(0.1)
+	check("烈阳满阶追加太阳神流星（双倍伤害）", z.hp == 100000 - 1600 - 3200)
+end
+
+do
+	-- 明月：回复、三阶护盾、满阶月华秒杀与无敌
+	local w = new_world()
+	local god = w.god
+	local p = w.plants[1]
+	p.col, p.row = 3, 3
+	p.hp = 100
+	god:apply_tactic(God.tactics_groups["明月"][1])
+	god.moon_reactor_timer = 0
+	god:update_tactics(0.1)
+	check("明月一阶回复 300", p.hp == 400)
+	god:apply_tactic(God.tactics_groups["明月"][2])
+	god.moon_reactor_timer = 0
+	p.hp = 100
+	god:update_tactics(0.1)
+	check("明月二阶回复 1200 封顶", p.hp == 1300)
+	god:apply_tactic(God.tactics_groups["明月"][3])
+	god.moon_reactor_timer = 0
+	god:update_tactics(0.1)
+	check("明月三阶赋予 1000 护盾", god.shield_total == 1000 and p.shield == 1000)
+	god:apply_tactic(God.tactics_groups["明月"][4])
+	local z = w:spawn_zombie("NormalZombie", 3)
+	z.x = w.board.left + 3.5 * w.board.cw
+	z.hp, z.max_hp = 270, 270
+	god.moon_reactor_timer = 0
+	god:update_tactics(0.1)
+	check("明月满阶月华秒杀 3x3 普通僵尸并使植物无敌", z.hp <= 0 and p.god_invincible_until
+		and god:absorb_damage(p, 9999, "zombie_damage") == 0)
+end
+
+do
+	-- 天罚：间歇闪电、满阶不间断
+	local w = new_world()
+	local god = w.god
+	god:apply_tactic(God.tactics_groups["天罚"][1])
+	local z = w:spawn_zombie("NormalZombie", 1)
+	z.hp, z.max_hp = 100000, 100000
+	god.thunder_timer = 0
+	god:update_tactics(0.1)
+	check("天罚一阶闪电命中 1000 并进入 1 秒间隔", z.hp == 100000 - 1000 and god.thunder_timer == 1)
+	god:apply_tactic(God.tactics_groups["天罚"][3])
+	god.thunder_timer = 0
+	z.hp = 100000
+	god:update_tactics(0.1)
+	check("天罚三阶频率翻倍为 0.5 秒", z.hp == 100000 - 1000 and god.thunder_timer == 0.5)
+	god:apply_tactic(God.tactics_groups["天罚"][4])
+	god.thunder_timer = 0
+	z.hp = 100000
+	for _ = 1, 3 do god:update_tactics(0.5) end
+	check("天罚满阶不间断攻击", z.hp < 100000 - 1000, ("hp=%s"):format(tostring(z.hp)))
+end
+
+do
+	-- 光棱：锁定最左、折射次数、满阶无限穿透
+	local w = new_world()
+	local god = w.god
+	w.rng = function() return 1 end
+	god:apply_tactic(God.tactics_groups["光棱"][1])
+	local zs = {}
+	for i = 1, 4 do
+		local z = w:spawn_zombie("NormalZombie", 1)
+		z.x = w.board.left + (i * 1.5) * w.board.cw
+		z.hp, z.max_hp = 100000, 100000
+		zs[i] = z
+	end
+	god.prism_timer = 0
+	god:update_tactics(0.1)
+	check("光棱一阶只命中最近最左僵尸 500", zs[1].hp == 100000 - 500 and zs[2].hp == 100000)
+	god:apply_tactic(God.tactics_groups["光棱"][2])
+	for _, z in ipairs(zs) do z.hp = 100000 end
+	god.prism_timer = 0
+	god:update_tactics(0.1)
+	check("光棱二阶折射 +1 命中两个", zs[1].hp == 99500 and zs[2].hp == 99500 and zs[3].hp == 100000)
+	god:apply_tactic(God.tactics_groups["光棱"][4])
+	for _, z in ipairs(zs) do z.hp = 100000 end
+	god.prism_timer = 0
+	god:update_tactics(0.1)
+	check("光棱满阶无限穿透并重复命中同一目标", zs[1].hp == 100000 - 1000 and zs[4].hp == 100000 - 500)
+end
+
+do
+	-- 裂空：单体攻击、齐射所需攻击数 -1、满阶分裂
+	local w = new_world()
+	local god = w.god
+	god:apply_tactic(God.tactics_groups["裂空"][1])
+	local z = w:spawn_zombie("NormalZombie", 1)
+	z.x = w.board.left + 3 * w.board.cw
+	z.hp, z.max_hp = 100000, 100000
+	god.mecha_timer = 0
+	god:update_tactics(0.1)
+	check("裂空一阶攻击 300 并计时 1 秒", z.hp == 100000 - 300 and god.mecha_attacks == 1
+		and god.mecha_timer == 1.0)
+	god:apply_tactic(God.tactics_groups["裂空"][2])
+	god.mecha_attacks = 3
+	god.mecha_timer = 0
+	z.hp = 100000
+	god:update_tactics(0.1)
+	check("裂空二阶第 4 次攻击触发齐射", z.hp < 100000 - 300 - 500)
+	god:apply_tactic(God.tactics_groups["裂空"][3])
+	god.mecha_attacks = 3
+	god.mecha_timer = 0
+	z.hp = 100000
+	god:update_tactics(0.1)
+	check("裂空三阶攻击间隔降低", god.mecha_timer == 0.6)
+	god:apply_tactic(God.tactics_groups["裂空"][4])
+	god.mecha_attacks = 3
+	god.mecha_timer = 0
+	z.hp = 100000
+	god:update_tactics(0.1)
+	check("裂空满阶齐射子弹持续分裂", z.hp < 100000 - 300 - 500 - 300)
+end
+
+do
+	-- 战锤：冷却/范围/伤害/满阶原地大锤
+	local w = new_world()
+	local god = w.god
+	eq("未获得战锤冷却 60 秒", god:hammer_cooldown(), 60)
+	god:apply_tactic(God.tactics_groups["战锤"][1])
+	check("战锤一阶冷却 3 秒且伤害降低", god:hammer_cooldown() == 3 and god:hammer_damage(1000) == 500)
+	god:apply_tactic(God.tactics_groups["战锤"][2])
+	eq("战锤二阶范围大幅增加", god:hammer_radius(), 1.25)
+	god:apply_tactic(God.tactics_groups["战锤"][3])
+	eq("战锤三阶冷却进一步降至 1.5 秒", god:hammer_cooldown(), 1.5)
+	god:apply_tactic(God.tactics_groups["战锤"][4])
+	god:on_hammer_hit(w.board.left + 3 * w.board.cw, w.board:row_bottom(3))
+	eq("战锤满阶命中生成大锤区域", #god.hammer_zones, 1)
+	local z = w:spawn_zombie("NormalZombie", 3)
+	z.x = w.board.left + 3 * w.board.cw
+	z.y = w.board:row_bottom(3)
+	z.hp, z.max_hp = 100000, 100000
+	god:update_tactics(0.1)
+	check("大锤持续伤害 500", z.hp == 100000 - 500, ("hp=%s"):format(tostring(z.hp)))
+end
+
 -- 9) Host 命令路径与暂停窗输入
 do
 	local w = new_world()

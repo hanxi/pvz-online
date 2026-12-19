@@ -2613,6 +2613,10 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	if not zombie or zombie.state == "die" or zombie.kirov_crash_at then
 		return false
 	end
+	-- 木桩受击：把本次伤害按当前木桩阶数分摊给全场僵尸。
+	if zombie.god_stump and self.god and reason ~= "god_stump" then
+		self.god:damage_stumps(self, amount)
+	end
 	if zombie.underground and reason ~= "bomb" and reason ~= "ash" and reason ~= "row" and reason ~= "mine"
 		and not (zombie.miner_phase and (reason == "ice_shroom" or reason == "gold_bomb")) then
 		return false
@@ -3455,7 +3459,9 @@ end
 function World:hammer_overlaps(strike, zombie)
 	local distance_sq = self:zombie_body_distance_sq(strike.x, strike.y, zombie)
 	if distance_sq then
-		return distance_sq <= Rules.hammer.radius ^ 2
+		local radius = Rules.hammer.radius
+		if self.god then radius = self.god:hammer_radius() end
+		return distance_sq <= radius ^ 2
 	end
 	return in_circle(self, { x = strike.x, y = strike.y + self.board.ch * 0.45 }, zombie, 100 / 135)
 end
@@ -3465,11 +3471,14 @@ function World:resolve_hammer()
 	self.hammer_strike = nil
 	local x, y = strike.x, strike.y
 	emit(self, { type = "hammer", x = x, y = y })
+	local hit_any = false
 	-- 只结算落锤瞬间在场的目标，避免把同一次锤击生成的盲盒产物也打掉。
 	for index = 1, #self.zombies do
 		local zombie = self.zombies[index]
 		if hostile(zombie) and not zombie.underground and self:hammer_overlaps(strike, zombie) then
-			self.hammer_ready_at = self.time + Rules.hammer.cooldown
+			hit_any = true
+			self.hammer_ready_at = self.time + (self.god and self.god:hammer_cooldown()
+				or Rules.hammer.cooldown)
 			local def = Rules.zombies[zombie.kind]
 			if zombie.kind == "KirovZombie" or zombie.bungi_timer then
 				kill_zombie(self, zombie, "hammer")
@@ -3482,12 +3491,16 @@ function World:resolve_hammer()
 				end
 			else
 				local amount = def.leader and 5000 or 1000000
+				if self.god then amount = self.god:hammer_damage(amount) end
 				if Rules.doll_next[zombie.kind] and zombie.armor_hp > zombie.armor2_hp then
 					amount = math.min(amount, zombie.armor_hp - zombie.armor2_hp)
 				end
 				damage_zombie(self, zombie, amount, "hammer")
 			end
 		end
+	end
+	if hit_any and self.god then
+		self.god:on_hammer_hit(x, y)
 	end
 end
 
@@ -10391,6 +10404,8 @@ function World:update_zombies(dt, physics_steps)
 			end
 		elseif z.kirov_crash_at then
 			self:update_kirov_crash(z)
+		elseif z.god_stump then
+			-- 木桩固定原地，不移动、不啃咬，只参与受击与分摊。
 		elseif def then
 			-- 落地检查放在物理接触之后，屋顶从击飞前的实时高度下落至坡面。
 			if z.squash_launch_vy and z.squash_launch_vy <= 0 then

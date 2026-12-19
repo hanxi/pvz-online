@@ -1572,6 +1572,19 @@ function M:fx_from_event(ev)
 		toast(self, ("进入第 %d 位面"):format(ev.plane))
 	elseif ev.type == "god_boss" then
 		toast(self, "领袖来袭：" .. tostring(ev.kind))
+	elseif ev.type == "god_fire" then
+		self:spawn_fx("explode", ev.x, ev.y, 1.8, 0.45)
+	elseif ev.type == "god_treasure" then
+		toast(self, ("宝藏僵尸来袭！%d 倍血量与速度"):format(ev.mult or 2))
+	elseif ev.type == "god_sun_reactor" then
+		self:spawn_fx("flash", ev.x, ev.y, 1.8, 0.4)
+		if (ev.meteor or 0) > 0 then
+			self:spawn_fx("explode", self.board.left + self.board.cw * 5, self.board.top - self.board.ch * 2.5, 2.6, 0.5)
+		end
+	elseif ev.type == "god_moon_reactor" or ev.type == "god_thunder" or ev.type == "god_prism"
+		or ev.type == "god_mecha" or ev.type == "god_big_hammer" then
+		self:spawn_fx("flash", ev.x or self.board.left + self.board.cw * 2,
+			ev.y or self.board.top - self.board.ch * 2, 1.4, 0.35)
 	elseif ev.type == "god_finish" then
 		if ev.outcome == "win" then toast(self, ("胜利！获得 %d 诸神币"):format(ev.coins or 0)) end
 	elseif ev.type == "shoot" then
@@ -1742,6 +1755,25 @@ local function draw_god_hud(self, batch)
 			god.fire_cd <= 0 and "就绪" or ("%.1fs"):format(god.fire_cd))
 	else
 		fire = "业火未获得"
+	end
+	local tactic_parts = {}
+	local function add_tactic(label, level)
+		if (level or 0) > 0 then tactic_parts[#tactic_parts + 1] = ("%s%d"):format(label, level) end
+	end
+	add_tactic("木桩", god.stump_tier)
+	add_tactic("烈阳", god.sun_reactor)
+	add_tactic("战锤", god.war_hammer)
+	add_tactic("裂空", god.split_air)
+	add_tactic("明月", god.moon_reactor)
+	add_tactic("硬化", god.hardening)
+	add_tactic("交易", god.tactics["交易"])
+	add_tactic("宝藏", god.treasure)
+	add_tactic("光棱", god.prism)
+	add_tactic("天罚", god.thunder)
+	add_tactic("全能", god.omni)
+	add_tactic("铁卫", god.iron_guard)
+	if #tactic_parts > 0 then
+		fire = fire .. "  " .. table.concat(tactic_parts, " ")
 	end
 	text.draw(batch, 2, fire, px, py + 92, 520, 28, 0xfff0e0c0, "l")
 	for _, p in ipairs(self.world.plants) do

@@ -44,6 +44,15 @@ local SUPER_UPGRADES = {
 local TREASURE_LUCK = { [1] = 500, [2] = 1000, [3] = 1500 }
 local TREASURE_MULT = { [1] = 2, [2] = 3, [3] = 4 }
 
+-- 明月满阶月华只秒杀普通僵尸（含基础防具变体），不秒领袖。
+local NORMAL_ZOMBIE = {
+	NormalZombie = true, ConeZombie = true, BucketZombie = true, ScreenDoorZombie = true,
+	NewspaperZombie = true, FootballZombie = true, PoleVaultingZombie = true, JacksonZombie = true,
+}
+local function Rules_normal_zombie(kind)
+	return NORMAL_ZOMBIE[kind] == true
+end
+
 local MAP_SCENES = {
 	[0] = "NormalBeach",
 	[1] = "Night",
@@ -144,6 +153,17 @@ function GodRun.new(world, cfg)
 	self.treasure_wave = nil
 	self.trial_break_wave = nil
 	self.pending_bonus = nil
+	-- 战术实体计时器。
+	self.stumps = {}
+	self.stump_spawned = 0
+	self.sun_reactor_timer = 0
+	self.moon_reactor_timer = 0
+	self.thunder_cycle = 0
+	self.thunder_timer = 0
+	self.prism_timer = 0
+	self.mecha_timer = 0
+	self.mecha_attacks = 0
+	self.hammer_zones = {}
 	self.endless_paid_round = 0
 	self.map_id = self:map_for_plane(1)
 	self.finish_coins = 0
@@ -372,6 +392,9 @@ function GodRun:absorb_damage(plant, damage, reason)
 	local reduction = self:hardening_reduction()
 	if reduction > 0 then
 		damage = damage * (1 - reduction)
+	end
+	if plant.god_invincible_until and (self.world.time or 0) < plant.god_invincible_until then
+		return 0
 	end
 	local shield = plant.shield or 0
 	if shield > 0 then
@@ -606,7 +629,7 @@ function GodRun:damage_stumps(world, amount)
 	if tier <= 0 then return nil end
 	local targets = {}
 	for _, z in ipairs(world.zombies) do
-		if z.state ~= "die" and not z.charmed then
+		if z.state ~= "die" and not z.charmed and not z.god_stump then
 			targets[#targets + 1] = { zombie = z, hp = z.hp }
 		end
 	end
@@ -1167,6 +1190,287 @@ function GodRun:spawn_treasure_wave(tier)
 	return self.treasure_wave
 end
 
+-- 战术实体与周期效果 -------------------------------------------------------
+
+function GodRun:tactic_scale()
+	local plane = math.max(1, self.plane or 1)
+	local hp_mult = (self.world.level and self.world.level.hp_mult) or 1
+	return (1 + 0.5 * (plane - 1)) * math.sqrt(hp_mult)
+end
+
+function GodRun:spawn_stump(index)
+	local world = self.world
+	local board = world.board
+	local row = math.min(board.rows, math.max(1, index == 1 and math.ceil(board.rows / 2) or 2))
+	local col = math.max(1, board.cols - 1)
+	local z = world:spawn_zombie("NormalZombie", row)
+	if not z then return nil end
+	z.god_stump = true
+	z.god_stump_index = index
+	z.hp, z.max_hp, z.body_max_hp, z.body = 100000000, 100000000, 100000000, 100000000
+	z.armor_hp, z.armor2_hp, z.armor = 0, 0, 0
+	z.x = board:col_center(col)
+	z.y = board:row_bottom(row)
+	z.col = col
+	z.state = "walk"
+	self.stumps[index] = z
+	self.stump_spawned = math.max(self.stump_spawned or 0, index)
+	world.events[#world.events + 1] = { type = "god_stump", x = z.x, y = z.y, index = index }
+	return z
+end
+
+function GodRun:ensure_stumps(count)
+	count = count or self.stump_count or 1
+	for i = 1, count do
+		if not self.stumps[i] or not self:zombie_alive(self.stumps[i]) or self.stumps[i]._removed then
+			self:spawn_stump(i)
+		end
+	end
+end
+
+function GodRun:sun_reactor_pulse()
+	local world = self.world
+	local dmg = ((self.sun_reactor or 0) >= 3 and 1600 or 800) * self:tactic_scale()
+	local hit = 0
+	for _, z in ipairs(world.zombies) do
+		if self:zombie_alive(z) and not z.charmed and not z.god_stump then
+			world:god_damage_zombie(z, dmg, "god_sun_reactor")
+			hit = hit + 1
+		end
+	end
+	local meteor = 0
+	if (self.sun_reactor or 0) >= 4 and hit > 0 then
+		meteor = dmg * 2
+		for _, z in ipairs(world.zombies) do
+			if self:zombie_alive(z) and not z.charmed and not z.god_stump then
+				world:god_damage_zombie(z, meteor, "god_sun_meteor")
+			end
+		end
+	end
+	world.events[#world.events + 1] = {
+		type = "god_sun_reactor", x = world.board.left + world.board.cw * 1.2,
+		y = world.board.top + world.board.ch * 0.6, dmg = dmg, meteor = meteor,
+	}
+end
+
+function GodRun:moon_reactor_pulse()
+	local world = self.world
+	local board = world.board
+	local heal = ((self.moon_reactor or 0) >= 2 and 1200 or 300)
+	local plants = {}
+	for i, p in ipairs(world.plants) do
+		if p.god_slot and not p._removed and (p.hp or 0) > 0 then plants[#plants + 1] = p end
+	end
+	for _, p in ipairs(plants) do
+		p.hp = math.min(p.max_hp or p.hp, (p.hp or 0) + heal)
+	end
+	if (self.moon_reactor or 0) >= 3 then
+		self:add_shield(1000)
+	end
+	if (self.moon_reactor or 0) >= 4 then
+		for _, p in ipairs(plants) do
+			p.god_invincible_until = (world.time or 0) + 3
+			local targets = {}
+			for _, z in ipairs(world.zombies) do
+				if self:zombie_alive(z) and not z.god_stump then
+					local col = math.floor((z.x - board.left) / board.cw) + 1
+					if math.abs(col - (p.col or 1)) <= 1 and math.abs((z.row or 1) - (p.row or 1)) <= 1
+						and Rules_normal_zombie(z.kind) then
+						targets[#targets + 1] = z
+					end
+				end
+			end
+			for _, z in ipairs(targets) do
+				world:god_damage_zombie(z, (z.hp or 0) + (z.armor_hp or 0) + (z.armor2_hp or 0) + 1000000, "god_moonbeam")
+			end
+		end
+	end
+	world.events[#world.events + 1] = {
+		type = "god_moon_reactor", x = board.left + board.cw * 1.2,
+		y = board.top + board.ch * 0.6, heal = heal,
+	}
+end
+
+function GodRun:thunder_strike()
+	local world = self.world
+	local dmg = 1000 * self:tactic_scale()
+	local pool = {}
+	for _, z in ipairs(world.zombies) do
+		if self:zombie_alive(z) and not z.charmed and not z.god_stump then pool[#pool + 1] = z end
+	end
+	if #pool == 0 then return end
+	for _ = 1, math.min(3, #pool) do
+		local idx = world.rng(#pool)
+		local z = table.remove(pool, idx)
+		if z then world:god_damage_zombie(z, dmg, "god_thunder") end
+	end
+	world.events[#world.events + 1] = { type = "god_thunder", dmg = dmg }
+end
+
+function GodRun:prism_pulse()
+	local world = self.world
+	local dmg = 500 * self:tactic_scale()
+	local alive = {}
+	for _, z in ipairs(world.zombies) do
+		if self:zombie_alive(z) and not z.charmed and not z.god_stump then alive[#alive + 1] = z end
+	end
+	if #alive == 0 then return end
+	table.sort(alive, function(a, b) return (a.x or 0) < (b.x or 0) end)
+	local level = self.prism or 1
+	if level >= 4 then
+		for _, z in ipairs(alive) do
+			world:god_damage_zombie(z, dmg, "god_prism")
+		end
+		-- 折射可重复命中同一目标：最靠左的目标再吃一次折射。
+		world:god_damage_zombie(alive[1], dmg, "god_prism")
+		world.events[#world.events + 1] = { type = "god_prism", x = alive[1].x, y = alive[1].y, hits = #alive + 1 }
+		return
+	end
+	local hits = 1 + (level >= 2 and 1 or 0) + (level >= 3 and 2 or 0)
+	local hit = {}
+	for i = 1, math.min(hits, #alive) do
+		local z = alive[i]
+		hit[#hit + 1] = z
+		world:god_damage_zombie(z, dmg, "god_prism")
+	end
+	if hit[1] then
+		world.events[#world.events + 1] = { type = "god_prism", x = hit[1].x, y = hit[1].y, hits = #hit }
+	end
+end
+
+function GodRun:mecha_attack()
+	local world = self.world
+	local dmg = 300 * self:tactic_scale()
+	local alive = {}
+	for _, z in ipairs(world.zombies) do
+		if self:zombie_alive(z) and not z.charmed and not z.god_stump then alive[#alive + 1] = z end
+	end
+	if #alive == 0 then return end
+	table.sort(alive, function(a, b) return (a.x or 0) < (b.x or 0) end)
+	self.mecha_attacks = (self.mecha_attacks or 0) + 1
+	world:god_damage_zombie(alive[1], dmg, "god_mecha")
+	local need = (self.split_air or 0) >= 2 and 4 or 5
+	if self.mecha_attacks % need == 0 then
+		local volley = 500 * self:tactic_scale()
+		for i = 1, 5 do
+			local z = alive[((i - 1) % #alive) + 1]
+			if z and self:zombie_alive(z) then
+				world:god_damage_zombie(z, volley, "god_mecha_volley")
+				if (self.split_air or 0) >= 4 and self:zombie_alive(z) then
+					world:god_damage_zombie(z, dmg, "god_mecha_split")
+				end
+			end
+		end
+		world.events[#world.events + 1] = { type = "god_mecha", x = alive[1].x, y = alive[1].y, volley = true }
+	end
+end
+
+function GodRun:hammer_cooldown()
+	local level = self.war_hammer or 0
+	if level >= 3 then return 1.5 end
+	if level >= 1 then return 3 end
+	return 60
+end
+
+function GodRun:hammer_radius()
+	if (self.war_hammer or 0) >= 2 then return 1.25 end
+	return 0.5
+end
+
+function GodRun:hammer_damage(amount)
+	if (self.war_hammer or 0) >= 1 then return amount * 0.5 end
+	return amount
+end
+
+function GodRun:on_hammer_hit(x, y)
+	if (self.war_hammer or 0) >= 4 then
+		self.hammer_zones[#self.hammer_zones + 1] = { x = x, y = y, left = 3, timer = 0 }
+		self.world.events[#self.world.events + 1] = { type = "god_big_hammer", x = x, y = y }
+	end
+end
+
+function GodRun:update_tactics(dt)
+	local world = self.world
+	local board = world.board
+	-- 木桩秒杀接触到的魅惑僵尸。
+	for _, s in pairs(self.stumps) do
+		if s and self:zombie_alive(s) and not s._removed then
+			for _, z in ipairs(world.zombies) do
+				if z.charmed and self:zombie_alive(z) and z.row == s.row
+					and math.abs((z.x or 0) - (s.x or 0)) <= board.cw * 0.6 then
+					world:god_damage_zombie(z, (z.hp or 0) + (z.armor_hp or 0) + (z.armor2_hp or 0) + 1000000,
+						"god_stump")
+				end
+			end
+		end
+	end
+	if (self.sun_reactor or 0) > 0 then
+		self.sun_reactor_timer = (self.sun_reactor_timer or 0) - dt
+		if self.sun_reactor_timer <= 0 then
+			self.sun_reactor_timer = (self.sun_reactor >= 2 and 2 or 4)
+			self:sun_reactor_pulse()
+		end
+	end
+	if (self.moon_reactor or 0) > 0 then
+		self.moon_reactor_timer = (self.moon_reactor_timer or 0) - dt
+		if self.moon_reactor_timer <= 0 then
+			self.moon_reactor_timer = 4
+			self:moon_reactor_pulse()
+		end
+	end
+	if (self.thunder or 0) > 0 then
+		local dur = self.thunder >= 2 and 8 or 4
+		local cycle = dur + 4
+		self.thunder_cycle = ((self.thunder_cycle or 0) + dt) % cycle
+		local active = self.thunder >= 4 or self.thunder_cycle < dur
+		if active then
+			self.thunder_timer = (self.thunder_timer or 0) - dt
+			if self.thunder_timer <= 0 then
+				self.thunder_timer = self.thunder >= 3 and 0.5 or 1
+				self:thunder_strike()
+			end
+		else
+			self.thunder_timer = 0
+		end
+	end
+	if (self.prism or 0) > 0 then
+		self.prism_timer = (self.prism_timer or 0) - dt
+		if self.prism_timer <= 0 then
+			self.prism_timer = 1.5
+			self:prism_pulse()
+		end
+	end
+	if (self.split_air or 0) > 0 then
+		self.mecha_timer = (self.mecha_timer or 0) - dt
+		if self.mecha_timer <= 0 then
+			self.mecha_timer = self.split_air >= 3 and 0.6 or 1.0
+			self:mecha_attack()
+		end
+	end
+	if #self.hammer_zones > 0 then
+		for i = #self.hammer_zones, 1, -1 do
+			local zone = self.hammer_zones[i]
+			zone.left = zone.left - dt
+			zone.timer = zone.timer - dt
+			if zone.timer <= 0 and zone.left > 0 then
+				zone.timer = 0.5
+				local dmg = 500 * self:tactic_scale()
+				local radius = self:hammer_radius()
+				for _, z in ipairs(world.zombies) do
+					if self:zombie_alive(z) and not z.god_stump then
+						local d2 = world:zombie_body_distance_sq(zone.x, zone.y, z)
+						if d2 and d2 <= radius * radius then
+							world:god_damage_zombie(z, dmg, "god_big_hammer")
+						end
+					end
+				end
+			end
+			if zone.left <= 0 then table.remove(self.hammer_zones, i) end
+		end
+	end
+end
+
+-- 规则层尚未收录的超质变植物：用图鉴/统计兜底，至少保证能落地。
 function GodRun:grant_super_plant(kind)
 	local Rules = require "src.battle.rules"
 	if not Rules.plants[kind] then
@@ -1191,6 +1495,7 @@ function GodRun:apply_tactic(entry)
 	if group == "木桩" then
 		self.stump_tier = tier
 		self.stump_count = tier >= 3 and 2 or 1
+		self:ensure_stumps(self.stump_count)
 		if tier >= 4 then self.flags[entry.id] = true end
 	elseif group == "业火" then
 		self.fire_level = tier
@@ -1646,6 +1951,7 @@ function GodRun:update(dt)
 			self:open_bonus_window(reward, 0, "treasure")
 		end
 	end
+	self:update_tactics(dt)
 	-- 复活等待按游戏时间推进；奖励窗暂停时 World:tick 根本不进来。
 	for i = #self.pending, 1, -1 do
 		local p = self.pending[i]
