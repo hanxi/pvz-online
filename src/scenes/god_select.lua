@@ -114,7 +114,7 @@ function M:frame(app, t)
 	Common.frame(self, batch, self.hell and i18n.t "god.hell_map" or i18n.t "god.play",
 		i18n.t("god.coins", sh.godCoins or 0))
 	Common.draw_buttons(self, batch, t)
-	text.draw(batch, 3, i18n.t "god.difficulty", 150, 300, 600, 36, c.text_ink, "l")
+	text.draw(batch, 4, i18n.t "god.difficulty", 150, 300, 600, 36, c.text_ink, "l")
 	for key, b in pairs(self.diff_buttons) do
 		if self.difficulty == key then
 			theme.frame(b.x, b.y, b.w, b.h, 0x00000000, 16, { rim = 4, rim_color = 0xff5fbf3a }):draw(batch)
@@ -124,14 +124,14 @@ function M:frame(app, t)
 		end
 	end
 	if not self.hell then
-		text.draw(batch, 3, i18n.t "god.process", 150, 430, 600, 36, c.text_ink, "l")
+		text.draw(batch, 4, i18n.t "god.process", 150, 430, 600, 36, c.text_ink, "l")
 		for key, b in pairs(self.process_buttons) do
 			if self.process == key then
 				theme.frame(b.x, b.y, b.w, b.h, 0x00000000, 16, { rim = 4, rim_color = 0xff5fbf3a }):draw(batch)
 			end
 		end
 	end
-	text.draw(batch, 3, i18n.t "god.starter", 150, 570, 600, 36, c.text_ink, "l")
+	text.draw(batch, 4, i18n.t "god.starter", 150, 570, 600, 36, c.text_ink, "l")
 	for i, b in ipairs(self.root_buttons) do
 		local root = self.roots[i]
 		if self.starter == root then

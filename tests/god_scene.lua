@@ -37,7 +37,13 @@ package.loaded["soluna"] = {
 	load_sprites = function() return {} end,
 }
 package.loaded["soluna.material.quad"] = {
-	quad = function(w, h, c) return { w = w, h = h, c = c } end,
+	-- 与引擎 luaL_checkinteger 一致：浮点尺寸（如 NormalBeach cw-6）会直接抛错。
+	quad = function(w, h, c)
+		if w ~= math.floor(w) or h ~= math.floor(h) then
+			error("quad 尺寸必须是整数: " .. tostring(w) .. "x" .. tostring(h))
+		end
+		return { w = w, h = h, c = c }
+	end,
 }
 package.loaded["soluna.material.clip"] = {
 	rect = function(w, h) return { clip = true, w = w, h = h } end,
@@ -63,10 +69,26 @@ package.loaded["src.view.sprites"] = {
 	bundle = function() return nil end,
 	load = function() return true end,
 }
+local TEXT_DRAWS = {}
 package.loaded["src.ui.text"] = {
-	draw = function() end, clear = function() end, init = function() end,
+	draw = function(_, style, str, x, y, w, h)
+		TEXT_DRAWS[#TEXT_DRAWS + 1] = { style = style, str = str, w = w, h = h }
+	end,
+	clear = function() end, init = function() end,
 	measure = function() return nil end,
 }
+-- 样式 3 是 128px 带描边的大标题，只用于入场大字；小高度文本误用它会把整页挤爆。
+local function check_small_text_styles(label)
+	local bad
+	for _, d in ipairs(TEXT_DRAWS) do
+		if d.style == 3 and (d.h or 0) < 100 then
+			bad = ("style3 h=%s str=%s"):format(tostring(d.h), tostring(d.str))
+			break
+		end
+	end
+	check(label, bad == nil, bad or "")
+	TEXT_DRAWS = {}
+end
 
 local SWITCH
 local app = {
@@ -140,6 +162,7 @@ do
 		scene:frame(app, 0)
 	end)
 	check("诸神选择页 enter+frame 不崩", ok, tostring(err))
+	check_small_text_styles("诸神选择页小字不使用 128px 标题样式")
 	check("初始只列出 5 个已解锁植物", ok and #scene.root_buttons == 5,
 		ok and tostring(#scene.root_buttons) or "")
 	if ok then
@@ -167,6 +190,7 @@ do
 		scene:frame(app, 0)
 	end)
 	check("诸神图鉴 enter+frame 不崩", ok, tostring(err))
+	check_small_text_styles("诸神图鉴小字不使用 128px 标题样式")
 	if ok then
 		-- 点击列表里的土豆雷（第 3 项）打开确认窗；余额 0 显示差额
 		local rx, ry, rw, rh = scene:row_rect(3)
@@ -213,6 +237,8 @@ do
 		scene:frame(app, 0.032)
 	end)
 	check("诸神战斗 enter/frame（含奖励窗）不崩", ok, tostring(err))
+	check("战斗 enter 完成并创建诸神面板", ok and scene.god_panel ~= nil
+		and scene.overlay ~= nil and scene.hover ~= nil)
 	check("开场后左上格创建首株", ok and scene.world.plants[1]
 		and scene.world.plants[1].kind == "PeaShooter" and scene.world.god.started)
 	check("奖励窗打开", ok and scene.world.god.menu ~= nil)
@@ -226,6 +252,8 @@ do
 		scene:mouse_button(app, 0, 1, rx, ry)
 		scene:mouse_button(app, 0, 0, rx, ry)
 		check("点击奖励项后关闭窗口", scene.world.god.menu == nil)
+		scene:frame(app, 0.04)
+		check_small_text_styles("诸神奖励窗与 HUD 小字不使用 128px 标题样式")
 		scene:frame(app, 0.05)
 		-- 结算：失败面板
 		scene.world.god.wave = 19

@@ -479,9 +479,11 @@ function M:enter(app, params)
 	self.bg = quad.quad(config.design.w, config.design.h, config.colors.bg)
 	self.bg_name = "bg_" .. (self.level.sceneKey or "Day")
 	-- 场景美术缺失时的草地色兜底（只是底色，不是程序化棋盘格）
-	self.lawn_fill = quad.quad(board.cols * board.cw, board.rows * board.ch, 0xff4f8a3d)
-	self.hover = quad.quad(board.cw - 6, board.ch - 6, HOVER_OK)
-	self.hover_bad = quad.quad(board.cw - 6, board.ch - 6, HOVER_BAD)
+	-- 场景网格宽高是浮点（如 NormalBeach cw=145.8），quad 尺寸必须是整数。
+	self.lawn_fill = quad.quad(math.floor(board.cols * board.cw + 0.5),
+		math.floor(board.rows * board.ch + 0.5), 0xff4f8a3d)
+	self.hover = quad.quad(math.floor(board.cw - 6), math.floor(board.ch - 6), HOVER_OK)
+	self.hover_bad = quad.quad(math.floor(board.cw - 6), math.floor(board.ch - 6), HOVER_BAD)
 	self.overlay = quad.quad(config.design.w, config.design.h, 0x993a1b0c)
 	local px, py = panel_pos()
 	self.panel = theme.card(px, py, PANEL_W, PANEL_H)
@@ -1727,7 +1729,7 @@ local function draw_god_hud(self, batch)
 	if not god or not self.god_panel then return end
 	self.god_panel.draw(batch)
 	local px, py = 1300, 154
-	text.draw(batch, 3, ("第 %d 位面 · 第 %d / 100 波"):format(god.plane, god.wave),
+	text.draw(batch, 4, ("第 %d 位面 · 第 %d / 100 波"):format(god.plane, god.wave),
 		px, py, 520, 32, 0xfffff0c8, "l")
 	text.draw(batch, 2, ("幸运 %d   敌人 %d   植物 %d/5"):format(
 		math.floor(god.luck), self.world:alive_zombies(), god:owned_count()),
@@ -1787,7 +1789,7 @@ local function draw_god_menu(self, batch, t)
 	local r = L.refresh
 	local enabled = menu.can_refresh ~= false and (menu.refresh or 0) > 0
 	theme.chunk(r.w, r.h, enabled and 0xffb7e38a or 0xffc9c2b2, 14):draw(batch, r.x, r.y)
-	text.draw(batch, 3, ("刷新（%d）"):format(menu.refresh or 0), r.x, r.y, r.w, r.h, c.text_ink)
+	text.draw(batch, 4, ("刷新（%d）"):format(menu.refresh or 0), r.x, r.y, r.w, r.h, c.text_ink)
 end
 
 local function draw_god_result(self, batch)

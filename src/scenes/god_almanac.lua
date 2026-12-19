@@ -219,7 +219,7 @@ function M:frame(app, t)
 		if not item then break end
 		local rx, ry, rw, rh = self:row_rect(i)
 		theme.chunk(rw, rh, item.owned and 0xffdfe8d0 or 0xfff8efd8, 14):draw(batch, rx, ry)
-		text.draw(batch, 3, item.title, rx + 18, ry + 6, rw - 220, 30, c.text_ink, "l")
+		text.draw(batch, 4, item.title, rx + 18, ry + 6, rw - 220, 30, c.text_ink, "l")
 		text.draw(batch, 1, item.desc, rx + 18, ry + 38, rw - 220, 24, c.text_dim, "l")
 		local label = item.owned and i18n.t "god.owned" or (("%s · %d"):format(i18n.t "god.buy", item.cost))
 		text.draw(batch, 2, label, rx + rw - 190, ry + 18, 170, 32,
@@ -236,7 +236,7 @@ function M:frame(app, t)
 		theme.card(560, 280, 800, 460, 0xfff8efd8, 4).draw(batch)
 		text.draw(batch, 5, item.title, 600, 310, 720, 50, c.text_ink, "l")
 		text.draw(batch, 2, item.desc, 600, 370, 720, 70, c.text_dim, "l")
-		text.draw(batch, 3, ("价格：%d 诸神币"):format(item.cost), 600, 460, 720, 34, c.text_ink, "l")
+		text.draw(batch, 4, ("价格：%d 诸神币"):format(item.cost), 600, 460, 720, 34, c.text_ink, "l")
 		if self.confirm.diff > 0 then
 			text.draw(batch, 2, i18n.t("god.need_coins", self.confirm.diff),
 				600, 500, 720, 30, 0xffff4444, "l")
