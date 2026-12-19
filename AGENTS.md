@@ -92,7 +92,7 @@
 | `make test-http` / `test-ws` / `test-tls` / `test-hub` / `test-web` | 网络各层 |
 | `make autotest` / `make perf` | 窗口内跑关断言 / 帧时间基准（沙箱外） |
 | `make anim-review` / `seam-verify` | 骨骼逐帧审核 / 叶尖缝门禁 |
-| `./run.sh` / `make hub` | 启动（`PVZ_SCENE=battle PVZ_STAGE=1018`）/ 调试 hub |
+| `./run.sh` / `play.cmd` / `make hub` | 启动（`PVZ_SCENE=battle PVZ_STAGE=1018`）/ Windows 原生启动 / 调试 hub |
 
 调试环境变量见 README「调试接口」。
 

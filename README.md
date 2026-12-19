@@ -32,6 +32,10 @@
 ./run.sh               # 主菜单 → 冒险模式，或从精选挑战选择练习关
 ```
 
+Windows 上直接运行仓库根目录的 `play.cmd`：它优先用本地构建
+`3rd/soluna/bin/windows/release/soluna.exe`（也兼容 Nightly 的 MSVC 目录和便携包布局），
+自动设好 `pvzmat.dll` 的查找路径。`PVZ_*` 调试环境变量与命令行参数照常传入。
+
 初始化脚本兼容 Linux / macOS，幂等；Python 依赖（Pillow、numpy、fonttools）
 缺失时会自动 `pip install`，不想自动装时加 `--no-install`。
 Linux native 构建需要 glibc ≥ 2.38；更老的发行版（如 Ubuntu 22.04）用
@@ -417,7 +421,7 @@ python3 tools/inspect_il2cpp_calls.py --callee CreateParticle.SetParticle \
 
 ## 许可
 
-代码（`src/`、`clibs/`、`tools/`、`tests/`、`platform/`、`website/`、`Makefile`、`run.sh`）以 MIT 授权，
+代码（`src/`、`clibs/`、`tools/`、`tests/`、`platform/`、`website/`、`Makefile`、`run.sh`、`play.cmd`）以 MIT 授权，
 见 [LICENSE](LICENSE)。除 [素材清单](assets/SOURCE.json) 标明的项目原创美术外，
 `assets/`、`data/` 的游戏内容解包自《植物大战僵尸》客户端与 wiki，
 版权归原权利方，仅供非商业同人学习，不随 MIT 授权；`assets/fonts/NotoSansSC-Regular.ttf`
