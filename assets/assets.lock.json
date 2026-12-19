@@ -1,20 +1,20 @@
 {
   "note": "assets/ 快照指纹：素材变动后跑 make assets-update（tools/check_assets.py --update）",
-  "updatedAt": "2026-12-19T12:55:55Z",
+  "updatedAt": "2026-12-19T13:12:28Z",
   "manifest": "tools/manifest/rig_entities.full.json",
-  "manifestSha256": "a1802c9598b82aa55ab2f1d82b3c71d77ea40eeafe570de29f29e52f3e299836",
+  "manifestSha256": "6c6c0218be64331d0f345a619d4f766067e2ee38e84c557b4e6482ea4a4779b4",
   "dirs": {
     "assets/anim-rigs": {
-      "files": 632,
-      "bytes": 22818130
+      "files": 668,
+      "bytes": 25707707
     },
     "assets/anim-parts": {
-      "files": 7522,
-      "bytes": 150523307
+      "files": 8116,
+      "bytes": 163301817
     },
     "assets/portraits/client": {
-      "files": 552,
-      "bytes": 34442288
+      "files": 588,
+      "bytes": 36726632
     },
     "assets/backgrounds/client": {
       "files": 19,
