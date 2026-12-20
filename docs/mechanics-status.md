@@ -58,6 +58,12 @@
 | 蘑菇睡眠与咖啡豆（白天睡、夜间醒、咖啡豆只唤醒同格） | `world.plant` / `world.update_plants` | `tests/mechanics_sleep.lua` |
 | 自动拾取阳光（设置开关，World 内结算保证回放一致） | `src/scenes/settings.lua` + `world.auto_sun` | `tests/mechanics_instant.lua` |
 | 原版卡片冷却三档（fast 7.5s / slow 30s / very slow 50s） | `rules.lua` 的 `CLASSIC_RECHARGE` | `tests/mechanics_instant.lua` |
+| 顶栏卡牌冷却遮罩按已充能进度从底部往上长 | `hud.cooldown_mask_step` + `hud.draw_top` | `tests/ui.lua` |
+| 樱桃炸弹融到多数植物上时跳过引信立即爆炸，向日葵/毁灭菇除外 | `world.cherry_fusion_blast` | `tests/mechanics_instant.lua` |
+| IZ 关时停：左下按钮或 3 键把战场降到 1/4 速度，便于连续放僵尸 | `battle.simulation_dt` / `battle.toggle_time_stop` | `tests/scenes.lua` |
+| 铁门僵尸啃咬途中被打掉门，退出攻击后按慢走第 6 帧/快走第 7.5 帧恢复卸门步态 | `world.advance_zombie_stride` | `tests/zombies.lua` |
+| 教练读报给同行跳跃撑杆 0.5 / 发怒 1.125 单位的左推速度，多教练取最大值不叠加 | `world.update_pole_jump` / `world.step_zombie_physics` | `tests/mechanics_tags.lua` |
+| 撑杆落地（含受阻）发出掉杆事件：断杆平躺在落点草坪 0.1 秒后消失，失杆骨架隐藏手中杆件 | `world.update_pole_jump` / `battle.pole_drops` / `actors.HIDE_POLE` | `tests/mechanics_tags.lua` |
 | 铲子 UI 与命令 | `hud.lua` / `battle.lua` / `host.apply_cmd`，图标用 APK 的 `Shovel.png`（`assets/fx/shovel`） | `tests/interaction.lua` / `tests/scenes.lua` / `tests/host.lua` |
 | 手套移动（两次点击选源和目标，保留韧性与叠层），移动浮空植物、花盆或睡莲按基础冷却的 1/3 等待，未填 `gloveCD` 默认 10 秒，IZ 隐藏 | `world.can_move_plant` / `move_plant` + `battle.lua`，图标用 APK 的 `glove.png`（`assets/fx/glove`） | `tests/interaction.lua` / `tests/scenes.lua` |
 | 格子特性：永久墓碑（吞噬者、冒险末旗出怪）、弹坑、冰道 | `build.plan_graves` / `world.feature_*` / `world.spawn_wave` | `tests/interaction.lua` / `tests/scenes.lua` / `make verify-levels` |

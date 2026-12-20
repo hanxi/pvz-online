@@ -1160,6 +1160,33 @@ do
 	check("图集含官方手套", atlas.fx_glove ~= nil)
 end
 
+-- 时停：IZ 关左下按钮/3 键降低倍速，普通关不出现。
+do
+	local Battle = require "src.scenes.battle"
+	local normal = setmetatable({}, { __index = Battle })
+	normal:enter(app, { stage_id = 1018, skip_tips = true })
+	check("普通关没有时停按钮", normal.time_stop_button == nil and normal:simulation_dt() == normal.dt)
+
+	local iz = setmetatable({}, { __index = Battle })
+	iz:enter(app, { stage_id = 104, skip_tips = true })
+	iz.intro_active = false
+	check("IZ 关左下角有时停按钮", iz.world.iz == true and iz.time_stop_button ~= nil,
+		tostring(iz.time_stop_button))
+	check("IZ 关初始仍是原速", iz:simulation_dt() == iz.dt, tostring(iz:simulation_dt()))
+	iz:key(app, 51, 1)
+	check("电脑端 3 键开启时停", iz.time_stop == true and iz.time_stop_button.active == true)
+	check("开启时停后逻辑步长变慢", iz:simulation_dt() == iz.dt / 4)
+	iz:key(app, 51, 1)
+	check("再按 3 键恢复原速", iz.time_stop == false and iz.time_stop_button.active == false
+		and iz:simulation_dt() == iz.dt)
+
+	local b = iz.time_stop_button
+	iz:mouse_move(app, b.x + 10, b.y + 10)
+	iz:mouse_button(app, 0, 1, b.x + 10, b.y + 10)
+	iz:mouse_button(app, 0, 0, b.x + 10, b.y + 10)
+	check("点击左下按钮开启时停", iz.time_stop == true and b.active == true)
+end
+
 -- 冒险从新档选卡，按真实发怪与清场结算，并重新加载磁盘存档。
 do
 	os.remove(TMP_SAVE)

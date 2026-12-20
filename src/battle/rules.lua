@@ -66,6 +66,8 @@ Rules.pole_vault = {
 	start_offset = 0.7, start_height = 1, half_height = 1,
 	start_half_width = 0.35, block_half_width = 0.5,
 	block_offset = 0.5, partner_offset = 1.5,
+	-- CoachPaper.ZombieUpdate / AddCoachPush：同行教练给跳跃中的撑杆保留最大左推速度。
+	coach_push = { normal = 0.5, angry = 1.125 },
 	portal = { at = 1.5, x_offsets = { 0, -1, -2, 1 } },
 	football = {
 		end_at = 3.25, root_scale = 1.2,

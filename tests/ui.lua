@@ -25,6 +25,12 @@ package.loaded["soluna.material.quad"] = {
 		return { w = w, h = h, c = c }
 	end,
 }
+-- Hud 会连带 require 精灵注册表；单测没有引擎，给一个不会装载图集的替身。
+package.loaded["soluna"] = {
+	load_sprites = function()
+		return nil
+	end,
+}
 
 -- extlua 材质（圆角矩形 SDF）：单测里没有 cpath，用 mock 代替真正的 C 模块。
 -- rrect 只记录参数并返回一个假 stream（真模块返回 32B 的 batch stream）。
@@ -607,6 +613,17 @@ do
 	local long = string.rep("僵尸来了。", 30)
 	local many = Tips.pages(long, 40)
 	check("长文自动分多页", #many > 1, tostring(#many))
+end
+
+-- 顶栏卡牌冷却遮罩：按已充能进度从底部往上长（cd 是剩余时间）。
+do
+	local Hud = require "src.ui.hud"
+	check("冷却遮罩刚用时只露底部一层",
+		Hud.cooldown_mask_step(50, 50) == 1, tostring(Hud.cooldown_mask_step(50, 50)))
+	check("冷却遮罩过半时长到半张卡",
+		Hud.cooldown_mask_step(25, 50) == 10, tostring(Hud.cooldown_mask_step(25, 50)))
+	check("冷却遮罩快充满时覆盖整张卡",
+		Hud.cooldown_mask_step(0.1, 50) == 20, tostring(Hud.cooldown_mask_step(0.1, 50)))
 end
 
 if failures == 0 then

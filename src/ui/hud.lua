@@ -52,6 +52,15 @@ local SUN_SIZE = SUN.icon_size
 local MASK_STEPS = 20
 -- 冷却/阳光不足的遮罩：半透明深棕（不能直接用不透明的 c.ink）
 local MASK_COLOR = 0x8c3a1b0c
+-- 遮罩按「已充能进度」从卡片底部往上长；cd 是剩余时间，所以要反过来取进度。
+local function cooldown_mask_step(cd, recharge)
+	if not recharge or recharge <= 0 then
+		return MASK_STEPS
+	end
+	local k = math.ceil((1 - math.max(0, cd) / recharge) * MASK_STEPS)
+	return math.max(1, math.min(MASK_STEPS, k))
+end
+Hud.cooldown_mask_step = cooldown_mask_step
 -- 卡面文字框只有 96×20：英文名（如 Winter Melon = 108px）会换行压到立绘上，
 -- 按语言截断，与选关卡同一口径。
 local function cut(s, n)
@@ -402,8 +411,7 @@ function Hud:draw_top(batch, world, scene)
 
 		if cd > 0 and not world.conveyor then
 			local recharge = self.level.adventure and Rules.adventure_card_cooldown[card.kind] or def.cd
-			local k = math.ceil(cd / recharge * MASK_STEPS)
-			k = math.max(1, math.min(MASK_STEPS, k))
+			local k = cooldown_mask_step(cd, recharge)
 			local mask = card.masks and card.masks[k]
 			if mask then
 				mask:draw(batch, x, y + CARD_H - mask.h)

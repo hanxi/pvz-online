@@ -34,6 +34,14 @@ local HIDE_DOOR = { [15974] = 0, [15804] = 0, [16433] = 0, [16595] = 0 }
 local HIDE_FOOTBALL_HELMET = { [7352] = 0 }
 local HIDE_KIROV_BOMB = { [24078] = 0 }
 local HIDE_MINER_PICKAXE = { [23568] = 0 }
+-- 撑杆失杆后原版在控制器里关掉手中杆件（跳跃片段 3 秒处杆消失，落地转失杆慢走）；
+-- 掉在草坪上的那根由 battle 的 pole_drop 事件单独画，各骨架的杆件 sid 不同。
+local HIDE_POLE = {
+	[8257] = 0, [13612] = 0,    -- PolevaulterZombie / DancePolZombie2
+	[19672] = 0, [14084] = 0,   -- DancerPolZombie
+	[22708] = 0, [13613] = 0,   -- PolFootballZombie
+	[12768] = 0, [23190] = 0,   -- PortalPolevaulter
+}
 local HIDE_JACKBOX = { [20247] = 0, [13405] = 0, [15114] = 0, [16326] = 0, [16158] = 0 }
 -- 离手后移除巨人骨架上原先挂着的小鬼和白绳，罐子继续留在身上。
 local HIDE_CARRIED_IMP = {
@@ -468,6 +476,8 @@ function Actors:update(world, dt)
 				base_overrides = zombie.armor2_hp == 0 and HIDE_DOOR or nil
 			elseif zombie.kind == "FootballZombie" then
 				base_overrides = zombie.armor_hp == 0 and HIDE_FOOTBALL_HELMET or nil
+			elseif (zombie.vaulted or zombie.vault_blocked) and Rules.pole_vault.kinds[zombie.kind] then
+				base_overrides = HIDE_POLE
 			end
 			-- 掉臂是状态标记：隐藏外臂下段与手掌，外臂上段换成骨茬贴图。
 			-- 它可能与上面的道具隐藏/配色同时生效（如失去铁门后再掉臂），需要合并覆盖表。

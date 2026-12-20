@@ -311,6 +311,11 @@ do
 	w:tick(1 / 60)
 	H.check("撑杆僵尸完整越过第一株普通坚果", pole.vaulted and pole.x < front.x and front.hp == front.max_hp)
 	H.near("跳跃位移乘预制体缩放 1.25 后为 2.283 Unity 单位", (start - pole.x) * 1.35 / w.board.cw, 2.283)
+	do
+		local drops = H.events(w, "pole_drop")
+		H.check("落地当帧在落点发出一次掉杆事件", #drops == 1 and drops[1].x == pole.x and drops[1].row == 3,
+			tostring(#drops))
+	end
 	local x = pole.x
 	H.tick(w, 1)
 	H.near("落地后的慢走重新乘个体速率 1.4", (x - pole.x) / w.board.cw, 0.079305571 * 1.4)
@@ -345,6 +350,11 @@ do
 	H.check("低韧性且带南瓜外壳的高坚果仍能挡住撑杆", pole.vault_blocked and not pole.vaulted
 		and pole.state == "walk" and pole.x > tall.x)
 	H.near("受阻后落在植物前方 0.5 Unity 单位", (pole.x - tall.x) * 1.35 / w.board.cw, 0.5)
+	do
+		local drops = H.events(w, "pole_drop")
+		H.check("受阻当帧同样在落点发出掉杆事件", #drops == 1 and drops[1].x == pole.x and drops[1].row == 3,
+			tostring(#drops))
+	end
 	w:remove_plant(tall, "shovel")
 	w:remove_plant(w:plant_at(6, 3), "shovel")
 	local rear = w:plant_at(4, 3)
@@ -424,6 +434,36 @@ do
 	local x = rider.x
 	H.tick(w, 1)
 	H.check("海豚骑士失去坐骑后每秒移动 0.19 格", math.abs(x - rider.x - w.board.cw * 0.19) < 1e-6)
+end
+
+do
+	local function jump_x(opts)
+		local w = world("Day")
+		local pole = z(w, "PolevaulterZombie", 3, 6)
+		pole.state, pole.pole_jump_time = "vault", 0
+		for i = 1, opts.coaches or 0 do
+			local coach = z(w, "CoachPaper", opts.row or 3, 7 + i)
+			if opts.angry then coach.hp = coach.max_hp * 0.49 end
+			if opts.charmed then coach.charmed = true end
+		end
+		w:update_zombies(1 / 60)
+		w:step_zombie_physics(0.02)
+		return pole.x, w.board.cw / 1.35
+	end
+	local base, unit = jump_x({})
+	local normal = jump_x { coaches = 1 }
+	H.near("教练读报给同行跳跃撑杆每秒 0.5 单位的左推速度",
+		(base - normal) / unit, 0.5 * 0.02)
+	local angry = jump_x { coaches = 1, angry = true }
+	H.near("教练读报发怒后左推速度升到 1.125",
+		(base - angry) / unit, 1.125 * 0.02)
+	local paired = jump_x { coaches = 2 }
+	H.near("多名教练只保留最大的左推速度",
+		(base - paired) / unit, 0.5 * 0.02)
+	local charmed = jump_x { coaches = 1, charmed = true }
+	H.near("被魅惑的教练不提供助推", (base - charmed) / unit, 0)
+	local other_row = jump_x { coaches = 1, row = 4 }
+	H.near("异行教练不提供助推", (base - other_row) / unit, 0)
 end
 
 H.section("僵尸亡语")

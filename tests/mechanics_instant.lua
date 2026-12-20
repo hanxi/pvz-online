@@ -139,6 +139,44 @@ do
 	H.check("水格清除同格睡莲且无弹坑", not w:plant_at(4, 3) and not w:feature_at(4, 3))
 end
 
+H.section("樱桃炸弹融合立即爆炸")
+do
+	local function fuse_world(base)
+		local w = H.world { scene = "Day", deck = { "CherryBomb" } }
+		-- 融合配方只在冒险关开放；即时植物的爆炸不依赖波次。
+		w.level.adventure = true
+		w:place_preplant { id = base, col = 3, row = 3 }
+		return w
+	end
+	local function near_zombie(w, offset)
+		local z = w:spawn_zombie("NormalZombie", 3)
+		z.x = w.board:col_center(3) + (offset or 0) * w.board.cw
+		return z
+	end
+
+	local w = fuse_world("WallNut")
+	local near = near_zombie(w, 0)
+	local far = near_zombie(w, 3)
+	H.check("樱桃炸弹种在坚果上仍融合成樱桃坚果",
+		w:plant(3, 3, "CherryBomb") and w:plant_at(3, 3).kind == "CherryNut")
+	H.check("融合当帧立刻爆炸，命中同格僵尸", near.state == "die" and near.hp <= 0)
+	H.eq("爆圈外的僵尸不受伤", far.hp, far.max_hp)
+	H.check("爆炸只结算一次且保留融合后的植物",
+		#H.events(w, "explode") == 1 and w:plant_at(3, 3).kind == "CherryNut")
+	H.check("融合爆炸发出 instant 事件", #H.events(w, "instant") == 1)
+
+	-- 原版体系机制①：向日葵与毁灭菇融合时跳过这次爆炸。
+	local sunflower = fuse_world("SunFlower")
+	local sun_z = near_zombie(sunflower, 0)
+	sunflower:plant(3, 3, "CherryBomb")
+	H.check("种在向日葵上跳过融合爆炸（对应阳光炸弹）", sun_z.hp == sun_z.max_hp)
+
+	local doom = fuse_world("DoomShroom")
+	local doom_z = near_zombie(doom, 0)
+	doom:plant(3, 3, "CherryBomb")
+	H.check("种在毁灭菇上跳过融合爆炸（对应毁灭樱桃）", doom_z.hp == doom_z.max_hp)
+end
+
 H.section("灰烬伤害与冰封")
 do
 	local w = night()

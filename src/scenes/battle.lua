@@ -37,6 +37,9 @@ local M = {}
 
 local HOVER_OK = 0x33ffe066
 local HOVER_BAD = 0x55ff4444
+-- 原版 IZ 关左下角的时停按钮：点/按 3 降低战场倍速，方便连续放僵尸。
+local TIME_STOP_SCALE = 0.25
+local TIME_STOP_BUTTON = { x = 24, y = config.design.h - 132, w = 176, h = 76 }
 
 -- 割草机和小游艇随战斗特效包加载。
 local MOWER_ART = "fx_mower"
@@ -128,6 +131,13 @@ local FX_FRAMES = {
 	splash = { "fx_particles_splash_2" },
 	flash = { "fx_particles_SunExplosionPowie" },
 	spike = { "fx_particles_hit" },
+}
+-- 撑杆落地丢杆：断成两截平躺在草坪上，偏移和缩放取自失杆慢走片段的杆件落点
+-- （pole 在身前 -0.2965、pole2 在身后 0.8854，root 缩放 1.25），0.1 秒后消失。
+local POLE_DROP_LIFE = 0.1
+local POLE_DROP_PIECES = {
+	{ art = "p8257", dx = -0.2965 },
+	{ art = "p13612", dx = 0.8854 },
 }
 -- 命中粒子表：照 APK 各 *Splat 粒子系统（UVModule 的 Sprite 列表 + InitialModule）。
 -- 原版参数：出生球半径 0.3u、实例缩放 0.5、重力 10u/s²、尺寸 1→0；1u≈100px，
@@ -467,6 +477,7 @@ function M:enter(app, params)
 	self.result_buttons = nil
 	self.rewarded = false
 	self.fx = {}          -- 枪口/命中/爆炸的短命特效
+	self.pole_drops = {}  -- 撑杆落地丢杆：躺在草坪上的断杆，0.1 秒后消失
 	self.fx_art = {}
 	self.fx_seq = 0       -- 命中特效序号：PeaSplat 粒子的确定性随机种子
 	self.sun_fly = {}     -- 收阳光的飞行表现（纯表现层，不参与帧同步）
@@ -511,6 +522,20 @@ function M:enter(app, params)
 	end
 	-- 暂停按钮随场景重建一起造，标签按当前语言定（切语言会重建场景）
 	self.pause_buttons = make_pause_buttons(self, app)
+	-- 时停只在「我是僵尸」关出现：那几关的 tips 明确让玩家用左下按钮/3 键连续放僵尸。
+	self.time_stop = false
+	self.time_stop_button = nil
+	if self.world.iz then
+		local c = theme.colors
+		self.time_stop_button = Button.new {
+			x = TIME_STOP_BUTTON.x, y = TIME_STOP_BUTTON.y,
+			w = TIME_STOP_BUTTON.w, h = TIME_STOP_BUTTON.h,
+			label = i18n.t "battle.time_stop",
+			color = c.mint, hover = c.mint_hi, press = c.mint_lo,
+			active_color = 0xffbfe8f5, active_text = c.text_ink,
+			on_click = function() self:toggle_time_stop() end,
+		}
+	end
 	-- 真缺美术的实体（aliases.json 的 known gap）用一块草绿占位 + 名字，
 	-- 至少让玩家看见自己种下的位置和种类。
 	self.placeholder = theme.chunk(board.cw * 0.55, 58, 0xaa2f7a2a, 18)
@@ -1043,6 +1068,13 @@ local function draw_projectiles(self, batch, world)
 		if p.kind == "cherry" then
 			self.bullet_cherry:draw(batch, p.x - 11, y - 11)
 			goto next_projectile
+		elseif p.kind == "sun_pea" then
+			-- 豌豆向日葵的阳光弹是真正的太阳：三层同心贴图，不能只画 Sun1 亮球（否则是个圆球）。
+			if not sun_art.draw(batch, p.x, y, 26) then
+				self.bullet_pea:draw(batch, p.x - 10, y - 10)
+				self.bullet_glow_pea:draw(batch, p.x - 5, y - 5)
+			end
+			goto next_projectile
 		elseif p.kind == "trident" then
 			batch:layer(1, p.angle or math.pi, p.x, y)
 			self.trident_shaft:draw(batch, -28, -2.5)
@@ -1428,6 +1460,13 @@ local function fx_art(self, name)
 end
 
 local function update_fx(self, dt)
+	for i = #self.pole_drops, 1, -1 do
+		local d = self.pole_drops[i]
+		d.t = d.t + dt
+		if d.t >= POLE_DROP_LIFE then
+			table.remove(self.pole_drops, i)
+		end
+	end
 	for i = #self.fx, 1, -1 do
 		local e = self.fx[i]
 		e.t = e.t + dt
@@ -1438,6 +1477,22 @@ local function update_fx(self, dt)
 		end
 		if e.t >= e.life then
 			table.remove(self.fx, i)
+		end
+	end
+end
+
+-- 掉杆平躺在草坪上，画在植物和僵尸之下（贴地）。
+local function draw_pole_drops(self, batch)
+	local unit = self.board.cw * 1.25 / 1.35
+	for _, d in ipairs(self.pole_drops) do
+		for _, piece in ipairs(POLE_DROP_PIECES) do
+			local id = fx_art(self, piece.art)
+			if id then
+				local w, h = sprites.size(piece.art)
+				batch:layer(unit / 100, 0, d.x + piece.dx * unit, d.y - h * unit / 200)
+				batch:add(id, -w / 2, -h / 2)
+				batch:layer()
+			end
 		end
 	end
 end
@@ -1631,6 +1686,11 @@ function M:fx_from_event(ev)
 	elseif ev.type == "upgrade" then
 		self:spawn_fx("flash", ev.col and self.board:col_center(ev.col) or ev.x,
 			ev.row and self.board:row_bottom(ev.row) or ev.y, 1.0, 0.45)
+	elseif ev.type == "pole_drop" then
+		-- 撑杆落地丢杆：断杆平躺在落点草坪上，约 0.1 秒后消失（MuMu 实测）。
+		self.pole_drops[#self.pole_drops + 1] = {
+			x = ev.x, y = self.board:screen_y(ev.x, self.board:row_bottom(ev.row)), t = 0,
+		}
 	end
 end
 
@@ -2069,8 +2129,13 @@ function M:ensure_result(app)
 	return self.result_buttons
 end
 
+function M:simulation_dt()
+	-- 时停不是暂停：世界、子弹和冷却都继续走，只是按原版提示降低倍速。
+	return (self.dt or 1 / 60) * (self.time_stop and TIME_STOP_SCALE or 1)
+end
+
 function M:frame(app, t)
-	local dt = self.dt
+	local dt = self:simulation_dt()
 	local steps = self.time_scale
 	perf.begin "logic"
 	-- 联机断线/对端离开：网络回调只打标记，这里统一收尾再切回联机页。
@@ -2240,6 +2305,7 @@ function M:frame(app, t)
 		(1 - zoom) * config.design.h / 2)
 	draw_ground_features(self, batch, self.world)
 	draw_mowers(self, batch, self.world)
+	draw_pole_drops(self, batch)
 	self.world:magnet_links(function(a, b)
 		local sy = self.board:screen_y(a.x, a.y)
 		local dx, dy = b.x - a.x, self.board:screen_y(b.x, b.y) - sy
@@ -2287,6 +2353,9 @@ function M:frame(app, t)
 		-- 飞行阳光与工具光标都在屏幕空间：不能跟着世界层的入场相机缩放/平移。
 		draw_sun_fly(self, batch)
 		draw_tool_cursor_screen(self, batch)
+		if self.time_stop_button and self.world.state == "playing" then
+			self.time_stop_button:draw(batch, t)
+		end
 	end
 	if has_clip then
 		batch:add(matclip.rect())
@@ -2382,6 +2451,20 @@ function M:mouse_move(app, x, y)
 			b:mouse_move(x, y)
 		end
 	end
+	if self.time_stop_button then
+		self.time_stop_button:mouse_move(x, y)
+	end
+end
+
+function M:toggle_time_stop()
+	if not self.time_stop_button or self.paused or self.tips or self.intro_active
+		or self.world.state ~= "playing" then
+		return
+	end
+	self.time_stop = not self.time_stop
+	self.time_stop_button.active = self.time_stop
+	self.time_stop_button.label = i18n.t(self.time_stop and "battle.time_stop_on" or "battle.time_stop")
+	audio.play "select"
 end
 
 function M:toggle_hammer()
@@ -2438,6 +2521,12 @@ function M:mouse_button(app, button, state, x, y)
 			if b:mouse_button(button, state, x, y) then
 				return
 			end
+		end
+	end
+	-- 时停按钮同样要吃抬起事件；放在「只处理按下」的早退之前。
+	if self.time_stop_button and not self.tips and not self.paused and button == 0 then
+		if self.time_stop_button:mouse_button(button, state, x, y) then
+			return
 		end
 	end
 	if button ~= 0 or state ~= 1 then
@@ -2753,6 +2842,8 @@ function M:key(app, keycode, state)
 		end
 	elseif held_equipment(self) then
 		return
+	elseif keycode == 51 and self.time_stop_button then -- 3：IZ 关时停，原版电脑端口径
+		self:toggle_time_stop()
 	elseif keycode == 52 and self.level.hammer_enabled then
 		self:toggle_hammer()
 	elseif keycode == 69 and self.world.gold_tool then

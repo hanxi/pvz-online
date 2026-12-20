@@ -241,6 +241,29 @@ do
 		and math.abs(door.stride_weight - 1 / 15) < 1e-8)
 end
 
+for _, case in ipairs({
+	{ name = "慢走", sample = 201, phase = 6, advance = 0.48 },
+	{ name = "快走", sample = 301, phase = 7.5, advance = 0.65 },
+}) do
+	local w = world_for({ board = Board.of("Day") })
+	w.zombie_bite_rng = function() return case.sample end
+	local nut = assert(w:place_preplant { id = "WallNut", col = 4, row = 2 })
+	local z = w:spawn_zombie("DoorZombie", 2)
+	z.x = nut.x + 16
+	for _ = 1, 15 do w:update_zombies(1 / 60) end
+	check(case.name .. "啃咬中先停住行走位移",
+		z.state == "attack" and math.abs(z.stride_weight) < 1e-8)
+	w.projectiles[1] = { kind = "pea", row = 2, x = z.x - 14, y = z.y - 45, dmg = z.armor2_hp }
+	w:update_projectiles(1 / 60)
+	w:update_zombies(1 / 60)
+	check(case.name .. "啃咬途中铁门被打掉", z.armor2_hp == 0 and z.state == "attack")
+	w:remove_plant(nut, "shovel")
+	w:update_zombies(1 / 60)
+	check(case.name .. "丢门后退出啃咬，从卸门步态相位恢复移动",
+		z.state == "walk" and math.abs(z.stride_frame - case.phase - case.advance) < 1e-8,
+		("实际相位 %.6f，预期 %.6f"):format(z.stride_frame, case.phase + case.advance))
+end
+
 do
 	local w = world_for({ difficulty = 5, speed_mult = 0.8 })
 	w.zombie_bite_rng = function() return 301 end

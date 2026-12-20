@@ -1132,6 +1132,7 @@ function World:fuse_plant(existing, material, result)
 		existing.hp = existing.max_hp
 		return existing
 	end
+	local base_kind = existing.kind
 	local plant = upgrade_plant(self, existing, result)
 	if result == "SunShroom" then
 		-- 一张向日葵卡融合本格里所有兼容的小喷菇。其他密植株和承托层继续留在链上。
@@ -1156,6 +1157,9 @@ function World:fuse_plant(existing, material, result)
 	end
 	if result == "PeaMine" and not self.iz then
 		self.sun = self.sun + 50
+	end
+	if material == "CherryBomb" then
+		self:cherry_fusion_blast(plant, base_kind)
 	end
 	return plant
 end
@@ -3838,6 +3842,30 @@ function World:trigger_instant(plant, def)
 	self:remove_plant(plant)
 end
 
+-- 原版体系机制①：把樱桃炸弹放到大多数植物上融合时跳过引信，立即结算一次爆炸。
+-- 向日葵（阳光炸弹）和毁灭菇（毁灭樱桃）除外；爆炸只清僵尸，不动融合产物本身。
+function World:cherry_fusion_blast(plant, base_kind)
+	if base_kind == "SunFlower" or base_kind == "DoomShroom" then
+		return
+	end
+	local def = Rules.plants.CherryBomb
+	local damage = def.explode or 1800
+	for _, z in ipairs(zombies_in_rect(self, plant.x, plant.y, self.board.cw * 1.5, self.board.ch * 1.5)) do
+		damage_zombie(self, z, damage, "bomb")
+	end
+	local ice_blast = Rules.plant_ice.blasts.CherryBomb
+	if ice_blast then
+		self:blast_plant_ice(ice_blast, plant.x, plant.y, plant.row, damage)
+	end
+	for key, ladder in pairs(self.ladders) do
+		if math.abs(ladder.col - plant.col) <= 1 and math.abs(ladder.row - plant.row) <= 1 then
+			self.ladders[key] = nil
+		end
+	end
+	emit(self, { type = "explode", x = plant.x, y = plant.y })
+	emit(self, { type = "instant", effect = "bomb", kind = "CherryBomb", row = plant.row, x = plant.x, y = plant.y })
+end
+
 function World:explode_jackbox(zombie)
 	local board, spec = self.board, Rules.jackbox
 	local ux, uy = 1.35 / board.cw, board:unity_row_height() / board.ch
@@ -5155,11 +5183,22 @@ do
 
 		local frame = (zombie.stride_frame or 0) % curve.frames
 		local weight = zombie.stride_weight or (zombie.stride_frame and 1 or (walking and 1 or 0))
-		if walking and zombie.stride_stopping then frame = 0 end
+		local losewalk_phase = zombie.fast_walk and 7.5 or 6
 		if zombie.stride_door and zombie.armor2_hp <= 0 then
-			-- 移除铁门时立即转到无门步态指定的相位，切换本身不产生位移。
-			if walking and not zombie.stride_stopping then frame = zombie.fast_walk and 7.5 or 6 end
+			-- 行走中丢门立即切到 losewalk 相位；啃咬中丢门等攻击片段退出后再切。
+			-- 切换本身不产生位移。
+			if walking and not zombie.stride_stopping then
+				frame = losewalk_phase
+			else
+				zombie.stride_losewalk = true
+			end
 			zombie.stride_door = nil
+		end
+		if walking and zombie.stride_losewalk then
+			frame = losewalk_phase
+			zombie.stride_losewalk = nil
+		elseif walking and zombie.stride_stopping then
+			frame = 0
 		end
 		zombie.stride_stopping = not walking or nil
 		if not walking and weight == 0 then
@@ -9599,8 +9638,25 @@ do
 		end
 	end
 
+	local function coach_push_speed(self, zombie)
+		if zombie.charmed then return nil end
+		local push = 0
+		for _, coach in ipairs(self.zombies) do
+			if coach.kind == "CoachPaper" and coach.row == zombie.row and not coach.charmed
+				and coach.state ~= "die" then
+				local speed = zombie_rage(coach, Rules.zombies[coach.kind]) > 1
+					and timing.coach_push.angry or timing.coach_push.normal
+				-- 多名教练只保留各自提供的最大值，不叠加。
+				if speed > push then push = speed end
+			end
+		end
+		return push > 0 and push or nil
+	end
+
 	function World:update_pole_jump(zombie, plant_rows, def, dt)
 		local profile = zombie.kind == "PolFootballZombie" and timing.football or timing
+		-- 教练的推力沿用原版：逻辑帧写入，下一次 0.02 秒物理步消费并清零。
+		zombie.coach_push_speed = coach_push_speed(self, zombie)
 		local before = zombie.pole_jump_time
 		local age = math.min(profile.end_at, before + dt * timing.rate)
 		local scale = self.board.cw / 1.35
@@ -9617,20 +9673,24 @@ do
 			age = math.max(age, timing.check_at)
 			zombie.x = zombie.x + (root_x(profile, timing.check_at) - root_x(profile, before)) * root_scale
 			before = timing.check_at
-			local blocker = obstacle(self, zombie, plant_rows[zombie.row], zombie.x, timing.block_half_width * scale, true)
-			if blocker then
-				zombie.x = blocker.x + direction * timing.block_offset * scale
-				zombie.vault_blocked, zombie.pole_jump_time, zombie.state = true, nil, "walk"
-				return
-			end
-		end
-		zombie.x = zombie.x + (root_x(profile, age) - root_x(profile, before)) * root_scale
-		if age < profile.end_at - 1e-9 then
-			zombie.pole_jump_time = age
+		local blocker = obstacle(self, zombie, plant_rows[zombie.row], zombie.x, timing.block_half_width * scale, true)
+		if blocker then
+			zombie.x = blocker.x + direction * timing.block_offset * scale
+			zombie.vault_blocked, zombie.pole_jump_time, zombie.state = true, nil, "walk"
+			-- JumpFail 同样转入失杆慢走：落点处发出掉杆表现事件。
+			emit(self, { type = "pole_drop", x = zombie.x, row = zombie.row })
 			return
 		end
-		zombie.vaulted, zombie.pole_jump_time, zombie.state = true, nil, "walk"
-		if def.vault_minion then summon_partners(self, zombie, def.vault_minion) end
+	end
+	zombie.x = zombie.x + (root_x(profile, age) - root_x(profile, before)) * root_scale
+	if age < profile.end_at - 1e-9 then
+		zombie.pole_jump_time = age
+		return
+	end
+	zombie.vaulted, zombie.pole_jump_time, zombie.state = true, nil, "walk"
+	-- JumpOver 落地：杆掉在草坪上，约 0.1 秒后消失（MuMu 实测）。
+	emit(self, { type = "pole_drop", x = zombie.x, row = zombie.row })
+	if def.vault_minion then summon_partners(self, zombie, def.vault_minion) end
 	end
 end
 
@@ -10353,6 +10413,12 @@ function World:step_zombie_physics(dt)
 				if z.state ~= "die" and not z.squash_launch_vy then z.x = z.x + z.stride_dx end
 				z.stride_dx = nil
 			end
+			if z.coach_push_speed then
+				if z.pole_jump_time and z.state ~= "die" then
+					z.x = z.x - z.coach_push_speed * step * self.board.cw / 1.35
+				end
+				z.coach_push_speed = nil
+			end
 			if z.squash_launch_vy and z.state ~= "die" then
 				for _ = 1, physics_steps do
 					z.squash_launch_vy = z.squash_launch_vy - 9.81 * step
@@ -10915,7 +10981,7 @@ function World:update_zombies(dt, physics_steps)
 						if not target and z.x <= brain_x then
 							z.x = brain_x
 							if z.stride_frame then
-								z.stride_dx, z.stride_frame, z.stride_weight, z.stride_stopping = nil, nil, nil, true
+								z.stride_dx, z.stride_frame, z.stride_weight, z.stride_stopping, z.stride_losewalk = nil, nil, nil, true, nil
 								z.stride_vx = 0
 							end
 							if self:attack_brain(z, def.dmg * bite_rage, dt * cold) then
@@ -11555,13 +11621,14 @@ function World:hash()
 			mix(q(z.bite_clip_time))
 		end
 		if z.fast_walk then mix(1) end
-		if z.stride_frame or z.stride_door or z.stride_stopping then
+		if z.stride_frame or z.stride_door or z.stride_losewalk or z.stride_stopping then
 			mix(q(z.stride_frame))
 			mix(q(z.stride_weight))
 			mix(q(z.stride_dx))
 			mix(q(z.stride_vx))
 			mix(z.stride_stopping and 1 or 0)
 			mix(z.stride_door and 1 or 0)
+			mix(z.stride_losewalk and 1 or 0)
 		end
 		if z.eat_target then mix(z.eat_target.id) end
 		if z.roof_shadow_y then
@@ -11789,7 +11856,10 @@ function World:hash()
 			mix(z.roll_stopped and 1 or 0)
 		end
 		mix(z.vaulted and 1 or z.vault_blocked and 2 or 0)
-		if z.pole_jump_time then mix(q(z.pole_jump_time)) end
+		if z.pole_jump_time then
+			mix(q(z.pole_jump_time))
+			mix(q(z.coach_push_speed))
+		end
 		if z.driver_spawn_time then
 			mix(q(z.driver_spawn_time))
 		end
