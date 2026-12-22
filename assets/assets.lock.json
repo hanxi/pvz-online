@@ -2,7 +2,7 @@
   "note": "assets/ 快照指纹：素材变动后跑 make assets-update（tools/check_assets.py --update）",
   "updatedAt": "2026-12-19T13:12:28Z",
   "manifest": "tools/manifest/rig_entities.full.json",
-  "manifestSha256": "6c6c0218be64331d0f345a619d4f766067e2ee38e84c557b4e6482ea4a4779b4",
+  "manifestSha256": "8a4bf03385ee55c95db3adadc705177b38afb14e1bc344e93a69683f9a7966a7",
   "dirs": {
     "assets/anim-rigs": {
       "files": 668,

@@ -128,7 +128,9 @@ def manifest_sha():
     h = hashlib.sha256()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
+            # 清单按 .gitattributes 统一为 LF；Windows 工作区若检出 CRLF，
+            # 直接按字节求哈希会和 CI/Linux 的锁值不一致，这里先归一化换行。
+            h.update(chunk.replace(b"\r\n", b"\n"))
     return h.hexdigest()
 
 
