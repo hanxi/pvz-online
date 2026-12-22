@@ -171,9 +171,9 @@ do
 		check("主菜单回车开始冒险", SWITCH and SWITCH.name == "seed_select")
 	end
 
-	-- 其余入口：图鉴/商店/花园/成就/联机/设置
+	-- 其余入口：图鉴/联机/旅行/花园/商店/成就
 	if ok then
-		local expect = { "almanac", "match", "garden", "shop", "achievements" }
+		local expect = { "almanac", "match", "travel", "garden", "shop", "achievements" }
 		for i, name in ipairs(expect) do
 			local b = scene.buttons[i + 1]
 			SWITCH = nil
@@ -2299,6 +2299,14 @@ do
 			end
 		end
 		local buy_wall = not pole_guard or w.sun >= 180
+		-- 毁灭菇卡冷却较长：撑杆关的紧急救援之后再优先把第 3 列的大喷菇升级成
+		-- 毁灭大喷菇，否则冷却会被后面高压力行的应急种植抢走，整行输出断档。
+		for _, row in ipairs(rows) do
+			local fume = w:plant_at(3, row)
+			if fume and fume.kind == "FumeShroom" and w:plant(3, row, "DoomShroom") then
+				return
+			end
+		end
 		for _, row in ipairs(rows) do
 			local z = nearest[row]
 			if z then
@@ -5187,7 +5195,8 @@ do
 		if puff_secondary then
 			-- 留出时间种后排向日葵，补开战后被伴舞或撑杆突破的行。
 			local sunflower_until = ({ [16] = 155, [17] = 205, [18] = 135 })[stage]
-			local rows = stage == 17 and { 3, 2, 1, 4, 5 } or nil
+			local rows = stage == 17 and { 3, 2, 1, 4, 5 }
+				or stage == 16 and { 1, 5, 3, 2, 4 } or nil
 			finish_late_night(battle, puff_secondary, sunflower_until, rows, stage <= 17 and "tallnut" or nil)
 		elseif stage >= 13 then
 			finish_adventure(battle, nil, defend_classic_night)
