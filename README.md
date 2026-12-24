@@ -3,7 +3,8 @@
 基于 [cloudwu/soluna](https://github.com/cloudwu/soluna)（Sokol + ltask，Lua 5.5）的
 植物大战僵尸复刻。单线程渲染循环，战斗逻辑固定 60Hz，网络层自研。
 
-- 引擎固定在 Soluna `f43453b`，Android 的适配见 [补丁说明](patches/soluna/README.md)。骨骼贴图和 UI 圆角各有一个外部材质 ID，
+- 引擎固定在原版 Soluna `c7b9100`，已包含 Android 支持与 SDF 文字颜色修复，无本地补丁。
+  Android 接入见 [原生构建](platform/android/README.md)，补丁退役见 [历史说明](patches/soluna/README.md)。骨骼贴图和 UI 圆角各有一个外部材质 ID，
   `main.game` 用 `high_dpi : true` 开启超采样。
 - 素材自包含：629 套骨架、7475 张部件贴图、549 张立绘、19 张场景背景，干净克隆即可构建。
 - 文档入口：[AGENTS.md](AGENTS.md)（操作约定）、[docs/conventions.md](docs/conventions.md)（规范）、

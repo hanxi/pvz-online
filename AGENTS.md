@@ -29,6 +29,12 @@
 
 ### 已撤销的补丁
 
+当前固定原版 Soluna `c7b9100`，没有生效的本地补丁。
+Android 用 luamake 调上游 `libsoluna_android` 目标，自有模块在 `platform/android/make.lua`；
+不再维护 CMake 或自有 C 启动桥。
+
+- **`0006-android-native`**：上游 `62c4168` 已支持 GLES3、NativeActivity、APK 路径与 URL 分发。
+- **`0007-sdftext-color-uniform`**：上游 `050ae17` 用 `unpackUnorm4x8` 修复 SDF 文字颜色解包。
 - **`0004-web-highdpi`** 改了引擎的尺寸、投影和输入坐标。已有的 `high_dpi : true`
   配合 Web 壳提高 DPR 就能给文字和精灵超采样。圆角边缘用项目自己的 SDF 处理。
   遇到高清或抗锯齿问题，先查现有配置和图元的绘制方式。[圆角抗锯齿说明](docs/issue-ui-antialias.md)

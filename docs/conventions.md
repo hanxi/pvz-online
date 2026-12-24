@@ -8,7 +8,8 @@
   禁止在 `update(dt)` 里等待网络、文件或锁。
 - 逻辑固定 60Hz；`src/core`、`src/data`、`src/battle`、`src/modes` 不 `require "soluna"`，
   保证能用 soluna 自带 Lua（`make host-lua`）无头测试。
-- 桌面平台为 macOS / Linux / Windows，Android 走 NDK 原生构建。Web 试玩壳加载预构建的 wasm。
+- 桌面平台为 macOS / Linux / Windows，Android 通过 luamake 调用上游 NDK 目标，
+  项目只构建 extlua 模块与 APK，不维护 CMake 或引擎启动桥。Web 试玩壳加载预构建的 wasm。
 
 ## 2. 目录与依赖
 
@@ -19,7 +20,7 @@
 | `3rd/` | submodule：soluna / lsocket / mbedtls / jsonlua | 我们写的代码 |
 | `patches/` | 对上游的本地补丁 + 说明 | 成品代码 |
 | `platform/web/` | wasm 试玩壳 | 引擎/游戏源码 |
-| `platform/android/` | NDK 构建、Activity 和 Android 启动桥接 | 通用游戏逻辑和素材副本 |
+| `platform/android/` | luamake 自有模块构建、APK 打包和 Activity | 引擎启动桥、通用游戏逻辑和素材副本 |
 | `platform/branding/` | 各平台共用的应用图标 SVG 和 PNG | 游戏运行时素材 |
 | `website/` | 官网首页、介绍与下载入口 | 试玩运行时源码 |
 | `assets/` `data/` | 闭包素材与配表快照 | 生成物 |

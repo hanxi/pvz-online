@@ -1,35 +1,18 @@
 # soluna 本地补丁
 
-固定版本是 Soluna `f43453b`，已包含[空白图集页初始化修复](../../docs/issue-texquad-uv-bleed.md)。
-
-## `0006-android-native`
-
-原版 `entry.c` 在 NDK 下匹配 `__linux__`，选择桌面 OpenGL 和 X11 IME。用 Android 工具链
-编译未补丁的 `src/entry.c` 会触发 Sokol 的 `unknown 3D API selected for Android`。
-即使 Android 构建独立生成 GLES 着色器，编译选项也无法让原版 `entry.c` 采用它们，
-因为该文件自己定义了图形后端并直接调用 Linux IME。Sokol 还会在 NativeActivity 启动时
-用空参数调用 `sokol_main`，应用需要为 APK 路径和 extlua 提供入口。
-
-补丁使用 Sokol 自带的 NativeActivity 与 OpenGL ES 3.1，把启动参数交给项目侧的
-`platform/android/host.c`，系统字体和手柄采用无设备的默认分支，URL 交给 Activity。
-着色器、打包、APK 资源挂载及签名均在项目侧。`make engine-patches` 与 Docker runtime
-使用同一补丁，桌面和 wasm 继续走原平台分支。上游支持独立的 Android 启动参数和 GLES
-后端后即可撤销。验证方法见 [Android 原生构建](../../platform/android/README.md)。
-
-## `0007-sdftext-color-uniform`
-
-Redmi K40（Android 13，Adreno 650）上用固定版 Soluna 的 SDF 文本着色器进入主菜单，
-可复现标题和按钮文字全透明。日志确认内置字体已加载，着色器探针也能显示正常的字形采样。
-`glGetUniformiv` 读回的 ARGB 与 CPU 一致，片元着色器解出的 alpha 却为 0。改用无符号移位后，
-在窗口延伸到摄像头区域的版本上冷启动仍能复现。项目的字体、采样器和画布设置无法改变
-内置文本材质解包颜色的方式。
-
-补丁在 C 层提交每批字形前把 ARGB 拆为归一化的 RGBA，着色器直接接收 `vec4`，并用原有的
-SDF 覆盖率乘以颜色 alpha。上游采用等价实现后可撤销补丁。用 Redmi K40 验证中英文标题、
-按钮正文与战斗数字的显示及颜色。
+固定版本是 Soluna `c7b9100`，当前没有生效的本地补丁，native、Android 与 wasm 均使用原版引擎。
+该版本已包含[空白图集页初始化修复](../../docs/issue-texquad-uv-bleed.md)。
 
 ## 历史
 
+- `0006-android-native`：上游 `62c4168`（[#138](https://github.com/cloudwu/soluna/pull/138)）
+  已支持 Android GLES3、NativeActivity、APK 路径、原生模块加载与 URL 分发。项目用 luamake 调用
+  上游 `libsoluna_android` 目标，删除 CMake 和自有 `host.c`，Activity 对接上游的字节数组 JNI。
+  构建与设备验收见 [Android 原生构建](../../platform/android/README.md)。
+- `0007-sdftext-color-uniform`：Redmi K40 的 SDF 文字透明问题由上游 `050ae17`
+  （[#133](https://github.com/cloudwu/soluna/pull/133)）修复。上游用
+  `unpackUnorm4x8(uint(color)).zyxw` 解 ARGB，替代片元中的有符号移位，不再需要 CPU RGBA 补丁。
+  设备回归仍需检查中英文标题、按钮、战斗数字与颜色。
 - `0005-drawmgr-external-group`：曾在引擎里把无纹理圆角和带纹理骨骼拆批。
   现在分别注册 `sdf_rrect` 和 `perspective_quad`，由原版引擎按材质 ID 分批。
   旧工作区若已应用补丁，可从升级前的项目提交取出该补丁，用 `git apply --reverse --check`
@@ -47,7 +30,9 @@ SDF 覆盖率乘以颜色 alpha。上游采用等价实现后可撤销补丁。�
 
 ## 约定
 
-- 不改 `3rd/` 内容；补丁放本目录，`engine-patches` 按文件名顺序打。
+- 不直接改 `3rd/` 内容；升级时更新 submodule 指针并同步嵌套依赖。
+- `engine-patches` 与 Docker 保留通用应用入口；本目录没有 `.patch` 时均为空操作。
+  新补丁必须先满足 [AGENTS.md](../../AGENTS.md) 的上游缺陷取证与项目侧方案验证原则。
 - 只增不改：补丁不涉及协议、不改 submodule 指针；上游合入后删文件并同步本页。
 - 改补丁后验证干净树能打上：
 

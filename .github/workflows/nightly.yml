@@ -115,10 +115,6 @@ jobs:
           - {runner: windows-2025, platform: windows, arch: x64, suffix: zip}
     env:
       PACKAGE: pvz-${{ matrix.platform }}-${{ matrix.arch }}.${{ matrix.suffix }}
-      # Soluna 子模块的补丁按 LF 制作，检出时保留源码的换行。
-      GIT_CONFIG_COUNT: '1'
-      GIT_CONFIG_KEY_0: core.autocrlf
-      GIT_CONFIG_VALUE_0: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -141,10 +137,6 @@ jobs:
           msystem: UCRT64
           path-type: inherit
           install: make mingw-w64-ucrt-x86_64-gcc
-      - name: Apply engine patches on Windows
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
-        run: make engine-patches
       - name: Build Soluna with MSVC
         if: runner.os == 'Windows'
         shell: pwsh
@@ -246,7 +238,7 @@ jobs:
             export PVZ_ANDROID_KEY_ALIAS=pvz-nightly
           fi
           export PVZ_ANDROID_VERSION_NAME="nightly-$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER"
-          make engine-patches host-lua data assets rigs PYTHON=python
+          make host-lua data assets rigs PYTHON=python
           bash platform/android/build.sh "$RUNNER_TEMP/pvz-android" "$RUNNER_TEMP/pvz-android.apk"
       - uses: actions/upload-artifact@v4
         with:

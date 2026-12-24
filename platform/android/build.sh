@@ -19,18 +19,42 @@ android_jar="$sdk/platforms/android-35/android.jar"
 soluna=${PVZ_SOLUNA_SOURCE:-$root/3rd/soluna}
 host_lua=${PVZ_HOST_LUA:-$root/build/bin/lua}
 abis=${PVZ_ANDROID_ABIS:-arm64-v8a x86_64}
-strip="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+llvm="$ndk/toolchains/llvm/prebuilt/linux-x86_64"
+strip="$llvm/bin/llvm-strip"
+luamake="$soluna/bin/luamake-bin/bin/linux/luamake"
+host_dir=$(realpath -m --relative-to="$soluna" "$(dirname "$host_lua")")
+soluna_source=$(realpath -m --relative-to="$root" "$soluna")
+
+build_native() {
+    # 显式生成各 ABI 的 Ninja 文件，避免复用桌面或 wasm 的旧构建配置。
+    "$luamake" init "$@"
+    "$luamake" "$@"
+}
 
 for abi in $abis; do
-    cmake -S platform/android -B "$work/$abi" -G Ninja \
-        -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
-        -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static \
-        -DCMAKE_BUILD_TYPE=Release -DSOLUNA="$soluna" -DHOST_LUA="$host_lua"
-    cmake --build "$work/$abi" --parallel "${PVZ_BUILD_JOBS:-4}"
+    case "$abi" in
+        arm64-v8a) arch=aarch64 ;;
+        x86_64) arch=x86_64 ;;
+        *) echo "不支持的 Android ABI：$abi" >&2; exit 1 ;;
+    esac
+    # luamake 的输出目录按项目根拼接，统一传相对路径以兼容仓外工作目录。
+    engine_build=$(realpath -m --relative-to="$soluna" "$work/$abi/engine")
+    engine_bin=$(realpath -m --relative-to="$soluna" "$work/$abi/lib")
+    module_build=$(realpath -m --relative-to="$root" "$work/$abi/modules")
+    module_bin=$(realpath -m --relative-to="$root" "$work/$abi/lib")
+    # 引擎的 GLES、Lua 内嵌与平台桥全部使用上游构建规则。
+    (cd "$soluna" && build_native -os android -ndk "$ndk/" -arch "$arch" -mode release \
+        -builddir "$engine_build" -bindir "$engine_bin" -host_lua_dir "$host_dir" \
+        -j "${PVZ_BUILD_JOBS:-4}" libsoluna_android)
+    build_native -os android -ndk "$ndk/" -arch "$arch" -mode release \
+        -builddir "$module_build" -bindir "$module_bin" -soluna_source "$soluna_source" \
+        -j "${PVZ_BUILD_JOBS:-4}"
     mkdir -p "$work/package/lib/$abi"
-    for lib in pvzengine pvzmat lsocket tls; do
-        "$strip" --strip-unneeded "$work/$abi/lib$lib.so" -o "$work/package/lib/$abi/lib$lib.so"
+    for lib in soluna_android pvzmat lsocket tls; do
+        "$strip" --strip-unneeded "$work/$abi/lib/lib$lib.so" -o "$work/package/lib/$abi/lib$lib.so"
     done
+    "$strip" --strip-unneeded "$llvm/sysroot/usr/lib/$arch-linux-android/libc++_shared.so" \
+        -o "$work/package/lib/$abi/libc++_shared.so"
 done
 
 cp -R platform/android/res "$work/res"
