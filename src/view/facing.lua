@@ -24,6 +24,27 @@ function M.art(kind, facing)
 	return entry and entry[facing] or nil
 end
 
+local LAYER_DATA
+
+-- 该实体该朝向的切层表（tools/facing_layers.py 产出，按方向图名索引）。
+-- 切了层的实体返回 { w, h, period, layers = {...} }；没切层的整块角色返回
+-- layers 为空、带 whole 参数的表（运行时用静态方向图按整身参数摆）。
+-- 没跑过切层工具（缺 gen/data/facing_layers.lua）时返回 nil，绘制退回静态方向图。
+function M.layers(kind, facing)
+	local art = M.art(kind, facing)
+	if not art then
+		return nil
+	end
+	if LAYER_DATA == nil then
+		local ok, data = pcall(require, "gen.data.facing_layers")
+		LAYER_DATA = (ok and type(data) == "table") and data or false
+	end
+	if not LAYER_DATA then
+		return nil
+	end
+	return LAYER_DATA[art:gsub("^fx_facing_", "")]
+end
+
 -- 启动时把 src/data/facing.lua 的映射注册进来（素材管线产出的精灵名）。
 -- 返回注册条数；映射里的精灵还没随包装载时，绘制会按「图集里没有」回退占位。
 function M.load()

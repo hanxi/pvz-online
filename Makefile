@@ -56,7 +56,7 @@ else
   TLS_LIBS :=
 endif
 
-.PHONY: setup setup-dev deps host-lua engine engine-patches web-ext lsocket lsocket-test tls tls-test font audit-font data assets rigs atlas-report atlas-projection audit-atlas audit-assets assets-prune assets-update audit-stream stream-packs test test-match verify verify-levels parity test-ws test-http test-web test-hub test-tls hub autotest run web web-dev web-dist deploy dev-build dev-test dev-verify dev-make dev-shell dev-down dev-clean all clean status audit-rigs audit-visuals audit-content units perf anim-review seam-scan seam-verify
+.PHONY: setup setup-dev deps host-lua engine engine-patches web-ext lsocket lsocket-test tls tls-test font audit-font data assets rigs facing-layers atlas-report atlas-projection audit-atlas audit-assets assets-prune assets-update audit-stream stream-packs test test-match verify verify-levels parity test-ws test-http test-web test-hub test-tls hub autotest run web web-dev web-dist deploy dev-build dev-test dev-verify dev-make dev-shell dev-down dev-clean all clean status audit-rigs audit-visuals audit-content units perf anim-review seam-scan seam-verify
 
 all: data assets rigs
 
@@ -273,12 +273,18 @@ ATLAS_JOBS ?= 0
 # 与 build/atlas/parts_plan.json。引擎没有卸载 API，总量必须在构建期定死
 # （docs/issue-atlas-page-waste.md、docs/asset-streaming.md）。
 assets: font
+	$(PYTHON) tools/facing_layers.py
 	$(PYTHON) tools/atlas_plan.py $(ATLAS_BUILD_ARGS) $(STREAM_BUILD_ARGS) --jobs $(ATLAS_JOBS)
 	$(PYTHON) tools/pack_audio.py
 
 # 骨骼动画：导出 gen/rigs，部件贴图走 assets 阶段生成的 battle.dl（需先 make assets）
 rigs:
 	$(PYTHON) tools/export_rig.py $(RIG_BUILD_ARGS) $(FULL_SYNC_ARGS)
+
+# 竖版方向美术切层：把 assets/fx/facing 的静态方向图切成可动层（build/facing +
+# gen/data/facing_layers.lua），必须在 atlas_plan 之前跑（层图也要进图集）
+facing-layers:
+	$(PYTHON) tools/facing_layers.py $(ARGS)
 
 # 图集预算：只估算不写文件
 atlas-report:

@@ -302,6 +302,19 @@ def _fx_items():
     return out
 
 
+def _facing_layer_items(facing_dir=None):
+    """竖版方向美术的层图（tools/facing_layers.py 产在 build/facing）。
+
+    名字沿用方向图的前缀：fx_facing_<实体>_<朝向>_l<层号>，split_battle 按这个前缀
+    把它们并进该实体自己的包（与静态方向图同一口径）。
+    """
+    root = Path(facing_dir) if facing_dir else (ROOT / "build" / "facing")
+    if not root.is_dir():
+        return []
+    return [{"name": "fx_facing_" + src.stem, "src": src, "group": "battle", "chapter": 0}
+            for src in sorted(root.glob("*.png"))]
+
+
 def card_items():
     """cards 包的卡面立绘：名字直接用实体 id（HUD 的 sprites.get(kind) 免改）。
 
@@ -424,14 +437,15 @@ def split_battle(parts, bgs, fxs, rig_sids, manifest_data, aliases):
     by_name = {it["name"]: it for it in parts}
     bg_by_name = {it["name"]: it for it in bgs}
     prop_rigs = list((manifest_data.get("props") or {}).values())
-    # 方向匹配美术（fx_facing_<实体>_<up|down>）跟着实体自己的包走：它只在竖版、
-    # 且该实体出场时才用得到。塞进公共 battle_00 会让每一关都多背一整页，还会把
-    # 必须随第一包加载的割草机/清洁车挤到 battle_01（tests/content.lua 会拦住）。
+    # 方向匹配美术（fx_facing_<实体>_<up|down>，以及 tools/facing_layers.py 切出来的
+    # _l<层号> 层图）跟着实体自己的包走：它只在竖版、且该实体出场时才用得到。
+    # 塞进公共 battle_00 会让每一关都多背一整页，还会把必须随第一包加载的
+    # 割草机/清洁车挤到 battle_01（tests/content.lua 会拦住）。
     requested_rigs = {rig_of[eid]["rig"] for _, ids in stage_requests()
                       for eid in ids if rig_of.get(eid)}
     facing_by_rig, common_fxs = {}, []
     for it in fxs:
-        m = re.match(r"^fx_facing_(.+)_(?:up|down)$", it["name"])
+        m = re.match(r"^fx_facing_(.+)_(?:up|down)(?:_l\d+)?$", it["name"])
         info = m and rig_of.get(m.group(1))
         if info and info["rig"] in requested_rigs:
             facing_by_rig.setdefault(info["rig"], []).append(it)
@@ -800,6 +814,8 @@ def main():
                     help="把前 N 关（播放序）用到的包标为 initial，供手机小包预置")
     ap.add_argument("--jobs", type=int, default=0,
                     help="打包进程数（默认按 CPU 核数；1 = 串行）")
+    ap.add_argument("--facing-dir", default="",
+                    help="竖版方向美术层图目录（默认 build/facing，由 tools/facing_layers.py 产出）")
     args = ap.parse_args()
 
     index_path = args.parts_index
@@ -829,7 +845,8 @@ def main():
     # 先区分封面、卡面和战斗素材，战斗素材再按关卡首用分包。
     backgrounds = _bg_items()
     battle_items, card_list, menu_list = [], [], []
-    for it in _menu_items(backgrounds) + backgrounds + _fx_items() + card_items():
+    for it in (_menu_items(backgrounds) + backgrounds + _fx_items()
+               + _facing_layer_items(args.facing_dir) + card_items()):
         if not Path(it["src"]).exists():
             continue
         it = apply_size(it)

@@ -801,7 +801,9 @@ do
 	Facing.clear()
 end
 
--- 方向图只画完整形态：掉防具、死亡时必须退回骨架，静态图不能盖掉状态信息。
+-- 方向图与骨架的分工：只有方向图表达不了的形态（死亡等）才退回骨架；掉防具、掉臂
+-- 仍然走方向图——竖版僵尸几乎一进场就在挨打，一旦掉臂/掉护具就退回侧视骨架，
+-- 后半辈子都是侧视图、也丢掉分层动作（见 src/view/actors.lua 的 facing_intact）。
 do
 	local H = require "tests.lib.harness"
 	local Facing = require "src.view.facing"
@@ -827,7 +829,11 @@ do
 	cone.armor_hp = 0
 	count_rigs()
 	actors:draw_projected(batch, world, p)
-	check("护具被打掉后退回骨架", rig_draws > 0, rig_draws)
+	check("护具被打掉后仍走方向图", rig_draws == 0, rig_draws)
+	cone.lose_hand = true
+	count_rigs()
+	actors:draw_projected(batch, world, p)
+	check("掉臂后仍走方向图", rig_draws == 0, rig_draws)
 	cone.armor_hp = 370
 	cone.state = "die"
 	count_rigs()

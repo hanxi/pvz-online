@@ -87,6 +87,7 @@ Android 用 luamake 调上游 `libsoluna_android` 目标，自有模块在 `plat
 | `make audit-content` | 297 关 / 482 植物 / 121 僵尸 / 20 场景一致性 |
 | `make audit-visuals` | `src/` 彩色 quad 占位计数（基线只减不增） |
 | `make atlas-report` / `atlas-projection` | 图集页数/显存、骨架投影预算 |
+| `make facing-layers` | 竖版方向图切层（`build/facing` + `gen/data/facing_layers.lua`；`make assets` 已自动先跑） |
 | `make audit-atlas` | 显存门禁（默认 512MB，`AUDIT_VRAM_MB=` 可调） |
 | `make audit-assets` | `assets/` 闭包外文件为 0 + `assets.lock.json` 指纹一致 |
 | `make audit-stream` | 分包文件齐全、实体都有包、`stream.lua` 与 `stream_plan.json` 一致 |
@@ -217,6 +218,8 @@ gen/ build/    管线生成物
 | 主菜单或选关的圆角整批消失 | 材质纹理槽的 view 被 GC（`bindings` 只存裸句柄）或从未绑过。圆角的占位 view/image 挂在 `src/material/pvzmat.lua` 返回表的 `keepalive` 上。native 可用 `PVZ_UI_SDF=0` 回退 |
 | 圆角被按 premultiplied 画（投影发黑） | 确认无纹理的 `sdf_rrect` 与带纹理的 `perspective_quad` 各用独立的材质 ID，Soluna 由此分批 |
 | 顶栏盖住第 1 行高僵尸 | `hud:draw_band` 必须在世界层之前画；卡片/阳光/暂停再压在世界之上 |
+| 竖版角色不动 / 只有整张静态图 | 方向图要先经 `tools/facing_layers.py` 切层（`make assets` 会自动先跑），运行时 `src/view/facing_rig.lua` 按父子挂点摆动；任一层图没进图集时会整套退回静态方向图。接缝位置不对用 `tools/manifest/facing_layers.json` 覆盖（`seams: []` 强制不切层）。回归在 `tests/portrait_gates.lua` 第 8 组（单个实体在动）与第 10 组（**每条**映射在整个周期 8 个相位里姿态都在变、摆幅都 < 20°；采样别只取 t=0 与 t=period/4，整块僵尸 `wave=1`/`freq=2` 在这两点都是 sin 零点） |
+| 竖版僵尸被打几下后变回侧视骨架 | `src/view/actors.lua` 的 `facing_intact` 只对死亡 / 机器 / 撑杆 / 跳起 / 被扔回退：掉臂（本体血量低于 2/3，几发豌豆就触发）与掉防具仍用方向图，否则竖版僵尸后半辈子都是侧视图、也丢掉分层动作。代价是方向图画不出掉臂；回归在 `tests/portrait_gates.lua` 第 9 组 |
 | 僵尸被打掉手臂没变化 / 找不到断臂动画状态 | 原版不是独立动画状态：`Zombie.BodyTakeDamage` 在本体严格低于 2/3 且没有二类护甲时置一次 `loseHand`，隐藏 `ZombieHand` 标签的外臂下段/手掌，并把 `ZombieArmUpper` 的上臂换成 `upper2` 骨茬图。逻辑在 `world.lua` 的 `reduce_zombie_hp`（记 `zombie.lose_hand`）；隐藏与换图规则在 `tools/arm_loss.py`，由 `atlas_plan.py` / `export_rig.py` 写进 `gen/rigs` 的 `arm_loss`，`actors.lua` 据此设置 `rig.hidden_parts`/`sprite_overrides`。改规则后跑 `make assets rigs`。`attack_lose` 是旗手状态片段，不要当断臂用；特殊变体（读报/橄榄球/杰克逊/气球/海豚/潜水/撑杆跳/小丑等）的规则与从 APK 补过的替换贴图在 `tools/arm_loss.py` 与 `assets/anim-parts`；回归在 `tests/zombies.lua` / `tests/render.lua` |
 | 植物落点与地砖错位 | 6 行泳池网格是 172 + 6×156；`board.lua` 只容忍半格溢出，不要整图压矮 |
 | 阳光是黄球 / 割草机很小 / 种下去没有土 | 太阳三层叠图（`Sun1/2/3`）；割草机按格子缩放并对齐图右缘；种植**没有**入土动画（客户端植物骨架只有 idle/shoot），土味全在 `battle.lua` 的 `spawn_dirt` 崩土颗粒里，别在 `actors.lua` 加位移/缩放/裁剪 |

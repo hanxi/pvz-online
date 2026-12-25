@@ -4,6 +4,7 @@
 local rig = require "src.view.rig"
 local sprites = require "src.view.sprites"
 local Facing = require "src.view.facing"
+local facing_rig = require "src.view.facing_rig"
 local pq_stream = require "src.view.pq_stream"
 local rigs = require "gen.rigs"
 local config = require "src.config"
@@ -167,23 +168,20 @@ local function facing_look(art)
 	return { sprite = id, w = w, h = h }
 end
 
--- 方向图只画「完整形态」：死亡、掉臂、掉防具/道具、撑杆用掉之后要露出状态变化，
--- 这些时刻继续走骨架，避免静态方向图把状态信息盖掉。
+-- 方向图能不能替掉骨架：只看「这个形态方向图表达不了」，不看损伤状态。
+-- 掉臂（本体血量低于 2/3，几发豌豆就触发）与掉防具在分层图里确实画不出来，
+-- 但竖版僵尸几乎一进场就在挨打，一旦掉臂就退回侧视骨架，后半辈子都是侧视图、
+-- 也丢掉分层动作——比少一个损伤线索糟得多。所以只有死亡、机器、撑杆/跳起/被扔
+-- 这类方向图根本表达不了的形态才回退。
 local function facing_intact(zombie)
-	if zombie.state == "die" or zombie.lose_hand or zombie.machine_type then
+	if zombie.state == "die" or zombie.state == "thrown" or zombie.machine_type then
 		return false
 	end
 	if zombie.vaulted or zombie.vault_blocked then
 		return false
 	end
-	local def = Rules.zombies[zombie.kind]
-	if def then
-		if (def.armor1 or 0) > 0 and (zombie.armor_hp or 0) <= 0 then
-			return false
-		end
-		if (def.armor2 or 0) > 0 and (zombie.armor2_hp or 0) <= 0 then
-			return false
-		end
+	if zombie.big_jump_height or zombie.imp_height or zombie.squash_launch_height then
+		return false
 	end
 	return true
 end
@@ -736,20 +734,45 @@ function Actors:draw_plants(batch, world, placeholder, cw, projection, skip_remn
 		-- 竖版方向匹配美术（植物朝上）：落点、密植、腾空都走上面同一套口径，只换外观。
 		-- 高度跟骨架同源（睡莲/花盆按 height_for 的原始比例），否则横竖版大小不一致。
 		local height = self:height_for(plant.kind, plant.layer) * (draw_scale or 1)
-		local facing = projection and facing_look(Facing.art(plant.kind, "up")) or nil
-		if facing then
-			draw_portrait(batch, facing, x, y, height, brightness)
-		elseif actor then
-			actor.rig.brightness = brightness
-			actor.rig:draw(batch, x, y, draw_scale)
-		else
-			local look = self:appearance(plant.kind)
-			if look and look.sprite then
-				draw_portrait(batch, look, x, y, height, brightness)
-			elseif placeholder then
-				-- 真缺美术的实体（aliases.json 里记的 known gap）至少画个占位，
-				-- 否则玩家花了阳光却看不到自己种了什么。
-				placeholder(batch, plant, y, x)
+		local art = projection and Facing.art(plant.kind, "up") or nil
+		local drawn = false
+		if art then
+			-- 切层方向图：待机摇摆由层参数驱动；射击这类一次性动作借侧视骨架的状态进度
+			-- 叠加一次前冲（骨架没装上时只播待机循环）。
+			local set = Facing.layers(plant.kind, "up")
+			local action_u
+			if actor and actor.rig and actor.rig.state and actor.rig.state ~= "idle" then
+				local len = actor.rig:clip_length()
+				if len > 0 then
+					action_u = math.min(1, actor.rig.time / len)
+				end
+			end
+			if set then
+				drawn = facing_rig.draw(batch, set, art, x, y, height,
+					world.time + (plant.id % 13) * 0.19,
+					{ brightness = brightness, action_u = action_u, action_dir = -1 })
+			end
+			if not drawn then
+				local look = facing_look(art)
+				if look then
+					draw_portrait(batch, look, x, y, height, brightness)
+					drawn = true
+				end
+			end
+		end
+		if not drawn then
+			if actor then
+				actor.rig.brightness = brightness
+				actor.rig:draw(batch, x, y, draw_scale)
+			else
+				local look = self:appearance(plant.kind)
+				if look and look.sprite then
+					draw_portrait(batch, look, x, y, height, brightness)
+				elseif placeholder then
+					-- 真缺美术的实体（aliases.json 里记的 known gap）至少画个占位，
+					-- 否则玩家花了阳光却看不到自己种了什么。
+					placeholder(batch, plant, y, x)
+				end
 			end
 		end
 		if plant.lily_crop then
@@ -795,28 +818,55 @@ function Actors:draw_zombies(batch, world, projection)
 		if projection then x, foot = projection:foot(zombie.x, board:zombie_shadow_y(zombie), height) end
 		-- 飞行僵尸抬高一点，和地面单位拉开层次。
 		local zy = foot - (zombie.flying and 26 * self.cell_scale * (draw_scale or 1) or 0)
-		-- 竖版方向匹配美术（僵尸朝下）：只在形态与方向图一致时替换，
-		-- 死亡、掉臂、掉防具/道具后仍走骨架，免得静态图盖掉状态信息。
-		local facing = projection and facing_intact(zombie) and facing_look(Facing.art(zombie.kind, "down")) or nil
-		if facing then
-			draw_portrait(batch, facing, x, zy, self.zombie_h * (draw_scale or 1))
-		elseif actor then
-			-- 魅惑后的僵尸向右走，骨架默认朝左，这里强制镜像。
-			local flip = zombie.charmed and true or zombie.flip
-			if FLIP_TEST == 1 then
-				flip = true
-			elseif FLIP_TEST == 2 then
-				flip = (zombie.id % 2 == 0)
-			elseif FLIP_TEST == 3 then
-				-- 同一姿态并排画两遍：左正常、右镜像，用于直接比像素（texquad vs perspective_quad）
-				actor.rig:draw(batch, x - 90, zy, draw_scale, false, actor.anchor)
-				actor.rig:draw(batch, x + 90, zy, draw_scale, true, actor.anchor)
-			else
-				actor.rig:draw(batch, x, zy, draw_scale, flip, actor.anchor)
+		-- 竖版方向匹配美术（僵尸朝下）：受伤、掉臂、掉防具后仍然用方向图（见 facing_intact），
+		-- 只有死亡、机器、撑杆/跳起/被扔这类表达不了的形态才回退骨架。
+		local art = projection and facing_intact(zombie) and Facing.art(zombie.kind, "down") or nil
+		local drawn = false
+		if art then
+			local set = Facing.layers(zombie.kind, "down")
+			local action_u
+			if actor and actor.rig then
+				local state = actor.rig.state
+				if state == "attack" or state == "eat" or state == "attack2"
+					or state == "attack_water" then
+					local len = actor.rig:clip_length()
+					if len > 0 then
+						action_u = (actor.rig.time / len) % 1
+					end
+				end
 			end
-		else
-			-- 立绘兜底不处理镜像：客户端僵尸立绘本身朝左，与 walk 默认朝向一致
-			draw_portrait(batch, self:appearance(zombie.kind), x, foot, self.zombie_h * (draw_scale or 1))
+			if set then
+				drawn = facing_rig.draw(batch, set, art, x, zy,
+					self.zombie_h * (draw_scale or 1), world.time + (zombie.id % 13) * 0.19,
+					{ action_u = action_u, action_dir = 1 })
+			end
+			if not drawn then
+				local look = facing_look(art)
+				if look then
+					draw_portrait(batch, look, x, zy, self.zombie_h * (draw_scale or 1))
+					drawn = true
+				end
+			end
+		end
+		if not drawn then
+			if actor then
+				-- 魅惑后的僵尸向右走，骨架默认朝左，这里强制镜像。
+				local flip = zombie.charmed and true or zombie.flip
+				if FLIP_TEST == 1 then
+					flip = true
+				elseif FLIP_TEST == 2 then
+					flip = (zombie.id % 2 == 0)
+				elseif FLIP_TEST == 3 then
+					-- 同一姿态并排画两遍：左正常、右镜像，用于直接比像素（texquad vs perspective_quad）
+					actor.rig:draw(batch, x - 90, zy, draw_scale, false, actor.anchor)
+					actor.rig:draw(batch, x + 90, zy, draw_scale, true, actor.anchor)
+				else
+					actor.rig:draw(batch, x, zy, draw_scale, flip, actor.anchor)
+				end
+			else
+				-- 立绘兜底不处理镜像：客户端僵尸立绘本身朝左，与 walk 默认朝向一致
+				draw_portrait(batch, self:appearance(zombie.kind), x, foot, self.zombie_h * (draw_scale or 1))
+			end
 		end
 		::continue::
 	end
