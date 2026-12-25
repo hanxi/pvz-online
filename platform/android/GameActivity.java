@@ -4,6 +4,7 @@ import android.app.ActivityManager;
 import android.app.NativeActivity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
@@ -51,8 +52,16 @@ public final class GameActivity extends NativeActivity {
     // 上游 JNI 接口传 UTF-8 字节，避免 Java modified UTF-8 改写 URL 和标题。
     public void openUrl(byte[] url) {
         runOnUiThread(() -> {
+            String value = new String(url, StandardCharsets.UTF_8);
+            if (value.equals("pvz-display://portrait") || value.equals("pvz-display://landscape")) {
+                // 显示模式来自 Lua 存档，方向变化由 configChanges 保持当前 NativeActivity。
+                setRequestedOrientation(value.endsWith("portrait")
+                        ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                        : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                return;
+            }
             try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(new String(url, StandardCharsets.UTF_8))));
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(value)));
             } catch (ActivityNotFoundException | android.os.FileUriExposedException | SecurityException error) {
                 Toast.makeText(this, "没有可打开此链接的应用", Toast.LENGTH_SHORT).show();
             }

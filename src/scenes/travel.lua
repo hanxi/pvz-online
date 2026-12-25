@@ -6,7 +6,7 @@ local text = require "src.ui.text"
 local audio = require "src.audio.audio"
 local Common = require "src.scenes.meta_common"
 
-local M = {}
+local M = { portrait_layout = true }
 
 function M:enter(app)
 	Common.setup(self)
@@ -30,7 +30,15 @@ function M:enter(app)
 		x = 152, y = 574, w = 520, h = 96, label = i18n.t "god.almanac",
 		color = theme.colors.mint, on_click = go "god_almanac",
 	}
+	self:relayout(app)
 	audio.music "menu"
+end
+
+function M:relayout(app)
+	Common.relayout(self, app, 640)
+	if self.portrait then
+		for i = 2, 4 do self.buttons[i]:set_bounds(60, 284 + (i - 2) * 176, 780, 112) end
+	end
 end
 
 function M:mouse_move(app, x, y)
@@ -48,8 +56,10 @@ end
 function M:frame(app, t)
 	Common.frame(self, app.batch, i18n.t "god.travel", i18n.t "god.title")
 	Common.draw_buttons(self, app.batch, t)
-	text.draw(app.batch, 2, "旅行挑战：诸神：进化 · 独立炼狱 · 诸神图鉴",
-		160, 720, 1400, 40, theme.colors.text_dim, "l")
+	text.draw(app.batch, self.portrait and 4 or 2,
+		i18n.t "god.challenge" .. " · " .. i18n.t "god.hell_map" .. " · " .. i18n.t "god.almanac",
+		self.portrait and 60 or 160, self.portrait and 848 or 720,
+		self.portrait and 780 or 1400, self.portrait and 96 or 40, theme.colors.text_dim, "l")
 end
 
 return M

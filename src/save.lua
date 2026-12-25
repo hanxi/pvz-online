@@ -126,6 +126,11 @@ local function normalize(t)
 			d.settings[k] = v
 		end
 	end
+	if d.settings.display_mode ~= nil and d.settings.display_mode ~= "landscape"
+		and d.settings.display_mode ~= "portrait" then
+		d.settings.display_mode = "landscape"
+		pruned = true
+	end
 	d.coins = math.max(0, tonumber(t.coins) or 0)
 	if type(t.inventory) == "table" then
 		for k, v in pairs(d.inventory) do
@@ -324,6 +329,11 @@ function M.get(key, default)
 		return default
 	end
 	return v
+end
+
+-- 显示模式只影响呈现；旧档和非法值始终退回横版。
+function M.display_mode()
+	return M.get("display_mode", "landscape") == "portrait" and "portrait" or "landscape"
 end
 
 -- 关卡 tips 只弹一次；旧档仍读 settings 里的 tip_seen_*。

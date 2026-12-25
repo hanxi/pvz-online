@@ -8,7 +8,7 @@ local text = require "src.ui.text"
 local audio = require "src.audio.audio"
 local Common = require "src.scenes.meta_common"
 
-local M = {}
+local M = { portrait_layout = true }
 
 local function plant_label(root)
 	local st = God.plant_stat(root)
@@ -28,6 +28,7 @@ function M:enter(app, params)
 	local function option_button(x, y, w, h, label, on_click)
 		local b = Button.new { x = x, y = y, w = w, h = h, radius = 16, style = 8,
 			label = label, color = theme.colors.cream, hover = theme.colors.peach_hi,
+			active_color = theme.colors.primary, active_text = theme.colors.text_light,
 			press = theme.colors.peach, on_click = on_click }
 		self.buttons[#self.buttons + 1] = b
 		return b
@@ -91,7 +92,35 @@ function M:enter(app, params)
 	}
 	self.toast = nil
 	self.toast_t = 0
+	self.start_btn = self.buttons[#self.buttons]
+	self:relayout(app)
 	audio.music "menu"
+end
+
+function M:relayout(app)
+	local diff_rows = math.ceil(#God.DIFFICULTY_ORDER / 2)
+	local process_rows = self.hell and 0 or math.ceil(#God.PROCESS_ORDER / 2)
+	self.section_y = { diff = 272, process = 340 + diff_rows * 132 + 40 }
+	self.section_y.root = self.section_y.process + (self.hell and 0 or 64 + process_rows * 132 + 40)
+	local root_bottom = self.section_y.root + 64 + math.ceil(#self.roots / 2) * 132
+	Common.relayout(self, app, root_bottom - 260)
+	if not self.portrait then return end
+	local function place(b, i, y)
+		b.scroll_item = true
+		b:set_bounds(48 + ((i - 1) % 2) * 408, y + ((i - 1) // 2) * 132, 384, 112)
+		b.style = 4
+	end
+	for i, key in ipairs(God.DIFFICULTY_ORDER) do place(self.diff_buttons[key], i, 340) end
+	for i, key in ipairs(God.PROCESS_ORDER) do
+		if self.process_buttons[key] then place(self.process_buttons[key], i, self.section_y.process + 64) end
+	end
+	for i, b in ipairs(self.root_buttons) do place(b, i, self.section_y.root + 64) end
+	self.back_button:set_bounds(48, self.view_h - 150, 384, 112)
+	self.start_btn:set_bounds(456, self.view_h - 150, 396, 112)
+end
+
+function M:mouse_scroll(_, y)
+	Common.mouse_scroll(self, y)
 end
 
 function M:mouse_move(app, x, y)
@@ -113,6 +142,35 @@ function M:frame(app, t)
 	self.sh = sh
 	Common.frame(self, batch, self.hell and i18n.t "god.hell_map" or i18n.t "god.play",
 		i18n.t("god.coins", sh.godCoins or 0))
+	if self.portrait then
+		Common.begin_list(self, batch)
+		text.draw(batch, 5, i18n.t "god.difficulty", 48, self.section_y.diff, 804, 52, c.text_ink, "l")
+		for key, b in pairs(self.diff_buttons) do
+			b.label = i18n.t("god." .. key) .. (God.difficulty_unlocked(sh, key) and "" or " · " .. i18n.t "god.locked")
+			b.active = self.difficulty == key
+			b:draw(batch, t)
+		end
+		if not self.hell then
+			text.draw(batch, 5, i18n.t "god.process", 48, self.section_y.process, 804, 52, c.text_ink, "l")
+			for key, b in pairs(self.process_buttons) do
+				b.active = self.process == key
+				b:draw(batch, t)
+			end
+		end
+		text.draw(batch, 5, i18n.t "god.starter", 48, self.section_y.root, 804, 52, c.text_ink, "l")
+		for i, b in ipairs(self.root_buttons) do
+			b.active = self.starter == self.roots[i]
+			b:draw(batch, t)
+		end
+		Common.end_list(self, batch)
+		Common.draw_buttons(self, batch, t)
+		-- 竖版：面板底边在 view_h-190、按钮从 view_h-150 开始，状态行只能落在中间的
+		-- 绿色带上（压到面板外沿会变成深字压深绿，看不清）。
+		text.draw(batch, 4, self.toast or i18n.t("god.unlocked", #self.roots, #God.roots),
+			48, self.view_h - 190, 804, 40, c.text_cream)
+		Common.update(self, 1 / 60)
+		return
+	end
 	Common.draw_buttons(self, batch, t)
 	text.draw(batch, 4, i18n.t "god.difficulty", 150, 300, 600, 36, c.text_ink, "l")
 	for key, b in pairs(self.diff_buttons) do

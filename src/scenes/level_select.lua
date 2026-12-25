@@ -10,7 +10,7 @@ local Save = require "src.save"
 local i18n = require "src.ui.i18n"
 local assets = require "src.boot.assets"
 
-local M = {}
+local M = { portrait_layout = true }
 
 local COLS = 4
 local CARD_W, CARD_H = 415, 222
@@ -90,16 +90,40 @@ function M:enter(app, params)
 		}
 	end
 	self.mx, self.my = -1, -1
+	self:relayout(app)
 	audio.music "menu"
+end
+
+function M:relayout(app)
+	self.portrait = app.portrait == true
+	self.backdrop = theme.backdrop()
+	for _, b in ipairs(self.buttons) do
+		b.landscape = b.landscape or { b.x, b.y, b.w, b.h }
+		if not self.portrait then b:set_bounds(table.unpack(b.landscape)) end
+	end
+	if self.portrait then
+		-- 竖版最窄视口（360 宽）scale=0.4：触达区至少 44 CSS px，即设计尺寸 ≥110，
+		-- 这里统一给 120（48 CSS px）。
+		for i = 1, 2 do self.buttons[i]:set_bounds(48 + (i - 1) * 408, 176, 384, 120) end
+		self.buttons[3]:set_bounds(584, 28, 124, 112)
+		self.title_band = theme.text_band(828, 68)
+		self.stats_band = theme.text_band(804, 40)
+		self.buttons[4]:set_bounds(724, 28, 124, 112)
+		if self.buttons[5] then self.buttons[5]:set_bounds(48, 1320, 792, 120) end
+	end
 end
 
 function M:visible()
 	local cards = {}
 	for i, stage in ipairs(self.lists[self.tab]) do
-		local col, row = (i - 1) % COLS, (i - 1) // COLS
+		local cols = self.portrait and 2 or COLS
+		local col, row = (i - 1) % cols, (i - 1) // cols
+		local w = self.portrait and 384 or CARD_W
+		local h = CARD_H * w / CARD_W
 		cards[i] = {
-			stage = stage,
-			x = GRID_X + col * (CARD_W + GAP_X), y = GRID_Y + row * (CARD_H + GAP_Y),
+			stage = stage, w = w, h = h,
+			x = (self.portrait and 48 or GRID_X) + col * (w + GAP_X),
+			y = (self.portrait and 348 or GRID_Y) + row * (h + GAP_Y),
 		}
 	end
 	return cards
@@ -113,7 +137,7 @@ function M:mouse_move(app, x, y)
 end
 
 local function hit(card, x, y)
-	return x >= card.x and x < card.x + CARD_W and y >= card.y and y < card.y + CARD_H
+	return x >= card.x and x < card.x + card.w and y >= card.y and y < card.y + card.h
 end
 
 function M:mouse_button(app, button, state, x, y)
@@ -153,12 +177,15 @@ function M:frame(app, t)
 	local batch = app.batch
 	local c = theme.colors
 	self.backdrop.draw(batch)
-	self.header.draw(batch)
-	self.logo.draw(batch)
-	text.draw(batch, 5, i18n.t "levels.title", 152, 24, 800, 56, c.text_lime, "l")
-
-	self.band(batch, 104)
-	self.band_edge(batch, 189)
+	if not self.portrait then
+		self.header.draw(batch)
+		self.logo.draw(batch)
+		self.band(batch, 104)
+		self.band_edge(batch, 189)
+	end
+	if self.portrait then self.title_band:draw(batch, 36, 30) end
+	text.draw(batch, 5, i18n.t "levels.title", self.portrait and 48 or 152, 40,
+		self.portrait and 510 or 800, 56, self.portrait and c.text_cream or c.text_lime, "l")
 	local list = self.lists[self.tab]
 	local cleared = 0
 	for _, stage in ipairs(list) do
@@ -166,13 +193,16 @@ function M:frame(app, t)
 			cleared = cleared + 1
 		end
 	end
-	text.draw(batch, 2, i18n.t("levels.stats", cleared, #list), 560, 134, 680, 28, c.text_ink, "l")
+	if self.portrait then self.stats_band:draw(batch, 48, 302) end
+	text.draw(batch, self.portrait and 8 or 2, i18n.t("levels.stats", cleared, #list),
+		self.portrait and 48 or 560, self.portrait and 308 or 134, 680, 28,
+		self.portrait and c.text_cream or c.text_ink, "l")
 	for i, b in ipairs(self.buttons) do
 		b.active = i == self.tab
 		b:draw(batch, t)
 	end
 
-	self.panels[self.tab].draw(batch)
+	if not self.portrait then self.panels[self.tab].draw(batch) end
 	if #list == 0 then
 		text.draw(batch, 1, i18n.t "meta.empty", GRID_X, GRID_Y, 1650, 80, c.text_dim)
 	end
@@ -180,8 +210,9 @@ function M:frame(app, t)
 		local stage = card.stage
 		local done = Save.cleared(stage.id)
 		local hovered = hit(card, self.mx, self.my)
-		local x, y = card.x, card.y - (hovered and 4 or 0)
-		self.card_shadow:draw(batch, x + 5, card.y + 7)
+		local x, y = card.x, card.y - (hovered and 1 or 0)
+		batch:layer(card.w / CARD_W, x, y)
+		x, y = 0, 0
 		if hovered then
 			self.card_hover:draw(batch, x - 7, y - 7)
 		end
@@ -201,6 +232,7 @@ function M:frame(app, t)
 			self.pill:draw(batch, x + CARD_W - 114, y + 173)
 			text.draw(batch, 2, i18n.t "levels.cleared", x + CARD_W - 114, y + 173, 96, 28, c.text_ink)
 		end
+		batch:layer()
 	end
 end
 

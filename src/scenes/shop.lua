@@ -6,7 +6,7 @@ local i18n = require "src.ui.i18n"
 local Save = require "src.save"
 local Common = require "src.scenes.meta_common"
 
-local M = {}
+local M = { portrait_layout = true }
 
 local KEYS = { [0] = "fertilizer", [1] = "herbicide", [2] = "record", [3] = "fertilizer" }
 local ROW_H = 118
@@ -55,6 +55,21 @@ function M:enter(app)
 		self.rows[i] = { item = item, key = key, buy = buy }
 	end
 	Common.back(self, app, "main_menu")
+	self:relayout(app)
+end
+
+function M:relayout(app)
+	Common.relayout(self, app, #self.rows * 232)
+	if not self.portrait then return end
+	self.portrait_row = theme.chunk(792, 212, theme.colors.cream, 16)
+	for i, row in ipairs(self.rows) do
+		row.buy.scroll_item = true
+		row.buy:set_bounds(620, 328 + (i - 1) * 232, 204, 112)
+	end
+end
+
+function M:mouse_scroll(_, y)
+	Common.mouse_scroll(self, y)
 end
 
 function M:mouse_move(app, x, y)
@@ -75,6 +90,26 @@ function M:frame(app, t)
 	Common.frame(self, app.batch, i18n.t "menu.shop", i18n.t("meta.coins", Save.coins()))
 	Common.draw_buttons(self, app.batch, t)
 	local c = theme.colors
+	if self.portrait then
+		Common.begin_list(self, app.batch)
+		for i, row in ipairs(self.rows) do
+			local y = 272 + (i - 1) * 232
+			self.portrait_row:draw(app.batch, 48, y)
+			text.draw(app.batch, 4, row.item.description or row.key, 72, y + 16, 724, 52, c.text_ink, "l")
+			text.draw(app.batch, 8, i18n.t("meta.coins", row.item.cost or 0) .. " · +" .. (row.item.countPerBuy or 1),
+				72, y + 78, 520, 44, c.text_dim, "l")
+			text.draw(app.batch, 8, i18n.t("shop.owned", Save.inventory(row.key)), 72, y + 140, 520, 44, c.text_dim, "l")
+			row.buy:draw(app.batch, t)
+		end
+		Common.end_list(self, app.batch)
+		if self.toast and self.toast_t > 0 then
+			-- 竖版：面板底边在 view_h-190、按钮从 view_h-150 开始，提示只能落在中间的
+			-- 绿色带上（不能压住列表末行，也不能压到面板外沿）。
+			text.draw(app.batch, 4, self.toast, 48, self.view_h - 190, 804, 40, theme.colors.text_cream)
+		end
+		Common.update(self, 1 / 60)
+		return
+	end
 	for i, row in ipairs(self.rows) do
 		local y = 300 + (i - 1) * ROW_H
 		self.row_bg:draw(app.batch, 132, y)

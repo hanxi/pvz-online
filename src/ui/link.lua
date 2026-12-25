@@ -11,6 +11,7 @@
 -- 形状按宽度缓存在 self.shapes 里，帧里不新建（见 theme.lua 的圆角约定）。
 local theme = require "src.ui.theme"
 local text = require "src.ui.text"
+local Touch = require "src.ui.touch"
 
 local Link = {}
 Link.__index = Link
@@ -37,6 +38,14 @@ function Link.new(opts)
 	}, Link)
 end
 
+-- 重排：位置与兜底宽度一起改（width_px 量不到字宽时用 fallback_w），
+-- 顺便清掉量过的缓存，下一帧按新位置重新量一次。
+function Link:set_bounds(x, y, w)
+	self.x, self.y, self.fallback_w = x, y, w
+	self.measured_for, self.width = nil, nil
+	self.hover, self.pressed = false, false
+end
+
 -- 显示宽度：文案或语言变了才重新量；量不到（字体未就绪 / 宿主替身）
 -- 先用兜底宽度，下一帧再试，别把兜底值当成量过的结果钉死。
 function Link:width_px()
@@ -52,9 +61,17 @@ function Link:width_px()
 	return self.width
 end
 
+-- 命中区 = 高亮条：文字只占 34 设计像素高，按屏幕逻辑像素验收时要长到触达兜底
+--（src/ui/touch.lua），悬停高亮跟命中区同尺寸，看得见的和点得到的一致。
+function Link:hit_rect()
+	local h = Touch.height(HL_H)
+	local top = self.y + HL_DY + (HL_H - h) / 2
+	return self.x - PAD_X, top, self:width_px() + PAD_X * 2, h
+end
+
 function Link:contains(x, y)
-	return x >= self.x - PAD_X and x < self.x + self:width_px() + PAD_X
-		and y >= self.y + HL_DY and y < self.y + HL_H + HL_DY
+	local rx, ry, rw, rh = self:hit_rect()
+	return x >= rx and x < rx + rw and y >= ry and y < ry + rh
 end
 
 function Link:mouse_move(x, y)
@@ -81,12 +98,13 @@ function Link:draw(batch)
 	local w = self:width_px()
 	local lift = self.pressed and 1 or 0
 	if self.hover then
-		local shape = self.shapes[w]
+		local _, top, _, h = self:hit_rect()
+		local shape = self.shapes[w .. "x" .. h]
 		if not shape then
-			shape = theme.pill(w + PAD_X * 2, HL_H, theme.colors.lime)
-			self.shapes[w] = shape
+			shape = theme.pill(w + PAD_X * 2, h, theme.colors.lime)
+			self.shapes[w .. "x" .. h] = shape
 		end
-		shape:draw(batch, self.x - PAD_X, self.y + HL_DY + lift)
+		shape:draw(batch, self.x - PAD_X, top + lift)
 	end
 	-- 宽度多给 8px：量出来的行宽是该行字面的宽度，换行判定别卡在边界上
 	text.draw(batch, self.style, self.text_display, self.x, self.y + lift,

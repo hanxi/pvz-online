@@ -33,7 +33,14 @@ local Achievements = require "src.data.achievements"
 -- 世界层裁剪：背景对齐网格后可能伸出画布。
 local has_clip, matclip = pcall(require, "soluna.material.clip")
 
-local M = {}
+local M = { portrait_layout = true }
+
+-- 竖版呈现覆盖全部模式：普通 / 传送带 / 我是僵尸 / 诸神 / 冒险 / 联机共用同一套
+-- 投影、卡栏与弹窗，差异只在卡牌来源、工具与弹窗内容。设置页的「试玩草坪」
+-- 仍是独立的小关入口（portrait_demo），用来单独验收纵向呈现。
+function M:portrait_supported()
+	return true
+end
 
 local HOVER_OK = 0x33ffe066
 local HOVER_BAD = 0x55ff4444
@@ -239,9 +246,17 @@ local function ap_producers(world)
 	return n
 end
 
+-- 两种呈现共用正式美术映射，弹种/效果升级时不用维护两份名单。
+function M:visual_assets()
+	return { projectiles = PROJ_ART, effects = FX_FRAMES, equipment = EQUIPMENT_ART,
+		rolling = ROLLING_ART, poles = POLE_DROP_PIECES, anchors = ART_ANCHOR,
+		art_scale = ART_SCALE, mower = MOWER_ART, cleaner = POOL_CLEANER_ART, intro = INTRO_TEXT }
+end
+
 -- 资源门控（Web 边玩边下）：先把本关要用的图集包 + 骨架 lua 等到本地再建 World。
 -- App:activate 在 enter 之前调用；native / PVZ_STREAM=0 下返回 nil，行为不变。
 function M:preload(params)
+	if params and params.portrait_demo then return assets.level_need(nil, Day.portrait_demo()) end
 	local difficulty = tonumber(os.getenv("PVZ_DIFFICULTY"))
 	if params and params.god then
 		local level = God.plan(params.god)
@@ -267,6 +282,7 @@ function M:preload(params)
 end
 
 function M:restart(app)
+	if self.portrait_demo then return app:switch("battle", { portrait_demo = true }) end
 	app:switch("battle", self.god_params and { god = self.god_params }
 		or self.adventure_params or { stage_id = self.stage_id, almanac_return = self.almanac_return })
 end
@@ -343,6 +359,8 @@ local function make_pause_buttons(self, app)
 end
 
 function M:enter(app, params)
+	self.portrait_demo = params and params.portrait_demo == true
+	if self.portrait_demo then self.level = Day.portrait_demo() end
 	-- 选关和图鉴传入 stage_id，调试和验收也可以用环境变量指定。
 	self.stage_id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
 	self.almanac_return = params and params.almanac_return
@@ -488,7 +506,7 @@ function M:enter(app, params)
 		or os.getenv("PVZ_NO_INTRO"))
 
 	self.bg = quad.quad(config.design.w, config.design.h, config.colors.bg)
-	self.bg_name = "bg_" .. (self.level.sceneKey or "Day")
+	self.bg_name = "bg_" .. Scenes.art_key(self.level.sceneKey or "Day")
 	-- 场景美术缺失时的草地色兜底（只是底色，不是程序化棋盘格）
 	-- 场景网格宽高是浮点（如 NormalBeach cw=145.8），quad 尺寸必须是整数。
 	self.lawn_fill = quad.quad(math.floor(board.cols * board.cw + 0.5),
@@ -522,6 +540,15 @@ function M:enter(app, params)
 	end
 	-- 暂停按钮随场景重建一起造，标签按当前语言定（切语言会重建场景）
 	self.pause_buttons = make_pause_buttons(self, app)
+	self.settings_button = Button.new {
+		x = px + PANEL_W - 204, y = py + 16, w = 180, h = 48,
+		label = i18n.t "menu.settings", style = 2, color = theme.colors.mint,
+		on_click = function()
+			self.paused = true
+			app:push("settings", { resume_scene = true, return_to = "battle" })
+		end,
+	}
+	self:relayout(app)
 	-- 时停只在「我是僵尸」关出现：那几关的 tips 明确让玩家用左下按钮/3 键连续放僵尸。
 	self.time_stop = false
 	self.time_stop_button = nil
@@ -898,7 +925,10 @@ local function draw_background(self, batch)
 	end
 	local geom = (self.scene and self.scene.geometry) or "day"
 	-- 贴图的草纹格距按场景标定，点击、悬停和实体仍共用 Board 的逻辑格。
-	local anchor = b.art or ART_ANCHOR[geom] or ART_ANCHOR.day
+	local art_key = name:sub(4)
+	local art_scene = Scenes.get(art_key)
+	local anchor = art_key ~= b.key and art_scene and art_scene.art
+		or b.art or art_scene and art_scene.art or ART_ANCHOR[geom] or ART_ANCHOR.day
 	local sx = anchor.cw and b.cw / anchor.cw or ART_SCALE
 	local sy = anchor.ch and b.ch / anchor.ch or sx
 	if geom == "pool" and not anchor.ch then
@@ -1056,11 +1086,35 @@ local function draw_mowers(self, batch, world)
 	end
 end
 
+function M:draw_projected_mowers(batch, projection)
+	for _, mower in ipairs(self.world.mowers) do
+		if not mower.used or mower.active then
+			local water = self.board:row_is_water(mower.row)
+			local slot = mower_slot(self, mower.row, water)
+			local x, y = projection:foot(mower.x, self.board:row_bottom(mower.row))
+			local fit = math.min(projection.cw, projection.ch) * (water and 0.72 or 0.66)
+			if slot then
+				batch:layer(1, -math.pi / 2, x, y)
+				slot.rig:draw(batch, 0, 0, fit / slot.height)
+				batch:layer()
+			else
+				local name = water and POOL_CLEANER_ART or MOWER_ART
+				local art = sprites.get(name)
+				local w, h = sprites.size(name)
+				if art and w > 0 and h > 0 then
+					batch:layer(fit / math.max(w, h), -math.pi / 2, x, y)
+					batch:add(art, -w / 2, -h / 2)
+					batch:layer()
+				end
+			end
+		end
+	end
+end
+
 local function draw_projectiles(self, batch, world)
 	local board = world.board
 	for _, bomb in ipairs(world.kirov_bombs) do
-		local height = (0.65 - 0.5 * bomb.time ^ 2) * board.ch / Rules.kirov.row_height
-		local y = board:screen_y(bomb.x, board:row_bottom(bomb.row) - height)
+		local y = board:screen_y(bomb.x, bomb.y - board:physics_y(bomb.x, 0))
 		self.kirov_bomb:draw(batch, bomb.x - 16, y - 13)
 	end
 	for _, p in ipairs(world.projectiles) do
@@ -1403,13 +1457,18 @@ local function intro_camera(t)
 	return zoom, x
 end
 
+local function fx_ground(self, y, row)
+	row = row or math.ceil((y - self.board.top) / self.board.ch)
+	return self.board:row_bottom(math.max(1, math.min(self.board.rows, row)))
+end
+
 -- 短命特效：一帧一帧推，播完就删。
-function M:spawn_fx(kind, x, y, scale, life)
+function M:spawn_fx(kind, x, y, scale, life, row)
 	if not FX_FRAMES[kind] then
 		return
 	end
 	self.fx[#self.fx + 1] = {
-		kind = kind, x = x, y = self.board:screen_y(x, y), t = 0,
+		kind = kind, x = x, y = self.board:screen_y(x, y), ground_y = fx_ground(self, y, row), t = 0,
 		life = life or (kind == "muzzle" and 0.12 or 0.28),
 		scale = scale or 1,
 	}
@@ -1422,7 +1481,7 @@ local function hit_rand(seq, salt)
 end
 
 -- 按 HIT_BURST 的粒子参数模拟一次命中：N 颗各自从半径 15px 球面飞散、受重力、末尾缩没。
-function M:spawn_hit_burst(kind, x, y)
+function M:spawn_hit_burst(kind, x, y, row)
 	local cfg = HIT_BURST[kind] or HIT_BURST.pea
 	local sy = self.board:screen_y(x, y)
 	self.fx_seq = (self.fx_seq or 0) + 1
@@ -1437,6 +1496,7 @@ function M:spawn_hit_burst(kind, x, y)
 			art = cfg.art[1 + (i - 1) % #cfg.art],
 			x = x + math.cos(a) * r,
 			y = sy + math.sin(a) * r,
+			ground_y = fx_ground(self, y, row),
 			vx = math.cos(a) * cfg.speed,
 			vy = math.sin(a) * cfg.speed,
 			t = 0, life = cfg.life,
@@ -1568,6 +1628,8 @@ function M:spawn_dirt(x, y)
 				or DIRT_SMALL[1 + (i * 2) % #DIRT_SMALL],
 			x = x + dir * 14 * kh,
 			y = y - 5 * kv,
+			ground_y = y,
+			world_ground_y = y - self.board:slope_offset(x),
 			vx = dir * (80 + 40 * dirt_rand(i, 1)) * kh,
 			-- 中间 215+145 ≈ 360px/s（顶点约 0.6 株高），两侧只 215（贴地滚）
 			vy = -(215 + 145 * (1 - dir * dir)) * (0.9 + 0.2 * dirt_rand(i, 2)) * kv,
@@ -1623,7 +1685,10 @@ function M:fx_from_event(ev)
 	elseif ev.type == "god_plane" then
 		self.board = self.world.board
 		self.scene = Scenes.get(ev.scene)
-		self.bg_name = "bg_" .. tostring(ev.scene or "Day")
+		self.bg_name = "bg_" .. tostring(Scenes.art_key(ev.scene or "Day"))
+		self.fx, self.dirt, self.sun_fly, self.mower_rigs = {}, {}, {}, {}
+		self.sun_shown = self.world.sun
+		self.presentation_dirty = true
 		toast(self, ("进入第 %d 位面"):format(ev.plane))
 	elseif ev.type == "god_boss" then
 		toast(self, "领袖来袭：" .. tostring(ev.kind))
@@ -1647,10 +1712,11 @@ function M:fx_from_event(ev)
 	elseif ev.type == "god_finish" then
 		if ev.outcome == "win" then toast(self, ("胜利！获得 %d 诸神币"):format(ev.coins or 0)) end
 	elseif ev.type == "shoot" then
-		self:spawn_fx("muzzle", ev.x, ev.y, 1.0)
+		self:spawn_fx("muzzle", ev.x, ev.y, 1.0, nil, ev.row)
 	elseif ev.type == "lantern_laser" then
 		self.fx[#self.fx + 1] = {
 			kind = "lantern_laser", x = ev.x, y = self.board:screen_y(ev.x, ev.y), end_x = ev.end_x,
+			ground_y = fx_ground(self, ev.y, ev.row),
 			t = 0, life = 0.3,
 		}
 	elseif ev.type == "hit" then
@@ -1658,7 +1724,7 @@ function M:fx_from_event(ev)
 			self:spawn_fx(ev.kind, ev.x, ev.y, 1.0, 0.3)
 		else
 			-- 弹道命中走 APK 的 *Splat 粒子（见表头）；缺专用粒子时回退豌豆飞溅。
-			self:spawn_hit_burst(ev.kind, ev.x, ev.y)
+			self:spawn_hit_burst(ev.kind, ev.x, ev.y, ev.row)
 		end
 	elseif ev.type == "explode" then
 		self:spawn_fx("explode", ev.x, ev.y, 2.2, 0.5)
@@ -1776,6 +1842,63 @@ local function god_cmd(self, cmd)
 	return ok, reason
 end
 
+function M:god_command(cmd)
+	local ok, reason = god_cmd(self, cmd)
+	audio.play(ok and "select" or "error")
+	return ok, reason
+end
+
+-- 诸神状态里的业火与战术行：横竖版共用，避免两种呈现写出不同口径。
+function M:god_fire_text()
+	local god = self.world.god
+	if not god then return nil end
+	local fire
+	if god.fire_level > 0 then
+		fire = ("业火 Lv%d %s"):format(god.fire_level,
+			god.fire_cd <= 0 and "就绪" or ("%.1fs"):format(god.fire_cd))
+	else
+		fire = "业火未获得"
+	end
+	local tactic_parts = {}
+	local function add_tactic(label, level)
+		if (level or 0) > 0 then tactic_parts[#tactic_parts + 1] = ("%s%d"):format(label, level) end
+	end
+	add_tactic("木桩", god.stump_tier)
+	add_tactic("烈阳", god.sun_reactor)
+	add_tactic("战锤", god.war_hammer)
+	add_tactic("裂空", god.split_air)
+	add_tactic("明月", god.moon_reactor)
+	add_tactic("硬化", god.hardening)
+	add_tactic("交易", god.tactics["交易"])
+	add_tactic("宝藏", god.treasure)
+	add_tactic("光棱", god.prism)
+	add_tactic("天罚", god.thunder)
+	add_tactic("全能", god.omni)
+	add_tactic("铁卫", god.iron_guard)
+	if #tactic_parts > 0 then
+		fire = fire .. "  " .. table.concat(tactic_parts, " ")
+	end
+	return fire
+end
+
+-- 诸神结算文案：返回正文与提示，横竖版共用。
+function M:god_result_text()
+	local god = self.world.god
+	if not god then return nil, nil end
+	if god.finish_reason == "abandon" then
+		return "已主动放弃 · 本局获得 0 诸神币", nil
+	end
+	local message = ("本局获得 %d 诸神币 · 第 %d 位面 第 %d 波"):format(
+		god.finish_coins or 0, god.plane, god.wave)
+	local hint
+	if self.world.state == "won" then
+		hint = god.endless and "无尽每轮 25 币已即时结算" or i18n.t "god.trophy_hint"
+	else
+		hint = "第 15 波起战败按累计波数结算部分奖励"
+	end
+	return message, hint
+end
+
 local function god_menu_click(self, x, y)
 	local god = self.world.god
 	local menu = god and god.menu
@@ -1813,32 +1936,7 @@ local function draw_god_hud(self, batch)
 		px, py + 36, 520, 28, 0xfff0e0c0, "l")
 	text.draw(batch, 2, ("累计护盾 %d   标准复活 %.1fs"):format(
 		god.shield_total, god.standard_ms / 1000), px, py + 64, 520, 28, 0xfff0e0c0, "l")
-	local fire
-	if god.fire_level > 0 then
-		fire = ("业火 Lv%d %s"):format(god.fire_level,
-			god.fire_cd <= 0 and "就绪" or ("%.1fs"):format(god.fire_cd))
-	else
-		fire = "业火未获得"
-	end
-	local tactic_parts = {}
-	local function add_tactic(label, level)
-		if (level or 0) > 0 then tactic_parts[#tactic_parts + 1] = ("%s%d"):format(label, level) end
-	end
-	add_tactic("木桩", god.stump_tier)
-	add_tactic("烈阳", god.sun_reactor)
-	add_tactic("战锤", god.war_hammer)
-	add_tactic("裂空", god.split_air)
-	add_tactic("明月", god.moon_reactor)
-	add_tactic("硬化", god.hardening)
-	add_tactic("交易", god.tactics["交易"])
-	add_tactic("宝藏", god.treasure)
-	add_tactic("光棱", god.prism)
-	add_tactic("天罚", god.thunder)
-	add_tactic("全能", god.omni)
-	add_tactic("铁卫", god.iron_guard)
-	if #tactic_parts > 0 then
-		fire = fire .. "  " .. table.concat(tactic_parts, " ")
-	end
+	local fire = self:god_fire_text()
 	text.draw(batch, 2, fire, px, py + 92, 520, 28, 0xfff0e0c0, "l")
 	for _, p in ipairs(self.world.plants) do
 		if p.god_slot and not p._removed then
@@ -1900,15 +1998,11 @@ local function draw_god_result(self, batch)
 	if god.finish_reason == "abandon" then
 		text.draw(batch, 4, "已主动放弃 · 本局获得 0 诸神币", px, py + 170, PANEL_W, 40, c.text_dim)
 	else
-		text.draw(batch, 4, ("本局获得 %d 诸神币 · 第 %d 位面 第 %d 波"):format(
-			god.finish_coins or 0, god.plane, god.wave), px, py + 170, PANEL_W, 40, c.text_ink)
-		local hint
-		if won then
-			hint = god.endless and "无尽每轮 25 币已即时结算" or i18n.t "god.trophy_hint"
-		else
-			hint = "第 15 波起战败按累计波数结算部分奖励"
+		local message, hint = self:god_result_text()
+		text.draw(batch, 4, message, px, py + 170, PANEL_W, 40, c.text_ink)
+		if hint then
+			text.draw(batch, 2, hint, px, py + 222, PANEL_W, 36, c.text_dim)
 		end
-		text.draw(batch, 2, hint, px, py + 222, PANEL_W, 36, c.text_dim)
 	end
 end
 
@@ -1929,6 +2023,7 @@ local function draw_overlay(self, batch, t)
 	-- 标题框给到 140/150 高：英文长句（如 The zombies ate your brain）会换两行，
 	-- 单行中文 72px 居中也在框内，不会压到下面的副标题。
 	if self.paused then
+		self.settings_button:draw(batch, t)
 		text.draw(batch, 7, i18n.t "battle.paused", px, py + 52, PANEL_W, 140, c.text_ink)
 		text.draw(batch, 5, i18n.t "battle.pause_hint", px, py + 208, PANEL_W, 44, c.text_dim)
 	elseif self.world.state == "won" then
@@ -2129,9 +2224,66 @@ function M:ensure_result(app)
 	return self.result_buttons
 end
 
+function M:relayout(app)
+	self.actors:resize(self.board.ch)
+	if self.portrait_view then self.portrait_view:cancel_input() end
+	self.selected, self.selected_slot, self.tool, self.glove_from = nil, nil, nil, nil
+	self.mx, self.my = -1, -1
+	self.pause_buttons = make_pause_buttons(self, app)
+	local px, py = panel_pos()
+	self.settings_button:set_bounds(px + PANEL_W - 204, py + 16, 180, 48)
+	self.settings_button.label = i18n.t "menu.settings"
+	self.portrait_view = nil
+	if app.portrait and self:portrait_supported() then
+		self.portrait_view = require("src.view.portrait_battle").new(self, app)
+	elseif self.result_buttons then
+		for _, b in ipairs(self.result_buttons) do
+			if b.landscape then b:set_bounds(table.unpack(b.landscape)) end
+		end
+	end
+	if app.display_mode == "portrait" and not self:portrait_supported() then
+		self.toast, self.toast_t = i18n.t "battle.portrait_fallback", 6
+	end
+end
+
+function M:resume()
+	self.level.auto_sun = not self.match and Save.get("auto_sun", false) == true
+	audio.battle_music(self.level.sceneKey or "Day")
+end
+
 function M:simulation_dt()
 	-- 时停不是暂停：世界、子弹和冷却都继续走，只是按原版提示降低倍速。
 	return (self.dt or 1 / 60) * (self.time_stop and TIME_STOP_SCALE or 1)
+end
+
+-- 教程关当前提示：横竖版共用同一份判定，避免两种呈现各写一遍而走样。
+function M:lesson_text()
+	local world, level = self.world, self.level
+	local text = PEA_LESSON_TEXT[world.pea_lesson]
+	if world.glove_lesson and world.next_wave == 1 then
+		text = level.glove_lesson[world.glove_lesson].hint
+	elseif world.puff_lesson then
+		text = level.puff_lesson[world.puff_lesson].hint
+	elseif world.night_lesson then
+		text = level.night_lesson.hints[world.night_lesson]
+	elseif world.practice_step and world.next_wave == 1 then
+		text = PRACTICE_TEXT[level.practice.kind][world.practice_step]
+	elseif world.kelp_lesson then
+		if world.time < (world.kelp_lesson_until or 0) then
+			text = KELP_LESSON_TEXT[world.kelp_lesson]
+		end
+	elseif world.heat_lesson then
+		if world.time < world.heat_lesson_hint_until then
+			text = HEAT_LESSON_TEXT[world.heat_lesson]
+		end
+	elseif (level.kelp_lesson or level.heat_lesson) and world.next_wave == 1 then
+		text = "adventure.night_lesson_done"
+	elseif world.lumos_lesson then
+		text = level.lumos_lesson[world.lumos_lesson].hint
+	elseif world.magnet_lesson then
+		text = level.magnet_lesson[world.magnet_lesson].hint
+	end
+	return text
 end
 
 function M:frame(app, t)
@@ -2278,6 +2430,15 @@ function M:frame(app, t)
 
 	local batch = app.batch
 	perf.begin "draw"
+	if self.presentation_dirty then
+		self.presentation_dirty = nil
+		self:relayout(app)
+	end
+	if self.portrait_view then
+		self.portrait_view:draw(self, app, t)
+		perf.finish "draw"
+		return
+	end
 	draw_surround(self, batch)
 	-- 背景贴片按网格锚点放大后会向上溢出设计画布（顶部露在顶栏上方），
 	-- 世界层统一裁到 1920×1080；HUD 在裁剪之外照常画满。
@@ -2361,30 +2522,7 @@ function M:frame(app, t)
 		batch:add(matclip.rect())
 	end
 	-- 波次进度留在实体之上：它贴在最后一行地面，被僵尸脚踩住就读不出来了。
-	local lesson_text = PEA_LESSON_TEXT[self.world.pea_lesson]
-	if self.world.glove_lesson and self.world.next_wave == 1 then
-		lesson_text = self.level.glove_lesson[self.world.glove_lesson].hint
-	elseif self.world.puff_lesson then
-		lesson_text = self.level.puff_lesson[self.world.puff_lesson].hint
-	elseif self.world.night_lesson then
-		lesson_text = self.level.night_lesson.hints[self.world.night_lesson]
-	elseif self.world.practice_step and self.world.next_wave == 1 then
-		lesson_text = PRACTICE_TEXT[self.level.practice.kind][self.world.practice_step]
-	elseif self.world.kelp_lesson then
-		if self.world.time < (self.world.kelp_lesson_until or 0) then
-			lesson_text = KELP_LESSON_TEXT[self.world.kelp_lesson]
-		end
-	elseif self.world.heat_lesson then
-		if self.world.time < self.world.heat_lesson_hint_until then
-			lesson_text = HEAT_LESSON_TEXT[self.world.heat_lesson]
-		end
-	elseif (self.level.kelp_lesson or self.level.heat_lesson) and self.world.next_wave == 1 then
-		lesson_text = "adventure.night_lesson_done"
-	elseif self.world.lumos_lesson then
-		lesson_text = self.level.lumos_lesson[self.world.lumos_lesson].hint
-	elseif self.world.magnet_lesson then
-		lesson_text = self.level.magnet_lesson[self.world.magnet_lesson].hint
-	end
+	local lesson_text = self:lesson_text()
 	if not self.intro_active and not lesson_text and not self.world.kelp_lesson and not self.world.heat_lesson then
 		self.hud:draw_wave(batch, self.world)
 	end
@@ -2416,6 +2554,7 @@ function M:frame(app, t)
 end
 
 function M:toggle_pause()
+	if self.portrait_view then self.portrait_view:cancel_input() end
 	self.paused = not self.paused
 	audio.play "pause"
 end
@@ -2439,6 +2578,14 @@ function M:advance_tips()
 end
 
 function M:mouse_move(app, x, y)
+	if self.portrait_view then
+		self.portrait_view:mouse_move(self, x, y)
+		for _, b in ipairs(self.pause_buttons or {}) do b:mouse_move(x, y) end
+		for _, b in ipairs(self.result_buttons or {}) do b:mouse_move(x, y) end
+		self.settings_button:mouse_move(x, y)
+		return
+	end
+	if self.settings_button then self.settings_button:mouse_move(x, y) end
 	self.mx, self.my = x, y
 	if self.result_buttons then
 		for _, b in ipairs(self.result_buttons) do
@@ -2493,6 +2640,13 @@ function M:toggle_gold_coffee()
 end
 
 function M:mouse_button(app, button, state, x, y)
+	if self.portrait_view then return self.portrait_view:mouse_button(self, app, button, state, x, y) end
+	return self:play_input(app, button, state, x, y)
+end
+
+-- 竖版逆投影后调用同一输入路径；世界落点不能误触横版 HUD 的旧坐标。
+function M:play_input(app, button, state, x, y, world_input)
+	if self.paused and self.settings_button and self.settings_button:mouse_button(button, state, x, y) then return end
 	-- 入场中点击/ESC 直接跳过相机与大字，不把点击当成种植物。
 	if self.intro_active then
 		if button == 0 and state == 1 then
@@ -2542,7 +2696,7 @@ function M:mouse_button(app, button, state, x, y)
 	end
 	local held = held_equipment(self)
 	if held and not self.paused and self.world.state == "playing"
-		and not self.hud:pause_at(x, y) then
+		and (world_input or not self.hud:pause_at(x, y)) then
 		local col, row = self.board:screen_cell_at(x, y)
 		if not col then
 			self:do_cmd { k = "drop_machine_fragment" }
@@ -2558,7 +2712,7 @@ function M:mouse_button(app, button, state, x, y)
 	end
 
 	-- 铲子/手套按钮必须在暂停胶囊之前判，避免被当成“继续”。
-	if self.hud:shovel_at(x, y) then
+	if not world_input and self.hud:shovel_at(x, y) then
 		if self.tool == "shovel" then
 			self.tool = nil
 		else
@@ -2569,7 +2723,7 @@ function M:mouse_button(app, button, state, x, y)
 		audio.play "select"
 		return
 	end
-	if self.hud:glove_at(x, y) then
+	if not world_input and self.hud:glove_at(x, y) then
 		if (self.world.glove_timer or 0) > 0 then
 			toast(self, "手套冷却中")
 			audio.play "error"
@@ -2587,7 +2741,7 @@ function M:mouse_button(app, button, state, x, y)
 		return
 	end
 
-	if self.hud:pause_at(x, y) and self.world.state == "playing" then
+	if not world_input and self.hud:pause_at(x, y) and self.world.state == "playing" then
 		self:toggle_pause()
 		return
 	end
@@ -2600,11 +2754,11 @@ function M:mouse_button(app, button, state, x, y)
 		god_cmd(self, { k = "god_cast", x = x, y = board_y })
 		return
 	end
-	if self.hud:hammer_at(x, y) then
+	if not world_input and self.hud:hammer_at(x, y) then
 		self:toggle_hammer()
 		return
 	end
-	if self.world.gold_tool and self.hud:gold_at(x, y) then
+	if not world_input and self.world.gold_tool and self.hud:gold_at(x, y) then
 		self:toggle_gold_coffee()
 		return
 	end
@@ -2615,7 +2769,7 @@ function M:mouse_button(app, button, state, x, y)
 		end
 		return
 	end
-	if self.hud:fertilizer_at(x, y) then
+	if not world_input and self.hud:fertilizer_at(x, y) then
 		if self.world.fertilizer_stock <= 0 then
 			toast(self, i18n.t "battle.fertilizer_wait")
 			audio.play "error"
@@ -2650,19 +2804,10 @@ function M:mouse_button(app, button, state, x, y)
 		return
 	end
 
-	local slot, kind = self.hud:card_at(x, y, self.world)
+	local slot, kind
+	if not world_input then slot, kind = self.hud:card_at(x, y, self.world) end
 	if kind then
-		slot = (self.level.card_slots or self.level.adventure and self.world.conveyor) and slot or nil
-		self.tool = nil
-		self.glove_from = nil
-		if self.selected == kind and self.selected_slot == slot then
-			self.selected = nil
-			self.selected_slot = nil
-		else
-			self.selected = kind
-			self.selected_slot = slot
-		end
-		audio.play "select"
+		self:select_card(slot, kind)
 		return
 	end
 
@@ -2805,7 +2950,23 @@ function M:mouse_button(app, button, state, x, y)
 	end
 end
 
+function M:select_card(slot, kind)
+	slot = (self.level.card_slots or self.level.adventure and self.world.conveyor) and slot or nil
+	self.tool, self.glove_from = nil, nil
+	if self.selected == kind and self.selected_slot == slot then
+		self.selected, self.selected_slot = nil, nil
+	else
+		self.selected, self.selected_slot = kind, slot
+	end
+	audio.play "select"
+end
+
+function M:mouse_scroll(app, y, x)
+	if self.portrait_view then self.portrait_view:mouse_scroll(app, y, x) end
+end
+
 function M:key(app, keycode, state)
+	if self.portrait_view and self.portrait_view.overlay_ui:key(keycode, state) then return end
 	if state ~= 1 then
 		return
 	end
@@ -2840,6 +3001,36 @@ function M:key(app, keycode, state)
 		if self.world.state == "playing" then
 			self:toggle_pause()
 		end
+	elseif keycode == 257 then
+		if self.intro_active then self.intro_active = false; return end
+		if self.paused then self.pause_buttons[1].on_click(); return end
+		if self.tips then self:advance_tips(); return end
+		if self.world.state == "playing" then
+			local col = self.cursor_col or 1
+			local row = self.cursor_row or math.ceil(self.board.rows / 2)
+			local x, y, w, h
+			if self.portrait_view then
+				x, y, w, h = self.portrait_view.projection:cell_rect(col, row)
+				self.portrait_view:world_click(self, app, x + w / 2, y + h / 2)
+			else
+				x, y, w, h = self.board:screen_cell_rect(col, row)
+				self:play_input(app, 0, 1, x + w / 2, y + h / 2, true)
+			end
+		end
+	elseif keycode >= 262 and keycode <= 265 and not self.paused and self.world.state == "playing" then
+		local col, row = self.cursor_col or 1, self.cursor_row or math.ceil(self.board.rows / 2)
+		if self.portrait_view then
+			if keycode == 262 then row = row + 1 elseif keycode == 263 then row = row - 1
+			elseif keycode == 265 then col = col + 1 else col = col - 1 end
+		else
+			if keycode == 262 then col = col + 1 elseif keycode == 263 then col = col - 1
+			elseif keycode == 265 then row = row - 1 else row = row + 1 end
+		end
+		self.cursor_col, self.cursor_row = math.max(1, math.min(self.board.cols, col)), math.max(1, math.min(self.board.rows, row))
+		local x, y, w, h
+		if self.portrait_view then x, y, w, h = self.portrait_view.projection:cell_rect(self.cursor_col, self.cursor_row)
+		else x, y, w, h = self.board:screen_cell_rect(self.cursor_col, self.cursor_row) end
+		self:mouse_move(app, x + w / 2, y + h / 2)
 	elseif held_equipment(self) then
 		return
 	elseif keycode == 51 and self.time_stop_button then -- 3：IZ 关时停，原版电脑端口径

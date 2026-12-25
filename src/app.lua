@@ -4,6 +4,19 @@ local Clock = require "src.core.clock"
 local config = require "src.config"
 local perf = require "src.core.perf"
 local assets = require "src.boot.assets"
+local Save = require "src.save"
+local platform = require "src.platform"
+local Touch = require "src.ui.touch"
+
+-- 触达尺寸按屏幕逻辑像素验收（Spec：至少 44、优先 48）：竖版按优先值 48 兜底，
+-- 横版按硬指标 44 兜底（横版密排版式没有余量，1280×720 下按钮会从 48 长到 66 设计像素）。
+local TOUCH_PREFER, TOUCH_MIN = 48, 44
+-- 兜底上限（设计像素）：版式能吸收的最大行高。竖版 120 = 360×800 恰好 48 逻辑像素，
+-- 横版 66 = 1280×720 恰好 44 逻辑像素——两个都是 Spec 的验收视口，tests/touch_targets.lua
+-- 在这两个值上逐场景验过不重叠。比验收视口更小的窗口（横版手机 800×360 只有 scale 0.333，
+-- 需要 132 设计像素）版式排不下，硬长会让整页错位、点不到原来的按钮；那种窗口要另一套
+-- 响应式版式，不在本 Spec 的验收范围内，这里封顶保证仍然可操作。
+local TOUCH_CAP_PORTRAIT, TOUCH_CAP_LANDSCAPE = 120, 66
 
 local App = {}
 App.__index = App
@@ -18,6 +31,8 @@ function M.new(args)
 	self.clock = Clock.new(1 / 60)
 	perf.enable(os.getenv("PVZ_DEBUG") ~= nil or os.getenv("PVZ_PERF") ~= nil)
 	self.stack = {}
+	self.display_mode = Save.display_mode()
+	platform.display_mode(self.display_mode)
 	self.mouse = { x = args.width / 2, y = args.height / 2, dx = 960, dy = 540 }
 	self.cb = {}
 	self:bind()
@@ -26,6 +41,49 @@ end
 
 function App:top()
 	return self.stack[#self.stack]
+end
+
+-- 没有竖版设计的复杂场景暂留横版；模式偏好不因兜底被覆盖。
+function App:configure_canvas(scene)
+	local portrait = self.display_mode == "portrait" and scene and scene.portrait_layout
+	if portrait and scene.portrait_supported then
+		portrait = scene:portrait_supported()
+	end
+	local w, h = config.design.w, config.design.h
+	if portrait then
+		w, h = require("src.view.portrait_metrics").design(self.canvas.w, self.canvas.h)
+	end
+	self.canvas:set_design(w, h)
+	self.portrait = portrait and true or false
+	local scale = self.canvas.scale or 0
+	local want = scale > 0 and math.ceil((portrait and TOUCH_PREFER or TOUCH_MIN) / scale) or 0
+	Touch.min = math.min(want, portrait and TOUCH_CAP_PORTRAIT or TOUCH_CAP_LANDSCAPE)
+end
+
+function App:set_display_mode(mode)
+	if mode ~= "landscape" and mode ~= "portrait" then return false end
+	Save.set("display_mode", mode)
+	self.display_mode = mode
+	platform.display_mode(mode)
+	-- 重排可能构建材质或让出，留在帧任务做；输入不能进入半初始化布局。
+	self.layout_pending = true
+	return true
+end
+
+function App:push(name, params)
+	local def = require("src.scenes." .. name)
+	local scene = setmetatable({ name = name, params = params or {} }, { __index = def })
+	self.stack[#self.stack + 1] = scene
+	self:activate(scene)
+	return scene
+end
+
+function App:pop()
+	if #self.stack < 2 then return end
+	local top = self:top()
+	if top.leave then top:leave(self) end
+	self.stack[#self.stack] = nil
+	self.layout_pending, self.resume_pending = true, true
 end
 
 -- 切换场景（当前场景出栈，新场景入栈）
@@ -74,6 +132,7 @@ function App:run_enter(scene)
 	if not scene.enter then
 		return
 	end
+	self:configure_canvas(scene)
 	scene.entering = true
 	-- pcall 只为保证出错时也清掉 entering（否则场景永远不画、只留一条错误日志）
 	local ok, err = pcall(scene.enter, scene, self, scene.params)
@@ -136,7 +195,7 @@ function App:bind()
 	local function top_call(fn, ...)
 		local top = self:top()
 		-- 资源门控/装包期间场景还没 enter（字段都是 nil），别把输入丢给半初始化的场景
-		if top and not top.gate and not top.pending and not top.entering and not top.settle and top[fn] then
+		if not self.layout_pending and top and not top.gate and not top.pending and not top.entering and not top.settle and top[fn] then
 			return top[fn](top, self, ...)
 		end
 	end
@@ -152,7 +211,7 @@ function App:bind()
 	end
 	self.cb.mouse_button = function(button, state)
 		local x, y = self.mouse.dx, self.mouse.dy
-		local w, h = config.design.w, config.design.h
+		local w, h = self.canvas.dw, self.canvas.dh
 		-- 装饰留边不接收按下，松开仍交给场景清理按住的控件。
 		if state == 1 and (x < 0 or x >= w or y < 0 or y >= h) then
 			return
@@ -185,7 +244,12 @@ function App:bind()
 		-- Soluna 的窗口尺寸与输入坐标都已换算为逻辑像素。
 		self.canvas:resize(w, h)
 		self:mouse_move(self.mouse.x, self.mouse.y)
-		top_call("window_resize", w, h)
+		local top = self:top()
+		if top and top.relayout then
+			self.layout_pending = true
+		else
+			top_call("window_resize", w, h)
+		end
 	end
 end
 
@@ -225,6 +289,18 @@ function App:frame()
 	local t = self.clock:tick()
 	local top = self:top()
 	if top then
+		if self.layout_pending and not top.entering and not top.gate and not top.pending and not top.settle then
+			top.entering = true
+			local ok, err = pcall(function()
+				self:configure_canvas(top)
+				if top.relayout then top:relayout(self) end
+				if self.resume_pending and top.resume then top:resume(self) end
+			end)
+			top.entering = nil
+			if not ok then error(err, 0) end
+			self.layout_pending, self.resume_pending = nil, nil
+			self:mouse_move(self.mouse.x, self.mouse.y)
+		end
 		self.canvas:begin_(self.batch)
 		if not self:gate_frame(top) then
 			top:frame(self, t)
@@ -246,7 +322,7 @@ function App:mouse_move(x, y)
 	self.mouse.x, self.mouse.y = x, y
 	self.mouse.dx, self.mouse.dy = self.canvas:to_design(x, y)
 	local top = self:top()
-	if top and not top.gate and not top.pending and not top.entering and not top.settle and top.mouse_move then
+	if not self.layout_pending and top and not top.gate and not top.pending and not top.entering and not top.settle and top.mouse_move then
 		top:mouse_move(self, self.mouse.dx, self.mouse.dy)
 	end
 end

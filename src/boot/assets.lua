@@ -296,7 +296,8 @@ function M.level_need(stage_id, authored, extra_zombies)
 		end
 	end
 	if stage.sceneKey and s.scenes then
-		add_bundle(s.scenes[stage.sceneKey])
+		local art_key = require("src.core.scenes").art_key(stage.sceneKey)
+		add_bundle(s.scenes[art_key])
 	end
 
 	return make_need(files, bundles, "正在准备本关资源")

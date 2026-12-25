@@ -251,7 +251,7 @@ const ASSET_REQUEST = /\[ASSET-(NEED|PREFETCH)\]\s+(\[.*\])\s*$/
 
 async function main(): Promise<void> {
   // 移动端竖屏门要在加载卡片之前就在：手机竖着拿时先提示横屏，别让玩家等完几十 MB
-  installMobileShell()
+  const mobile = installMobileShell()
   startTips()
   setProgress(0, 0, '正在读取清单…')
 
@@ -305,6 +305,11 @@ async function main(): Promise<void> {
     },
     onError: fail,
     onLog: (text) => {
+      const display = text.match(/\[DISPLAY-MODE\]\s+(landscape|portrait)\b/)
+      if (display) {
+        mobile.setMode(display[1] as 'landscape' | 'portrait')
+        return
+      }
       const request = text.match(ASSET_REQUEST)
       if (request) {
         if (loader) {

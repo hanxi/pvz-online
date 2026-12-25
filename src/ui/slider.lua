@@ -4,6 +4,7 @@
 -- 轨道 / 填充 / 滑块都在构造时预生成，拖动只改「用哪一块 fill」，
 -- 不在帧里 new quad（soluna 每帧新建 quad 会漏 GPU 资源）。
 local theme = require "src.ui.theme"
+local Touch = require "src.ui.touch"
 
 local Slider = {}
 Slider.__index = Slider
@@ -26,6 +27,7 @@ function Slider.new(opts)
 		w = w,
 		h = h,
 		knob_w = knob_w,
+		hit_pad = opts.hit_pad or 16,
 		step = opts.step or 0.05,
 		value = opts.value or 0,
 		on_change = opts.on_change,
@@ -38,9 +40,21 @@ function Slider.new(opts)
 	}, Slider)
 end
 
+function Slider:set_bounds(x, y, w, portrait)
+	local resized = Slider.new {
+		x = x, y = y, w = w, h = portrait and 30 or 18,
+		knob_w = portrait and 40 or 20, hit_pad = portrait and 40 or 16,
+		value = self.value, step = self.step, on_change = self.on_change,
+	}
+	for k, v in pairs(resized) do self[k] = v end
+end
+
 function Slider:contains(x, y)
+	-- 命中区上下外扩到触达兜底（src/ui/touch.lua）：滑条本身只有 18~30 设计像素高，
+	-- 按屏幕逻辑像素验收时必须把可拖动的范围加到 min_touch。
+	local pad = Touch.pad(self.h, self.hit_pad)
 	return x >= self.x and x < self.x + self.w
-		and y >= self.y - 16 and y < self.y + self.h + 16
+		and y >= self.y - pad and y < self.y + self.h + pad
 end
 
 local function clamp(v)

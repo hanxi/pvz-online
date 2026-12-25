@@ -16,7 +16,7 @@
 const COARSE = '(pointer: coarse)'
 const PORTRAIT = '(orientation: portrait)'
 // 连续尝试的硬上限：锁不住方向的平台每次都会失败，没必要一直试
-const MAX_AUTO_ATTEMPTS = 3
+export type DisplayMode = 'landscape' | 'portrait'
 
 type FullscreenDocument = Document & {
   webkitFullscreenElement?: Element | null
@@ -27,7 +27,7 @@ type FullscreenElement = HTMLElement & {
 }
 
 type LockableOrientation = {
-  lock?: (orientation: 'landscape') => Promise<void>
+  lock?: (orientation: DisplayMode) => Promise<void>
 }
 
 // screen.orientation 在各浏览器 lib 里的声明不一致（lock 是 Android Chrome 扩展），
@@ -71,13 +71,13 @@ async function requestFullscreen(): Promise<boolean> {
 }
 
 /** 锁横屏方向（best-effort）：非全屏 / 桌面 / iOS 都会抛，返回 false */
-async function lockLandscape(): Promise<boolean> {
+async function lockOrientation(mode: DisplayMode): Promise<boolean> {
   const orientation = orientationApi()
   if (!orientation?.lock) {
     return false
   }
   try {
-    await orientation.lock('landscape')
+    await orientation.lock(mode)
     return true
   }
   catch {
@@ -85,90 +85,65 @@ async function lockLandscape(): Promise<boolean> {
   }
 }
 
-export function installMobileShell(): void {
+export function installMobileShell(): { setMode: (mode: DisplayMode) => void } {
   const hint = document.querySelector<HTMLDivElement>('#rotate')
-  if (!hint) {
-    return
-  }
-  const hintEl = hint
   const text = document.querySelector<HTMLSpanElement>('#rotate-text')
   const go = document.querySelector<HTMLButtonElement>('#rotate-go')
   const close = document.querySelector<HTMLButtonElement>('#rotate-skip')
   const canvas = document.querySelector<HTMLCanvasElement>('#canvas')
-
   const touch = window.matchMedia(COARSE).matches || navigator.maxTouchPoints > 0
   const portraitQuery = window.matchMedia(PORTRAIT)
   const canFullscreen = fullscreenAvailable()
-  // `?pvz_rotate=1` 无条件显示提示（桌面排查样式用），`?pvz_rotate=0` 关掉
   const rotateFlag = new URLSearchParams(location.search).get('pvz_rotate')
   const forced = rotateFlag === null ? null : rotateFlag !== '0'
-  let locked = false
-  let attempts = 0
+  let mode: DisplayMode = 'landscape'
   let dismissed = false
-
-  // 不支持全屏的平台（iOS Safari）只在顶部说一句实话，不给做不了事的按钮
-  if (!canFullscreen) {
-    if (go) {
-      go.hidden = true
-    }
-    if (text) {
-      text.textContent = '把手机横过来，画面更完整'
-    }
-  }
-
-  // 媒体查询是老浏览器的兜底：个别 WebView 不触发 orientation 查询变化
-  const isPortrait = (): boolean => portraitQuery.matches || window.innerHeight > window.innerWidth
+  let generation = 0
 
   function sync(): void {
-    const wanted = forced ?? (touch && attempts > 0 && !locked && isPortrait())
-    hintEl.hidden = !(wanted && !dismissed)
+    const portrait = window.innerHeight > window.innerWidth
+    const mismatch = portrait !== (mode === 'portrait')
+    if (hint) hint.hidden = !((forced ?? (touch && mismatch)) && !dismissed)
+    if (text) text.textContent = mode === 'portrait'
+      ? '已选择竖版，可转动设备或在设置中切换'
+      : '已选择横版，可在设置中切换竖版'
+    if (go) {
+      go.hidden = !canFullscreen
+      go.textContent = mode === 'portrait' ? '全屏竖版' : '全屏横版'
+    }
   }
 
-  // manual=true：用户点的「全屏横屏」，不受自动重试上限约束
-  async function enterLandscape(manual: boolean): Promise<void> {
-    if (!manual && attempts >= (canFullscreen ? MAX_AUTO_ATTEMPTS : 1)) {
-      return
+  async function applyOrientation(manual: boolean): Promise<void> {
+    const current = generation
+    const selected = mode
+    // 全屏只由显式按钮申请；日志桥不是浏览器认可的用户授权手势。
+    if (manual) await requestFullscreen()
+    if (current !== generation) return
+    if (fullscreenElement()) {
+      const locked = await lockOrientation(selected)
+      if (current !== generation) return
+      if (!locked) console.info('[display] 方向锁不可用，保留所选布局')
     }
-    attempts += 1
-    await requestFullscreen()
-    locked = await lockLandscape()
     sync()
   }
 
-  // 第一次抬手时静默切横屏：全屏与方向锁都必须在用户手势里发起，而抬手比按下更安全
-  // （按下就切的话，这一次按下的 mouse_up 会落在已经变形的坐标上，按钮可能白按一下）
-  document.addEventListener('touchend', () => {
-    if (locked || dismissed) {
-      return
-    }
-    void enterLandscape(false)
-  }, { capture: true, passive: true })
-
-  go?.addEventListener('click', () => {
-    void enterLandscape(true)
-  })
-  close?.addEventListener('click', () => {
-    dismissed = true
+  function setMode(selected: DisplayMode): void {
+    mode = selected
+    generation += 1
+    dismissed = false
+    document.documentElement.dataset.displayMode = selected
     sync()
-  })
-
-  // 老 Safari 的 MediaQueryList 只有 addListener：这时靠下面的 orientationchange/resize 兜底
-  if (portraitQuery.addEventListener) {
-    portraitQuery.addEventListener('change', sync)
+    void applyOrientation(false)
   }
+
+  go?.addEventListener('click', () => { void applyOrientation(true) })
+  close?.addEventListener('click', () => { dismissed = true; sync() })
+  if (portraitQuery.addEventListener) portraitQuery.addEventListener('change', sync)
   window.addEventListener('orientationchange', sync)
   window.addEventListener('resize', sync)
-  document.addEventListener('fullscreenchange', () => {
-    // 退出全屏时浏览器会同时释放方向锁，得从头再来
-    if (!fullscreenElement()) {
-      locked = false
-    }
-    sync()
-  })
-
-  // iOS 的双指缩放（gesturestart）不受 touch-action 管，单独拦住；长按弹菜单同理
+  document.addEventListener('fullscreenchange', sync)
   document.addEventListener('gesturestart', event => event.preventDefault(), { passive: false })
   canvas?.addEventListener('contextmenu', event => event.preventDefault())
-
   sync()
+  return { setMode }
 }

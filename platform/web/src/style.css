@@ -5,7 +5,7 @@ body {
   overflow: hidden;
   /* 与 main.game 的 background (0x0a1a0a) 一致：canvas 等比留边与页面底色不能有色差 */
   background: #0a1a0a;
-  color: #f6efd2;
+  color: #e7edc3;
   font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   /* 移动端：禁掉下拉刷新/橡皮筋、长按选中、以及页面级手势，全部交给游戏 */
   overscroll-behavior: none;
@@ -17,13 +17,13 @@ body {
 
 #canvas {
   position: fixed;
-  inset: 0;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   display: block;
   /* 先用 vh 兜底，再让 dvh 跟着移动浏览器地址栏收起/展开变化；
      尺寸变了 sokol 会发 window_resize，Canvas 会重算缩放 */
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
+  height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -67,10 +67,10 @@ body {
   box-sizing: border-box;
   width: min(760px, 86vw);
   padding: 30px 40px 26px;
-  border: 4px solid #4a2412;
-  border-radius: 30px;
-  background: #f6efd2;
-  box-shadow: 0 18px 0 rgba(58, 27, 12, 0.35), 0 30px 60px rgba(0, 0, 0, 0.35);
+  border: 1px solid #9eb67c;
+  border-radius: 16px;
+  background: #e7edc3;
+  box-shadow: 0 12px 32px rgba(36, 48, 36, 0.12);
 }
 
 .ld-brand {
@@ -78,11 +78,7 @@ body {
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: 0.04em;
-  color: #a8e22f;
-  text-shadow:
-    3px 0 0 #3a1b0c, -3px 0 0 #3a1b0c, 0 3px 0 #3a1b0c, 0 -3px 0 #3a1b0c,
-    3px 3px 0 #3a1b0c, -3px 3px 0 #3a1b0c, 3px -3px 0 #3a1b0c, -3px -3px 0 #3a1b0c,
-    8px 10px 0 rgba(58, 27, 12, 0.35);
+  color: #397a4c;
 }
 
 .ld-sub {
@@ -90,7 +86,7 @@ body {
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.3em;
-  color: #7a4a26;
+  color: #55634f;
 }
 
 .ld-track {
@@ -98,7 +94,7 @@ body {
   height: 30px;
   margin-top: 26px;
   padding: 3px;
-  border: 3px solid #4a2412;
+  border: 1px solid #9eb67c;
   border-radius: 999px;
   background: #c8db9a;
 }
@@ -109,7 +105,7 @@ body {
   width: 0;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(180deg, #bdf04d, #8cc81f);
+  background: #397a4c;
   transition: width 0.25s ease;
 }
 
@@ -138,14 +134,14 @@ body {
   gap: 16px;
   margin-top: 10px;
   font-size: 13px;
-  color: #7a4a26;
+  color: #55634f;
 }
 
 .ld-tip {
   min-height: 20px;
   margin-top: 16px;
   font-size: 13px;
-  color: #7a4a26;
+  color: #55634f;
   opacity: 0.85;
 }
 
@@ -163,10 +159,10 @@ body {
   z-index: 20;
   max-width: min(720px, 88vw);
   padding: 10px 16px;
-  border: 3px solid #4a2412;
+  border: 1px solid #9eb67c;
   border-radius: 18px;
   background: #f6c09c;
-  color: #4a2412;
+  color: #2e3b2e;
   font-size: 14px;
   transform: translateX(-50%);
   white-space: pre-wrap;
@@ -209,14 +205,22 @@ body {
   gap: 10px;
   max-width: calc(100vw - 24px);
   padding: 6px 8px 6px 16px;
-  border: 3px solid #4a2412;
+  border: 1px solid #9eb67c;
   border-radius: 999px;
-  background: #f6efd2;
-  box-shadow: 0 5px 0 rgba(58, 27, 12, 0.35), 0 10px 24px rgba(0, 0, 0, 0.35);
-  color: #7a4a26;
+  background: #e7edc3;
+  box-shadow: 0 4px 16px rgba(36, 48, 36, 0.12);
+  color: #55634f;
   font-size: 13px;
   line-height: 1.2;
   transform: translateX(-50%);
+  /* 只提示、不拦输入：Spec 要求方向锁失败/不匹配时游戏仍可正常操作，
+     提示条会盖在画布顶部（竖版状态条、暂停按钮就在下面），只有两个按钮可点。 */
+  pointer-events: none;
+}
+
+.rt-btn,
+.rt-close {
+  pointer-events: auto;
 }
 
 #rotate[hidden] {
@@ -232,10 +236,10 @@ body {
 .rt-btn {
   flex: none;
   padding: 6px 14px;
-  border: 2px solid #4a2412;
+  border: 1px solid #397a4c;
   border-radius: 999px;
-  background: linear-gradient(180deg, #bdf04d, #8cc81f);
-  color: #4a2412;
+  background: #397a4c;
+  color: #f6efd2;
   font: inherit;
   font-weight: 800;
   white-space: nowrap;
@@ -254,7 +258,7 @@ body {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #7a4a26;
+  color: #55634f;
   font: inherit;
   font-size: 18px;
   line-height: 1;
@@ -278,10 +282,10 @@ body {
   box-sizing: border-box;
   max-width: min(560px, 86vw);
   padding: 34px 40px 30px;
-  border: 3px solid #4a2412;
+  border: 1px solid #9eb67c;
   border-radius: 22px;
-  background: #f6efd2;
-  color: #4a2412;
+  background: #e7edc3;
+  color: #2e3b2e;
   box-shadow: 0 10px 0 rgba(58, 27, 12, 0.35);
   text-align: center;
 }

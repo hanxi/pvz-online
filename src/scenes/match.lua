@@ -11,7 +11,7 @@ local Save = require "src.save"
 local Common = require "src.scenes.meta_common"
 local Match = require "src.net.match"
 
-local M = {}
+local M = { portrait_layout = true }
 
 local CODE_X, CODE_Y, CODE_W, CODE_H = 750, 320, 420, 112
 local BTN_X, BTN_Y, BTN_W, BTN_H = 830, 500, 260, 74
@@ -87,6 +87,28 @@ function M:enter(app)
 	}
 	self.buttons[#self.buttons + 1] = self.connect_btn
 	Common.back(self, app, "main_menu")
+	self.room_keys = {}
+	for ch in ("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"):gmatch(".") do
+		local key = Button.new { x = 0, y = 0, w = 112, h = 112, label = ch, style = 5,
+			color = theme.colors.mint, on_click = function()
+				if not self.match and #self.room < 4 then self.room = self.room .. ch end
+			end }
+		self.room_keys[#self.room_keys + 1] = key
+	end
+	self.room_delete = Button.new { x = 0, y = 0, w = 124, h = 112, label = i18n.t "match.delete", style = 4,
+		color = theme.colors.mint, on_click = function()
+			if not self.match then self.room = self.room:sub(1, math.max(0, #self.room - 1)) end
+		end }
+	self:relayout(app)
+end
+
+function M:relayout(app)
+	Common.relayout(self, app, 900)
+	if not self.portrait then return end
+	self.portrait_code = theme.chunk(660, 112, theme.colors.cream, 16)
+	self.connect_btn:set_bounds(48, self.view_h - 286, 804, 112)
+	self.room_delete:set_bounds(728, 330, 124, 112)
+	for i, b in ipairs(self.room_keys) do b:set_bounds(48 + ((i - 1) % 6) * 136, 552 + ((i - 1) // 6) * 124, 124, 112) end
 end
 
 function M:connect(app)
@@ -160,10 +182,18 @@ function M:leave(app)
 end
 
 function M:mouse_move(app, x, y)
+	if self.portrait then
+		for _, b in ipairs(self.room_keys) do b:mouse_move(x, y) end
+		self.room_delete:mouse_move(x, y)
+	end
 	Common.mouse_move(self, x, y)
 end
 
 function M:mouse_button(app, button, state, x, y)
+	if self.portrait then
+		for _, b in ipairs(self.room_keys) do if b:mouse_button(button, state, x, y) then return end end
+		if self.room_delete:mouse_button(button, state, x, y) then return end
+	end
 	Common.mouse_button(self, button, state, x, y)
 end
 
@@ -207,6 +237,19 @@ function M:frame(app, t)
 
 	local c = theme.colors
 	self.connect_btn.label = self.match and i18n.t "match.cancel" or i18n.t "match.connect"
+	if self.portrait then
+		text.draw(app.batch, 5, i18n.t "match.room", 48, 264, 804, 52, c.text_ink, "l")
+		self.portrait_code:draw(app.batch, 48, 330)
+		for i = 1, 4 do
+			local ch = self.room:sub(i, i)
+			text.draw(app.batch, 6, ch ~= "" and ch or "-", 48 + (i - 1) * 165, 330, 165, 112, c.text_ink)
+		end
+		text.draw(app.batch, 4, self.toast or self.message, 48, 466, 804, 72, c.text_ink)
+		for _, b in ipairs(self.room_keys) do b:draw(app.batch, t) end
+		self.room_delete:draw(app.batch, t)
+		self.connect_btn:draw(app.batch, t)
+		return
+	end
 
 	-- 房间码：4 个格子，已输入的用实底，未输入的留空。
 	text.draw(app.batch, 2, i18n.t("match.room"), 0, 258, 1920, 40, c.text_ink)

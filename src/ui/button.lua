@@ -5,38 +5,64 @@
 -- 注意：不要加 2px 白色高光条——在深色/绿色底上就是一道多余的白横线（见 theme.lua 文件头）。
 local text = require "src.ui.text"
 local theme = require "src.ui.theme"
+local Touch = require "src.ui.touch"
 
 local Button = {}
 Button.__index = Button
 
-local HOVER_LIFT = 3
+local HOVER_LIFT = 1
+
+-- 触达兜底见 src/ui/touch.lua：构造/重排时把短边不足的按钮以中心为基准加到 Touch.min
+--（设计像素），画面与命中区始终一致，不做看不见的命中区。
+local function fit(x, y, w, h)
+	return Touch.fit(x, y, w, h)
+end
 
 function Button.new(opts)
 	local w = opts.w or 460
 	local h = opts.h or 92
+	local x, y, w, h = fit(opts.x, opts.y, w, h)
 	local c = theme.colors
-	local r = opts.radius or math.floor(h / 2)
+	local r = opts.radius or 12
+	local primary = opts.color == nil or opts.color == c.primary
 	return setmetatable({
-		x = opts.x,
-		y = opts.y,
+		opts = opts,
+		x = x,
+		y = y,
 		w = w,
 		h = h,
 		label = opts.label,
 		style = opts.style or 4,
-		text_color = opts.text_color or c.text_ink,
+		text_color = opts.text_color or (primary and c.text_light or c.text_ink),
 		active = opts.active or false,
 		active_text = opts.active_text,
 		on_click = opts.on_click,
 		hover = false,
 		pressed = false,
 		hover_t = nil,
-		shadow = theme.chunk(w + 4, h + 4, 0x33000000, r + 2),
-		rim = theme.chunk(w + 6, h + 6, c.ink, r + 3),
-		base = theme.chunk(w, h, opts.color or c.lime, r),
-		hover_s = theme.chunk(w, h, opts.hover or c.lime_hi, r),
-		press_s = theme.chunk(w, h, opts.press or c.lime_lo, r),
+		rim = theme.chunk(w + 2, h + 2, c.border, r + 1),
+		base = theme.chunk(w, h, opts.color or c.primary, r),
+		hover_s = theme.chunk(w, h, opts.hover or (primary and c.primary_hi or c.mint_hi), r),
+		press_s = theme.chunk(w, h, opts.press or (primary and c.primary_lo or c.mint_lo), r),
 		active_s = opts.active_color and theme.chunk(w, h, opts.active_color, r) or nil,
 	}, Button)
+end
+
+-- 重排只重建改变尺寸的形状，保留选择状态和回调，不在每帧生成图元。
+function Button:set_bounds(x, y, w, h)
+	local fx, fy, fw, fh = fit(x, y, w, h)
+	if fw ~= self.w or fh ~= self.h then
+		local opts = {}
+		for k, v in pairs(self.opts) do opts[k] = v end
+		opts.x, opts.y, opts.w, opts.h = fx, fy, fw, fh
+		opts.active = self.active
+		opts.label = self.label
+		local resized = Button.new(opts)
+		for k, v in pairs(resized) do self[k] = v end
+	else
+		self.x, self.y = fx, fy
+	end
+	self.pressed, self.hover, self.hover_t = false, false, nil
 end
 
 function Button:contains(x, y)
@@ -89,8 +115,7 @@ function Button:draw(batch, t)
 	local x = self.x
 	local y = self.y - lift
 
-	self.shadow:draw(batch, x + 5, self.y + 7)
-	self.rim:draw(batch, x - 3, y - 3)
+	self.rim:draw(batch, x - 1, y - 1)
 	-- 优先序：按下 > 选中 > 悬停 > 常态；选中项悬停时只抬起、不换色，避免误解选中
 	local fill
 	if self.pressed then

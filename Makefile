@@ -324,6 +324,12 @@ test: host-lua
 	$(HOST_LUA) tests/god_scene.lua
 	$(HOST_LUA) tests/scenes.lua
 	$(HOST_LUA) tests/app.lua
+	$(HOST_LUA) tests/display.lua
+	$(HOST_LUA) tests/portrait_world.lua
+	$(HOST_LUA) tests/portrait_overlay.lua
+	$(HOST_LUA) tests/portrait_parity.lua
+	$(HOST_LUA) tests/touch_targets.lua
+	$(HOST_LUA) tests/portrait_gates.lua
 	$(HOST_LUA) tests/boot.lua
 	$(HOST_LUA) tests/host.lua
 	$(HOST_LUA) tests/stream.lua

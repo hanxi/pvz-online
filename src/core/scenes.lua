@@ -53,6 +53,12 @@ function M.get(key)
 	return scene
 end
 
+-- NightRoof 没有独立快照美术，复用已有夜间屋顶；几何和规则仍保留原场景。
+function M.art_key(key)
+	if type(key) == "string" and key:lower() == "nightroof" then return "Travel_roof_night" end
+	return key
+end
+
 function M.reset()
 	cache = nil
 	index = nil

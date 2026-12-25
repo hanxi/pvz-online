@@ -152,6 +152,23 @@ do
 		tostring(Save.get("auto_sun")))
 end
 
+do
+	Save.set("display_mode", "portrait")
+	Save.reset()
+	check("竖版偏好读写往返", Save.display_mode() == "portrait")
+	Save.clear_progress()
+	Save.reset()
+	check("清除进度保留显示模式", Save.display_mode() == "portrait")
+	local f = assert(io.open(TMP, "wb"))
+	f:write([[{"settings":{"display_mode":"bad","lang":"en"}}]])
+	f:close()
+	Save.reset()
+	check("非法显示模式退回横版", Save.display_mode() == "landscape")
+	check("清洗显示模式不丢其他设置", Save.get("lang") == "en")
+	Save.reset()
+	check("清洗后的横版偏好已落盘", Save.display_mode() == "landscape")
+end
+
 os.remove(TMP)
 Save.reset()
 

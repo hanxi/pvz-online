@@ -25,7 +25,9 @@ adb install -r build/pvz-android.apk
 设备需要 Android 10 和 OpenGL ES 3.1。启动日志用 `adb logcat -s Soluna PVZ` 查看。
 两份 Android 补丁的上游化记录见 [Soluna 补丁说明](../../patches/soluna/README.md)。
 
-游戏窗口允许背景延伸到横屏短边的摄像头区域，交互画布按 1920×1080 等比居中。
+游戏窗口允许背景延伸到横屏短边的摄像头区域，横版交互画布按 1920×1080 等比居中。
+设置中的横版/竖版选择由 Lua 存档恢复，`GameActivity` 经上游 URL 分发请求对应系统方向；
+`configChanges` 保留当前 Activity。竖版菜单和普通草坪试玩使用独立视口，复杂战斗暂保留横版。
 在 Redmi K40 上横握手机，确认摄像头侧的背景延伸到屏幕边缘，应用窗口覆盖 2400×1080。
 进入设置切换简体中文和 English，检查主菜单与按钮的文字、颜色和触控，再进入一场战斗
 检查阳光数和卡牌文字。[Android 屏幕缺口适配](https://developer.android.com/develop/ui/views/layout/display-cutout)

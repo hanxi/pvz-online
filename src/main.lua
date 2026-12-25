@@ -43,6 +43,10 @@ local function boot(...)
 	end
 	audio.init()
 
+	-- 竖版方向匹配美术（植物朝上 / 僵尸朝下）：注册实体映射；
+	-- 图集里还没有对应精灵时，绘制按占位回退，不影响横版。
+	require("src.view.facing").load()
+
 	local ctx = app.new(args)
 	local scene = (args.scene and tostring(args.scene))
 		or os.getenv("PVZ_SCENE")

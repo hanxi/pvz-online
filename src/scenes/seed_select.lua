@@ -10,7 +10,8 @@ local i18n = require "src.ui.i18n"
 local text = require "src.ui.text"
 local theme = require "src.ui.theme"
 
-local M = {}
+local M = { portrait_layout = true }
+local has_clip, clip = pcall(require, "soluna.material.clip")
 local PANEL_Y = 326
 local MAX_COLUMNS = 16
 local WIDE = { height = 450, title_y = 28, art_y = 80, art_h = 168,
@@ -159,16 +160,69 @@ function M:enter(app, params)
 		x = 1464, y = 848, w = 322, h = 64, label = i18n.t "adventure.start",
 		on_click = function() self:start(app) end,
 	}
+	self.start_btn, self.back_btn = self.buttons[#self.buttons], self.buttons[#self.buttons - 1]
+	self:relayout(app)
+end
+
+function M:relayout(app)
+	self.portrait = app.portrait == true
+	self.backdrop = theme.backdrop()
+	self.landscape_panels = self.landscape_panels or self.panels
+	self.landscape_layout = self.landscape_layout or self.layout
+	self.landscape_panel_w = self.landscape_panel_w or self.panel_w
+	self.landscape_title_style = self.landscape_title_style or self.title_style
+	for _, b in ipairs(self.buttons) do
+		b.landscape = b.landscape or { b.x, b.y, b.w, b.h }
+		if not self.portrait then b:set_bounds(table.unpack(b.landscape)) end
+	end
+	if not self.portrait then
+		self.panels, self.layout = self.landscape_panels, self.landscape_layout
+		self.panel_w, self.title_style = self.landscape_panel_w, self.landscape_title_style
+		return
+	end
+	self.layout = { height = 440, title_y = 12, art_y = 72, art_h = 92,
+		main_y = 192, secondary_y = 312, button_h = 108 }
+		self.title_band = theme.text_band(828, 300)
+	self.panel_w, self.title_style = 384, 4
+	self.panels = {}
+	for i, source in ipairs(self.landscape_panels) do
+		local x, y = 48 + ((i - 1) % 2) * 408, 340 + ((i - 1) // 2) * 464
+		local name = i18n.unit_name(source.kind, Rules.plants[source.kind].name)
+		local label, scale = fit_title(name, self.title_style, 360)
+		self.panels[i] = { kind = source.kind, x = x, y = y, label = label, title_scale = scale,
+			shape = theme.card(x, y, 384, 440) }
+		self.options[i * 2 - 1]:set_bounds(x + 20, y + 192, 344, 112)
+		self.options[i * 2]:set_bounds(x + 20, y + 312, 344, 112)
+	end
+	local h = app.canvas.dh
+	self.list_bottom = h - 300
+	self.scroll_max = math.max(0, math.ceil(#self.panels / 2) * 464 - (self.list_bottom - 340))
+	self.scroll = math.min(self.scroll or 0, self.scroll_max)
+	self.drag = nil
+	self.list_clip = has_clip and clip.rect(828, self.list_bottom - 340) or nil
+	self.back_btn:set_bounds(48, h - 150, 228, 112)
+	self.status_band = theme.text_band(828, 84)
+	self.start_btn:set_bounds(300, h - 150, 540, 112)
 end
 
 function M:frame(app, t)
 	local batch = app.batch
 	local c = theme.colors
 	Common.update(self)
-	Common.frame(self, batch, self.title, self.subtitle)
+	if self.portrait then
+		self.backdrop.draw(batch)
+		self.title_band:draw(batch, 36, 24)
+		text.draw(batch, 5, self.title, 48, 40, 792, 72, c.text_cream, "l")
+		text.draw(batch, 8, self.subtitle, 48, 126, 792, 42, c.text_cream, "l")
+		text.draw(batch, 8, self.required_note or i18n.t "adventure.choose", 48, 216, 792, 96, c.text_cream, "l")
+		if self.list_clip then batch:add(self.list_clip, 36, 340) end
+		batch:layer(1, 0, 0, -(self.scroll or 0))
+	else
+		Common.frame(self, batch, self.title, self.subtitle)
+	end
 	local prompt = self.has_dave_cards and "adventure.dave_choose" or "adventure.choose"
-	text.draw(batch, 2, i18n.t(prompt), 132, 270, 900, 38, c.text_dim, "l")
-	if self.required_note then
+	if not self.portrait then text.draw(batch, 2, i18n.t(prompt), 132, 270, 900, 38, c.text_dim, "l") end
+	if self.required_note and not self.portrait then
 		text.draw(batch, 2, self.required_note, 1032, 270, 754, 38, c.text_dim, "r")
 	end
 	local layout = self.layout
@@ -189,16 +243,46 @@ function M:frame(app, t)
 		end
 	end
 	local status = self.toast or i18n.t("adventure.card_count", self:chosen_count(), Adventure.max_cards)
-	text.draw(batch, 2, status, 360, 848, 1056, 64, c.text_ink, "r")
-	Common.draw_buttons(self, batch, t)
+	if self.portrait then
+		for _, b in ipairs(self.options) do b:draw(batch, t) end
+		batch:layer()
+		if self.list_clip then batch:add(clip.rect()) end
+		self.status_band:draw(batch, 36, app.canvas.dh - 272)
+		text.draw(batch, 4, status, 48, app.canvas.dh - 264, 792, 80, c.text_cream)
+		self.back_btn:draw(batch, t)
+		self.start_btn:draw(batch, t)
+	else
+		text.draw(batch, 2, status, 360, 848, 1056, 64, c.text_ink, "r")
+		Common.draw_buttons(self, batch, t)
+	end
 end
 
 function M:mouse_move(_, x, y)
-	Common.mouse_move(self, x, y)
+	if not self.portrait then return Common.mouse_move(self, x, y) end
+	if self.drag and math.abs(y - self.drag.y) > 24 then
+		self.drag.moved = true
+		self.scroll = math.max(0, math.min(self.scroll_max, self.drag.scroll + self.drag.y - y))
+	end
+	for _, b in ipairs(self.options) do b:mouse_move(x, y >= 340 and y < self.list_bottom and y + self.scroll or -1) end
+	self.back_btn:mouse_move(x, y)
+	self.start_btn:mouse_move(x, y)
 end
 
 function M:mouse_button(_, button, state, x, y)
-	Common.mouse_button(self, button, state, x, y)
+	if not self.portrait then return Common.mouse_button(self, button, state, x, y) end
+	if self.back_btn:mouse_button(button, state, x, y) or self.start_btn:mouse_button(button, state, x, y) then return end
+	if button ~= 0 then return end
+	local inside = y >= 340 and y < self.list_bottom
+	if state == 1 and inside then self.drag = { y = y, scroll = self.scroll } end
+	local allowed = inside and not (self.drag and self.drag.moved)
+	for _, b in ipairs(self.options) do
+		b:mouse_button(button, state, allowed and x or -1, allowed and y + self.scroll or -1)
+	end
+	if state == 0 then self.drag = nil end
+end
+
+function M:mouse_scroll(_, y)
+	if self.portrait then self.scroll = math.max(0, math.min(self.scroll_max, self.scroll - y * 120)) end
 end
 
 function M:key(app, keycode, state)

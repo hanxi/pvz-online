@@ -8,7 +8,7 @@ local Garden = require "src.meta.garden"
 local Achievements = require "src.data.achievements"
 local Common = require "src.scenes.meta_common"
 
-local M = {}
+local M = { portrait_layout = true }
 
 local POT_W, POT_H, GAP = 340, 220, 24
 local GRID_X, GRID_Y = 220, 300
@@ -75,6 +75,17 @@ function M:enter(app)
 		}
 	end
 	Common.back(self, app, "main_menu")
+	self:relayout(app)
+end
+
+function M:relayout(app)
+	Common.relayout(self, app, 800)
+	if self.portrait then
+		for i = 1, 4 do
+			self.buttons[i]:set_bounds(48 + ((i - 1) % 2) * 408,
+				self.view_h - 456 + ((i - 1) // 2) * 124, 384, 112)
+		end
+	end
 end
 
 function M:mouse_move(app, x, y)
@@ -86,7 +97,17 @@ function M:mouse_button(app, button, state, x, y)
 		return
 	end
 	if button == 0 and state == 1 then
-		local index = pot_at(x, y)
+		local index
+		if self.portrait then
+			local col = math.floor((x - 48) / 408)
+			local row = math.floor((y - 272) / 256)
+			if col >= 0 and col < 2 and row >= 0 and row < 3
+				and (x - 48) % 408 < 384 and (y - 272) % 256 < POT_H * 384 / POT_W then
+				index = row * 2 + col + 1
+			end
+		else
+			index = pot_at(x, y)
+		end
 		if index then
 			self.selected = index
 		end
@@ -126,6 +147,11 @@ function M:frame(app, t)
 		local row = math.floor((i - 1) / COLS)
 		local x = GRID_X + col * (POT_W + GAP)
 		local y = GRID_Y + row * (POT_H + GAP)
+		if self.portrait then
+			x, y = 48 + ((i - 1) % 2) * 408, 272 + ((i - 1) // 2) * 256
+			app.batch:layer(384 / POT_W, x, y)
+			x, y = 0, 0
+		end
 		local selected = self.selected == i
 		;(selected and self.pot_sel or self.pot_bg):draw(app.batch, x, y)
 		text.draw(app.batch, 2, ("#%d %s"):format(i, pot.kind or i18n.t "meta.empty"),
@@ -138,9 +164,11 @@ function M:frame(app, t)
 		elseif pot.growth >= Garden.FULL then
 			text.draw(app.batch, 5, i18n.t "garden.full", x + 16, y + 130, POT_W - 32, 40, c.text_ink)
 		end
+		if self.portrait then app.batch:layer() end
 	end
 	if self.toast and self.toast_t > 0 then
-		text.draw(app.batch, 4, self.toast, 0, 930, 1920, 50, c.text_ink)
+		text.draw(app.batch, self.portrait and 8 or 4, self.toast, 0,
+			self.portrait and self.view_h - 312 or 930, self.portrait and 900 or 1920, 50, c.text_ink)
 	end
 	Common.update(self, 1 / 60)
 end

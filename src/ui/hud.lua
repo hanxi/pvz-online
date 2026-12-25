@@ -11,6 +11,7 @@ local Rules = require "src.battle.rules"
 local i18n = require "src.ui.i18n"
 local config = require "src.config"
 local sun_art = require "src.view.sun"
+local Touch = require "src.ui.touch"
 
 local Hud = {}
 Hud.__index = Hud
@@ -35,14 +36,17 @@ local TOP_BAR_H = 138
 local PANEL_R = 22
 local PANEL_TAIL = 26
 local SUN = config.sun_hud
-local FERTILIZER = { x = 1448, y = 22, w = 100, h = 64 }
-local HAMMER = { x = 1438, y = 92, w = 120, h = 38 }
+-- 工具/暂停两排按触达兜底排（src/ui/touch.lua）：1280×720 下 44 逻辑像素 = 66 设计像素，
+-- 两排都取 66 高，并且下沿不能超过最紧的棋盘上沿（屋顶 grid.y=144），否则会抢掉第 1 行格子的点击。
+-- 上排 8..74（命中区 7..75），下排（锤子/金币）78..144，中间留 3px。
+local FERTILIZER = { x = 1448, y = 8, w = 100, h = 66 }
+local HAMMER = { x = 1438, y = 78, w = 120, h = 66 }
 local GOLD = config.money_hud
 -- 铲子/手套在暂停胶囊左侧；卡槽最多 11 张（到 x=1456）不打架。
 -- 图标用 APK 解包的正式切片（assets/fx/shovel、assets/fx/glove），由 battle_00 预载。
-local GLOVE = { x = 1564, y = 22, w = 100, h = 64 }
-local SHOVEL = { x = 1680, y = 22, w = 100, h = 64 }
-local PAUSE = { x = 1796, y = 22, w = 100, h = 64 }
+local GLOVE = { x = 1564, y = 8, w = 100, h = 66 }
+local SHOVEL = { x = 1680, y = 8, w = 100, h = 66 }
+local PAUSE = { x = 1796, y = 8, w = 100, h = 66 }
 local BAR = { x = 1240, y = 1028, w = 380, h = 28 }
 local WAVE = { w = 216, h = 44, dx = 0, dy = -62 }
 -- 玩法美术（太阳/割草机）仍在 assets/fx，进战斗包；卡框与 HUD 其它元素自绘。
@@ -77,6 +81,9 @@ end
 function Hud.new(level)
 	local self = setmetatable({}, Hud)
 	self.level = level
+	-- 触达兜底向下长时，命中区下沿夹在棋盘上沿之上（见 hit_box）
+	local board = level.board
+	self.hit_bottom = (board and (board.top or board.y)) or 155
 	self.iz = level.mode == "iz"
 	self.overlay_alpha = 0
 	self.visuals = {}       -- kind -> { art = id, w, h } / { rig = Rig } / false（确认无外观）
@@ -94,9 +101,9 @@ function Hud.new(level)
 	-- 只留右端圆弧收边，不横跨整条战场（见 PANEL_R 的注释）。
 	local slots = belt_capacity or math.max(6, math.min(10, #(self.deck or {})))
 	self.panel_w = CARD_X + slots * (self.card_w + self.card_gap) - self.card_gap + PANEL_TAIL
-	self.top_bar = theme.chunk(self.panel_w + PANEL_R, TOP_BAR_H, c.header, PANEL_R)
+	self.top_bar = theme.chunk(self.panel_w + PANEL_R, TOP_BAR_H, c.cream_hi, PANEL_R)
 	self.top_glow = quad.quad(self.panel_w - PANEL_R - 16, 10, c.header_hi)
-	self.top_edge = quad.quad(self.panel_w - PANEL_R - 16, 4, c.header_dark)
+	self.top_edge = quad.quad(self.panel_w - PANEL_R - 16, 1, c.border)
 
 	-- 阳光胶囊：奶油底 + 深棕描边 + 黄色太阳
 	self.sun = theme.frame(SUN.x, SUN.y, SUN.w, SUN.h, c.cream, SUN.h / 2)
@@ -132,11 +139,10 @@ function Hud.new(level)
 	end
 
 	-- 种子卡：薄荷圆角卡 + 奶油立绘槽 + 黄色价签胶囊
-	self.card_shadow = theme.chunk(self.card_w + 4, CARD_H + 4, 0x33000000, CARD_R + 2)
-	self.card_rim = theme.chunk(self.card_w + 6, CARD_H + 6, c.ink, CARD_R + 3)
+	self.card_rim = theme.chunk(self.card_w + 2, CARD_H + 2, c.border, CARD_R + 1)
 	self.card_bg = theme.chunk(self.card_w, CARD_H, c.mint_hi, CARD_R)
 	self.card_art = theme.chunk(self.card_inner_w, ART_H, c.cream, 10)
-	self.sel_ring = theme.chunk(self.card_w + 10, CARD_H + 10, c.lime, CARD_R + 5)
+	self.sel_ring = theme.chunk(self.card_w + 10, CARD_H + 10, c.primary, CARD_R + 5)
 	self.cost_rim = theme.chunk(self.card_inner_w + 4, COST_H + 4, c.ink, (COST_H + 4) / 2)
 	self.cost_bg = theme.pill(self.card_inner_w, COST_H, c.yellow)
 	if level.card_slots then
@@ -216,20 +222,47 @@ function Hud:card_visual(kind)
 	return self.visuals[kind]
 end
 
+-- 触达兜底（src/ui/touch.lua）：工具/暂停/金币的命中框是按 1920×1080 设计画布写的，
+-- 1280×720 下 64 设计像素只有 42.7 逻辑像素、38 只有 25.3。命中区统一加到 Touch.min：
+-- 高度不够时向下长，上方紧邻另一排按钮所以不向上长；下沿不能越过棋盘上沿
+-- （limit），否则会抢掉第 1 行格子的点击。画面尺寸不动：这些框在顶栏里排得很紧，
+-- 一起长大会互相压住，也会把第 1 行植物的头顶压暗。
+local function hit_box(box, limit)
+	local m = Touch.min
+	if m <= 0 then
+		return box.x, box.y, box.w, box.h
+	end
+	local w = math.max(box.w, m)
+	local h = math.max(box.h, m)
+	local y = box.y
+	if limit and y + h > limit then
+		y = limit - h
+	end
+	return box.x - (w - box.w) / 2, y, w, h
+end
+
+function Hud:hit_box_of(box)
+	return hit_box(box, self.hit_bottom)
+end
+
+local function in_box(self, box, x, y)
+	local bx, by, bw, bh = self:hit_box_of(box)
+	return x >= bx and x < bx + bw and y >= by and y < by + bh
+end
+
 function Hud:card_at(x, y, world)
 	-- 传送带关：卡位显示的是带上现有的卡，不是固定卡组
 	if world and world.conveyor then
 		for i, kind in ipairs(world.conveyor.items) do
 			local cx = CARD_X + (i - 1) * (self.card_w + self.card_gap)
-			if x >= cx and x < cx + self.card_w and y >= CARD_Y and y < CARD_Y + CARD_H then
+			if in_box(self, { x = cx, y = CARD_Y, w = self.card_w, h = CARD_H }, x, y) then
 				return i, kind
 			end
 		end
 		return nil
 	end
 	for i, card in ipairs(self.cards) do
-		if (not card.lesson or world:card_active(i))
-			and x >= card.x and x < card.x + card.w and y >= card.y and y < card.y + card.h then
+		if (not card.lesson or world:card_active(i)) and in_box(self, card, x, y) then
 			return i, card.kind
 		end
 	end
@@ -264,44 +297,66 @@ function Hud:card_list(world)
 end
 
 function Hud:pause_at(x, y)
-	return x >= PAUSE.x and x < PAUSE.x + PAUSE.w and y >= PAUSE.y and y < PAUSE.y + PAUSE.h
+	return in_box(self, PAUSE, x, y)
 end
 
 function Hud:shovel_at(x, y)
 	if self.iz then
 		return false
 	end
-	return x >= SHOVEL.x and x < SHOVEL.x + SHOVEL.w and y >= SHOVEL.y and y < SHOVEL.y + SHOVEL.h
+	return in_box(self, SHOVEL, x, y)
 end
 
 function Hud:glove_at(x, y)
 	if not self.show_glove then
 		return false
 	end
-	return x >= GLOVE.x and x < GLOVE.x + GLOVE.w and y >= GLOVE.y and y < GLOVE.y + GLOVE.h
+	return in_box(self, GLOVE, x, y)
 end
 
 function Hud:fertilizer_at(x, y)
-	local b = FERTILIZER
-	return self.fertilizer_btn and x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h
+	return self.fertilizer_btn and in_box(self, FERTILIZER, x, y) or false
 end
 
 function Hud:hammer_at(x, y)
-	local b = HAMMER
-	return self.hammer_btn and x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h
+	return self.hammer_btn and in_box(self, HAMMER, x, y) or false
 end
 
 function Hud:gold_at(x, y)
-	local b = GOLD
-	return self.gold_btn and x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h
+	return self.gold_btn and in_box(self, GOLD, x, y) or false
+end
+
+-- 门禁用（tests/touch_targets.lua）：横版 HUD 里所有可点命中框——暂停 + 工具 + 卡。
+function Hud:touch_boxes(world)
+	local out = { { key = "pause", box = PAUSE } }
+	for _, entry in ipairs(self:tool_list(world, true)) do
+		out[#out + 1] = { key = entry.key, box = entry.box }
+	end
+	for i, card in ipairs(self:card_list(world) or {}) do
+		out[#out + 1] = { key = "card" .. i, box = card }
+	end
+	return out
+end
+
+-- 两种布局共用工具的可用性和命令入口；竖版只改变命中框。
+function Hud:tool_list(world, potential)
+	local out = {}
+	local function add(key, box, icon, label, present)
+		if present then out[#out + 1] = { key = key, box = box, icon = icon, label = label } end
+	end
+	add("shovel", SHOVEL, "fx_shovel", nil, not self.iz)
+	add("glove", GLOVE, "fx_glove", nil, self.show_glove)
+	add("fertilizer", FERTILIZER, nil, "battle.fertilizer", self.fertilizer_btn)
+	add("hammer", HAMMER, nil, "battle.hammer", self.hammer_btn)
+	add("gold_coffee", GOLD, nil, "battle.gold_money", self.gold_btn and (potential or world.gold_tool))
+	return out
 end
 
 -- 顶栏底色：底板只覆盖阳光胶囊与卡槽（APK 的种子槽是 804×88 的圆角木板）。
 -- 世界实体要比这一层更上：原版僵尸头会压过种子槽，见 src/scenes/battle.lua。
 function Hud:draw_band(batch)
 	self.top_bar:draw(batch, -PANEL_R, 0)
-	batch:add(self.top_glow, 0, 2)
-	batch:add(self.top_edge, 0, TOP_BAR_H - 4)
+	batch:add(self.top_edge, 0, TOP_BAR_H - 1)
 end
 
 -- 阳光/卡片/暂停：画在世界实体之下（原版僵尸在 HUD 上层），棋盘上的
@@ -371,8 +426,7 @@ function Hud:draw_top(batch, world, scene)
 		if selected then
 			self.sel_ring:draw(batch, x - 5, y - 5)
 		end
-		self.card_shadow:draw(batch, x + 3, y + 5)
-		self.card_rim:draw(batch, x - 3, y - 3)
+		self.card_rim:draw(batch, x - 1, y - 1)
 		self.card_bg:draw(batch, x, y)
 		self.card_art:draw(batch, x + ART_X, y + ART_Y)
 

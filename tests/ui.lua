@@ -613,6 +613,24 @@ do
 	local long = string.rep("僵尸来了。", 30)
 	local many = Tips.pages(long, 40)
 	check("长文自动分多页", #many > 1, tostring(#many))
+
+	-- 切点必须落在完整 UTF-8 字符上：按字节硬切会把中文截成半个字符。
+	local mixed = "僵尸来了！Sun 25. 向日葵；继续防守。"
+	for _, budget in ipairs { 4, 7, 11, 20, 40 } do
+		local chunks = Tips.pages(mixed, budget)
+		local broken = 0
+		for _, page in ipairs(chunks) do
+			if utf8.len(page) == nil then broken = broken + 1 end
+		end
+		check("tips 分页不切断 UTF-8 字符 " .. budget, #chunks > 0 and broken == 0, tostring(broken))
+	end
+	local joined = table.concat(many, ""):gsub("\n", "")
+	check("tips 分页不丢字", joined == long, joined:sub(1, 40))
+	local oversize_utf8 = 0
+	for _, page in ipairs(Tips.pages(mixed, 11)) do
+		if #page > 11 then oversize_utf8 = oversize_utf8 + 1 end
+	end
+	check("tips 仍守住字节预算", oversize_utf8 == 0, tostring(oversize_utf8))
 end
 
 -- 顶栏卡牌冷却遮罩：按已充能进度从底部往上长（cd 是剩余时间）。

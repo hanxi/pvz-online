@@ -695,6 +695,147 @@ if rigs.SuperPogoZombie then
 	check("瓜跳断杆后改用步行状态", actor.state == "walk2")
 end
 
+do
+	local H = require "tests.lib.harness"
+	local Projection = require "src.view.battle_projection"
+	local world = H.world { scene = "Roof" }
+	local pea = world:place_preplant { id = "PeaShooter", col = 2, row = 2 }
+	local flower = world:place_preplant { id = "SunFlower", col = 6, row = 1 }
+	local zombie = world:spawn_zombie("NormalZombie", 2)
+	zombie.x = world.board:col_center(3)
+	zombie.big_jump_height = 0.2
+	local projected = require("src.view.actors").new({ cell_h = world.board.ch })
+	projected:update(world, 0)
+	local p = Projection.new(world.board, { x = 36, y = 284, w = 828, h = 1180 })
+	local poses = {}
+	local function capture_pose(entity, actor)
+		actor.rig.draw = function(_, _, x, y, scale)
+			poses[#poses + 1] = { id = entity.id, x = x, y = y, scale = scale }
+		end
+	end
+	capture_pose(pea, projected.plants[pea.id])
+	capture_pose(flower, projected.plants[flower.id])
+	capture_pose(zombie, projected.zombies[zombie.id])
+	local hash = world:hash()
+	projected:draw_projected(batch, world, p)
+	check("竖版按地面深度混排植物与僵尸", #poses == 3 and poses[1].id == flower.id
+		and poses[2].id == zombie.id and poses[3].id == pea.id)
+	local x, y = p:foot(pea.x, pea.y)
+	check("竖版植物使用脚底投影且保持直立缩放", math.abs(poses[3].x - x) < 1e-6
+		and math.abs(poses[3].y - y) < 1e-6 and poses[3].scale > 0)
+	local zx, zy = p:foot(zombie.x, world.board:zombie_shadow_y(zombie),
+		zombie.big_jump_height * world.board.ch / world.board:unity_row_height())
+	check("竖版僵尸腾空高度沿屏幕向上", math.abs(poses[2].x - zx) < 1e-6 and math.abs(poses[2].y - zy) < 1e-6)
+	check("投影绘制不改 World 状态或共享几何", world:hash() == hash and world.board == p.board)
+	local first = projected:ghost("PeaShooter", false, 90)
+	local resized = projected:ghost("PeaShooter", false, 180)
+	check("切换布局后预览按新尺寸重建", first ~= resized and resized.height == 180)
+	local live = projected.plants[pea.id].rig
+	live.time, live.hidden_parts = 0.25, { [2] = true }
+	local old_unit = live.unit
+	projected:resize(world.board.ch * 1.25)
+	check("换场景格距保留动画和部件显隐", projected.plants[pea.id].rig == live and live.time == 0.25
+		and live.hidden_parts[2] and math.abs(live.unit / old_unit - 1.25) < 1e-6)
+	check("调整呈现单位仍不改世界哈希", world:hash() == hash)
+end
+
+-- 方向匹配美术接入点：注册后竖版画正式方向图，不再走侧视骨架占位。
+do
+	local H = require "tests.lib.harness"
+	local Facing = require "src.view.facing"
+	local Projection = require "src.view.battle_projection"
+	local stub = package.loaded["src.view.sprites"]
+	stub.size = stub.size or function() return 100, 100 end
+	local world = H.world { scene = "Day" }
+	local pea = world:place_preplant { id = "PeaShooter", col = 2, row = 2 }
+	local zombie = world:spawn_zombie("NormalZombie", 2)
+	local actors = require("src.view.actors").new({ cell_h = world.board.ch })
+	actors:update(world, 0)
+	local p = Projection.new(world.board, { x = 36, y = 284, w = 828, h = 1180 })
+	local hash = world:hash()
+	actors:draw_projected(batch, world, p)
+	check("未注册方向美术时标记为占位", actors.facing_placeholder == true)
+
+	local rig_draws = 0
+	for _, actor in pairs(actors.plants) do
+		if actor.rig then actor.rig.draw = function() rig_draws = rig_draws + 1 end end
+	end
+	for _, actor in pairs(actors.zombies) do
+		if actor.rig then actor.rig.draw = function() rig_draws = rig_draws + 1 end end
+	end
+	check("方向美术拒绝非法朝向", Facing.register("PeaShooter", "left", "art_x") == false)
+	check("方向美术注册成功", Facing.register("PeaShooter", "up", "art_pea_up")
+		and Facing.register("NormalZombie", "down", "art_zombie_down"))
+	check("方向美术按朝向取图", Facing.art("PeaShooter", "up") == "art_pea_up"
+		and Facing.art("PeaShooter", "down") == nil and Facing.art("NormalZombie", "down") == "art_zombie_down")
+	actors:draw_projected(batch, world, p)
+	check("注册后不再标记占位", actors.facing_placeholder == false)
+	check("注册后不再画侧视骨架", rig_draws == 0, rig_draws)
+	check("方向美术绘制不改世界", world:hash() == hash and pea ~= nil and zombie ~= nil)
+	Facing.clear()
+	actors:draw_projected(batch, world, p)
+	check("清空注册后回到占位", actors.facing_placeholder == true)
+end
+
+-- 方向美术必须真的随图集打出来：映射里的精灵名在 gen/data/atlas.lua 里都要有战斗包归属，
+-- 否则竖版会静默退回侧视占位（facing_placeholder 永远为 true）。
+do
+	local Facing = require "src.view.facing"
+	local ok_art, art = pcall(require, "src.data.facing")
+	local ok_atlas, atlas = pcall(require, "gen.data.atlas")
+	check("方向美术映射与图集可加载", ok_art and type(art) == "table" and ok_atlas and type(atlas) == "table")
+	local total, missing = 0, {}
+	for kind, dirs in pairs(art or {}) do
+		for facing, sprite in pairs(dirs) do
+			total = total + 1
+			local entry = atlas and atlas[sprite]
+			if type(entry) ~= "table" or type(entry.bundle) ~= "string" or not entry.bundle:match("^battle")
+					or (entry.w or 0) <= 0 or (entry.h or 0) <= 0 then
+				missing[#missing + 1] = ("%s/%s=%s"):format(kind, facing, tostring(sprite))
+			end
+		end
+	end
+	check("方向美术精灵都进了战斗图集包", total > 0 and #missing == 0, table.concat(missing, ", "))
+	Facing.clear()
+	check("方向美术装载条数与映射一致", Facing.load() == total, total)
+	Facing.clear()
+end
+
+-- 方向图只画完整形态：掉防具、死亡时必须退回骨架，静态图不能盖掉状态信息。
+do
+	local H = require "tests.lib.harness"
+	local Facing = require "src.view.facing"
+	local Projection = require "src.view.battle_projection"
+	local stub = package.loaded["src.view.sprites"]
+	stub.size = stub.size or function() return 100, 100 end
+	local world = H.world { scene = "Day" }
+	local cone = world:spawn_zombie("ConeZombie", 2)
+	local actors = require("src.view.actors").new({ cell_h = world.board.ch })
+	actors:update(world, 0)
+	local p = Projection.new(world.board, { x = 36, y = 284, w = 828, h = 1180 })
+	local rig_draws = 0
+	local function count_rigs()
+		rig_draws = 0
+		for _, actor in pairs(actors.zombies) do
+			if actor.rig then actor.rig.draw = function() rig_draws = rig_draws + 1 end end
+		end
+	end
+	Facing.register("ConeZombie", "down", "art_cone_down")
+	count_rigs()
+	actors:draw_projected(batch, world, p)
+	check("护具完好时僵尸走方向图", rig_draws == 0 and cone.armor_hp > 0, rig_draws)
+	cone.armor_hp = 0
+	count_rigs()
+	actors:draw_projected(batch, world, p)
+	check("护具被打掉后退回骨架", rig_draws > 0, rig_draws)
+	cone.armor_hp = 370
+	cone.state = "die"
+	count_rigs()
+	actors:draw_projected(batch, world, p)
+	check("死亡时退回骨架", rig_draws > 0, rig_draws)
+	Facing.clear()
+end
+
 print("")
 if failures > 0 then
 	print(("FAILED: %d"):format(failures))

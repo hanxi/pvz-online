@@ -323,7 +323,7 @@ async function writeWebAppManifest() {
     start_url: './',
     scope: './',
     display: 'fullscreen',
-    orientation: 'landscape',
+    orientation: 'any',
     background_color: '#0a1a0a',
     theme_color: '#0a1a0a',
     icons,

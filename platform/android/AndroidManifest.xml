@@ -7,7 +7,7 @@
         android:extractNativeLibs="true"
         android:theme="@style/PvzGame">
         <activity android:name=".GameActivity" android:exported="true"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="unspecified"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|density|screenLayout|uiMode">
             <meta-data android:name="android.app.lib_name" android:value="soluna_android" />
             <intent-filter>

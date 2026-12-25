@@ -25,41 +25,46 @@ end
 
 -- 色板（十六进制取自参考图）。文字颜色单独给 text.draw 的覆盖参数（大写、无 #）。
 M.colors = {
-	ink = 0xff4a2412,        -- 深可可棕：文字、描边
-	ink_dark = 0xff3a1b0c,
-	ink_soft = 0x994a2412,
+	ink = 0xff2e3b2e,        -- 深墨绿保证文字对比度，浅边线只用于分组。
+	ink_dark = 0xff243024,
+	ink_soft = 0x332e3b2e,
+	border = 0xff9eb67c,
+	primary = 0xff397a4c,
+	primary_hi = 0xff468c59,
+	primary_lo = 0xff2d633d,
+	text_light = "FFFFFF",
 
-	header = 0xff5a2f12,     -- 全宽导航带；也当进度条轨道（lime 压它 7.3:1）
-	header_dark = 0xff3a1b0c,
-	header_hi = 0xff7a4522,
-	slate = 0xff5a5e7a,      -- 页脚：原来的 #6e7290 压奶油字只有 4.07:1，调深到 5.5:1
+	header = 0xff2e3b2e,     -- 全宽导航带；也当进度条轨道（lime 压它 7.3:1）
+	header_dark = 0xff243024,
+	header_hi = 0xff2e3b2e,
+	slate = 0xff2e3b2e,      -- 页脚：原来的 #6e7290 压奶油字只有 4.07:1，调深到 5.5:1
 
-	cream = 0xfff6efd2,      -- 文章/内容卡
-	cream_hi = 0xfffbf6e4,
+	cream = 0xfff0e6be,      -- 暖米黄与浅草绿代替大块白面板，保持草坪氛围。
+	cream_hi = 0xffe7edc3,
 	mint = 0xffdceab4,       -- 薄荷卡（关卡/列表行）
-	mint_hi = 0xffe9f2c9,
-	mint_lo = 0xffc8db9a,
+	mint_hi = 0xffd5e6aa,
+	mint_lo = 0xffc0d697,
 
-	lime = 0xffa8e22f,       -- 主色：按钮、高亮
-	lime_hi = 0xffbdf04d,
-	lime_lo = 0xff8cc81f,
-	yellow = 0xffffd84a,
+	lime = 0xffb5d9a8,       -- 主色：按钮、高亮
+	lime_hi = 0xffc8e4bd,
+	lime_lo = 0xff9cc58d,
+	yellow = 0xfff2c94c,
 	yellow_hi = 0xffffe370,
 	peach = 0xfff6c09c,      -- 提示卡 / 次要动作（退出类按钮）
 	peach_hi = 0xfff9d0b3,
 	peach_lo = 0xffe8ac82,
 	sun = 0xffffd400,
 
-	grass = 0xff1fa818,      -- 背景草坪
+	grass = 0xff1fa818,      -- 保留绿色草坪背景，扁平化只调整控件与内容面板。
 	grass_dark = 0xff1a9512,
 	board = 0xff1f8f19,      -- 草坪预览格
 	board_alt = 0xff178113,
 	board_edge = 0xff0f5c0c,
 
 	text_cream = "F6EFD2",
-	text_ink = "4A2412",
-	text_dim = "7A4A26",
-	text_lime = "A8E22F",
+	text_ink = "2E3B2E",
+	text_dim = "55634F",
+	text_lime = "F6EFD2",
 	text_yellow = "FFD84A",
 }
 
@@ -69,9 +74,9 @@ M.FOOTER_H = 64
 -- 圆角规格：胶囊一律取 h/2，卡片/面板用固定值，调用点不要再各写各的。
 M.RADIUS = {
 	tag = 10,        -- 价签、小徽标
-	card_sm = 18,    -- 种子卡、关卡卡
-	card = 24,       -- 文章/内容卡
-	panel = 30,      -- 大面板、加载卡
+	card_sm = 12,    -- 种子卡、关卡卡
+	card = 16,       -- 文章/内容卡
+	panel = 20,      -- 大面板、加载卡
 }
 
 -- 圆角矩形（chunk/pill/frame/card/bar/panel/board/footer 都走这里）：
@@ -327,6 +332,14 @@ end
 -- chunk(w, h, color, radius [, opts])；opts.rim/opts.rim_color 时是同网格描边
 M.chunk = round_rect
 
+-- 文字直接压在草坪背景上时垫的半透明深色带。
+-- 草地本身太亮：浅字压草绿只有 2.7:1、深墨字压草绿只有 3.8:1，都到不了 4.5:1，
+-- 所以画在草坪上的标题/提示/状态行都要先垫这条带子（带内浅字约 6.5:1）。
+M.TEXT_BAND = 0x99243024
+function M.text_band(w, h)
+        return round_rect(w, h, M.TEXT_BAND, 12)
+end
+
 -- 胶囊：半径固定取一半高度
 function M.pill(w, h, color)
 	return round_rect(w, h, color, h / 2)
@@ -338,8 +351,8 @@ end
 -- （原来的 2px 白色高光条已删：在深色底上就是一道白横线，见文件头。）
 function M.frame(x, y, w, h, fill, radius, opts)
 	opts = opts or {}
-	local rim = opts.rim or 3
-	local rim_color = opts.rim_color or M.colors.ink
+	local rim = opts.rim or 1
+	local rim_color = opts.rim_color or M.colors.border
 	local body = round_rect(w + rim * 2, h + rim * 2, fill, (radius or 12) + rim, {
 		rim = rim,
 		rim_color = rim_color,
@@ -401,7 +414,7 @@ end
 -- 每格向右/下各多 1px：相邻格的边界同样有 ≤1/256px 的亚像素缝（非整数缩放下
 -- 会露出清屏色，看起来是一道横线/竖线），多出来的 1px 被后画的隔壁格盖住。
 function M.backdrop()
-	local w, h = config.design.w, config.design.h
+	local w, h = screen.design_w or config.design.w, screen.design_h or config.design.h
 	local cols, rows = 9, 5
 	local cw = math.ceil(w / cols)
 	local ch = math.ceil(h / rows)
@@ -436,7 +449,7 @@ function M.full_width_band(h, color)
 		if padding ~= new_padding then
 			padding = new_padding
 			-- 留边是设计坐标里的浮点数（ox / scale），quad 的宽高必须是整数
-			band = quad.quad(math.ceil(config.design.w + 2 * padding), h, color)
+			band = quad.quad(math.ceil((screen.design_w or config.design.w) + 2 * padding), h, color)
 		end
 		batch:add(band, -padding, y)
 	end
@@ -447,13 +460,11 @@ end
 function M.card(x, y, w, h, fill, radius)
 	local c = M.colors
 	radius = radius or M.RADIUS.card
-	local shadow = round_rect(w + 6, h + 6, 0x40000000, radius + 4)
-	local body = round_rect(w + 6, h + 6, fill or c.cream, radius + 3,
-		{ rim = 3, rim_color = c.ink })
+	local body = round_rect(w + 2, h + 2, fill or c.cream_hi, radius + 1,
+		{ rim = 1, rim_color = c.border })
 	return {
 		draw = function(batch)
-			shadow:draw(batch, x + 7, y + 9)
-			body:draw(batch, x - 3, y - 3)
+			body:draw(batch, x - 1, y - 1)
 		end,
 	}
 end
@@ -462,13 +473,11 @@ end
 function M.panel(x, y, w, h, fill, radius)
 	local c = M.colors
 	radius = radius or M.RADIUS.card_sm
-	local shadow = round_rect(w + 6, h + 6, 0x40000000, radius + 4)
-	local body = round_rect(w + 6, h + 6, fill or c.header, radius + 3,
-		{ rim = 3, rim_color = c.ink_dark })
+	local body = round_rect(w + 2, h + 2, fill or c.header, radius + 1,
+		{ rim = 1, rim_color = c.border })
 	return {
 		draw = function(batch)
-			shadow:draw(batch, x + 7, y + 9)
-			body:draw(batch, x - 3, y - 3)
+			body:draw(batch, x - 1, y - 1)
 		end,
 	}
 end
@@ -477,14 +486,12 @@ end
 function M.header(h)
 	h = h or M.HEADER_H
 	local band = M.full_width_band(h, M.colors.header)
-	local glow = M.full_width_band(10, M.colors.header_hi)
-	local edge = M.full_width_band(4, M.colors.header_dark)
+	local edge = M.full_width_band(1, M.colors.header_dark)
 	return {
 		h = h,
 		draw = function(batch)
 			band(batch, 0)
-			glow(batch, 0)
-			edge(batch, h - 4)
+			edge(batch, h - 1)
 		end,
 	}
 end
@@ -492,7 +499,7 @@ end
 -- 页脚带：石板灰紫 + 顶部描边 + 左侧青柠短杠。
 function M.footer()
 	local h = M.FOOTER_H
-	local y = config.design.h - h
+	local y = (screen.design_h or config.design.h) - h
 	local band = M.full_width_band(h, M.colors.slate)
 	local edge = M.full_width_band(3, M.colors.ink_dark)
 	local dash = round_rect(40, 6, M.colors.lime, 3)

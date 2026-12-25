@@ -258,6 +258,12 @@ do
 	assets.check = function(path) return present[path] == true end
 	assets.reset()
 
+	local night_roof = assets.level_need(nil, { kind = "level", sceneKey = "NightRoof", usePlant = { "PeaShooter" }, maxWave = 1 })
+	local has_roof_art = false
+	for _, name in ipairs(night_roof and night_roof.bundles or {}) do
+		has_roof_art = has_roof_art or name == stream.scenes.Travel_roof_night
+	end
+	check("NightRoof 美术别名预载实际背景包", has_roof_art)
 	local need = assets.level_need(1018)
 	check("level_need 拿到本关需求", need ~= nil and #need.files > 0,
 		need and tostring(#need.files) or "nil")

@@ -17,6 +17,17 @@ function M.is_web()
 	return M.platform == "wasm"
 end
 
+-- 布局与系统方向分离；Web 通过日志桥请求，Android 复用上游 URL 分发。
+function M.display_mode(mode)
+	if mode ~= "landscape" and mode ~= "portrait" then return false end
+	if M.is_web() then
+		print("[DISPLAY-MODE] " .. mode)
+	elseif M.platform == "android" then
+		return M.open_url("pvz-display://" .. mode)
+	end
+	return true
+end
+
 -- 发出退出动作。返回值只表示「动作已发出」，不保证浏览器真的关掉了页面。
 function M.quit()
 	if M.is_web() then

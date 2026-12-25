@@ -3,6 +3,7 @@
 -- 宁可是张不动的图，也不要在草坪上隐形（见 AGENTS.md「实体在关卡里隐形」）。
 local rig = require "src.view.rig"
 local sprites = require "src.view.sprites"
+local Facing = require "src.view.facing"
 local pq_stream = require "src.view.pq_stream"
 local rigs = require "gen.rigs"
 local config = require "src.config"
@@ -87,6 +88,26 @@ function M.new(opts)
 	}, Actors)
 end
 
+-- 换位面时只调整实例单位，保留动画时钟、断臂和换形状态，不重建 World。
+function Actors:resize(cell_h)
+	local scale = cell_h / BASE_CELL_H
+	if scale == self.cell_scale then return end
+	self.cell_scale = scale
+	self.plant_h, self.zombie_h = PLANT_HEIGHT * scale, ZOMBIE_HEIGHT * scale
+	self.ghosts, self.crushed = {}, {}
+	for _, actor in pairs(self.plants) do
+		local meta = rigs[actor.rig.key]
+		if meta and meta.height and meta.height > 0 then
+			actor.height = self:height_for(actor.kind, actor.entity.layer)
+			actor.rig.unit = actor.height / meta.height
+		end
+	end
+	for _, actor in pairs(self.zombies) do
+		local meta = rigs[actor.rig.key]
+		if meta and meta.height and meta.height > 0 then actor.rig.unit = self.zombie_h / meta.height end
+	end
+end
+
 -- 外观判定（带缓存）：骨骼优先；没有骨骼但图集里有立绘就用立绘。
 -- 注意：rigs 里有条目不等于骨架数据已载入（流式包还没到时 rig.new 会失败），
 -- 所以即使走骨骼也把立绘一起记下来当兜底，避免“有骨架但本帧画不出来”。
@@ -128,6 +149,43 @@ local function draw_portrait(batch, look, x, y, height, brightness)
 	batch:layer(s, x - look.w * s / 2, y - look.h * s)
 	batch:add(sprite, 0, 0)
 	batch:layer()
+end
+
+-- 方向匹配美术的外观：图集里没有这张图就返回 nil，继续走侧视占位。
+local function facing_look(art)
+	if not art then
+		return nil
+	end
+	local id = sprites.get(art)
+	if not id then
+		return nil
+	end
+	local w, h = sprites.size(art)
+	if w <= 0 or h <= 0 then
+		return nil
+	end
+	return { sprite = id, w = w, h = h }
+end
+
+-- 方向图只画「完整形态」：死亡、掉臂、掉防具/道具、撑杆用掉之后要露出状态变化，
+-- 这些时刻继续走骨架，避免静态方向图把状态信息盖掉。
+local function facing_intact(zombie)
+	if zombie.state == "die" or zombie.lose_hand or zombie.machine_type then
+		return false
+	end
+	if zombie.vaulted or zombie.vault_blocked then
+		return false
+	end
+	local def = Rules.zombies[zombie.kind]
+	if def then
+		if (def.armor1 or 0) > 0 and (zombie.armor_hp or 0) <= 0 then
+			return false
+		end
+		if (def.armor2 or 0) > 0 and (zombie.armor2_hp or 0) <= 0 then
+			return false
+		end
+	end
+	return true
 end
 
 local function make_rig(kind, height)
@@ -639,13 +697,15 @@ local function production_brightness(plant, time)
 end
 
 -- 种植：原版种下去就是满尺寸的植株，没有上浮/破土；泥土由 battle 的崩土颗粒负责。
-function Actors:draw_plants(batch, world, placeholder, cw)
-	for _, remnant in ipairs(self.crushed) do
+function Actors:draw_plants(batch, world, placeholder, cw, projection, skip_remnants)
+	local draw_scale = projection and math.min(projection.cw, projection.ch) * 0.76 / self.plant_h or nil
+	for _, remnant in ipairs(not skip_remnants and self.crushed or {}) do
 		local stream = pq_stream.sprite(remnant.art, { cos_angle = 1, scale_x = 1, scale_y = CRUSH_HEIGHT })
 		if stream then
-			local y = world.board:screen_y(remnant.x, remnant.y)
-			local s = remnant.scale
-			batch:layer(s, remnant.x - remnant.w * s / 2, y - remnant.h * s * CRUSH_HEIGHT)
+			local x, y = remnant.x, world.board:screen_y(remnant.x, remnant.y)
+			if projection then x, y = projection:foot(remnant.x, remnant.y) end
+			local s = remnant.scale * (draw_scale or 1)
+			batch:layer(s, x - remnant.w * s / 2, y - remnant.h * s * CRUSH_HEIGHT)
 			batch:add(stream, 0, 0)
 			batch:layer()
 		end
@@ -657,32 +717,44 @@ function Actors:draw_plants(batch, world, placeholder, cw)
 			x, y = dense_position(plant, cw)
 		end
 		local flight = plant.squash_flight
+		local lift = 0
 		if flight then
 			local air_age = world.time - plant.squash_started - Rules.squash.look - Rules.squash.takeoff
 			local t = math.max(0, math.min(1, air_age / flight.duration))
 			local eased = t < 0.5 and 2 * t * t or 1 - 2 * (1 - t) ^ 2
 			local pop_age = world.time - plant.squash_started - Rules.squash.look - Rules.squash.pop
-			local lift = 1.75 * cw / 1.35 * eased * (1 - math.max(0, math.min(1, pop_age / Rules.squash.hit)))
+			lift = 1.75 * cw / 1.35 * eased * (1 - math.max(0, math.min(1, pop_age / Rules.squash.hit)))
 			x = x + (flight.x - x) * eased
-			y = y + (flight.y - y) * eased - lift
+			y = y + (flight.y - y) * eased
 		end
-		y = world.board:screen_y(x, y)
+		if projection then
+			x, y = projection:foot(x, y, lift)
+		else
+			y = world.board:screen_y(x, y - lift)
+		end
 		local brightness = production_brightness(plant, world.time)
-		if actor then
+		-- 竖版方向匹配美术（植物朝上）：落点、密植、腾空都走上面同一套口径，只换外观。
+		-- 高度跟骨架同源（睡莲/花盆按 height_for 的原始比例），否则横竖版大小不一致。
+		local height = self:height_for(plant.kind, plant.layer) * (draw_scale or 1)
+		local facing = projection and facing_look(Facing.art(plant.kind, "up")) or nil
+		if facing then
+			draw_portrait(batch, facing, x, y, height, brightness)
+		elseif actor then
 			actor.rig.brightness = brightness
-			actor.rig:draw(batch, x, y)
+			actor.rig:draw(batch, x, y, draw_scale)
 		else
 			local look = self:appearance(plant.kind)
 			if look and look.sprite then
-				draw_portrait(batch, look, x, y, self.plant_h, brightness)
+				draw_portrait(batch, look, x, y, height, brightness)
 			elseif placeholder then
 				-- 真缺美术的实体（aliases.json 里记的 known gap）至少画个占位，
 				-- 否则玩家花了阳光却看不到自己种了什么。
-				placeholder(batch, plant, y)
+				placeholder(batch, plant, y, x)
 			end
 		end
 		if plant.lily_crop then
-			draw_portrait(batch, self:appearance(plant.lily_crop), plant.x + 0.22 * cw, y - 1, 0.19 * self.plant_h)
+			draw_portrait(batch, self:appearance(plant.lily_crop), projection and x + 0.22 * projection.cw or plant.x + 0.22 * cw,
+				y - 1, 0.19 * self.plant_h * (draw_scale or 1))
 		end
 	end
 end
@@ -695,70 +767,126 @@ local function zombie_sort(a, b)
 	return a.row < b.row
 end
 
-function Actors:draw_zombies(batch, world)
+function Actors:draw_zombies(batch, world, projection)
+	local draw_scale = projection and math.min(projection.cw, projection.ch) * 1.04 / self.zombie_h or nil
 	local list = {}
 	for _, zombie in ipairs(world.zombies) do
 		list[#list + 1] = zombie
 	end
-	table.sort(list, zombie_sort)
+	table.sort(list, projection and function(a, b)
+		if a.x == b.x then return a.id < b.id end
+		return a.x > b.x
+	end or zombie_sort)
 	for _, zombie in ipairs(list) do
 		if zombie.bungi_timer and zombie.bungi_timer > 1.5 then
 			goto continue
 		end
 		local actor = self.zombies[zombie.id]
 		local board = world.board
-		local foot = board:screen_y(zombie.x, board:zombie_shadow_y(zombie))
+		local height = 0
 		if zombie.state ~= "die" and zombie.big_jump_height then
-			foot = foot - zombie.big_jump_height * board.ch / board:unity_row_height()
+			height = zombie.big_jump_height * board.ch / board:unity_row_height()
 		elseif zombie.state == "thrown" then
-			foot = foot - zombie.imp_height * board.ch / board:unity_row_height()
+			height = zombie.imp_height * board.ch / board:unity_row_height()
 		elseif zombie.state ~= "die" and zombie.squash_launch_height then
-			foot = foot - zombie.squash_launch_height * board.cw / 1.35
+			height = zombie.squash_launch_height * board.cw / 1.35
 		end
-		if actor then
+		local x, foot = zombie.x, board:screen_y(zombie.x, board:zombie_shadow_y(zombie)) - height
+		if projection then x, foot = projection:foot(zombie.x, board:zombie_shadow_y(zombie), height) end
+		-- 飞行僵尸抬高一点，和地面单位拉开层次。
+		local zy = foot - (zombie.flying and 26 * self.cell_scale * (draw_scale or 1) or 0)
+		-- 竖版方向匹配美术（僵尸朝下）：只在形态与方向图一致时替换，
+		-- 死亡、掉臂、掉防具/道具后仍走骨架，免得静态图盖掉状态信息。
+		local facing = projection and facing_intact(zombie) and facing_look(Facing.art(zombie.kind, "down")) or nil
+		if facing then
+			draw_portrait(batch, facing, x, zy, self.zombie_h * (draw_scale or 1))
+		elseif actor then
 			-- 魅惑后的僵尸向右走，骨架默认朝左，这里强制镜像。
 			local flip = zombie.charmed and true or zombie.flip
-			-- 飞行僵尸抬高一点，和地面单位拉开层次。
-			local zy = foot - (zombie.flying and 26 * self.cell_scale or 0)
 			if FLIP_TEST == 1 then
 				flip = true
 			elseif FLIP_TEST == 2 then
 				flip = (zombie.id % 2 == 0)
 			elseif FLIP_TEST == 3 then
 				-- 同一姿态并排画两遍：左正常、右镜像，用于直接比像素（texquad vs perspective_quad）
-				actor.rig:draw(batch, zombie.x - 90, zy, nil, false, actor.anchor)
-				actor.rig:draw(batch, zombie.x + 90, zy, nil, true, actor.anchor)
+				actor.rig:draw(batch, x - 90, zy, draw_scale, false, actor.anchor)
+				actor.rig:draw(batch, x + 90, zy, draw_scale, true, actor.anchor)
 			else
-				actor.rig:draw(batch, zombie.x, zy, nil, flip, actor.anchor)
+				actor.rig:draw(batch, x, zy, draw_scale, flip, actor.anchor)
 			end
 		else
 			-- 立绘兜底不处理镜像：客户端僵尸立绘本身朝左，与 walk 默认朝向一致
-			draw_portrait(batch, self:appearance(zombie.kind), zombie.x, foot, self.zombie_h)
+			draw_portrait(batch, self:appearance(zombie.kind), x, foot, self.zombie_h * (draw_scale or 1))
 		end
 		::continue::
 	end
 end
 
+-- 竖版按地面深度混排两类实体，仍复用同一套密植、腾空、换形和缺图兜底。
+-- 只构造只读的绘制列表，绝不临时改写 World 实体坐标或真实植物/僵尸数组。
+function Actors:draw_projected(batch, world, projection, placeholder)
+	local list = {}
+	for i, plant in ipairs(world.plants) do list[#list + 1] = { entity = plant, plant = true, order = i } end
+	for i, zombie in ipairs(world.zombies) do list[#list + 1] = { entity = zombie, order = #world.plants + i } end
+	table.sort(list, function(a, b)
+		if a.entity.x ~= b.entity.x then return a.entity.x > b.entity.x end
+		if a.entity.row ~= b.entity.row then return a.entity.row < b.entity.row end
+		return a.order < b.order
+	end)
+	local drawing = { board = world.board, time = world.time, plants = {}, zombies = {} }
+	self:draw_plants(batch, drawing, placeholder, world.board.cw, projection)
+	-- 方向匹配美术（植物朝上、僵尸朝下）在 draw_plants / draw_zombies 里按同一套落点口径替换外观；
+	-- 没有方向图的实体仍走侧视骨架占位，facing_placeholder 供验收判断「朝向是否已是成品」。
+	local missing = false
+	for _, item in ipairs(list) do
+		local entity = item.entity
+		if not Facing.art(entity.kind, item.plant and "up" or "down") then
+			missing = true
+		end
+		if item.plant then
+			drawing.plants[1], drawing.zombies[1] = entity, nil
+			self:draw_plants(batch, drawing, placeholder, world.board.cw, projection, true)
+		else
+			drawing.plants[1], drawing.zombies[1] = nil, entity
+			self:draw_zombies(batch, drawing, projection)
+		end
+	end
+	self.facing_placeholder = missing
+end
+
 -- 选卡预览：返回这个实体的静态外观（骨架取 idle/walk 首帧），供场景跟随鼠标画落点。
 -- 与场上实体同一套高度/脚底口径，预览里的尺寸就是真正种下去/放下去的尺寸。
-function Actors:ghost(kind, zombie, height)
+-- 竖版传 facing = true：预览与种下去的外观一致，都用方向匹配美术。
+function Actors:ghost(kind, zombie, height, facing)
+	local h = height
+	if not h then
+		local def = not zombie and Rules.plants[kind]
+		h = zombie and self.zombie_h or self:height_for(kind, def and def.layer)
+	end
 	local got = self.ghosts[kind]
+	if got ~= nil and (got == false or got.height ~= h or got.zombie ~= zombie or got.facing ~= facing) then
+		got = nil
+	end
 	if got == nil then
-		local h = height or (zombie and self.zombie_h or self.plant_h)
-		local r = make_rig(kind, h)
-		if r then
-			r:play(zombie and "walk" or "idle")
-			r.blend_from = nil
-			r:update(0)
-			got = { rig = r, height = h }
+		local look = facing and facing_look(Facing.art(kind, zombie and "down" or "up")) or nil
+		if look then
+			got = { sprite = look.sprite, w = look.w, hh = look.h, height = h, zombie = zombie, facing = facing }
 		else
-			local look = self:appearance(kind)
-			if look and look.sprite then
-				got = { sprite = look.sprite, w = look.w, hh = look.h, height = h }
-			elseif sprites.known(kind) then
-				return nil      -- 图集里有但所在包还没上：不要缓存成“没外观”
+			local r = make_rig(kind, h)
+			if r then
+				r:play(zombie and "walk" or "idle")
+				r.blend_from = nil
+				r:update(0)
+				got = { rig = r, height = h, zombie = zombie, facing = facing }
 			else
-				got = false
+				local fallback = self:appearance(kind)
+				if fallback and fallback.sprite then
+					got = { sprite = fallback.sprite, w = fallback.w, hh = fallback.h, height = h, zombie = zombie, facing = facing }
+				elseif sprites.known(kind) then
+					return nil      -- 图集里有但所在包还没上：不要 缓存成“没外观”
+				else
+					got = false
+				end
 			end
 		end
 		self.ghosts[kind] = got
@@ -766,8 +894,8 @@ function Actors:ghost(kind, zombie, height)
 	return got or nil
 end
 
-function Actors:draw_ghost(batch, kind, x, y, zombie, height)
-	local g = self:ghost(kind, zombie, height)
+function Actors:draw_ghost(batch, kind, x, y, zombie, height, facing)
+	local g = self:ghost(kind, zombie, height, facing)
 	if not g then
 		return false
 	end

@@ -8,7 +8,7 @@ local sprites = require "src.view.sprites"
 local Save = require "src.save"
 local i18n = require "src.ui.i18n"
 
-local M = {}
+local M = { portrait_layout = true }
 
 local PREVIEW_X, PREVIEW_Y, PREVIEW_W, PREVIEW_H = 120, 185, 1120, 480
 local LINKS = {
@@ -28,10 +28,6 @@ function M:enter(app)
 	self.backdrop = theme.backdrop()
 	self.header = theme.header()
 	self.logo = theme.logo(64, 44)
-	self.adventure_card = theme.card(88, 153, 1184, 774)
-	self.links_card = theme.card(1320, 153, 512, 774)
-	self.preview_frame = theme.card(PREVIEW_X, PREVIEW_Y, PREVIEW_W, PREVIEW_H, c.grass_dark, 14)
-	self.links_divider = theme.rule(1352, 625, 448)
 
 	local cleared = Save.adventure_cleared()
 	local stage = Adventure.resume(cleared)
@@ -77,7 +73,35 @@ function M:enter(app)
 	end
 	self.buttons[#self.buttons + 1] = self.adventure_btn
 	self.buttons[#self.buttons + 1] = self.settings_btn
+	self:relayout(app)
 	audio.music "menu"
+end
+
+function M:relayout(app)
+	self.portrait = app.portrait == true
+	self.backdrop = theme.backdrop()
+	if self.portrait then
+		self.preview = { x = 60, y = 188, w = 780, h = 310 }
+		self.adventure_card = theme.card(36, 164, 828, 600)
+		self.title_band = theme.text_band(828, 68)
+		self.links_card = theme.card(36, 804, 828, 564)
+		self.preview_frame = theme.card(60, 188, 780, 310, theme.colors.grass_dark)
+		self.adventure_btn:set_bounds(60, 628, 780, 112)
+		self.settings_btn:set_bounds(666, 28, 198, 112)
+		for i = 1, 7 do
+			self.buttons[i]:set_bounds(60 + ((i - 1) % 2) * 404, 828 + ((i - 1) // 2) * 130, 376, 112)
+		end
+	else
+		self.preview = { x = PREVIEW_X, y = PREVIEW_Y, w = PREVIEW_W, h = PREVIEW_H }
+		self.adventure_card = theme.card(88, 153, 1184, 774)
+		self.links_card = theme.card(1320, 153, 512, 774)
+		self.preview_frame = theme.card(PREVIEW_X, PREVIEW_Y, PREVIEW_W, PREVIEW_H, theme.colors.grass_dark, 14)
+		self.links_divider = theme.rule(1352, 625, 448)
+		self.adventure_btn:set_bounds(812, 737, 428, 112)
+		self.settings_btn:set_bounds(1650, 27, 182, 50)
+		for i = 1, 4 do self.buttons[i]:set_bounds(1352, 185 + (i - 1) * 108, 448, 82) end
+		for i = 5, 7 do self.buttons[i]:set_bounds(1352, 659 + (i - 5) * 88, 448, 60) end
+	end
 end
 
 function M:mouse_move(app, x, y)
@@ -100,6 +124,8 @@ function M:key(app, keycode, state)
 	end
 	if keycode == 257 or keycode == 32 then -- Enter / Space
 		self.adventure_btn.on_click()
+	elseif keycode >= 49 and keycode <= 55 then
+		self.buttons[keycode - 48].on_click()
 	elseif keycode == 258 or keycode == 259 then -- Tab 进设置切语言
 		self.settings_btn.on_click()
 	end
@@ -109,26 +135,30 @@ function M:frame(app, t)
 	local batch = app.batch
 	local c = theme.colors
 	self.backdrop.draw(batch)
-	self.header.draw(batch)
-	self.logo.draw(batch)
-	text.draw(batch, 5, i18n.t "app.title", 152, 24, 900, 56, c.text_lime, "l")
+	if not self.portrait then self.logo.draw(batch) end
+	if self.portrait then self.title_band:draw(batch, 36, 30) end
+	text.draw(batch, 5, i18n.t "app.title", self.portrait and 36 or 152, 40,
+		self.portrait and 590 or 900, 56, self.portrait and c.text_cream or c.text_ink, "l")
 
 	self.adventure_card.draw(batch)
 	self.links_card.draw(batch)
 	self.preview_frame.draw(batch)
+	local p = self.preview
 	local preview = sprites.get(self.preview_name)
 	if preview then
 		local w, h = sprites.size(self.preview_name)
 		if w > 0 and h > 0 then
-			local scale = math.min(PREVIEW_W / w, PREVIEW_H / h)
-			batch:layer(scale, PREVIEW_X + (PREVIEW_W - w * scale) / 2, PREVIEW_Y + (PREVIEW_H - h * scale) / 2)
+			local scale = math.min(p.w / w, p.h / h)
+			batch:layer(scale, p.x + (p.w - w * scale) / 2, p.y + (p.h - h * scale) / 2)
 			batch:add(preview, 0, 0)
 			batch:layer()
 		end
 	end
-	text.draw(batch, 5, self.scene_label, 120, 730, 660, 56, c.text_ink, "l")
-	text.draw(batch, 8, self.stats, 120, 796, 660, 42, c.text_dim, "l")
-	self.links_divider(batch)
+	text.draw(batch, 5, self.scene_label, self.portrait and 60 or 120, self.portrait and 530 or 730,
+		660, 56, c.text_ink, "l")
+	text.draw(batch, 8, self.stats, self.portrait and 60 or 120, self.portrait and 584 or 796,
+		660, 42, c.text_dim, "l")
+	if not self.portrait then self.links_divider(batch) end
 	for _, b in ipairs(self.buttons) do
 		b:draw(batch, t)
 	end

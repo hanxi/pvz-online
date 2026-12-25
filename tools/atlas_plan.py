@@ -424,6 +424,19 @@ def split_battle(parts, bgs, fxs, rig_sids, manifest_data, aliases):
     by_name = {it["name"]: it for it in parts}
     bg_by_name = {it["name"]: it for it in bgs}
     prop_rigs = list((manifest_data.get("props") or {}).values())
+    # 方向匹配美术（fx_facing_<实体>_<up|down>）跟着实体自己的包走：它只在竖版、
+    # 且该实体出场时才用得到。塞进公共 battle_00 会让每一关都多背一整页，还会把
+    # 必须随第一包加载的割草机/清洁车挤到 battle_01（tests/content.lua 会拦住）。
+    requested_rigs = {rig_of[eid]["rig"] for _, ids in stage_requests()
+                      for eid in ids if rig_of.get(eid)}
+    facing_by_rig, common_fxs = {}, []
+    for it in fxs:
+        m = re.match(r"^fx_facing_(.+)_(?:up|down)$", it["name"])
+        info = m and rig_of.get(m.group(1))
+        if info and info["rig"] in requested_rigs:
+            facing_by_rig.setdefault(info["rig"], []).append(it)
+        else:
+            common_fxs.append(it)
     bundles = []
     cur = {"items": [], "texel": 0}
     taken = {}
@@ -448,7 +461,7 @@ def split_battle(parts, bgs, fxs, rig_sids, manifest_data, aliases):
             taken[it["name"]] = True
         cur["texel"] += size
 
-    take(fxs)
+    take(common_fxs)
     for rig_file in prop_rigs:
         take([by_name.get("p" + sid) for sid in sorted(rig_sids.get(rig_file, ()))])
     for scene, ids in stage_requests():
@@ -459,7 +472,10 @@ def split_battle(parts, bgs, fxs, rig_sids, manifest_data, aliases):
             if not info or info["rig"] in seen:
                 continue
             seen.add(info["rig"])
-            take([by_name.get("p" + sid) for sid in sorted(rig_sids.get(info["rig"], ()))])
+            # 方向图与部件同组：同一实体的东西绝不切到两个包。
+            group = [by_name.get("p" + sid) for sid in sorted(rig_sids.get(info["rig"], ()))]
+            group += facing_by_rig.get(info["rig"], [])
+            take(group)
     flush()
 
     extra = [it for it in parts + bgs if it["name"] not in taken]

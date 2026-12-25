@@ -22,4 +22,19 @@ function Day.level_1_1()
 	}
 end
 
+-- 独立试玩关不写通关进度，用于先验证竖版投影与触摸交互。
+function Day.portrait_demo()
+	return {
+		name = "竖版草坪原型", sceneKey = "Day", seed = 20261209, sun = 500,
+		deck = { "PeaShooter", "SunFlower" },
+		usePlant = { "PeaShooter", "SunFlower" }, zombiesToAppear = { "NormalZombie" },
+		board = require("src.core.board").legacy(),
+		waves = {
+			{ at = 10, list = { "NormalZombie" } },
+			{ at = 30, list = { "NormalZombie", "NormalZombie" } },
+			{ at = 52, final = true, list = { "NormalZombie", "NormalZombie", "NormalZombie" } },
+		},
+	}
+end
+
 return Day

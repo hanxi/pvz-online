@@ -12,7 +12,7 @@ local Catalog = require "src.data.catalog"
 local assets = require "src.boot.assets"
 local Common = require "src.scenes.meta_common"
 
-local M = {}
+local M = { portrait_layout = true }
 
 local COLS, ROWS_PER_PAGE = 6, 4
 local PAGE_SIZE = COLS * ROWS_PER_PAGE
@@ -243,6 +243,7 @@ function M:enter(app, params)
 	end)
 	self.filter_btn = nav_button(920, 268, 300, self:filter_name(), function()
 		self.filter_open = not self.filter_open
+		self.layout_dirty = true
 	end)
 	self.prev_btn = nav_button(1432, 854, 70, "‹", function() self:flip(-1) end)
 	self.next_btn = nav_button(1680, 854, 70, "›", function() self:flip(1) end)
@@ -258,6 +259,8 @@ function M:enter(app, params)
 			local title = value == "all" and i18n.t "almanac.all" or localized(value)
 			buttons[#buttons + 1] = nav_button(x, y, 270, title, function()
 				self.filter, self.filter_open, self.page, self.hover = i, false, 1, nil
+				self.layout_dirty = true
+				if self.meta_list then self.meta_list.scroll = 0 end
 			end)
 		end
 		self.filter_buttons[kind] = buttons
@@ -266,6 +269,8 @@ function M:enter(app, params)
 	local function section(key, x, width)
 		return nav_button(x, 268, width, i18n.t("almanac." .. key), function()
 			self.detail_section, self.recipe_page = key, 1
+			self.layout_dirty = true
+			if self.meta_list then self.meta_list.scroll = 0 end
 		end)
 	end
 	self.overview_btn = section("overview", 510, 182)
@@ -285,6 +290,17 @@ function M:enter(app, params)
 			})
 		end
 	end)
+	self.all_buttons = {}
+	local seen = {}
+	local function include(buttons)
+		for _, b in ipairs(buttons) do
+			if not seen[b] then seen[b] = true; self.all_buttons[#self.all_buttons + 1] = b end
+		end
+	end
+	include(self.list_buttons)
+	for _, buttons in pairs(self.filter_buttons) do include(buttons) end
+	include { self.overview_btn, self.obtain_btn, self.combine_btn, self.recipe_prev,
+		self.recipe_next, self.detail_back, self.play_btn }
 	if params and params.unit and FILTERS[params.tab] then
 		self.tab = params.tab
 		self.filter = FILTERS[self.tab][params.filter] and params.filter or 1
@@ -296,12 +312,54 @@ function M:enter(app, params)
 			end
 		end
 	end
+	self:relayout(app)
+end
+
+function M:relayout(app)
+	self.buttons = self.all_buttons
+	local height = app.canvas and app.canvas.dh or 1080
+	local content_h = math.ceil(PAGE_SIZE / 2) * 184 + 20
+	if self.detail then
+		content_h = self.detail_section == "overview" and
+			300 + #self.facts * 96 + #self.wiki * 128 + (self.example and 128 or 0)
+			or 300 + math.min(RECIPES_PER_PAGE, #self[self.detail_section]) * 200
+	elseif self.filter_open then content_h = math.ceil(#FILTERS[self.tab] / 2) * 132 + 36 end
+	Common.relayout(self, app, content_h, { top = 396, bottom = height - 316 })
+	if self.portrait then
+		self.portrait_bg = theme.chunk(384, 164, theme.colors.cream, 16)
+		self.portrait_hover = theme.chunk(384, 164, theme.colors.mint, 16)
+		self.tab_plants:set_bounds(48, 260, 248, 112)
+		self.tab_zombies:set_bounds(316, 260, 248, 112)
+		self.filter_btn:set_bounds(584, 260, 268, 112)
+		self.back_button:set_bounds(48, height - 150, 384, 112)
+		self.prev_btn:set_bounds(456, height - 150, 176, 112)
+		self.next_btn:set_bounds(656, height - 150, 196, 112)
+		for _, buttons in pairs(self.filter_buttons) do
+			for i = 5, #buttons do
+				local b = buttons[i]
+				b.scroll_item = true
+				b:set_bounds(48 + ((i - 5) % 2) * 408, 408 + ((i - 5) // 2) * 132, 384, 112)
+			end
+		end
+		for i, b in ipairs { self.overview_btn, self.obtain_btn, self.combine_btn } do
+			b:set_bounds(48 + (i - 1) * 268, 260, 248, 112)
+		end
+		self.detail_back:set_bounds(48, height - 150, 384, 112)
+		self.play_btn:set_bounds(456, height - 150, 396, 112)
+		self.recipe_prev:set_bounds(456, height - 150, 176, 112)
+		self.recipe_next:set_bounds(656, height - 150, 196, 112)
+		for _, b in ipairs(self.all_buttons) do b.style = 4 end
+	end
+	self.buttons = self:visible_buttons()
+	self.layout_dirty, self.card_press = nil, nil
 end
 
 function M:switch_tab(kind)
 	if self.tab ~= kind then
 		self.tab, self.page, self.filter, self.hover = kind, 1, 1, nil
 		self.filter_open = false
+		self.layout_dirty = true
+		if self.meta_list then self.meta_list.scroll = 0 end
 	end
 end
 
@@ -357,6 +415,8 @@ function M:page_rows()
 end
 
 function M:open_detail(row)
+	self.layout_dirty = true
+	if self.meta_list then self.meta_list.scroll = 0 end
 	self.selected, self.detail = row.id, row
 	self.detail_section, self.recipe_page = "overview", 1
 	self.facts, self.wiki = details_for(row, self.tab)
@@ -374,6 +434,8 @@ end
 
 function M:close_detail()
 	self.selected, self.detail, self.hover = nil, nil, nil
+	self.layout_dirty = true
+	if self.meta_list then self.meta_list.scroll = 0 end
 end
 
 function M:recipe_pages()
@@ -381,6 +443,7 @@ function M:recipe_pages()
 end
 
 function M:flip(delta)
+	if self.meta_list then self.meta_list.scroll = 0 end
 	if not self.detail then
 		self.page = math.max(1, math.min(self:pages(), self.page + delta))
 		self.hover = nil
@@ -418,7 +481,22 @@ local function card_at(x, y)
 	end
 end
 
+function M:portrait_card_at(x, y)
+	local dx, dy = x - 48, y - 408
+	local col, row = dx // 408, dy // 184
+	if col >= 0 and col < 2 and row >= 0 and row < PAGE_SIZE / 2
+		and dx % 408 < 384 and dy % 184 < 164 then return row * 2 + col + 1 end
+end
+
 function M:mouse_move(app, x, y)
+	if self.portrait then
+		self.buttons = self:visible_buttons()
+		Common.mouse_move(self, x, y)
+		if self.card_press and self.meta_list.drag and self.meta_list.drag.moved then self.card_press.moved = true end
+		local inside = y >= self.meta_list.top and y < self.meta_list.bottom
+		self.hover = inside and not self.detail and not self.filter_open and self:portrait_card_at(x, y + self.meta_list.scroll) or nil
+		return
+	end
 	for _, b in ipairs(self:visible_buttons()) do
 		b:mouse_move(x, y)
 	end
@@ -426,6 +504,26 @@ function M:mouse_move(app, x, y)
 end
 
 function M:mouse_button(app, button, state, x, y)
+	if self.portrait then
+		self.buttons = self:visible_buttons()
+		local list = self.meta_list
+		local inside = y >= list.top and y < list.bottom
+		if button == 0 and state == 1 and inside then
+			self.card_press = { index = self:portrait_card_at(x, y + list.scroll), x = x, y = y }
+		end
+		if Common.mouse_button(self, button, state, x, y) then return end
+		if button == 0 and state == 0 then
+			local press = self.card_press
+			self.card_press = nil
+			local index = inside and self:portrait_card_at(x, y + list.scroll)
+			if not self.detail and not self.filter_open and press and press.index == index and not press.moved
+				and math.abs(x - press.x) < 24 and math.abs(y - press.y) < 24 then
+				local row = index and self:page_rows()[index]
+				if row then self:open_detail(row) end
+			end
+		end
+		return
+	end
 	for _, b in ipairs(self:visible_buttons()) do
 		if b:mouse_button(button, state, x, y) then
 			return
@@ -440,7 +538,9 @@ function M:mouse_button(app, button, state, x, y)
 	end
 end
 
-function M:mouse_scroll(y)
+function M:mouse_scroll(app, y)
+	if y == nil then y = app end
+	if self.portrait then return Common.mouse_scroll(self, y) end
 	if y ~= 0 then
 		self:flip(y > 0 and -1 or 1)
 	end
@@ -455,8 +555,28 @@ function M:key(app, keycode, state)
 			self:close_detail()
 		elseif self.filter_open then
 			self.filter_open = false
+			self.layout_dirty = true
 		else
 			app:switch "main_menu"
+		end
+	elseif self.detail and keycode >= 49 and keycode <= 51 then
+		local buttons = { self.overview_btn, self.obtain_btn, self.combine_btn }
+		buttons[keycode - 48].on_click()
+	elseif keycode == 257 and not self.detail and not self.filter_open then
+		local row = self:page_rows()[self.keyboard_index or 1]
+		if row then self:open_detail(row) end
+	elseif keycode == 70 and not self.detail then
+		self.filter_open, self.layout_dirty = not self.filter_open, true
+	elseif not self.detail and not self.filter_open and keycode >= 262 and keycode <= 265 then
+		local cols = self.portrait and 2 or COLS
+		local delta = keycode == 262 and 1 or keycode == 263 and -1 or keycode == 264 and cols or -cols
+		self.keyboard_index = math.max(1, math.min(#self:page_rows(), (self.keyboard_index or 1) + delta))
+		self.hover = self.keyboard_index
+		if self.portrait then
+			local y = 408 + ((self.keyboard_index - 1) // 2) * 184
+			local list = self.meta_list
+			if y < list.top + list.scroll then list.scroll = math.max(0, y - list.top) end
+			if y + 164 > list.bottom + list.scroll then list.scroll = math.min(list.max, y + 164 - list.bottom) end
 		end
 	elseif keycode == 259 then
 		self:flip(-1)
@@ -532,9 +652,74 @@ function M:draw_detail(batch)
 	end
 end
 
+function M:draw_portrait(batch, t)
+	local c = theme.colors
+	if self.detail then
+		self.overview_btn.active = self.detail_section == "overview"
+		self.obtain_btn.active = self.detail_section == "obtain"
+		self.combine_btn.active = self.detail_section == "combine"
+	else
+		self.page = math.min(self.page, self:pages())
+		self.tab_plants.active, self.tab_zombies.active = self.tab == "plant", self.tab == "zombie"
+		self.filter_btn.label = self:filter_name()
+	end
+	Common.begin_list(self, batch)
+	if self.detail then
+		local row = self.detail
+		text.draw(batch, 5, row.name, 72, 408, 540, 96, c.text_ink, "l")
+		self.detail_actors:draw_ghost(batch, row.id, 744, 628, self.tab == "zombie", 184)
+		text.draw(batch, 8, join { row.info.fusionTier or "", row.info.rarity or "" }, 72, 524, 540, 72, c.text_dim, "l")
+		text.draw(batch, 8, row.id, 72, 608, 540, 48, c.text_dim, "l")
+		local y = 688
+		if self.detail_section == "overview" then
+			for _, value in ipairs(self.facts) do text.draw(batch, 4, value, 72, y, 756, 88, c.text_ink, "l"); y = y + 96 end
+			for _, value in ipairs(self.wiki) do text.draw(batch, 4, value, 72, y, 756, 120, c.text_dim, "l"); y = y + 128 end
+			if self.example then
+				text.draw(batch, 4, i18n.level_name(self.example) .. " · " .. i18n.t("almanac." .. self.example_role),
+					72, y, 756, 120, c.text_ink, "l")
+			end
+		else
+			local recipes = self[self.detail_section]
+			local start = (self.recipe_page - 1) * RECIPES_PER_PAGE
+			if #recipes == 0 then text.draw(batch, 4, i18n.t "almanac.no_recipes", 72, y, 756, 88, c.text_dim, "l") end
+			for i = 1, RECIPES_PER_PAGE do
+				local recipe = recipes[start + i]
+				if recipe then
+					text.draw(batch, 4, recipe.title, 72, y, 756, 136, c.text_ink, "l")
+					text.draw(batch, 8, recipe.note, 72, y + 144, 756, 48, c.text_dim, "l")
+					y = y + 200
+				end
+			end
+		end
+	elseif self.filter_open then
+		for i, b in ipairs(self.filter_buttons[self.tab]) do
+			if i > 4 then b.active = i - 4 == self.filter; b:draw(batch, t) end
+		end
+	else
+		local rows = self:page_rows()
+		for i, row in ipairs(rows) do
+			local x, y = 48 + ((i - 1) % 2) * 408, 408 + ((i - 1) // 2) * 184
+			;(self.hover == i and self.portrait_hover or self.portrait_bg):draw(batch, x, y)
+			text.draw(batch, 4, row.name, x + 16, y + 12, 244, 76, c.text_ink, "l")
+			text.draw(batch, 8, self.tab == "plant" and sun(row.def.cost) or i18n.t("almanac.hp_total", shown(row.def.hp)),
+				x + 16, y + 96, 244, 48, c.text_dim, "l")
+			self.actors:draw_ghost(batch, row.id, x + 314, y + 136, self.tab ~= "plant", 96)
+		end
+	end
+	Common.end_list(self, batch)
+	for _, b in ipairs(self:visible_buttons()) do if not b.scroll_item then b:draw(batch, t) end end
+	local page, pages = self.page, self:pages()
+	if self.detail then page, pages = self.recipe_page, self.detail_section == "overview" and 1 or self:recipe_pages() end
+	if not self.filter_open then
+		text.draw(batch, 4, ("%d / %d"):format(page, pages), 48, self.view_h - 264, 804, 48, c.text_ink)
+	end
+end
+
 function M:frame(app, t)
+	if self.layout_dirty then self:relayout(app) end
 	local batch = app.batch
 	Common.frame(self, batch, i18n.t "menu.almanac", i18n.t("almanac.count", #self:rows()))
+	if self.portrait then return self:draw_portrait(batch, t) end
 	if self.detail then
 		self.overview_btn.active = self.detail_section == "overview"
 		self.obtain_btn.active = self.detail_section == "obtain"

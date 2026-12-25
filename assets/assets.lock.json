@@ -1,6 +1,6 @@
 {
   "note": "assets/ 快照指纹：素材变动后跑 make assets-update（tools/check_assets.py --update）",
-  "updatedAt": "2026-12-19T13:12:28Z",
+  "updatedAt": "2026-12-24T21:48:34Z",
   "manifest": "tools/manifest/rig_entities.full.json",
   "manifestSha256": "8a4bf03385ee55c95db3adadc705177b38afb14e1bc344e93a69683f9a7966a7",
   "dirs": {
@@ -21,8 +21,8 @@
       "bytes": 3097404
     },
     "assets/fx": {
-      "files": 168,
-      "bytes": 795255
+      "files": 270,
+      "bytes": 10050081
     },
     "assets/audio": {
       "files": 30,
