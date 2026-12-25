@@ -12,10 +12,11 @@ Save.save = function() writes = writes + 1; return true end
 package.loaded["soluna"] = { platform = "wasm" }
 package.loaded["soluna.material.quad"] = { quad = function(w, h, c) return { w = w, h = h, c = c } end }
 package.loaded["soluna.material.clip"] = { rect = function(w, h) return { clip = true, w = w, h = h } end }
-local labels = {}
-package.loaded["src.ui.text"] = { draw = function(_, _, label)
+local labels, text_rects = {}, {}
+package.loaded["src.ui.text"] = { draw = function(_, _, label, x, y, w, h)
 	assert(type(label) == "string" or type(label) == "number", "真实 text.draw 不能渲染空文案")
 	labels[#labels + 1] = label
+	text_rects[#text_rects + 1] = { label = tostring(label), x = x or 0, y = y or 0, w = w or 0, h = h or 0 }
 	assert(label ~= "app.meta", "设置页不能把内部文案键画给玩家")
 end, clear = function() end,
 	init = function() end, measure = function() return nil end }
@@ -350,6 +351,52 @@ do
 			check("竖版手套复用原输入路径 " .. mode, scene.tool == "glove" and scene.selected == nil)
 		end
 	end
+end
+
+-- 资源加载进度界面必须跟随当前画布：旧实现写死 config.design（1920×1080），
+-- 竖版（设计画布 900×1600~2160）下整块面板会画到画布外，玩家只看到草坪。
+do
+	local Progress = require "src.ui.progress"
+	for _, size in ipairs { { 360, 800 }, { 430, 932 }, { 600, 800 }, { 1280, 720 } } do
+		local app = App.new { batch = batch, width = size[1], height = size[2] }
+		app:configure_canvas { portrait_layout = size[1] < size[2] }
+		text_rects = {}
+		Progress.draw(batch, "正在准备资源", 12, 48)
+		local dw, dh = app.canvas.dw, app.canvas.dh
+		local inside = #text_rects >= 4
+		for _, r in ipairs(text_rects) do
+			inside = inside and r.x >= 0 and r.y >= 0 and r.x + r.w <= dw and r.y + r.h <= dh
+		end
+		check(("加载进度文字全部落在画布内 %dx%d"):format(size[1], size[2]), inside)
+		local count, pct
+		for _, r in ipairs(text_rects) do
+			if r.label:find("48", 1, true) then count = r end
+			if r.label:find("%%") then pct = r end
+		end
+		local crossed = count and pct
+			and math.min(count.x + count.w, pct.x + pct.w) - math.max(count.x, pct.x) > 0
+		check(("加载进度计数与百分比不重叠 %dx%d"):format(size[1], size[2]), not crossed)
+	end
+end
+
+-- 竖版空态必须跟着版式走：旧实现无条件用横版坐标（GRID_X / 1650 宽），
+-- 竖版会把「暂无内容」画到 900 宽画布外（列表非空时这条路径不触发，所以要专门造空列表）。
+do
+	local Challenges = require "src.data.challenges"
+	local raw_stages = Challenges.stages
+	Challenges.stages = function() return {} end
+	local app = App.new { batch = batch, width = 390, height = 844 }
+	local scene = app:switch("level_select")
+	app:frame()
+	text_rects = {}
+	scene:frame(app, 1 / 60)
+	Challenges.stages = raw_stages
+	local inside, empty = true, nil
+	for _, r in ipairs(text_rects) do
+		if r.x < 0 or r.y < 0 or r.x + r.w > app.canvas.dw or r.y + r.h > app.canvas.dh then inside = false end
+		if r.label:find("暂无") then empty = r end
+	end
+	check("竖版选关空态文字落在画布内", inside and empty ~= nil)
 end
 
 if failures > 0 then error("显示模式回归失败：" .. failures) end

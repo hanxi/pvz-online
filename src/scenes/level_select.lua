@@ -204,7 +204,12 @@ function M:frame(app, t)
 
 	if not self.portrait then self.panels[self.tab].draw(batch) end
 	if #list == 0 then
-		text.draw(batch, 1, i18n.t "meta.empty", GRID_X, GRID_Y, 1650, 80, c.text_dim)
+		-- 空态必须跟着版式走：竖版沿用横版坐标（GRID_X / 1650 宽）会把文字画到 900 宽画布外。
+		if self.portrait then
+			text.draw(batch, 4, i18n.t "meta.empty", 48, 348, 804, 80, c.text_dim)
+		else
+			text.draw(batch, 1, i18n.t "meta.empty", GRID_X, GRID_Y, 1650, 80, c.text_dim)
+		end
 	end
 	for _, card in ipairs(self:visible()) do
 		local stage = card.stage

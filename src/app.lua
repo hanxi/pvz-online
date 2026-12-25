@@ -115,11 +115,15 @@ function App:activate(scene)
 	if gate then
 		gate.need = need
 		scene.gate = gate
+		-- 等待资源期间先按目标场景的版式重排画布：加载进度界面（src/ui/progress.lua）
+		-- 跟随当前画布尺寸，不先切版式的话，竖版进关卡时面板还停在上一场景的横版坐标上。
+		self:configure_canvas(scene)
 		return
 	end
 	if need then
 		-- 文件已在本地，但图集仍可能要异步装载（第一次进这个包）
 		scene.pending = need
+		self:configure_canvas(scene)
 		return
 	end
 	self:run_enter(scene)

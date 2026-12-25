@@ -98,6 +98,15 @@
     图鉴 → 第 5 页 → 「土豆小喷菇」（`PotatoPuff`，`find_example` 命中 1307）→「游玩此关」。
 - 竖版布局口径只写在 `src/view/portrait_metrics.lua`（设计画布 900×clamp(1600,2160)、卡牌栏高 448、
   战场视口 x=36/y=284/w=828/下沿留 352），视图与门禁共用同一组数字，改布局必须改这里。
+- 全屏自绘界面的坐标一律读 `src/core/screen` 的 `design_w/design_h`（`Canvas:resize` 写入），
+  不要写死 `config.design`（那是横版 1920×1080 常量）：竖版设计画布是 900×1600~2160，
+  写死会把整块面板画到画布外，玩家只看到草坪。资源加载进度界面（`src/ui/progress.lua`）
+  按画布自适应（横版 920×392、竖版 ≤828 宽并加高、进度条加粗），几何按画布尺寸缓存。
+  `src/app.lua` 的 `App:activate` 在 gate / pending 分支先 `configure_canvas(scene)`，
+  否则等待资源时进度界面还停在上一场景的版式上。回归在 `tests/display.lua`。
+- 竖版页面标题区统一走 `theme.text_band` 轻量标题带：元游戏页由 `meta_common` 的
+  `scene.title_band` 提供，不再压 200 高的深色页眉；首页 / 选关 / 选卡 / 设置本来就是这套。
+  空态、提示这类平时不触发的分支也要跟着版式走（例如选关页空列表的「暂无内容」）。
 - 竖版点格交互是「点卡选中、点格种植；预览跟手、松手确认、取消区取消」
   （`src/view/portrait_battle.lua` 的 `View:mouse_button`）：按下即出落点预览（触屏按下前
   `src/app.lua` 会先补一次 move，长按不动也能看到预览），松手落在哪一格就按哪一格结算——

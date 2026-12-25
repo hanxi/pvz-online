@@ -43,7 +43,10 @@ function M.relayout(scene, app, content_h, bounds)
 	scene.portrait = app.portrait == true
 	scene.view_h = app.canvas and app.canvas.dh or 1080
 	scene.backdrop = theme.backdrop()
-	scene.header = theme.header(scene.portrait and 200 or nil)
+	scene.header = theme.header()
+	-- 竖版标题区用轻量标题带（与首页 / 选关 / 选卡 / 设置同一口径），
+	-- 不再压一条 200 高的深色页眉：扁平的层级靠留白与浅色带表达。
+	scene.title_band = scene.portrait and theme.text_band(828, 184) or nil
 	scene.footer = theme.footer()
 	for _, b in ipairs(scene.buttons) do
 		b.meta_landscape = b.meta_landscape or { b.x, b.y, b.w, b.h }
@@ -83,13 +86,14 @@ end
 function M.frame(scene, batch, title, subtitle, underlay)
 	local c = theme.colors
 	scene.backdrop.draw(batch)
-	scene.header.draw(batch)
 	if scene.portrait then
+		scene.title_band:draw(batch, 36, 20)
 		text.draw(batch, 6, title, 48, 24, 804, 84, c.text_cream, "l")
 		text.draw(batch, 4, subtitle or "", 48, 120, 804, 56, c.text_cream, "l")
 		scene.card.draw(batch)
 		return
 	end
+	scene.header.draw(batch)
 	scene.footer.draw(batch)
 	scene.logo.draw(batch)
 	text.draw(batch, 5, i18n.t "app.title", 152, 24, 900, 56, c.text_lime, "l")

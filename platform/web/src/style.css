@@ -145,6 +145,34 @@ body {
   opacity: 0.85;
 }
 
+/* 竖屏：卡片收窄并上移（顶部留给刘海，底部留给系统手势区），进度条加粗、字号加大。
+   游戏内竖版加载界面（src/ui/progress.lua）也是「窄面板 + 粗进度条」，两处保持同一口径。 */
+@media (orientation: portrait) {
+  #loading {
+    align-items: flex-start;
+    padding-top: calc(env(safe-area-inset-top) + 14vh);
+  }
+
+  .ld-card {
+    width: min(560px, 90vw);
+    padding: 26px 24px 22px;
+  }
+
+  .ld-brand {
+    font-size: clamp(26px, 8vw, 40px);
+  }
+
+  .ld-track {
+    height: 36px;
+    margin-top: 22px;
+  }
+
+  .ld-meta,
+  .ld-tip {
+    font-size: 14px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ld-fill::after {
     animation: none;
