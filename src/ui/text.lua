@@ -29,6 +29,20 @@ local STYLES = {
 
 local STROKE_COLOR = 0xff3a1b0c
 
+-- 多行 label（文案里带 \n）专用的一套 style：行距按这个倍率放大。
+--
+-- 引擎默认用 OS/2 的 sTypoAscender / sTypoDescender 算行高，Noto Sans SC 这组值正好
+-- 是 1em（880 / -120 / lineGap 0），于是行距 = 字号：带 \n 的按钮两行字上下贴死甚至
+-- 叠在一起（竖版设置页的「静音 / 关」）。传 line_height 后引擎把多出来的 leading
+-- 上下平分，单行文字的基线位置与行高无关（数学上恒等），所以只有「文案里真的带换行」
+-- 的调用才走这一套；自动折行的长文本（关卡 tips / 图鉴）仍用默认 style，能容纳的
+-- 行数不变，不会因为行距变大被直接截掉。
+--
+-- 取 1.3 而不是字体 hhea 的 1.448：竖版按钮只有 112 设计像素高，英文标签在别的系统
+-- 字体下可能折成三行，1.448 倍的 28px 字号要 123px，第三行会被引擎整行丢掉（连状态
+-- 「On/Off」一起没）。1.3 倍留出 8px 行间空档已经不再贴在一起，三行 108px 仍放得下。
+local MULTILINE_RATIO = 1.3
+
 -- 引擎 block() 返回两个闭包：label（把文字烘成图元）与 layout（算行矩形）。
 -- 量字宽必须用 layout：label 调出来的第二个返回值是行高（数字），不是 layout 对象，
 -- 拿它去 :line(1) 会抛错（会被 pcall 吞掉，表现为永远量不到宽度）。
@@ -57,19 +71,28 @@ function M.init(fontcobj, ids)
 	end
 
 	local styles, stroke_styles = {}, {}
+	local multi_styles, multi_stroke_styles = {}, {}
 	for i, s in ipairs(STYLES) do
 		local id = ids[s.key] or ids.body
+		-- line_height 必须是整数：引擎侧按 lua_tointegerx 取值
+		local line_height = math.floor(s.size * MULTILINE_RATIO + 0.5)
 		styles[i] = { font = id, size = s.size, color = s.color }
 		stroke_styles[i] = { font = id, size = s.size, color = STROKE_COLOR }
+		multi_styles[i] = { font = id, size = s.size, color = s.color, line_height = line_height }
+		multi_stroke_styles[i] = { font = id, size = s.size, color = STROKE_COLOR, line_height = line_height }
 	end
 
 	M.fontcobj = fontcobj
 	M.styles = mattext.styles(fontcobj, styles)
 	M.stroke_styles = mattext.styles(fontcobj, stroke_styles)
+	M.multiline_styles = mattext.styles(fontcobj, multi_styles)
+	M.multiline_stroke_styles = mattext.styles(fontcobj, multi_stroke_styles)
 	-- 引擎对齐码：L/C/R 是水平，T/V/B 是垂直（C 不是垂直居中，V 才是）。
 	-- 三种常用组合：CV 卡片/按钮居中，LV 正文左对齐，RV 页码右对齐。
 	M.blocks, M.layouts = make_blocks(M.styles)
 	M.stroke_blocks = make_blocks(M.stroke_styles)
+	M.multiline_blocks, M.multiline_layouts = make_blocks(M.multiline_styles)
+	M.multiline_stroke_blocks = make_blocks(M.multiline_stroke_styles)
 	M.ready = true
 	-- 切换语言会重建 styles；旧 label 是按旧字体烘的，必须丢掉。
 	M.cache = {}
@@ -77,10 +100,11 @@ function M.init(fontcobj, ids)
 end
 
 -- style 是 STYLES 的 1-based 下标；color 是可选的十六进制覆盖（大写、无 #）；
--- align 是 "c"（默认，按钮/卡面）、"l"（正文左对齐）或 "r"（页码右对齐）。
+-- align 是 "c"（默认，按钮/卡面）、"l"（正文左对齐）或 "r"（页码右对齐）；
+-- multiline 为真时改用行距放大的那套 style（文案里带 \n 的按钮用，见 MULTILINE_RATIO）。
 -- 缓存 key 不含 x/y：label 只由 (style, 宽高, 颜色, 对齐, 文本) 决定，
 -- 按钮回弹/卡片悬停时坐标每帧变，不能因此反复烘新 label。
-function M.draw(batch, style, str, x, y, w, h, color, align)
+function M.draw(batch, style, str, x, y, w, h, color, align, multiline)
 	if not M.ready then
 		return
 	end
@@ -98,9 +122,11 @@ function M.draw(batch, style, str, x, y, w, h, color, align)
 		return
 	end
 	local align = align or "c"
-	local block = M.blocks[align] or M.blocks.c
-	local stroke_block = M.stroke_blocks[align] or M.stroke_blocks.c
-	local key = table.concat({ style, w, h, color or "", align, str }, "|")
+	local blocks = multiline and M.multiline_blocks or M.blocks
+	local stroke_blocks = multiline and M.multiline_stroke_blocks or M.stroke_blocks
+	local block = blocks[align] or blocks.c
+	local stroke_block = stroke_blocks[align] or stroke_blocks.c
+	local key = table.concat({ style, w, h, color or "", align, multiline and "m" or "", str }, "|")
 	local entry = M.cache[key]
 	if not entry then
 		local prefix = ("[s%d]"):format(style - 1)

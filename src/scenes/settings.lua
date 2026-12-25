@@ -62,6 +62,13 @@ local LANGS = {
 	{ key = "en", label = "settings.lang.en" },
 }
 
+-- 竖版正文字号：竖版设计画布只有 900 宽（scale 0.4~0.5），style 2 的 18px 落到屏幕上
+-- 只有 7~9 CSS px，中文根本读不清；竖版的小按钮统一用 style 4（28px），与「清除进度」
+-- 同档。横版仍然用构造时的 style 2，不动它的观感。
+local PORTRAIT_SMALL_STYLE = 4
+-- 竖版哪些按钮算「小按钮」（语言 / 显示模式 / 试玩 / 三个开关）
+local SMALL_KEYS = { "preview_btn", "mute_btn", "auto_sun_btn", "dave_btn" }
+
 -- 仓库用短名称，Wiki 致谢保留完整地址，方便直接查找资料。
 local LINKS = {
 	{ label = "settings.link.source", slug = "hanxi/pvz-online",
@@ -327,7 +334,16 @@ function M:relayout(app)
 	for _, b in ipairs(self.mode_buttons) do controls[#controls + 1] = b end
 	for _, b in ipairs(controls) do
 		b.landscape = b.landscape or { b.x, b.y, b.w, b.h }
+		-- set_bounds 在尺寸变了时会用 opts 重建并盖掉 style，所以先把横版字号记下来
+		b.landscape_style = b.landscape_style or b.style
 		if not self.portrait then b:set_bounds(table.unpack(b.landscape)) end
+	end
+	-- 小按钮的字号跟着版式走：横版回构造时的 style，竖版换成大的那个。
+	-- 必须在 set_bounds 之后设，否则会被重建盖回去。
+	local function each_small(fn)
+		for _, key in ipairs(SMALL_KEYS) do fn(self[key]) end
+		for _, b in ipairs(self.lang_buttons) do fn(b) end
+		for _, b in ipairs(self.mode_buttons) do fn(b) end
 	end
 	for _, link in ipairs(self.links) do
 		link.landscape = link.landscape or { link.x, link.y, link.fallback_w }
@@ -362,10 +378,18 @@ function M:relayout(app)
 			-- 链接命中区（高亮条）以文字为中心上下长到 H，行顶对齐
 			link:set_bounds(590 + (i - 1) * 292, L.links + 4 + (H - 34) / 2, i < 3 and 265 or 415)
 		end
+		each_small(function(b) b.style = b.landscape_style end)
 		return
 	end
 	local h = app.canvas.dh
-	self.card = theme.card(36, 164, 828, h - 344)
+	-- 竖版：卡片只包住内容（链接行的触达区底边 + 内边距），高屏不再在卡片里留一大片
+	-- 空白。链接的命中区按触达兜底会上下长到 Touch.min（src/ui/link.lua 的 hit_rect，
+	-- 竖版封顶 120），卡片底边与返回/退出按钮都要让开它，否则高亮条会溢出卡片、点链接
+	-- 会误触到按钮。
+	local LINK_Y = 1300
+	local LINK_HIT_BOTTOM = LINK_Y + 73   -- 命中区高 120、顶边 y - 47 时的底边
+	local card_h = LINK_HIT_BOTTOM + 24 - 164
+	self.card = theme.card(36, 164, 828, card_h)
 	for i, b in ipairs(self.lang_buttons) do b:set_bounds(60 + (i - 1) * 404, 260, 376, 112) end
 	for i, b in ipairs(self.mode_buttons) do b:set_bounds(60 + (i - 1) * 276, 456, 248, 112) end
 	self.preview_btn:set_bounds(612, 456, 228, 112)
@@ -375,13 +399,19 @@ function M:relayout(app)
 	self.sfx_plus:set_bounds(732, 816, 112, 112)
 	self.music_slider:set_bounds(190, 680, 514, true)
 	self.sfx_slider:set_bounds(190, 860, 514, true)
-	self.mute_btn:set_bounds(60, 996, 376, 112)
-	self.auto_sun_btn:set_bounds(464, 996, 376, 112)
-	self.dave_btn:set_bounds(60, 1176, 376, 112)
-	self.clear_btn:set_bounds(464, 1176, 376, 112)
-	self.back_btn:set_bounds(60, h - 150, 376, 112)
-	self.quit_btn:set_bounds(464, h - 150, 376, 112)
-	for i, link in ipairs(self.links) do link:set_bounds(60 + (i - 1) * 268, 1340, 240) end
+	self.mute_btn:set_bounds(60, 976, 376, 112)
+	self.auto_sun_btn:set_bounds(464, 976, 376, 112)
+	self.dave_btn:set_bounds(60, 1136, 376, 112)
+	self.clear_btn:set_bounds(464, 1136, 376, 112)
+	-- 返回/退出贴页脚上方（页脚带高 64：按钮底边最多到 h - 88，离页脚顶边留 24），
+	-- 但不能钻进链接的命中区。上面几行的行距就是按「最矮的竖版设计高 1600
+	--（360×640 这类窗口）也刚好排得下」收紧的：链接命中区底 1373 + 24 + 120 = 1517，
+	-- 离页脚顶 1536 只差 19；再压就轮到按钮盖页脚了。
+	local foot_y = math.max(164 + card_h + 24, h - 200)
+	self.back_btn:set_bounds(60, foot_y, 376, 112)
+	self.quit_btn:set_bounds(464, foot_y, 376, 112)
+	for i, link in ipairs(self.links) do link:set_bounds(60 + (i - 1) * 268, LINK_Y, 240) end
+	each_small(function(b) b.style = PORTRAIT_SMALL_STYLE end)
 end
 
 function M:set_language(lang)
@@ -640,6 +670,8 @@ function M:draw_portrait(app, t)
 		link.text_display = i18n.t(LINKS[i].label, "")
 		link:draw(batch)
 	end
+	-- 页脚文字：横版写在页脚带上，竖版不写就只剩一条孤零零的青柠短杠
+	text.draw(batch, 2, i18n.t "menu.footer", 92, self.footer.y + 18, 736, 30, c.text_cream, "l")
 end
 
 return M

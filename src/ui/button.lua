@@ -131,7 +131,10 @@ function Button:draw(batch, t)
 	end
 	fill:draw(batch, x, y)
 	local color = (self.active and self.active_text) or self.text_color
-	text.draw(batch, self.style, self.label, x, y, self.w, self.h, color)
+	-- 文案带换行时走 text 的多行 style：引擎默认行距 = 字号（OS/2 typo metrics），
+	-- 两行会上下贴死甚至叠在一起（见 src/ui/text.lua 的 MULTILINE_RATIO）。
+	local multiline = type(self.label) == "string" and self.label:find("\n", 1, true) ~= nil
+	text.draw(batch, self.style, self.label, x, y, self.w, self.h, color, nil, multiline)
 end
 
 return Button
