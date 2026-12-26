@@ -44,6 +44,7 @@ function M:enter(app)
 	for i, key in ipairs({ "plants", "routes", "tactics" }) do
 		local b = Button.new {
 			x = 150 + (i - 1) * 250, y = 280, w = 230, h = 54, radius = 14, style = 8,
+			active_color = theme.colors.primary, active_text = theme.colors.text_light,
 			label = i18n.t("god.tab_" .. key), color = theme.colors.cream,
 			on_click = function()
 				self.tab = key
@@ -70,8 +71,8 @@ end
 function M:relayout(app)
 	local height = app.canvas and app.canvas.dh or 1080
 	Common.relayout(self, app, PAGE_SIZE * 184 + 20, { top = 396, bottom = height - 284 })
-	self.row_plain = clay.tile(self.portrait and 792 or 800, self.portrait and 164 or 68, "cream", 14)
-	self.row_owned = clay.tile(self.portrait and 792 or 800, self.portrait and 164 or 68, "leaf", 14)
+	self.row_plain = theme.tile(self.portrait and 792 or 800, self.portrait and 164 or 68, theme.colors.cream, 14)
+	self.row_owned = theme.tile(self.portrait and 792 or 800, self.portrait and 164 or 68, theme.colors.lime, 14)
 	self.prev_btn.meta_landscape = self.prev_btn.meta_landscape or { self.prev_btn.x, self.prev_btn.y, self.prev_btn.w, self.prev_btn.h }
 	self.next_btn.meta_landscape = self.next_btn.meta_landscape or { self.next_btn.x, self.next_btn.y, self.next_btn.w, self.next_btn.h }
 	if self.portrait then
@@ -87,7 +88,6 @@ function M:relayout(app)
 		self.next_btn:set_bounds(table.unpack(self.next_btn.meta_landscape))
 	end
 	self:layout_confirm()
-	clay.menu(self)
 end
 
 function M:mouse_scroll(_, y)
@@ -281,13 +281,8 @@ function M:frame(app, t)
 	for _, r in ipairs(God.roots) do if God.plant_unlocked(sh, r) then unlocked = unlocked + 1 end end
 	Common.frame(self, batch, i18n.t "god.almanac",
 		i18n.t("god.coins", sh.godCoins or 0) .. " · " .. i18n.t("god.unlocked", unlocked, total))
+	for key, b in pairs(self.tab_buttons) do b.active = self.tab == key end
 	Common.draw_buttons(self, batch, t)
-	for key, b in pairs(self.tab_buttons) do
-		b.active = self.tab == key
-		if self.tab == key and not self.portrait then
-			theme.frame(b.x, b.y, b.w, b.h, 0x00000000, 14, { rim = 4, rim_color = 0xff5fbf3a }):draw(batch)
-		end
-	end
 	local items = self:items()
 	local pages = math.max(1, math.ceil(#items / PAGE_SIZE))
 	if self.page > pages then self.page = pages end

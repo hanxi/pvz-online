@@ -91,7 +91,7 @@ PVZ_CLAY=portrait ./run.sh
 
 ## 矢量战斗界面
 
-战斗、精选挑战、图鉴和旅行使用 `src/ui/clay.lua` 和项目 SDF 材质。卡面、太阳和工具图标使用贴图。
+所有游戏界面共用 `src/ui/theme.lua` 的色板和布局组件。`src/ui/clay.lua` 绘制木框、软陶卡面、高光和底边，`src/ui/button.lua` 管理按钮状态。卡面、太阳和工具图标使用贴图。
 
 ## 渲染检查
 

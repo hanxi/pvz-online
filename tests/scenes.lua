@@ -934,6 +934,8 @@ do
 		check("滑条 draw 不崩", ok2, tostring(err2))
 		check("滑条画出了填充", ok2 and draws - before >= 6, tostring(draws - before))
 		check("设置页有语言按钮", #scene.lang_buttons == 2, tostring(#scene.lang_buttons))
+		local index = i18n.lang() == "zh" and 1 or 2
+		check("横屏设置只高亮当前语言", scene.lang_buttons[index].active and not scene.lang_buttons[3-index].active)
 		check("设置页有退出游戏按钮", scene.quit_btn ~= nil and scene.quit_btn.w == 400,
 			tostring(scene.quit_btn and scene.quit_btn.w))
 		check("滑条取值生效", math.abs(scene.music_slider.value - 0.3) < 1e-6,

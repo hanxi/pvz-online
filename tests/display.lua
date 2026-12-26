@@ -36,9 +36,9 @@ local Board = require "src.core.board"
 local Projection = require "src.view.battle_projection"
 local config = require "src.config"
 local theme = require "src.ui.theme"
-check("扁平化保留绿色草坪背景", theme.colors.grass == 0xff1fa818 and theme.colors.grass_dark == 0xff1a9512)
-check("内容面板不再使用白色背景", theme.colors.cream_hi == 0xffe7edc3
-	and theme.colors.cream == 0xfff0e6be and theme.colors.mint_hi == 0xffd5e6aa)
+check("软陶主题使用苔绿背景", theme.colors.grass == 0xff365733 and theme.colors.grass_dark == 0xff35502a)
+check("内容面板使用奶油色和暖色高光", theme.colors.cream_hi == 0xffffedbf
+	and theme.colors.cream == 0xffffdf9e and theme.colors.mint_hi == 0xffffedbf)
 
 check("旧档默认横版", Save.display_mode() == "landscape")
 Save.set("display_mode", "portrait")

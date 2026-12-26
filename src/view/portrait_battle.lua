@@ -26,7 +26,7 @@ end
 function M.new(scene, app)
 	local self = setmetatable({}, View)
 	self.h = app.canvas.dh
-	self.backdrop = scene.hud.clay_style and require("src.ui.clay").backdrop(self.h, Metrics.bank_top(self.h)) or theme.backdrop()
+	self.backdrop = require("src.ui.clay").backdrop(self.h, Metrics.bank_top(self.h))
 	self.hud = PortraitHud.new(scene, app)
 	self.projection = Projection.new(scene.board, Metrics.battlefield(self.h))
 	local p, c = self.projection, theme.colors

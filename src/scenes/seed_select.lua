@@ -147,7 +147,8 @@ function M:enter(app, params)
 			x = x + inset, y = y + (card.secondary and layout.secondary_y or layout.main_y),
 			w = button_w, h = layout.button_h,
 			label = i18n.t(label, card.cost),
-			style = 2, color = c.mint, active_color = card.locked and c.yellow or c.lime,
+			style = 2, color = c.mint, active_color = card.locked and c.yellow or c.primary,
+			active_text = card.locked and c.text_ink or c.text_light,
 			active = card.locked,
 			on_click = function() self:toggle_card(i) end,
 		}

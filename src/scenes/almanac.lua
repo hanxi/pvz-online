@@ -2,7 +2,6 @@
 local text = require "src.ui.text"
 local Button = require "src.ui.button"
 local theme = require "src.ui.theme"
-local clay = require "src.ui.clay"
 local i18n = require "src.ui.i18n"
 local Rules = require "src.battle.rules"
 local Save = require "src.save"
@@ -213,8 +212,8 @@ end
 local function nav_button(x, y, w, label, click)
 	return Button.new {
 		x = x, y = y, w = w, h = 48, label = label, style = 2,
-		color = theme.colors.mint, active_color = theme.colors.ink,
-		active_text = theme.colors.text_lime, on_click = click,
+		color = theme.colors.mint, active_color = theme.colors.primary,
+		active_text = theme.colors.text_light, on_click = click,
 	}
 end
 
@@ -224,8 +223,8 @@ function M:enter(app, params)
 	self.selected, self.rows_cache, self.filter_open = nil, nil, false
 	self.data = Catalog.raw "almanac" or {}
 	self.evolve = (Catalog.raw "evolve" or {}).next or {}
-	self.card_bg = clay.tile(CARD_W, CARD_H, "cream", 16)
-	self.card_hover = clay.tile(CARD_W, CARD_H, "leaf", 16)
+	self.card_bg = theme.tile(CARD_W, CARD_H, theme.colors.cream, 16)
+	self.card_hover = theme.tile(CARD_W, CARD_H, theme.colors.lime, 16)
 	self.filter_card = theme.card(132, 336, 1548, 310, theme.colors.cream_hi)
 	self.detail_art = theme.card(132, 330, 350, 482, theme.colors.mint_hi)
 	self.detail_body = theme.card(510, 330, 1272, 482, theme.colors.cream_hi)
@@ -336,8 +335,8 @@ function M:relayout(app)
 	elseif self.filter_open then content_h = math.ceil(#FILTERS[self.tab] / 2) * 132 + 36 end
 	Common.relayout(self, app, content_h, { top = 396, bottom = height - 316 })
 	if self.portrait then
-		self.portrait_bg = clay.tile(384, 164, "cream", 16)
-		self.portrait_hover = clay.tile(384, 164, "leaf", 16)
+		self.portrait_bg = theme.tile(384, 164, theme.colors.cream, 16)
+		self.portrait_hover = theme.tile(384, 164, theme.colors.lime, 16)
 		self.tab_plants:set_bounds(48, 260, 248, 112)
 		self.tab_zombies:set_bounds(316, 260, 248, 112)
 		self.filter_btn:set_bounds(584, 260, 268, 112)
@@ -362,7 +361,6 @@ function M:relayout(app)
 	end
 	self.buttons = self:visible_buttons()
 	self.layout_dirty, self.card_press = nil, nil
-	clay.menu(self)
 end
 
 function M:switch_tab(kind)

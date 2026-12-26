@@ -42,10 +42,10 @@ function M.new(scene, app)
 	self.badge = theme.pill(52, 28, theme.colors.yellow)
 	self.wave_bar = theme.bar(328, 12, { track = theme.colors.header, fill = theme.colors.lime, inset = 2 })
 	self.pause = Button.new { x = 724, y = 36, w = 128, h = 112, style = 4,
-		label = i18n.t "battle.pause", color = theme.colors.mint,
+		label = i18n.t "battle.pause", color = theme.colors.lime,
 		on_click = function() if scene.world.state == "playing" then scene:toggle_pause() end end }
 	self.cancel = Button.new { x = 724, y = self.top + 308, w = 128, h = 112, style = 4,
-		label = i18n.t "battle.cancel", color = theme.colors.mint,
+		label = i18n.t "battle.cancel", color = theme.colors.peach,
 		on_click = function()
 			scene.selected, scene.selected_slot, scene.tool, scene.glove_from, scene.cannon_from = nil, nil, nil, nil, nil
 		end }
@@ -64,7 +64,7 @@ function M.new(scene, app)
 	if scene.world.iz then
 		-- 时停按钮排在已有工具之后，避免和第一个工具按钮叠在一起。
 		self.tools[#self.tools + 1] = Button.new { x = 48 + #self.tools * 132, y = self.top + 308, w = 124, h = 112,
-			label = i18n.t "battle.time_stop", style = 4, color = theme.colors.mint,
+			label = i18n.t "battle.time_stop", style = 4, color = theme.colors.lime,
 			active_color = theme.colors.primary, active_text = theme.colors.text_light,
 			on_click = function() scene:toggle_time_stop() end }
 	end
@@ -76,18 +76,7 @@ function M.new(scene, app)
 		b.on_click = function() if b.kind then scene:select_card(b.index, b.kind) end end
 		self.cards[i] = b
 	end
-	if scene.hud.clay_style then
-		local clay = require "src.ui.clay"
-		self.bank = clay.bank(self.top)
-		self.status = clay.panel(36, 24, 828, 136)
-		self.plate = clay.fixed(54, 40, 264, 100, "cream", 50)
-		self.price = clay.tile(86, 42, "honey", 21)
-		self.wave_bar = clay.meter(328, 22)
-		clay.button(self.pause, "leaf")
-		clay.button(self.cancel, "berry")
-		for _, b in ipairs(self.tools) do clay.button(b, "cream") end
-		for _, b in ipairs(self.cards) do clay.button(b, "cream") end
-	end
+	self.price = theme.tile(86, 42, theme.colors.yellow, 21)
 	self:sync()
 	return self
 end
@@ -208,7 +197,6 @@ function Hud:draw(batch, t)
 	local scene, world, c = self.scene, self.scene.world, theme.colors
 	self:sync()
 	self.status.draw(batch)
-	if self.plate then self.plate:draw(batch) end
 	sun_art.draw(batch, 96, 88, 72)
 	text.draw(batch, 6, tostring(math.floor(scene.sun_shown or world.sun)), 144, 36, 224, 112, c.text_ink, "l")
 	if world.god then
@@ -216,10 +204,10 @@ function Hud:draw(batch, t)
 	else
 		local label = world.iz and i18n.t("battle.iz_status", world.brains or 0, world.brain_total or 0, #world.plants)
 			or i18n.t("battle.wave", math.min(world.next_wave, #world.level.waves), #world.level.waves)
-		text.draw(batch, 4, label, 372, 40, 328, 68, scene.hud.clay_style and c.text_cream or c.text_ink)
-		self.wave_bar:draw(batch, 372, scene.hud.clay_style and 104 or 116, world.iz and 0 or world:wave_progress(), scene.hud.clay_style)
+		text.draw(batch, 4, label, 372, 40, 328, 68, c.text_ink)
+		self.wave_bar:draw(batch, 372, 116, world.iz and 0 or world:wave_progress())
 	end
-	if world.money ~= nil then text.draw(batch, 8, i18n.t("battle.gold_money", world.money), 372, 132, 328, 24, scene.hud.clay_style and c.text_cream or c.text_dim) end
+	if world.money ~= nil then text.draw(batch, 8, i18n.t("battle.gold_money", world.money), 372, 132, 328, 24, c.text_dim) end
 	self.pause.label = i18n.t(scene.paused and "battle.resume" or "battle.pause")
 	self.pause:draw(batch, t)
 	self.bank.draw(batch)
@@ -235,21 +223,13 @@ function Hud:draw(batch, t)
 			b:draw(batch, t)
 			local color = selected and c.text_light or c.text_ink
 			local price = world.conveyor and "-" or tostring(cost or 0)
-			if scene.hud.clay_style then
-				local title = world.level.card_names and world.level.card_names[b.kind] or i18n.unit_name(b.kind, def.name)
-				text.draw(batch, 8, title, b.x + 4, b.y + 7, b.w - 8, 34, color)
-				local art = scene.hud:card_visual(b.kind)
-				if art and art.art then icon(batch, b.kind, b.x + 47, b.y + 74, 72)
-				elseif art and art.rig then art.rig:draw(batch, b.x + 47, b.y + 104) end
-				self.price:draw(batch, b.x + 85, b.y + 55)
-				text.draw(batch, 8, price, b.x + 85, b.y + 52, 86, 42, c.text_ink)
-			else
-				text.draw(batch, 8, i18n.unit_name(b.kind, def.name), b.x + 4, b.y + 4, CARD_W - 8, 40, color)
-				local art = scene.hud:card_visual(b.kind)
-				if art and art.art then icon(batch, b.kind, b.x + CARD_W / 2, b.y + 72, 62)
-				elseif art and art.rig then art.rig:draw(batch, b.x + CARD_W / 2, b.y + 100) end
-				text.draw(batch, 8, price, b.x + 4, b.y + 102, CARD_W - 8, 24, color)
-			end
+			local title = world.level.card_names and world.level.card_names[b.kind] or i18n.unit_name(b.kind, def.name)
+			text.draw(batch, 8, title, b.x + 4, b.y + 7, b.w - 8, 34, color)
+			local art = scene.hud:card_visual(b.kind)
+			if art and art.art then icon(batch, b.kind, b.x + 47, b.y + 74, 72)
+			elseif art and art.rig then art.rig:draw(batch, b.x + 47, b.y + 104) end
+			self.price:draw(batch, b.x + 85, b.y + 55)
+			text.draw(batch, 8, price, b.x + 85, b.y + 52, 86, 42, c.text_ink)
 			if card.secondary then
 				self.badge:draw(batch, b.x + 4, b.y + 44)
 				text.draw(batch, 8, i18n.t "adventure.secondary_badge", b.x + 4, b.y + 44, 52, 28, c.text_ink)
@@ -289,7 +269,7 @@ function Hud:draw(batch, t)
 			local count = world.fertilizer_stock
 			local label = count > 0 and tostring(count) or ("%ds"):format(math.ceil(world.fertilizer_due - world.time))
 			icon(batch, tool_icon, b.x + b.w / 2, b.y + 38, 54)
-			text.draw(batch, 2, label, b.x, b.y + 66, b.w, 36, theme.colors.text_ink)
+			text.draw(batch, 2, label, b.x, b.y + 66, b.w, 36, b.active and c.text_light or c.text_ink)
 		elseif tool_icon then
 			icon(batch, tool_icon, b.x + b.w / 2, b.y + b.h / 2, 70)
 		end

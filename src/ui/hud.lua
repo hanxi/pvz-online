@@ -102,9 +102,7 @@ function Hud.new(level)
 	local slots = belt_capacity or math.max(6, math.min(10, #(self.deck or {})))
 	if level.clay then slots = #self.deck end
 	self.panel_w = CARD_X + slots * (self.card_w + self.card_gap) - self.card_gap + PANEL_TAIL
-	self.top_bar = theme.chunk(self.panel_w + PANEL_R, TOP_BAR_H, c.cream_hi, PANEL_R)
-	self.top_glow = quad.quad(self.panel_w - PANEL_R - 16, 10, c.header_hi)
-	self.top_edge = quad.quad(self.panel_w - PANEL_R - 16, 1, c.border)
+	self.top_bar = theme.tile(self.panel_w + PANEL_R, TOP_BAR_H + 8, c.header, 32)
 
 	-- 阳光胶囊：奶油底 + 深棕描边 + 黄色太阳
 	self.sun = theme.frame(SUN.x, SUN.y, SUN.w, SUN.h, c.cream, SUN.h / 2)
@@ -143,51 +141,25 @@ function Hud.new(level)
 	end
 
 	-- 种子卡：薄荷圆角卡 + 奶油立绘槽 + 黄色价签胶囊
-	self.card_rim = theme.chunk(self.card_w + 2, CARD_H + 2, c.border, CARD_R + 1)
-	self.card_bg = theme.chunk(self.card_w, CARD_H, c.mint_hi, CARD_R)
-	self.card_art = theme.chunk(self.card_inner_w, ART_H, c.cream, 10)
+	self.card_bg = theme.tile(self.card_w, CARD_H, c.cream, 18)
+	self.card_art = theme.chunk(self.card_inner_w, ART_H, c.cream_hi, 10)
 	self.sel_ring = theme.chunk(self.card_w + 10, CARD_H + 10, c.primary, CARD_R + 5)
-	self.cost_rim = theme.chunk(self.card_inner_w + 4, COST_H + 4, c.ink, (COST_H + 4) / 2)
-	self.cost_bg = theme.pill(self.card_inner_w, COST_H, c.yellow)
+	self.cost_bg = theme.tile(self.card_inner_w, COST_H, c.yellow, 12)
 	if level.card_slots then
 		self.secondary_badge = theme.pill(BADGE_W, BADGE_H, c.yellow)
 	end
 
 	-- 波次进度：棕底胶囊槽 + 青柠胶囊填充（轨道用深棕：青柠/奶油只有 1.3:1，
 	-- 色弱或灰度下看不出进度；青柠/深棕 7.3:1）
-	self.bar = theme.bar(BAR.w, BAR.h, { track = c.header, fill = c.lime })
-	self.wave = theme.frame(BAR.x + WAVE.dx, BAR.y + WAVE.dy, WAVE.w, WAVE.h, c.cream,
-		WAVE.h / 2)
-
-	self.clay_style = level.clay or sprites.known("fx_clay_side_PeaShooter_1")
-	if self.clay_style then
-		local clay = require "src.ui.clay"
-		self.top_bar = clay.tile(self.panel_w + PANEL_R, TOP_BAR_H + 8, "wood", 32)
-		self.sun = clay.fixed(SUN.x, SUN.y, SUN.w, SUN.h, "cream", 52)
-		self.pause = clay.fixed(PAUSE.x, PAUSE.y, PAUSE.w, PAUSE.h, "leaf", 28)
-		self.shovel_btn = clay.fixed(SHOVEL.x, SHOVEL.y, SHOVEL.w, SHOVEL.h, "cream")
-		self.glove_btn = clay.fixed(GLOVE.x, GLOVE.y, GLOVE.w, GLOVE.h, "cream")
-		self.shovel_on = clay.fixed(SHOVEL.x, SHOVEL.y, SHOVEL.w, SHOVEL.h, "honey")
-		self.glove_on = clay.fixed(GLOVE.x, GLOVE.y, GLOVE.w, GLOVE.h, "honey")
-		self.card_bg = clay.tile(self.card_w, CARD_H, "cream", 18)
-		self.card_art = theme.chunk(self.card_inner_w, ART_H, 0xfffff1c5, 12)
-		self.cost_bg = clay.tile(self.card_inner_w, COST_H, "honey", 12)
-		for name, box in pairs { hammer = HAMMER, fertilizer = FERTILIZER, gold = GOLD } do
-			if self[name .. "_btn"] then
-				self[name .. "_btn"] = clay.fixed(box.x, box.y, box.w, box.h, "cream")
-				self[name .. "_on"] = clay.fixed(box.x, box.y, box.w, box.h, "honey")
-			end
-		end
-		-- 冒险的传送带和十卡布局需要保留原波次槽位置。
-		local x, y, width = BAR.x, BAR.y, BAR.w
-		if level.clay then
-			x, y = self.panel_w + 24, 80
-			self.wave_bar_pos = { x = x, y = y }
-			width = GLOVE.x - x - 24
-		end
-		self.wave = clay.fixed(x, y + WAVE.dy, WAVE.w, WAVE.h, "cream")
-		self.bar = clay.meter(width, BAR.h)
+	-- 试玩关卡槽更短，波次条放在卡槽与手套之间。
+	local pos, width = BAR, BAR.w
+	if level.clay then
+		pos = { x = self.panel_w + 24, y = 80 }
+		self.wave_bar_pos = pos
+		width = GLOVE.x - pos.x - 24
 	end
+	self.bar = require("src.ui.clay").meter(width, BAR.h)
+	self.wave = theme.frame(pos.x + WAVE.dx, pos.y + WAVE.dy, WAVE.w, WAVE.h, c.cream, WAVE.h / 2)
 	self.cards = {}
 	for i, entry in ipairs(not level.conveyor and self.deck or {}) do
 		local slot = level.card_slots and i or nil
@@ -389,7 +361,6 @@ end
 -- 世界实体要比这一层更上：原版僵尸头会压过种子槽，见 src/scenes/battle.lua。
 function Hud:draw_band(batch)
 	self.top_bar:draw(batch, -PANEL_R, 0)
-	if not self.clay_style then batch:add(self.top_edge, 0, TOP_BAR_H - 1) end
 end
 
 -- 阳光/卡片/暂停：画在世界实体之下（原版僵尸在 HUD 上层），棋盘上的
@@ -459,7 +430,6 @@ function Hud:draw_top(batch, world, scene)
 		if selected then
 			self.sel_ring:draw(batch, x - 5, y - 5)
 		end
-		if not self.clay_style then self.card_rim:draw(batch, x - 1, y - 1) end
 		self.card_bg:draw(batch, x, y)
 		self.card_art:draw(batch, x + ART_X, y + ART_Y)
 
@@ -485,7 +455,6 @@ function Hud:draw_top(batch, world, scene)
 		end
 		text.draw(batch, 2, label, x, y + 3, card.w, 22, c.text_ink)
 
-		if not self.clay_style then self.cost_rim:draw(batch, x + COST_X - 2, y + COST_Y - 2) end
 		self.cost_bg:draw(batch, x + COST_X, y + COST_Y)
 		local price = world.conveyor and "-" or tostring(cost)
 		if card.secondary then

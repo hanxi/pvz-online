@@ -118,8 +118,8 @@ function M:enter(app, params)
 			hover = c.cream,
 			press = c.mint_lo,
 			-- 选中语言：青柠底；未选中悬停只是略亮的奶油，不会和选中混淆
-			active_color = c.lime,
-			active_text = c.text_ink,
+			active_color = c.primary,
+			active_text = c.text_light,
 			on_click = function()
 				self:set_language(item.key)
 			end,
@@ -131,7 +131,7 @@ function M:enter(app, params)
 		self.mode_buttons[i] = Button.new {
 			x = 1000 + (i - 1) * 190, y = 344, w = 170, h = 44,
 			label = i18n.t("settings.display." .. mode), style = 2,
-			color = c.mint_hi, active_color = c.lime, active_text = c.text_ink,
+			color = c.mint_hi, active_color = c.primary, active_text = c.text_light,
 			on_click = function() app:set_display_mode(mode) end,
 		}
 	end
@@ -206,8 +206,8 @@ function M:enter(app, params)
 		color = c.mint_hi,
 		hover = c.cream,
 		press = c.mint_lo,
-		active_color = c.lime,
-		active_text = c.text_ink,
+		active_color = c.primary,
+		active_text = c.text_light,
 		on_click = function()
 			if audio.set_muted then
 				audio.set_muted(not (audio.is_muted and audio.is_muted()))
@@ -223,8 +223,8 @@ function M:enter(app, params)
 		color = c.mint_hi,
 		hover = c.cream,
 		press = c.mint_lo,
-		active_color = c.lime,
-		active_text = c.text_ink,
+		active_color = c.primary,
+		active_text = c.text_light,
 		on_click = function()
 			Save.set("auto_sun", not Save.get("auto_sun", false))
 			audio.play "click"
@@ -233,7 +233,7 @@ function M:enter(app, params)
 
 	self.dave_btn = Button.new {
 		x = 1410, y = 692, w = 190, h = 40,
-		label = "", style = 2, color = c.mint_hi, active_color = c.lime,
+		label = "", style = 2, color = c.mint_hi, active_color = c.primary, active_text = c.text_light,
 		on_click = function()
 			Save.set("adventure_dave", not Save.get("adventure_dave", true))
 			audio.play "click"
@@ -540,8 +540,8 @@ function M:frame(app, t)
 	batch:add(self.dash_lang, LABEL_X, L.sec_lang)
 	text.draw(batch, 5, i18n.t "settings.section.language", LABEL_X, L.sec_lang + 4, 620, 40, c.text_ink, "l")
 	local lang = i18n.lang()
-	for i, item in ipairs(self.lang_buttons) do
-		local b = self.lang_buttons[i]
+	for i, b in ipairs(self.lang_buttons) do
+		local item = LANGS[i]
 		b.label = i18n.t(item.label)
 		b.active = (lang == item.key)
 		b:draw(batch, t)

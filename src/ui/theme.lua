@@ -1,19 +1,4 @@
--- 自绘 UI 主题：轻扁平植物风（PvZ 2009「草坪台账」取色，描边与投影已减弱）。
---
--- 语言：亮绿草坪底（大格棋盘很低对比）、暖米黄/浅草绿纸面卡片、1px 细描边、
--- 叶绿主色、桃色提示卡；层级靠留白、色块与轻分隔线表达，不再用粗棕描边与硬投影。
--- 形状只有两种：胶囊（radius = 高/2，主要用于标签）与小圆角矩形（radius 12~30），没有斜切与尖角。
--- 圆角几何在构造期建一次，帧里不 new quad。
---
--- 对比度 / 色弱口径（WCAG 2.1，已逐对验算）：
--- * 文字与底色 ≥ 4.5:1（大号字 / 非文字元件 ≥ 3:1）；ink 压 lime/mint/cream/yellow
---   都在 8.7~11.7:1，奶油字压页脚石板灰 ≥ 5.4:1。
--- * 状态差异不能只靠色相：选中页签是深墨绿反底（亮暗差 ~9:1）、已通关徽标=黄底
---   + 细描边，悬停靠描边+抬起而不是换色。
--- * lime/yellow 在红绿/蓝黄色弱下几乎同色，所以它们只当“填充色 + ink 字/描边”用，
---   不当文字色互相区分；需要区分的状态一律走亮暗（反底 / 描边）。
--- * 不要再加 2~3px 的白色高光条（0x33ffffff 那类）：在深色底上就是一道白横线，
---   被当成脏东西；层级用留白 + 细边线 + 颜色档位，不用硬投影。
+-- 全局软陶主题。基础图元供材质分层使用，控件在布局时生成。
 local quad = require "soluna.material.quad"
 local config = require "src.config"
 
@@ -23,49 +8,19 @@ local function rgba(r, g, b, a)
 	return (a or 255) * 0x1000000 + r * 0x10000 + g * 0x100 + b
 end
 
--- 色板（十六进制取自参考图）。文字颜色单独给 text.draw 的覆盖参数（大写、无 #）。
 M.colors = {
-	ink = 0xff2e3b2e,        -- 深墨绿保证文字对比度，浅边线只用于分组。
-	ink_dark = 0xff243024,
-	ink_soft = 0x332e3b2e,
-	border = 0xff9eb67c,
-	primary = 0xff397a4c,
-	primary_hi = 0xff468c59,
-	primary_lo = 0xff2d633d,
-	text_light = "FFFFFF",
-
-	header = 0xff2e3b2e,     -- 全宽导航带；也当进度条轨道（lime 压它 7.3:1）
-	header_dark = 0xff243024,
-	header_hi = 0xff2e3b2e,
-	slate = 0xff2e3b2e,      -- 页脚：原来的 #6e7290 压奶油字只有 4.07:1，调深到 5.5:1
-
-	cream = 0xfff0e6be,      -- 暖米黄与浅草绿代替大块白面板，保持草坪氛围。
-	cream_hi = 0xffe7edc3,
-	mint = 0xffdceab4,       -- 薄荷卡（关卡/列表行）
-	mint_hi = 0xffd5e6aa,
-	mint_lo = 0xffc0d697,
-
-	lime = 0xffb5d9a8,       -- 主色：按钮、高亮
-	lime_hi = 0xffc8e4bd,
-	lime_lo = 0xff9cc58d,
-	yellow = 0xfff2c94c,
-	yellow_hi = 0xffffe370,
-	peach = 0xfff6c09c,      -- 提示卡 / 次要动作（退出类按钮）
-	peach_hi = 0xfff9d0b3,
-	peach_lo = 0xffe8ac82,
-	sun = 0xffffd400,
-
-	grass = 0xff1fa818,      -- 保留绿色草坪背景，扁平化只调整控件与内容面板。
-	grass_dark = 0xff1a9512,
-	board = 0xff1f8f19,      -- 草坪预览格
-	board_alt = 0xff178113,
-	board_edge = 0xff0f5c0c,
-
-	text_cream = "F6EFD2",
-	text_ink = "2E3B2E",
-	text_dim = "55634F",
-	text_lime = "F6EFD2",
-	text_yellow = "FFD84A",
+	ink = 0xff462712, ink_dark = 0xff352014, ink_soft = 0x33462712, border = 0xff874123,
+	primary = 0xff496b31, primary_hi = 0xff587d39, primary_lo = 0xff365227,
+	header = 0xff56301f, header_dark = 0xff352014, header_hi = 0xffeca951, slate = 0xff56301f,
+	cream = 0xffffdf9e, cream_hi = 0xffffedbf,
+	mint = 0xffffdf9e, mint_hi = 0xffffedbf, mint_lo = 0xffcf8841,
+	lime = 0xff9dcc55, lime_hi = 0xffddf790, lime_lo = 0xff87b545,
+	yellow = 0xffffbe39, yellow_hi = 0xffffec96, sun = 0xffffd400,
+	peach = 0xffff926a, peach_hi = 0xffffa572, peach_lo = 0xffed784d,
+	grass = 0xff365733, grass_dark = 0xff35502a,
+	board = 0xff1f8f19, board_alt = 0xff178113, board_edge = 0xff0f5c0c,
+	text_light = "FFF6D2", text_cream = "FFF6D2", text_ink = "462712",
+	text_dim = "704326", text_lime = "FFF6D2", text_yellow = "FFD84A",
 }
 
 M.HEADER_H = 104
@@ -203,7 +158,8 @@ local function edges(r, h, W, S, yc)
 	if d >= r then
 		return 0, W
 	end
-	local dy = r - d
+	-- 小图元取整后末行中心可能略超出设计高度。
+	local dy = r - math.max(0, d)
 	local dx = (r - math.sqrt(r * r - dy * dy)) * S
 	local cap = math.floor((W - 1) / 2)
 	if dx > cap then
@@ -332,12 +288,15 @@ end
 -- chunk(w, h, color, radius [, opts])；opts.rim/opts.rim_color 时是同网格描边
 M.chunk = round_rect
 
+-- clay 只在构造控件时调用基础图元。
+local function clay() return require "src.ui.clay" end
+
 -- 文字直接压在草坪背景上时垫的半透明深色带。
 -- 草地本身太亮：浅字压草绿只有 2.7:1、深墨字压草绿只有 3.8:1，都到不了 4.5:1，
 -- 所以画在草坪上的标题/提示/状态行都要先垫这条带子（带内浅字约 6.5:1）。
 M.TEXT_BAND = 0x99243024
 function M.text_band(w, h)
-        return round_rect(w, h, M.TEXT_BAND, 12)
+        return clay().tile(w, h, "moss", 24)
 end
 
 -- 胶囊：半径固定取一半高度
@@ -350,7 +309,7 @@ end
 -- 之前把描边和本体当两个独立形状画，两套行边界对不齐，边缘会忽粗忽细。
 -- （原来的 2px 白色高光条已删：在深色底上就是一道白横线，见文件头。）
 function M.frame(x, y, w, h, fill, radius, opts)
-	opts = opts or {}
+	if not opts then return clay().fixed(x, y, w, h, clay().kind(fill), radius) end
 	local rim = opts.rim or 1
 	local rim_color = opts.rim_color or M.colors.border
 	local body = round_rect(w + rim * 2, h + rim * 2, fill, (radius or 12) + rim, {
@@ -413,7 +372,7 @@ end
 -- 全屏背景：亮绿草坪 + 9×5 低对比棋盘（与参考图一样只做暗一档的方阵）。
 -- 每格向右/下各多 1px：相邻格的边界同样有 ≤1/256px 的亚像素缝（非整数缩放下
 -- 会露出清屏色，看起来是一道横线/竖线），多出来的 1px 被后画的隔壁格盖住。
-function M.backdrop()
+function M.lawn()
 	local w, h = screen.design_w or config.design.w, screen.design_h or config.design.h
 	local cols, rows = 9, 5
 	local cw = math.ceil(w / cols)
@@ -441,6 +400,15 @@ function M.backdrop()
 	}
 end
 
+function M.backdrop()
+	local lawn = M.lawn()
+	local decorate = clay().menu(screen.design_w or config.design.w, screen.design_h or config.design.h)
+	return { draw = function(batch)
+		lawn.draw(batch)
+		decorate(batch)
+	end }
+end
+
 -- 横带在窗口宽度变化时重建。单个图元覆盖两边，避免拼接处露出底色。
 function M.full_width_band(h, color)
 	local band, padding
@@ -455,43 +423,36 @@ function M.full_width_band(h, color)
 	end
 end
 
--- 纸面卡片：1px 细描边 + 圆角本体（扁平，无硬投影）。
--- （原来的顶部 2px 白条已删：深/浅底上都是一道多余的白横线，见文件头。）
-function M.card(x, y, w, h, fill, radius)
-	local c = M.colors
-	radius = radius or M.RADIUS.card
-	local body = round_rect(w + 2, h + 2, fill or c.cream_hi, radius + 1,
-		{ rim = 1, rim_color = c.border })
-	return {
-		draw = function(batch)
-			body:draw(batch, x - 1, y - 1)
-		end,
-	}
+function M.tile(w, h, fill, radius)
+	return clay().tile(w, h, clay().kind(fill), radius)
 end
 
--- 深棕面板：种子槽/侧栏这类深色容器。
-function M.panel(x, y, w, h, fill, radius)
-	local c = M.colors
-	radius = radius or M.RADIUS.card_sm
-	local body = round_rect(w + 2, h + 2, fill or c.header, radius + 1,
-		{ rim = 1, rim_color = c.border })
-	return {
-		draw = function(batch)
-			body:draw(batch, x - 1, y - 1)
-		end,
-	}
+function M.card(x, y, w, h, fill, radius)
+	local skin = clay()
+	local inset = math.min(12, math.floor(math.min(w, h) / 12))
+	local r = radius or 36
+	local wood = skin.tile(w, h, "wood", r + inset)
+	local face = skin.tile(w-2*inset, h-2*inset, skin.kind(fill), r)
+	return { draw = function(batch)
+		wood:draw(batch, x, y)
+		face:draw(batch, x+inset, y+inset-2)
+	end }
+end
+
+function M.panel(x, y, w, h)
+	return clay().panel(x, y, w, h)
 end
 
 -- 全宽导航带：棕色底 + 顶部一档浅棕（颜色档位，不是白线）+ 底部深色压边。
 function M.header(h)
 	h = h or M.HEADER_H
 	local band = M.full_width_band(h, M.colors.header)
-	local edge = M.full_width_band(1, M.colors.header_dark)
+	local edge = M.full_width_band(5, M.colors.header_hi)
 	return {
 		h = h,
 		draw = function(batch)
 			band(batch, 0)
-			edge(batch, h - 1)
+			edge(batch, h - 5)
 		end,
 	}
 end
@@ -501,7 +462,7 @@ function M.footer()
 	local h = M.FOOTER_H
 	local y = (screen.design_h or config.design.h) - h
 	local band = M.full_width_band(h, M.colors.slate)
-	local edge = M.full_width_band(3, M.colors.ink_dark)
+	local edge = M.full_width_band(4, M.colors.header_hi)
 	local dash = round_rect(40, 6, M.colors.lime, 3)
 	return {
 		y = y,

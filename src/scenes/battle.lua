@@ -529,12 +529,12 @@ function M:enter(app, params)
 		math.floor(board.rows * board.ch + 0.5), 0xff4f8a3d)
 	self.hover = quad.quad(math.floor(board.cw - 6), math.floor(board.ch - 6), HOVER_OK)
 	self.hover_bad = quad.quad(math.floor(board.cw - 6), math.floor(board.ch - 6), HOVER_BAD)
-	self.overlay = quad.quad(config.design.w, config.design.h, 0x993a1b0c)
+	self.overlay = quad.quad(config.design.w, config.design.h, 0x99243024)
 	local px, py = panel_pos()
 	self.panel = theme.card(px, py, PANEL_W, PANEL_H)
 	if self.world.god then
 		-- 放在卡槽与工具之间，避开第一行经过的僵尸。
-		self.god_panel = theme.card(963, 4, 420, 136, 0xffffdf9e, 18)
+		self.god_panel = theme.card(963, 4, 420, 136, theme.colors.cream)
 	end
 
 	-- 铲子/手套光标：正式切片由 battle_00 预载保证；缺图就是资源事故，不再画自绘替代品。
@@ -576,7 +576,7 @@ function M:enter(app, params)
 			w = TIME_STOP_BUTTON.w, h = TIME_STOP_BUTTON.h,
 			label = i18n.t "battle.time_stop",
 			color = c.mint, hover = c.mint_hi, press = c.mint_lo,
-			active_color = 0xffbfe8f5, active_text = c.text_ink,
+			active_color = c.primary, active_text = c.text_light,
 			on_click = function() self:toggle_time_stop() end,
 		}
 	end
@@ -1902,15 +1902,15 @@ local function draw_tips(self, batch)
 	self.tips_panel.draw(batch)
 	local c = theme.colors
 	local page = self.tips.pages[self.tips.page] or ""
-	text.draw(batch, 4, i18n.t "battle.tips_title", TIP_X, TIP_Y + 24, TIP_W, 60, c.text_ink)
-	text.draw(batch, 7, page, TIP_X + 44, TIP_Y + 100, TIP_W - 88, TIP_H - 210, c.text_ink, "l")
+	text.draw(batch, 5, i18n.t "battle.tips_title", TIP_X, TIP_Y + 24, TIP_W, 60, c.text_ink)
+	text.draw(batch, 4, page, TIP_X + 44, TIP_Y + 100, TIP_W - 88, TIP_H - 210, c.text_ink, "l")
 	local footer
 	if self.tips.page < #self.tips.pages then
 		footer = i18n.t("battle.tips_page", self.tips.page, #self.tips.pages)
 	else
 		footer = i18n.t "battle.tips_close"
 	end
-	text.draw(batch, 7, footer, TIP_X, TIP_Y + TIP_H - 54, TIP_W, 34, c.text_dim)
+	text.draw(batch, 4, footer, TIP_X, TIP_Y + TIP_H - 88, TIP_W, 48, c.text_dim)
 end
 
 local function god_plant_label(name)

@@ -1,8 +1,5 @@
--- 按钮：叶绿主色 / 薄荷 / 桃色实心块 + 1px 细描边，深墨绿或浅色文字（轻扁平口径，无硬投影）。
--- 默认是小圆角矩形，需要胶囊时传 opts.radius = 高/2。
--- 悬停时整块轻抬并带一点回弹；四态底色（常态/悬停/按下/选中）都在构造时预生成。
--- 选中态不等同于悬停：分页签这类场景需要一眼能看出当前项，用 active_color/active_text。
--- 注意：不要加 2px 白色高光条——在深色/绿色底上就是一道多余的白横线（见 theme.lua 文件头）。
+-- 控件重排时预生成软陶各态，按压时缩短底边。
+local clay = require "src.ui.clay"
 local text = require "src.ui.text"
 local theme = require "src.ui.theme"
 local Touch = require "src.ui.touch"
@@ -23,8 +20,10 @@ function Button.new(opts)
 	local h = opts.h or 92
 	local x, y, w, h = fit(opts.x, opts.y, w, h)
 	local c = theme.colors
-	local r = opts.radius or 12
-	local primary = opts.color == nil or opts.color == c.primary
+	local r = opts.radius or 34
+	local kind = opts.color and clay.kind(opts.color) or "leaf"
+	local active = opts.active_color and clay.kind(opts.active_color)
+	local hover = kind == "honey" and "leaf" or "honey"
 	return setmetatable({
 		opts = opts,
 		x = x,
@@ -33,18 +32,18 @@ function Button.new(opts)
 		h = h,
 		label = opts.label,
 		style = opts.style or 4,
-		text_color = opts.text_color or (primary and c.text_light or c.text_ink),
+		text_color = opts.text_color or (kind == "moss" and c.text_light or c.text_ink),
 		active = opts.active or false,
-		active_text = opts.active_text,
+		active_text = opts.active_text or (active == "moss" and c.text_light),
 		on_click = opts.on_click,
 		hover = false,
 		pressed = false,
 		hover_t = nil,
-		rim = theme.chunk(w + 2, h + 2, c.border, r + 1),
-		base = theme.chunk(w, h, opts.color or c.primary, r),
-		hover_s = theme.chunk(w, h, opts.hover or (primary and c.primary_hi or c.mint_hi), r),
-		press_s = theme.chunk(w, h, opts.press or (primary and c.primary_lo or c.mint_lo), r),
-		active_s = opts.active_color and theme.chunk(w, h, opts.active_color, r) or nil,
+		base = clay.tile(w, h, kind, r),
+		hover_s = clay.tile(w, h, hover, r),
+		press_s = clay.tile(w, h, kind, r, true),
+		active_press = active and clay.tile(w, h, active, r, true),
+		active_s = active and clay.tile(w, h, active, r),
 	}, Button)
 end
 
@@ -115,11 +114,10 @@ function Button:draw(batch, t)
 	local x = self.x
 	local y = self.y - lift
 
-	self.rim:draw(batch, x - 1, y - 1)
 	-- 优先序：按下 > 选中 > 悬停 > 常态；选中项悬停时只抬起、不换色，避免误解选中
 	local fill
 	if self.pressed then
-		fill = self.press_s
+		fill = (self.active and self.active_press) or self.press_s
 	elseif self.active and self.active_s then
 		fill = self.active_s
 	elseif self.hover then

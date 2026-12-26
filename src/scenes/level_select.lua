@@ -43,19 +43,17 @@ function M:enter(app, params)
 	self.backdrop = theme.backdrop()
 	self.header = theme.header()
 	self.logo = theme.logo(64, 44)
-	self.band = theme.full_width_band(88, 0xffedbd76)
-	self.band_edge = theme.full_width_band(3, c.ink)
+	self.band = theme.full_width_band(88, c.cream_hi)
+	self.band_edge = theme.full_width_band(4, c.border)
 	self.panels = {}
 	for i, list in ipairs(self.lists) do
 		local rows = math.max(1, math.ceil(#list / COLS))
-		self.panels[i] = clay.panel(48, 208, 1824, 88 + rows * (CARD_H + GAP_Y) - GAP_Y)
+		self.panels[i] = theme.panel(48, 208, 1824, 88 + rows * (CARD_H + GAP_Y) - GAP_Y)
 	end
 	local card_r = theme.RADIUS.card_sm
-	self.card_shadow = theme.chunk(CARD_W + 4, CARD_H + 4, 0x2e000000, card_r + 2)
 	self.card_hover = theme.chunk(CARD_W + 14, CARD_H + 14, c.lime, card_r + 7)
-	self.card_rim = theme.chunk(CARD_W + 6, CARD_H + 6, c.ink, card_r + 3)
-	self.card_bg = clay.tile(CARD_W, CARD_H, "cream", card_r)
-	self.card_done = clay.tile(CARD_W, CARD_H, "leaf", card_r)
+	self.card_bg = theme.tile(CARD_W, CARD_H, c.cream, card_r)
+	self.card_done = theme.tile(CARD_W, CARD_H, c.lime, card_r)
 	self.pill_rim = theme.chunk(102, 34, c.ink, 17)
 	self.pill = theme.pill(96, 28, c.yellow)
 
@@ -64,7 +62,7 @@ function M:enter(app, params)
 		self.buttons[i] = Button.new {
 			x = 48 + (i - 1) * 256, y = 124, w = 240, h = 48, label = i18n.t(tab.label), style = 8,
 			color = c.mint_hi, hover = c.cream, press = c.mint_lo,
-			active_color = c.ink, active_text = c.text_lime,
+			active_color = c.primary, active_text = c.text_light,
 			on_click = function()
 				audio.play "click"
 				self.tab = i
@@ -117,7 +115,6 @@ function M:relayout(app)
 		self.buttons[4]:set_bounds(724, 28, 124, 112)
 		if self.buttons[5] then self.buttons[5]:set_bounds(48, 1320, 792, 120) end
 	end
-	clay.menu(self, app.canvas and app.canvas.dh)
 end
 
 function M:visible()
@@ -188,7 +185,7 @@ function M:frame(app, t)
 		self.header.draw(batch)
 		self.logo.draw(batch)
 		self.band(batch, 104)
-		self.band_edge(batch, 189)
+		self.band_edge(batch, 188)
 	end
 	if self.portrait then self.title_band:draw(batch, 36, 30) end
 	text.draw(batch, 5, i18n.t "levels.title", self.portrait and 48 or 152, 40,
@@ -228,7 +225,6 @@ function M:frame(app, t)
 		if hovered then
 			self.card_hover:draw(batch, x - 7, y - 7)
 		end
-		self.card_rim:draw(batch, x - 3, y - 3)
 		;(done and self.card_done or self.card_bg):draw(batch, x, y)
 
 		local scene = Scenes.get(stage.sceneKey)

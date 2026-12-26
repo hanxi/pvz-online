@@ -1,4 +1,4 @@
--- 果园试玩关的软陶控件。只在布局时构造图元，绘制时复用同一组 SDF。
+-- 全局软陶控件。只在布局时构造图元，绘制时复用同一组 SDF。
 local theme = require "src.ui.theme"
 local M = {}
 
@@ -9,7 +9,7 @@ local colors = {
 	leaf = { 0xff32472b, 0xff477534, 0xffddf790, 0xff9dcc55 },
 	honey = { 0xff91491b, 0xffdc7b19, 0xffffec96, 0xffffbe39 },
 	berry = { 0xff832f22, 0xffb94428, 0xffffa572, 0xffff926a },
-	moss = { 0xff293e28, 0xff365227, 0xff96bb55, 0xff587d39 },
+	moss = { 0xff293e28, 0xff365227, 0xff96bb55, 0xff496b31 },
 }
 
 local function group()
@@ -23,18 +23,19 @@ local function group()
 	return { draw = draw }, put
 end
 
-function M.tile(w, h, kind, radius)
+function M.tile(w, h, kind, radius, pressed)
 	local obj, put = group()
 	local p = colors[kind]
 	local r = math.min(radius or 26, w/2, h/2)
 	local d = math.min(10, math.max(3, math.floor(h/10)))
+	if pressed then d = math.max(2, math.floor(d/2)) end
 	local edge = math.min(3, math.ceil(d/3))
 	put(0, d*.65, w, h, 0x50331d0d, r)
 	put(0, 0, w, h, p[1], r)
 	put(edge, edge, w-2*edge, h-2*edge, p[2], r-edge)
 	put(edge, edge, w-2*edge, h-d-edge, p[3], r-edge)
 	put(edge+2, edge+d*.48, w-2*edge-4, h-d-edge-d*.48, p[4], r-edge-1)
-	if h >= 44 then
+	if h >= 44 and w >= 44 then
 		-- 半透明内圈让明暗过渡更柔和，不依赖屏幕像素或外部贴图。
 		for i = 1, 3 do
 			local k = edge + 2 + i * d*.24
@@ -55,15 +56,6 @@ end
 function M.panel(x, y, w, h)
 	local tile = M.tile(w, h, "wood", 42)
 	return { draw = function(batch) tile:draw(batch, x, y) end }
-end
-
-function M.button(b, kind)
-	b.rim = theme.chunk(b.w+2, b.h+2, 0x00ffffff, 30)
-	b.base = M.tile(b.w, b.h, kind, 34)
-	b.hover_s = M.tile(b.w, b.h, "honey", 34)
-	b.press_s = M.tile(b.w, b.h, "honey", 34)
-	b.active_s = M.tile(b.w, b.h, "moss", 34)
-	b.text_color = "462712"
 end
 
 function M.meter(w, h)
@@ -111,44 +103,28 @@ function M.bank(top)
 	end }
 end
 
--- 场景重排后按实际触控区重建矢量外观，不改变按钮命中范围。
-function M.menu(scene, view_h)
-	local sprites = require "src.view.sprites"
-	if not sprites.known("fx_joint_stem") then return end
-	local h = math.ceil(view_h or scene.view_h or 1080)
-	local w = scene.portrait and 900 or 1920
-	local moss = theme.full_width_band(h + 2200, 0xff35502a)
+-- 色板只决定控件材质，场景切换和资源加载不再替换按钮。
+function M.kind(color)
+	local c = theme.colors
+	if color == c.primary or color == c.primary_lo or color == c.grass_dark then return "moss" end
+	if color == c.lime or color == c.lime_hi or color == c.lime_lo then return "leaf" end
+	if color == c.peach or color == c.peach_lo then return "berry" end
+	if color == c.yellow or color == c.yellow_hi then return "honey" end
+	if color == c.header then return "wood" end
+	return "cream"
+end
+
+function M.menu(w, h)
 	local grass = M.tile(w-24, h-36, "moss", 48)
 	local daisy = flower()
-	scene.backdrop = { draw = function(batch)
-		moss(batch, -1100)
+	return function(batch)
 		grass:draw(batch, 12, 14)
-		if not scene.portrait then
-			for dx = 42, w-42, w-84 do
-				daisy:draw(batch, dx, 246)
-				daisy:draw(batch, dx, h-208)
+		if w > h then
+			for x = 42, w-42, w-84 do
+				daisy:draw(batch, x, 246)
+				daisy:draw(batch, x, h-208)
 			end
 		end
-	end }
-	if scene.header then
-		local band = theme.full_width_band(104, 0xff56301f)
-		local trim = theme.full_width_band(5, 0xffeca951)
-		scene.header = { draw = function(batch)
-			band(batch, 0)
-			trim(batch, 99)
-		end }
-	end
-	for _, b in ipairs(scene.all_buttons or scene.buttons) do
-		M.button(b, b == scene.back_button and "berry" or b == scene.start_btn and "leaf" or "cream")
-	end
-	if scene.card then
-		local x, y, w, h = 92, 176, 1736, 760
-		if scene.portrait then x, y, w, h = 36, 220, 828, scene.view_h - 410 end
-		local rim, face = M.panel(x, y, w, h), M.tile(w-24, h-24, "cream", 34)
-		scene.card = { draw = function(batch)
-			rim.draw(batch)
-			face:draw(batch, x+12, y+10)
-		end }
 	end
 end
 

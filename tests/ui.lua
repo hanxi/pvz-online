@@ -326,7 +326,7 @@ end
 
 -- 8) 背景棋盘：格子互相压 1px，避免相邻格边界漏出清屏色
 do
-	local shape = theme.backdrop()
+	local shape = theme.lawn()
 	local rects = {}
 	local batch = {
 		add = function(_, prim, px, py)
@@ -420,6 +420,31 @@ end
 do
 	theme.use_sdf(true)
 	check("SDF 开关生效", theme.uses_sdf() == true)
+
+	local c = theme.colors
+	local probe = { add = function() end, layer = function() end }
+	theme.tile(180, 96, c.cream):draw(probe, 0, 0)
+	local function has_layer(first, color)
+		for i = first, #rrect_calls do
+			if rrect_calls[i].fill == color then return true end
+		end
+	end
+	check("列表卡有软陶底边、高光和奶油面", has_layer(1, 0xffcf8841)
+		and has_layer(1, 0xfffff6d2) and has_layer(1, c.cream))
+	local first = #rrect_calls + 1
+	theme.card(0, 0, 460, 240).draw(probe)
+	check("内容卡共用木框和软陶内衬", has_layer(first, 0xffc67940) and has_layer(first, c.cream))
+	local old_text = package.loaded["src.ui.text"]
+	package.loaded["src.ui.text"] = { draw = function() end }
+	local Button = require "src.ui.button"
+	package.loaded["src.ui.text"] = old_text
+	package.loaded["src.ui.button"] = nil
+	local b = Button.new { x = 0, y = 0, color = c.mint, active_color = c.primary, active_text = c.text_light }
+	b:set_bounds(0, 0, 280, 72)
+	b.active, b.pressed = true, true
+	first = #rrect_calls + 1
+	b:draw(probe)
+	check("重排后选中按钮按下仍为深绿", has_layer(first, c.primary_lo) and has_layer(first, c.primary))
 
 	local base = #rrect_calls
 	local shape = theme.pill(240, 92, 0xff00ff00)

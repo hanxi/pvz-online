@@ -135,10 +135,13 @@ function M:frame(app, t)
 	local batch = app.batch
 	local c = theme.colors
 	self.backdrop.draw(batch)
-	if not self.portrait then self.logo.draw(batch) end
+	if not self.portrait then
+		self.header.draw(batch)
+		self.logo.draw(batch)
+	end
 	if self.portrait then self.title_band:draw(batch, 36, 30) end
 	text.draw(batch, 5, i18n.t "app.title", self.portrait and 36 or 152, 40,
-		self.portrait and 590 or 900, 56, self.portrait and c.text_cream or c.text_ink, "l")
+		self.portrait and 590 or 900, 56, c.text_cream, "l")
 
 	self.adventure_card.draw(batch)
 	self.links_card.draw(batch)

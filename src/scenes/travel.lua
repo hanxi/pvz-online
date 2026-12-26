@@ -44,7 +44,6 @@ function M:relayout(app)
 	if self.portrait then
 		for i = 2, 4 do self.buttons[i]:set_bounds(60, 284 + (i - 2) * 176, 780, 112) end
 	end
-	clay.menu(self)
 end
 
 function M:mouse_move(app, x, y)

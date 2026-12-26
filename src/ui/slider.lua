@@ -35,7 +35,7 @@ function Slider.new(opts)
 		rim = theme.pill(w + 6, h + 6, c.ink),
 		track = theme.pill(w, h, opts.track or c.header),
 		knob_rim = theme.pill(knob_w + 8, h + 12, c.ink),
-		knob = theme.pill(knob_w, h + 8, opts.knob or c.yellow),
+		knob = theme.tile(knob_w, h + 8, opts.knob or c.yellow),
 		fills = fills,
 	}, Slider)
 end
