@@ -43,13 +43,13 @@ local FERTILIZER = { x = 1448, y = 8, w = 100, h = 66 }
 local HAMMER = { x = 1438, y = 78, w = 120, h = 66 }
 local GOLD = config.money_hud
 -- 铲子/手套在暂停胶囊左侧；卡槽最多 11 张（到 x=1456）不打架。
--- 图标用 APK 解包的正式切片（assets/fx/shovel、assets/fx/glove），由 battle_00 预载。
+-- 图标用 黏土原画切片（build/clay/fx/shovel、build/clay/fx/glove），由 battle_00 预载。
 local GLOVE = { x = 1564, y = 8, w = 100, h = 66 }
 local SHOVEL = { x = 1680, y = 8, w = 100, h = 66 }
 local PAUSE = { x = 1796, y = 8, w = 100, h = 66 }
 local BAR = { x = 1240, y = 1028, w = 380, h = 28 }
 local WAVE = { w = 216, h = 44, dx = 0, dy = -62 }
--- 玩法美术（太阳/割草机）仍在 assets/fx，进战斗包；卡框与 HUD 其它元素自绘。
+-- 玩法美术（太阳/割草机）仍在 build/clay/fx，进战斗包；卡框与 HUD 其它元素自绘。
 -- 太阳是三层叠图（Sun3+Sun2+Sun1），见 src/view/sun.lua。
 local SUN_SIZE = SUN.icon_size
 

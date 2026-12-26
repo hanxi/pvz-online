@@ -1,48 +1,28 @@
 {
   "note": "assets/ 快照指纹：素材变动后跑 make assets-update（tools/check_assets.py --update）",
-  "updatedAt": "2026-12-24T21:48:34Z",
-  "manifest": "tools/manifest/rig_entities.full.json",
-  "manifestSha256": "8a4bf03385ee55c95db3adadc705177b38afb14e1bc344e93a69683f9a7966a7",
+  "updatedAt": "2026-12-26T11:37:07Z",
+  "manifest": "tools/manifest/clay.json",
+  "manifestSha256": "e1ae15001fb25e6e8d69dd83cb4359631eae04792a5e1d07c319d36f9e10921e",
   "dirs": {
-    "assets/anim-rigs": {
-      "files": 668,
-      "bytes": 25707707
-    },
-    "assets/anim-parts": {
-      "files": 8116,
-      "bytes": 163301817
-    },
-    "assets/portraits/client": {
-      "files": 588,
-      "bytes": 36726632
-    },
-    "assets/backgrounds/client": {
-      "files": 19,
-      "bytes": 3097404
-    },
-    "assets/fx": {
-      "files": 270,
-      "bytes": 10050081
-    },
     "assets/audio": {
-      "files": 30,
-      "bytes": 12638868
+      "files": 23,
+      "bytes": 9296000,
+      "sha256": "f2cff71520a139ed1eae834969fb19285bc1b4314f63d2a6ff33da54fd326f85"
     },
     "assets/fonts": {
       "files": 2,
-      "bytes": 10563672
+      "bytes": 10563672,
+      "sha256": "725ed7f686f2fccf0e31b97090ddbd549b75184651230ecf999d074c5bb20e3f"
     },
     "assets/tls": {
       "files": 3,
-      "bytes": 291788
+      "bytes": 291788,
+      "sha256": "3f4b270594d4373093261d9983370a279ee61cb39f5558b5d49beeb07f9c8dc0"
     },
-    "assets/portraits/wiki": {
-      "files": 229,
-      "bytes": 15901949
-    },
-    "assets/backgrounds/wiki": {
-      "files": 4,
-      "bytes": 5151107
+    "assets/art": {
+      "files": 79,
+      "bytes": 147257568,
+      "sha256": "6ede5f419a3b73209847cefdaf926e6d6afaf149025305d5105de1c20990a478"
     }
   }
 }

@@ -1,48 +1,21 @@
 #!/usr/bin/env python3
-"""导出客户端骨骼动画（rig JSON + 部件贴图）为 soluna 可用的 Lua 表与 PNG bundle。
-
-数据来源（网页版工作区，首次会同步进 assets/ 快照，保证工程自包含）：
-  <src>/anim-rigs/<file>.json
-  <src>/anim-parts/<spriteId>.webp + index.json
-
-输出：
-  assets/anim-rigs/<file>.json      快照
-  assets/anim-parts/<id>.webp       快照 + index.json（仅含被引用 sprite）
-  gen/rigs/<Key>.lua                运行时骨架数据（曲线已按部件索引压缩）
-  gen/rigs.lua                      索引：内容高度 / 脚底偏移 / bundle
-
-部件贴图不再按实体分包：引擎没有图集卸载 API，但会往最后一页里继续装，所以部件与
-背景/特效按「297 关播放序首次使用」切成 build/atlas/battle_NN（Web 边玩边下，见
-docs/asset-streaming.md），名字固定 p<sid>，由 tools/atlas_plan.py 全局去重 + 分辨率裁剪。
-包名从 build/atlas/entity_bundles.json 读；缺它时退回单包 battle。
-本脚本只写 gen/rigs，需要先跑 make assets。
-
-用法：python3 tools/export_rig.py [--src /path/to/public/assets]
-
-默认只读工程内快照 assets/anim-rigs 与 assets/anim-parts，不动快照；
-只有显式给 --src（网页版工作区）时才把清单引用到的 rig/部件回写进 assets/。
-"""
-import argparse
+"""将 build/clay 的骨架与图集尺寸导出到 gen/rigs，按流式包聚合。"""
 import copy
 import json
 import math
-import shutil
 from pathlib import Path
 
 from arm_loss import arm_loss
 
 ROOT = Path(__file__).resolve().parent.parent
-MANIFEST = ROOT / "tools" / "manifest" / "rig_entities.json"
+CLAY = ROOT / "build" / "clay"
+MANIFEST = CLAY / "manifest.json"
 # 画序纠正白名单：叶尖类部件压到叶片之下（见 docs/anim-review.md「叶尖缝」）。
 # 结构 { rig_file: { 部件名: 新 order } }；由 tools/seam_scan.py 产候选、人工确认。
 SEAM_FIXES = ROOT / "tools" / "manifest" / "seam_order_fixes.json"
 
-ANIM_RIGS = ROOT / "assets" / "anim-rigs"
-ANIM_PARTS = ROOT / "assets" / "anim-parts"
-# 运行时目录（可用 --rig-dir / --parts-dir 指向工程外的全量集；工程内快照已含
-# 被清单引用到的全部骨架与部件，随仓库提交）
-RIG_DIR = ANIM_RIGS
-PARTS_DIR = ANIM_PARTS
+RIG_DIR = CLAY / "anim-rigs"
+PARTS_DIR = CLAY / "anim-parts"
 GEN_RIGS = ROOT / "gen" / "rigs"
 # atlas_plan.py 产出：sid -> { w, h, f, file }（w/h 是裁过分辨率的贴图尺寸，f 是放大倍数）
 PARTS_PLAN = ROOT / "build" / "atlas" / "parts_plan.json"
@@ -77,46 +50,6 @@ def load_manifest(path=None):
         for key, rig_file in data.get(kind, {}).items():
             items.append((kind, key, rig_file))
     return items
-
-
-def sync_assets(items, src):
-    """把用到的 rig JSON 与部件贴图拷进工程快照。"""
-    rig_src = src / "anim-rigs"
-    parts_src = src / "anim-parts"
-    index = json.loads((parts_src / "index.json").read_text(encoding="utf-8"))
-    ANIM_RIGS.mkdir(parents=True, exist_ok=True)
-    ANIM_PARTS.mkdir(parents=True, exist_ok=True)
-
-    wanted = {}
-    for kind, _key, rig_file in items:
-        rig = json.loads((rig_src / (rig_file + ".json")).read_text(encoding="utf-8"))
-        for part in rig["parts"]:
-            if part.get("spriteId"):
-                wanted[str(part["spriteId"])] = True
-        for clip in rig["clips"].values():
-            for ch in clip.get("sprites") or []:
-                for k in ch.get("keys") or []:
-                    sid = int(k.get("sprite") or 0)
-                    if sid:
-                        wanted[str(sid)] = True
-        arm = arm_loss(rig) if kind == "zombies" else None
-        if arm:
-            for sid in arm["replace"].values():
-                wanted[str(sid)] = True
-        dst = ANIM_RIGS / (rig_file + ".json")
-        shutil.copyfile(rig_src / (rig_file + ".json"), dst)
-
-    subset = {}
-    for sid in wanted:
-        meta = index.get(sid)
-        if not meta:
-            continue
-        subset[sid] = meta
-        shutil.copyfile(parts_src / meta["file"], ANIM_PARTS / meta["file"])
-    (ANIM_PARTS / "index.json").write_text(
-        json.dumps(subset, ensure_ascii=False), encoding="utf-8")
-    print("sync: %d rigs, %d parts -> assets/" % (len(items), len(subset)))
-    return subset
 
 
 def load_index():
@@ -618,42 +551,9 @@ def export_rig(key, rig_file, kind, index, plan, gameplay, dest):
 
 
 def main():
-    global RIG_DIR, PARTS_DIR
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--src", default="",
-                    help="网页版工作区 assets 目录；给了才把引用的 rig/部件回写进 assets/ 快照")
-    ap.add_argument("--no-sync", action="store_true")
-    ap.add_argument("--rig-dir", default="", help="骨架 JSON 目录（默认 assets/anim-rigs）")
-    ap.add_argument("--parts-dir", default="", help="部件贴图目录（默认 assets/anim-parts）")
-    ap.add_argument("--manifest", default="",
-                    help="默认 tools/manifest/rig_entities.json；可指向 .full.json")
-    ap.add_argument("--gameplay-manifest", help="换装时沿用快照中植物的逻辑发射点")
-    args = ap.parse_args()
-
-    if args.rig_dir:
-        RIG_DIR = Path(args.rig_dir)
-    if args.parts_dir:
-        PARTS_DIR = Path(args.parts_dir)
-
-    items = load_manifest(args.manifest or None)
-    # 快照已随仓库提交：默认只读工程内 assets/，不因跑一次 make rigs 就把
-    # 部件索引写成当前清单的子集（全量清单的条目会被裁掉）。
-    if args.src and not args.no_sync:
-        index = sync_assets(items, Path(args.src))
-    else:
-        index = load_index()
-    plan = load_plan()
-
-    # 逻辑层通过 gen.rigs 读发射点；主题的单图骨架没有 Shoot 节点。
-    # 按实体键关联快照，避免同一关换皮后弹道和命中时刻改变。
-    gameplay = {}
-    if args.gameplay_manifest:
-        source_index = json.loads((ANIM_PARTS / "index.json").read_text(encoding="utf-8"))
-        for group, entity, filename in load_manifest(args.gameplay_manifest):
-            if group == "plants":
-                source = json.loads((ANIM_RIGS / (filename + ".json")).read_text(encoding="utf-8"))
-                gameplay[entity] = muzzle_offset(source, source_index, *rest_metrics(source, source_index))
-    write_rigs(items, index, plan, gameplay, GEN_RIGS)
+    # 黏土骨架没有 Shoot 节点，发射点独立于美术尺寸。
+    gameplay = json.loads((ROOT / "tools/manifest/clay.json").read_text(encoding="utf-8"))
+    write_rigs(load_manifest(), load_index(), load_plan(), gameplay["muzzle"], GEN_RIGS)
 
 
 def write_rigs(items, index, plan, gameplay, dest, verbose=True):
@@ -666,7 +566,7 @@ def write_rigs(items, index, plan, gameplay, dest, verbose=True):
         bodies[key] = body
         if verbose:
             print("  %-14s %-22s height=%.2fu foot=%.2fu muzzle=%s" % (
-                key, rig_file, height, foot, ("(%.0f,%.0f)" % muzzle) if muzzle else "-"))
+                key, rig_file, height, foot, ("(%.0f,%.0f)" % tuple(muzzle)) if muzzle else "-"))
 
     index_lines = ["-- generated by tools/export_rig.py; do not edit", "return {"]
     bundles = {}

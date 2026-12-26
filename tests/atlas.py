@@ -6,11 +6,34 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 from unittest import TestCase, main
+from unittest.mock import patch
 
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from atlas_plan import apply_size, write_group
+import check_assets
+
+
+class SourceArt(TestCase):
+    def test_only_clay_sources_and_shared_resources_are_kept(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            art = root / "assets/art"
+            assets = root / "assets"
+            keep = ["assets/art/characters/unit.png", "assets/audio/bgm/menu.ogg", "assets/SOURCE.json"]
+            extra = ["art/clay/old.png", "assets/art/preview.jpg", "assets/fx/old.png", "assets/portraits/wiki/old.png"]
+            for name in keep + extra:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"x")
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({"sources": ["characters/unit.png"]}))
+            with patch.multiple(check_assets, ROOT=root, ART=art, ASSETS=assets, MANIFEST=manifest):
+                self.assertEqual(check_assets.prune_candidates(), [(name, 1) for name in extra])
+                before = check_assets.snapshot()
+                (art / "characters/unit.png").write_bytes(b"y")
+                self.assertNotEqual(before, check_assets.snapshot())
 
 
 class AtlasBundle(TestCase):
@@ -89,7 +112,7 @@ class FacingArt(TestCase):
                     self.assertTrue(bundle.startswith("battle"), bundle)
                     self.assertGreater(w, 0)
                     self.assertGreater(h, 0)
-                    src = self.ROOT / "assets/fx/facing" / (sprite[len(self.PREFIX):] + ".png")
+                    src = self.ROOT / "build/clay/fx/facing" / (sprite[len(self.PREFIX):] + ".png")
                     self.assertTrue(src.exists(), src)
 
     def test_default_manifest_entities_all_have_facing_art(self):

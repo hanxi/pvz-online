@@ -58,7 +58,7 @@ endif
 
 .PHONY: setup setup-dev deps host-lua engine engine-patches web-ext lsocket lsocket-test tls tls-test font audit-font data assets rigs facing-layers atlas-report atlas-projection audit-atlas audit-assets assets-prune assets-update audit-stream stream-packs test test-match verify verify-levels parity test-ws test-http test-web test-hub test-tls hub autotest run web web-dev web-dist deploy dev-build dev-test dev-verify dev-make dev-shell dev-down dev-clean all clean status audit-rigs audit-visuals audit-content units perf anim-review seam-scan seam-verify
 
-all: data assets rigs
+all: clay-assets
 
 setup:
 	sh tools/setup_dev.sh --submodules-only
@@ -245,23 +245,12 @@ audit-font:
 data: font
 	$(PYTHON) tools/gen_data.py
 
-# 构建口径：默认全量清单（468 植物 / 105 僵尸 = 573 套，覆盖 297 关实体闭包的 95%）。
-# 只打最小清单（快、产物小）时 ASSETS_MINIMAL=1，但关卡里绝大多数实体
-# 会没有骨架/立绘：场上隐形、卡面留白（见 AGENTS.md「实体在关卡里隐形」）。
-ASSET_SRC ?= assets
-ASSETS_MINIMAL ?= 0
-FULL_MANIFEST ?= tools/manifest/rig_entities.full.json
 # 交付模式：stream = 启动只拿 boot（Web 默认）；all = 启动拿全部。
 # 启动开关只写进 stream.lua / stream_plan.json 一份口径，Lua 与站点壳各读它。
 STREAM_MODE ?= stream
 # 小包预置：前 N 关（播放序）用到的包标 initial，手机端只把 initial 打进安装包
 INITIAL_LEVELS ?= 0
-# 递归变量：等 ASSET_SRC / FULL_MANIFEST 定稿后在 recipe 展开时求值。
-# 清单或骨架快照缺失时退回小清单，保证没有素材的机器仍能构建。
-FULL_OK = $(if $(filter 1,$(ASSETS_MINIMAL)),,$(if $(and $(wildcard $(FULL_MANIFEST)),$(wildcard $(ASSET_SRC)/anim-rigs)),1))
-ATLAS_BUILD_ARGS = $(if $(FULL_OK),--manifest $(FULL_MANIFEST) --rig-src $(ASSET_SRC)/anim-rigs --sprite-dir $(ASSET_SRC)/anim-parts)
 STREAM_BUILD_ARGS = --mode $(STREAM_MODE) --initial-levels $(INITIAL_LEVELS)
-RIG_BUILD_ARGS = $(if $(FULL_OK),--manifest $(FULL_MANIFEST) --rig-dir $(ASSET_SRC)/anim-rigs --parts-dir $(ASSET_SRC)/anim-parts)
 # 图集打包按页并行（包与包之间不共享状态）；默认取 CPU 核数，ATLAS_JOBS=1 退回串行
 ATLAS_JOBS ?= 0
 
@@ -272,51 +261,31 @@ ATLAS_JOBS ?= 0
 # build/atlas/entity_bundles.json（骨架归属）、build/stream_plan.json（站点清单 + mode/initial）
 # 与 build/atlas/parts_plan.json。引擎没有卸载 API，总量必须在构建期定死
 # （docs/issue-atlas-page-waste.md、docs/asset-streaming.md）。
-assets: font
+assets: data host-lua
+	MAGICK_THREAD_LIMIT=1 $(PYTHON) tools/clay_preview.py
 	$(PYTHON) tools/facing_layers.py
-	$(PYTHON) tools/atlas_plan.py $(ATLAS_BUILD_ARGS) $(STREAM_BUILD_ARGS) --jobs $(ATLAS_JOBS)
+	$(PYTHON) tools/atlas_plan.py $(STREAM_BUILD_ARGS) --jobs $(ATLAS_JOBS)
 	$(PYTHON) tools/pack_audio.py
 
-# 骨骼动画：导出 gen/rigs，部件贴图走 assets 阶段生成的 battle.dl（需先 make assets）
-rigs:
-	$(PYTHON) tools/export_rig.py $(RIG_BUILD_ARGS) $(FULL_SYNC_ARGS)
+# 图集先确定部件尺寸与分包，随后才能导出骨架。
+rigs: assets
+	$(PYTHON) tools/export_rig.py
 
-# 竖版方向美术切层：把 assets/fx/facing 的静态方向图切成可动层（build/facing +
-# gen/data/facing_layers.lua），必须在 atlas_plan 之前跑（层图也要进图集）
 facing-layers:
 	$(PYTHON) tools/facing_layers.py $(ARGS)
 
-# 图集预算：只估算不写文件
 atlas-report:
 	$(PYTHON) tools/atlas_plan.py --report $(ARGS)
 
-# 全量：清单里的 573 个实体（468 植物 + 105 僵尸）。
-# 仓库内 572 套骨架与其引用的部件贴图已随仓库提交在 assets/ 下，默认源是工程内快照；
-# 要从网页版工作区刷新快照时传 ASSET_SRC=../public/assets（会顺带回写 assets/）。
-# 源即工程内快照时不再回写（自己拷自己会报 SameFileError）；指向外部工作区时
-# 让 export_rig 把清单引用到的 rig/部件同步进 assets/。
-FULL_SYNC_ARGS := $(shell test "$(abspath $(ASSET_SRC))" = "$(CURDIR)/assets" || echo --src $(ASSET_SRC))
-assets-full: font
-	$(PYTHON) tools/refs_manifest.py --rig-src $(ASSET_SRC)/anim-rigs \
-		--out $(FULL_MANIFEST) --write
-	$(PYTHON) tools/atlas_plan.py --manifest $(FULL_MANIFEST) \
-		--rig-src $(ASSET_SRC)/anim-rigs --sprite-dir $(ASSET_SRC)/anim-parts \
-		--jobs $(ATLAS_JOBS)
-	$(PYTHON) tools/export_rig.py --manifest $(FULL_MANIFEST) $(FULL_SYNC_ARGS) \
-		--rig-dir $(ASSET_SRC)/anim-rigs --parts-dir $(ASSET_SRC)/anim-parts
+assets-full: clay-assets
 
-# 全量骨架投影：仓库内是被引用的 572 套骨架；更大范围可指外部 anim-rigs
-ATLAS_SRC ?= $(ASSET_SRC)/anim-rigs
 atlas-projection:
-	$(PYTHON) tools/atlas_plan.py --report --all-rigs --rig-src $(ATLAS_SRC)
+	$(PYTHON) tools/atlas_plan.py --report --all-rigs
 
 # 显存门禁：当前清单的估算上限（常驻 VRAM，含每包尾页浪费）
-# 全量实测 21 页 ≈ 336MB，所以上限放到 512。
 AUDIT_VRAM_MB ?= 512
-# 全量清单随仓库提交，但骨架/贴图在工程外：外界目录不在时按默认小清单算，门禁照样能跑。
 audit-atlas:
-	$(PYTHON) tools/atlas_plan.py --report --assert-mb $(AUDIT_VRAM_MB) \
-		$(ATLAS_BUILD_ARGS) $(ARGS)
+	$(PYTHON) tools/atlas_plan.py --report --assert-mb $(AUDIT_VRAM_MB) $(ARGS)
 
 .PHONY: test-render
 test-render: host-lua
@@ -491,22 +460,10 @@ status:
 clean:
 	rm -rf gen build
 
-.PHONY: lantern
-lantern: data host-lua
-	$(PYTHON) tools/lantern_art.py build/lantern
-	$(PYTHON) tools/facing_layers.py --lantern build/lantern
-	$(PYTHON) tools/atlas_plan.py --lantern build/lantern --manifest build/lantern/manifest.json $(STREAM_BUILD_ARGS) --jobs $(ATLAS_JOBS)
-	$(PYTHON) tools/export_rig.py --manifest build/lantern/manifest.json --rig-dir build/lantern/anim-rigs --parts-dir build/lantern/anim-parts --gameplay-manifest $(FULL_MANIFEST)
-	$(HOST_LUA) tests/lantern.lua
-
 .PHONY: clay clay-assets
-clay-assets: data host-lua
-	$(PYTHON) tools/clay_preview.py
-	$(PYTHON) tools/facing_layers.py --lantern build/clay
-	$(PYTHON) tools/atlas_plan.py --lantern build/clay --manifest build/clay/manifest.json $(STREAM_BUILD_ARGS) --jobs $(ATLAS_JOBS)
-	$(PYTHON) tools/export_rig.py --manifest build/clay/manifest.json --rig-dir build/clay/anim-rigs --parts-dir build/clay/anim-parts --gameplay-manifest $(FULL_MANIFEST)
+clay-assets: assets rigs
 
 clay: clay-assets
-	$(HOST_LUA) tests/lantern.lua
+	$(HOST_LUA) tests/clay_bundles.lua
 	$(HOST_LUA) tests/clay.lua
 	$(HOST_LUA) tests/clay_rig.lua

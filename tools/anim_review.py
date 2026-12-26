@@ -40,8 +40,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-PARTS_DIR = ROOT / "build/parts"
-SRC_PARTS_DIR = ROOT / "assets/anim-parts"   # 原始部件贴图（atlas_plan 会再按屏占比裁一份进 battle.dl）
+PARTS_DIR = ROOT / "build/clay/anim-parts"
 
 DEFAULT_OUT = ROOT / "build/review"
 BG = (34, 40, 32, 255)          # 展示用底色（深草绿），接近战斗场景
@@ -158,12 +157,9 @@ def load_part_images(key, frames):
         for p in fr["parts"]:
             if p["sid"] in cache:
                 continue
-            # build/parts 是可选缓存；没有就直接读 assets/anim-parts 原图
-            path = PARTS_DIR / key / (str(p["sid"]) + ".png")
+            path = PARTS_DIR / (str(p["sid"]) + ".png")
             if not path.exists():
-                path = SRC_PARTS_DIR / (str(p["sid"]) + ".webp")
-            if not path.exists():
-                sys.exit(f"缺少部件贴图 {PARTS_DIR / key}/*.png 与 {path}（先跑 make assets）")
+                sys.exit(f"{key} 缺少部件贴图 {path}（先跑 make assets）")
             img = Image.open(path).convert("RGBA")
             cw, ch = p["sw"], p["sh"]
             if img.size != (cw, ch):

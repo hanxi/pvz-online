@@ -125,18 +125,20 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install pillow numpy fonttools
         shell: bash
+      - if: runner.os == 'macOS'
+        run: command -v magick || brew install imagemagick
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libgl1-mesa-dev libglu1-mesa-dev libx11-dev \
+          sudo apt-get install -y imagemagick ninja-build libgl1-mesa-dev libglu1-mesa-dev libx11-dev \
             libxrandr-dev libxi-dev libxxf86vm-dev libxcursor-dev libasound2-dev libfontconfig1-dev xvfb xauth
       - uses: msys2/setup-msys2@v2
         if: runner.os == 'Windows'
         with:
           msystem: UCRT64
           path-type: inherit
-          install: make mingw-w64-ucrt-x86_64-gcc
+          install: make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-imagemagick
       - name: Build Soluna with MSVC
         if: runner.os == 'Windows'
         shell: pwsh
@@ -191,6 +193,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install pillow numpy fonttools
+      - run: sudo apt-get update && sudo apt-get install -y imagemagick
       - name: Prepare game data
         run: |
           mkdir -p "$RUNNER_TEMP/pvz-tests"
@@ -222,6 +225,7 @@ jobs:
           cmdline-tools-version: '12266719'
           packages: ndk;28.2.13676358 platforms;android-35 build-tools;35.0.0
       - run: python -m pip install pillow numpy fonttools
+      - run: sudo apt-get update && sudo apt-get install -y imagemagick
       - name: Build native game
         env:
           PVZ_ANDROID_KEYSTORE_BASE64: ${{ secrets.PVZ_ANDROID_KEYSTORE_BASE64 }}

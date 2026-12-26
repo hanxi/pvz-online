@@ -12,9 +12,8 @@ make anim-review ARGS="--fps 30 --zoom 4"     # 更细采样、更大图
 python3 tools/anim_review.py --check          # 只分析，有问题退出码 1
 ```
 
-前提：`make rigs`（`gen/rigs`）+ `make assets`（部件贴图），`lua` 在 PATH 或
-`3rd/soluna/bin/...`。部件优先读 `build/parts/<Key>/<sid>.png`，否则读
-`assets/anim-parts/<sid>.webp` 并压到元数据屏上尺寸。
+先运行 `make assets rigs` 生成部件和骨架。审核工具读取
+`build/clay/anim-parts/<sid>.png` 并按骨架元数据缩放到屏幕尺寸。
 
 注意 `gen/rigs` 的 `sprites[sid]` 是 `{ 贴图宽, 贴图高, pivot.x, pivot.y, f }`，
 `f` = 屏上尺寸 / 贴图像素。渲染时必须像 `src/view/rig.lua` 一样把 `f` 乘进缩放：

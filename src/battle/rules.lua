@@ -1099,7 +1099,7 @@ Rules.zombie_gift = {
 	contents = { "NormalZombie", "ConeZombie", "BucketZombie", "DoorZombie", "PaperZombie", "FootballZombie" },
 }
 
--- 4.1 新植物/诸神弹道：按植物指定专属子弹贴图与命中粒子；贴图在 assets/fx。
+-- 4.1 新植物/诸神弹道：按植物指定专属子弹贴图与命中粒子；贴图在 build/clay/fx。
 Rules.shot_art = {
 	CherryGatling = "fx_projectiles_CherryBullet",
 	UltimateGatling = "fx_projectiles_CherryBullet",

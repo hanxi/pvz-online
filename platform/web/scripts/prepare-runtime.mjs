@@ -41,14 +41,11 @@ const GAME_ENTRIES = [
   'assets/audio',
   'build/atlas',
   'build/audio',
-  'build/parts',
   // wasm side module（材质 + 网络桥），由工程根 make.lua 产出；
   // main.ts 用 cpath=/bin/wasm/?.wasm 让 extlua_preload 找到它
   'bin/wasm/pvzmat.wasm',
 ]
 
-// build/parts 只是 tools/anim_review.py 的部件图缓存，默认管线不产出；有就带上，没有跳过。
-const OPTIONAL_ENTRIES = new Set(['build/parts'])
 // build/atlas 下的清单/预算（parts_plan.json 等）是构建元数据，运行时用不到，
 // 不要跟着进 manifest（否则它们会整整齐齐落在 boot 里）。
 // 骨架按流式包聚合成 gen/rigs/tier_<包>.lua 给运行时；逐实体的 gen/rigs/<Key>.lua
@@ -141,7 +138,7 @@ async function copyRuntimeDir() {
 
 // 首屏加载页的背景图：站点壳在 soluna 启动前就要显示，不能依赖 game/ 里的文件，
 // 所以单独拷一份到 public/loading/。源素材取白天草坪（webp，200KB 量级）。
-const LOADING_BG = 'assets/backgrounds/client/scenes/Day.webp'
+const LOADING_BG = 'build/clay/backgrounds/client/scenes/Day.webp'
 
 async function copyLoadingArt() {
   const dir = path.join(websiteDir, 'public', 'loading')
@@ -192,9 +189,6 @@ async function copyGameFiles(runtime) {
     if (!await exists(source)) {
       if (entry === 'bin/wasm/pvzmat.wasm') {
         throw new Error(`缺少 wasm side module：${source}（先跑 make web-ext）`)
-      }
-      if (OPTIONAL_ENTRIES.has(entry)) {
-        continue
       }
       throw new Error(`缺少 ${entry}：${source}（先跑 make data assets rigs）`)
     }

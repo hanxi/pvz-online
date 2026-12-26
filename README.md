@@ -2,14 +2,11 @@
 
 基于 [cloudwu/soluna](https://github.com/cloudwu/soluna)（Sokol + ltask，Lua 5.5）的
 植物大战僵尸复刻。单线程渲染循环，战斗逻辑固定 60Hz，网络层自研。
-- [黏土果园试玩关](docs/clay.md) 使用 `make clay` 构建，覆盖 702 个角色的双向美术和 20 个场景。冒险、精选挑战、图鉴和旅行共用分件骨架与卡面。需要 ImageMagick。Web 发布镜像由 `make clay-assets` 生成资源。用 `make test-render` 检查分件、方向层和默认骨架。
-
-- 原创美术试用包 [灯阵与飞蛾](docs/lantern.md) 支持横竖版。运行 `make lantern` 构建，常规 `make assets rigs` 会切回原素材。
+- 所有平台使用同一套[黏土美术](docs/clay.md)，覆盖 702 个角色、两辆清场车和 20 个场景。构建需要 ImageMagick（magick 或 convert）。运行 `make clay` 构建并检查，`make test-render` 验证分包、动作和骨架。
 
 - 引擎固定在原版 Soluna `c7b9100`，已包含 Android 支持与 SDF 文字颜色修复，无本地补丁。
   Android 接入见 [原生构建](platform/android/README.md)，补丁退役见 [历史说明](patches/soluna/README.md)。骨骼贴图和 UI 圆角各有一个外部材质 ID，
   `main.game` 用 `high_dpi : true` 开启超采样。
-- 素材自包含：629 套骨架、7475 张部件贴图、549 张立绘、19 张场景背景，干净克隆即可构建。
 - 文档入口：[AGENTS.md](AGENTS.md)（操作约定）、[docs/conventions.md](docs/conventions.md)（规范）、
   [docs/mechanics-status.md](docs/mechanics-status.md)（机制落地清单与缺口）、
   [图鉴数据](docs/almanac/README.md)（单位、配方、关卡索引和来源对照）、
@@ -52,17 +49,13 @@ Linux native 构建需要 glibc ≥ 2.38；更老的发行版（如 Ubuntu 22.04
 
 ```sh
 make setup && make engine
-make data assets rigs   # 默认全量清单；ASSETS_MINIMAL=1 用最小清单
+make data assets rigs   # 从 assets/art 生成全部美术
 make lsocket tls
 ```
 
 > 手动构建时 Python 需要 Pillow、numpy、fonttools；Makefile 会自动挑一个能
 > `import PIL, numpy` 的解释器，可用 `PYTHON=...` 覆盖。
 
-> 默认全量清单：631 个实体（516 植物 / 113 僵尸 / 2 道具），覆盖 297 关实体闭包的 95%，
-> 21 个包 / 23 页 ≈ 368MB 常驻显存。只要最小清单时用
-> `make data assets rigs ASSETS_MINIMAL=1`，产物小，但大量实体没有外观。
->
 > 宿主测试不需要另装 Lua：`make test` / `test-match` 会从
 > `3rd/soluna/3rd/lua` 编出 `build/bin/lua`（5.5.1，与引擎一致）。
 
@@ -184,12 +177,8 @@ ADB 在容器里运行。所需空间、截图命令与实测限制见 [Docker �
   交互是点卡选中、点格种植：落点预览跟着手指走，松手落在哪一格就按哪一格确认，
   拖回底部卡牌栏（取消区）松手则取消；卡牌栏横向滑动与拖放用 30 设计像素阈值区分
   （回归在 `tests/display.lua`）。
-  方向匹配美术（植物朝上、僵尸朝下）走现有图集与流式分包链：源图在 `assets/fx/facing/`，
-  映射在 `src/data/facing.lua`（已登记 103 条映射 / 102 张方向图，方向图跟实体自己的包走），
-  竖版绘制在 `src/view/actors.lua` 按同一套落点口径（密植、腾空、亮度）替换外观；
-  缺方向图的实体仍是侧视骨架占位，`Actors.facing_placeholder` 会标出来，
-  僵尸掉防具/道具、掉臂、死亡时退回骨架以保留状态信息。
-  方向图只覆盖已登记的实体，全量植物/僵尸的方向美术仍未补齐，因此竖版仍不是「全量完成」。
+  构建从 `assets/art/` 生成植物朝上、僵尸朝下的方向图，随角色一起分包。
+  `src/view/actors.lua` 根据投影和战斗状态选择姿势。
   联机页提供屏上房间码键盘；设置可用左右键切换模式，主菜单数字 1–7 打开次级入口。
 - **超宽屏**下菜单背景延伸到整个窗口，横版战斗两侧铺上压暗的场景美术，网格沿用居中的 1920×1080 布局。
 - **元游戏**：金币（首次通关 +20、重复 +5、IZ 首次 +30，成就另有奖励）；
@@ -372,38 +361,18 @@ pin 低于该提交时 `.ogg` 会报 Invalid file。
 
 历史补丁见 [patches/soluna/README.md](patches/soluna/README.md)。
 
-## 素材快照
+## 资源目录
 
-`assets/` 只放构建真正引用的文件，原始解包源在仓外。口径见 `assets/SOURCE.json`：
-
-| 目录 | 闭包 |
-| --- | --- |
-| `anim-rigs` | 629 套骨架（含 55 套诸神：进化按 APK prefab 补导） |
-| `anim-parts` | 7475 张部件贴图 + `index.json` |
-| `portraits/client` | cards 包会打的 549 张立绘（其中 11 张取自 `portraits/wiki`：APK 里没有这些实体的贴图） |
-| `backgrounds/client` | 19 张场景背景 |
-| `fx` / `audio` / `fonts` / `tls` | 玩法美术、音频、字体源、CA |
+游戏原画与切层配置统一放在 `assets/art/`，按[角色、动作、场景、特效和道具](docs/conventions.md#6-资源与生成链)分类。
+`tools/manifest/clay.json`
+记录输入清单、发射点、动作名和特效键。图集、卡面和骨架在构建时生成。
+音频、字体和证书分别放在 `assets/audio/`、`assets/fonts/` 和 `assets/tls/`。Wiki 数据中的历史图片路径仅供溯源。
 
 ```sh
-make audit-assets     # 闭包外文件必须为 0，且与 assets.lock.json 指纹一致
-make assets-prune     # 列出冗余
-make assets-update    # 素材变动后重写 assets.lock.json
+make assets-prune     # 检查清单外文件
+make assets-update    # 核对清单后刷新指纹
+make audit-assets     # 检查缺失、冗余和指纹
 ```
-
-关卡 id 与 APK 美术名存在系统性拼写差异（`BloverPumpkin`、`LanternMagnet`、
-`SquashPumpkin`、`PiackaxeStar`、`ProtalPea` 等）；导出骨架时按 `tools/import_apk_rigs.py` 的
-`ANIMATED` / `REST_ONLY` 表取 prefab 名，**骨架文件仍以关卡 id 命名**。
-
-```sh
-pip3 install "UnityPy==1.10.18"
-python3 tools/import_apk_rigs.py --self-check   # 用 PeashooterPrefab 重导，和仓内骨架逐字段比对
-python3 tools/import_apk_rigs.py               # 只报告
-python3 tools/import_apk_rigs.py --write       # 落盘，之后 make assets rigs assets-update
-```
-
-17 套从 AnimatorController 拿到 `idle/shoot/walk…` 状态与曲线（曲线解码在
-`tools/decode_curves.py`，与仓内其余骨架同一口径）；`SuperFume` 在 APK 里没有
-Animator，只能导 rest pose（静态姿势，不播动画）。
 
 命中/溅射特效在 APK 里是 ParticleSystem（`UVModule` 的 Sprite 列表 + `InitialModule`
 参数），**不是整帧翻页图**。用 `tools/inspect_apk_effects.py` 列出、反查或导出
@@ -412,11 +381,9 @@ Animator，只能导 rest pose（静态姿势，不播动画）。
 ```sh
 python3 tools/inspect_apk_effects.py --list Splat      # 看粒子数量/寿命/尺寸与精灵列表
 python3 tools/inspect_apk_effects.py --find 豌豆破裂     # 反查哪些粒子系统引用了某张精灵
-python3 tools/inspect_apk_effects.py --export assets/fx/particles --sprite-id 14704 16968
 ```
 
-导出后 `make assets assets-update`；运行时命中粒子参数在 `src/scenes/battle.lua` 的
-`HIT_BURST`。Sprite 模式下粒子大小由 `startSize` 决定，与原图分辨率无关（星星原图只有 5~9px）。
+运行时命中粒子参数在 `src/scenes/battle.lua` 的 `HIT_BURST`。
 
 弹种→粒子类型写在 IL2CPP 里（`Bullet_*.HitZombie` 先 `mov w0, #枚举` 再
 `bl CreateParticle.SetParticle`），光看资源猜不出来。拿仓外解包得到的 `dump.cs`

@@ -5,7 +5,6 @@ soluna 没有 JSON 库，运行期解析 7MB JSON 会拖慢启动；
 编译成 Lua 表后由 require 缓存。生成物不入库（见 .gitignore）。
 """
 import json
-import os
 import re
 import sys
 import time
@@ -274,12 +273,6 @@ RIG_MANIFESTS = (
 
 
 def art_index():
-    rigs = set()
-    for base in (ROOT / "assets" / "anim-rigs", ROOT.parent / "public" / "assets" / "anim-rigs"):
-        if base.is_dir():
-            rigs |= {os.path.splitext(x)[0] for x in os.listdir(base) if x.endswith(".json")}
-    # 骨架清单（实体 -> rig 文件名）随仓库提交：干净克隆没有工程外 anim-rigs 时，
-    # 靠它判断实体有没有骨架；gen/rigs 只导出清单里的实体（全量清单口径）。
     manifest = {"plant": {}, "zombie": {}}
     for path in RIG_MANIFESTS:
         if not path.is_file():
@@ -287,13 +280,8 @@ def art_index():
         raw = json.loads(path.read_text(encoding="utf-8"))
         manifest["plant"].update(raw.get("plants") or {})
         manifest["zombie"].update(raw.get("zombies") or {})
-    portraits = {}
-    for kind, sub in (("plant", "plants"), ("zombie", "zombies")):
-        base = ROOT / "assets" / "portraits" / "client" / sub
-        names = set()
-        if base.is_dir():
-            names = {os.path.splitext(x)[0] for x in os.listdir(base) if x.lower().endswith(".png")}
-        portraits[kind] = names
+    rigs = {file for group in manifest.values() for file in group.values()}
+    portraits = {kind: set(group) for kind, group in manifest.items()}
     return rigs, portraits, manifest
 
 

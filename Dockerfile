@@ -96,7 +96,7 @@ RUN set -eu; \
 # openssl 给 tests/tls，pkg-config 给可选的 make engine。
 FROM toolchain AS dev
 RUN apt-get update \
-        && apt-get install -y --no-install-recommends openssl pkg-config \
+        && apt-get install -y --no-install-recommends openssl imagemagick pkg-config \
         && rm -rf /var/lib/apt/lists/*
 CMD ["bash"]
 
@@ -171,13 +171,12 @@ RUN cd /src \
 FROM toolchain AS resources
 RUN apt-get update && apt-get install -y --no-install-recommends imagemagick
 COPY 3rd/soluna/3rd/lua ./3rd/soluna/3rd/lua
-COPY art/clay ./art/clay
 COPY src/battle/units.lua src/battle/rules.lua src/battle/traits.lua ./src/battle/
 COPY Makefile ./Makefile
 COPY tools ./tools
 COPY data ./data
 COPY assets ./assets
-RUN MAGICK_THREAD_LIMIT=1 make clay-assets && python3 tools/pack_audio.py
+RUN MAGICK_THREAD_LIMIT=1 make clay-assets
 COPY src ./src
 RUN make font audit-font
 
@@ -201,7 +200,7 @@ COPY --from=resources /src/gen gen
 COPY --from=resources /src/build/fonts build/fonts
 COPY --from=resources /src/assets/audio assets/audio
 # 首屏加载页背景图：站点壳在 soluna 启动前就要显示，由 prepare-runtime 拷进 public/loading/
-COPY --from=resources /src/build/clay/backgrounds/client/scenes/Day.webp assets/backgrounds/client/scenes/Day.webp
+COPY --from=resources /src/build/clay/backgrounds/client/scenes/Day.webp build/clay/backgrounds/client/scenes/Day.webp
 COPY --from=resources /src/build/atlas build/atlas
 # 分层清单（哪些文件进 boot、哪些后台预取）：prepare-runtime 读它生成 manifest.json
 COPY --from=resources /src/build/stream_plan.json build/stream_plan.json

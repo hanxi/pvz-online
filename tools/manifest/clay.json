@@ -1,0 +1,2923 @@
+{
+  "states": {
+    "AbyssSwordStar": [
+      "idle2",
+      "shooting"
+    ],
+    "AllPeater": [
+      "idle2",
+      "idle3",
+      "shoot2",
+      "shoot1",
+      "shoot3",
+      "fly"
+    ],
+    "ArmedGargantuar": [
+      "jumpAttack"
+    ],
+    "BalloonZombie": [
+      "fall",
+      "walk2",
+      "propeller"
+    ],
+    "BambooDragon": [
+      "fire"
+    ],
+    "BigChomper": [
+      "bite",
+      "chew",
+      "swallow"
+    ],
+    "BigGatling": [
+      "elevating",
+      "idle2",
+      "shoot_loop",
+      "armed",
+      "rest",
+      "leaves"
+    ],
+    "BlackFlagFootball": [
+      "roll"
+    ],
+    "BlackHorse": [
+      "hit",
+      "run",
+      "hit2"
+    ],
+    "BlackJackBoxZombie": [
+      "eat",
+      "pop",
+      "death",
+      "throw"
+    ],
+    "Blover": [
+      "blow",
+      "blowloop"
+    ],
+    "BloverUmbrella": [
+      "block"
+    ],
+    "BlueGargantuar": [
+      "throw"
+    ],
+    "BoatImp": [
+      "pop",
+      "water"
+    ],
+    "BucketNutZombie": [
+      "attackW",
+      "idleW",
+      "walk2"
+    ],
+    "BucketPaper": [
+      "losePaper",
+      "walk2",
+      "attack2"
+    ],
+    "BucketZombie": [
+      "walk2",
+      "attack_lose"
+    ],
+    "BucketZombieDuck": [
+      "walk2",
+      "swim",
+      "drowning",
+      "attack_water",
+      "water"
+    ],
+    "BungiZombie": [
+      "setzombie"
+    ],
+    "CabbageCaltrop": [
+      "supply"
+    ],
+    "CabbageCannon": [
+      "cloud"
+    ],
+    "CabbageUmbrella": [
+      "block",
+      "block2"
+    ],
+    "Cabbagepult": [
+      "fire"
+    ],
+    "Cactus": [
+      "shoot1",
+      "rise",
+      "lower",
+      "shoot2",
+      "idle2"
+    ],
+    "CactusBlover": [
+      "blowloop"
+    ],
+    "CactusFume": [
+      "2to1",
+      "1to2",
+      "idle2",
+      "shoot2"
+    ],
+    "CactusNut": [
+      "rise",
+      "idle2",
+      "unrise"
+    ],
+    "CaltropKelp_water": [
+      "grab",
+      "water"
+    ],
+    "CaltropNut": [
+      "nothing"
+    ],
+    "CatapultZombie": [
+      "crank",
+      "walk2",
+      "rest",
+      "shake"
+    ],
+    "CherryBomb": [
+      "Bomb",
+      "shake"
+    ],
+    "CherryCatapultZombie": [
+      "crank",
+      "walk2",
+      "shoot2",
+      "walk1",
+      "rest",
+      "shake"
+    ],
+    "CherryChomper": [
+      "bite",
+      "chew",
+      "swallow"
+    ],
+    "CherryGatling": [
+      "shooting"
+    ],
+    "CherryMagnet": [
+      "idle2",
+      "attrack"
+    ],
+    "CherryNut": [
+      "nothing"
+    ],
+    "CherryPaperZombie": [
+      "losePaper",
+      "walk2",
+      "attack2"
+    ],
+    "CherryScaredy": [
+      "scared",
+      "scaredidle",
+      "scaredgrow"
+    ],
+    "CherrySquash": [
+      "lookleft",
+      "lookright",
+      "jump",
+      "jumppop"
+    ],
+    "CherryThreePeater": [
+      "head1",
+      "head2",
+      "head3"
+    ],
+    "CherryUmbrella": [
+      "block"
+    ],
+    "Chomper": [
+      "bite",
+      "chew",
+      "swallow"
+    ],
+    "ChomperPumpkin": [
+      "chomp"
+    ],
+    "ChomperScaredy": [
+      "scared",
+      "scaredidle",
+      "scaredgrow"
+    ],
+    "ChomperSquash": [
+      "lookleft",
+      "lookright",
+      "jump",
+      "jumppop"
+    ],
+    "Chrysantheautumn": [
+      "lightout"
+    ],
+    "CoachPaper": [
+      "losePaper",
+      "walk2",
+      "attack2"
+    ],
+    "CobCannon": [
+      "charge",
+      "shooting",
+      "idle2"
+    ],
+    "CoffeeBean": [
+      "active"
+    ],
+    "CoinShroom": [
+      "grow",
+      "idle2"
+    ],
+    "ConeZombie": [
+      "walk2",
+      "attack_lose"
+    ],
+    "ConeZombieDuck": [
+      "walk2",
+      "swim",
+      "drowning",
+      "attack_water",
+      "water"
+    ],
+    "CornCabbage": [
+      "shoot2"
+    ],
+    "CornMelon": [
+      "shoot2"
+    ],
+    "CornNut": [
+      "nothing"
+    ],
+    "CornPuff": [
+      "shoot2"
+    ],
+    "CornUmbrella": [
+      "block"
+    ],
+    "Cornpult": [
+      "shoot2"
+    ],
+    "DancePolZombie2": [
+      "jump",
+      "walk2"
+    ],
+    "DancerPolZombie": [
+      "jump",
+      "walk2"
+    ],
+    "DarkThreePeater": [
+      "head1",
+      "head2",
+      "head3"
+    ],
+    "DeathChomper": [
+      "bite",
+      "rest",
+      "fire"
+    ],
+    "DeathMine": [
+      "in",
+      "rise",
+      "flash",
+      "fire"
+    ],
+    "DollDiamond": [
+      "walk2",
+      "attack_lose"
+    ],
+    "DollGold": [
+      "walk2",
+      "attack_lose"
+    ],
+    "DollSilver": [
+      "walk2",
+      "attack_lose"
+    ],
+    "DolphinPaper": [
+      "losePaper",
+      "walk2",
+      "attack2"
+    ],
+    "DolphinPeaZombie": [
+      "ride",
+      "dolphinjump",
+      "eat",
+      "swim",
+      "water"
+    ],
+    "Dolphinrider": [
+      "ride",
+      "dolphinjump",
+      "eat",
+      "swim",
+      "water"
+    ],
+    "DoomBlover": [
+      "blow",
+      "blowloop"
+    ],
+    "DoomCabbage": [
+      "fire"
+    ],
+    "DoomCactus": [
+      "shoot1",
+      "rise",
+      "lower",
+      "shoot2",
+      "idle2",
+      "superskill"
+    ],
+    "DoomCherry": [
+      "shake"
+    ],
+    "DoomChomper": [
+      "bite",
+      "chew",
+      "swallow"
+    ],
+    "DoomFume": [
+      "rest"
+    ],
+    "DoomJalapeno": [
+      "explode",
+      "shake"
+    ],
+    "DoomKelp": [
+      "grab"
+    ],
+    "DoomNut": [
+      "nothing"
+    ],
+    "DoomSeaShroom": [
+      "eat"
+    ],
+    "DoomShroom": [
+      "explode"
+    ],
+    "DoomSquash": [
+      "lookleft",
+      "lookright",
+      "jump",
+      "jumppop"
+    ],
+    "DoomStar": [
+      "shake"
+    ],
+    "DoomZombie": [
+      "attackW",
+      "idleW",
+      "walk2"
+    ],
+    "DoorZombie": [
+      "walk2",
+      "losewalk2",
+      "losewalk"
+    ],
+    "DriverZombie": [
+      "shake"
+    ],
+    "Driver_a": [
+      "shake"
+    ],
+    "Driver_b": [
+      "shake"
+    ],
+    "Driver_c": [
+      "shake"
+    ],
+    "DrownBoss": [
+      "wait",
+      "throw",
+      "summon",
+      "dashReady",
+      "dash",
+      "pickup",
+      "dashBack",
+      "raise",
+      "channel",
+      "rush",
+      "recover"
+    ],
+    "DrownGargantuar": [
+      "throw",
+      "water"
+    ],
+    "DrownZombie": [
+      "walk2",
+      "throw"
+    ],
+    "Drown_c": [
+      "walk2"
+    ],
+    "Drownpult_b": [
+      "crash",
+      "walk2",
+      "reload"
+    ],
+    "Drownpult_c": [
+      "crash",
+      "walk2",
+      "reload"
+    ],
+    "ElectricOnion": [
+      "electric"
+    ],
+    "ElephantZombie_a": [
+      "attack2"
+    ],
+    "ElephantZombie_b": [
+      "attack2"
+    ],
+    "ElephantZombie_c": [
+      "attack2"
+    ],
+    "ElitePaperZombie": [
+      "losePaper",
+      "walk2",
+      "attack2"
+    ],
+    "EmeraldUmbrella": [
+      "block",
+      "block2",
+      "block3"
+    ],
+    "FireCabbage": [
+      "fire"
+    ],
+    "FireCannon": [
+      "charge",
+      "shooting",
+      "idle2",
+      "fire"
+    ],
+    "FireFume": [
+      "fire"
+    ],
+    "FireGloom": [
+      "idle_fire"
+    ],
+    "FireMelon": [
+      "fire"
+    ],
+    "FireNut": [
+      "fire"
+    ],
+    "FlagFootball": [
+      "roll"
+    ],
+    "FlagZombie": [
+      "attack_lose",
+      "flag"
+    ],
+    "FootballBoss": [
+      "enter",
+      "land",
+      "jump",
+      "roll",
+      "enter2"
+    ],
+    "FumeChomper": [
+      "chomp"
+    ],
+    "Gargantuar": [
+      "throw"
+    ],
+    "GarlicBlover": [
+      "blow",
+      "blowloop"
+    ],
+    "GarlicCabbage": [
+      "fire"
+    ],
+    "GarlicCorn": [
+      "shoot2"
+    ],
+    "GarlicNut": [
+      "nothing"
+    ],
+    "GarlicThreePeater": [
+      "head1",
+      "head2",
+      "head3"
+    ],
+    "GarlicUltimateChomper": [
+      "bite"
+    ],
+    "GarlicUmbrella": [
+      "block"
+    ],
+    "GatlingPaper_b": [
+      "losePaper",
+      "walk2",
+      "attack2"
+    ],
+    "GatlingPaper_c": [
+      "losePaper",
+      "walk2",
+      "attack2",
+      "takeGun"
+    ],
+    "GatlingPuff": [
+      "idle_g",
+      "shoot_g"
+    ],
+    "GoldBungiZombie": [
+      "setzombie"
+    ],
+    "GoldCabbage": [
+      "supershoot"
+    ],
+    "GoldCorn": [
+      "shoot2",
+      "shoot3"
+    ],
+    "GoldGarlic": [
+      "super"
+    ],
+    "GoldIceShroom": [
+      "super"
+    ],
+    "GoldMagnet": [
+      "attrack"
+    ],
+    "GoldMelon": [
+      "shoot2"
+    ],
+    "GoldUmbrella": [
+      "block",
+      "block2"
+    ],
+    "Gravebuster": [
+      "bust",
+      "prebust"
+    ],
+    "GreenGargantuar": [
+      "throw"
+    ],
+    "Hamburger": [
+      "idle4",
+      "idle2",
+      "idle3",
+      "shoot4",
+      "shoot2",
+      "shoot3"
+    ],
+    "HorseBoss": [
+      "rise",
+      "chargeForward",
+      "chargeBack",
+      "jump",
+      "flagup",
+      "flagup2",
+      "flag3"
+    ],
+    "HorseZombie": [
+      "idle_1",
+      "hit",
+      "waiting"
+    ],
+    "HurricaneBlover": [
+      "blow"
+    ],
+    "HypnoBlover": [
+      "blow",
+      "blowloop"
+    ],
+    "HypnoChomper": [
+      "bite",
+      "chew",
+      "swallow"
+    ],
+    "HypnoDoom": [
+      "explode"
+    ],
+    "HypnoEmperor": [
+      "summon"
+    ],
+    "HypnoJalapeno": [
+      "explode",
+      "shake"
+    ],
+    "HypnoJalapenoPickaxeZombie": [
+      "walk2",
+      "rise_hypno"
+    ],
+    "HypnoMagnet": [
+      "attrack"
+    ],
+    "HypnoMine": [
+      "rise",
+      "armed",
+      "mashed",
+      "flash"
+    ],
+    "HypnoNut": [
+      "nothing"
+    ],
+    "HypnoQueen": [
+      "summon"
+    ],
+    "HypnoSquash": [
+      "lookleft",
+      "lookright",
+      "jump",
+      "jumppop"
+    ],
+    "IFVIronPuff": [
+      "shoot1",
+      "shoot2",
+      "shoot3",
+      "electric"
+    ],
+    "IFVPumpkin": [
+      "electric"
+    ],
+    "IceBlover": [
+      "blow",
+      "blowloop"
+    ],
+    "IceCabbage": [
+      "fire"
+    ],
+    "IceCactus": [
+      "shoot1",
+      "rise",
+      "lower",
+      "shoot2",
+      "idle2"
+    ],
+    "IceCannon": [
+      "charge",
+      "shooting",
+      "idle2"
+    ],
+    "IceDoom": [
+      "doom"
+    ],
+    "IceMine": [
+      "Unearthed",
+      "rise"
+    ],
+    "IceScaredyShroom": [
+      "scared",
+      "scaredidle",
+      "scaredgrow"
+    ],
+    "IceSeaShroom": [
+      "freezed"
+    ],
+    "IceSquash": [
+      "lookleft",
+      "lookright",
+      "jump",
+      "jumppop"
+    ],
+    "Imitater": [
+      "explode"
+    ],
+    "ImpZombie": [
+      "land",
+      "thrown"
+    ],
+    "IronBalloonZombie": [
+      "fall",
+      "walk2",
+      "petals"
+    ],
+    "IronBalloonZombie2": [
+      "fall",
+      "walk2",
+      "petals"
+    ],
+    "IronConeZombie": [
+      "walk2",
+      "attack_lose"
+    ],
+    "IronCorn": [
+      "shoot2"
+    ],
+    "IronNut": [
+      "nothing"
+    ],
+    "IronPeaDoorZombie": [
+      "walk2"
+    ],
+    "IronSquash": [
+      "lookleft",
+      "lookright",
+      "jump",
+      "jumppop"
+    ],
+    "JackboxDoom": [
+      "explode"
+    ],
+    "JackboxZombie": [
+      "eat",
+      "pop",
+      "death"
+    ],
+    "Jackbox_a": [
+      "walk2",
+      "jump2"
+    ],
+    "Jackbox_b": [
+      "walk2",
+      "jump2"
+    ],
+    "Jackbox_c": [
+      "walk2",
+      "jump2"
+    ],
+    "JacksonZombie": [
+      "point",
+      "armraise",
+      "death",
+      "eat"
+    ],
+    "Jackson_a": [
+      "point",
+      "armraise",
+      "death"
+    ],
+    "Jackson_b": [
+      "point",
+      "armraise",
+      "death"
+    ],
+    "Jackson_c": [
+      "point",
+      "armraise",
+      "death"
+    ],
+    "JalaCorn": [
+      "shoot2",
+      "fire"
+    ],
+    "JalaPumpkin": [
+      "fire"
+    ],
+    "JalaSquash": [
+      "jump",
+      "jumppop"
+    ],
+    "JalaStar": [
+      "shake"
+    ],
+    "Jalapeno": [
+      "explode",
+      "shake"
+    ],
+    "KelpFume": [
+      "f(x)=sinx",
+      "suohuiqu",
+      "water"
+    ],
+    "KelpMine_land": [
+      "rise",
+      "armed",
+      "mashed",
+      "flash",
+      "grab"
+    ],
+    "KelpMine_water": [
+      "grab"
+    ],
+    "KelpPuff": [
+      "explode",
+      "water"
+    ],
+    "KelpTorch": [
+      "grab"
+    ],
+    "KirovZombie": [
+      "crash",
+      "throw"
+    ],
+    "Kirov_a": [
+      "crash"
+    ],
+    "Kirov_b": [
+      "crash"
+    ],
+    "Kirov_c": [
+      "crash",
+      "flame"
+    ],
+    "LadderZombie": [
+      "attack2",
+      "walk2",
+      "set"
+    ],
+    "LanternBlover": [
+      "blow",
+      "blowloop"
+    ],
+    "LanternCactus": [
+      "shoot1",
+      "rise",
+      "lower",
+      "shoot2",
+      "idle2"
+    ],
+    "LanternChomper": [
+      "bite",
+      "chew",
+      "swallow"
+    ],
+    "LanternGatling": [
+      "shooting"
+    ],
+    "LanternPea": [
+      "shooting"
+    ],
+    "LanternRepeater": [
+      "shooting"
+    ],
+    "LanternSplit": [
+      "shooting"
+    ],
+    "LanternUmbrella": [
+      "block"
+    ],
+    "LaserUmbrella": [
+      "block",
+      "connect"
+    ],
+    "LaternMagnet": [
+      "idle2",
+      "attrack"
+    ],
+    "LegionZombie": [
+      "fakedie",
+      "quickmove"
+    ],
+    "LotusSpruce": [
+      "recover",
+      "idle2"
+    ],
+    "MagnetBlover": [
+      "blow",
+      "blowloop"
+    ],
+    "MagnetCactus": [
+      "shoot1",
+      "rise",
+      "lower",
+      "shoot2",
+      "idle2"
+    ],
+    "MagnetCorn": [
+      "shoot2"
+    ],
+    "Magnetshroom": [
+      "idle2",
+      "attrack"
+    ],
+    "MelonCannon": [
+      "idle2",
+      "shooting"
+    ],
+    "MelonFume": [
+      "wait",
+      "idle2"
+    ],
+    "MelonUmbrella": [
+      "block",
+      "block2"
+    ],
+    "MinerZombie": [
+      "eat",
+      "death",
+      "dig",
+      "landing",
+      "dizzy",
+      "landing 1"
+    ],
+    "NewYearZombie": [
+      "eat",
+      "death"
+    ],
+    "NormalZombie": [
+      "walk2",
+      "attack_lose"
+    ],
+    "NuclearSquash": [
+      "lookleft",
+      "lookright",
+      "jump",
+      "jumppop",
+      "cloud"
+    ],
+    "NutChomper": [
+      "bite",
+      "chew",
+      "swallow"
+    ],
+    "NutUmbrella": [
+      "block"
+    ],
+    "ObsidianImpZombie": [
+      "walk2"
+    ],
+    "ObsidianJalapeno": [
+      "explode",
+      "shake"
+    ],
+    "PaperZombie": [
+      "losePaper",
+      "walk2",
+      "attack2"
+    ],
+    "PassionFruit": [
+      "supershoot"
+    ],
+    "PeaChomper": [
+      "bite"
+    ],
+    "PeaMine": [
+      "rise",
+      "armed",
+      "mashed"
+    ],
+    "PeaSquash": [
+      "lookleft",
+      "lookright",
+      "jump",
+      "jumppop"
+    ],
+    "PenguinZombie": [
+      "skating",
+      "jump"
+    ],
+    "PinkOnion": [
+      "electric"
+    ],
+    "PogoZombie": [
+      "walk2"
+    ],
+    "PolFootballZombie": [
+      "jump",
+      "walk2"
+    ],
+    "PolevaulterZombie": [
+      "jump",
+      "walk2"
+    ],
+    "PortalCorn": [
+      "shoot2",
+      "grow"
+    ],
+    "PortalDoom": [
+      "explode"
+    ],
+    "PortalNut": [
+      "nothing"
+    ],
+    "PortalPolevaulter": [
+      "jump",
+      "walk2"
+    ],
+    "PotatoChomper": [
+      "bite",
+      "chew",
+      "swallow"
+    ],
+    "PotatoDoom": [
+      "rise",
+      "unrised",
+      "flash"
+    ],
+    "PotatoFume": [
+      "flash"
+    ],
+    "PotatoMine": [
+      "rise",
+      "armed",
+      "mashed",
+      "flash"
+    ],
+    "PotatoNut": [
+      "flash"
+    ],
+    "PotatoSquashBody": [
+      "idle2",
+      "rise",
+      "flash"
+    ],
+    "Present": [
+      "idleAlmanac"
+    ],
+    "PresentZombie": [
+      "idleAlmanac"
+    ],
+    "ProtalZombie": [
+      "losewalk2"
+    ],
+    "PuffChomper": [
+      "jump"
+    ],
+    "PuffJalapeno": [
+      "explode"
+    ],
+    "RandomGargantuar": [
+      "throw"
+    ],
+    "RandomPlusZombie": [
+      "walk2",
+      "swim",
+      "drowning",
+      "attack_water",
+      "water"
+    ],
+    "RandomZombie": [
+      "walk2",
+      "swim",
+      "drowning",
+      "attack_water",
+      "water"
+    ],
+    "RedGargantuar": [
+      "throw"
+    ],
+    "SandJackson": [
+      "point",
+      "armraise",
+      "death",
+      "eat"
+    ],
+    "ScaredFume": [
+      "shoot1"
+    ],
+    "ScaredSun": [
+      "scared",
+      "scaredidle",
+      "scaredgrow"
+    ],
+    "ScaredyDoom": [
+      "scared",
+      "scaredidle",
+      "scaredgrow"
+    ],
+    "ScaredyHypno": [
+      "scared",
+      "scaredidle",
+      "scaredgrow"
+    ],
+    "ScaredyNut": [
+      "scared",
+      "scaredidle",
+      "scaredgrow"
+    ],
+    "ScaredyPotato": [
+      "scared",
+      "scaredidle",
+      "scaredgrow"
+    ],
+    "ScaredyShroom": [
+      "scared",
+      "scaredidle",
+      "scaredgrow"
+    ],
+    "ScaredyStar": [
+      "scared",
+      "scaredidle",
+      "scaredgrow"
+    ],
+    "SeaBlover": [
+      "blow",
+      "blowloop"
+    ],
+    "SeaChomper": [
+      "bite",
+      "chew",
+      "swallow"
+    ],
+    "SeaFume": [
+      "eat"
+    ],
+    "SeaHypno": [
+      "eat"
+    ],
+    "SeaLantern": [
+      "grow",
+      "idle2"
+    ],
+    "SeaMagnet": [
+      "idle2",
+      "attrack",
+      "grow"
+    ],
+    "SeaScaedyshroom": [
+      "suohuiqu",
+      "scaredidle",
+      "jihuo",
+      "sea"
+    ],
+    "SilverCorn": [
+      "shoot2"
+    ],
+    "SilverDoom": [
+      "explode"
+    ],
+    "SilverNut": [
+      "nothing"
+    ],
+    "SilverUmbrella": [
+      "block"
+    ],
+    "SmallUmbrella": [
+      "block"
+    ],
+    "SnorkleZombie": [
+      "swim",
+      "uptoeat",
+      "eat",
+      "backtoswim",
+      "water"
+    ],
+    "SnowBucketZombie": [
+      "walk2",
+      "attack_lose"
+    ],
+    "SnowDolphinrider": [
+      "ride",
+      "dolphinjump",
+      "eat",
+      "swim",
+      "water"
+    ],
+    "SnowDrownZombie": [
+      "walk2",
+      "throw"
+    ],
+    "SnowGatlingPuff": [
+      "idle_g",
+      "shoot_g"
+    ],
+    "SnowMonsterRider": [
+      "jump"
+    ],
+    "SnowMonsterZombie": [
+      "jump"
+    ],
+    "SnowNormalZombie": [
+      "walk2",
+      "attack_lose"
+    ],
+    "SnowPresent": [
+      "idleAlmanac"
+    ],
+    "SnowShieldZombie": [
+      "walk2",
+      "attack2",
+      "rebound"
+    ],
+    "SnowZombie": [
+      "eat",
+      "death"
+    ],
+    "Squalour": [
+      "lookleft",
+      "lookright",
+      "jump",
+      "jumppop"
+    ],
+    "Squash": [
+      "jump",
+      "jumppop"
+    ],
+    "SquashCorn": [
+      "shoot2"
+    ],
+    "SquashNut": [
+      "jump"
+    ],
+    "StarBlover": [
+      "blow",
+      "blowloop"
+    ],
+    "StarNut": [
+      "nothing"
+    ],
+    "StarSquash": [
+      "lookleft",
+      "lookright",
+      "jump",
+      "jumppop"
+    ],
+    "SunBlover": [
+      "blow",
+      "blowloop"
+    ],
+    "SunBomb": [
+      "Bomb",
+      "shake"
+    ],
+    "SunCabbage": [
+      "fire"
+    ],
+    "SunChomper": [
+      "bite",
+      "chew",
+      "swallow"
+    ],
+    "SunGatlingPuff": [
+      "idle_g",
+      "shoot_g"
+    ],
+    "SunJalapeno": [
+      "explode",
+      "shake"
+    ],
+    "SunMagnet": [
+      "idle2",
+      "attrack"
+    ],
+    "SunMine": [
+      "rise",
+      "armed",
+      "mashed",
+      "flash"
+    ],
+    "SunNut": [
+      "nothing"
+    ],
+    "SunNutZombie": [
+      "attackW",
+      "idleW",
+      "walk2"
+    ],
+    "SunSeaShroom": [
+      "grow1",
+      "grow2",
+      "idle1",
+      "idle2"
+    ],
+    "SunShroom": [
+      "grow",
+      "idle2"
+    ],
+    "SunSquash": [
+      "lookleft",
+      "lookright",
+      "jump",
+      "jumppop",
+      "sun"
+    ],
+    "SuperChomper": [
+      "bite"
+    ],
+    "SuperDriver": [
+      "shake"
+    ],
+    "SuperGargantuar": [
+      "throw"
+    ],
+    "SuperGatling": [
+      "supershoot"
+    ],
+    "SuperHorse": [
+      "hit",
+      "flagup"
+    ],
+    "SuperHypnoGatling": [
+      "supershoot"
+    ],
+    "SuperJackboxZombie": [
+      "eat",
+      "pop",
+      "death"
+    ],
+    "SuperKelp": [
+      "grab",
+      "water"
+    ],
+    "SuperLadderZombie": [
+      "attack2",
+      "walk2",
+      "set"
+    ],
+    "SuperMachineNut": [
+      "nothing"
+    ],
+    "SuperPenguinZombie": [
+      "skating",
+      "jump"
+    ],
+    "SuperPogoZombie": [
+      "walk2",
+      "jump2"
+    ],
+    "SuperPolevault": [
+      "jump",
+      "walk2"
+    ],
+    "SuperSnowGatling": [
+      "supershoot"
+    ],
+    "SuperSnowMonsterZombie": [
+      "jump"
+    ],
+    "SuperStar": [
+      "summon"
+    ],
+    "SuperSunNut": [
+      "nothing"
+    ],
+    "SuperSunNutZombie": [
+      "attackW",
+      "idleW",
+      "walk2"
+    ],
+    "SuperThreePeater": [
+      "head1",
+      "head2",
+      "head3"
+    ],
+    "SuperThreePeater_sp": [
+      "shoot2"
+    ],
+    "SuperUmbrella": [
+      "block",
+      "block2",
+      "block3"
+    ],
+    "TallFireNut": [
+      "idle_fire",
+      "fire"
+    ],
+    "TallIceNut": [
+      "iceidle"
+    ],
+    "Tanglekelp": [
+      "grab"
+    ],
+    "ThreeCorn": [
+      "shoot2"
+    ],
+    "ThreeMine": [
+      "idle2",
+      "rise",
+      "down",
+      "shooting"
+    ],
+    "ThreeNut1": [
+      "fall1",
+      "idle2",
+      "fall2",
+      "idle3"
+    ],
+    "ThreePeater": [
+      "head1",
+      "head2",
+      "head3"
+    ],
+    "ThreePlantern": [
+      "light"
+    ],
+    "ThreeSpike": [
+      "summon"
+    ],
+    "ThreeSquash": [
+      "head1",
+      "head2",
+      "head3"
+    ],
+    "TorchFume": [
+      "fire"
+    ],
+    "TorchMine": [
+      "fire"
+    ],
+    "TorchPumpkin": [
+      "fire"
+    ],
+    "TorchSpike": [
+      "fire"
+    ],
+    "TreasureMine": [
+      "rise",
+      "armed",
+      "unrise",
+      "flash"
+    ],
+    "UlimateWinterMelon": [
+      "shooting",
+      "summon"
+    ],
+    "UltiWaterGargantuar": [
+      "throw",
+      "water"
+    ],
+    "UltimateBigChomper": [
+      "bite",
+      "chew",
+      "swallow_ulti"
+    ],
+    "UltimateBigGatling": [
+      "Kaiji",
+      "shoot_loop",
+      "bigshoot",
+      "fire"
+    ],
+    "UltimateBigSniper": [
+      "Kaiji",
+      "idle2",
+      "fire",
+      "shooting",
+      "shoot2"
+    ],
+    "UltimateBlover": [
+      "blow",
+      "blowloop",
+      "electric"
+    ],
+    "UltimateCabbage": [
+      "super"
+    ],
+    "UltimateCabbageCannon": [
+      "cloud"
+    ],
+    "UltimateCactus": [
+      "shoot1",
+      "rise",
+      "lower",
+      "shoot2",
+      "idle2",
+      "superskill"
+    ],
+    "UltimateCannon": [
+      "charge",
+      "shooting",
+      "idle2",
+      "subshoot"
+    ],
+    "UltimateChomper": [
+      "bite",
+      "supershoot"
+    ],
+    "UltimateCorn": [
+      "super",
+      "shoot2"
+    ],
+    "UltimateDoomGatling": [
+      "back"
+    ],
+    "UltimateDoomScaredy": [
+      "back"
+    ],
+    "UltimateExplodeCannon": [
+      "charge",
+      "shooting",
+      "idle2",
+      "shooting2",
+      "subshoot"
+    ],
+    "UltimateFly": [
+      "blowloop"
+    ],
+    "UltimateFootballDrownBoss": [
+      "wait",
+      "throw",
+      "summon",
+      "dashReady",
+      "dash",
+      "pickup",
+      "dashBack",
+      "raise",
+      "channel",
+      "rush",
+      "recover"
+    ],
+    "UltimateFume": [
+      "startshoot",
+      "shooting",
+      "endshoot"
+    ],
+    "UltimateGloom": [
+      "startShoot"
+    ],
+    "UltimateGoldGargantuar": [
+      "rise",
+      "attack2"
+    ],
+    "UltimateHelmetGatling": [
+      "supershoot"
+    ],
+    "UltimateHorse2": [
+      "jump",
+      "eat",
+      "walk2"
+    ],
+    "UltimateHypno": [
+      "shoot2",
+      "shoot3",
+      "shoot4",
+      "magnet3"
+    ],
+    "UltimateHypnoDoom": [
+      "explode"
+    ],
+    "UltimateHypnoPumpkin": [
+      "electric"
+    ],
+    "UltimateJalaGatling": [
+      "enter",
+      "attack-neutral",
+      "enter-wait",
+      "xuing",
+      "xuing2"
+    ],
+    "UltimateJalaNut": [
+      "fire"
+    ],
+    "UltimateLanternSplit": [
+      "shooting"
+    ],
+    "UltimateMagnet": [
+      "loop",
+      "attrack",
+      "electric"
+    ],
+    "UltimateMinigun": [
+      "idle2",
+      "preshoot",
+      "shooting",
+      "cloud"
+    ],
+    "UltimatePoisonFume": [
+      "startshoot",
+      "shooting",
+      "endshoot"
+    ],
+    "UltimateSniperGatling": [
+      "shoot1",
+      "shoot2"
+    ],
+    "UltimateSpring": [
+      "wait",
+      "idle2",
+      "shoot2",
+      "fire"
+    ],
+    "UltimateStar": [
+      "summon",
+      "starup"
+    ],
+    "UltimateStarTorch": [
+      "fire"
+    ],
+    "UltimateSunNut": [
+      "nothing"
+    ],
+    "UltimateWinterMelon": [
+      "shooting",
+      "summon"
+    ],
+    "UmbrellaFume": [
+      "block"
+    ],
+    "Umbrellaleaf": [
+      "block"
+    ],
+    "WallNut": [
+      "nothing"
+    ],
+    "WallNutZombie": [
+      "attackW",
+      "idleW",
+      "walk2"
+    ],
+    "WaterBallista": [
+      "shoot2",
+      "shining1"
+    ],
+    "YellowGargantuar": [
+      "throw"
+    ],
+    "ZombieBoss": [
+      "enter",
+      "spawn_5",
+      "spawn_4",
+      "spawn_3",
+      "spawn_2",
+      "spawn_1",
+      "stomp_1",
+      "stomp_2",
+      "stomp_3",
+      "stomp_4",
+      "head_enter",
+      "head_idle",
+      "head_attack_1",
+      "head_attack_2",
+      "head_attack_3",
+      "head_attack_4",
+      "head_attack_5",
+      "head_leave",
+      "death",
+      "RV_leg",
+      "bungee_1_enter",
+      "bungee_1_leave"
+    ],
+    "ZombieBoss2": [
+      "enter",
+      "spawn_5",
+      "spawn_4",
+      "spawn_3",
+      "spawn_2",
+      "spawn_1",
+      "stomp_1",
+      "stomp_2",
+      "stomp_3",
+      "stomp_4",
+      "head_enter",
+      "head_idle",
+      "head_attack_1",
+      "head_attack_2",
+      "head_attack_3",
+      "head_attack_4",
+      "head_attack_5",
+      "head_leave",
+      "death",
+      "RV_leg",
+      "bungee_1_enter",
+      "bungee_1_leave"
+    ],
+    "ZombieDuck": [
+      "walk2",
+      "swim",
+      "drowning",
+      "attack_water",
+      "water"
+    ],
+    "ZombieEndoFlame": [
+      "enter"
+    ]
+  },
+  "muzzle": {
+    "AbyssSwordStar": [
+      -9.9,
+      -80.2
+    ],
+    "AllPeater": [
+      47.2,
+      -65.0
+    ],
+    "AshThreePeater": [
+      13.4,
+      -78.0
+    ],
+    "BambooDragon": [
+      73.3,
+      7.5
+    ],
+    "BigCoinShroom": [
+      -5.6,
+      -84.3
+    ],
+    "BigGatling": [
+      40.3,
+      -66.3
+    ],
+    "BigSunShroom": [
+      -5.6,
+      -84.3
+    ],
+    "BlackTrain": [
+      -59.8,
+      -62.8
+    ],
+    "CabbageFume": [
+      39.3,
+      -102.1
+    ],
+    "CabbageMelon": [
+      42.2,
+      -143.4
+    ],
+    "CabbageNut": [
+      0.0,
+      -85.4
+    ],
+    "CabbagePuff": [
+      15.2,
+      -118.4
+    ],
+    "Cabbagepult": [
+      12.5,
+      -133.6
+    ],
+    "CacstusStar": [
+      -12.5,
+      -102.3
+    ],
+    "Cactus": [
+      50.8,
+      -76.6
+    ],
+    "CactusBlover": [
+      31.4,
+      -78.9
+    ],
+    "CactusFume": [
+      28.4,
+      -53.5
+    ],
+    "CattailLour": [
+      13.7,
+      -121.8
+    ],
+    "CattailPlant": [
+      15.7,
+      -123.8
+    ],
+    "CherryBomb": [
+      36.7,
+      -44.8
+    ],
+    "CherryChomper": [
+      13.4,
+      -57.2
+    ],
+    "CherryFume": [
+      43.1,
+      -81.7
+    ],
+    "CherryGatling": [
+      35.1,
+      -83.8
+    ],
+    "CherryScaredy": [
+      24.2,
+      -50.5
+    ],
+    "CherrySplit": [
+      33.3,
+      -86.2
+    ],
+    "CherryThreePeater": [
+      13.4,
+      -78.1
+    ],
+    "CherryTorch": [
+      5.4,
+      -95.6
+    ],
+    "CherryUmbrella": [
+      -4.2,
+      -26.5
+    ],
+    "Cherryshooter": [
+      42.1,
+      -95.3
+    ],
+    "Chomper": [
+      13.6,
+      -57.8
+    ],
+    "ChomperScaredy": [
+      24.8,
+      -51.6
+    ],
+    "CornCabbage": [
+      12.6,
+      -134.2
+    ],
+    "CornFume": [
+      -9.7,
+      -109.2
+    ],
+    "CornMelon": [
+      35.2,
+      -129.3
+    ],
+    "CornPuff": [
+      13.5,
+      -114.0
+    ],
+    "Cornpult": [
+      18.1,
+      -145.2
+    ],
+    "DarkThreePeater": [
+      13.4,
+      -78.1
+    ],
+    "DeathChomper": [
+      65.1,
+      -55.4
+    ],
+    "DoomCabbage": [
+      12.5,
+      -133.6
+    ],
+    "DoomCactus": [
+      48.8,
+      -73.7
+    ],
+    "DoomCherry": [
+      -29.2,
+      -47.0
+    ],
+    "DoomChomper": [
+      13.6,
+      -57.8
+    ],
+    "DoomFume": [
+      42.5,
+      -82.2
+    ],
+    "DoomGatling": [
+      31.6,
+      -78.0
+    ],
+    "DoomPeashooter": [
+      36.5,
+      -94.6
+    ],
+    "DoomSeaShroom": [
+      29.9,
+      -86.2
+    ],
+    "DoomSniper": [
+      82.1,
+      -96.4
+    ],
+    "DoomTorch-2": [
+      -1.2,
+      -47.8
+    ],
+    "DoubleCherry": [
+      31.5,
+      -81.6
+    ],
+    "DoubleShooter": [
+      36.5,
+      -94.6
+    ],
+    "DoubleSnow": [
+      33.9,
+      -87.8
+    ],
+    "Drown_c": [
+      -65.6,
+      -80.7
+    ],
+    "Drownpult_b": [
+      -44.3,
+      -144.2
+    ],
+    "Drownpult_c": [
+      -44.3,
+      -144.2
+    ],
+    "EndoFlame": [
+      1.7,
+      -97.2
+    ],
+    "FireCabbage": [
+      11.1,
+      -118.7
+    ],
+    "FireCannon": [
+      0.0,
+      0.6
+    ],
+    "FireFume": [
+      41.1,
+      -77.8
+    ],
+    "FireGloom": [
+      0.0,
+      -62.9
+    ],
+    "FireMelon": [
+      37.6,
+      -138.1
+    ],
+    "FireNut": [
+      0.0,
+      -14.6
+    ],
+    "FireSniper": [
+      2.5,
+      -88.2
+    ],
+    "FireSpikeRock": [
+      0.3,
+      -22.3
+    ],
+    "FireSunshroom_a": [
+      0.0,
+      -0.5
+    ],
+    "FireSunshroom_b": [
+      0.0,
+      -0.4
+    ],
+    "FireSunshroom_c": [
+      0.0,
+      -0.4
+    ],
+    "FrozenPear": [
+      7.1,
+      -44.2
+    ],
+    "FumeChomper": [
+      40.9,
+      -77.4
+    ],
+    "FumePumpkin": [
+      -0.5,
+      -80.7
+    ],
+    "FumeShroom": [
+      44.5,
+      -84.2
+    ],
+    "GarlicCabbage": [
+      12.6,
+      -134.5
+    ],
+    "GarlicCorn": [
+      18.3,
+      -147.0
+    ],
+    "GarlicFume": [
+      38.2,
+      -72.4
+    ],
+    "GarlicGatling": [
+      35.2,
+      -84.2
+    ],
+    "GarlicPea": [
+      36.2,
+      -94.4
+    ],
+    "GarlicStar": [
+      -9.1,
+      -74.3
+    ],
+    "GarlicThreePeater": [
+      13.4,
+      -78.1
+    ],
+    "GarlicTorch": [
+      -1.2,
+      -47.5
+    ],
+    "GarlicUltimateChomper": [
+      30.5,
+      -58.1
+    ],
+    "GatlingPaper_b": [
+      -20.2,
+      -87.8
+    ],
+    "GatlingPaper_c": [
+      -18.5,
+      -80.6
+    ],
+    "GatlingPea": [
+      35.1,
+      -83.8
+    ],
+    "GatlingPuff": [
+      16.6,
+      -42.6
+    ],
+    "GloomShroom": [
+      0.0,
+      -70.7
+    ],
+    "GoldCabbage": [
+      12.5,
+      -133.6
+    ],
+    "GoldCorn": [
+      18.0,
+      -144.6
+    ],
+    "GoldMelon": [
+      37.6,
+      -138.1
+    ],
+    "Hamburger": [
+      23.6,
+      -59.4
+    ],
+    "HelmetFume": [
+      43.7,
+      -82.9
+    ],
+    "HelmetGatling": [
+      35.4,
+      -84.5
+    ],
+    "HypnoChomper": [
+      13.6,
+      -57.8
+    ],
+    "HypnoFume": [
+      44.5,
+      -84.2
+    ],
+    "HypnoMelon": [
+      37.6,
+      -138.1
+    ],
+    "HypnoPeashooter": [
+      36.3,
+      -94.7
+    ],
+    "HypnoRepeater": [
+      36.5,
+      -94.6
+    ],
+    "HypnoSplit": [
+      36.5,
+      -94.6
+    ],
+    "HypnoTorch": [
+      2.8,
+      -86.3
+    ],
+    "IFVIronPuff": [
+      57.5,
+      -48.5
+    ],
+    "IceCabbage": [
+      12.4,
+      -132.4
+    ],
+    "IceCactus": [
+      46.5,
+      -72.2
+    ],
+    "IceCattail": [
+      14.2,
+      -112.6
+    ],
+    "IceCherry": [
+      37.1,
+      -42.8
+    ],
+    "IceFumeShroom": [
+      38.7,
+      -73.2
+    ],
+    "IceGloom": [
+      0.0,
+      -65.3
+    ],
+    "IcePuff": [
+      27.1,
+      -39.1
+    ],
+    "IceScaredyShroom": [
+      23.8,
+      -49.7
+    ],
+    "IceTorch": [
+      4.7,
+      -82.7
+    ],
+    "IronCorn": [
+      18.1,
+      -145.2
+    ],
+    "IronFume": [
+      44.3,
+      -84.0
+    ],
+    "IronPea": [
+      36.5,
+      -94.5
+    ],
+    "IronPuff": [
+      28.9,
+      -40.9
+    ],
+    "IronStar": [
+      -13.0,
+      -106.1
+    ],
+    "JackboxStar": [
+      -12.7,
+      -103.5
+    ],
+    "JalaCorn": [
+      18.1,
+      -144.7
+    ],
+    "JalaGatling": [
+      35.1,
+      -83.8
+    ],
+    "JalaStar": [
+      -0.9,
+      -55.4
+    ],
+    "JalaTorch": [
+      -1.4,
+      -46.0
+    ],
+    "Jalapeno": [
+      -4.1,
+      -65.8
+    ],
+    "KelpTorch": [
+      0.1,
+      -103.9
+    ],
+    "LanternCactus": [
+      52.4,
+      -81.6
+    ],
+    "LanternChomper": [
+      13.5,
+      -57.3
+    ],
+    "LanternFume": [
+      4.0,
+      -67.8
+    ],
+    "LanternGatling": [
+      27.6,
+      -82.8
+    ],
+    "LanternPea": [
+      35.0,
+      -91.3
+    ],
+    "LanternRepeater": [
+      35.0,
+      -91.3
+    ],
+    "LanternSplit": [
+      -66.1,
+      -86.7
+    ],
+    "LanternStar": [
+      -12.9,
+      -105.1
+    ],
+    "MagicSnowPea2": [
+      28.5,
+      -75.2
+    ],
+    "MagnetCactus": [
+      46.9,
+      -70.8
+    ],
+    "MagnetCorn": [
+      18.1,
+      -145.2
+    ],
+    "MagnetFume": [
+      44.5,
+      -84.2
+    ],
+    "MagnetNut": [
+      6.3,
+      -53.4
+    ],
+    "MagnetStar": [
+      -12.9,
+      -107.4
+    ],
+    "MelonCannon": [
+      -19.1,
+      -139.7
+    ],
+    "MelonFume": [
+      0.0,
+      -100.1
+    ],
+    "MelonNut": [
+      0.0,
+      -81.7
+    ],
+    "MelonPuff": [
+      14.2,
+      -110.3
+    ],
+    "Melonpult": [
+      37.6,
+      -138.1
+    ],
+    "NutChomper": [
+      20.9,
+      -50.9
+    ],
+    "NutTorch": [
+      1.9,
+      -72.3
+    ],
+    "ObsidianSpike": [
+      0.2,
+      -20.2
+    ],
+    "PeaBlover": [
+      28.2,
+      -93.2
+    ],
+    "PeaChomper": [
+      49.6,
+      -66.3
+    ],
+    "PeaFume": [
+      44.0,
+      -83.3
+    ],
+    "PeaMine": [
+      31.0,
+      -103.0
+    ],
+    "PeaPuff": [
+      28.9,
+      -40.9
+    ],
+    "PeaPumpkin": [
+      64.1,
+      -85.4
+    ],
+    "PeaShooter": [
+      36.3,
+      -94.7
+    ],
+    "PeaSunflower": [
+      39.7,
+      -96.2
+    ],
+    "PickaxeStar": [
+      -10.4,
+      -99.5
+    ],
+    "PineFurnace": [
+      0.0,
+      -102.2
+    ],
+    "PortalCorn": [
+      125.6,
+      -133.5
+    ],
+    "PortalMelon": [
+      42.8,
+      -157.3
+    ],
+    "PortalPea": [
+      35.8,
+      -93.3
+    ],
+    "PotatoChomper": [
+      16.0,
+      -53.3
+    ],
+    "PotatoFume": [
+      42.3,
+      -80.2
+    ],
+    "PotatoPuff": [
+      25.5,
+      -36.8
+    ],
+    "PuffSeaShroom": [
+      -3.8,
+      -27.8
+    ],
+    "ScaredFume": [
+      36.7,
+      -92.1
+    ],
+    "ScaredyDoom": [
+      26.7,
+      -55.6
+    ],
+    "ScaredyHypno": [
+      26.7,
+      -55.6
+    ],
+    "ScaredyPotato": [
+      24.6,
+      -51.3
+    ],
+    "ScaredyShroom": [
+      27.3,
+      -56.9
+    ],
+    "ScaredyStar": [
+      -11.8,
+      -117.0
+    ],
+    "SeaBlover": [
+      43.3,
+      -50.5
+    ],
+    "SeaChomper": [
+      15.6,
+      -51.5
+    ],
+    "SeaFume": [
+      42.1,
+      -81.5
+    ],
+    "SeaScaedyshroom": [
+      24.2,
+      -50.0
+    ],
+    "SeaShroom": [
+      53.8,
+      -62.7
+    ],
+    "SilverCorn": [
+      18.0,
+      -144.6
+    ],
+    "SilverMelon": [
+      37.6,
+      -138.1
+    ],
+    "SmallPuff": [
+      32.9,
+      -47.4
+    ],
+    "SniperPea": [
+      2.6,
+      -85.9
+    ],
+    "SnowGatling": [
+      34.3,
+      -84.6
+    ],
+    "SnowGatlingPuff": [
+      17.6,
+      -45.1
+    ],
+    "SnowPea": [
+      33.9,
+      -87.8
+    ],
+    "SnowPeaShooter": [
+      33.9,
+      -87.8
+    ],
+    "SnowSplit": [
+      36.5,
+      -94.6
+    ],
+    "SpikeRock": [
+      0.3,
+      -22.1
+    ],
+    "SplitPea": [
+      36.5,
+      -94.6
+    ],
+    "SplitPuff": [
+      30.1,
+      -42.6
+    ],
+    "SquashCabbage": [
+      33.2,
+      -121.9
+    ],
+    "SquashCorn": [
+      30.7,
+      -113.0
+    ],
+    "SquashMelon": [
+      29.4,
+      -108.2
+    ],
+    "SquashTorch": [
+      1.8,
+      -70.3
+    ],
+    "StarFruit": [
+      -12.9,
+      -105.1
+    ],
+    "StarNut": [
+      6.1,
+      -55.6
+    ],
+    "StarPuff": [
+      -14.6,
+      -114.8
+    ],
+    "SunCabbage": [
+      11.0,
+      -117.1
+    ],
+    "SunChomper": [
+      13.3,
+      -59.3
+    ],
+    "SunGatlingPuff": [
+      17.6,
+      -45.1
+    ],
+    "SunJalapeno": [
+      -3.7,
+      -59.1
+    ],
+    "SunStar": [
+      -12.3,
+      -100.3
+    ],
+    "SuperCherryShooter": [
+      42.1,
+      -95.3
+    ],
+    "SuperChomper": [
+      35.0,
+      -66.8
+    ],
+    "SuperFume": [
+      54.8,
+      -68.5
+    ],
+    "SuperFurnace": [
+      0.0,
+      -102.2
+    ],
+    "SuperGatling": [
+      31.6,
+      -77.9
+    ],
+    "SuperGatlingGloom": [
+      0.0,
+      -67.4
+    ],
+    "SuperHorse": [
+      -20.7,
+      -71.5
+    ],
+    "SuperHypno": [
+      28.8,
+      -78.1
+    ],
+    "SuperHypnoGatling": [
+      34.3,
+      -84.4
+    ],
+    "SuperKelp": [
+      4.3,
+      -76.0
+    ],
+    "SuperMelon": [
+      42.1,
+      -156.0
+    ],
+    "SuperSnowGatling": [
+      31.6,
+      -77.9
+    ],
+    "SuperStar": [
+      -11.7,
+      -95.3
+    ],
+    "SuperThreePeater": [
+      13.6,
+      -77.6
+    ],
+    "SuperThreePeater_sp": [
+      38.3,
+      -60.4
+    ],
+    "SuperTorch": [
+      1.3,
+      -44.2
+    ],
+    "SwordStar": [
+      -9.9,
+      -80.2
+    ],
+    "TallFireNut": [
+      0.0,
+      -64.0
+    ],
+    "ThreeCorn": [
+      21.6,
+      -172.9
+    ],
+    "ThreeFume": [
+      44.0,
+      -83.3
+    ],
+    "ThreeMelon": [
+      3.0,
+      -81.4
+    ],
+    "ThreeMine": [
+      41.5,
+      -96.3
+    ],
+    "ThreePeater": [
+      13.4,
+      -78.1
+    ],
+    "ThreePlantern": [
+      -22.9,
+      -53.2
+    ],
+    "ThreeSpike": [
+      68.6,
+      -38.9
+    ],
+    "ThreeSquash": [
+      13.4,
+      -78.3
+    ],
+    "ThreeTorch": [
+      6.8,
+      -47.8
+    ],
+    "TorchFume": [
+      40.2,
+      -76.1
+    ],
+    "TorchMine": [
+      -11.0,
+      -83.6
+    ],
+    "TorchPumpkin": [
+      0.0,
+      -80.9
+    ],
+    "TorchSpike": [
+      -11.0,
+      -83.6
+    ],
+    "TorchWood": [
+      -1.2,
+      -47.8
+    ],
+    "UltimateBigGatling": [
+      34.6,
+      -79.4
+    ],
+    "UltimateBigSniper": [
+      28.4,
+      -78.6
+    ],
+    "UltimateCabbage": [
+      -1.6,
+      -63.0
+    ],
+    "UltimateCactus": [
+      56.4,
+      -69.3
+    ],
+    "UltimateCannon": [
+      -5.2,
+      -44.8
+    ],
+    "UltimateChomper": [
+      34.7,
+      -59.7
+    ],
+    "UltimateDoomGatling": [
+      31.6,
+      -78.0
+    ],
+    "UltimateDoomScaredy": [
+      26.3,
+      -54.8
+    ],
+    "UltimateExplodeCannon": [
+      -3.7,
+      -45.3
+    ],
+    "UltimateFly": [
+      6.6,
+      -89.7
+    ],
+    "UltimateFume": [
+      38.8,
+      -73.6
+    ],
+    "UltimateGatling": [
+      38.1,
+      -86.3
+    ],
+    "UltimateGatlingBlover": [
+      26.1,
+      -86.2
+    ],
+    "UltimateGloom": [
+      0.0,
+      -65.3
+    ],
+    "UltimateHelmetGatling": [
+      31.6,
+      -77.9
+    ],
+    "UltimateHypno": [
+      28.0,
+      -75.9
+    ],
+    "UltimateJalaGatling": [
+      22.5,
+      -54.9
+    ],
+    "UltimateJalaNut": [
+      22.4,
+      -85.1
+    ],
+    "UltimateLanternSplit": [
+      -63.0,
+      -80.7
+    ],
+    "UltimateMagnet": [
+      9.1,
+      -84.7
+    ],
+    "UltimateMelon": [
+      32.8,
+      -165.8
+    ],
+    "UltimateMinigun": [
+      29.7,
+      -82.4
+    ],
+    "UltimatePlantern": [
+      1.8,
+      -58.1
+    ],
+    "UltimatePoisonFume": [
+      32.3,
+      -60.8
+    ],
+    "UltimateSniperGatling": [
+      110.2,
+      -44.7
+    ],
+    "UltimateSpring": [
+      18.3,
+      -85.0
+    ],
+    "UltimateStar": [
+      -11.1,
+      -90.5
+    ],
+    "UltimateStarTorch": [
+      -9.3,
+      -79.6
+    ],
+    "UmbrellaFume": [
+      40.9,
+      -77.0
+    ],
+    "WinterMelon": [
+      37.6,
+      -138.1
+    ]
+  },
+  "fx": [
+    "particles/BossExplosion1.webp",
+    "particles/BossExplosion2.webp",
+    "particles/BossExplosion3.webp",
+    "particles/CherrySplat.webp",
+    "particles/Cornpult_kernal.webp",
+    "particles/DoomShroom_Explosion_Base_0.webp",
+    "particles/DoomShroom_Explosion_Base_1.webp",
+    "particles/DoomShroom_Explosion_Base_2.webp",
+    "particles/DoomShroom_Explosion_Stem.webp",
+    "particles/DoomShroom_Explosion_Top.webp",
+    "particles/ExplosionCloud.webp",
+    "particles/ExplosionPowie.webp",
+    "particles/ExplosionSpudow.webp",
+    "particles/GoldMelon_splat_0.webp",
+    "particles/GoldMelon_splat_1.webp",
+    "particles/GoldMelon_splat_2.webp",
+    "particles/GoldMelon_splat_3.webp",
+    "particles/GoldMelon_splat_4.webp",
+    "particles/GoldMelon_splat_5.webp",
+    "particles/GoldMelon_splat_6.webp",
+    "particles/GoldMelon_splat_7.webp",
+    "particles/GoldMelon_splat_8.webp",
+    "particles/HypnoMelon_splats_0.webp",
+    "particles/HypnoMelon_splats_1.webp",
+    "particles/HypnoMelon_splats_2.webp",
+    "particles/HypnoMelon_splats_3.webp",
+    "particles/HypnoMelon_splats_4.webp",
+    "particles/HypnoMelon_splats_5.webp",
+    "particles/HypnoMelon_splats_6.webp",
+    "particles/HypnoMelon_splats_7.webp",
+    "particles/HypnoMelon_splats_8.webp",
+    "particles/IceDoomShroom_Explosion_Base_0.webp",
+    "particles/IceDoomShroom_Explosion_Base_1.webp",
+    "particles/IceDoomShroom_Explosion_Base_2.webp",
+    "particles/IceDoomShroom_Explosion_Stem.webp",
+    "particles/IceDoomShroom_Explosion_Top.webp",
+    "particles/IronMelon_splats_0.webp",
+    "particles/IronMelon_splats_1.webp",
+    "particles/IronMelon_splats_2.webp",
+    "particles/IronMelon_splats_3.webp",
+    "particles/IronMelon_splats_4.webp",
+    "particles/IronMelon_splats_5.webp",
+    "particles/IronMelon_splats_6.webp",
+    "particles/IronMelon_splats_7.webp",
+    "particles/IronMelon_splats_8.webp",
+    "particles/Melonpult_particles_0.webp",
+    "particles/PuffShroom_puff2.webp",
+    "particles/RedSplat_5.webp",
+    "particles/RedSplat_6.webp",
+    "particles/RedSplat_7.webp",
+    "particles/RedSplat_8.webp",
+    "particles/SilverMelon_splat_0.webp",
+    "particles/SilverMelon_splat_1.webp",
+    "particles/SilverMelon_splat_2.webp",
+    "particles/SilverMelon_splat_3.webp",
+    "particles/SilverMelon_splat_4.webp",
+    "particles/SilverMelon_splat_5.webp",
+    "particles/SilverMelon_splat_6.webp",
+    "particles/SilverMelon_splat_7.webp",
+    "particles/SilverMelon_splat_8.webp",
+    "particles/SnowPea_splats_0.webp",
+    "particles/SnowPea_splats_1.webp",
+    "particles/SnowPea_splats_2.webp",
+    "particles/SnowPea_splats_3.webp",
+    "particles/Star_particles_0.webp",
+    "particles/Star_particles_1.webp",
+    "particles/Star_particles_2.webp",
+    "particles/SunExplosionPowie.webp",
+    "particles/dirtbig_0.webp",
+    "particles/dirtbig_1.webp",
+    "particles/dirtbig_2.webp",
+    "particles/dirtbig_3.webp",
+    "particles/dirtbig_4.webp",
+    "particles/dirtbig_5.webp",
+    "particles/dirtbig_6.webp",
+    "particles/dirtbig_7.webp",
+    "particles/dirtsmall_0.webp",
+    "particles/dirtsmall_1.webp",
+    "particles/dirtsmall_10.webp",
+    "particles/dirtsmall_11.webp",
+    "particles/dirtsmall_12.webp",
+    "particles/dirtsmall_13.webp",
+    "particles/dirtsmall_14.webp",
+    "particles/dirtsmall_15.webp",
+    "particles/dirtsmall_2.webp",
+    "particles/dirtsmall_3.webp",
+    "particles/dirtsmall_4.webp",
+    "particles/dirtsmall_5.webp",
+    "particles/dirtsmall_6.webp",
+    "particles/dirtsmall_7.webp",
+    "particles/dirtsmall_8.webp",
+    "particles/dirtsmall_9.webp",
+    "particles/doomExplosion.webp",
+    "particles/explode.webp",
+    "particles/explosion.webp",
+    "particles/freeze.webp",
+    "particles/hit.webp",
+    "particles/iceDoomExplosion.webp",
+    "particles/muzzle.webp",
+    "particles/peaSplat_4.webp",
+    "particles/peaSplat_5.webp",
+    "particles/peaSplat_6.webp",
+    "particles/snowSplat.webp",
+    "particles/splash_1.webp",
+    "particles/splash_2.webp",
+    "particles/splash_3.webp",
+    "particles/splash_4.webp",
+    "particles/splash_particle.webp",
+    "particles/splat.webp",
+    "particles/splat_0.webp",
+    "particles/splat_1.webp",
+    "particles/sun.webp",
+    "projectiles/Bullet_ironPea_curse.webp",
+    "projectiles/Bullet_ironPea_curse_16779.webp",
+    "projectiles/Bullet_star_holy.webp",
+    "projectiles/Bullet_star_holy_15411.webp",
+    "projectiles/Bullet_star_ifv.webp",
+    "projectiles/Bullet_star_ifv_15833.webp",
+    "projectiles/Bullet_ultimateStar_lunar.webp",
+    "projectiles/Bullet_ultimateStar_lunar_15956.webp",
+    "projectiles/Bullet_ultimateStar_lunar_fire.webp",
+    "projectiles/Bullet_ultimateStar_lunar_fire_15549.webp",
+    "projectiles/Bullet_ultimateStar_solar.webp",
+    "projectiles/Bullet_ultimateStar_solar_15721.webp",
+    "projectiles/Bullet_ultimateStar_solar_fire.webp",
+    "projectiles/Bullet_ultimateStar_solar_fire_16819.webp",
+    "projectiles/CherryBullet.webp",
+    "projectiles/DoomBullet.webp",
+    "projectiles/DragonBullet.webp",
+    "projectiles/FireBullet.webp",
+    "projectiles/IronBullet.webp",
+    "projectiles/ProjectileCactus.webp",
+    "projectiles/ProjectileCactus_14839.webp",
+    "projectiles/ProjectilePea.webp",
+    "projectiles/ProjectilePea_16815.webp",
+    "projectiles/ProjectileSnowPea.webp",
+    "projectiles/ProjectileSnowPea_16813.webp",
+    "projectiles/ProjectileZombie.webp",
+    "projectiles/ProjectileZombie_16731.webp",
+    "projectiles/Projectile_lanternStar.webp",
+    "projectiles/Projectile_lanternStar_15919.webp",
+    "projectiles/Projectile_star.webp",
+    "projectiles/Projectile_star_15852.webp",
+    "projectiles/PuffShroom_puff1_15072.webp",
+    "projectiles/SuperStarBullet.webp",
+    "projectiles/UltimateStarBullet.webp",
+    "projectiles/WinterMelon_projectile.webp",
+    "projectiles/WinterMelon_projectile_18757.webp",
+    "projectiles/biu.webp",
+    "projectiles/biuRepeat.webp",
+    "projectiles/biu_9216.webp",
+    "projectiles/biu_repeat.webp",
+    "projectiles/biu_repeat_16043.webp",
+    "projectiles/fume.webp",
+    "projectiles/melon.webp",
+    "projectiles/melon_21604.webp",
+    "projectiles/pea.webp",
+    "projectiles/snow.webp",
+    "projectiles/spike.webp",
+    "projectiles/star.webp",
+    "projectiles/starLantern.webp",
+    "sun/Sun1_19523.webp",
+    "sun/Sun2_24275.webp",
+    "sun/Sun3_22640.webp"
+  ],
+  "sources": [
+    "actions/adventure-facing.png",
+    "actions/adventure-side.png",
+    "actions/box.png",
+    "actions/bungee.png",
+    "actions/divers-facing.png",
+    "actions/divers-side.png",
+    "actions/facing-p.png",
+    "actions/facing-z.png",
+    "actions/facing-z2.png",
+    "actions/fallen.png",
+    "actions/finale-facing.png",
+    "actions/finale-side.png",
+    "actions/fog-facing.png",
+    "actions/fog-side.png",
+    "actions/gear-facing.png",
+    "actions/gear-side.png",
+    "actions/giants.png",
+    "actions/gold-facing.png",
+    "actions/gold-side.png",
+    "actions/lawn-facing.png",
+    "actions/lawn-side.png",
+    "actions/lesson-facing.png",
+    "actions/lesson-side.png",
+    "actions/lily-facing.png",
+    "actions/lily-side.png",
+    "actions/metal-facing.png",
+    "actions/metal-side.png",
+    "actions/mist-facing.png",
+    "actions/mist-side.png",
+    "actions/moon-facing.png",
+    "actions/moon-side.png",
+    "actions/night-facing.png",
+    "actions/night-side.png",
+    "actions/nocturnal.png",
+    "actions/pick.png",
+    "actions/pool-facing.png",
+    "actions/pool-side.png",
+    "actions/reinforcements.png",
+    "actions/rewards-facing.png",
+    "actions/rewards-side.png",
+    "actions/roof-facing.png",
+    "actions/roof-side.png",
+    "actions/side-p.png",
+    "actions/side-z.png",
+    "actions/siege-facing.png",
+    "actions/siege-side.png",
+    "actions/special.png",
+    "actions/torch-facing.png",
+    "actions/torch-side.png",
+    "actions/umbrella-facing.png",
+    "actions/umbrella-side.png",
+    "actions/unarmed.png",
+    "characters/exotics-front.png",
+    "characters/exotics.png",
+    "characters/facing-2.png",
+    "characters/facing-3.png",
+    "characters/facing-4.png",
+    "characters/facing.png",
+    "characters/facing_layers.json",
+    "characters/gear-joints.png",
+    "characters/joints.png",
+    "characters/side-2.png",
+    "characters/side-3.png",
+    "characters/side-4.png",
+    "characters/side.png",
+    "characters/travel.png",
+    "effects/bursts.png",
+    "effects/hits.png",
+    "effects/shots.png",
+    "items/equipment.png",
+    "items/hammer.png",
+    "items/mower-parts.png",
+    "items/tools.png",
+    "items/treasury.png",
+    "scenes/night.png",
+    "scenes/orchard.png",
+    "scenes/roof.png",
+    "scenes/terrain.png",
+    "scenes/water.png"
+  ]
+}

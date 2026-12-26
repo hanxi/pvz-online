@@ -23,7 +23,8 @@
 | `platform/android/` | luamake 自有模块构建、APK 打包和 Activity | 引擎启动桥、通用游戏逻辑和素材副本 |
 | `platform/branding/` | 各平台共用的应用图标 SVG 和 PNG | 游戏运行时素材 |
 | `website/` | 官网首页、介绍与下载入口 | 试玩运行时源码 |
-| `assets/` `data/` | 闭包素材与配表快照 | 生成物 |
+| `assets/` | 美术原画、音频、字体和证书 | 图集、截图和构建缓存 |
+| `data/` | 配表快照 | 生成物 |
 | `gen/` `build/` | 管线生成物（不入库） | 手写文件 |
 | `tools/` `tests/` `docs/` | 脚本、测试、文档 | 运行时依赖 |
 
@@ -62,7 +63,7 @@
   竖版战斗覆盖全部模式（普通 / 传送带 / 我是僵尸 / 诸神 / 冒险 / 联机），横竖版共用同一套
   逻辑命令：同输入必须得到同一个世界结果（回归 `tests/portrait_parity.lua`），弹窗交互
   回归在 `tests/portrait_overlay.lua`。方向匹配美术（植物朝上、僵尸朝下）走现有图集与流式分包链：
-  源图放 `assets/fx/facing/<实体>_<up|down>.png`（管线打成 `fx_facing_*`），映射写
+  从 `assets/art/` 生成 `build/clay/fx/facing/<实体>_<up|down>.png`（管线打成 `fx_facing_*`），映射写
   `src/data/facing.lua`，`src/view/facing.lua` 启动时注册；`src/view/actors.lua`
   在竖版（`projection` 存在）按同一套落点口径替换外观。僵尸**受伤后仍用方向图**：
   掉臂（本体血量低于 2/3，几发豌豆就触发）与掉防具在分层图里画不出来，但竖版僵尸
@@ -85,7 +86,7 @@
     （坚果、花盆等）不切层，用静态方向图按整身参数摆。
     - 层图与静态方向图同包（`fx_facing_<实体>_<朝向>_l<层号>` 也归该实体自己的包），
       `make assets` 会先跑切层再打包；任何一层没装上时整套层都不画，退回静态方向图。
-    - 接缝位置不对的实体在 `tools/manifest/facing_layers.json` 里覆盖：`seams` 给行号、
+    - 接缝位置不对的实体在 `assets/art/characters/facing_layers.json` 里覆盖：`seams` 给行号、
       空数组表示强制不切层，`split_legs: true` 才拆左右腿（默认不拆，正面视角两腿在胯部
       粘连，硬切会留一道裂缝）。改切层后必须重跑 `make assets`（层图要进图集）。
     - 门禁：`tests/portrait_gates.lua` 第 8 组要求层的挂点/角度随时间变化、摆幅 < 20°；
@@ -207,12 +208,29 @@
 
 ## 6. 资源与生成链
 
+游戏源资源统一放在 `assets/`。美术按用途归档，同一角色的横竖版原画放在一起。
+
+| 目录 | 内容 |
+| --- | --- |
+| `assets/art/characters/` | 角色立绘、方向图、关节和切层配置 |
+| `assets/art/actions/` | 角色动作与状态帧，包括倒地姿势 |
+| `assets/art/scenes/` | 地图底图、水面和地形 |
+| `assets/art/effects/` | 弹丸、命中与粒子特效 |
+| `assets/art/items/` | 工具、装备、货币和清场车辆 |
+| `assets/audio/` | `bgm/` 背景音乐和 `sfx/` 音效 |
+| `assets/fonts/`、`assets/tls/` | 字体源文件、证书和相应许可 |
+
+构建流程从 `assets/art/` 读取原画，在 `build/clay/` 中准备切片和骨架。
+发布包使用 `build/atlas/` 与 `gen/` 中的生成物，原画不随包分发。
+平台图标仍由 `platform/branding/` 管理。
+
 - `main.game` 是 datalist（`key : value`），值里不能有未加引号的空格。
 - `.dl` 清单由 `tools/atlas_plan.py`、`pack_audio.py`、`export_rig.py` 生成，不手改。
 - 图片只支持 PNG；音频用 ogg，上游 soluna ≥ `e4a9430` 已编入 stb_vorbis
   （格式矩阵见 `docs/engine-notes.md`）。
-- 构建顺序：`make data assets` → `make rigs`。`export_rig` 读
+- 运行 `make data assets rigs`，由 Make 确保图集先于骨架生成。`export_rig` 读
   `build/atlas/entity_bundles.json` 决定包名，顺序反了 `gen/rigs.lua` 会是旧包名。
+- 原画放入 `assets/art/`，由 `tools/clay_preview.py` 使用 ImageMagick 切图。更新 `tools/manifest/clay.json` 的 `sources` 后运行 `make assets-update audit-assets`。
 - 素材/配表改动走 `tools/` 脚本；保持 `docs/apk-manifest.json` 与 `data/SOURCE.json` 可追溯。
 
 ## 7. 测试

@@ -18,7 +18,6 @@ trap cleanup EXIT HUP INT TERM
 
 SKIP_ENGINE=0
 SKIP_ASSETS=0
-MINIMAL=0
 INSTALL_DEPS=1
 RUN_VERIFY=0
 SUBMODULES_ONLY=0
@@ -30,7 +29,6 @@ usage() {
 
   --skip-engine      跳过 native 引擎（Linux glibc < 2.38 或只开发 Web 时）
   --skip-assets      跳过配表/图集/音频/骨骼（已有 gen/ 与 build/ 时）
-  --minimal          资源用最小清单（ASSETS_MINIMAL=1，产物小但大量实体无外观）
   --no-install       Python 依赖缺失时只报错，不自动 pip install
   --python PATH      指定 Python（默认按 Makefile 的候选顺序查找）
   --verify           初始化完成后跑一次 make test
@@ -48,7 +46,6 @@ while [ $# -gt 0 ]; do
         case "$1" in
                 --skip-engine) SKIP_ENGINE=1 ;;
                 --skip-assets) SKIP_ASSETS=1 ;;
-                --minimal) MINIMAL=1 ;;
                 --no-install) INSTALL_DEPS=0 ;;
                 --python)
                         [ $# -ge 2 ] || die "--python 需要路径"
@@ -236,11 +233,11 @@ make host-lua
 
 if [ "$SKIP_ASSETS" = 0 ]; then
         log "生成配表 / 图集 / 音频 / 骨骼"
-        if [ "$MINIMAL" = 1 ]; then
-                make ASSETS_MINIMAL=1 data assets rigs
-        else
-                make data assets rigs
+        if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
+                echo "请先安装 ImageMagick（magick 或 convert）" >&2
+                exit 1
         fi
+        make data assets rigs
 else
         log "跳过资源构建（--skip-assets）"
 fi

@@ -20,9 +20,7 @@ def load(rel):
 def visibility(closure_plants, closure_zombies):
     """关卡引用的实体有多少条至少有一条可见外观（骨骼或立绘）。
 
-    口径与 cards 包一致（tools/assets_closure.py）：有骨骼，或有立绘（清单实体 /
-    aliases / 关卡闭包里没骨骼但有立绘的那批）。与本次是否跑过 make assets 无关：
-    ASSETS_MINIMAL=1 时 gen/rigs 只剩小样，这里仍按清单算。
+    使用 make assets 生成的角色清单和卡面。
     既无骨骼又无立绘的实体会在卡面留白、场上隐形（源码层只剩文字/空卡）。
     """
     from assets_closure import card_entries, manifest

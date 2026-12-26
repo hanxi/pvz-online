@@ -1,70 +1,12 @@
 {
-  "source": "../public/assets (PVZ 网页版工作区快照，已随仓库提交)",
-  "syncedAt": "2026-12-10",
-  "trimmedAt": "2026-12-11",
-  "included": [
-    "portraits/wiki、backgrounds/wiki：data/pvzrh/4.1/{sprites,maps-bg,maps}.json 的路径溯源（刻意保留）",
-    "portraits/client：cards 包会打包的立绘（清单实体 + 关卡闭包里没骨架但有立绘的实体，口径见 tools/assets_closure.py）",
-    "backgrounds/client：scenes/ 19 张场景背景（菜单/选关背景已删除，UI 自绘）",
-    "anim-rigs/：tools/manifest/rig_entities.full.json 引用的 574 套骨架 JSON（含 LawnMower / PoolCleaner 两套道具）",
-    "anim-parts/：上述骨架实际引用的 6321 张部件贴图 + index.json 子集",
-    "fx/：弹道、粒子、阳光、割草机等玩法美术",
-    "fonts/：NotoSansSC-Regular.ttf 完整静态 Regular 源字体（SIL OFL；系统字体优先，构建时裁成 build/fonts 小字库）"
+  "originalArt": [
+    "assets/art"
   ],
-  "excluded": [
-    "assets/ui 的 178 张客户端 UI 切片（菜单/选关/HUD/面板/卡框等已全部自绘，2026-12-11 删除）",
-    "backgrounds/client 的 menu.webp / levelselect.webp（UI 背景，2026-12-11 删除）",
-    "fonts 的 fzcq.ttf / hanyi.ttf（美术字体，已改系统字体，2026-12-11 删除）",
-    "fonts 的 latin.ttf（已并入中英共用字体：soluna 无逐字回退，中英必须同字体）",
-    "fonts 的 heiti.ttf（SimHei，非开源；2026-12-11 换成完整 Noto Sans SC Regular，构建时裁剪）",
-    "portraits/client 里 297 关不引用的 346 张立绘（约 22.0MB，2026-12-11 裁掉）",
-    "backgrounds/client 的旧单场景图 day/night/pool/roof/snow/fog/garden（已被 scenes/ 取代，约 1.3MB）",
-    "anim-parts 里没有被任何骨架引用的贴图（全量 11061 张，约 100MB）",
-    "fonts woff2 子集（soluna 不支持 woff2）",
-    "anim/（Spine 烘焙帧，骨骼动画改用 anim-rigs + anim-parts 渲染，已从快照移除）"
-  ],
-  "counts": {
-    "anim-rigs": 574,
-    "anim-parts": 6321,
-    "portraits/client": 549,
-    "backgrounds/client": 19
-  },
-  "portraitFixes": {
-    "CherryBomb": "2026-12-14 重导立绘：cards 图集改取 APK 的 CherryBombPreview 精灵（Sprite pathId 16420，贴图 CherryBomb，458×373），与 wiki 立绘和 CherryBombPrefab 一致。旧图取的是 APK 里同名精灵（pathId 11525，贴在 NuclearDoomCherry 贴图内、挂在 NuclearDoomCherry 节点下），实际是核爆樱桃的单颗樱桃部件，属张冠李戴。教训：同一名字在 APK 里可能有多张精灵（部件 + Preview），立绘应取 <实体>Preview 节点引用的那张，不能取任意同名精灵",
-    "TallNut": "2026-12-14 重导：旧图是挂在 TallNutFootballPreview 下的橄榄高坚果立绘（Sprite pathId 15171，贴图 TallNut），不是普通高坚果；改用 TallNutPreview 引用的 Tallnut_body（pathId 14905），与 TallNutPrefab 骨架和 wiki 立绘（金色高坚果）一致。盘点方法：立绘匹配到的那张精灵，往上的 Preview 祖先必须是本实体自己的，TallNutFootball 是另一个实体",
-    "Pot": "2026-12-14 重导：旧图是 GardenPotPreview 的空盆（pathId 15843），而花盆骨架带 Pot_leaf1/Pot_leaf2 芽叶；改用 PotPreview 的 pathId 16722（带芽花盆）",
-    "JalaStar": "2026-12-14 重导：旧图是 Bullet_jalaStar 的星光子弹（pathId 16525，贴图为空）；改用 JalaStarPreview 的 pathId 16526，与骨架的辣椒杨桃一致。教训：同名字弹/特效精灵和立绘精灵同名时，仅按名字取第一张会拿到子弹"
-  },
-  "rigFixes": {
-    "why": "客户端把普通/火爆/魅惑/铁质等变体注册成同一个 prefab 名（GatlingPeaPrefab 3 套、MelonpultPrefab 4 套、UltimateSunNutPrefab 2 套、PumpkinPrefab 4 套），旧导出器按名字取第一个，骨架与卡面立绘主色/部件对不上。tools/import_apk_rigs.py 新增 REPAIRS 表，按 prefab 根 GameObject pathId 精确指定；换 APK 后需重新枚举同名 prefab 变体并用立绘核对新 pathId",
-    "GatlingPea": "旧骨架是火爆机枪（贴图 JalaPeashooter，橙色）；改为根 GameObject 39514 的普通版（绿色）",
-    "Melonpult": "旧骨架是铁西瓜（贴图 IronMelon，灰色）；改为根 GameObject 46179 的普通版（绿色）",
-    "UltimateSunNut": "旧骨架是火爆版（贴图 UltimateJalaNut，红色）；改为根 GameObject 44245 的普通版（黄色）",
-    "Pumpkin": "旧骨架是毁灭南瓜（贴图 DoomPumpkin，黑褐色）；改为根 GameObject 64037 的普通南瓜（橙色）"
-  },
-  "fxFixes": {
-    "why": "命中特效不是整帧翻页，而是 ParticleSystem：UVModule 用 Sprite 模式列出精灵，InitialModule 给数量/寿命/速度/尺寸（尺寸 1→0 收回、重力 10u/s²、出生球 0.3u、实例缩放 0.5）。1u≈100px，所以粒子高度 = startSize*50px、初速 = startSpeed*50px/s；Sprite 模式下大小与精灵分辨率无关（星星原图只有 5~9px）。工具：tools/inspect_apk_effects.py（枚举/反查/导出），tools/inspect_il2cpp_calls.py（反查 Bullet_*.HitZombie 里的 SetParticle 枚举）。",
-    "PeaSplat": "6 颗 豌豆破裂_6/_5/_4（Sprite 16913/14126/17221，贴图 PeaSplat），尺寸 25px；_0.._3 星形爆裂帧没有被任何粒子系统引用，已删",
-    "SnowPeaSplat": "6 颗 SnowPea_splats_3..0，寿命 0.4s、尺寸 12.5px；旧实现是 4 帧翻页 ×2.4 倍",
-    "PuffSplat": "孢子 6 颗 PuffShroom_puff2；原图 21×21 只在 SpriteAtlas 里，导出用同名独立精灵 133×113。IL2CPP Bullet_puff.HitZombie → SetParticle(17)",
-    "StarSplat": "星星/黄油 6 颗 Star_particles_2..0，尺寸 25px；IL2CPP Bullet_star/Bullet_butter → SetParticle(44)",
-    "MelonSplat": "甜瓜 8 颗 Melonpult_particles_0，size 1.0→50px、初速 3u/s；IL2CPP Bullet_melon → SetParticle(55)",
-    "Splat_white": "玉米粒 6 颗 Cornpult_kernal（Splat_white）；旧实现回退绿色豌豆",
-    "cabbage": "IL2CPP Bullet_cabbage → SetParticle(0 = PeaSplat)，卷心菜用豌豆飞溅。仙人掌/篮球/点燃豌豆的类只转发 Bullet.HitZombie，静态反查拿不到枚举，暂按豌豆飞溅兜底；篮球单图已删",
-    "removed": "firepea/zpea 的橙色爆炸帧与 RedSplat（花瓶碎片）、melonSplat/butter/basketball 单图已删；点燃豌豆与僵尸豌豆改走豌豆飞溅"
-  },
-  "fingerprint": "assets/assets.lock.json（每目录 files/bytes + 清单 sha256；素材变动后 make assets-update）",
+  "manifest": "tools/manifest/clay.json",
+  "source": "角色、场景、道具和特效由黏土原画生成。动作名、发射点和特效键提取自原客户端快照。",
+  "audio": "沿用原有游戏音频，版权归原权利方。",
   "fonts": "系统字体优先；工程内保留完整 NotoSansSC-Regular.ttf（SIL OFL）作为源，make font 按游戏文案裁成 build/fonts/NotoSansSC-Regular.ttf，只有裁后文件进 runtime",
   "fontSource": "https://github.com/google/fonts/tree/main/ofl/notosanssc （Noto Sans SC，SIL OFL 1.1；源文件为静态 Regular TTF）",
-  "notes": "webp 由 tools/pack_atlas.py 构建期转 PNG；copyright 归游戏方，仅非商业同人研究",
-  "originalArt": ["fx/mower/pool_cleaner.png"],
-  "apkBackfill": {
-    "at": "2026-12-11",
-    "tool": "tools/import_apk_rigs.py（曲线解码 tools/decode_curves.py；APK 放 tmp/pvz4.1.apk，--self-check 自检、--write 落盘）",
-    "rigs": "18 套：BlowerPumpkin、LaternMagnet、SqusahPumpkin、ScaredSun、SuperFume、Present、BigGatling、CacstusStar、HugeWallNut、PickaxeStar、ThreeNut1、IronFume、TorchSpike、PortalPea、UltimateFume、DancerPolZombie、SuperPolevault、YellowFootbal。除 SuperFume（APK 里没有 Animator，只能 rest pose）外都带 idle/shoot/walk 等状态与曲线",
-    "nameMismatch": "APK 美术名带客户端自己的拼写：BloverPumpkin / LanternMagnet / SquashPumpkin / ScaredySun / BigGatlingPea / CactusStar / PiackaxeStar / HugeNut / BucketFume / ThreeNut / TorchMine / ProtalPea / Ultimatefume1，按名字直接匹配会漏",
-    "portraitsFromWiki": "11 张：BigSeaShroom、PortalPea、ExtraPot、plant-0222、plant-1426、GarlicDoubleShooter、CactusUmbrella、UltimatePotatoNut、SeaCactus、Jalakelp（植物）、IceZombie（僵尸）。这些实体在 APK 里只有 Skeleton 数据或干脆没有 prefab，只能取 wiki 立绘",
-    "noArt": "Tower_* 塔防植物 9 个在 APK 里既无 prefab 也无部件贴图，wiki 只有塔防卡片图，仍为占位",
-    "props": "2 套道具（2026-12-13，清单里单列 props 段，随 fx 一起进 battle_00 常驻包）：LawnMower（割草机，states=move/shoot/state_3795944341）、PoolCleaner（泳池清洁车，states=idle_land/idle_water/move_land/water）。两者都是 root scale 0.3 / 0.215 的缩放 prefab，导入时把 root 缩放折进单位换算。PoolCleaner 靠 SpriteMask（m_MaskInteraction=VisibleOutsideMask，矩形盖住 body1 与四个轮子）实现「半截泡在水里」，导入时把 Mask 的显隐曲线取反折成这些部件的 active 曲线，src/view/rig.lua 不需要知道遮罩；Mask 在 prefab 里默认关、只在 move_water 里打开，而 idle_water 是停在水里的常态，所以按 MASK_ON_CLIPS 点名补齐。body2（水面船体）/whitewater1（尾迹）在 prefab 里默认关闭、由 C# 打开，按 SCRIPT_VISIBLE 补了 active=1"
-  }
+  "tls": "见 tls/README.md",
+  "fingerprint": "assets/assets.lock.json"
 }

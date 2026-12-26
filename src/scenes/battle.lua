@@ -127,7 +127,7 @@ local EQUIPMENT_ART = {
 	machine = "p11441", bucket = "p16386", helmet = "p7352", ladder = LADDER_ART, door = "p15974",
 	jackbox = "p20247", pickaxe = "p23568", portal_heart = "p21264",
 }
--- 命中/枪口/爆炸特效帧（atlas 名与 assets/fx/particles 一致）
+-- 命中/枪口/爆炸特效帧（atlas 名与 build/clay/fx/particles 一致）
 -- 弹道命中大多不是整帧图，而是粒子系统，见下方 HIT_BURST；这里只留真正的翻页/单图。
 local FX_FRAMES = {
 	muzzle = { "fx_particles_muzzle" },

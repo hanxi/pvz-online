@@ -11,12 +11,11 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-RIG_FILES = {
-    "PeaShooter": "PeashooterPrefab", "SunFlower": "SunflowerPrefab",
-    "WallNut": "WallNutPrefab", "CherryBomb": "CherryBombPrefab",
-    "SnowPea": "SnowPeashooterPrefab",
-    "NormalZombie": "NormalZombie", "ConeZombie": "ConeZombie", "FlagZombie": "FlagZombie",
-}
+CLAY = ROOT / "build/clay"
+RIG_FILES = {key: name for group in json.loads((CLAY / "manifest.json").read_text()).values()
+             for key, name in group.items()}
+DEFAULT_KEYS = ["PeaShooter", "SunFlower", "WallNut", "CherryBomb", "SnowPea",
+                "NormalZombie", "ConeZombie", "FlagZombie"]
 U = 95.0          # 像素/单位
 CELL_W, CELL_H = 150, 210
 COLS = 8          # 每个状态采样帧数
@@ -63,7 +62,7 @@ def sample_step(keys, t):
 class Rig:
     def __init__(self, key):
         self.key = key
-        self.data = json.loads((ROOT / "assets/anim-rigs" / (RIG_FILES[key] + ".json")).read_text())
+        self.data = json.loads((CLAY / "anim-rigs" / (RIG_FILES[key] + ".json")).read_text())
         self.parts = self.data["parts"]
         self.by_path = {p["path"]: i for i, p in enumerate(self.parts)}
         self.parent = []
@@ -71,9 +70,9 @@ class Rig:
             path = p["path"]
             self.parent.append(self.by_path.get(path.rsplit("/", 1)[0], -1) if "/" in path else -1)
         self.root = 0
-        self.img_dir = ROOT / "build/parts" / key
+        self.img_dir = CLAY / "anim-parts"
         self._cache = {}
-        f = ROOT / "assets/anim-parts/index.json"
+        f = self.img_dir / "index.json"
         self.meta = json.loads(f.read_text()) if f.exists() else {}
 
     def part_img(self, sid):
@@ -249,4 +248,4 @@ def main(keys):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or list(RIG_FILES))
+    main(sys.argv[1:] or DEFAULT_KEYS)

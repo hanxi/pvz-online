@@ -8,17 +8,17 @@ import tempfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-source = root / "art/clay"
+source = root / "assets/art"
 stage = tempfile.TemporaryDirectory(prefix="clay-")
 out = Path(stage.name) / "theme"
 manifest = clay_catalog.prepare(out)
 convert = shutil.which("magick") or "convert"
-clay_mowers.build(source, out, convert)
+clay_mowers.build(source / "items", out, convert)
 
 # 两个方向的工具栏和指针共用图集键，等大留边以保持原有点击位置。
 for col, tool in enumerate(("glove", "shovel")):
     dest = out / "fx" / tool / f"{tool}.png"
-    subprocess.run([convert, str(source / "tools.png"), "-crop", f"887x887+{887*col}+0",
+    subprocess.run([convert, str(source / "items/tools.png"), "-crop", f"887x887+{887*col}+0",
                     "+repage", "-channel", "A", "-level", "10%,100%", "+channel",
                     "-trim", "+repage", "-resize", "90x90", "-gravity", "center",
                     "-background", "none", "-extent", "96x96", str(dest)], check=True)
@@ -45,7 +45,7 @@ def stage_actor(name, col, suffix, side_bounds, facing_bounds):
     for row, dest in enumerate((side, facing)):
         bounds = facing_bounds if row else side_bounds
         x, right = bounds[col:col+2]
-        sheet = source / (("facing" if row else "side") + suffix + ".png")
+        sheet = source / "characters" / (("facing" if row else "side") + suffix + ".png")
         size = 192 if row else 128
         limit = int(size * (.84 if not row and group == "zombies" else .92))
         subprocess.run([convert, str(sheet), "-crop", f"{right-x}x724+{x}+0",
@@ -74,7 +74,7 @@ for key, image, edge, light, dark in (
         ("Night", "night", "#03234158", "#a1fff523", "#09244122")):
     scene = scenes[key]
     a = scene["art"]
-    cmd = [convert, str(source / (image + ".png")), "-resize", "1200x620!", "-roll", "+62+0"]
+    cmd = [convert, str(source / "scenes" / (image + ".png")), "-resize", "1200x620!", "-roll", "+62+0"]
     for row in range(scene["rows"]):
         for col in range(10):
             x, y = a["x"] + col*a["cw"], a["y"] + row*a["ch"]
@@ -84,7 +84,7 @@ for key, image, edge, light, dark in (
 # 横版每列按中心脚点落瓦，竖版按同一偏移逐列转置并拉平。
 scene = scenes["Roof"]
 a = scene["art"]
-cmd = [convert, str(source / "roof.png"), "-resize", "1280x660!"]
+cmd = [convert, str(source / "scenes/roof.png"), "-resize", "1280x660!"]
 for col in range(10):
     x = a["x"] + col * a["cw"]
     slope = -scene["slope"] * max(0, scene["slopeColumns"] - col - .5)
@@ -105,8 +105,8 @@ for key, lawn, offset in (("Pool", "orchard", 0), ("NightPool", "night", 627)):
     cw, ch = scene["grid"]["cw"] / 1.8, (660 - top) / scene["rows"]
     y0 = round(top + (min(scene["waterRows"]) - 1) * ch)
     y1 = round(top + max(scene["waterRows"]) * ch)
-    cmd = [convert, str(source / (lawn + ".png")), "-resize", "1280x660!", "-roll", "+40+0",
-           "(", str(source / "water.png"), "-crop", f"1254x620+0+{offset+3}", "+repage",
+    cmd = [convert, str(source / "scenes" / (lawn + ".png")), "-resize", "1280x660!", "-roll", "+40+0",
+           "(", str(source / "scenes/water.png"), "-crop", f"1254x620+0+{offset+3}", "+repage",
            "-resize", f"1090x{y1-y0}!", ")", "-geometry", f"+190+{y0}", "-composite"]
     for row in range(scene["rows"]):
         for col in range(10):
@@ -118,7 +118,7 @@ for key, lawn, offset in (("Pool", "orchard", 0), ("NightPool", "night", 627)):
                 "-draw", f"rectangle 190,{y} 1279,{y+3}"]
     subprocess.run(cmd + ["-quality", "96", str(out / f"backgrounds/client/scenes/{key}.webp")], check=True)
 
-shutil.copyfile(source / "facing_layers.json", out / "facing_layers.json")
+shutil.copyfile(source / "characters/facing_layers.json", out / "facing_layers.json")
 
 # 动作帧和待机共用脚底锚点。倒地、埋雷和爆炸保留各自的宽高比。
 action_dir = out / "fx" / "clay"
@@ -391,11 +391,12 @@ effects = {
 }
 edges = (0, 314, 627, 940, 1254)
 for sheet, names in effects.items():
+    folder = "items" if sheet == "equipment" else "effects"
     for i, name in enumerate(names):
         row, col = divmod(i, 4)
         w, h = edges[col+1] - edges[col], edges[row+1] - edges[row]
         crop = f"{w}x{h}+{edges[col]}+{edges[row]}"
-        cmd = [convert, str(source / (sheet + ".png")), "-crop", crop, "+repage",
+        cmd = [convert, str(source / folder / (sheet + ".png")), "-crop", crop, "+repage",
                "-channel", "A", "-level", "23%,98%", "+channel"]
         if sheet == "hits" and row < 2:
             cmd += ["-resize", "96x96!" if row == 0 else "52x52!"]
@@ -410,7 +411,7 @@ for row, name in enumerate(("freeze", "chomp", "charm", "splash", "flash", "spik
     for col in range(4):
         w, h = cols[col+1] - cols[col], rows[row+1] - rows[row]
         crop = f"{w}x{h}+{cols[col]}+{rows[row]}"
-        subprocess.run([convert, str(source / "bursts.png"), "-crop", crop, "+repage",
+        subprocess.run([convert, str(source / "effects/bursts.png"), "-crop", crop, "+repage",
                         "-channel", "A", "-level", "21%,98%", "+channel", "-trim", "+repage",
                         "-gravity", "center", "-background", "none", "-extent", "256x256",
                         "-resize", "104x104", str(action_dir / f"burst_{name}{col+1}.png")], check=True)
@@ -421,12 +422,12 @@ for index, name in enumerate(fallen):
     row, pair = divmod(index, 2)
     for offset, view in enumerate(("side", "facing")):
         x = (pair * 2 + offset) * 280
-        subprocess.run([convert, str(source / "fallen.png"), "-crop", f"280x280+{x}+{row*280}",
+        subprocess.run([convert, str(source / "actions/fallen.png"), "-crop", f"280x280+{x}+{row*280}",
                         "+repage", "-channel", "A", "-level", "22%,98%", "+channel",
                         "-trim", "+repage", "-resize", "160x160",
                         str(action_dir / f"{view}_fallen_{name}.png")], check=True)
 
-subprocess.run([convert, str(source / "hammer.png"), "-channel", "A", "-level", "20%,98%",
+subprocess.run([convert, str(source / "items/hammer.png"), "-channel", "A", "-level", "20%,98%",
                 "+channel", "-trim", "+repage", "-resize", "128x128", str(action_dir / "hammer.png")],
                check=True)
 
@@ -434,7 +435,7 @@ subprocess.run([convert, str(source / "hammer.png"), "-channel", "A", "-level", 
 for row, key in enumerate(("silver_coin", "gold_coin", "coffee")):
     for col in range(4):
         size = "104x104" if row == 2 else "80x80"
-        subprocess.run([convert, str(source / "treasury.png"), "-crop",
+        subprocess.run([convert, str(source / "items/treasury.png"), "-crop",
                         f"362x362+{col * 362}+{row * 362}", "+repage",
                         "-channel", "A", "-level", "16%,98%", "+channel", "-trim", "+repage",
                         "-resize", size, str(action_dir / f"{key}_{col + 1}.png")], check=True)
@@ -444,10 +445,10 @@ subprocess.run([convert, str(source / "actions/bungee.png"), "-crop", "24x60+212
                 "-channel", "A", "-level", "23%,98%", "+channel", "-trim", "+repage",
                 str(action_dir / "bungee_rope.png")], check=True)
 
-clay_catalog.joints(source, out)
+clay_catalog.joints(source / "characters", out)
 clay_catalog.complete(out, manifest)
 clay_catalog.attach(out)
 clay_catalog.articulate(out, manifest)
-clay_catalog.terrain(source, out, scenes)
+clay_catalog.terrain(source / "scenes", out, scenes)
 clay_catalog.publish(out, root)
 stage.cleanup()

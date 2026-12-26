@@ -92,7 +92,7 @@ def main():
     def tex_info(sid):
         if sid in tex:
             return tex[sid]
-        p = ROOT / "assets/anim-parts" / (str(sid) + ".webp")
+        p = ROOT / "build/clay/anim-parts" / (str(sid) + ".png")
         arr = np.array(Image.open(p).convert("RGBA")).astype(np.float32) if p.exists() else None
         info = None
         if arr is not None:

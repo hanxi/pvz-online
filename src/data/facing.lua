@@ -1,5 +1,5 @@
 -- 竖版方向匹配美术（植物朝上 / 僵尸朝下）的实体映射。
--- 精灵名来自 assets/fx/facing/<实体>_<朝向>.png：走现有图集与流式分包链
+-- 精灵名来自 build/clay/fx/facing/<实体>_<朝向>.png：走现有图集与流式分包链
 -- （tools/atlas_plan.py 把 fx_facing_* 并入该实体自己的部件组，不进公共 battle_00），不手改生成物。
 -- 没有映射的实体继续用侧视骨架占位，Actors.facing_placeholder 会标出来。
 -- 僵尸只画「完整形态」：掉防具/道具、掉臂、死亡时 src/view/actors.lua 会退回骨架。

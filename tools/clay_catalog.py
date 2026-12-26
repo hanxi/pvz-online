@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 MANIFEST = Path(__file__).resolve().parent / "manifest"
+CLAY = json.loads((MANIFEST / "clay.json").read_text(encoding="utf-8"))
 
 def rig(name, sid, group):
     parts = []
@@ -23,21 +24,17 @@ def rig(name, sid, group):
                 {"t":duration,"v":[0,-.55 if state=="die" else 0,0]}]
         clips[state] = dict(length=duration,position=[dict(path="root/body",keys=keys)])
     # 保留控制器依赖的状态名。所有曲线按动作类型重新生成。
-    source = MANIFEST.parents[1]/"assets"/"anim-rigs"/f"{name}.json"
-    if source.exists():
-        for state in json.loads(source.read_text())["states"]:
-            if state.startswith("state_") or state in clips:
-                continue
-            motion = "attack"
-            if any(w in state.lower() for w in ("walk","jump","ride","swim","rise","fly")):
-                motion = "walk"
-            elif any(w in state.lower() for w in ("idle","stand","sleep","wait")):
-                motion = "idle"
-            elif any(w in state.lower() for w in ("shoot","fire","throw","blow")):
-                motion = "shoot"
-            elif state in ("death","crash","fall"):
-                motion = "die"
-            clips[state] = clips[motion]
+    for state in CLAY["states"].get(name, ()):
+        motion = "attack"
+        if any(w in state.lower() for w in ("walk","jump","ride","swim","rise","fly")):
+            motion = "walk"
+        elif any(w in state.lower() for w in ("idle","stand","sleep","wait")):
+            motion = "idle"
+        elif any(w in state.lower() for w in ("shoot","fire","throw","blow")):
+            motion = "shoot"
+        elif state in ("death","crash","fall"):
+            motion = "die"
+        clips[state] = clips[motion]
     return dict(entity=name, parts=parts, states={k:[k] for k in clips}, clips=clips)
 
 
@@ -64,11 +61,11 @@ def prepare(out):
     for folder in ("cards", "anim-parts", "anim-rigs", "backgrounds/client/scenes",
                    "fx/facing", "fx/mower", "fx/shovel", "fx/glove"):
         (out / folder).mkdir(parents=True, exist_ok=True)
-    for path in (MANIFEST.parents[1]/"assets/fx").glob("*/*"):
-        if path.parent.name in ("particles", "projectiles", "sun") and path.suffix in (".webp", ".png"):
-            dest = out / "fx" / path.parent.name / path.name
-            dest.parent.mkdir(exist_ok=True)
-            dest.touch()
+    # 特效键只决定输出文件名，像素全部来自黏土原画。
+    for key in CLAY["fx"]:
+        dest = out / "fx" / key
+        dest.parent.mkdir(exist_ok=True)
+        dest.touch()
     index, files = {}, set()
     for group, names in groups.items():
         for name, file in names.items():

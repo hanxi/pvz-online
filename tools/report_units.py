@@ -10,8 +10,7 @@
 - 实体闭包 = usePlant ∪ prePlant ∪ izPlants（植物）
                 zombiesToAppear ∪ izZombies（僵尸）
   只用卡池统计会漏掉 prePlant/izPlants 额外引入的约 170 个植物。
-- 骨架命中：assets/anim-rigs/<id>.json 或 <id>Prefab.json
-- 立绘命中：assets/portraits/client/{plants,zombies}/<id>.png
+- 骨架和立绘均从 build/clay 读取。
 - 数值命中：data/client/{plant,zombie}-stats.json 的 plantType / zombieType
 """
 import argparse
@@ -34,21 +33,13 @@ def load_json(rel):
 
 
 def rig_names():
-    """骨架来源取并集：工程快照 assets/anim-rigs（已随仓库提交 572 套）与
-    可能存在的上游 ../public/assets/anim-rigs（网页版工作区，不在时忽略）。
-
-    工程内快照已是被引用实体的超集，并集只为兼容在网页版工作区里直接跑时
-    看到的更大范围。
-    """
-    names = set()
-    for base in (ROOT / "assets" / "anim-rigs", ROOT.parent / "public" / "assets" / "anim-rigs"):
-        if base.is_dir():
-            names |= {os.path.splitext(x)[0] for x in os.listdir(base) if x.endswith(".json")}
-    return names
+    from assets_closure import manifest
+    groups = manifest()
+    return set(groups["plants"]) | set(groups["zombies"])
 
 
 def portrait_names(kind):
-    base = ROOT / "assets" / "portraits" / "client" / kind
+    base = ROOT / "build/clay/cards"
     if not base.is_dir():
         return set()
     return {os.path.splitext(x)[0] for x in os.listdir(base) if x.lower().endswith(".png")}

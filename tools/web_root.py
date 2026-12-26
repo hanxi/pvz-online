@@ -38,12 +38,9 @@ GAME_ENTRIES = [
     "assets/audio",
     "build/atlas",
     "build/audio",
-    # 工具缓存，默认管线不产出；有就带上
-    "build/parts",
     # extlua side module（材质 + 网络桥）
     "bin/wasm/pvzmat.wasm",
 ]
-OPTIONAL_ENTRIES = {"build/parts"}
 
 
 def skip_file(rel):
@@ -75,8 +72,6 @@ def collect(root, fallback, release_urls):
             alt = Path(fallback) / entry if fallback else None
             if alt is not None and alt.exists():
                 source = alt
-            elif entry in OPTIONAL_ENTRIES:
-                continue
             else:
                 raise SystemExit("缺少 %s：%s（先跑 make data assets rigs）" % (entry, source))
         if source.is_dir():

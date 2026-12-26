@@ -51,13 +51,12 @@ from pathlib import Path
 from PIL import Image
 
 from arm_loss import arm_loss
-from assets_closure import card_entries
 
 ROOT = Path(__file__).resolve().parent.parent
-ASSETS = ROOT / "assets"
+ASSETS = ROOT / "build" / "clay"
 OUT = ROOT / "build" / "atlas"
 GEN = ROOT / "gen" / "data"
-MANIFEST = ROOT / "tools" / "manifest" / "rig_entities.json"
+MANIFEST = ASSETS / "manifest.json"
 
 PAGE = 2048
 VRAM_PER_PAGE = PAGE * PAGE * 4
@@ -82,7 +81,7 @@ DPR_HEADROOM = 1.25
 BUNDLE_TEXEL = int(PAGE * PAGE * FILL_EST)
 # 任何一关都要的包：特效/弹道在这里，也保证第一包总是最早被下载
 STREAM_COMMON = "battle_00"
-# 客户端关卡里的实体字段（与 tools/assets_closure.py / gen_data.py 同口径）
+# 客户端关卡里的实体字段（与 gen_data.py 同口径）
 STAGE_ENTITY_FIELDS = ("usePlant", "zombiesToAppear", "prePlant", "izPlants", "izZombies")
 STREAM_PLAN = ROOT / "build" / "stream_plan.json"
 ENTITY_BUNDLES = OUT / "entity_bundles.json"
@@ -316,17 +315,9 @@ def _facing_layer_items(facing_dir=None):
 
 
 def card_items():
-    """cards 包的卡面立绘：名字直接用实体 id（HUD 的 sprites.get(kind) 免改）。
-
-    口径统一放在 tools/assets_closure.py：骨架清单 + 关卡引用里没有骨架但有立绘的实体
-    （IceZombie / DancerPolZombie / plant-0222 …），否则这些卡永远没有图。
-    """
     out = []
-    if ASSETS == ROOT / "assets":
-        entries = card_entries()
-    else:
-        ids = load_json(ASSETS / "playable.json")
-        entries = [(name, ASSETS / "cards" / (name + ".png")) for name in sorted(ids)]
+    ids = load_json(ASSETS / "playable.json")
+    entries = [(name, ASSETS / "cards" / (name + ".png")) for name in sorted(ids)]
     for name, src in entries:
         out.append({"name": name, "src": src, "group": "cards",
                     "chapter": 0, "cap": CARD_MAX})
@@ -347,7 +338,7 @@ def part_items(entities, index, dpr, parts_src, sprite_dir=None):
     """骨骼部件：全局按 spriteId 去重，名字固定 p<sid>（rig.lua 直接拼）。
 
     sprite_dir 允许指向工程外的完整 anim-parts（全量 11061 张）；默认用工程内
-    assets/anim-parts 快照（只含被骨架引用到的 6290 张，随仓库提交）。
+    build/clay/anim-parts 中的黏土部件。
 
     返回 (items, rig_sids)：rig_sids[rig 文件] = {sid...}，流式分包按它算
     「某实体需要哪些包」。
@@ -446,8 +437,6 @@ def split_battle(parts, bgs, fxs, rig_sids, manifest_data, aliases):
     # _l<层号> 层图）跟着实体自己的包走：它只在竖版、且该实体出场时才用得到。
     # 塞进公共 battle_00 会让每一关都多背一整页，还会把必须随第一包加载的
     # 割草机/清洁车挤到 battle_01（tests/content.lua 会拦住）。
-    requested_rigs = {rig_of[eid]["rig"] for _, ids in stage_requests()
-                      for eid in ids if rig_of.get(eid)}
     facing_by_rig, common_fxs = {}, []
     for it in fxs:
         m = re.match(r"^fx_facing_(.+)_(?:up|down)(?:_l\d+)?$", it["name"])
@@ -455,7 +444,7 @@ def split_battle(parts, bgs, fxs, rig_sids, manifest_data, aliases):
         if not m:
             m = re.match(r"^fx_clay_(?:side|facing)_(?:(?:bite|bare|hurt|fallen)_)?([A-Za-z0-9-]+)(?:_[0-9]+)?$", it["name"])
         info = m and rig_of.get(m.group(1))
-        if info and (info["rig"] in requested_rigs or ASSETS != ROOT / "assets"):
+        if info:
             facing_by_rig.setdefault(info["rig"], []).append(it)
         else:
             common_fxs.append(it)
@@ -803,18 +792,17 @@ def summarize(groups, order=None):
 
 
 def main():
-    global ASSETS
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", action="store_true", help="只算预算，不写文件")
     ap.add_argument("--all-rigs", action="store_true",
                     help="预算里按全量骨架口径估算（需要 --rig-src 指向完整 anim-rigs）")
     ap.add_argument("--rig-src", default=str(ASSETS / "anim-rigs"))
     ap.add_argument("--parts-index", default="",
-                    help="默认 assets/anim-parts/index.json；投影时可用完整快照")
+                    help="默认 build/clay/anim-parts/index.json；投影时可用完整快照")
     ap.add_argument("--sprite-dir", default="",
-                    help="部件贴图目录（默认 assets/anim-parts；可指向工程外完整集）")
+                    help="部件贴图目录（默认 build/clay/anim-parts；可指向工程外完整集）")
     ap.add_argument("--manifest", default="",
-                    help="默认 tools/manifest/rig_entities.json；可指向 .full.json")
+                    help="默认 build/clay/manifest.json")
     ap.add_argument("--assert-mb", type=float, default=0.0,
                     help="显存估算超过该值就退出码 1（CI 门禁用）")
     ap.add_argument("--mode", choices=("stream", "all"), default="stream",
@@ -825,12 +813,7 @@ def main():
                     help="打包进程数（默认按 CPU 核数；1 = 串行）")
     ap.add_argument("--facing-dir", default="",
                     help="竖版方向美术层图目录（默认 build/facing，由 tools/facing_layers.py 产出）")
-    ap.add_argument("--lantern", type=Path, help="灯笼主题资源目录")
     args = ap.parse_args()
-    if args.lantern:
-        ASSETS = args.lantern.resolve()
-        args.rig_src = str(ASSETS / "anim-rigs")
-
     index_path = args.parts_index
     sprite_dir = Path(args.sprite_dir) if args.sprite_dir else (ASSETS / "anim-parts")
     if not index_path:

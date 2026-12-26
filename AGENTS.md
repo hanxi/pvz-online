@@ -58,9 +58,8 @@ Android 用 luamake 调上游 `libsoluna_android` 目标，自有模块在 `plat
 - 手动等价：`make setup` → `make engine` → `make data assets rigs` → `make lsocket tls`。
 - Python 需要 Pillow + numpy（`make assets`）与 fonttools（`make font`）。
   Makefile 会自动挑解释器，可用 `PYTHON=...` 覆盖。
-- 默认全量清单：631 个实体（516 植物 / 113 僵尸 / 2 道具），仓库内 629 套骨 架，
-  21 个包 / 23 页 ≈ 368MB 常驻显存。只要最小清单时
-  `make data assets rigs ASSETS_MINIMAL=1`，但场上会大面积没外观。
+- 美术构建需要 ImageMagick（`magick` 或 `convert`）。默认使用黏土原画，
+  覆盖 702 个角色、两辆清场车和 20 个场景。目录见 [资源与生成链](docs/conventions.md#6-资源与生成链)。
 - 宿主测试不用另装 Lua：`make test` / `test-match` 会自动从
   `3rd/soluna/3rd/lua` 编 `build/bin/lua`（5.5.1），C 模块用同一份头文件。
 
@@ -91,7 +90,7 @@ Android 用 luamake 调上游 `libsoluna_android` 目标，自有模块在 `plat
 | `make audit-atlas` | 显存门禁（默认 512MB，`AUDIT_VRAM_MB=` 可调） |
 | `make audit-assets` | `assets/` 闭包外文件为 0 + `assets.lock.json` 指纹一致 |
 | `make audit-stream` | 分包文件齐全、实体都有包、`stream.lua` 与 `stream_plan.json` 一致 |
-| `make assets-full` | 重建 refs 清单 + 图集 + rigs（`ASSET_SRC=` 指向外部快照） |
+| `make assets-full` | 从黏土原画生成图集和骨架，同 `make clay-assets` |
 | `make assets STREAM_MODE=all` | 构建期关掉边玩边下 |
 | `make assets INITIAL_LEVELS=N` | 前 N 关用到的包标 `initial`（手机小包） |
 | `make stream-packs PACK=full\|small` | 整包 / 小包清单（需先 `prepare:runtime`） |
@@ -112,13 +111,14 @@ clibs/     自有 C 模块：tls / lsocket / netjs（wasm 桥）/ pvzmat（材�
 patches/   上游补丁目录与历史记录
 platform/  Android 原生接入与 Web 试玩壳，共用 src/ 和素材
 website/   官网首页、介绍和下载入口
-assets/ data/  素材与配表快照（629 套骨架、7475 张部件、549 张立绘、19 张背景）
+assets/    art/ 下按角色、动作、场景、特效、道具分类，另有 audio/、fonts/、tls/
+data/      配表快照
 gen/ build/    管线生成物
 ```
 
-`assets/` 是**闭包快照**：`portraits/client`、`backgrounds/client`、`anim-rigs`、
-`anim-parts` 由 `tools/check_assets.py` 按清单校验，`assets.lock.json` 记 files/bytes
-与清单 sha256。原始解包源在仓外且已 gitignore，重建前看 `assets/SOURCE.json`。
+`assets/art/` 的原画与切层配置由 `tools/manifest/clay.json` 的 `sources` 列出。
+`tools/check_assets.py` 检查缺失、冗余及 `assets/assets.lock.json` 记录的文件数、字节数与 SHA-256。
+资源来源见 `assets/SOURCE.json`。
 
 **工作区约束**
 
@@ -177,16 +177,16 @@ gen/ build/    管线生成物
 | `make engine` 卡在 submodule | 用 `make setup-dev`；它会用临时 git config 避开全局 https→ssh 改写 |
 | `GLIBC_2.38 not found` / `CXXABI_1.3.15` | 预编译 luamake 需要 glibc ≥ 2.38；用 Ubuntu 24.04+，或 `make setup-dev ARGS="--skip-engine"` 后走 `tools/run_web.sh` |
 | `subprocess::spawn: No such file or directory` | 缺 ninja：Linux `apt install ninja-build`，macOS `brew install ninja` |
-| `make rigs` 报 `anim-rigs/Xxx.json` 不存在 | 清单文件名要与 `assets/anim-rigs/*.json` 对齐；从外部快照刷新用 `ASSET_SRC=...` |
+| `make rigs` 报 `anim-rigs/Xxx.json` 不存在 | 核对 `build/clay/manifest.json` 与 `build/clay/anim-rigs/`，检查 `tools/clay_catalog.py` 的生成结果 |
 | `gen/rigs/tier_*.lua` 被离线工具当骨架 | `audit_rigs.lua` / `seam_scan.py` 已跳过 `tier_` 前缀；新增工具同样过滤 |
 | 植物/阳光/卡面/图标周围出现矩形亮线或半透明暗边 | Soluna `f43453b` 已修复空白图集页初始化。先确认运行时已用当前引擎重建。按内容尺寸打包并保留原始 pivot。从选关页进入 `100093`，复测 1366×768 DPR 2 和 1280×720 DPR 1。[原因和验收步骤](docs/issue-texquad-uv-bleed.md) |
 | 换关后植物/背景周围多出一块淡色矩形 | 外部材质 stream 缓存没按图集代数失效：`load_sprites` 重排末页会改同一 sprite 的 uv，把 uv 烘进 stream 的缓存（`rig.lua` 的 `ext_streams`、`battle.lua` 的 `bg_streams`）必须比较 `sprites.epoch` 后整体重建。回归在 `tests/render.lua` |
 | 显存暴涨 | 图集总量在构建期定死；看 `build/atlas/budget.json` 与 `make atlas-report`，不要恢复“每实体一个 .dl” |
 | `make audit-assets` 报闭包外文件 / 指纹不一致 | 前者 `make assets-prune` 确认后 `--write`；后者 `make assets-update`；两者都要重跑 `make verify` |
 | 素材升级后页面/图集没变 | 确认跑了 `make assets rigs`，并 `make assets-update` |
-| 实体在关卡里隐形 | `python3 tools/check_data.py` 看 `no_art`（当前 9 个 / 594/603 可见，全是塔防 `Tower_*`）；`src/view/actors.lua` 会退到立绘，仍隐形才是真缺美术 |
+| 实体在关卡里隐形 | `python3 tools/check_data.py` 看 `no_art`；`src/view/actors.lua` 会退到立绘，仍隐形才是真缺美术 |
 | 按名字在 APK 里找不到某个实体的美术 | 客户端拼写与关卡 id 不一致：`BloverPumpkin` / `LanternMagnet` / `SquashPumpkin` / `ScaredySun` / `BigGatlingPea` / `CactusStar` / `PiackaxeStar` / `HugeNut` / `BucketFume` / `ThreeNut` / `TorchMine` / `ProtalPea`。用 `tools/import_apk_rigs.py`（`ANIMATED`/`REST_ONLY` 表 + `--self-check`），**骨架文件仍以关卡 id 命名** |
-| 卡面只有文字、立绘区空白 | 缺 portrait 时 `Hud:card_visual` 用骨架 idle 首帧兜底；两者都缺才空（小清单构建会出现） |
+| 卡面只有文字、立绘区空白 | 缺 portrait 时 `Hud:card_visual` 用骨架 idle 首帧兜底；两者都缺才空 |
 | 关卡 `prePlant` 落到草坪外 | 客户端数据允许；validate 只告警，构建时按场景行列裁剪 |
 | IZ 关报 `mower` 或打不过 | IZ 没有割草机（`world.mowers = {}`）；关卡难度未复制客户端系数，基准通关率见 `docs/iz-balance.md` |
 | 卡牌冷却导致自动打法种不下同类植物 | 固定卡栏按 kind 记冷却，冒险主副卡各按卡槽结算；自动打法默认用主卡 |
@@ -218,9 +218,9 @@ gen/ build/    管线生成物
 | 主菜单或选关的圆角整批消失 | 材质纹理槽的 view 被 GC（`bindings` 只存裸句柄）或从未绑过。圆角的占位 view/image 挂在 `src/material/pvzmat.lua` 返回表的 `keepalive` 上。native 可用 `PVZ_UI_SDF=0` 回退 |
 | 圆角被按 premultiplied 画（投影发黑） | 确认无纹理的 `sdf_rrect` 与带纹理的 `perspective_quad` 各用独立的材质 ID，Soluna 由此分批 |
 | 顶栏盖住第 1 行高僵尸 | `hud:draw_band` 必须在世界层之前画；卡片/阳光/暂停再压在世界之上 |
-| 竖版角色不动 / 只有整张静态图 | 方向图要先经 `tools/facing_layers.py` 切层（`make assets` 会自动先跑），运行时 `src/view/facing_rig.lua` 按父子挂点摆动；任一层图没进图集时会整套退回静态方向图。接缝位置不对用 `tools/manifest/facing_layers.json` 覆盖（`seams: []` 强制不切层）。回归在 `tests/portrait_gates.lua` 第 8 组（单个实体在动）与第 10 组（**每条**映射在整个周期 8 个相位里姿态都在变、摆幅都 < 20°；采样别只取 t=0 与 t=period/4，整块僵尸 `wave=1`/`freq=2` 在这两点都是 sin 零点） |
+| 竖版角色不动 / 只有整张静态图 | 方向图要先经 `tools/facing_layers.py` 切层（`make assets` 会自动先跑），运行时 `src/view/facing_rig.lua` 按父子挂点摆动；任一层图没进图集时会整套退回静态方向图。接缝位置不对用 `assets/art/characters/facing_layers.json` 覆盖（`seams: []` 强制不切层）。回归在 `tests/portrait_gates.lua` 第 8 组（单个实体在动）与第 10 组（**每条**映射在整个周期 8 个相位里姿态都在变、摆幅都 < 20°；采样别只取 t=0 与 t=period/4，整块僵尸 `wave=1`/`freq=2` 在这两点都是 sin 零点） |
 | 竖版僵尸被打几下后变回侧视骨架 | `src/view/actors.lua` 的 `facing_intact` 只对死亡 / 机器 / 撑杆 / 跳起 / 被扔回退：掉臂（本体血量低于 2/3，几发豌豆就触发）与掉防具仍用方向图，否则竖版僵尸后半辈子都是侧视图、也丢掉分层动作。代价是方向图画不出掉臂；回归在 `tests/portrait_gates.lua` 第 9 组 |
-| 僵尸被打掉手臂没变化 / 找不到断臂动画状态 | 原版不是独立动画状态：`Zombie.BodyTakeDamage` 在本体严格低于 2/3 且没有二类护甲时置一次 `loseHand`，隐藏 `ZombieHand` 标签的外臂下段/手掌，并把 `ZombieArmUpper` 的上臂换成 `upper2` 骨茬图。逻辑在 `world.lua` 的 `reduce_zombie_hp`（记 `zombie.lose_hand`）；隐藏与换图规则在 `tools/arm_loss.py`，由 `atlas_plan.py` / `export_rig.py` 写进 `gen/rigs` 的 `arm_loss`，`actors.lua` 据此设置 `rig.hidden_parts`/`sprite_overrides`。改规则后跑 `make assets rigs`。`attack_lose` 是旗手状态片段，不要当断臂用；特殊变体（读报/橄榄球/杰克逊/气球/海豚/潜水/撑杆跳/小丑等）的规则与从 APK 补过的替换贴图在 `tools/arm_loss.py` 与 `assets/anim-parts`；回归在 `tests/zombies.lua` / `tests/render.lua` |
+| 僵尸被打掉手臂没变化 / 找不到断臂动画状态 | 原版不是独立动画状态：`Zombie.BodyTakeDamage` 在本体严格低于 2/3 且没有二类护甲时置一次 `loseHand`，隐藏 `ZombieHand` 标签的外臂下段/手掌，并把 `ZombieArmUpper` 的上臂换成 `upper2` 骨茬图。逻辑在 `world.lua` 的 `reduce_zombie_hp`（记 `zombie.lose_hand`）；隐藏与换图规则在 `tools/arm_loss.py`，由 `atlas_plan.py` / `export_rig.py` 写进 `gen/rigs` 的 `arm_loss`，`actors.lua` 据此设置 `rig.hidden_parts`/`sprite_overrides`。改规则后跑 `make assets rigs`。`attack_lose` 是旗手状态片段，不要当断臂用；特殊变体（读报/橄榄球/杰克逊/气球/海豚/潜水/撑杆跳/小丑等）的规则与从 APK 补过的替换贴图在 `tools/arm_loss.py`，测试用节点数据在 `tests/render_cases.json`；回归在 `tests/zombies.lua` / `tests/render.lua` |
 | 植物落点与地砖错位 | 6 行泳池网格是 172 + 6×156；`board.lua` 只容忍半格溢出，不要整图压矮 |
 | 阳光是黄球 / 割草机很小 / 种下去没有土 | 太阳三层叠图（`Sun1/2/3`）；割草机按格子缩放并对齐图右缘；种植**没有**入土动画（客户端植物骨架只有 idle/shoot），土味全在 `battle.lua` 的 `spawn_dirt` 崩土颗粒里，别在 `actors.lua` 加位移/缩放/裁剪 |
 | 向日葵的阳光原地出现 / 植物脚下一个黄球 | 冒险中的 `CoinSun` 先抛落再飞向阳光栏。初速 `(Random.Range(-1.5,1.5), 4.0)`、重力 12、落地线在出生点下方 0.5，均使用 Unity 世界单位。`Producer.SunBright` 的亮度交给 `perspective_quad` 材质，产出的阳光单独绘制。详见 [4.1 阳光取证](docs/fusion-4.1-runtime.md#冒险植物阳光与阳光弹掉落) |
@@ -230,5 +230,5 @@ gen/ build/    管线生成物
 | 手机竖屏只看到窄带 | 版面是 1920×1080 横版；`platform/web/src/mobile.ts` 先试全屏 + `orientation.lock('landscape')`（Android Chrome），锁不住（iOS Safari）才在顶部浮一条提示；主屏启动靠 `manifest.json` 的 `orientation` |
 | 设置切 English 后中文变方框 | zh/en 共用一组带拉丁字形的 CJK 候选；切语言要 `i18n.set_lang` + `fonts.load` + `text.init` + `text.clear` |
 | 新加文案里某个汉字显示成方框（其余字正常） | `build/fonts` 还是旧子集：改了文案没重跑 `make font`。`make audit-font` 会打印缺字和来源文件；Web 端字体已不走 24h 缓存（`platform/web/_headers`），但重建后仍要重新出站点/镜像 |
-| 新增界面找不到客户端 UI 图 | `assets/ui` 已删除；全部用 `src/ui/theme.lua` 自绘，玩法美术在 `assets/fx` |
+| 新增界面找不到客户端 UI 图 | `assets/ui` 已删除；全部用 `src/ui/theme.lua` 自绘，玩法美术从 `assets/art/` 生成到 `build/clay/fx/` |
 | GUI 截图/启动异常 | 沙箱内 Metal 会偶发白屏；GUI 操作在沙箱外跑 |

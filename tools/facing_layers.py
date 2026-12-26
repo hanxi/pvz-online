@@ -3,7 +3,7 @@
 
 背景
 ----
-竖版角色朝向（植物朝上 / 僵尸朝下）目前是 `assets/fx/facing/<实体>_<up|down>.png`
+竖版角色朝向（植物朝上 / 僵尸朝下）目前是 `build/clay/fx/facing/<实体>_<up|down>.png`
 单张静态图，运行时只能整张贴出去，所以竖版角色完全不动。这里把每张图按「接缝」
 （行宽的谷底：脖子、腰、茎）切成 2~3 层，僵尸的腿再按连通域拆成左右两条，
 每层带自己的挂点（pivot）与父层，运行时（src/view/facing_rig.lua）按父子关系
@@ -36,7 +36,7 @@ gen/data/facing_layers.lua       每张方向图的层表（挂点 / 父层 / �
 逐实体调参
 ----------
 自动切层对绝大多数实体够用；个别实体接缝位置不对时，在
-tools/manifest/facing_layers.json 里覆盖：
+assets/art/characters/facing_layers.json 里覆盖：
   {"NormalZombie_down": {"seams": [118, 214], "split_legs": true, "period": 0.9}}
 seams 为空数组表示强制不切层；split_legs 写 true 才拆左右腿（默认不拆）。
 
@@ -56,10 +56,10 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "assets" / "fx" / "facing"
+SRC = ROOT / "build/clay" / "fx" / "facing"
 OUT = ROOT / "build" / "facing"
 GEN = ROOT / "gen" / "data"
-OVERRIDES = ROOT / "tools" / "manifest" / "facing_layers.json"
+OVERRIDES = ROOT / "build/clay/facing_layers.json"
 
 # alpha 超过它才算「有像素」：抠底残留的淡边不算主体
 ALPHA_T = 24
@@ -565,12 +565,10 @@ def main():
     ap.add_argument("--preview", default="", help="把预览联系表写到这个目录")
     ap.add_argument("--debug", default="", help="把接缝标注图写到这个目录")
     ap.add_argument("--no-write", action="store_true", help="只算不写文件（配合 --preview）")
-    ap.add_argument("--lantern", type=Path, help="灯笼主题资源目录")
     args = ap.parse_args()
-    source = args.lantern / "fx" / "facing" if args.lantern else SRC
-
+    source = SRC
     overrides = {}
-    override_file = args.lantern / "facing_layers.json" if args.lantern else OVERRIDES
+    override_file = OVERRIDES
     if override_file.is_file():
         overrides = json.loads(override_file.read_text(encoding="utf-8")) or {}
 
@@ -579,7 +577,7 @@ def main():
         want = {s for s in args.only.split(",") if s}
         sources = [p for p in sources if p.stem in want]
     if not sources:
-        raise SystemExit("assets/fx/facing 下没有方向图")
+        raise SystemExit("build/clay/fx/facing 下没有方向图")
 
     entries = {}
     for path in sources:

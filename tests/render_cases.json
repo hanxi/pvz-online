@@ -1,0 +1,1063 @@
+{
+  "CobCannon": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        0,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "charge": 2.0333333015441895,
+      "shooting": 3.0333333015441895,
+      "idle2": 2.0333333015441895
+    }
+  },
+  "GloomShroom": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "attack": 2.049999952316284
+    }
+  },
+  "GoldPot": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        12015,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895
+    }
+  },
+  "LilyPad": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        0,
+        true
+      ]
+    ],
+    "states": {}
+  },
+  "MagnetBlover": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.1666667461395264,
+      "blow": 1.2999999523162842,
+      "blowloop": 0.3499999940395355
+    }
+  },
+  "Marigold": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895
+    }
+  },
+  "PeaShooter": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "shoot": 1.0333333015441895
+    }
+  },
+  "Pot": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        12015,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895
+    }
+  },
+  "PotatoMine": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 0.11666666716337204,
+      "rise": 0.8666666746139526,
+      "armed": 2.0333333015441895,
+      "mashed": 1.0333333015441895,
+      "flash": 0.11666666716337204
+    }
+  },
+  "Pumpkin": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        0,
+        true
+      ],
+      [
+        "shadowimage",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895
+    }
+  },
+  "SpikeRock": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        0,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "attack": 0.9333333373069763
+    }
+  },
+  "SunFlower": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895
+    }
+  },
+  "SunShroom": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "grow": 0.5333333611488342,
+      "idle2": 2.0333333015441895
+    }
+  },
+  "Umbrellaleaf": {
+    "group": "plants",
+    "parts": [
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "block": 1.0333333015441895
+    }
+  },
+  "BalloonZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_balloon_outerarm_upper",
+        11098,
+        true
+      ],
+      [
+        "Zombie_balloon_outerarm_lower",
+        11259,
+        true
+      ],
+      [
+        "Zombie_outerarm_hand",
+        19199,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "walk": 2.0333333015441895,
+      "fall": 1.0499999523162842,
+      "walk2": 2.049999952316284,
+      "attack": 1.3833333253860474,
+      "die": 1.0333333015441895,
+      "propeller": 0.21666666865348816
+    }
+  },
+  "BungiZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_bungi_leftarm_upper2",
+        18280,
+        false
+      ],
+      [
+        "Zombie_bungi_leftarm_lower2",
+        19743,
+        false
+      ],
+      [
+        "Zombie_bungi_leftarm_lower",
+        8369,
+        true
+      ],
+      [
+        "Zombie_bungi_leftarm_upper",
+        20751,
+        true
+      ],
+      [
+        "Shadow",
+        0,
+        true
+      ],
+      [
+        "Shadow_1",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 1.0333333015441895,
+      "attack": 1.5499999523162842,
+      "setzombie": 0.3499999940395355
+    }
+  },
+  "CatapultZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_catapult_driver_outerarm_lower",
+        22999,
+        true
+      ],
+      [
+        "Zombie_catapult_driver_outerarm_upper",
+        19136,
+        true
+      ],
+      [
+        "Zombie_catapult_driver_outerarm_hand",
+        22106,
+        true
+      ],
+      [
+        "Shadow",
+        0,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "crank": 1.0333333015441895,
+      "walk2": 2.0333333015441895,
+      "walk": 2.0333333015441895,
+      "shoot": 2.049999952316284,
+      "rest": 2.0333333015441895,
+      "shake": 0.3333333432674408
+    }
+  },
+  "CherryCatapultZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_catapult_driver_outerarm_lower",
+        17590,
+        true
+      ],
+      [
+        "Zombie_catapult_driver_outerarm_upper",
+        9303,
+        true
+      ],
+      [
+        "Zombie_catapult_driver_outerarm_hand",
+        20255,
+        true
+      ],
+      [
+        "Shadow",
+        0,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "walk": 2.0333333015441895,
+      "shoot": 2.049999952316284,
+      "crank": 1.0333333015441895,
+      "walk2": 2.0333333015441895,
+      "shoot2": 2.049999952316284,
+      "walk1": 2.0333333015441895,
+      "rest": 2.0333333015441895,
+      "shake": 0.3333333432674408
+    }
+  },
+  "ConeZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_outerarm_lower",
+        10548,
+        true
+      ],
+      [
+        "Zombie_outerarm_upper",
+        23428,
+        true
+      ],
+      [
+        "Zombie_outerarm_hand",
+        17655,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "die": 1.3666666746139526,
+      "attack": 1.3833333253860474,
+      "walk": 1.9500000476837158,
+      "walk2": 1.9500000476837158,
+      "attack_lose": 1.3833333253860474
+    }
+  },
+  "DoorZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_outerarm_hand",
+        17655,
+        false
+      ],
+      [
+        "Zombie_outerarm_upper",
+        23428,
+        false
+      ],
+      [
+        "Zombie_outerarm_lower",
+        10548,
+        false
+      ],
+      [
+        "Zombie_outerarm_screendoor",
+        15804,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "die": 1.3666666746139526,
+      "attack": 1.3833333253860474,
+      "walk": 1.9500000476837158,
+      "walk2": 1.9500000476837158,
+      "losewalk2": 1.9500000476837158,
+      "losewalk": 1.9500000476837158
+    }
+  },
+  "FootballZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_football_outerarm_eatinghand",
+        20706,
+        false
+      ],
+      [
+        "Zombie_football_leftarm_hand",
+        22376,
+        true
+      ],
+      [
+        "Zombie_football_leftarm_eatinghand",
+        22841,
+        false
+      ],
+      [
+        "Zombie_football_leftarm_eatinglower",
+        20516,
+        true
+      ],
+      [
+        "zombie_football_leftarm_upper",
+        13622,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 1.8666666746139526,
+      "die": 1.4500000476837158,
+      "attack": 2.950000047683716,
+      "walk": 2.0333333015441895
+    }
+  },
+  "Gargantuar": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_gargantuar_outerarm_lower",
+        24364,
+        true
+      ],
+      [
+        "Zombie_gargantuar_outerarm_lower2",
+        7348,
+        false
+      ],
+      [
+        "Zombie_imp_outerarm_lower",
+        7966,
+        true
+      ],
+      [
+        "Zombie_imp_outerarm_upper",
+        22033,
+        true
+      ],
+      [
+        "Zombie_gargantuar_outerarm_hand",
+        13169,
+        true
+      ],
+      [
+        "Zombie_gargantuar_outerarm_upper",
+        10291,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 1.7833333015441895,
+      "walk": 3.75,
+      "throw": 2.866666555404663,
+      "die": 5.0333333015441895,
+      "attack": 2.866666555404663
+    }
+  },
+  "IronBalloonZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_balloon_outerarm_upper",
+        11098,
+        true
+      ],
+      [
+        "Zombie_balloon_outerarm_lower",
+        11259,
+        true
+      ],
+      [
+        "Zombie_outerarm_hand",
+        19199,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "walk": 2.0333333015441895,
+      "fall": 1.0499999523162842,
+      "walk2": 2.049999952316284,
+      "attack": 1.3833333253860474,
+      "die": 1.0333333015441895,
+      "petals": 1.0333333015441895
+    }
+  },
+  "IronGargantuar": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_robotgargantuar_outerarm_lower",
+        12460,
+        true
+      ],
+      [
+        "jawshadow",
+        13139,
+        true
+      ],
+      [
+        "Zombie_robotgargantuar_outerarm_hand",
+        13853,
+        true
+      ],
+      [
+        "Zombie_robotgargantuar_outerarm_upper",
+        24203,
+        true
+      ],
+      [
+        "legshadow2",
+        12979,
+        true
+      ],
+      [
+        "legshadow",
+        18632,
+        true
+      ],
+      [
+        "Zombie_robotgargantuar_outerleg_lower_shadow",
+        18632,
+        false
+      ],
+      [
+        "Zombie_robotgargantuar_outerarm_lower2",
+        20510,
+        false
+      ],
+      [
+        "Zombie_robotgargantuar_jaw_shadow",
+        13139,
+        false
+      ],
+      [
+        "handshadow",
+        20134,
+        true
+      ],
+      [
+        "Zombie_robotgargantuar_innerarm_hand_shadow",
+        20134,
+        false
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "walk": 1.9666666984558105,
+      "die": 2.0333333015441895
+    }
+  },
+  "IronPeaDoorZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_outerarm_hand",
+        17655,
+        false
+      ],
+      [
+        "Zombie_outerarm_upper",
+        23428,
+        false
+      ],
+      [
+        "Zombie_outerarm_lower",
+        10548,
+        false
+      ],
+      [
+        "Zombie_outerarm_screendoor",
+        15804,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "die": 1.3666666746139526,
+      "attack": 1.3833333253860474,
+      "walk": 1.9500000476837158,
+      "walk2": 1.9500000476837158,
+      "shoot": 0.699999988079071
+    }
+  },
+  "JackboxZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_jackbox_outerarm_lower",
+        12799,
+        true
+      ],
+      [
+        "Zombie_jackbox_outerarm_upper",
+        18017,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 1.3666666746139526,
+      "walk": 1.5333333015441895,
+      "eat": 1.2000000476837158,
+      "pop": 2.200000047683716,
+      "death": 1.7000000476837158
+    }
+  },
+  "JacksonZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_Jackson_outerarm_hand",
+        12492,
+        true
+      ],
+      [
+        "Zombie_Jackson_outerarm_lower",
+        9181,
+        true
+      ],
+      [
+        "Zombie_Jackson_outerarm_upper",
+        21114,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "point": 2.366666555404663,
+      "walk": 2.0333333015441895,
+      "armraise": 3.366666555404663,
+      "death": 2.866666555404663,
+      "eat": 2.7666666507720947
+    }
+  },
+  "KirovZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "walk": 2.0333333015441895,
+      "crash": 1.0333333015441895,
+      "throw": 0.949999988079071
+    }
+  },
+  "MinerZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_digger_outerarm_upper",
+        19850,
+        true
+      ],
+      [
+        "Zombie_digger_outerarm_upper_1",
+        15037,
+        false
+      ],
+      [
+        "Zombie_digger_outerarm_lower",
+        17785,
+        true
+      ],
+      [
+        "Zombie_digger_outerarm_hand",
+        14026,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 1.4500000476837158,
+      "walk": 3.0333333015441895,
+      "eat": 2.700000047683716,
+      "death": 3.450000047683716,
+      "dig": 1.3833333253860474,
+      "landing": 2.7166666984558105,
+      "dizzy": 3.2166666984558105,
+      "landing 1": 2.5333333015441895
+    }
+  },
+  "NormalZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_outerarm_lower",
+        10548,
+        true
+      ],
+      [
+        "Zombie_outerarm_upper",
+        23428,
+        true
+      ],
+      [
+        "Zombie_outerarm_hand",
+        17655,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "die": 1.3666666746139526,
+      "attack": 1.3833333253860474,
+      "walk": 1.9500000476837158,
+      "walk2": 1.9500000476837158,
+      "attack_lose": 1.3833333253860474
+    }
+  },
+  "PaperZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_paper_leftarm_lower",
+        17895,
+        true
+      ],
+      [
+        "Zombie_paper_leftarm_upper",
+        8194,
+        true
+      ],
+      [
+        "Zombie_paper_leftarm_upper2",
+        7883,
+        false
+      ],
+      [
+        "Zombie_paper_hands3",
+        20096,
+        false
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "die": 0.8666666746139526,
+      "attack": 2.0333333015441895,
+      "walk": 2.0333333015441895,
+      "losePaper": 2.0333333015441895,
+      "walk2": 2.049999952316284,
+      "attack2": 2.0333333015441895
+    }
+  },
+  "PogoZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_pogo_outerarm_lower",
+        13730,
+        true
+      ],
+      [
+        "Zombie_pogo_outerarm_upper",
+        10929,
+        true
+      ],
+      [
+        "Zombie_pogo_outerarm_upper2_1",
+        23878,
+        true
+      ],
+      [
+        "Zombie_outerarm_hand",
+        11794,
+        false
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 1.0333333015441895,
+      "walk2": 2.0333333015441895,
+      "attack": 2.049999952316284,
+      "die": 2.0333333015441895,
+      "walk": 1.0333333015441895
+    }
+  },
+  "PolevaulterZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_polevaulter_outerarm_upper",
+        20829,
+        true
+      ],
+      [
+        "Zombie_polevaulter_outerarm_lower",
+        21595,
+        true
+      ],
+      [
+        "Zombie_outerarm_hand",
+        20172,
+        true
+      ],
+      [
+        "Zombie_polevaulter_outerarm_lower (1)",
+        16543,
+        false
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 1.5333333015441895,
+      "walk": 3.0333333015441895,
+      "jump": 3.5333333015441895,
+      "walk2": 3.366666555404663,
+      "die": 2.200000047683716,
+      "attack": 2.2833333015441895
+    }
+  },
+  "SnowDolphinrider": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_dolphinrider_outerarm_upper",
+        0,
+        true
+      ],
+      [
+        "Zombie_dolphinrider_outerarm_upper",
+        20300,
+        true
+      ],
+      [
+        "Zombie_dolphinrider_outerarm_lower",
+        0,
+        true
+      ],
+      [
+        "Zombie_dolphinrider_outerarm_lower",
+        12419,
+        true
+      ],
+      [
+        "Zombie_dolphinrider_outerarm_hand",
+        0,
+        true
+      ],
+      [
+        "Zombie_dolphinrider_outerarm_hand",
+        8626,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 1.2000000476837158,
+      "ride": 0.36666667461395264,
+      "dolphinjump": 1.9500000476837158,
+      "eat": 3.450000047683716,
+      "swim": 3.450000047683716,
+      "die": 3.049999952316284,
+      "water": 0.38333332538604736
+    }
+  },
+  "SnowNormalZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_outerarm_lower",
+        7417,
+        true
+      ],
+      [
+        "Zombie_outerarm_upper",
+        24269,
+        true
+      ],
+      [
+        "Zombie_outerarm_upper_1",
+        18686,
+        false
+      ],
+      [
+        "Zombie_outerarm_hand",
+        23775,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 2.0333333015441895,
+      "die": 1.3666666746139526,
+      "attack": 1.3833333253860474,
+      "walk": 1.9500000476837158,
+      "walk2": 1.9500000476837158,
+      "attack_lose": 1.3833333253860474
+    }
+  },
+  "SuperJackboxZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_jackbox_outerarm_lower",
+        12799,
+        true
+      ],
+      [
+        "Zombie_jackbox_outerarm_upper",
+        18017,
+        true
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 1.3666666746139526,
+      "walk": 1.5333333015441895,
+      "eat": 1.2000000476837158,
+      "pop": 2.200000047683716,
+      "death": 1.7000000476837158
+    }
+  },
+  "SuperPogoZombie": {
+    "group": "zombies",
+    "parts": [
+      [
+        "Zombie_pogo_outerarm_lower",
+        12359,
+        true
+      ],
+      [
+        "Zombie_pogo_outerarm_upper",
+        7773,
+        true
+      ],
+      [
+        "Zombie_pogo_outerarm_upper2_1",
+        7316,
+        false
+      ],
+      [
+        "Zombie_outerarm_hand",
+        19048,
+        false
+      ],
+      [
+        "Shadow",
+        16210,
+        true
+      ]
+    ],
+    "states": {
+      "idle": 1.0333333015441895,
+      "walk2": 2.0333333015441895,
+      "attack": 2.049999952316284,
+      "die": 2.0333333015441895,
+      "walk": 1.0333333015441895,
+      "jump2": 2.0333333015441895
+    }
+  }
+}

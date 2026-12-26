@@ -6,12 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 SRC=${1:-..}
 
-rsync -a --delete \
-	--exclude 'anim-parts' \
-	--exclude 'anim-rigs' \
-	--exclude 'fonts' \
-	--exclude '/anim/' \
-	"$SRC/public/assets/" assets/
+# 只同步配表，游戏美术由 assets/art 构建。
 
 rsync -a "$SRC/content/pvzrh/4.1/" data/pvzrh/4.1/
 rsync -a "$SRC/content/client/" data/client/
