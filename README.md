@@ -2,6 +2,9 @@
 
 基于 [cloudwu/soluna](https://github.com/cloudwu/soluna)（Sokol + ltask，Lua 5.5）的
 植物大战僵尸复刻。单线程渲染循环，战斗逻辑固定 60Hz，网络层自研。
+- [黏土果园试玩关](docs/clay.md) 使用 `make clay` 构建，覆盖 702 个角色的双向美术和 20 个场景。冒险、精选挑战、图鉴和旅行共用分件骨架与卡面。需要 ImageMagick。Web 发布镜像由 `make clay-assets` 生成资源。用 `make test-render` 检查分件、方向层和默认骨架。
+
+- 原创美术试用包 [灯阵与飞蛾](docs/lantern.md) 支持横竖版。运行 `make lantern` 构建，常规 `make assets rigs` 会切回原素材。
 
 - 引擎固定在原版 Soluna `c7b9100`，已包含 Android 支持与 SDF 文字颜色修复，无本地补丁。
   Android 接入见 [原生构建](platform/android/README.md)，补丁退役见 [历史说明](patches/soluna/README.md)。骨骼贴图和 UI 圆角各有一个外部材质 ID，

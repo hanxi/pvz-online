@@ -100,6 +100,7 @@ function Hud.new(level)
 	-- 有容量的传送带按满槽留宽，同时给右侧工具留出空间。左端的圆角画到屏幕外，
 	-- 只留右端圆弧收边，不横跨整条战场（见 PANEL_R 的注释）。
 	local slots = belt_capacity or math.max(6, math.min(10, #(self.deck or {})))
+	if level.clay then slots = #self.deck end
 	self.panel_w = CARD_X + slots * (self.card_w + self.card_gap) - self.card_gap + PANEL_TAIL
 	self.top_bar = theme.chunk(self.panel_w + PANEL_R, TOP_BAR_H, c.cream_hi, PANEL_R)
 	self.top_glow = quad.quad(self.panel_w - PANEL_R - 16, 10, c.header_hi)
@@ -124,15 +125,18 @@ function Hud.new(level)
 	end
 	if level.fertilizer_interval and not level.fertilizer_on_field then
 		local b = FERTILIZER
+		self.fertilizer_icon = sprites.known("fx_clay_equipment_fertilizer") and "fx_clay_equipment_fertilizer" or nil
 		self.fertilizer_btn = theme.frame(b.x, b.y, b.w, b.h, c.cream, b.h / 2)
 		self.fertilizer_on = theme.frame(b.x, b.y, b.w, b.h, c.lime, b.h / 2)
 	end
 	if level.hammer_enabled then
+		self.hammer_icon = sprites.known("fx_clay_hammer") and "fx_clay_hammer" or nil
 		local b = HAMMER
 		self.hammer_btn = theme.frame(b.x, b.y, b.w, b.h, c.cream, b.h / 2)
 		self.hammer_on = theme.frame(b.x, b.y, b.w, b.h, c.lime, b.h / 2)
 	end
 	if level.money then
+		self.coffee_icon = sprites.known("fx_clay_coffee_1") and "fx_clay_coffee_1" or nil
 		local b = GOLD
 		self.gold_btn = theme.frame(b.x, b.y, b.w, b.h, c.cream, b.h / 2)
 		self.gold_on = theme.frame(b.x, b.y, b.w, b.h, c.yellow, b.h / 2)
@@ -155,6 +159,35 @@ function Hud.new(level)
 	self.wave = theme.frame(BAR.x + WAVE.dx, BAR.y + WAVE.dy, WAVE.w, WAVE.h, c.cream,
 		WAVE.h / 2)
 
+	self.clay_style = level.clay or sprites.known("fx_clay_side_PeaShooter_1")
+	if self.clay_style then
+		local clay = require "src.ui.clay"
+		self.top_bar = clay.tile(self.panel_w + PANEL_R, TOP_BAR_H + 8, "wood", 32)
+		self.sun = clay.fixed(SUN.x, SUN.y, SUN.w, SUN.h, "cream", 52)
+		self.pause = clay.fixed(PAUSE.x, PAUSE.y, PAUSE.w, PAUSE.h, "leaf", 28)
+		self.shovel_btn = clay.fixed(SHOVEL.x, SHOVEL.y, SHOVEL.w, SHOVEL.h, "cream")
+		self.glove_btn = clay.fixed(GLOVE.x, GLOVE.y, GLOVE.w, GLOVE.h, "cream")
+		self.shovel_on = clay.fixed(SHOVEL.x, SHOVEL.y, SHOVEL.w, SHOVEL.h, "honey")
+		self.glove_on = clay.fixed(GLOVE.x, GLOVE.y, GLOVE.w, GLOVE.h, "honey")
+		self.card_bg = clay.tile(self.card_w, CARD_H, "cream", 18)
+		self.card_art = theme.chunk(self.card_inner_w, ART_H, 0xfffff1c5, 12)
+		self.cost_bg = clay.tile(self.card_inner_w, COST_H, "honey", 12)
+		for name, box in pairs { hammer = HAMMER, fertilizer = FERTILIZER, gold = GOLD } do
+			if self[name .. "_btn"] then
+				self[name .. "_btn"] = clay.fixed(box.x, box.y, box.w, box.h, "cream")
+				self[name .. "_on"] = clay.fixed(box.x, box.y, box.w, box.h, "honey")
+			end
+		end
+		-- 冒险的传送带和十卡布局需要保留原波次槽位置。
+		local x, y, width = BAR.x, BAR.y, BAR.w
+		if level.clay then
+			x, y = self.panel_w + 24, 80
+			self.wave_bar_pos = { x = x, y = y }
+			width = GLOVE.x - x - 24
+		end
+		self.wave = clay.fixed(x, y + WAVE.dy, WAVE.w, WAVE.h, "cream")
+		self.bar = clay.meter(width, BAR.h)
+	end
 	self.cards = {}
 	for i, entry in ipairs(not level.conveyor and self.deck or {}) do
 		local slot = level.card_slots and i or nil
@@ -346,9 +379,9 @@ function Hud:tool_list(world, potential)
 	end
 	add("shovel", SHOVEL, "fx_shovel", nil, not self.iz)
 	add("glove", GLOVE, "fx_glove", nil, self.show_glove)
-	add("fertilizer", FERTILIZER, nil, "battle.fertilizer", self.fertilizer_btn)
-	add("hammer", HAMMER, nil, "battle.hammer", self.hammer_btn)
-	add("gold_coffee", GOLD, nil, "battle.gold_money", self.gold_btn and (potential or world.gold_tool))
+	add("fertilizer", FERTILIZER, self.fertilizer_icon, "battle.fertilizer", self.fertilizer_btn)
+	add("hammer", HAMMER, self.hammer_icon, "battle.hammer", self.hammer_btn)
+	add("gold_coffee", GOLD, self.coffee_icon, "battle.gold_money", self.gold_btn and (potential or world.gold_tool))
 	return out
 end
 
@@ -356,7 +389,7 @@ end
 -- 世界实体要比这一层更上：原版僵尸头会压过种子槽，见 src/scenes/battle.lua。
 function Hud:draw_band(batch)
 	self.top_bar:draw(batch, -PANEL_R, 0)
-	batch:add(self.top_edge, 0, TOP_BAR_H - 1)
+	if not self.clay_style then batch:add(self.top_edge, 0, TOP_BAR_H - 1) end
 end
 
 -- 阳光/卡片/暂停：画在世界实体之下（原版僵尸在 HUD 上层），棋盘上的
@@ -426,7 +459,7 @@ function Hud:draw_top(batch, world, scene)
 		if selected then
 			self.sel_ring:draw(batch, x - 5, y - 5)
 		end
-		self.card_rim:draw(batch, x - 1, y - 1)
+		if not self.clay_style then self.card_rim:draw(batch, x - 1, y - 1) end
 		self.card_bg:draw(batch, x, y)
 		self.card_art:draw(batch, x + ART_X, y + ART_Y)
 
@@ -441,7 +474,7 @@ function Hud:draw_top(batch, world, scene)
 			art.rig:draw(batch, x + card.w / 2, y + ART_Y + ART_H - 4)
 		end
 
-		local name = i18n.unit_name(card.kind, def.name)
+		local name = (world.level.card_names and world.level.card_names[card.kind]) or i18n.unit_name(card.kind, def.name)
 		local limit = i18n.lang() == "en" and 10 or 5
 		local label = cut(name, limit)
 		if self.compact_cards then
@@ -452,7 +485,7 @@ function Hud:draw_top(batch, world, scene)
 		end
 		text.draw(batch, 2, label, x, y + 3, card.w, 22, c.text_ink)
 
-		self.cost_rim:draw(batch, x + COST_X - 2, y + COST_Y - 2)
+		if not self.clay_style then self.cost_rim:draw(batch, x + COST_X - 2, y + COST_Y - 2) end
 		self.cost_bg:draw(batch, x + COST_X, y + COST_Y)
 		local price = world.conveyor and "-" or tostring(cost)
 		if card.secondary then
@@ -496,9 +529,15 @@ function Hud:draw_top(batch, world, scene)
 		local count = world.fertilizer_stock
 		local frame = scene.tool == "fertilizer" and self.fertilizer_on or self.fertilizer_btn
 		frame:draw(batch)
-		text.draw(batch, 2, i18n.t "battle.fertilizer", b.x, b.y + 5, b.w, 25, c.text_ink)
+
 		local remaining = count > 0 and tostring(count) or ("%ds"):format(math.ceil(world.fertilizer_due - world.time))
-		text.draw(batch, 2, remaining, b.x, b.y + 29, b.w, 28, c.text_dim)
+		if self.fertilizer_icon then
+			draw_tool_button(batch, self.fertilizer_icon, { x = b.x, y = b.y, w = 58, h = b.h })
+			text.draw(batch, 2, remaining, b.x + 47, b.y, b.w - 50, b.h, c.text_ink)
+		else
+			text.draw(batch, 2, i18n.t "battle.fertilizer", b.x, b.y + 5, b.w, 25, c.text_ink)
+			text.draw(batch, 2, remaining, b.x, b.y + 29, b.w, 28, c.text_dim)
+		end
 	end
 	if self.hammer_btn then
 		local b = HAMMER
@@ -506,13 +545,22 @@ function Hud:draw_top(batch, world, scene)
 		local caption = remaining > 0 and i18n.t("battle.hammer_time", remaining) or i18n.t "battle.hammer"
 		local frame = (scene.tool == "hammer" or world.hammer_strike) and self.hammer_on or self.hammer_btn
 		frame:draw(batch)
-		text.draw(batch, 2, caption, b.x, b.y, b.w, b.h, theme.colors.text_ink)
+		if self.hammer_icon and remaining <= 0 then
+			draw_tool_button(batch, self.hammer_icon, b)
+		else
+			text.draw(batch, 2, caption, b.x, b.y, b.w, b.h, theme.colors.text_ink)
+		end
 	end
 	if self.gold_btn and world.gold_tool then
 		local b = GOLD
 		local frame = scene.tool == "gold_coffee" and self.gold_on or self.gold_btn
 		frame:draw(batch)
-		text.draw(batch, 2, i18n.t("battle.gold_money", world.money), b.x, b.y, b.w, b.h, c.text_ink)
+		local width = b.w
+		if self.coffee_icon then
+			width = width - 54
+			draw_tool_button(batch, self.coffee_icon, { x = b.x + width - 10, y = b.y, w = 60, h = b.h })
+		end
+		text.draw(batch, 2, i18n.t("battle.gold_money", world.money), b.x, b.y, width, b.h, c.text_ink)
 	end
 
 	-- 暂停胶囊
@@ -525,13 +573,14 @@ end
 -- 被僵尸脚底踩住就读不出来了，所以画在世界实体之上。
 function Hud:draw_wave(batch, world)
 	local c = theme.colors
-	self.bar:draw(batch, BAR.x, BAR.y, self.iz and 0 or world:wave_progress(), true)
+	local pos = self.wave_bar_pos or BAR
+	self.bar:draw(batch, pos.x, pos.y, self.iz and 0 or world:wave_progress(), true)
 	self.wave:draw(batch)
 	if self.iz then
 		local left = #world.plants
 		text.draw(batch, 2, i18n.t("battle.iz_status",
 			world.brains or 0, world.brain_total or 0, left),
-			BAR.x + WAVE.dx, BAR.y + WAVE.dy, WAVE.w, WAVE.h, c.text_ink)
+			pos.x + WAVE.dx, pos.y + WAVE.dy, WAVE.w, WAVE.h, c.text_ink)
 		return
 	end
 	local wave_no = math.min(world.next_wave, #world.level.waves)
@@ -545,7 +594,7 @@ function Hud:draw_wave(batch, world)
 		end
 	end
 	text.draw(batch, 2, label,
-		BAR.x + WAVE.dx, BAR.y + WAVE.dy, WAVE.w, WAVE.h, c.text_ink)
+		pos.x + WAVE.dx, pos.y + WAVE.dy, WAVE.w, WAVE.h, c.text_ink)
 end
 
 -- 兼容入口：整层 HUD（top + wave 同一层）。战斗场景分段画，别直接用它。

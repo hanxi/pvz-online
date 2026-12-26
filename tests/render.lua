@@ -29,6 +29,8 @@ package.loaded["ext.material.perspective_quad"] = {
 
 -- 假图集：epoch 手动推进；bundle 永远就绪，隔离掉流式门控
 local fake = {
+	-- 该用例提供普通骨架图集，不包含主题专用动作帧。
+	known = function(name) return not name:match("^fx_clay_") end,
 	epoch = 0,
 	get = function()
 		return 1

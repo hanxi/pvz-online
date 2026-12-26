@@ -8,7 +8,8 @@ local Save = require "src.save"
 local i18n = require "src.ui.i18n"
 local World = require "src.battle.world"
 local Fertilizer = require "tests.lib.adventure_fertilizer"
-local TMP_SAVE = "tmp/agent-scenes-save.json"
+local SAVE_DIR = os.getenv("TMPDIR") or "tmp"
+local TMP_SAVE = SAVE_DIR .. "/agent-scenes-save.json"
 os.remove(TMP_SAVE)
 Save.PATH = TMP_SAVE
 Save.reset()
@@ -586,6 +587,8 @@ do
 				slot.rig.time = slot.rig:clip_length()
 				scene:frame(app, 0)
 				check("启动播完转行驶", slot.rig.state == "move", tostring(slot.rig.state))
+				scene:frame(app, 0)
+				check("持续行驶不重复拉绳", slot.rig.state == "move", tostring(slot.rig.state))
 			end)
 			sprites.bundle, sprites.get = bundle, get
 			fake_batch.add, fake_batch.layer = add, layer
@@ -873,7 +876,7 @@ end
 do
 	local Save = require "src.save"
 	local old_path = Save.PATH
-	local tmp = "/tmp/pvz-scenes-tips.json"
+	local tmp = SAVE_DIR .. "/pvz-scenes-tips.json"
 	os.remove(tmp)
 	Save.PATH = tmp
 	Save.reset()

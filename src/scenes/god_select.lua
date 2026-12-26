@@ -3,6 +3,7 @@ local God = require "src.modes.god"
 local Save = require "src.save"
 local Button = require "src.ui.button"
 local theme = require "src.ui.theme"
+local clay = require "src.ui.clay"
 local i18n = require "src.ui.i18n"
 local text = require "src.ui.text"
 local audio = require "src.audio.audio"
@@ -104,7 +105,7 @@ function M:relayout(app)
 	self.section_y.root = self.section_y.process + (self.hell and 0 or 64 + process_rows * 132 + 40)
 	local root_bottom = self.section_y.root + 64 + math.ceil(#self.roots / 2) * 132
 	Common.relayout(self, app, root_bottom - 260)
-	if not self.portrait then return end
+	if not self.portrait then return clay.menu(self) end
 	local function place(b, i, y)
 		b.scroll_item = true
 		b:set_bounds(48 + ((i - 1) % 2) * 408, y + ((i - 1) // 2) * 132, 384, 112)
@@ -117,6 +118,7 @@ function M:relayout(app)
 	for i, b in ipairs(self.root_buttons) do place(b, i, self.section_y.root + 64) end
 	self.back_button:set_bounds(48, self.view_h - 150, 384, 112)
 	self.start_btn:set_bounds(456, self.view_h - 150, 396, 112)
+	clay.menu(self)
 end
 
 function M:mouse_scroll(_, y)

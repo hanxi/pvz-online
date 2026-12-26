@@ -51,7 +51,15 @@ local function boot(...)
 	local scene = (args.scene and tostring(args.scene))
 		or os.getenv("PVZ_SCENE")
 		or "main_menu"
-	ctx:switch(scene)
+	local clay = args.clay or os.getenv("PVZ_CLAY")
+	if clay == "portrait" or clay == "landscape" then
+		ctx.display_mode = clay
+		require("src.platform").display_mode(clay)
+		scene = "battle"
+		ctx:switch(scene, { clay = true })
+	else
+		ctx:switch(scene)
+	end
 	if scene == "main_menu" and soluna.platform == "wasm" and assets.enabled then
 		local catalog = require "src.data.catalog"
 		local levels = catalog.stages "level"

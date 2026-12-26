@@ -110,7 +110,7 @@ end
 -- 方向图可能以静态整图或切层（<整图名>_l<层号>）的形式被画出来，两种都算命中
 local function drawn_facing(name)
 	for drawn in pairs(drawn_sprites()) do
-		if drawn == name or drawn:match("^" .. name .. "_l%d+$") then return true end
+		if drawn == name or drawn:match("^" .. name:gsub("%-", "%%-") .. "_l%d+$") then return true end
 	end
 	return false
 end
@@ -131,6 +131,421 @@ scene.intro_active = false
 local view = View.new(scene, { batch = batch, canvas = { dh = 1947 } })
 local world, board, p = scene.world, scene.board, view.projection
 local bank_top = Metrics.bank_top(view.h)
+
+-- 直接检查两个绘制路径提交的图集键，避免假图集给旧骨架编号兜底时漏检。
+if atlas.fx_clay_bungee_rope then
+	local plan = assert(require("src.modes.adventure").plan(41, 40, { 1 }, false))
+	for _, guard in ipairs { false, true } do
+		local w = require("src.battle.world").new(plan)
+		local a = require("src.view.actors").new { cell_h = w.board.ch }
+		local roof = setmetatable({ world = w, actors = a }, { __index = require "src.scenes.battle" })
+		local proj = Projection.new(w.board, Metrics.battlefield(1947))
+		local target = w:place_preplant { id = guard and "Umbrellaleaf" or "WallNut", row = 3, col = 5 }
+		local z = w:spawn_zombie("BungiZombie", 3)
+		z.bungi_col, z.bungi_timer, z.x, z.y = 5, 1.1, target.x, target.y
+		local exit, start_y = nil, {}
+		for tick = 1, 70 do
+			w:tick(1 / 60)
+			a:update(w, 1 / 60)
+			for _, ev in ipairs(w.events) do
+				if ev.type == "bungi_exit" then exit = ev; roof:fx_from_event(ev) end
+			end
+			if exit then break end
+			if tick == 1 or tick == 14 or tick == 20 or tick == 30 or tick == 55 then
+				for _, projection in ipairs { false, proj } do
+					reset()
+					a:draw_zombies(batch, w, projection)
+					local seen = drawn_sprites()
+					local prefix = projection and "fx_clay_facing_" or "fx_clay_side_"
+					assert(seen[prefix .. "BungiZombie_" .. (tick <= 20 and 1 or tick == 30 and 2 or 3)])
+					local y = layers[#layers - 1].c
+					if tick == 1 then
+						-- 初始绳头尚在横版屏幕上方。
+						start_y[prefix] = y
+					elseif tick == 14 and not projection then
+						assert(y > start_y[prefix] and not seen.fx_clay_bungee_rope)
+					else
+						assert(y > start_y[prefix] and seen.fx_clay_bungee_rope)
+					end
+				end
+			end
+		end
+		assert(exit and (guard and exit.blocked_at or not guard and exit.carried == "WallNut"))
+		for _, projection in ipairs { false, proj } do
+			reset()
+			a:draw_bursts(batch, w, projection)
+			local seen = drawn_sprites()
+			assert(seen[projection and "fx_clay_facing_BungiZombie_3" or "fx_clay_side_BungiZombie_3"])
+			local carried = projection and Facing.art("WallNut", "up") or "WallNut"
+			assert((seen[carried] or false) == not guard)
+		end
+		for _ = 1, 22 do w:tick(1 / 60); a:update(w, 1 / 60) end
+		assert(#a.bursts == 0)
+	end
+	check("第 41 关蹦极下降、抓取、携带离场和保护伞拦截", true)
+	reset()
+end
+
+if atlas.fx_clay_coffee_1 then
+	local saved = Save.data.adventure_cleared
+	Save.data.adventure_cleared = 41
+	local roof = setmetatable({}, { __index = require "src.scenes.battle" })
+	roof:enter(app, { adventure_stage = 42, picks = { 1 } })
+	Save.data.adventure_cleared = saved
+	local w, b = roof.world, roof.board
+	local front = View.new(roof, { batch = batch, canvas = { dh = 1947 } })
+	roof.intro_active, roof.paused, roof.presentation_dirty = false, true, nil
+	for _ = 1, 310 do
+		w:tick(1 / 60)
+		if w.gold_lesson == "upgrade" then break end
+	end
+	assert(w.gold_tool and w:gold_coffee(3, 2))
+	for _, ev in ipairs(w.events) do
+		if ev.type == "gold_power" then roof:fx_from_event(ev) end
+	end
+	local cast = assert(roof.fx[1])
+	assert(cast.kind == "coffee" and cast.x == b:col_center(3))
+	local silver = w:spawn_adventure_coin(b:col_center(4), b:row_bottom(3), 25, true)
+	local gold = w:spawn_adventure_coin(b:col_center(6), b:row_bottom(3), 100, false)
+	local balance, start = w.money, w.time
+	for _, vertical in ipairs { false, true } do
+		roof.portrait_view = vertical and front or nil
+		local seen = {}
+		for i = 0, 3 do
+			w.time = start + i / 12
+			cast.t = i * cast.life / 4
+			reset()
+			roof:frame(app, 0)
+			local submitted = drawn_sprites()
+			assert(submitted["fx_clay_coffee_" .. (i+1)])
+			for key in pairs(submitted) do seen[key] = true end
+		end
+		for i = 1, 4 do
+			assert(seen["fx_clay_silver_coin_" .. i] and seen["fx_clay_gold_coin_" .. i])
+		end
+		assert(w.money == balance and silver.value == 25 and gold.value == 100)
+	end
+	w.time = start
+	for _ = 1, 120 do w:tick(1 / 60) end
+	check("第 42 关双向钱币翻转和咖啡豆四帧，入账只结算一次", w.money == balance + 125)
+	reset()
+end
+
+if atlas.fx_clay_hammer then
+	assert(atlas.fx_clay_hammer.bundle == "battle_00")
+	local plan = assert(require("src.modes.adventure").plan(31, 30, { 1 }, false))
+	local w = require("src.battle.world").new(plan)
+	local b = w.board
+	local hud = require("src.ui.hud").new(plan)
+	local scene31 = setmetatable({ level = plan, world = w, board = b, hud = hud, fx = {},
+		combat_art = require("src.view.clay_fx").new(require("src.scenes.battle"):visual_assets()) },
+		{ __index = require "src.scenes.battle" })
+	local projection = Projection.new(b, Metrics.battlefield(1947))
+	local vertical = require("src.ui.portrait_hud").new(scene31, { canvas = { dh = 1947 } })
+	for _, remaining in ipairs { 0, 24, 0 } do
+		w.hammer_ready_at = w.time + remaining
+		reset()
+		hud:draw_top(batch, w, scene31)
+		assert((drawn_sprites().fx_clay_hammer or false) == (remaining == 0))
+		reset()
+		vertical:draw(batch, 0)
+		assert((drawn_sprites().fx_clay_hammer or false) == (remaining == 0))
+	end
+	local x, y = math.floor(b:col_center(5)), math.floor(b:row_bottom(2) - b.ch / 2)
+	assert(w:hammer(x, y))
+	local last = 1
+	for tick = 0, 7 do
+		if tick > 0 then w:tick(1 / 60) end
+		for _, ev in ipairs(w.events) do
+			if ev.type == "hammer" then scene31:fx_from_event(ev) end
+		end
+		for _, proj in ipairs { false, projection } do
+			reset()
+			scene31:draw_hammer(batch, proj)
+			assert(drawn_sprites().fx_clay_hammer and layers[1].b <= last)
+			if tick == 7 then
+				local px, py = x, b:screen_y(x, y)
+				if proj then px, py = proj:surface_point(x, y) end
+				local layer = layers[1]
+				local icon = atlas.fx_clay_hammer
+				assert(math.abs(layer.b + math.pi / 2) < 1e-6)
+				assert(math.abs(layer.c - 0.65 * icon.h * layer.a - px) < 1e-6)
+				assert(math.abs(layer.d + 0.5 * icon.w * layer.a - py) < 1e-6)
+			end
+			last = layers[1].b
+		end
+	end
+	check("第 31 关双向锤面在第七帧命中输入点", scene31.hammer_impact and scene31.fx[1].surface)
+	reset()
+end
+
+if atlas.fx_clay_shots_cabbage then
+	local battle = setmetatable({}, { __index = require "src.scenes.battle" })
+	battle:enter(app, { clay = true })
+	battle.intro_active, battle.paused, battle.presentation_dirty = false, true, nil
+	local orchard = View.new(battle, { batch = batch, canvas = { dh = 1947 } })
+	local x, y = battle.board:col_center(4), battle.board:row_bottom(2) - 45
+	local w = battle.world
+	w.projectiles = {}
+	for _, kind in ipairs { "cabbage", "butter", "kernel", "melon", "cherry", "cannon", "basketball" } do
+		table.insert(w.projectiles, { kind = kind, x = x, y = y, row = 2 })
+	end
+	table.insert(w.projectiles, { kind = "melon", winter_melon = true, x = x, y = y, row = 2 })
+	table.insert(w.projectiles, { kind = "pea", radial = true, x = x, y = y })
+	table.insert(w.projectiles, { kind = "pea", iron_pea = true, x = x, y = y, row = 2 })
+	for _, winter in ipairs { false, true } do
+		battle:fx_from_event { type = "hit", kind = "melon", winter_melon = winter, x = x, y = y, row = 2 }
+	end
+	local art = battle:visual_assets()
+	for _, cfg in pairs(art.bursts) do
+		for _, key in ipairs(cfg.art) do assert(atlas[key], key) end
+	end
+	for kind in pairs(art.effects) do battle:spawn_fx(kind, x, y, 1, 1, 2) end
+	for _, group in ipairs { art.projectiles, art.equipment, art.rolling } do
+		for _, key in pairs(group) do assert(atlas[key] and atlas[key].bundle == "battle_00", key) end
+	end
+	for _, piece in ipairs(art.poles) do assert(atlas[piece.art].bundle == "battle_00") end
+	for _, kind in ipairs { "bucket", "ladder", "helmet", "fertilizer" } do
+		table.insert(w.equipment, { kind = kind, x = x, y = y, life = 10 })
+	end
+	for _, front in ipairs { false, true } do
+		battle.portrait_view = front and orchard or nil
+		for frame = 1, 4 do
+			for _, effect in ipairs(battle.fx) do effect.t = (frame - 1) * effect.life / 4 end
+			reset()
+			battle:frame(app, 0)
+			local seen = drawn_sprites()
+			assert(seen.fx_projectiles_ProjectilePea, "radial pea")
+			for _, frames in pairs(art.effects) do
+				assert(#frames == 4 and seen[frames[frame]], frames[frame])
+			end
+			for _, key in ipairs { "equipment_ladder", "equipment_helmet", "equipment_bucket",
+				"equipment_fertilizer", "shots_cabbage", "shots_butter", "shots_kernel", "shots_melon",
+				"shots_cherry", "shots_cannon", "shots_basketball", "shots_winter_melon", "shots_iron",
+				"hits_slice", "hits_crystal", "hits_explode" .. frame, "hits_muzzle" .. frame } do
+				assert(seen["fx_clay_" .. key], (front and "portrait " or "landscape ") .. key)
+			end
+		end
+	end
+	check("双向投弹和命中碎片使用黏土贴图，爆炸与枪口完整播放四帧", true)
+	local fx = require "src.view.clay_fx"
+	local puff = { kind = "pea", god_source = "SmallPuff" }
+	assert(fx.projectile(art, puff, false) == "fx_clay_shots_spore")
+	assert(puff.kind == "pea")
+	for _, front in ipairs { false, true } do
+		battle.portrait_view = front and orchard or nil
+		battle.fx = {}
+		w.projectiles = { { kind = "pea", god_source = "ScaredyShroom", row = 2, x = x, y = y } }
+		battle:fx_from_event { type = "shoot", kind = "IceFumeShroom", row = 2, x = x, y = y,
+			fume_end = battle.board.right + 200 }
+		local last = battle.fx[#battle.fx]
+		assert(last.x == battle.board.right and last.t < 0 and battle.fx[1].x == x)
+		reset()
+		battle:frame(app, 0)
+		local seen = drawn_sprites()
+		assert(seen.fx_clay_shots_spore and seen.fx_clay_burst_spore1 and not seen.fx_clay_burst_freeze1)
+		for _, e in ipairs(battle.fx) do e.t = e.t + 0.14 end
+		reset()
+		battle:frame(app, 0)
+		seen = drawn_sprites()
+		assert(seen.fx_clay_burst_freeze1 and seen.fx_clay_burst_spore3)
+	end
+	check("冰喷菇沿射程分段喷出冰晶，横竖版都在场边收束", true)
+	w.projectiles = {}
+	for _, front in ipairs { false, true } do
+		battle.portrait_view = front and orchard or nil
+		battle.fx = {}
+		battle:fx_from_event { type = "gloom_pulse", row = 2, x = x, y = battle.board:row_bottom(2) }
+		assert(#battle.fx == 8)
+		local above = battle.fx[2]
+		local start = above.ground_y
+		battle.paused = false
+		reset()
+		battle:frame(app, 1 / 60)
+		battle.paused = true
+		assert(above.ground_y < start and drawn_sprites().fx_clay_burst_spore1)
+	end
+	check("忧郁菇八向烟圈在两种视角沿地面扩散", true)
+	reset()
+end
+
+-- 果园的八张卡分两排，点按、拖动和取消要共用绘制边界。
+do
+	local orchard = setmetatable({}, { __index = require "src.scenes.battle" })
+	orchard:enter(app, { clay = true })
+	local orchard_view = View.new(orchard, { batch = batch, canvas = { dh = 1947 } })
+	local hud = orchard_view.hud
+	if atlas.fx_clay_side_DoubleShooter_2 then
+		local w, actors = orchard.world, orchard.actors
+		local releases = { side = 0, facing = 0 }
+		local previous = {}
+		for tick = 1, 75 do
+			w:tick(1 / 60)
+			actors:update(w, 1 / 60)
+			for _, direction in ipairs { "side", "facing" } do
+				reset()
+				if direction == "side" then
+					actors:draw_plants(batch, w, nil, w.board.cw)
+					actors:draw_zombies(batch, w)
+				else
+					actors:draw_projected(batch, w, orchard_view.projection)
+				end
+				local released = false
+				for _, draw in ipairs(adds) do
+					if names[draw.p] == "fx_clay_" .. direction .. "_DoubleShooter_2" then released = true end
+				end
+				if released and not previous[direction] then releases[direction] = releases[direction] + 1 end
+				previous[direction] = released
+			end
+		end
+		check("果园双发两次出弹均切换贴图", releases.side >= 2 and releases.facing >= 2,
+			releases.side .. "/" .. releases.facing)
+		reset()
+	end
+	if atlas.fx_clay_side_GatlingPea_3 then
+		local plan = require("src.modes.adventure").plan(1, 0, { 1, 3 }, false)
+		local w = require("src.battle.world").new(plan)
+		local actors = require("src.view.actors").new({ cell_h = w.board.ch })
+		local plant = w:place_preplant { id = "GatlingPea", col = 2, row = 2 }
+		local z = w:spawn_zombie("NormalZombie", 2)
+		z.x = w.board:col_center(8)
+		local shots = 0
+		for tick = 1, 145 do
+			local before = plant.pea_shot_index
+			w:tick(1 / 60)
+			actors:update(w, 1 / 60)
+			if before and before ~= plant.pea_shot_index then
+				shots = shots + 1
+				for _, view in ipairs { "side", "facing" } do
+					reset()
+					if view == "side" then
+						actors:draw_plants(batch, w, nil, w.board.cw)
+					else
+						actors:draw_projected(batch, w, orchard_view.projection)
+					end
+					local found = false
+					for _, draw in ipairs(adds) do
+						if names[draw.p] == "fx_clay_" .. view .. "_GatlingPea_3" then found = true end
+					end
+					check("冒险机枪射手第 " .. shots .. " 发同步 " .. view, found)
+				end
+			end
+		end
+		check("冒险完整四连发", shots == 4)
+		reset()
+	end
+	if atlas.fx_clay_grave_1 then
+		local adventure = require "src.modes.adventure"
+		local picks = {}
+		for i, card in ipairs(adventure.cards(11, 12, false)) do
+			if card.kind == "Gravebuster" and not card.secondary then picks[1] = i end
+		end
+		local w = require("src.battle.world").new(assert(adventure.plan(12, 11, picks, false)))
+		local actors = require("src.view.actors").new({ cell_h = w.board.ch })
+		w:set_feature(4, 2, "grave")
+		assert(w:plant(4, 2, "Gravebuster", 1))
+		local phases = { [1] = 1, [120] = 2, [240] = 3, [285] = 4 }
+		for tick = 1, 300 do
+			w:tick(1 / 60)
+			actors:update(w, 1 / 60)
+			if phases[tick] then
+				reset()
+				local b = w.board
+				assert(actors:draw_clay_feature(batch, w, w:feature_at(4, 2), b:col_center(4),
+					b:row_bottom(2), b.cw, b.ch))
+				check("夜间墓碑破损阶段 " .. phases[tick], names[adds[1].p] == "fx_clay_grave_" .. phases[tick])
+				actors:draw_projected(batch, w, orchard_view.projection)
+				local found = false
+				for _, draw in ipairs(adds) do
+					if (names[draw.p] or ""):find("fx_clay_facing_Gravebuster_") then found = true end
+				end
+				check("墓碑吞噬者使用竖版动作 " .. phases[tick], found)
+			end
+		end
+		check("五秒后清除墓碑和吞噬者", not w:feature_at(4, 2) and not w:plant_at(4, 2))
+		reset()
+	end
+	if atlas.fx_clay_side_Dolphinrider_3 then
+		local plan = assert(require("src.modes.adventure").plan(27, 26, nil, false))
+		local w = require("src.battle.world").new(plan)
+		local a = require("src.view.actors").new({ cell_h = w.board.ch })
+		local proj = Projection.new(w.board, Metrics.battlefield(1947))
+		local pad = w:place_preplant { id = "LilyPad", row = 3, col = 4 }
+		local nut = w:place_preplant { id = "WallNut", row = 3, col = 4 }
+		local rider = w:spawn_zombie("Dolphinrider", 3)
+		rider.x = w.board:col_center(4) + w.board.cw * 0.4
+		local shown = {}
+		for tick = 1, 60 do
+			w:tick(1 / 60)
+			a:update(w, 1 / 60)
+			local x = rider.x
+			reset()
+			a:draw_plants(batch, w, nil, w.board.cw)
+			a:draw_zombies(batch, w)
+			a:draw_projected(batch, w, proj)
+			assert(rider.x == x)
+			for _, draw in ipairs(adds) do
+				local name = names[draw.p]
+				if name then shown[name] = true end
+			end
+		end
+		check("泳池跨越保留睡莲和坚果", rider.vaulted and pad.occupant == nut)
+		w:god_damage_zombie(rider, 1)
+		a:update(w, 0)
+		for _, front in ipairs { false, true } do
+			reset()
+			if front then a:draw_projected(batch, w, proj) else a:draw_zombies(batch, w) end
+			local key = front and "fx_clay_facing_Dolphinrider_4" or "fx_clay_side_Dolphinrider_4"
+			local lit = false
+			for _, draw in ipairs(adds) do
+				local p = draw.p
+				if type(p) == "table" and names[p.sprite] == key then
+					lit = (p.opts.brightness or 1) > 1
+				end
+			end
+			check("海豚骑手受击提亮 " .. key, lit)
+		end
+		w:god_damage_zombie(rider, 99999)
+		a:update(w, 0)
+		reset()
+		a:draw_zombies(batch, w)
+		local fallen = drawn_sprites()
+		check("海豚骑手落水后死亡切到横版倒地帧", fallen.fx_clay_side_fallen_Dolphinrider)
+		reset()
+		a:draw_projected(batch, w, proj)
+		check("海豚骑手落水后死亡切到竖版倒地帧", drawn_sprites().fx_clay_facing_fallen_Dolphinrider)
+		for _, direction in ipairs { "side", "facing" } do
+			local prefix = "fx_clay_" .. direction .. "_"
+			check("睡莲承托保持平展 " .. direction, shown[prefix .. "LilyPad_1"])
+			for i = 2, 4 do
+				check("海豚骑乘、跳跃和落水 " .. direction .. i, shown[prefix .. "Dolphinrider_" .. i])
+			end
+		end
+		reset()
+	end
+	local first, second = hud.cards[1], hud.cards[2]
+	check("果园两张卡横排且互不重叠", first.y == second.y and first.x + first.w < second.x)
+	check("果园八张卡片全部可见", hud.count == 8 and hud.cards[4].x + hud.cards[4].w <= 852 and hud.cards[8].y + hud.cards[8].h <= hud.top + 288)
+	for i = 1, hud.count do
+		local card = hud.cards[i]
+		local row_start = i <= 4 and 1 or 5
+		check("果园卡片同排不重叠", card.y == hud.cards[row_start].y and
+			(i == row_start or hud.cards[i-1].x + hud.cards[i-1].w < card.x))
+		if i > 4 then check("果园上下排不重叠", card.y > first.y + first.h) end
+		local x, y = card.x + card.w - 12, card.y + card.h - 12
+		check("果园大卡右下角命中对应卡片", hud:card_at(x, y) == card)
+		hud:mouse_button(0, 1, x, y)
+		hud:mouse_button(0, 0, x, y)
+		check("果园点按选择对应单位", orchard.selected == card.kind)
+	end
+	hud:mouse_button(0, 1, first.x + 60, first.y + 100)
+	hud:mouse_move(first.x + 60, hud.top - 80)
+	local _, planted = hud:mouse_button(0, 0, first.x + 60, hud.top - 80)
+	check("果园拖出卡栏携带正确单位", planted and orchard.selected == first.kind)
+	hud:mouse_button(0, 1, hud.cancel.x + 50, hud.cancel.y + 50)
+	hud:mouse_button(0, 0, hud.cancel.x + 50, hud.cancel.y + 50)
+	check("果园取消清除选中状态", orchard.selected == nil)
+end
 
 -- 1. 角色方向自然：植物朝上、僵尸朝下用方向匹配美术，且角色全程不旋转（直立）。
 do
@@ -156,6 +571,8 @@ do
 	check("有方向图的实体不再计入占位", scene.actors.facing_placeholder == false,
 		tostring(scene.actors.facing_placeholder))
 	-- 没有方向图的实体仍要能画（侧视占位），并且同样不旋转。
+	-- 主题可能覆盖全部角色，显式构造未注册方向图的场景。
+	Facing.clear()
 	world.plants, world.zombies = {}, {}
 	world:place_preplant { id = "Chomper", col = 3, row = 2 }
 	scene.actors:update(world, 0)
@@ -169,6 +586,7 @@ do
 	check("没有方向图的实体仍能绘制且不旋转",
 		#adds > 0 and not rotated() and scene.actors.facing_placeholder == true)
 	check("没有方向图的实体不会误画别的方向图", not leaked)
+	Facing.load()
 end
 
 -- 2. 相邻格可辨：每格一块地砖、两色交替、地砖与高亮都不越格。
@@ -348,6 +766,8 @@ do
 				w:place_preplant { id = kind, col = 3, row = 2 }
 			else
 				local z = w:spawn_zombie(kind, 2)
+				-- 跳过尚未进入画面的等待期，检查落地后的方向图。
+				if z.bungi_timer then z.bungi_timer = 1 end
 				z.x = s.board:col_center(5)
 			end
 		end)

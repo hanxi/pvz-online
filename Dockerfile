@@ -4,7 +4,7 @@
 #   toolchain  emscripten/emsdk（与 3rd/soluna 的 CI 同一版本）+ python/pillow/numpy 等工具
 #   runtime    native + emcc 编出 soluna.js + soluna.wasm + worker（只依赖 3rd/）
 #   side       extlua side module：材质 + 网络桥 → pvzmat.wasm（只依赖 clibs/ + make.lua）
-#   resources  配表/图集/音频/骨骼 → gen/ + build/（只依赖 data/、assets/、tools/）
+#   resources  配表/图集/音频/骨骼 → gen/ + build/（依赖配表、黏土原画、资源快照和战斗单位清单）
 #   site       node 把运行时与游戏文件打进 platform/web/ 的 vite 试玩站点 → nginx 静态托管，
 #              附带 pthread 必需的 COOP/COEP 响应头
 #
@@ -12,7 +12,7 @@
 # 宿主 uid/gid 挂载仓库跑 make test / make verify；不参与站点产物，也不替代 native 运行。
 #
 # 阶段按输入切分，docker 层缓存跟着生效：改 src/ 只重跑 site（半分钟量级），
-# 改 assets/ 才重跑 resources，只有动 3rd/ 才重编 wasm。
+# 改美术或单位清单重跑 resources，只有动 3rd/ 才重编 wasm。
 #
 # 前提：构建上下文里要带已检出的 3rd/ 子模块（runtime 阶段不联网 clone）：
 #   make setup
@@ -166,14 +166,18 @@ RUN cd /src \
 	&& ./3rd/soluna/bin/luamake-bin/bin/linux/luamake -mode release -compiler emcc \
 	&& test -f bin/wasm/pvzmat.wasm
 
-# ---- 配表/图集/音频/骨骼：只依赖 data/、assets/、tools/ ----
+# ---- 配表/图集/音频/骨骼：依赖配表、黏土原画、资源快照和战斗单位清单 ----
 # 产物在 gen/ 与 build/（.dockerignore 里的同名目录会被覆盖）。
 FROM toolchain AS resources
+RUN apt-get update && apt-get install -y --no-install-recommends imagemagick
+COPY 3rd/soluna/3rd/lua ./3rd/soluna/3rd/lua
+COPY art/clay ./art/clay
+COPY src/battle/units.lua src/battle/rules.lua src/battle/traits.lua ./src/battle/
 COPY Makefile ./Makefile
 COPY tools ./tools
 COPY data ./data
 COPY assets ./assets
-RUN make data assets rigs
+RUN MAGICK_THREAD_LIMIT=1 make clay-assets && python3 tools/pack_audio.py
 COPY src ./src
 RUN make font audit-font
 
@@ -197,7 +201,7 @@ COPY --from=resources /src/gen gen
 COPY --from=resources /src/build/fonts build/fonts
 COPY --from=resources /src/assets/audio assets/audio
 # 首屏加载页背景图：站点壳在 soluna 启动前就要显示，由 prepare-runtime 拷进 public/loading/
-COPY --from=resources /src/assets/backgrounds/client/scenes/Day.webp assets/backgrounds/client/scenes/Day.webp
+COPY --from=resources /src/build/clay/backgrounds/client/scenes/Day.webp assets/backgrounds/client/scenes/Day.webp
 COPY --from=resources /src/build/atlas build/atlas
 # 分层清单（哪些文件进 boot、哪些后台预取）：prepare-runtime 读它生成 manifest.json
 COPY --from=resources /src/build/stream_plan.json build/stream_plan.json
@@ -219,13 +223,13 @@ FROM ${NODE_IMAGE} AS official-site
 WORKDIR /out
 COPY website/index.html website/style.css ./
 COPY platform/branding/icon.svg ./
-COPY assets/backgrounds/client/scenes/Day.webp art/lawn.webp
-COPY assets/portraits/client/plants/PeaShooter.png art/pea.png
-COPY assets/portraits/client/plants/SunFlower.png art/sunflower.png
-COPY assets/portraits/client/plants/WallNut.png art/wallnut.png
-COPY assets/portraits/client/plants/GatlingPea.png art/gatling.png
-COPY assets/portraits/client/zombies/BucketZombie.png art/bucket.png
-COPY assets/portraits/client/zombies/NormalZombie.png art/zombie.png
+COPY --from=resources /src/build/clay/backgrounds/client/scenes/Day.webp art/lawn.webp
+COPY --from=resources /src/build/clay/cards/PeaShooter.png art/pea.png
+COPY --from=resources /src/build/clay/cards/SunFlower.png art/sunflower.png
+COPY --from=resources /src/build/clay/cards/WallNut.png art/wallnut.png
+COPY --from=resources /src/build/clay/cards/GatlingPea.png art/gatling.png
+COPY --from=resources /src/build/clay/cards/BucketZombie.png art/bucket.png
+COPY --from=resources /src/build/clay/cards/NormalZombie.png art/zombie.png
 COPY --from=site /src/platform/web/dist/ ./play/
 # 隔离头覆盖全站，试玩页和资源路径随产物迁到 /play/。
 RUN sed '/^\/\*/!s|^/|/play/|' play/_headers > _headers && unlink play/_headers

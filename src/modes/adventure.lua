@@ -1056,7 +1056,7 @@ function M.assets(level)
 			plants[#plants + 1] = "CattailPlant"
 		end
 		if level.gold_lesson or (level.money and available.Marigold) then
-			for _, kind in ipairs({ "Cabbagepult", "GoldCabbage", "SilverCorn", "GoldCorn", "SilverPot", "GoldPot" }) do
+			for _, kind in ipairs({ "Cabbagepult", "SilverCabbage", "GoldCabbage", "SilverCorn", "GoldCorn", "SilverPot", "GoldPot" }) do
 				plants[#plants + 1] = kind
 			end
 		end
@@ -1094,6 +1094,11 @@ function M.assets(level)
 		if recoverable[tool] then
 			add_equipment_fusions(tool)
 		end
+	end
+	-- 手套教学的预载清单包含普通坚果和预置樱桃坚果。单独补资源，
+	-- 不把未携带的普通坚果加入上面的可融合卡组。
+	if level.glove_lesson and not available.WallNut then
+		plants[#plants + 1] = "WallNut"
 	end
 	return {
 		kind = "adventure",

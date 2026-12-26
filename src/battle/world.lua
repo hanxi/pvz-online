@@ -1478,6 +1478,8 @@ function World:plant(col, row, kind, slot)
 		return true
 	end
 	if gift then
+		-- 礼盒会立即替换为抽中的植物，表现层用独立事件播放开盒过程。
+		emit(self, { type = "gift_open", kind = "Present", x = self.board:col_center(col), y = self.board:row_bottom(row) })
 		kind = gift[self.rng(#gift)]
 		def = Rules.plants[kind]
 	end
@@ -2613,6 +2615,12 @@ local function apply_cold(zombie, seconds, projectile_hit, level)
 	zombie.slow_timer = math.max(zombie.slow_timer or 0, duration)
 end
 
+-- 伤害结算共用 melon 弹种，保留冰瓜标记供两个视角选择碎片。
+local function emit_impact(self, shot)
+	emit(self, { type = "hit", kind = shot.hit_kind or shot.kind, x = shot.x, y = shot.y,
+		winter_melon = shot.winter_melon })
+end
+
 local function damage_zombie(self, zombie, amount, reason, bypass_second, impact, split_armor)
 	if not zombie or zombie.state == "die" or zombie.kirov_crash_at then
 		return false
@@ -2669,7 +2677,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 		end
 		reduce_zombie_hp(zombie, math.min(amount, zombie.armor_hp))
 		if impact then
-			emit(self, { type = "hit", kind = impact.hit_kind or impact.kind, x = impact.x, y = impact.y })
+			emit_impact(self, impact)
 		end
 		if zombie.armor_hp <= 0 then
 			zombie.flying = false
@@ -2732,7 +2740,7 @@ local function damage_zombie(self, zombie, amount, reason, bypass_second, impact
 	end
 	-- 直射命中使用子弹的落点，避免给同一发子弹额外生成脚底特效。
 	if impact then
-		emit(self, { type = "hit", kind = impact.hit_kind or impact.kind, x = impact.x, y = impact.y })
+		emit_impact(self, impact)
 	end
 	if zombie.interference == Rules.kirov.interference then
 		zombie.kirov_crash_at = self.time + Rules.kirov.crash
@@ -5374,7 +5382,7 @@ local function update_doom_fume(self, plant, def)
 			end
 		end
 		local x, y = muzzle_at(self, plant, def)
-		emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = x, y = y })
+		emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = x, y = y, fume_end = self.board.right })
 	end
 	if (plant.doom_fume_shoot_until or 0) > self.time + 1e-9 then
 		plant.anim = "shoot"
@@ -5589,6 +5597,7 @@ local function gloom_target(self, plant, zombie)
 end
 
 local function gloom_pulse(self, plant, def)
+	emit(self, { type = "gloom_pulse", row = plant.row, x = plant.x, y = plant.y })
 	-- 破甲等亡语生成的敌人等下一次喷击再结算。
 	local count = #self.zombies
 	for i = 1, count do
@@ -5698,7 +5707,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 		self.god:on_explode_cannon_fire(self, plant, def)
 	end
 
-	local fired, shot_anim = false, "shoot"
+	local fired, shot_anim, fume_end = false, "shoot", nil
 	if pea_shot_frames then
 		if phase == "pea_release" or self:pea_has_target(plant, def) then
 			if proj == "split" then
@@ -5726,6 +5735,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 		local ice_fume = plant.kind == "IceFumeShroom"
 		local through_shield = plant.kind == "FumeShroom" or ice_fume
 		local range = (ice_fume and 700 / 135 or 4) * self.board.cw
+		fume_end = plant.x + range
 		-- 同一喷只结算开火时已经在场的目标。
 		local zombie_count = #self.zombies
 		local rows = { plant.row }
@@ -5981,7 +5991,7 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 			plant.anim_timer = plant.kind == "GloomShroom" and def.interval or 0.5
 		end
 		if plant.kind ~= "GloomShroom" then
-			emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my })
+			emit(self, { type = "shoot", kind = plant.kind, row = plant.row, x = mx, y = my, fume_end = fume_end })
 		end
 	end
 	return fired
@@ -8052,7 +8062,7 @@ end
 
 local function melon_impact(self, p, direct)
 	if not direct or p.portal_melon then
-		emit(self, { type = "hit", kind = p.hit_kind or p.kind, x = p.x, y = p.y })
+		emit_impact(self, p)
 	end
 	-- 原版按碰撞查询回报的总数衰减，再筛选可受溅射的目标。每次查询最多 50 个碰撞体。
 	local board = self.board
@@ -9365,7 +9375,7 @@ local function bungi_target(self, col, row)
 end
 
 -- 下降到离地 2 单位开始查伞，在 0.5 单位处进入抓取动画。
-local BUNGI_BLOCK_START = Rules.bungi_grab_time + (2 - 0.5) / (12 * 0.9)
+local BUNGI_BLOCK_START = Rules.bungi_grab_time + (2 - 0.5) / Rules.bungi_drop_speed
 
 local function update_bungi(self, zombie, dt)
 	if not zombie.bungi_col then
@@ -9388,12 +9398,14 @@ local function update_bungi(self, zombie, dt)
 		local umbrella = umbrella_for(self, zombie.bungi_col, zombie.row)
 		if umbrella then
 			umbrella_block(self, umbrella)
+			emit(self, { type = "bungi_exit", x = zombie.x, y = self.board:zombie_shadow_y(zombie), blocked_at = zombie.bungi_timer })
 			return true
 		end
 	end
 	if zombie.bungi_timer <= 1e-9 then
 		-- AnimCatch 重新读取标靶格，期间的换位和补种会改变可以被带走的植物。
 		local plant = not zombie.charmed and bungi_target(self, zombie.bungi_col, zombie.row)
+		emit(self, { type = "bungi_exit", x = zombie.x, y = self.board:zombie_shadow_y(zombie), carried = plant and plant.kind })
 		if plant then
 			emit(self, { type = "plant_eaten", kind = plant.kind, x = plant.x, y = plant.y })
 			self:remove_plant(plant, "steal")

@@ -1768,6 +1768,7 @@ do
 		end
 		H.eq(("第 %d 次喷击前一帧尚未结算"):format(pulse), hp_lost(up), (pulse - 1) * 20)
 		w:update_plants(1 / 60)
+		H.eq(("第 %d 帧发出烟圈"):format(frame), #H.events(w, "gloom_pulse"), pulse)
 		H.eq(("第 %d 帧命中邻行"):format(frame), hp_lost(up), pulse * 20)
 		last = frame
 	end
@@ -3097,6 +3098,9 @@ for _, kind in ipairs({ "Melonpult", "WinterMelon" }) do
 	H.check(kind .. " 优先选中较近的潜水目标",
 		started and shot and shot.arc_target.id == snorkel.id and not snorkel.snorkel_exposed)
 	w:update_projectiles(1.7)
+	local impacts = H.events(w, "hit")
+	H.check(kind .. " 命中事件区分冰晶和果肉", #impacts == 1
+		and (not not impacts[1].winter_melon) == (kind == "WinterMelon"))
 	H.check(kind .. " 直接命中水下碰撞框", hp_lost(snorkel) == 80 and hp_lost(farther) == 0)
 	if kind == "WinterMelon" then
 		H.check("冰瓜直击潜水僵尸施加寒冷与 50 点冻结值",

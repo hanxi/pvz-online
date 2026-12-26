@@ -3,6 +3,8 @@
 -- 宁可是张不动的图，也不要在草坪上隐形（见 AGENTS.md「实体在关卡里隐形」）。
 local rig = require "src.view.rig"
 local sprites = require "src.view.sprites"
+local Clay = require "src.view.clay_actions"
+local Puppet = require "src.view.clay_rig"
 local Facing = require "src.view.facing"
 local facing_rig = require "src.view.facing_rig"
 local pq_stream = require "src.view.pq_stream"
@@ -141,12 +143,19 @@ function Actors:appearance(kind)
 end
 
 -- 立绘兜底：脚底中心对齐 (x, y)，高度按实体目标高度（与骨骼同一口径）
-local function draw_portrait(batch, look, x, y, height, brightness)
+local function draw_portrait(batch, look, x, y, height, brightness, angle, scale)
 	if not look or not look.sprite or look.h <= 0 then
 		return
 	end
 	local s = height / look.h
 	local sprite = brightness and pq_stream.sprite(look.sprite, { brightness = brightness }) or look.sprite
+	if angle then
+		-- 绕脚底或根部旋转，姿态变化不带动整张图上下平移。
+		batch:layer(s * scale, angle, x, y)
+		batch:add(sprite, -look.w / 2, -look.h)
+		batch:layer()
+		return
+	end
 	batch:layer(s, x - look.w * s / 2, y - look.h * s)
 	batch:add(sprite, 0, 0)
 	batch:layer()
@@ -171,10 +180,10 @@ end
 -- 方向图能不能替掉骨架：只看「这个形态方向图表达不了」，不看损伤状态。
 -- 掉臂（本体血量低于 2/3，几发豌豆就触发）与掉防具在分层图里确实画不出来，
 -- 但竖版僵尸几乎一进场就被打，一旦掉臂就退回侧视骨架，之后一直是侧视图、
--- 也丢掉分层动作——比少一个损伤线索差得多。所以只有死亡、机器、撑杆/跳起/被扔
+-- 也丢掉分层动作——比少一个损伤线索差得多。所以只有死亡、撑杆/跳起/被扔
 -- 这类方向图根本表达不了的形态才回退。
 local function facing_intact(zombie)
-	if zombie.state == "die" or zombie.state == "thrown" or zombie.machine_type then
+	if zombie.state == "die" or zombie.state == "thrown" then
 		return false
 	end
 	if zombie.vaulted or zombie.vault_blocked then
@@ -397,7 +406,33 @@ local function is_shoot_state(anim)
 		or anim == "supershoot" or anim == "block"
 end
 
+-- 地物和角色共用格底锚点，两个视角仅由调用方提供格子尺寸。
+function Actors:draw_clay_feature(batch, world, feature, x, bottom, cw, ch)
+	if not self.clay then return false end
+	local grave = feature.kind == "grave"
+	local key = grave and Clay.grave(world:plant_at(feature.col, feature.row)) or "fx_clay_crater"
+	local look = facing_look(key)
+	if not look then return false end
+	local size = math.min(cw, ch) * (grave and 0.74 or 0.86)
+	local y = grave and bottom - ch * 0.12 or bottom - ch * 0.38 + size / 2
+	draw_portrait(batch, look, x, y, size)
+	return true
+end
+
+function Actors:clay_burst(ev, time)
+	self.bursts = self.bursts or {}
+	table.insert(self.bursts, { kind = ev.kind or ev.type, x = ev.x, y = ev.y, start = time,
+		carried = ev.carried, blocked_at = ev.blocked_at })
+end
+
 function Actors:update(world, dt)
+	self.clay = world.level and (world.level.clay or sprites.known("fx_clay_side_PeaShooter_1"))
+	self.layered_idle = world.level and not (world.level.clay or world.level.adventure)
+	if self.bursts then
+		for i = #self.bursts, 1, -1 do
+			if world.time - self.bursts[i].start >= 0.35 then table.remove(self.bursts, i) end
+		end
+	end
 	for i = #self.crushed, 1, -1 do
 		if world.time + 1e-9 >= self.crushed[i].expires_at then
 			table.remove(self.crushed, i)
@@ -409,6 +444,10 @@ function Actors:update(world, dt)
 		local actor = self:plant_actor(plant)
 		if actor then
 			actor.entity = plant
+			if self.clay then
+				Clay.track(actor, plant, world.time)
+				actor.hit_light = Clay.damage_light(actor, plant, world.time)
+			end
 			local rig = actor.rig
 			local anim_dt = dt
 			if plant.kind == "MachineNut-3" then
@@ -514,6 +553,14 @@ function Actors:update(world, dt)
 		local actor = self:zombie_actor(zombie)
 		if actor then
 			actor.entity = zombie
+			actor.rig.brightness = self.clay and Clay.damage_light(actor, zombie, world.time) or nil
+			if self.clay and zombie.kind == "Dolphinrider" then
+				-- 普通海豚在一个逻辑帧内跨格，表现层单独保留起点，不改变碰撞位置。
+				if zombie.vaulted and not actor.vaulted and actor.last_x then
+					actor.jump_start, actor.jump_from = world.time, actor.last_x
+				end
+				actor.vaulted, actor.last_x = zombie.vaulted, zombie.x
+			end
 			local base_overrides
 			if zombie.machine_type then
 				base_overrides = machine_palette(zombie.machine_type, zombie.hp, zombie.max_hp)
@@ -653,6 +700,7 @@ function Actors:update(world, dt)
 					anim_dt = anim_dt * 0.5
 				end
 			end
+			if self.clay then Clay.step(actor, zombie, anim_dt) end
 			actor.rig:update(anim_dt)
 			if state == "jump" and zombie.pole_jump_time and actor.anchor then
 				actor.rig.active[actor.anchor] = false
@@ -724,19 +772,42 @@ function Actors:draw_plants(batch, world, placeholder, cw, projection, skip_remn
 			lift = 1.75 * cw / 1.35 * eased * (1 - math.max(0, math.min(1, pop_age / Rules.squash.hit)))
 			x = x + (flight.x - x) * eased
 			y = y + (flight.y - y) * eased
+		elseif self.clay then
+			x, lift = Clay.jump(plant, world.time, x, cw)
 		end
 		if projection then
 			x, y = projection:foot(x, y, lift)
 		else
 			y = world.board:screen_y(x, y - lift)
 		end
-		local brightness = production_brightness(plant, world.time)
+		local brightness = production_brightness(plant, world.time) or (actor and actor.hit_light)
 		-- 竖版方向匹配美术（植物朝上）：落点、密植、腾空都走上面同一套口径，只换外观。
 		-- 高度跟骨架同源（睡莲/花盆按 height_for 的原始比例），否则横竖版大小不一致。
 		local height = self:height_for(plant.kind, plant.layer) * (draw_scale or 1)
 		local art = projection and Facing.art(plant.kind, "up") or nil
-		local drawn = false
-		if art then
+		local drawn = self.clay and Puppet.plant(batch, actor, plant, world.time, projection, x, y, height, brightness)
+		-- 挑战和旅行的待机优先使用已切层方向图；发射、受击时才覆盖姿态。
+		local layered = art and self.layered_idle and (not plant.anim or plant.anim == "idle")
+			and not (plant.pea_shot_age or brightness or plant.lunge or flight)
+		local action = not drawn and not layered and self.clay and Clay.plant(plant, world.time, projection, actor)
+		local angle, scale
+		if not drawn and not layered and self.clay and actor then
+			angle, scale = Clay.plant_motion(plant, actor, world.time, projection)
+			if angle then
+				local rest = Clay.frame(plant.kind, 1, projection)
+				-- 普通射手的三张动作图连根叶宽度也不一致，保留同一株的轮廓。
+				if plant.kind == "PeaShooter" or plant.kind == "SnowPeaShooter" then
+					action = rest
+				else
+					action = action or rest
+				end
+			end
+		end
+		local look = action and facing_look(action)
+		if not drawn and look then
+			draw_portrait(batch, look, x, y, height, brightness, angle, scale)
+			drawn = true
+		elseif not drawn and art then
 			-- 切层方向图：待机摇摆由层参数驱动；射击这类一次性动作借侧视骨架的状态进度
 			-- 叠加一次前冲（骨架没装上时只播待机循环）。
 			local set = Facing.layers(plant.kind, "up")
@@ -782,6 +853,69 @@ function Actors:draw_plants(batch, world, placeholder, cw, projection, skip_remn
 	end
 end
 
+-- 三帧顶部绳头相对图片中心的横向偏移。绳段向上平铺，不拉伸绳纹。
+local rope_side = { 0.025, 0.047, 0.034 }
+local rope_front = { 0.004, 0.075, 0.050 }
+local function draw_rope(batch, x, foot, h, projection, frame)
+	local rope = facing_look("fx_clay_bungee_rope")
+	if not rope or h <= 0 then return end
+	-- 横版在工具栏下沿收绳，卡片文字上方不能叠绳段。
+	local top = projection and projection.y or 144
+	local y = foot - h * (projection and 0.90 or 0.82)
+	x = x + h * (projection and rope_front or rope_side)[frame]
+	local step = h * 0.15
+	if y <= top then return end
+	local segments = math.ceil((y - top) / step)
+	step = (y - top) / segments
+	for i = 1, segments do
+		draw_portrait(batch, rope, x, y, step + 1)
+		y = y - step
+	end
+end
+
+local function draw_bungi_exit(self, batch, board, projection, burst, u)
+	local h = projection and math.min(projection.cw, projection.ch) * 1.04 or self.zombie_h
+	local height = burst.blocked_at and Clay.bungi_height(board, burst.blocked_at) or 0
+	local x, y = burst.x, board:screen_y(burst.x, burst.y) - height
+	if projection then x, y = projection:foot(burst.x, burst.y, height) end
+	local top = projection and projection.y or 0
+	local travel = burst.blocked_at and 1 - (1 - u)^2 or u * u
+	y = y - (y - top + h) * travel
+	draw_rope(batch, x, y, h, projection, 3)
+	if burst.carried then
+		local key = projection and Facing.art(burst.carried, "up") or burst.carried
+		draw_portrait(batch, facing_look(key), x - h * 0.23, y + h * 0.17, h * 0.47)
+	end
+	draw_portrait(batch, facing_look(Clay.frame("BungiZombie", 3, projection)), x, y, h)
+end
+
+-- 竖版逐个实体绘制，爆炸只在整批结束后叠加一次。
+function Actors:draw_bursts(batch, world, projection)
+	if not self.bursts then return end
+	for _, burst in ipairs(self.bursts) do
+		local u = (world.time - burst.start) / 0.35
+		if burst.kind == "bungi_exit" then
+			draw_bungi_exit(self, batch, world.board, projection, burst, u)
+			goto continue
+		end
+		local gift = burst.kind == "Present" or burst.kind == "PresentZombie"
+		local kind = (burst.kind == "PeaMine" or burst.kind == "PotatoNut") and "PotatoMine" or burst.kind
+		local sequence = gift or kind == "Tanglekelp"
+		local index = sequence and math.min(4, 1 + math.floor(u * 4)) or 4
+		local look = facing_look(Clay.frame(kind, index, projection))
+		if look then
+			local x, y = burst.x, world.board:screen_y(burst.x, burst.y)
+			local size = self.plant_h
+			if projection then
+				x, y = projection:foot(burst.x, burst.y)
+				size = math.min(projection.cw, projection.ch)
+			end
+			draw_portrait(batch, look, x, y, sequence and size or size * (1 + 0.65 * math.sin(math.pi * u)))
+		end
+		::continue::
+	end
+end
+
 -- 僵尸按行、再按 x 排序：上排/靠左先画，保证遮挡关系正确。
 local function zombie_sort(a, b)
 	if a.row == b.row then
@@ -807,22 +941,73 @@ function Actors:draw_zombies(batch, world, projection)
 		local actor = self.zombies[zombie.id]
 		local board = world.board
 		local height = 0
-		if zombie.state ~= "die" and zombie.big_jump_height then
+		local descending = self.clay and zombie.kind == "BungiZombie" and zombie.bungi_timer and zombie.state ~= "die"
+		if descending then
+			height = Clay.bungi_height(board, zombie.bungi_timer)
+		elseif zombie.state ~= "die" and zombie.big_jump_height then
 			height = zombie.big_jump_height * board.ch / board:unity_row_height()
 		elseif zombie.state == "thrown" then
 			height = zombie.imp_height * board.ch / board:unity_row_height()
 		elseif zombie.state ~= "die" and zombie.squash_launch_height then
 			height = zombie.squash_launch_height * board.cw / 1.35
 		end
-		local x, foot = zombie.x, board:screen_y(zombie.x, board:zombie_shadow_y(zombie)) - height
-		if projection then x, foot = projection:foot(zombie.x, board:zombie_shadow_y(zombie), height) end
+		local x = zombie.x
+		local jumping = actor and actor.jump_start and zombie.state ~= "die" and world.time - actor.jump_start < 0.36
+		if jumping then
+			local t = (world.time - actor.jump_start) / 0.36
+			x = actor.jump_from + (x - actor.jump_from) * t
+			height = height + board.ch * 0.65 * 4 * t * (1 - t)
+		end
+		local foot = board:screen_y(x, board:zombie_shadow_y(zombie)) - height
+		if projection then x, foot = projection:foot(x, board:zombie_shadow_y(zombie), height) end
 		-- 飞行僵尸抬高一点，和地面单位拉开层次。
 		local zy = foot - (zombie.flying and 26 * self.cell_scale * (draw_scale or 1) or 0)
 		-- 竖版方向匹配美术（僵尸朝下）：受伤、掉臂、掉防具后仍然用方向图（见 facing_intact），
-		-- 只有死亡、机器、撑杆/跳起/被扔这类表达不了的形态才回退骨架。
+		-- 只有死亡、撑杆/跳起/被扔这类表达不了的形态才回退骨架。
 		local art = projection and facing_intact(zombie) and Facing.art(zombie.kind, "down") or nil
-		local drawn = false
-		if art then
+		local brightness = actor and actor.rig.brightness
+		local action, fallen, angle, scale, posed
+		if self.clay and (zombie.state == "die" or not zombie.charmed and not zombie.flip) then
+			local phase = ((actor and actor.rig.time or world.time) * 1.6) % 1
+			phase = Clay.bite_phase(zombie, phase)
+			posed = not jumping and Puppet.zombie(batch, actor, zombie, projection, x, zy,
+				self.zombie_h * (draw_scale or 1), brightness, phase)
+			if not posed and not (self.layered_idle and art and zombie.state ~= "attack" and zombie.state ~= "die") then
+				action, fallen = Clay.zombie(zombie, phase, projection, jumping)
+			end
+			if not fallen and (zombie.charmed or zombie.flip) then action = nil end
+			if actor and not jumping and not posed and action then angle, scale = Clay.gait(zombie, actor, projection, phase) end
+			if angle then
+				-- 保留掉臂和掉甲状态，步行期间不再每半步切回另一套立绘。
+				action = Clay.zombie(zombie, 0.25, projection, false)
+				if zombie.state == "walk" and not zombie.lose_hand and #actor.rig.data.parts == 2 and
+					(zombie.kind == "NormalZombie" or action == Clay.frame(zombie.kind, 1, projection)) then
+					local body = actor.rig.sprite[2]
+					action = art or (not projection and body and "p" .. body) or action
+				end
+			elseif action and descending then
+				local frame = Clay.bungi_frame(zombie.bungi_timer)
+				draw_rope(batch, x, zy, self.zombie_h * (draw_scale or 1), projection, frame)
+			elseif not posed and action and zombie.state == "walk" then
+				zy = zy - self.zombie_h * (draw_scale or 1) * 0.022 * math.sin(math.pi * phase) ^ 2
+			elseif action and zombie.lose_hand and zombie.state == "attack" then
+				local reach = self.zombie_h * (draw_scale or 1) * 0.05 * math.sin(math.pi * (phase + 0.25)) ^ 2
+				if projection then zy = zy + reach else x = x - reach end
+			end
+		end
+		local look = action and facing_look(action)
+		local drawn = posed
+		if not drawn and look then
+			local h = self.zombie_h * (draw_scale or 1)
+			if fallen then
+				-- 横卧按身长缩放，正面坐倒限制高度。落地后保留一次小幅回弹。
+				h = h * math.min(projection and 0.69 or 0.58, look.h / look.w)
+				local t = math.min(1, math.max(0, (1.3 - (zombie.die_timer or 0)) / 0.24))
+				zy = foot - h * (t < 0.6 and 0.48 * (1 - (t / 0.6)^2) or 0.07 * math.sin(math.pi * (t - 0.6) / 0.4))
+			end
+			draw_portrait(batch, look, x, zy, h, brightness, angle, scale)
+			drawn = true
+		elseif not drawn and art then
 			local set = Facing.layers(zombie.kind, "down")
 			local action_u
 			if actor and actor.rig then
@@ -838,12 +1023,12 @@ function Actors:draw_zombies(batch, world, projection)
 			if set then
 				drawn = facing_rig.draw(batch, set, art, x, zy,
 					self.zombie_h * (draw_scale or 1), world.time + (zombie.id % 13) * 0.19,
-					{ action_u = action_u, action_dir = 1 })
+					{ brightness = brightness, action_u = action_u, action_dir = 1 })
 			end
 			if not drawn then
 				local look = facing_look(art)
 				if look then
-					draw_portrait(batch, look, x, zy, self.zombie_h * (draw_scale or 1))
+					draw_portrait(batch, look, x, zy, self.zombie_h * (draw_scale or 1), brightness)
 					drawn = true
 				end
 			end
@@ -901,6 +1086,7 @@ function Actors:draw_projected(batch, world, projection, placeholder)
 			self:draw_zombies(batch, drawing, projection)
 		end
 	end
+	self:draw_bursts(batch, world, projection)
 	self.facing_placeholder = missing
 end
 
@@ -942,6 +1128,24 @@ function Actors:ghost(kind, zombie, height, facing)
 		self.ghosts[kind] = got
 	end
 	return got or nil
+end
+
+-- 图鉴展示独立的演示时钟，不创建战斗实体，也不推动种植预览的骨架。
+function Actors:draw_specimen(batch, kind, x, y, zombie, height, time)
+	if sprites.known("fx_joint_stem") then
+		local actor = self.specimen
+		if not actor or actor.entity.kind ~= kind then
+			actor = { entity = { kind = kind, id = 1, state = "walk" } }
+			self.specimen = actor
+		end
+		if zombie then
+			actor.stride = (time/.94) % 1
+			if Puppet.zombie(batch, actor, actor.entity, false, x, y, height, nil, actor.stride) then return true end
+		elseif Puppet.plant(batch, actor, actor.entity, time, false, x, y, height) then
+			return true
+		end
+	end
+	return self:draw_ghost(batch, kind, x, y, zombie, height)
 end
 
 function Actors:draw_ghost(batch, kind, x, y, zombie, height, facing)

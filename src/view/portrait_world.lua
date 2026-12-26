@@ -3,6 +3,8 @@ local theme = require "src.ui.theme"
 local sprites = require "src.view.sprites"
 local pq_stream = require "src.view.pq_stream"
 local sun_art = require "src.view.sun"
+local ClayFX = require "src.view.clay_fx"
+local Coin = require "src.view.coin"
 local FogArt = require "src.view.fog"
 local Rules = require "src.battle.rules"
 local Scenes = require "src.core.scenes"
@@ -143,14 +145,19 @@ function WorldView:ground(batch)
 	end
 	for _, feature in pairs(world.features) do
 		local col, row = feature.col, feature.row
-		if feature.kind == "grave" then
+		if feature.kind == "grave" or feature.kind == "crater" then
 			local x, y = p:foot(b:col_center(col), b:row_bottom(row))
-			y = y - p.ch * 0.12
-			self.grave:draw(batch, x - self.grave.w / 2, y - self.grave.h)
-			self.grave_base:draw(batch, x - self.grave_base.w / 2, y - self.grave_base.h)
-		elseif feature.kind == "crater" then
-			local x, y = p:cell_rect(col, row)
-			self.crater:draw(batch, x + p.cw * 0.14, y + p.ch * 0.45)
+			local actors = self.scene.actors
+			if not (actors and actors.clay and actors:draw_clay_feature(batch, world, feature, x, y, p.cw, p.ch)) then
+				if feature.kind == "grave" then
+					y = y - p.ch * 0.12
+					self.grave:draw(batch, x - self.grave.w / 2, y - self.grave.h)
+					self.grave_base:draw(batch, x - self.grave_base.w / 2, y - self.grave_base.h)
+				else
+					local left, top = p:cell_rect(col, row)
+					self.crater:draw(batch, left + p.cw * 0.14, top + p.ch * 0.45)
+				end
+			end
 		elseif feature.kind == "ice" then
 			local previous = world:feature_at(col - 1, row)
 			if not previous or previous.kind ~= "ice" then
@@ -192,27 +199,37 @@ end
 function WorldView:projectiles(batch)
 	local world, p, b, scene = self.scene.world, self.p, self.p.board, self.scene
 	for _, shot in ipairs(world.projectiles) do
-		local ground = b:row_bottom(shot.row)
-		local x, y = p:elevated(shot.x, ground, ground - shot.y)
-		local name = shot.art or self.assets.projectiles[shot.kind] or self.assets.projectiles.pea
+		local x, y
+		if shot.row then
+			local ground = b:row_bottom(shot.row)
+			x, y = p:elevated(shot.x, ground, ground - shot.y)
+		else
+			-- 豌豆雷的环形散射沿地面跨行，没有固定路线或抛物高度。
+			x, y = p:surface_point(shot.x, shot.y)
+		end
+		local name, size, angle = ClayFX.projectile(self.assets, shot, true)
 		if shot.kind == "sun_pea" then
 			sun_art.draw(batch, x, y, 26)
-		elseif shot.kind == "cherry" then
+		elseif shot.kind == "cherry" and not self.assets.clay then
 			scene.bullet_cherry:draw(batch, x - 11, y - 11)
 		elseif shot.kind == "trident" then
-			batch:layer(1, (shot.angle or math.pi) - math.pi / 2, x, y)
-			scene.trident_shaft:draw(batch, -28, -2.5)
-			for prong = -1, 1 do scene.trident_prong:draw(batch, 11, prong * 6 - 2) end
-			batch:layer()
-		elseif not icon(batch, name, x, y, shot.kind == "zpea" and 30 or 26,
-			shot.kind == "cactus" and -math.pi / 2 or nil) then
+			local direction = (shot.angle or math.pi) - math.pi / 2
+			if not self.assets.clay or not icon(batch, self.assets.equipment.trident, x, y, 64, direction) then
+				batch:layer(1, direction, x, y)
+				scene.trident_shaft:draw(batch, -28, -2.5)
+				for prong = -1, 1 do scene.trident_prong:draw(batch, 11, prong * 6 - 2) end
+				batch:layer()
+			end
+		elseif not icon(batch, name, x, y, size, angle) then
 			batch:add(shot.kind == "snow" and scene.bullet_snow or scene.bullet_pea, x - 10, y - 10)
 		end
 	end
 	for _, bomb in ipairs(world.kirov_bombs) do
 		local height = b:physics_y(bomb.x, b:row_bottom(bomb.row)) - bomb.y
 		local x, y = p:elevated(bomb.x, b:row_bottom(bomb.row), height)
-		scene.kirov_bomb:draw(batch, x - 16, y - 13)
+		if not self.assets.clay or not icon(batch, self.assets.equipment.bomb, x, y, 38) then
+			scene.kirov_bomb:draw(batch, x - 16, y - 13)
+		end
 	end
 	for _, ball in ipairs(world.rolling_balls) do
 		if ball.life > 0 then
@@ -237,6 +254,7 @@ function WorldView:effects(batch)
 		local ground = effect.ground_y or b:row_bottom(math.max(1, math.min(b.rows, math.ceil((effect.y - b.top) / b.ch))))
 		local height = ground - effect.y + b:slope_offset(effect.x)
 		local x, y = p:elevated(effect.x, ground, height)
+		if effect.surface then x, y = p:surface_point(effect.x, effect.y - b:slope_offset(effect.x)) end
 		local age = effect.t / effect.life
 		if effect.kind == "lantern_laser" then
 			local tx, ty = p:elevated(effect.end_x, ground, height)
@@ -250,13 +268,14 @@ function WorldView:effects(batch)
 			icon(batch, art[index], x, y, effect.cfg.size * (1 - age) * self.unit)
 		else
 			local frames = self.assets.effects[effect.kind]
-			if frames then
+			if frames and age >= 0 then
 				local name = frames[math.min(#frames, math.floor(age * #frames) + 1)]
 				local w, h = sprites.size(name)
 				local scale = (effect.scale or 1) * self.unit
 				if effect.kind == "muzzle" then scale = scale * (1 - 0.45 * age)
 				elseif effect.kind == "explode" then scale = scale * (1 + 0.8 * age) end
-				icon(batch, name, x, y, math.max(w, h) * scale)
+				icon(batch, name, x, y, math.max(w, h) * scale,
+					self.assets.clay and effect.kind == "muzzle" and -math.pi / 2 or nil)
 			end
 		end
 	end
@@ -277,7 +296,7 @@ function WorldView:equipment_position(part)
 end
 
 function WorldView:equipment_icon(batch, part, x, y)
-	if part.kind == "fertilizer" then
+	if part.kind == "fertilizer" and not self.assets.equipment.fertilizer then
 		self.fertilizer:draw(batch, x - 56, y - 26)
 		text.draw(batch, 8, i18n.t "battle.fertilizer", x - 56, y - 26, 112, 52, theme.colors.text_ink)
 	else icon(batch, self.assets.equipment[part.kind], x, y, 72) end
@@ -326,7 +345,7 @@ function WorldView:statuses(batch)
 				icon(batch, self.assets.projectiles.butter, x, y - self.zh * 0.76, 34)
 			end
 		end
-		if zombie.bungi_col and zombie.state ~= "die" then icon(batch, "p16676", x, y - p.ch * 0.45, 64) end
+		if zombie.bungi_col and zombie.state ~= "die" then icon(batch, self.assets.equipment.target or "p16676", x, y - p.ch * 0.45, 64) end
 	end
 	for _, plant in ipairs(world.plants) do
 		if plant.wet_until then
@@ -398,8 +417,10 @@ function WorldView:suns(batch, screen_space)
 		if in_screen == (screen_space == true) then
 			local x, y = self:sun_position(sun)
 			if sun.coin then
-				self.coin:draw(batch, x - 36, y - 24)
-				text.draw(batch, 8, tostring(sun.value), x - 36, y - 24, 72, 48, theme.colors.text_ink)
+				if not (self.assets.clay and Coin.draw(batch, sun, self.scene.world.time, x, y)) then
+					self.coin:draw(batch, x - 36, y - 24)
+					text.draw(batch, 8, tostring(sun.value), x - 36, y - 24, 72, 48, theme.colors.text_ink)
+				end
 			else
 				local scale = sun.auto_scale and sun.auto_scale / Rules.adventure_sun.scales[Rules.sky_sun_value] or 1
 				if not sun_art.draw(batch, x, y, 76 * scale) then batch:add(self.scene.sun_bg, x - 26, y - 26) end

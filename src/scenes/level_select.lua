@@ -2,6 +2,7 @@
 local text = require "src.ui.text"
 local Button = require "src.ui.button"
 local theme = require "src.ui.theme"
+local clay = require "src.ui.clay"
 local audio = require "src.audio.audio"
 local Catalog = require "src.data.catalog"
 local Challenges = require "src.data.challenges"
@@ -16,6 +17,11 @@ local COLS = 4
 local CARD_W, CARD_H = 415, 222
 local GRID_X, GRID_Y = 90, 252
 local GAP_X, GAP_Y = 24, 24
+
+local highlights = {
+	[1034] = "SnowPeaShooter", [1021] = "PuffNut", [1288] = "TorchWood", [1172] = "FumeShroom",
+	[1313] = "KelpNut", [1203] = "Bamboo", [1206] = "NutUmbrella", [1369] = "CabbageFume",
+}
 
 local TABS = {
 	{ kind = "level", label = "levels.tab.plants" },
@@ -37,19 +43,19 @@ function M:enter(app, params)
 	self.backdrop = theme.backdrop()
 	self.header = theme.header()
 	self.logo = theme.logo(64, 44)
-	self.band = theme.full_width_band(88, c.lime)
+	self.band = theme.full_width_band(88, 0xffedbd76)
 	self.band_edge = theme.full_width_band(3, c.ink)
 	self.panels = {}
 	for i, list in ipairs(self.lists) do
 		local rows = math.max(1, math.ceil(#list / COLS))
-		self.panels[i] = theme.card(48, 208, 1824, 88 + rows * (CARD_H + GAP_Y) - GAP_Y)
+		self.panels[i] = clay.panel(48, 208, 1824, 88 + rows * (CARD_H + GAP_Y) - GAP_Y)
 	end
 	local card_r = theme.RADIUS.card_sm
 	self.card_shadow = theme.chunk(CARD_W + 4, CARD_H + 4, 0x2e000000, card_r + 2)
 	self.card_hover = theme.chunk(CARD_W + 14, CARD_H + 14, c.lime, card_r + 7)
 	self.card_rim = theme.chunk(CARD_W + 6, CARD_H + 6, c.ink, card_r + 3)
-	self.card_bg = theme.chunk(CARD_W, CARD_H, c.mint_hi, card_r)
-	self.card_done = theme.chunk(CARD_W, CARD_H, c.mint, card_r)
+	self.card_bg = clay.tile(CARD_W, CARD_H, "cream", card_r)
+	self.card_done = clay.tile(CARD_W, CARD_H, "leaf", card_r)
 	self.pill_rim = theme.chunk(102, 34, c.ink, 17)
 	self.pill = theme.pill(96, 28, c.yellow)
 
@@ -111,6 +117,7 @@ function M:relayout(app)
 		self.buttons[4]:set_bounds(724, 28, 124, 112)
 		if self.buttons[5] then self.buttons[5]:set_bounds(48, 1320, 792, 120) end
 	end
+	clay.menu(self, app.canvas and app.canvas.dh)
 end
 
 function M:visible()
@@ -232,6 +239,8 @@ function M:frame(app, t)
 		text.draw(batch, 8, i18n.t(goal_key), x + 20, y + 79, CARD_W - 40, 76, c.text_ink, "l")
 		text.draw(batch, 2, i18n.scene_label(stage.sceneKey, scene_label),
 			x + 20, y + 171, CARD_W - 160, 30, c.text_dim, "l")
+		local icon = highlights[stage.id] or ((Catalog.stage_detail(stage.id) or {}).izZombies or {})[1]
+		if icon then clay.icon(batch, icon, CARD_W - (done and 150 or 48), 180, 62) end
 		if done then
 			self.pill_rim:draw(batch, x + CARD_W - 117, y + 170)
 			self.pill:draw(batch, x + CARD_W - 114, y + 173)

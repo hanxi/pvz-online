@@ -22,6 +22,9 @@ local Day = require "src.modes.day"
 local Adventure = require "src.modes.adventure"
 local God = require "src.modes.god"
 local Actors = require "src.view.actors"
+local ClayFX = require "src.view.clay_fx"
+local Coin = require "src.view.coin"
+local ClayActions = require "src.view.clay_actions"
 local Hud = require "src.ui.hud"
 local assets = require "src.boot.assets"
 local sun_art = require "src.view.sun"
@@ -247,15 +250,21 @@ local function ap_producers(world)
 end
 
 -- 两种呈现共用正式美术映射，弹种/效果升级时不用维护两份名单。
+local default_art = {
+	projectiles = PROJ_ART, effects = FX_FRAMES, bursts = HIT_BURST, equipment = EQUIPMENT_ART,
+	rolling = ROLLING_ART, poles = POLE_DROP_PIECES, anchors = ART_ANCHOR,
+	art_scale = ART_SCALE, mower = MOWER_ART, cleaner = POOL_CLEANER_ART, intro = INTRO_TEXT,
+}
+local clay_art = ClayFX.new(default_art)
+
 function M:visual_assets()
-	return { projectiles = PROJ_ART, effects = FX_FRAMES, equipment = EQUIPMENT_ART,
-		rolling = ROLLING_ART, poles = POLE_DROP_PIECES, anchors = ART_ANCHOR,
-		art_scale = ART_SCALE, mower = MOWER_ART, cleaner = POOL_CLEANER_ART, intro = INTRO_TEXT }
+	return self.combat_art or default_art
 end
 
 -- 资源门控（Web 边玩边下）：先把本关要用的图集包 + 骨架 lua 等到本地再建 World。
 -- App:activate 在 enter 之前调用；native / PVZ_STREAM=0 下返回 nil，行为不变。
 function M:preload(params)
+	if params and params.clay then return assets.level_need(nil, require("src.modes.clay").level()) end
 	if params and params.portrait_demo then return assets.level_need(nil, Day.portrait_demo()) end
 	local difficulty = tonumber(os.getenv("PVZ_DIFFICULTY"))
 	if params and params.god then
@@ -282,6 +291,7 @@ function M:preload(params)
 end
 
 function M:restart(app)
+	if self.clay then return app:switch("battle", { clay = true }) end
 	if self.portrait_demo then return app:switch("battle", { portrait_demo = true }) end
 	app:switch("battle", self.god_params and { god = self.god_params }
 		or self.adventure_params or { stage_id = self.stage_id, almanac_return = self.almanac_return })
@@ -359,10 +369,12 @@ local function make_pause_buttons(self, app)
 end
 
 function M:enter(app, params)
+	self.clay = params and params.clay
+	if self.clay then self.level = require("src.modes.clay").level() end
 	self.portrait_demo = params and params.portrait_demo == true
 	if self.portrait_demo then self.level = Day.portrait_demo() end
 	-- 选关和图鉴传入 stage_id，调试和验收也可以用环境变量指定。
-	self.stage_id = (params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "") or nil
+	self.stage_id = not self.clay and ((params and params.stage_id) or tonumber(os.getenv("PVZ_STAGE") or "")) or nil
 	self.almanac_return = params and params.almanac_return
 	self.adventure_stage = params and params.adventure_stage
 	self.god_params = params and params.god
@@ -407,7 +419,10 @@ function M:enter(app, params)
 	self.level.auto_sun = (not self.match) and (Save.get("auto_sun", false) and true or false) or false
 	self.board = self.level.board or require("src.core.board").legacy()
 	self.scene = Scenes.get(self.level.sceneKey)
+	-- 黏土包没有旧投手骨架的弹丸部件，两个视角都按当前图集选取整套资源。
+	self.combat_art = sprites.known("fx_clay_shots_cabbage") and clay_art or default_art
 	self.world = World.new(self.level)
+	if self.clay then require("src.modes.clay").populate(self.world) end
 	self.grave_rise_clips = nil
 	if has_clip and self.level.grave_rise then
 		self.grave_rise_clips = {}
@@ -494,6 +509,7 @@ function M:enter(app, params)
 	self.dbg_timer = 0
 	self.result_buttons = nil
 	self.rewarded = false
+	self.hammer_impact = nil
 	self.fx = {}          -- 枪口/命中/爆炸的短命特效
 	self.pole_drops = {}  -- 撑杆落地丢杆：躺在草坪上的断杆，0.1 秒后消失
 	self.fx_art = {}
@@ -502,7 +518,7 @@ function M:enter(app, params)
 	self.sun_shown = self.world.sun   -- HUD 数字：飞行落地后再追上真实值
 	self.dirt = {}        -- 种植破土甩出的土块（抛物落地）
 	self.intro_t = 0
-	self.intro_active = not (self.autoplay or os.getenv("PVZ_SKIP_INTRO")
+	self.intro_active = not (self.clay or self.autoplay or os.getenv("PVZ_SKIP_INTRO")
 		or os.getenv("PVZ_NO_INTRO"))
 
 	self.bg = quad.quad(config.design.w, config.design.h, config.colors.bg)
@@ -517,7 +533,8 @@ function M:enter(app, params)
 	local px, py = panel_pos()
 	self.panel = theme.card(px, py, PANEL_W, PANEL_H)
 	if self.world.god then
-		self.god_panel = theme.card(1280, 142, 560, 148, 0xcc3a1b0c, 18)
+		-- 放在卡槽与工具之间，避开第一行经过的僵尸。
+		self.god_panel = theme.card(963, 4, 420, 136, 0xffffdf9e, 18)
 	end
 
 	-- 铲子/手套光标：正式切片由 battle_00 预载保证；缺图就是资源事故，不再画自绘替代品。
@@ -952,12 +969,16 @@ local function draw_ground_features(self, batch, world)
 	local board = self.board
 	for _, feature in pairs(world.features) do
 		local col, row = feature.col, feature.row
-		if feature.kind == "grave" then
+		if feature.kind == "grave" or feature.kind == "crater" then
 			local x = board:col_center(col)
-			local bottom = board:screen_y(x, board:row_bottom(row)) - board.ch * 0.12
-			local stone, base = self.grave_stone, self.grave_base
-			stone:draw(batch, x - stone.w * 0.5, bottom - stone.h)
-			base:draw(batch, x - base.w * 0.5, bottom - base.h)
+			local bottom = board:screen_y(x, board:row_bottom(row))
+			if not self.actors:draw_clay_feature(batch, world, feature, x, bottom, board.cw, board.ch)
+				and feature.kind == "grave" then
+				bottom = bottom - board.ch * 0.12
+				local stone, base = self.grave_stone, self.grave_base
+				stone:draw(batch, x - stone.w * 0.5, bottom - stone.h)
+				base:draw(batch, x - base.w * 0.5, bottom - base.h)
+			end
 		elseif feature.kind == "ice" then
 			local previous = world:feature_at(col - 1, row)
 			if not previous or previous.kind ~= "ice" then
@@ -1027,7 +1048,7 @@ local function mower_advance(slot, mower, dt)
 	local states = slot.state
 	local want
 	if mower.used and mower.active then
-		local starting = states.start and (r.state ~= states.start
+		local starting = states.start and r.state ~= states.move and (r.state ~= states.start
 			or r.time < r:clip_length() - 0.001)
 		want = starting and states.start or states.move
 	else
@@ -1111,15 +1132,30 @@ function M:draw_projected_mowers(batch, projection)
 	end
 end
 
+local function draw_rolling_sprite(batch, name, x, y, size, angle)
+	local id = sprites.get(name)
+	local w, h = sprites.size(name)
+	if id and w > 0 and h > 0 then
+		local scale = size / math.max(w, h)
+		batch:layer(scale, angle or 0, x, y)
+		batch:add(id, -w / 2, -h / 2)
+		batch:layer()
+		return true
+	end
+end
+
 local function draw_projectiles(self, batch, world)
+	local art = self:visual_assets()
 	local board = world.board
 	for _, bomb in ipairs(world.kirov_bombs) do
 		local y = board:screen_y(bomb.x, bomb.y - board:physics_y(bomb.x, 0))
-		self.kirov_bomb:draw(batch, bomb.x - 16, y - 13)
+		if not art.clay or not draw_rolling_sprite(batch, art.equipment.bomb, bomb.x, y, 38) then
+			self.kirov_bomb:draw(batch, bomb.x - 16, y - 13)
+		end
 	end
 	for _, p in ipairs(world.projectiles) do
 		local y = world.board:screen_y(p.x, p.y)
-		if p.kind == "cherry" then
+		if p.kind == "cherry" and not art.clay then
 			self.bullet_cherry:draw(batch, p.x - 11, y - 11)
 			goto next_projectile
 		elseif p.kind == "sun_pea" then
@@ -1130,6 +1166,9 @@ local function draw_projectiles(self, batch, world)
 			end
 			goto next_projectile
 		elseif p.kind == "trident" then
+			if art.clay and draw_rolling_sprite(batch, art.equipment.trident, p.x, y, 64, p.angle or math.pi) then
+				goto next_projectile
+			end
 			batch:layer(1, p.angle or math.pi, p.x, y)
 			self.trident_shaft:draw(batch, -28, -2.5)
 			for prong = -1, 1 do
@@ -1138,16 +1177,10 @@ local function draw_projectiles(self, batch, world)
 			batch:layer()
 			goto next_projectile
 		end
-		local name = p.art or PROJ_ART[p.kind] or PROJ_ART.pea
-		local icon = sprites.get(name)
-		local iw, ih = sprites.size(name)
-		if icon and iw > 0 and ih > 0 then
-			-- 飞行中的轻微缩放呼吸：豌豆不是完全静止的贴图，射出去能看出在飞。
-			local base = p.kind == "zpea" and 30 or 26
-			local s = (base / math.max(iw, ih)) * (1 + 0.06 * math.sin(p.x * 0.11 + p.row))
-			batch:layer(s, p.x - iw * s / 2, y - ih * s / 2)
-			batch:add(icon, 0, 0)
-			batch:layer()
+		local name, base, angle = ClayFX.projectile(art, p, false)
+		local size = base * (1 + 0.06 * math.sin(p.x * 0.11 + (p.row or 0)))
+		if draw_rolling_sprite(batch, name, p.x, y, size, angle) then
+			goto next_projectile
 		elseif p.kind == "snow" then
 			batch:add(self.bullet_snow, p.x - 10, y - 10)
 			batch:add(self.bullet_glow_snow, p.x - 5, y - 5)
@@ -1159,44 +1192,34 @@ local function draw_projectiles(self, batch, world)
 	end
 end
 
-local function draw_rolling_sprite(batch, name, x, y, size, angle)
-	local id = sprites.get(name)
-	local w, h = sprites.size(name)
-	if id and w > 0 and h > 0 then
-		local scale = size / math.max(w, h)
-		batch:layer(scale, angle or 0, x, y)
-		batch:add(id, -w / 2, -h / 2)
-		batch:layer()
-	end
-end
-
-local function draw_rolling_balls(batch, world)
+local function draw_rolling_balls(self, batch, world)
 	local board = world.board
 	for _, ball in ipairs(world.rolling_balls) do
 		if ball.life > 0 then
 			local radius = board.cw * 0.32
 			local y = board:screen_y(ball.x, ball.y - board.ch * 0.45)
-			draw_rolling_sprite(batch, ROLLING_ART[ball.kind], ball.x, y, radius * 2, ball.x / radius)
+			draw_rolling_sprite(batch, self:visual_assets().rolling[ball.kind], ball.x, y, radius * 2, ball.x / radius)
 		end
 	end
 end
 
 local fertilizer_marker
-local function draw_equipment_item(batch, kind, x, y)
-	if kind == "fertilizer" then
+local function draw_equipment_item(self, batch, kind, x, y)
+	local gear = self:visual_assets().equipment
+	if kind == "fertilizer" and not gear.fertilizer then
 		local c = theme.colors
 		fertilizer_marker = fertilizer_marker or theme.pill(94, 30, c.cream)
 		fertilizer_marker:draw(batch, x - 47, y - 15)
 		text.draw(batch, 2, i18n.t "battle.fertilizer", x - 47, y - 15, 94, 30, c.text_ink)
 	else
-		draw_rolling_sprite(batch, EQUIPMENT_ART[kind], x, y, 58)
+		draw_rolling_sprite(batch, gear[kind], x, y, 58)
 	end
 end
 
-local function draw_equipment(batch, world)
+local function draw_equipment(self, batch, world)
 	for _, part in ipairs(world.equipment) do
 		if not part.held_by and (part.kind == "fertilizer" or part.life >= 4 or math.floor(part.life * 6) % 2 == 0) then
-			draw_equipment_item(batch, part.kind, part.x, world.board:screen_y(part.x, part.y))
+			draw_equipment_item(self, batch, part.kind, part.x, world.board:screen_y(part.x, part.y))
 		end
 	end
 end
@@ -1213,11 +1236,13 @@ local function draw_suns(self, batch, world)
 	for _, sun in ipairs(world.suns) do
 		local y = world.board:screen_y(sun.x, sun.y)
 		if sun.coin and self.coin_marker then
-			local scale = sun.auto_scale and sun.auto_scale / Rules.adventure_coin.base_scale or 1
-			batch:layer(scale, sun.x - 31 * scale, y - 17 * scale)
-			self.coin_marker:draw(batch, 0, 0)
-			text.draw(batch, 2, tostring(sun.value), 0, 0, 62, 34, theme.colors.text_ink)
-			batch:layer()
+			if not (self:visual_assets().clay and Coin.draw(batch, sun, world.time, sun.x, y)) then
+				local scale = sun.auto_scale and sun.auto_scale / Rules.adventure_coin.base_scale or 1
+				batch:layer(scale, sun.x - 31 * scale, y - 17 * scale)
+				self.coin_marker:draw(batch, 0, 0)
+				text.draw(batch, 2, tostring(sun.value), 0, 0, 62, 34, theme.colors.text_ink)
+				batch:layer()
+			end
 		else
 			local scale = sun.auto_scale and sun.auto_scale / Rules.adventure_sun.scales[Rules.sky_sun_value] or 1
 			-- 三层星芒太阳；图集本帧还没到时退回一个黄圆。
@@ -1279,26 +1304,67 @@ local function draw_tool_cursor(self, batch, sprite, offset_y)
 	batch:layer()
 end
 
+-- 以握把为轴，锤面在命中帧贴住输入点。两种布局共用逻辑时钟和回弹。
+function M:draw_hammer(batch, projection, mx, my)
+	local w = self.world
+	if not self.hud.hammer_icon or w.state ~= "playing" then return end
+	local strike, hit = w.hammer_strike, self.hammer_impact
+	local x, y, angle
+	if strike or hit and w.time - hit.time < 0.16 then
+		local target = strike or hit
+		if projection then
+			x, y = projection:surface_point(target.x, target.y)
+		else
+			x, y = target.x, self.board:screen_y(target.x, target.y)
+		end
+		if strike then
+			local u = math.max(0, math.min(1, 1 - (strike.at - w.time) / Rules.hammer.windup))
+			angle = 0.18 - (math.pi / 2 + 0.18) * u * u
+		else
+			local u = math.max(0, (w.time - hit.time) / 0.16)
+			angle = -math.pi / 2 + 0.48 * math.sin(math.pi * u / 2)
+		end
+	elseif self.tool == "hammer" and mx and my then
+		if projection then
+			if not projection:cell_at(mx, my) then return end
+		elseif not self.board:screen_cell_at(mx, my) then return end
+		x, y, angle = mx, my, -0.48
+	else
+		return
+	end
+	local id = sprites.get(self.hud.hammer_icon)
+	if not id then return end
+	local width, height = sprites.size(self.hud.hammer_icon)
+	local s = (projection and 88 or 108) / height
+	batch:layer(s, angle, x + height * 0.65 * s, y - width * 0.5 * s)
+	batch:add(id, -width / 2, -height * 0.88)
+	batch:layer()
+end
+
 local function draw_tool_cursor_screen(self, batch)
+	self:draw_hammer(batch, nil, self.mx, self.my)
 	local strike = self.world.hammer_strike
 	if strike and self.world.state == "playing" then
 		self.hammer_marker:draw(batch, strike.x - 14, self.board:screen_y(strike.x, strike.y) - 14)
 	end
 	local part = held_equipment(self)
 	if part then
-		draw_equipment_item(batch, part.kind, self.mx, self.my)
+		draw_equipment_item(self, batch, part.kind, self.mx, self.my)
 	elseif self.tool == "shovel" then
 		draw_tool_cursor(self, batch, "fx_shovel", 16)
 	elseif self.tool == "glove" then
 		draw_tool_cursor(self, batch, "fx_glove", 0)
+	elseif self.tool == "gold_coffee" and self.hud.coffee_icon then
+		draw_tool_cursor(self, batch, self.hud.coffee_icon, 0)
 	elseif self.tool == "hammer" and self.board:screen_cell_at(self.mx, self.my) then
 		self.hammer_marker:draw(batch, self.mx - 14, self.my - 14)
 	end
 end
 
 local function draw_zombie_status(self, batch, world)
-	local butter = sprites.get(PROJ_ART.butter)
-	local target = sprites.get("p16676")
+	local art = self:visual_assets()
+	local butter = sprites.get(art.projectiles.butter)
+	local target = sprites.get(art.equipment.target or "p16676")
 	for _, z in ipairs(world.zombies) do
 		if z.state ~= "die" then
 			local y = self.board:screen_y(z.x, z.y) - (z.flying and 26 * self.actors.cell_scale or 0)
@@ -1314,7 +1380,7 @@ local function draw_zombie_status(self, batch, world)
 				self.heat_aura:draw(batch, z.x - self.cold_w / 2, y - self.cold_h)
 			end
 			if butter and (z.butter_timer or 0) > 1e-9 then
-				local w, h = sprites.size(PROJ_ART.butter)
+				local w, h = sprites.size(art.projectiles.butter)
 				local scale = w > 0 and 34 / w or 1
 				batch:layer(scale, z.x - w * scale / 2, y - self.actors.zombie_h * 0.76 - h * scale / 2)
 				batch:add(butter, 0, 0)
@@ -1323,19 +1389,24 @@ local function draw_zombie_status(self, batch, world)
 		end
 		if target and z.bungi_col and z.state ~= "die" then
 			local y = self.board:screen_y(z.x, z.y) - self.board.ch * 0.45
-			batch:layer(1.6, z.x - 20, y - 21)
-			batch:add(target, 0, 0)
-			batch:layer()
+			if art.clay then
+				draw_rolling_sprite(batch, art.equipment.target, z.x, y, 64)
+			else
+				batch:layer(1.6, z.x - 20, y - 21)
+				batch:add(target, 0, 0)
+				batch:layer()
+			end
 		end
 	end
 end
 
 local function draw_ladders(self, batch, world)
-	local art = sprites.get(LADDER_ART)
+	local ladder = self:visual_assets().equipment.ladder
+	local art = sprites.get(ladder)
 	if not art then
 		return
 	end
-	local w, h = sprites.size(LADDER_ART)
+	local w, h = sprites.size(ladder)
 	if h == 0 then
 		return
 	end
@@ -1463,12 +1534,12 @@ local function fx_ground(self, y, row)
 end
 
 -- 短命特效：一帧一帧推，播完就删。
-function M:spawn_fx(kind, x, y, scale, life, row)
-	if not FX_FRAMES[kind] then
+function M:spawn_fx(kind, x, y, scale, life, row, delay)
+	if not self:visual_assets().effects[kind] then
 		return
 	end
 	self.fx[#self.fx + 1] = {
-		kind = kind, x = x, y = self.board:screen_y(x, y), ground_y = fx_ground(self, y, row), t = 0,
+		kind = kind, x = x, y = self.board:screen_y(x, y), ground_y = fx_ground(self, y, row), t = -(delay or 0),
 		life = life or (kind == "muzzle" and 0.12 or 0.28),
 		scale = scale or 1,
 	}
@@ -1482,7 +1553,7 @@ end
 
 -- 按 HIT_BURST 的粒子参数模拟一次命中：N 颗各自从半径 15px 球面飞散、受重力、末尾缩没。
 function M:spawn_hit_burst(kind, x, y, row)
-	local cfg = HIT_BURST[kind] or HIT_BURST.pea
+	local cfg = self:visual_assets().bursts[kind] or HIT_BURST.pea
 	local sy = self.board:screen_y(x, y)
 	self.fx_seq = (self.fx_seq or 0) + 1
 	local seq = self.fx_seq
@@ -1530,7 +1601,9 @@ local function update_fx(self, dt)
 	for i = #self.fx, 1, -1 do
 		local e = self.fx[i]
 		e.t = e.t + dt
-		if e.kind == "hit_burst" then
+		if e.radial then
+			ClayFX.expand(e, self.board)
+		elseif e.kind == "hit_burst" then
 			e.x = e.x + e.vx * dt
 			e.vy = e.vy + HIT_BURST_GRAVITY * dt
 			e.y = e.y + e.vy * dt
@@ -1545,7 +1618,7 @@ end
 local function draw_pole_drops(self, batch)
 	local unit = self.board.cw * 1.25 / 1.35
 	for _, d in ipairs(self.pole_drops) do
-		for _, piece in ipairs(POLE_DROP_PIECES) do
+		for _, piece in ipairs(self:visual_assets().poles) do
 			local id = fx_art(self, piece.art)
 			if id then
 				local w, h = sprites.size(piece.art)
@@ -1559,7 +1632,7 @@ end
 
 local function draw_fx(self, batch)
 	for _, e in ipairs(self.fx) do
-		local frames = FX_FRAMES[e.kind]
+		local frames = self:visual_assets().effects[e.kind]
 		if e.kind == "lantern_laser" then
 			local scale = (e.end_x - e.x) / self.lantern_beam.w
 			if scale > 0 then
@@ -1567,7 +1640,7 @@ local function draw_fx(self, batch)
 				self.lantern_beam:draw(batch, 0, -self.lantern_beam.h / 2)
 				batch:layer()
 			end
-		elseif frames then
+		elseif frames and e.t >= 0 then
 			local u = e.t / e.life
 			local idx = math.min(#frames, math.floor(u * #frames) + 1)
 			local name = frames[idx]
@@ -1680,6 +1753,21 @@ end
 
 -- 子弹命中/枪口火光/爆炸都由 World 的事件驱动，不靠逐帧轮询。
 function M:fx_from_event(ev)
+	if ev.type == "bungi_exit" and self.actors and self.actors.clay then
+		self.actors:clay_burst(ev, self.world.time)
+		return
+	end
+	if self.actors and self.actors.clay and ev.type == "summon" and ev.kind == "PresentZombie" then
+		self.actors:clay_burst({ kind = ev.kind, x = ev.x, y = self.board:row_bottom(ev.row) }, self.world.time)
+	end
+	if self.actors and self.actors.clay and ((ev.type == "instant" and ev.kind == "CherryBomb")
+		or (ev.type == "pull" and ev.kind == "Tanglekelp")
+		or (ev.type == "squash" and ClayActions.lunges[ev.kind])
+		or ev.type == "gift_open" or (ev.type == "mine" and (ev.kind == "PotatoMine"
+			or ev.kind == "PeaMine" or ev.kind == "PotatoNut"))) then
+		self.actors:clay_burst(ev, self.world.time)
+		return
+	end
 	if ev.type == "plant_crushed" then
 		self.actors:add_crushed(ev)
 	elseif ev.type == "god_plane" then
@@ -1711,8 +1799,17 @@ function M:fx_from_event(ev)
 			ev.y or self.board.top - self.board.ch * 2, 1.4, 0.35)
 	elseif ev.type == "god_finish" then
 		if ev.outcome == "win" then toast(self, ("胜利！获得 %d 诸神币"):format(ev.coins or 0)) end
+	elseif ev.type == "gloom_pulse" and self:visual_assets().clay then
+		ClayFX.gloom(self, ev)
 	elseif ev.type == "shoot" then
-		self:spawn_fx("muzzle", ev.x, ev.y, 1.0, nil, ev.row)
+		local def = Rules.plants[ev.kind]
+		if self:visual_assets().clay and ev.fume_end then
+			ClayFX.fume(self, ev, def and def.aoe)
+		elseif self:visual_assets().clay and (ClayFX.spore_source(ev.kind) or def and def.projectile == "fume") then
+			self:spawn_fx("spore", ev.x, ev.y, 0.85, 0.26, ev.row)
+		else
+			self:spawn_fx("muzzle", ev.x, ev.y, 1.0, nil, ev.row)
+		end
 	elseif ev.type == "lantern_laser" then
 		self.fx[#self.fx + 1] = {
 			kind = "lantern_laser", x = ev.x, y = self.board:screen_y(ev.x, ev.y), end_x = ev.end_x,
@@ -1720,14 +1817,20 @@ function M:fx_from_event(ev)
 			t = 0, life = 0.3,
 		}
 	elseif ev.type == "hit" then
-		if FX_FRAMES[ev.kind] then
-			self:spawn_fx(ev.kind, ev.x, ev.y, 1.0, 0.3)
+		if self:visual_assets().effects[ev.kind] then
+			self:spawn_fx(ev.kind, ev.x, ev.y, 1.0, 0.3, ev.row)
 		else
 			-- 弹道命中走 APK 的 *Splat 粒子（见表头）；缺专用粒子时回退豌豆飞溅。
-			self:spawn_hit_burst(ev.kind, ev.x, ev.y, ev.row)
+			self:spawn_hit_burst(ev.winter_melon and self:visual_assets().clay and "winter_melon" or ev.kind, ev.x, ev.y, ev.row)
 		end
 	elseif ev.type == "explode" then
 		self:spawn_fx("explode", ev.x, ev.y, 2.2, 0.5)
+	elseif ev.type == "hammer" and self.hud.hammer_icon then
+		self.hammer_impact = { x = ev.x, y = ev.y, time = self.world.time }
+		self:spawn_fx("flash", ev.x, ev.y, 1.4, 0.35)
+		self.fx[#self.fx].surface = true
+	elseif ev.type == "gold_power" and self:visual_assets().clay then
+		self:spawn_fx("coffee", ev.x, ev.y - self.board.ch * 0.55, 1.12, 0.4)
 	elseif ev.type == "hammer" or ev.type == "gold_power" or ev.type == "umbrella" or ev.type == "magnet_flash" then
 		self:spawn_fx("flash", ev.x, ev.y, 1.4, 0.35)
 	elseif ev.type == "freeze" then
@@ -1735,7 +1838,7 @@ function M:fx_from_event(ev)
 	elseif ev.type == "chew" then
 		self:spawn_fx("chomp", ev.x, ev.y, 1.3, 0.3)
 	elseif ev.type == "squash" then
-		self:spawn_fx("explode", ev.x, ev.y, 1.6, 0.4)
+		self:spawn_fx(self:visual_assets().clay and "dust" or "explode", ev.x, ev.y, 1.6, 0.4, ev.row)
 	elseif ev.type == "mine" then
 		self:spawn_fx("explode", ev.x, ev.y, 1.4, 0.4)
 	elseif ev.type == "pull" or ev.type == "splash" then
@@ -1928,16 +2031,16 @@ local function draw_god_hud(self, batch)
 	local god = self.world.god
 	if not god or not self.god_panel then return end
 	self.god_panel.draw(batch)
-	local px, py = 1300, 154
+	local px, py = 973, 10
 	text.draw(batch, 4, ("第 %d 位面 · 第 %d / 100 波"):format(god.plane, god.wave),
-		px, py, 520, 32, 0xfffff0c8, "l")
+		px, py, 400, 32, 0xff572b16, "l")
 	text.draw(batch, 2, ("幸运 %d   敌人 %d   植物 %d/5"):format(
 		math.floor(god.luck), self.world:alive_zombies(), god:owned_count()),
-		px, py + 36, 520, 28, 0xfff0e0c0, "l")
+		px, py + 36, 400, 28, 0xff493823, "l")
 	text.draw(batch, 2, ("累计护盾 %d   标准复活 %.1fs"):format(
-		god.shield_total, god.standard_ms / 1000), px, py + 64, 520, 28, 0xfff0e0c0, "l")
+		god.shield_total, god.standard_ms / 1000), px, py + 64, 400, 28, 0xff493823, "l")
 	local fire = self:god_fire_text()
-	text.draw(batch, 2, fire, px, py + 92, 520, 28, 0xfff0e0c0, "l")
+	text.draw(batch, 2, fire, px, py + 92, 400, 28, 0xff493823, "l")
 	for _, p in ipairs(self.world.plants) do
 		if p.god_slot and not p._removed then
 			local x = p.x
@@ -2489,10 +2592,11 @@ function M:frame(app, t)
 		draw_ladders(self, batch, self.world)
 	end
 	self.actors:draw_zombies(batch, self.world)
+	if self.actors.clay then self.actors:draw_bursts(batch, self.world) end
 	draw_grave_rise(self, batch)
 	draw_zombie_status(self, batch, self.world)
 	draw_dirt(self, batch)
-	draw_rolling_balls(batch, self.world)
+	draw_rolling_balls(self, batch, self.world)
 	draw_projectiles(self, batch, self.world)
 	draw_fx(self, batch)
 	if self.fog_art then
@@ -2505,7 +2609,7 @@ function M:frame(app, t)
 		end
 	end
 	draw_suns(self, batch, self.world)
-	draw_equipment(batch, self.world)
+	draw_equipment(self, batch, self.world)
 	if not self.intro_active then
 		draw_hover(self, batch)
 	end

@@ -36,6 +36,7 @@ local FALLBACK_ZOMBIES = {
 local Rules = {}
 Rules.grave_rise = { duration = 3 / 3.5, depth_in_rows = 3 / 1.56 }
 Rules.bungi_grab_time = 41 / 60
+Rules.bungi_drop_speed = 12 * 0.9
 Rules.umbrella_block_time = 45 / 60
 Rules.umbrella_relay_time = 52 / 60
 Rules.zombie_knockback_right_margin = 1.8

@@ -322,7 +322,12 @@ def card_items():
     （IceZombie / DancerPolZombie / plant-0222 …），否则这些卡永远没有图。
     """
     out = []
-    for name, src in card_entries():
+    if ASSETS == ROOT / "assets":
+        entries = card_entries()
+    else:
+        ids = load_json(ASSETS / "playable.json")
+        entries = [(name, ASSETS / "cards" / (name + ".png")) for name in sorted(ids)]
+    for name, src in entries:
         out.append({"name": name, "src": src, "group": "cards",
                     "chapter": 0, "cap": CARD_MAX})
     return out
@@ -446,8 +451,11 @@ def split_battle(parts, bgs, fxs, rig_sids, manifest_data, aliases):
     facing_by_rig, common_fxs = {}, []
     for it in fxs:
         m = re.match(r"^fx_facing_(.+)_(?:up|down)(?:_l\d+)?$", it["name"])
+        # 黏土动作与方向图一样，随角色加载，给首包的清场车留出空间。
+        if not m:
+            m = re.match(r"^fx_clay_(?:side|facing)_(?:(?:bite|bare|hurt|fallen)_)?([A-Za-z0-9-]+)(?:_[0-9]+)?$", it["name"])
         info = m and rig_of.get(m.group(1))
-        if info and info["rig"] in requested_rigs:
+        if info and (info["rig"] in requested_rigs or ASSETS != ROOT / "assets"):
             facing_by_rig.setdefault(info["rig"], []).append(it)
         else:
             common_fxs.append(it)
@@ -492,7 +500,7 @@ def split_battle(parts, bgs, fxs, rig_sids, manifest_data, aliases):
             take(group)
     flush()
 
-    extra = [it for it in parts + bgs if it["name"] not in taken]
+    extra = [it for it in parts + bgs + fxs if it["name"] not in taken]
     if extra:
         bundles.append({"items": extra, "texel": 0, "extra": True})
 
@@ -795,6 +803,7 @@ def summarize(groups, order=None):
 
 
 def main():
+    global ASSETS
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", action="store_true", help="只算预算，不写文件")
     ap.add_argument("--all-rigs", action="store_true",
@@ -816,7 +825,11 @@ def main():
                     help="打包进程数（默认按 CPU 核数；1 = 串行）")
     ap.add_argument("--facing-dir", default="",
                     help="竖版方向美术层图目录（默认 build/facing，由 tools/facing_layers.py 产出）")
+    ap.add_argument("--lantern", type=Path, help="灯笼主题资源目录")
     args = ap.parse_args()
+    if args.lantern:
+        ASSETS = args.lantern.resolve()
+        args.rig_src = str(ASSETS / "anim-rigs")
 
     index_path = args.parts_index
     sprite_dir = Path(args.sprite_dir) if args.sprite_dir else (ASSETS / "anim-parts")

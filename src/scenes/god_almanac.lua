@@ -3,6 +3,7 @@ local God = require "src.modes.god"
 local Save = require "src.save"
 local Button = require "src.ui.button"
 local theme = require "src.ui.theme"
+local clay = require "src.ui.clay"
 local i18n = require "src.ui.i18n"
 local text = require "src.ui.text"
 local audio = require "src.audio.audio"
@@ -16,6 +17,16 @@ local ROWS = 6
 local function plant_label(name)
 	local st = God.plant_stat(name)
 	return (st and st.name) or name
+end
+
+local function route_label(path)
+	local names = {}
+	for i, plant in ipairs(path) do names[i] = plant_label(plant) end
+	return table.concat(names, " > ")
+end
+
+function M:preload()
+	return require("src.boot.assets").hub_need()
 end
 
 function M:enter(app)
@@ -59,8 +70,8 @@ end
 function M:relayout(app)
 	local height = app.canvas and app.canvas.dh or 1080
 	Common.relayout(self, app, PAGE_SIZE * 184 + 20, { top = 396, bottom = height - 284 })
-	self.row_plain = theme.chunk(self.portrait and 792 or 800, self.portrait and 164 or 68, theme.colors.cream, 14)
-	self.row_owned = theme.chunk(self.portrait and 792 or 800, self.portrait and 164 or 68, theme.colors.mint, 14)
+	self.row_plain = clay.tile(self.portrait and 792 or 800, self.portrait and 164 or 68, "cream", 14)
+	self.row_owned = clay.tile(self.portrait and 792 or 800, self.portrait and 164 or 68, "leaf", 14)
 	self.prev_btn.meta_landscape = self.prev_btn.meta_landscape or { self.prev_btn.x, self.prev_btn.y, self.prev_btn.w, self.prev_btn.h }
 	self.next_btn.meta_landscape = self.next_btn.meta_landscape or { self.next_btn.x, self.next_btn.y, self.next_btn.w, self.next_btn.h }
 	if self.portrait then
@@ -76,6 +87,7 @@ function M:relayout(app)
 		self.next_btn:set_bounds(table.unpack(self.next_btn.meta_landscape))
 	end
 	self:layout_confirm()
+	clay.menu(self)
 end
 
 function M:mouse_scroll(_, y)
@@ -104,9 +116,9 @@ function M:items()
 	if self.tab == "plants" then
 		for _, root in ipairs(God.roots) do
 			out[#out + 1] = {
-				kind = "plant", key = root, title = plant_label(root), cost = 100,
+				icon = God.unit_id(root), kind = "plant", key = root, title = plant_label(root), cost = 100,
 				owned = God.plant_unlocked(sh, root),
-				desc = table.concat(God.first_route(root), " > "),
+				desc = route_label(God.first_route(root)),
 			}
 		end
 	elseif self.tab == "routes" then
@@ -115,9 +127,9 @@ function M:items()
 			local root = path[1]
 			if God.plant_unlocked(sh, root) then
 				out[#out + 1] = {
-					kind = "route", key = route, title = route, cost = 50,
+					icon = God.unit_id(path[#path]), kind = "route", key = route, title = route, cost = 50,
 					owned = God.route_unlocked(sh, route),
-					desc = table.concat(path, " > "),
+					desc = route_label(path),
 				}
 			end
 		end
@@ -286,6 +298,11 @@ function M:frame(app, t)
 		if not item then break end
 		local rx, ry, rw, rh = self:row_rect(i)
 		;(item.owned and self.row_owned or self.row_plain):draw(batch, rx, ry)
+		if item.icon then
+			local pad = self.portrait and 90 or 60
+			clay.icon(batch, item.icon, rx + pad/2 + 8, ry + rh/2 - 3, pad-4)
+			rx, rw = rx + pad, rw - pad
+		end
 		if self.portrait then
 			text.draw(batch, 4, item.title, rx + 18, ry + 10, rw - 36, 52, c.text_ink, "l")
 			text.draw(batch, 8, item.desc, rx + 18, ry + 64, rw - 240, 84, c.text_dim, "l")
@@ -293,8 +310,8 @@ function M:frame(app, t)
 			text.draw(batch, 4, label, rx + rw - 224, ry + 88, 204, 48, c.text_ink, "r")
 			goto next_item
 		end
-		text.draw(batch, 4, item.title, rx + 18, ry + 6, rw - 220, 30, c.text_ink, "l")
-		text.draw(batch, 1, item.desc, rx + 18, ry + 38, rw - 220, 24, c.text_dim, "l")
+		text.draw(batch, 4, item.title, rx + 18, ry + 3, rw - 220, 30, c.text_ink, "l")
+		text.draw(batch, 1, item.desc, rx + 18, ry + 32, rw - 220, 24, c.text_dim, "l")
 		local label = item.owned and i18n.t "god.owned" or (("%s · %d"):format(i18n.t "god.buy", item.cost))
 		text.draw(batch, 2, label, rx + rw - 190, ry + 18, 170, 32,
 			item.owned and c.text_dim or c.text_ink, "r")

@@ -3,7 +3,7 @@
 -- （tools/atlas_plan.py 把 fx_facing_* 并入该实体自己的部件组，不进公共 battle_00），不手改生成物。
 -- 没有映射的实体继续用侧视骨架占位，Actors.facing_placeholder 会标出来。
 -- 僵尸只画「完整形态」：掉防具/道具、掉臂、死亡时 src/view/actors.lua 会退回骨架。
-return {
+local art = {
 	-- 植物：背面朝上（朝屏幕上方，即僵尸来的方向）
 	PeaShooter = { up = "fx_facing_PeaShooter_up" },
 	SunFlower = { up = "fx_facing_SunFlower_up" },
@@ -116,3 +116,16 @@ return {
 	RedGargantuar = { down = "fx_facing_RedGargantuar_down" },
 	SnowBucketZombie = { down = "fx_facing_SnowBucketZombie_down" },
 }
+
+-- 新主题的方向图来自切层清单，旧表继续提供别名。
+local ok, layers = pcall(require, "gen.data.facing_layers")
+if ok and type(layers) == "table" then
+	for key in pairs(layers) do
+		local kind, facing = key:match("^(.+)_(%a+)$")
+		if (facing == "up" or facing == "down") and kind ~= "LawnMower" and kind ~= "PoolCleaner" then
+			art[kind] = art[kind] or {}
+			art[kind][facing] = "fx_facing_" .. key
+		end
+	end
+end
+return art

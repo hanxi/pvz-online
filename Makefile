@@ -318,6 +318,10 @@ audit-atlas:
 	$(PYTHON) tools/atlas_plan.py --report --assert-mb $(AUDIT_VRAM_MB) \
 		$(ATLAS_BUILD_ARGS) $(ARGS)
 
+.PHONY: test-render
+test-render: host-lua
+	$(PYTHON) tools/check_render.py $(HOST_LUA)
+
 test: host-lua
 	$(PYTHON) tests/atlas.py
 	$(HOST_LUA) tests/run.lua
@@ -340,7 +344,7 @@ test: host-lua
 	$(HOST_LUA) tests/host.lua
 	$(HOST_LUA) tests/stream.lua
 	$(HOST_LUA) tests/ui.lua
-	$(HOST_LUA) tests/render.lua
+	$(MAKE) test-render
 	$(HOST_LUA) tests/audio.lua
 	$(HOST_LUA) tests/mechanics_instant.lua
 	$(HOST_LUA) tests/mechanics_projectiles.lua
@@ -486,3 +490,23 @@ status:
 
 clean:
 	rm -rf gen build
+
+.PHONY: lantern
+lantern: data host-lua
+	$(PYTHON) tools/lantern_art.py build/lantern
+	$(PYTHON) tools/facing_layers.py --lantern build/lantern
+	$(PYTHON) tools/atlas_plan.py --lantern build/lantern --manifest build/lantern/manifest.json $(STREAM_BUILD_ARGS) --jobs $(ATLAS_JOBS)
+	$(PYTHON) tools/export_rig.py --manifest build/lantern/manifest.json --rig-dir build/lantern/anim-rigs --parts-dir build/lantern/anim-parts --gameplay-manifest $(FULL_MANIFEST)
+	$(HOST_LUA) tests/lantern.lua
+
+.PHONY: clay clay-assets
+clay-assets: data host-lua
+	$(PYTHON) tools/clay_preview.py
+	$(PYTHON) tools/facing_layers.py --lantern build/clay
+	$(PYTHON) tools/atlas_plan.py --lantern build/clay --manifest build/clay/manifest.json $(STREAM_BUILD_ARGS) --jobs $(ATLAS_JOBS)
+	$(PYTHON) tools/export_rig.py --manifest build/clay/manifest.json --rig-dir build/clay/anim-rigs --parts-dir build/clay/anim-parts --gameplay-manifest $(FULL_MANIFEST)
+
+clay: clay-assets
+	$(HOST_LUA) tests/lantern.lua
+	$(HOST_LUA) tests/clay.lua
+	$(HOST_LUA) tests/clay_rig.lua

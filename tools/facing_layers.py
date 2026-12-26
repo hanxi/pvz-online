@@ -565,13 +565,16 @@ def main():
     ap.add_argument("--preview", default="", help="把预览联系表写到这个目录")
     ap.add_argument("--debug", default="", help="把接缝标注图写到这个目录")
     ap.add_argument("--no-write", action="store_true", help="只算不写文件（配合 --preview）")
+    ap.add_argument("--lantern", type=Path, help="灯笼主题资源目录")
     args = ap.parse_args()
+    source = args.lantern / "fx" / "facing" if args.lantern else SRC
 
     overrides = {}
-    if OVERRIDES.is_file():
-        overrides = json.loads(OVERRIDES.read_text(encoding="utf-8")) or {}
+    override_file = args.lantern / "facing_layers.json" if args.lantern else OVERRIDES
+    if override_file.is_file():
+        overrides = json.loads(override_file.read_text(encoding="utf-8")) or {}
 
-    sources = sorted(p for p in SRC.glob("*.png") if not p.stem.endswith(tuple("_l%d" % i for i in range(8))))
+    sources = sorted(p for p in source.glob("*.png") if not p.stem.endswith(tuple("_l%d" % i for i in range(8))))
     if args.only:
         want = {s for s in args.only.split(",") if s}
         sources = [p for p in sources if p.stem in want]

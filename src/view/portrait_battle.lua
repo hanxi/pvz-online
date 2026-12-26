@@ -26,7 +26,7 @@ end
 function M.new(scene, app)
 	local self = setmetatable({}, View)
 	self.h = app.canvas.dh
-	self.backdrop = theme.backdrop()
+	self.backdrop = scene.hud.clay_style and require("src.ui.clay").backdrop(self.h, Metrics.bank_top(self.h)) or theme.backdrop()
 	self.hud = PortraitHud.new(scene, app)
 	self.projection = Projection.new(scene.board, Metrics.battlefield(self.h))
 	local p, c = self.projection, theme.colors
@@ -182,7 +182,7 @@ function View:draw(scene, app, t)
 	if camera then batch:layer() end
 	if self.field_clip then batch:add(clip.rect()) end
 	-- 入口区那两条带子必须画在实体之后：入场僵尸会压过名称/提示文字，正文对比度会掉到 4.5:1 以下。
-	if not god then
+	if not god and not scene.clay then
 		self.name_band:draw(batch, 36, 174)
 		text.draw(batch, 8, scene.portrait_demo and i18n.t "battle.portrait_preview" or scene.level.name or "",
 			36, 180, 828, 40, c.text_cream)
@@ -197,6 +197,9 @@ function View:draw(scene, app, t)
 	elseif not toast_on and scene.match_waiting then
 		self.hint_band:draw(batch, 36, 220)
 		text.draw(batch, 4, i18n.t "match.waiting", 36, 226, 828, 48, c.text_yellow)
+	elseif not toast_on and scene.clay then
+		local title = world.level.card_names[scene.selected] or "僵尸从上方进攻"
+		text.draw(batch, 4, title, 36, 196, 828, 48, c.text_cream)
 	elseif not toast_on and not god then
 		self.hint_band:draw(batch, 36, 220)
 		text.draw(batch, 4, i18n.t "battle.portrait_entry", 36, 226, 828, 48, c.text_cream)
@@ -204,10 +207,13 @@ function View:draw(scene, app, t)
 	self.hud:draw(batch, t)
 	self.overlay_ui:god_summary(batch)
 	self.world_view:suns(batch, true)
+	if scene.hud.hammer_icon then scene:draw_hammer(batch, p, self.mx, self.my) end
 	if self.mx and self.my and not scene.paused then
 		local slot = scene.host and scene.host.slot or 1
 		local equipment = world.held_equipment[slot]
 		if equipment then self.world_view:equipment_icon(batch, equipment, self.mx, self.my)
+		elseif scene.tool == "gold_coffee" and scene.hud.coffee_icon then
+			icon(batch, scene.hud.coffee_icon, self.mx, self.my - 35, 70)
 		elseif scene.tool == "shovel" or scene.tool == "glove" then
 			icon(batch, scene.tool == "shovel" and "fx_shovel" or "fx_glove", self.mx, self.my - 32, 70)
 		end
@@ -219,7 +225,9 @@ function View:draw(scene, app, t)
 		sun_art.draw(batch, x + (100 - x) * e, y + (88 - y) * e - 60 * math.sin(u * math.pi), 76 - 38 * e)
 	end
 	-- toast 走入口区那条带子（220）：原先画在 hud.top - 66，会压住防线那一排的割草机。
-	if toast_on then
+	if toast_on and scene.clay then
+		text.draw(batch, 8, scene.toast, 132, 198, 636, 42, c.text_cream)
+	elseif toast_on then
 		self.toast_band:draw(batch, 36, 220)
 		text.draw(batch, 8, scene.toast, 36, 226, 828, 42, c.text_cream)
 	end

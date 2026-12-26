@@ -298,6 +298,10 @@ function M.level_need(stage_id, authored, extra_zombies)
 	if stage.sceneKey and s.scenes then
 		local art_key = require("src.core.scenes").art_key(stage.sceneKey)
 		add_bundle(s.scenes[art_key])
+		-- 旅行换位面不会重新进入战斗，首屏就要带齐后续位面背景。
+		for _, key in pairs(stage.mapScenes or {}) do
+			add_bundle(s.scenes[key])
+		end
 	end
 
 	return make_need(files, bundles, "正在准备本关资源")

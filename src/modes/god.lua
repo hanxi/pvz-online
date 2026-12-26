@@ -492,6 +492,16 @@ function M.plan(opts)
 	}
 end
 
+M.MAP_SCENES = {
+	[0] = "NormalBeach",
+	[1] = "Night",
+	[31] = "Day",
+	[41] = "Day",
+	[42] = "Night",
+	[43] = "NormalBeach",
+	[46] = "LavaBeach",
+}
+
 function M.assets(level)
 	local plants, seen = {}, {}
 	local function add_plant(kind)
@@ -528,6 +538,7 @@ function M.assets(level)
 	return {
 		kind = "god",
 		sceneKey = level and level.sceneKey or "NormalBeach",
+		mapScenes = M.MAP_SCENES,
 		usePlant = plants,
 		zombiesToAppear = zombies,
 		prePlant = {},

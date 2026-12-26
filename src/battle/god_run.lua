@@ -53,16 +53,6 @@ local function Rules_normal_zombie(kind)
 	return NORMAL_ZOMBIE[kind] == true
 end
 
-local MAP_SCENES = {
-	[0] = "NormalBeach",
-	[1] = "Night",
-	[31] = "Day",
-	[41] = "Day",
-	[42] = "Night",
-	[43] = "NormalBeach",
-	[46] = "LavaBeach",
-}
-
 local BOSS_HP = {
 	UltimateFootballDrownBoss = 9000000,
 	HorseBoss = 9000000,
@@ -1895,7 +1885,7 @@ function GodRun:advance_plane()
 	world.next_wave = 1
 	Save.god_set_max_stage(self.plane - 1)
 	self:sync_level()
-	local scene_key = MAP_SCENES[self.map_id] or "Day"
+	local scene_key = God.MAP_SCENES[self.map_id] or "Day"
 	local ok, Board = pcall(require, "src.core.board")
 	if ok and type(Board) == "table" and Board.of then
 		local board = Board.of(scene_key)

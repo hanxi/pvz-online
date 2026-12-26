@@ -2,6 +2,7 @@
 local text = require "src.ui.text"
 local Button = require "src.ui.button"
 local theme = require "src.ui.theme"
+local clay = require "src.ui.clay"
 local i18n = require "src.ui.i18n"
 local Rules = require "src.battle.rules"
 local Save = require "src.save"
@@ -34,7 +35,16 @@ function M:preload()
 	if not assets.enabled then
 		return nil
 	end
-	return assets.make_need(assets.bundle_files("cards"), { "cards" }, i18n.t "almanac.loading")
+	local files, bundles = {}, { "cards" }
+	-- 关节贴图随公共战斗包加载。复制文件列表，避免污染共享清单。
+	if require("src.view.sprites").known("fx_joint_stem") then
+		local stream = assets.stream()
+		if stream then bundles[#bundles + 1] = stream.common end
+	end
+	for _, name in ipairs(bundles) do
+		for _, file in ipairs(assets.bundle_files(name)) do files[#files+1] = file end
+	end
+	return assets.make_need(files, bundles, i18n.t "almanac.loading")
 end
 
 local function name_of(id, def)
@@ -214,8 +224,8 @@ function M:enter(app, params)
 	self.selected, self.rows_cache, self.filter_open = nil, nil, false
 	self.data = Catalog.raw "almanac" or {}
 	self.evolve = (Catalog.raw "evolve" or {}).next or {}
-	self.card_bg = theme.chunk(CARD_W, CARD_H, theme.colors.cream_hi, 16)
-	self.card_hover = theme.chunk(CARD_W, CARD_H, theme.colors.mint_hi, 16)
+	self.card_bg = clay.tile(CARD_W, CARD_H, "cream", 16)
+	self.card_hover = clay.tile(CARD_W, CARD_H, "leaf", 16)
 	self.filter_card = theme.card(132, 336, 1548, 310, theme.colors.cream_hi)
 	self.detail_art = theme.card(132, 330, 350, 482, theme.colors.mint_hi)
 	self.detail_body = theme.card(510, 330, 1272, 482, theme.colors.cream_hi)
@@ -326,8 +336,8 @@ function M:relayout(app)
 	elseif self.filter_open then content_h = math.ceil(#FILTERS[self.tab] / 2) * 132 + 36 end
 	Common.relayout(self, app, content_h, { top = 396, bottom = height - 316 })
 	if self.portrait then
-		self.portrait_bg = theme.chunk(384, 164, theme.colors.cream, 16)
-		self.portrait_hover = theme.chunk(384, 164, theme.colors.mint, 16)
+		self.portrait_bg = clay.tile(384, 164, "cream", 16)
+		self.portrait_hover = clay.tile(384, 164, "leaf", 16)
 		self.tab_plants:set_bounds(48, 260, 248, 112)
 		self.tab_zombies:set_bounds(316, 260, 248, 112)
 		self.filter_btn:set_bounds(584, 260, 268, 112)
@@ -352,6 +362,7 @@ function M:relayout(app)
 	end
 	self.buttons = self:visible_buttons()
 	self.layout_dirty, self.card_press = nil, nil
+	clay.menu(self)
 end
 
 function M:switch_tab(kind)
@@ -609,13 +620,13 @@ function M:draw_list(batch)
 	draw_page(batch, self.page, self:pages())
 end
 
-function M:draw_detail(batch)
+function M:draw_detail(batch, t)
 	local c = theme.colors
 	local row = self.detail
 	self.detail_art.draw(batch)
 	self.detail_body.draw(batch)
 	text.draw(batch, 5, row.name, 150, 352, 314, 128, c.text_ink)
-	self.detail_actors:draw_ghost(batch, row.id, 307, 704, self.tab == "zombie", 174)
+	self.detail_actors:draw_specimen(batch, row.id, 307, 704, self.tab == "zombie", 174, t or 0)
 	local classification = join({ row.info.fusionTier or "", row.info.rarity or "" })
 	text.draw(batch, 8, classification, 150, 720, 314, 56, c.text_dim)
 	text.draw(batch, 2, row.id, 150, 777, 314, 24, c.text_dim)
@@ -667,7 +678,7 @@ function M:draw_portrait(batch, t)
 	if self.detail then
 		local row = self.detail
 		text.draw(batch, 5, row.name, 72, 408, 540, 96, c.text_ink, "l")
-		self.detail_actors:draw_ghost(batch, row.id, 744, 628, self.tab == "zombie", 184)
+		self.detail_actors:draw_specimen(batch, row.id, 744, 628, self.tab == "zombie", 184, t or 0)
 		text.draw(batch, 8, join { row.info.fusionTier or "", row.info.rarity or "" }, 72, 524, 540, 72, c.text_dim, "l")
 		text.draw(batch, 8, row.id, 72, 608, 540, 48, c.text_dim, "l")
 		local y = 688
@@ -724,7 +735,7 @@ function M:frame(app, t)
 		self.overview_btn.active = self.detail_section == "overview"
 		self.obtain_btn.active = self.detail_section == "obtain"
 		self.combine_btn.active = self.detail_section == "combine"
-		self:draw_detail(batch)
+		self:draw_detail(batch, t)
 	else
 		self.page = math.min(self.page, self:pages())
 		self.tab_plants.active = self.tab == "plant"
