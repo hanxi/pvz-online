@@ -5686,6 +5686,12 @@ function World:fire_projectile(plant, def, phase, pea_shot)
 		end
 		self.next_id = self.next_id + 1
 		self.projectiles[#self.projectiles + 1] = p
+		-- 碰撞挂点沿用物理坐标，画面从当前姿态的嘴口接入弹道。保留专用投掷、星弹和整行齐射的起点。
+		if not (thrower or proj == "star" or opts._god_extra or opts.arc or opts.arc_target or opts.vx) then
+			p.launch_id, p.launch_time = plant.id, self.time
+			p.launch_x, p.launch_y = p.x - (opts.x_offset or 0), p.y
+			p.launch_row = plant.row
+		end
 		if self.god and not opts._god_extra then
 			local extra = self.god:extra_shots(plant, kind)
 			for i = 1, extra do
@@ -7366,6 +7372,7 @@ do
 			shot.x, shot.y, shot.row = torch.x, self.board:row_bottom(torch.row) - unit, torch.row
 			shot.threepeater_y = nil
 			shot.threepeater = nil
+			shot.launch_id = nil
 			shot.contact_y = nil
 			shot.hits = nil
 			if shot.roof_height then

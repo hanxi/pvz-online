@@ -1154,22 +1154,22 @@ local function draw_projectiles(self, batch, world)
 		end
 	end
 	for _, p in ipairs(world.projectiles) do
-		local y = world.board:screen_y(p.x, p.y)
+		local x, y = self.actors:shot_position(world, p, p.x, world.board:screen_y(p.x, p.y))
 		if p.kind == "cherry" and not art.clay then
-			self.bullet_cherry:draw(batch, p.x - 11, y - 11)
+			self.bullet_cherry:draw(batch, x - 11, y - 11)
 			goto next_projectile
 		elseif p.kind == "sun_pea" then
 			-- 豌豆向日葵的阳光弹是真正的太阳：三层同心贴图，不能只画 Sun1 亮球（否则是个圆球）。
-			if not sun_art.draw(batch, p.x, y, 26) then
-				self.bullet_pea:draw(batch, p.x - 10, y - 10)
-				self.bullet_glow_pea:draw(batch, p.x - 5, y - 5)
+			if not sun_art.draw(batch, x, y, 26) then
+				self.bullet_pea:draw(batch, x - 10, y - 10)
+				self.bullet_glow_pea:draw(batch, x - 5, y - 5)
 			end
 			goto next_projectile
 		elseif p.kind == "trident" then
-			if art.clay and draw_rolling_sprite(batch, art.equipment.trident, p.x, y, 64, p.angle or math.pi) then
+			if art.clay and draw_rolling_sprite(batch, art.equipment.trident, x, y, 64, p.angle or math.pi) then
 				goto next_projectile
 			end
-			batch:layer(1, p.angle or math.pi, p.x, y)
+			batch:layer(1, p.angle or math.pi, x, y)
 			self.trident_shaft:draw(batch, -28, -2.5)
 			for prong = -1, 1 do
 				self.trident_prong:draw(batch, 11, prong * 6 - 2)
@@ -1178,15 +1178,15 @@ local function draw_projectiles(self, batch, world)
 			goto next_projectile
 		end
 		local name, base, angle = ClayFX.projectile(art, p, false)
-		local size = base * (1 + 0.06 * math.sin(p.x * 0.11 + (p.row or 0)))
-		if draw_rolling_sprite(batch, name, p.x, y, size, angle) then
+		local size = base * (1 + 0.06 * math.sin(x * 0.11 + (p.row or 0)))
+		if draw_rolling_sprite(batch, name, x, y, size, angle) then
 			goto next_projectile
 		elseif p.kind == "snow" then
-			batch:add(self.bullet_snow, p.x - 10, y - 10)
-			batch:add(self.bullet_glow_snow, p.x - 5, y - 5)
+			batch:add(self.bullet_snow, x - 10, y - 10)
+			batch:add(self.bullet_glow_snow, x - 5, y - 5)
 		else
-			batch:add(self.bullet_pea, p.x - 10, y - 10)
-			batch:add(self.bullet_glow_pea, p.x - 5, y - 5)
+			batch:add(self.bullet_pea, x - 10, y - 10)
+			batch:add(self.bullet_glow_pea, x - 5, y - 5)
 		end
 		::next_projectile::
 	end

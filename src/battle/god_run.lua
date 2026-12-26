@@ -357,7 +357,7 @@ function GodRun:fire_defense_pea(plant)
 		row = row,
 		x = plant.x + board.cw * 0.25,
 		end_x = plant.x + board.cw * 12,
-		y = board:row_bottom(row) + board.ch * 0.35,
+		y = board:row_bottom(row) - board.ch * 0.35,
 		dmg = plant.max_hp or 1500,
 		god_source = plant.kind,
 		god_plant = plant,

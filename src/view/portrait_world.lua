@@ -207,6 +207,9 @@ function WorldView:projectiles(batch)
 			-- 豌豆雷的环形散射沿地面跨行，没有固定路线或抛物高度。
 			x, y = p:surface_point(shot.x, shot.y)
 		end
+		if shot.launch_id then
+			x, y = scene.actors:shot_position(world, shot, x, y, p)
+		end
 		local name, size, angle = ClayFX.projectile(self.assets, shot, true)
 		if shot.kind == "sun_pea" then
 			sun_art.draw(batch, x, y, 26)

@@ -742,6 +742,43 @@ local function production_brightness(plant, time)
 	end
 end
 
+-- 只修正离手附近的显示位置，弹速、命中和屋顶物理仍用世界坐标。
+function Actors:shot_position(world, shot, x, y, projection)
+	local actor = shot.launch_id and self.plants[shot.launch_id]
+	if not actor or not actor.foot_x or not self.clay then return x, y end
+	local age = world.time - shot.launch_time
+	if age >= .18 then return x, y end
+	local mouth = actor.has_mouths and actor.mouths[shot.row - shot.launch_row]
+	local mx, my
+	if mouth then
+		mx, my = mouth.x, mouth.y
+	else
+		local def = Rules.plants[actor.kind]
+		local m = def and def.muzzle
+		local h = actor.draw_height
+		local dir = shot.dir or 1
+		local point = Puppet.muzzles[actor.kind]
+		if projection then
+			mx = actor.foot_x + dir * ((point and point[3] or 64) - 64) * h / 128
+			my = actor.foot_y + ((point and point[4] or 15) - 128) * h / 128
+		elseif point then
+			mx = actor.foot_x + dir * (point[1] - 64) * h / 128
+			my = actor.foot_y + (point[2] - 128) * h / 128
+		else
+			mx = actor.foot_x + dir * (m and m.x / PLANT_HEIGHT or .27) * h
+			my = actor.foot_y + (m and m.y / PLANT_HEIGHT or -.65) * h
+		end
+	end
+	local b = world.board
+	local sx, sy = shot.launch_x, b:screen_y(shot.launch_x, shot.launch_y)
+	if projection then
+		local ground = b:row_bottom(shot.row)
+		sx, sy = projection:elevated(shot.launch_x, ground, ground - shot.launch_y)
+	end
+	local weight = 1 - age / .18
+	return x + (mx - sx) * weight, y + (my - sy) * weight
+end
+
 -- 种植：原版种下去就是满尺寸的植株，没有上浮/破土；泥土由 battle 的崩土颗粒负责。
 function Actors:draw_plants(batch, world, placeholder, cw, projection, skip_remnants)
 	local draw_scale = projection and math.min(projection.cw, projection.ch) * 0.76 / self.plant_h or nil
@@ -786,6 +823,10 @@ function Actors:draw_plants(batch, world, placeholder, cw, projection, skip_remn
 		local height = self:height_for(plant.kind, plant.layer) * (draw_scale or 1)
 		local art = projection and Facing.art(plant.kind, "up") or nil
 		local drawn = self.clay and Puppet.plant(batch, actor, plant, world.time, projection, x, y, height, brightness)
+		if actor then
+			actor.has_mouths = drawn and actor.mouths ~= nil
+			actor.foot_x, actor.foot_y, actor.draw_height = x, y, height
+		end
 		-- 挑战和旅行的待机优先使用已切层方向图；发射、受击时才覆盖姿态。
 		local layered = art and self.layered_idle and (not plant.anim or plant.anim == "idle")
 			and not (plant.pea_shot_age or brightness or plant.lunge or flight)

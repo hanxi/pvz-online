@@ -727,6 +727,7 @@ do
 	check("硬化满阶减伤 90%", math.abs(god:absorb_damage(p, 100, "zombie_damage") - 10) < 1e-9)
 	check("满阶生命值降低发射最大生命值豌豆", #w.projectiles == 1
 		and w.projectiles[1].dmg == 1500)
+	check("硬化反击豌豆从植株所在格内发射", w.projectiles[1].y < p.y and w.projectiles[1].y > p.y - w.board.ch)
 	god.just_defense = true
 	check("正当防卫时减伤 99%", math.abs(god:absorb_damage(p, 100, "zombie_damage") - 1) < 1e-9)
 	god.just_defense = false
