@@ -40,6 +40,15 @@ done
 gh workflow run nightly.yml --ref main
 ```
 
+Nightly 通过 `tools/nightly_mac.sh` 调度 `macos-arm.yml`。ARM64 首选 `macos-15`，未获分配超过
+10 分钟或 GitHub 明确报告分配失败后，改用标签为 `pvz-nightly-arm64` 的仓库 runner。
+已开始的构建失败会直接报错。Intel 包仍由 `macos-15-intel` 构建。子任务要求 main 仍指向
+本次发布的提交，期间有新提交时请重新运行 Nightly。
+
+备用机需 Apple 芯片、Xcode 命令行工具和 Homebrew 的 python3、imagemagick、ninja。
+公开仓库应使用隔离的运行环境，避免 runner 访问个人文件和凭据。调度回归可运行
+`bash tests/nightly_mac.sh`（先设置 TMPDIR）。
+
 Actions 需要 `CLOUDFLARE_API_TOKEN`（Account → Workers Scripts → Edit）及
 `CLOUDFLARE_ACCOUNT_ID` 两个仓库 Secret。绑定自定义域名时，把官网根 URL 配到仓库变量
 `PVZ_DEMO_URL`，供部署自检使用。`wrangler.jsonc` 托管 `website/dist`，缺文件返回 404。

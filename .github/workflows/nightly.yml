@@ -100,6 +100,29 @@ jobs:
           cmp website/dist/play/game/manifest.json "$RUNNER_TEMP/live-manifest.json"
           printf '[官网与在线试玩](%s/)\n' "$site" >> "$GITHUB_STEP_SUMMARY"
 
+  mac_arm:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash tools/nightly_mac.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pvz-macos-arm64
+          path: ${{ runner.temp }}/pvz-macos-arm64.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
   desktop:
     name: Build ${{ matrix.platform }} ${{ matrix.arch }}
     if: github.ref == 'refs/heads/main'
@@ -110,7 +133,6 @@ jobs:
       matrix:
         include:
           - {runner: ubuntu-24.04, platform: linux, arch: x64, suffix: tar.gz}
-          - {runner: macos-15, platform: macos, arch: arm64, suffix: tar.gz}
           - {runner: macos-15-intel, platform: macos, arch: x64, suffix: tar.gz}
           - {runner: windows-2025, platform: windows, arch: x64, suffix: zip}
     env:
@@ -125,8 +147,16 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install pillow numpy fonttools
         shell: bash
+      # Intel Homebrew 部分依赖需要从源码编译，会耗尽构建时限。
       - if: runner.os == 'macOS'
-        run: command -v magick || brew install imagemagick
+        id: imagemagick
+        uses: mamba-org/setup-micromamba@add3a49764cedee8ee24e82dfde87f5bc2914462 # v2
+        with:
+          environment-name: images
+          create-args: -c conda-forge imagemagick=7
+          init-shell: none
+      - if: runner.os == 'macOS'
+        run: echo "${{ steps.imagemagick.outputs.environment-path }}/bin" >> "$GITHUB_PATH"
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -149,6 +179,7 @@ jobs:
         shell: msys2 {0}
         env:
           PYTHONIOENCODING: utf-8
+          PYTHONUTF8: "1"
         run: |
           make data assets rigs pvzmat lsocket tls CC=gcc PYTHON=python
           python tools/package_release.py desktop windows "$(cygpath -u "$RUNNER_TEMP")/$PACKAGE"
@@ -254,7 +285,7 @@ jobs:
 
   release:
     name: Publish Nightly prerelease
-    needs: [web, desktop, android, verify]
+    needs: [web, desktop, mac_arm, android, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

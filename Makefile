@@ -37,7 +37,7 @@ LUA_INC_TEST ?= $(LUA_SRC)
 comma := ,
 LUA_HOST_CFLAGS := $(if $(filter Darwin,$(UNAME_S)),-DLUA_USE_MACOSX,$(if $(findstring MINGW,$(UNAME_S)),-DLUA_USE_WINDOWS,-DLUA_USE_LINUX))
 LUA_HOST_LDFLAGS := $(if $(filter Linux,$(UNAME_S)),-Wl$(comma)-E,)
-LUA_HOST_LIBS := -lm $(if $(filter Linux,$(UNAME_S)),-ldl,)
+LUA_HOST_LIBS := -lm $(if $(filter Linux,$(UNAME_S)),-ldl,) $(if $(filter Darwin,$(UNAME_S)),-lreadline,)
 LUA_HOST_SRCS := $(filter-out $(LUA_SRC)/onelua.c $(LUA_SRC)/ltests.c $(LUA_SRC)/lua.c,$(wildcard $(LUA_SRC)/*.c))
 NETLIB_EXT := $(if $(filter Darwin,$(UNAME_S)),dylib,$(if $(findstring MINGW,$(UNAME_S)),dll,so))
 # 仅 lsocket-test 使用：宿主 lua 进程导出 lua_*，链接 dylib 时允许未定义。

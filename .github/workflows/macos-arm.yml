@@ -1,0 +1,47 @@
+name: Nightly macOS ARM64
+on:
+  workflow_dispatch:
+    inputs:
+      fallback:
+        type: boolean
+        default: false
+      revision:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && inputs.revision == github.sha
+    runs-on: ${{ inputs.fallback && 'pvz-nightly-arm64' || 'macos-15' }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: ${{ !inputs.fallback }}
+        with:
+          python-version: '3.12'
+      - shell: bash
+        run: |
+          test "$(uname -m)" = arm64
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            export PATH="/opt/homebrew/bin:$PATH"
+            python3 -m venv "$RUNNER_TEMP/venv"
+            source "$RUNNER_TEMP/venv/bin/activate"
+          fi
+          python -m pip install pillow numpy fonttools
+          command -v magick || HOMEBREW_NO_AUTO_UPDATE=1 brew install imagemagick
+          make data assets rigs engine lsocket tls PYTHON=python
+          python tools/package_release.py desktop macos "$RUNNER_TEMP/pvz-macos-arm64.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pvz-macos-arm64
+          path: ${{ runner.temp }}/pvz-macos-arm64.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7

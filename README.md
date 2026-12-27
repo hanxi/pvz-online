@@ -24,6 +24,7 @@
 每天自动构建并部署官网和在线试玩。Windows、macOS、Linux、原生 Android 与离线 Web
 都可在 [Nightly 预发布](https://github.com/hanxi/pvz-online/releases/tag/nightly) 下载。
 在 GitHub Actions 手动运行 **Nightly**，会构建所有平台、更新预发布并部署官网和在线试玩。
+macOS ARM64 优先使用 GitHub 托管机器，排队 10 分钟仍未分配或 GitHub 报告分配失败时才切换到自托管 Mac。
 平台要求、启动方式和部署配置见 [官网与 Nightly 发布](website/README.md)。
 
 ## 快速开始
